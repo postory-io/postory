@@ -1,0 +1,81 @@
+Account → Get Many
+Post → Create (Draft)
+npm — n8n-nodes-postory
+n8n Docs — Install community nodes
+List connected accounts
+List drafts
+Make Apps docs — MCP Client
+Zapier MCP Client
+List scheduled posts
+Zapier Help — Connect remote MCP servers using MCP Client
+n8n MCP Client
+n8n Docs — MCP Client node
+Anthropic
+Claude Docs — Get started with connectors
+Claude Help Center — Get started with custom connectors using remote MCP
+Claude Desktop
+Claude Docs — Cowork plugins
+OpenAI
+OpenAI — Add custom MCP server
+OpenAI — ChatGPT plans
+ChatGPT Learn — Model Context Protocol (desktop)
+Google
+Gemini Apps Help — Connect & manage custom apps for Gemini Spark
+xAI docs — Grok Connectors
+xAI docs — Connector Management (Business and Enterprise)
+Perplexity Help Center — Adding custom remote connectors
+Perplexity Help Center — Create or upload a custom plugin
+xAI docs — Grok Bot
+Cursor help — Connect plugins in Grok Bot
+GitHub — postory-io/postory-agent
+Terminal
+claude plugin marketplace add postory-io/postory-agent\nclaude plugin install postory@postory-agent
+Claude Code docs — Install and manage plugins
+Claude Code docs — Connect Claude Code to tools via MCP
+Codex CLI
+codex plugin marketplace add postory-io/postory-agent\ncodex plugin add postory@postory-agent
+codex mcp login postory
+codex plugin marketplace upgrade postory-agent
+codex plugin add postory@postory-agent
+ChatGPT Learn — Plugins
+ChatGPT Learn — Model Context Protocol (CLI)
+gemini extensions install https://github.com/postory-io/postory-agent --auto-update
+gemini extensions update postory
+Gemini CLI docs — Extension reference
+Gemini CLI docs — MCP servers with Gemini CLI
+Anysphere
+git clone https://github.com/postory-io/postory-agent ~/.cursor/plugins/local/postory
+git -C ~/.cursor/plugins/local/postory pull
+Cursor docs — Plugins
+Cursor docs — Model Context Protocol
+VS Code (GitHub Copilot)
+Microsoft
+VS Code docs — Use MCP servers in VS Code
+Windsurf / Devin Desktop
+Cognition
+Devin docs — CLI MCP configuration (default agent)
+Devin docs — Cascade MCP (legacy agent, formerly docs.windsurf.com)
+OpenClaw docs — Connect MCP servers
+OpenClaw docs — MCP commands and OAuth
+Moonshot AI
+Kimi Code docs — MCP
+Nous Research
+Hermes Agent docs — MCP
+xAI docs — Grok Build MCP servers
+xAI — Introducing Grok Build
+Model Context Protocol — Connect to remote MCP servers
+Postory API — Authentication
+Claude Code docs — MCP servers with request headers
+BrowserApplication
+Chrome
+(prefers-reduced-motion: reduce)
+GPT Image
+no verified connection route
+an agent with configuration access can help; the user completes sign-in
+follow the client’s setup steps
+(max-width: 639px)
+Postiz
+AGPL-3.0
+Python
+TypeScript
+curl -fsSL https://raw.githubusercontent.com/postory-io/postory/main/install.sh | sh

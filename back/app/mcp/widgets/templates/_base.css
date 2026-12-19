@@ -1,0 +1,445 @@
+/* Postory card base — inlined into every card by build.py.
+   The site's look (front/src/app/globals.css, landing/frame/frame.css): soft
+   rounded corners, white cards with a 1px soft border and a gentle shadow,
+   sentence-case labels, a semibold display face for titles and figures, one
+   lime accent.
+   The accent by role, as on the site: --spot is a FILL (the main button, a
+   bar, a count chip, a good tag's tint) with --spot-ink on it; --spot-text is
+   the accent for text, icons and thin lines (rules, borders, outlines,
+   meters <= 4px). A lime fill is never text or a thin line: --spot-text is. Status by meaning only: good
+   is the accent, a real warning --wait, a problem --block, a lifecycle state
+   neutral; no green, no per-tool colour.
+   The palette is the app's, written in by build.py at the two markers below
+   from app.theme (generated from front/src/app/globals.css): never a colour
+   literal here. The app palette only: the host's
+   colour variables are ignored, --font-sans is the one host value a card takes.
+   The shape tokens (--weight-display, --radius) come the same way, from
+   globals.css :root through theme_palette.json's "shape". Fonts do not: the
+   site's are webfont variables and the card's CSP has no font-src, so the
+   display and mono faces are system stacks here; Manrope and Inter only where
+   the machine has them. */
+:root {
+  /* @palette light */
+  --disp: "Manrope", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Geist Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  /* @palette dark */
+  color-scheme: dark;
+}
+/* Red text, >= 4.5:1 as small text on --bg, --panel and the bad tint in both
+ * themes: light --destructive (5.3:1 on the panel; --block is 3.9:1 there),
+ * dark --block (5.6:1; the app's dark --destructive is a button fill, 3.5:1
+ * as text). Accent text is --spot-text itself (5.3:1 on the light panel). */
+html { --danger-text: var(--destructive); }
+html[data-theme="dark"] { --danger-text: var(--block); }
+
+/* The UA's [hidden] loses to any class that sets display. */
+[hidden] { display: none !important; }
+
+* { box-sizing: border-box; }
+/* The site's corner radius on the controls; pills full round. */
+.btn, .banner { border-radius: var(--radius); }
+.pill { border-radius: 999px; }
+html, body { margin: 0; padding: 0; background: transparent; }
+/* No scrollbar of the card's own: the host sizes the frame to the card, and a
+   classic bar that appears while it grows narrows the card, so tiles with a
+   fixed shape get shorter, the card asks for less height and the bar stays
+   (claude.ai, the media library). A host that caps the height still scrolls. */
+html { scrollbar-width: none; }
+body {
+  font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; }
+::selection { background: var(--spot); color: var(--spot-ink); }
+
+.btn {
+  border: 1px solid var(--line2);
+  background: var(--card);
+  padding: 6px 14px;
+  font-size: 13px; font-weight: 500; line-height: 1.5; color: var(--ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) { border-color: var(--spot-text); color: var(--spot-text); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.link {
+  border: 0; background: none; padding: 0; white-space: nowrap;
+  font-size: 13px; font-weight: 500;
+  color: var(--spot-text); cursor: pointer;
+}
+.link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.btn:focus-visible, .link:focus-visible {
+  outline: 2px solid var(--spot-text); outline-offset: 2px;
+}
+
+/* A media thumbnail (the upload card sets its size, shape and ground). */
+.thumb { flex: none; overflow: hidden; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* A status tag (the upload card's): a rounded sentence-case pill, the site's
+   TONE_PILL. Neutral is a lifecycle state or a fact; bad = a problem; live =
+   still running (neutral with a pulsing accent dot). The tint is mixed into
+   --bg. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border: 1px solid var(--line2);
+  background: var(--panel);
+  font-size: 11px; font-weight: 500; line-height: 1.5; color: var(--dim);
+  white-space: nowrap;
+}
+.pill-bad {
+  border-color: color-mix(in srgb, var(--block) 40%, transparent);
+  background: color-mix(in srgb, var(--block) 10%, var(--bg)); color: var(--danger-text);
+}
+.pill-live::before {
+  content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--spot-text); animation: pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) { .pill-live::before { animation: none; } }
+
+/* A calm pulse (never under .6): the live pill's dot and the loading bones. */
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .6; } }
+
+/* The kit's small helpers (_kit.js clamp, notice): clamped text and a notice
+   banner. App tokens only. */
+.text-block p { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+  margin: 10px 16px 0; padding: 7px 12px; font-size: 12px; overflow-wrap: anywhere;
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-left: 3px solid var(--spot-text);
+}
+.banner-bad { border-left-color: var(--block); color: var(--danger-text); }
+
+/* ------------------------------------------------------------------------
+   The kit's look (v3, 2026-11; _kit.js widget, header, postCard, cardStrip,
+   netIcon, avatar, stateIcon, emptyState, errorState, postSkeleton): the
+   landing's loops (motion/components/apps/postory.tsx) — a panel with the
+   Postory mark, post cards with the account's avatar and network badge, the
+   networks' own tiles, the image, clamped text, the time and a state icon,
+   a strip that scrolls sideways. Dark is the landing; light is the site: white
+   cards with a soft line on the cream ground. App tokens only (build.py
+   writes them, the networks' brand colours too: --net-*).
+   ------------------------------------------------------------------------ */
+/* The kit's own names for the app tokens, per theme. */
+html {
+  --pk-ground: var(--bg);
+  --pk-card: var(--card);
+  --pk-text: var(--ink);
+  --pk-dim: var(--faint);
+  --pk-line: color-mix(in srgb, var(--ink) 10%, transparent);
+  --pk-wash: color-mix(in srgb, var(--ink) 6%, transparent);
+  --pk-lift: 0 1px 2px color-mix(in srgb, var(--ink) 7%, transparent);
+}
+html[data-theme="dark"] {
+  --pk-line: color-mix(in srgb, var(--ink) 8%, transparent);
+  --pk-wash: color-mix(in srgb, var(--ink) 8%, transparent);
+  --pk-lift: 0 0 0 0 transparent;
+}
+.pk-widget {
+  background: var(--pk-ground);
+  border-radius: calc(var(--radius) + 8px);
+  box-shadow: inset 0 0 0 1px var(--pk-line);
+  padding: 12px;
+  color: var(--pk-text);
+  overflow: hidden;
+}
+/* The panel's parts stand 10px apart. :not(:first-child) outranks a part's
+   own one-class margin reset (.pk-hint, .pk-notice, a card's p { margin: 0 }),
+   so no closing hint or note is glued to the part above it. */
+.pk-widget > :not(:first-child) { margin-top: 10px; }
+.pk-widget > .pk-head + * { margin-top: 0; }
+
+/* The header: the P on its tile, "Postory", what the call did. */
+.pk-head { display: flex; align-items: center; gap: 9px; padding: 2px 4px 11px; min-width: 0; }
+.pk-mark {
+  flex: none; width: 24px; height: 24px; border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--shell); box-shadow: inset 0 0 0 1px var(--pk-line);
+  color: var(--spot-text);
+}
+.pk-mark svg { width: 10px; height: 15px; display: block; }
+.pk-head-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 1px; }
+.pk-title { font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--pk-text); }
+.pk-sub { min-width: 0; font-size: 12px; line-height: 1.35; color: var(--pk-dim); overflow-wrap: anywhere; }
+.pk-head-link { flex: none; font-size: 12px; }
+
+/* The strip: a row that scrolls sideways and snaps; the next card peeks at
+   every width. A card is a third of the row (3 fill a 720px chat), never under
+   220px nor over 260px; with four or more, a step narrower so the fourth peeks;
+   a lone card takes up to 340px. */
+.pk-strip {
+  display: flex; align-items: stretch; gap: 10px;
+  overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+  padding-bottom: 2px;
+  scrollbar-width: thin; scrollbar-color: var(--line2) transparent;
+}
+.pk-strip > * { flex: 0 0 max(220px, min(calc((100% - 20px) / 3), 260px)); scroll-snap-align: start; }
+.pk-strip > :only-child { flex-basis: min(100%, 340px); }
+/* More than three: a step narrower, so the fourth peeks on a wide chat too. */
+.pk-strip:has(> :nth-child(4)) > * { flex-basis: max(200px, min(calc((100% - 30px) / 3.25), 250px)); }
+
+/* The post card. */
+.pk-post {
+  position: relative; display: flex; flex-direction: column; min-width: 0;
+  background: var(--pk-card); color: var(--pk-text);
+  border-radius: calc(var(--radius) + 4px);
+  box-shadow: inset 0 0 0 1px var(--pk-line), var(--pk-lift);
+  overflow: hidden;
+}
+.pk-post.is-link { cursor: pointer; transition: box-shadow .15s ease; }
+.pk-post.is-link:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--spot-text) 45%, transparent), var(--pk-lift); }
+.pk-post.is-link:focus-visible { outline: 2px solid var(--spot-text); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .pk-post.is-link { transition: none; } }
+.pk-post-top { display: flex; align-items: center; gap: 8px; padding: 10px 11px 9px; min-width: 0; }
+.pk-who { flex: 1; min-width: 0; }
+.pk-name, .pk-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pk-name { font-size: 12px; font-weight: 600; line-height: 1.25; }
+.pk-label { margin-top: 1px; font-size: 10.5px; line-height: 1.3; color: var(--pk-dim); }
+.pk-nets { flex: none; display: flex; gap: 3px; }
+.pk-net-link { display: block; padding: 0; border: 0; background: none; border-radius: 28%; cursor: pointer; line-height: 0; }
+.pk-net-link:focus-visible { outline: 2px solid var(--spot-text); outline-offset: 1px; }
+.pk-media { position: relative; flex: none; background: var(--mass); overflow: hidden; }
+.pk-media img, .pk-media video { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* A vertical clip keeps the upper part, where the face is. */
+.pk-media video { object-position: 50% 28%; }
+.pk-media-more, .pk-media-play {
+  position: absolute; display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--shell) 72%, transparent); color: var(--ink);
+}
+:root:not([data-theme="dark"]) .pk-media-more,
+:root:not([data-theme="dark"]) .pk-media-play { background: color-mix(in srgb, var(--ink) 62%, transparent); color: var(--card); }
+.pk-media-more { right: 8px; bottom: 8px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.6; }
+.pk-media-play { left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; }
+.pk-media-play svg { width: 15px; height: 15px; margin-left: 2px; }
+.pk-text {
+  padding: 9px 11px 0; font-size: 12.5px; line-height: 1.42;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.pk-text.is-read { white-space: pre-line; }
+.pk-para { display: block; }
+.pk-para + .pk-para { margin-top: .6em; }
+.pk-text.is-whole { display: block; overflow: visible; cursor: text; }
+.pk-part { padding: 9px 11px 0; font-size: 10.5px; font-weight: 600; line-height: 1.4; color: var(--pk-dim); }
+.pk-part + .pk-text { padding-top: 2px; }
+.pk-more { padding: 3px 11px 0; font-size: 12px; line-height: 1.45; }
+.pk-more[hidden] { display: none; }
+.pk-post-act { padding: 0 11px 11px; }
+.pk-post-act .pk-btn { width: 100%; min-height: 30px; padding: 4px 12px; font-size: 12px; background: var(--pk-wash); box-shadow: none; }
+.pk-tags { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 11px 0; }
+.pk-tag {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
+  padding: 1px 7px; border-radius: 999px; background: var(--pk-wash);
+  font-size: 10.5px; font-weight: 500; line-height: 1.6; color: var(--pk-dim);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pk-problem {
+  padding: 7px 11px 0; font-size: 11px; line-height: 1.35; color: var(--danger-text);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+}
+.pk-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; padding: 8px 11px 10px; }
+.pk-when { min-width: 0; font-size: 11.5px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pk-when-bit { white-space: nowrap; }
+.pk-when.is-none { font-weight: 500; color: var(--pk-dim); }
+
+/* A network's tile: its glyph on its own colour, a rounded square. */
+.pk-net {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 28%; color: var(--net-glyph); background: var(--net-mono);
+}
+.pk-net svg { display: block; width: 56%; height: 56%; }
+.pk-net-x, .pk-net-threads, .pk-net-tiktok { background: var(--net-mono); color: var(--net-mono-ink); box-shadow: inset 0 0 0 1px var(--net-mono-ring); }
+.pk-net-bluesky { background: var(--net-bluesky); }
+.pk-net-facebook { background: var(--net-facebook); }
+.pk-net-linkedin { background: var(--net-linkedin); }
+.pk-net-mastodon { background: var(--net-mastodon); }
+.pk-net-pinterest { background: var(--net-pinterest); }
+.pk-net-google_business { background: var(--net-google-business); }
+.pk-net-youtube { background: var(--net-youtube); }
+.pk-net-telegram { background: var(--net-telegram); }
+.pk-net-instagram { background: radial-gradient(circle at 30% 107%, var(--net-ig-1) 0%, var(--net-ig-2) 45%, var(--net-ig-3) 60%, var(--net-ig-4) 90%); }
+.pk-net-other { background: var(--panel); color: var(--faint); box-shadow: inset 0 0 0 1px var(--line2); }
+.pk-net-other svg { width: 64%; height: 64%; }
+/* A network the registry knows with no icon in the kit yet: its initial. */
+.pk-net-letter { display: block; font-weight: 700; line-height: 1; color: var(--dim); }
+.pk-net-more { background: var(--pk-wash); color: var(--pk-dim); font-size: 9.5px; font-weight: 700; letter-spacing: -.02em; }
+
+/* The avatar: the account's picture, else its initials on one of five light
+   tones (build.py AVATAR_TONES, light in both themes, as the landing draws
+   it); its network's tile as a badge, ringed in the card's colour. */
+.pk-av { position: relative; flex: none; display: inline-block; }
+.pk-av-face {
+  display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;
+  border-radius: 50%; overflow: hidden; font-weight: 700; letter-spacing: -.02em; line-height: 1;
+  background: linear-gradient(135deg, var(--pk-av-a), var(--pk-av-b)); color: var(--pk-av-ink);
+}
+.pk-av-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pk-av-clay { --pk-av-a: var(--av-clay); --pk-av-b: var(--av-clay-2); --pk-av-ink: var(--av-clay-ink); }
+.pk-av-blush { --pk-av-a: var(--av-blush); --pk-av-b: var(--av-blush-2); --pk-av-ink: var(--av-blush-ink); }
+.pk-av-lavender { --pk-av-a: var(--av-lavender); --pk-av-b: var(--av-lavender-2); --pk-av-ink: var(--av-lavender-ink); }
+.pk-av-mint { --pk-av-a: var(--av-mint); --pk-av-b: var(--av-mint-2); --pk-av-ink: var(--av-mint-ink); }
+.pk-av-sage { --pk-av-a: var(--av-sage); --pk-av-b: var(--av-sage-2); --pk-av-ink: var(--av-sage-ink); }
+.pk-av-badge { position: absolute; right: -14%; bottom: -14%; display: block; line-height: 0; border-radius: 30%; box-shadow: 0 0 0 1.5px var(--pk-card); }
+
+/* The state, as the calendar marks it: a lime check-calendar once scheduled,
+   a grey page while a draft, a lime check once published, red on a failure,
+   a turning ring while it publishes. */
+.pk-state {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--pk-wash); color: var(--pk-dim);
+}
+.pk-state svg { display: block; width: 58%; height: 58%; }
+.pk-state-scheduled { background: color-mix(in srgb, var(--spot) 34%, transparent); color: var(--spot-text); }
+:root[data-theme="dark"] .pk-state-scheduled { background: color-mix(in srgb, var(--spot) 16%, transparent); }
+.pk-state-published { background: var(--spot); color: var(--spot-ink); }
+.pk-state-failed { background: color-mix(in srgb, var(--block) 15%, transparent); color: var(--danger-text); }
+.pk-state-publishing svg { animation: pk-turn 1s linear infinite; }
+@keyframes pk-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pk-state-publishing svg { animation: none; } }
+
+/* Empty, error, loading. */
+.pk-empty, .pk-error {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 22px 16px 20px; text-align: center;
+  background: var(--pk-card); border-radius: calc(var(--radius) + 4px);
+  box-shadow: inset 0 0 0 1px var(--pk-line);
+}
+.pk-empty p, .pk-error p { margin: 0; }
+.pk-ico {
+  display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin-bottom: 2px;
+  border-radius: 50%; background: var(--pk-wash); color: var(--pk-dim);
+}
+.pk-ico svg { width: 17px; height: 17px; }
+.pk-empty-title { font-size: 13px; font-weight: 600; line-height: 1.4; color: var(--pk-text); overflow-wrap: anywhere; }
+.pk-empty-hint { font-size: 12px; line-height: 1.45; color: var(--pk-dim); overflow-wrap: anywhere; }
+.pk-error .pk-ico { background: color-mix(in srgb, var(--block) 15%, transparent); color: var(--danger-text); }
+.pk-error .pk-empty-title { color: var(--danger-text); }
+.pk-skel .pk-bone, .pk-skel .pk-bone-block {
+  display: block; background: var(--pk-wash); animation: pulse 1.6s ease-in-out infinite;
+}
+.pk-skel .pk-bone { height: 9px; margin: 4px 0; border-radius: 5px; }
+.pk-skel .pk-bone-thin { height: 7px; }
+.pk-skel .pk-bone-round { flex: none; height: auto; margin: 0; border-radius: 50%; }
+.pk-skel .pk-text { display: block; }
+@media (prefers-reduced-motion: reduce) { .pk-skel .pk-bone, .pk-skel .pk-bone-block { animation: none; } }
+
+/* ------------------------------------------------------------------------
+   The feed (v3, 2026-11; _kit.js metricRow, byline): the posts, the reply
+   cards and the performance card list posts as a social app does — one
+   rounded card per post, its author's avatar and network, the text, the
+   picture, the counts as small icons. App tokens only.
+   ------------------------------------------------------------------------ */
+.pk-feed { display: flex; flex-direction: column; gap: 8px; }
+.pk-item {
+  position: relative; min-width: 0; padding: 11px 12px 10px;
+  background: var(--pk-card); color: var(--pk-text);
+  border-radius: calc(var(--radius) + 4px);
+  box-shadow: inset 0 0 0 1px var(--pk-line), var(--pk-lift);
+}
+.pk-byline { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.pk-byline .pk-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; line-height: 1.3; }
+.pk-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-byline .pk-label { display: flex; min-width: 0; font-size: 11.5px; white-space: nowrap; }
+.pk-label-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pk-label-when { flex: none; white-space: pre; }
+.pk-view {
+  flex: none; display: inline-flex; align-items: center; gap: 5px;
+  margin: -4px -4px -4px 0; padding: 4px 8px 4px 4px; min-height: 30px;
+  border: 0; border-radius: 999px; background: none; cursor: pointer;
+  font-size: 11.5px; font-weight: 600; color: var(--pk-dim);
+}
+.pk-view:hover { background: var(--pk-wash); color: var(--pk-text); }
+.pk-view:focus-visible { outline: 2px solid var(--spot-text); outline-offset: 1px; }
+.pk-body { display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; min-width: 0; }
+.pk-body-main { flex: 1; min-width: 0; }
+.pk-copy {
+  margin: 0; font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
+}
+.pk-thumb {
+  position: relative; flex: none; width: 76px; height: 76px; overflow: hidden;
+  border-radius: calc(var(--radius) + 2px); background: var(--mass);
+  box-shadow: inset 0 0 0 1px var(--pk-line);
+}
+.pk-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 480px) {
+  .pk-thumb { width: 60px; height: 60px; }
+  /* A phone keeps the network tile (its title names the action): the byline's room goes to the handle. */
+  .pk-view-text { display: none; }
+}
+.pk-item .pk-tags { padding: 7px 0 0; }
+.pk-quote {
+  margin: 8px 0 0; padding: 7px 10px; min-width: 0;
+  border-radius: var(--radius); background: var(--pk-wash);
+  font-size: 12px; line-height: 1.42; color: var(--pk-dim);
+}
+.pk-quote:first-child { margin-top: 0; }
+.pk-quote-who { display: block; margin-bottom: 1px; font-size: 11px; font-weight: 600; color: var(--pk-dim); }
+.pk-quote-text { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.pk-foot-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-top: 9px; }
+.pk-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-width: 0; }
+.pk-metric {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12px; font-weight: 500; line-height: 1.3; color: var(--pk-dim);
+  font-variant-numeric: tabular-nums;
+}
+.pk-metric.is-on { color: var(--spot-text); font-weight: 600; }
+.pk-metric.is-none { font-weight: 400; }
+.pk-mi { flex: none; display: inline-block; line-height: 0; }
+.pk-mi svg { display: block; width: 100%; height: 100%; }
+.pk-aside { font-size: 11px; line-height: 1.3; color: var(--pk-dim); }
+/* A feed's controls: the sort / filter chips and the Load more button. */
+.pk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pk-chip {
+  min-height: 30px; padding: 4px 12px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--pk-wash); color: var(--pk-dim);
+  font-size: 12px; font-weight: 500; line-height: 1.5;
+}
+.pk-chip:hover:not(:disabled) { color: var(--pk-text); }
+.pk-chip[aria-pressed="true"] { background: var(--pk-card); color: var(--pk-text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--spot-text) 55%, transparent); }
+.pk-chip:disabled { opacity: .55; cursor: default; }
+.pk-chip:focus-visible, .pk-btn:focus-visible { outline: 2px solid var(--spot-text); outline-offset: 2px; }
+.pk-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 12px; }
+.pk-btn {
+  min-height: 34px; padding: 6px 16px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--pk-card); color: var(--pk-text); box-shadow: inset 0 0 0 1px var(--pk-line);
+  font-size: 12.5px; font-weight: 600; line-height: 1.5;
+}
+.pk-btn:hover:not(:disabled) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--spot-text) 55%, transparent); }
+.pk-btn:disabled { opacity: .55; cursor: default; }
+.pk-btn-accent { background: var(--spot); color: var(--spot-ink); box-shadow: none; }
+.pk-btn-accent:hover:not(:disabled) { background: var(--brand); box-shadow: none; }
+.pk-hint { margin: 0; text-align: center; font-size: 12px; line-height: 1.45; color: var(--pk-dim); overflow-wrap: anywhere; }
+.pk-hint.is-bad { color: var(--danger-text); }
+.pk-notice {
+  margin: 0; padding: 8px 11px; border-radius: var(--radius); background: var(--pk-wash);
+  font-size: 12px; line-height: 1.45; color: var(--pk-dim); overflow-wrap: anywhere;
+}
+.pk-tag.is-ok { background: color-mix(in srgb, var(--spot) 22%, transparent); color: var(--spot-text); }
+.pk-tag.is-bad { background: color-mix(in srgb, var(--block) 14%, transparent); color: var(--danger-text); }
+/* A conversation in a feed card: the post it hangs on, then its replies. */
+.pk-thread { display: flex; flex-direction: column; }
+.pk-thread > .pk-reply { padding: 10px 0 2px; }
+.pk-thread > .pk-reply + .pk-reply { margin-top: 8px; border-top: 1px solid var(--pk-line); }
+.pk-reply .pk-copy { margin-top: 6px; }
+/* A reply of yours under someone's: indented on a thin rule. */
+.pk-answer { margin: 9px 0 0 16px; padding: 2px 0 2px 12px; border-left: 2px solid color-mix(in srgb, var(--spot-text) 45%, transparent); }
+.pk-answer .pk-copy { margin-top: 5px; }
+.pk-link-btn {
+  display: inline-flex; align-items: center; min-height: 28px; padding: 3px 11px; border: 0; border-radius: 999px;
+  background: var(--pk-wash); color: var(--pk-text); cursor: pointer;
+  font-size: 11.5px; font-weight: 600; line-height: 1.4; white-space: nowrap;
+}
+.pk-link-btn:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--spot-text) 55%, transparent); }
+.pk-link-btn:focus-visible { outline: 2px solid var(--spot-text); outline-offset: 2px; }

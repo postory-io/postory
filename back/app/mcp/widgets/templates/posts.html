@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postory posts</title>
+<!-- @inline _base.css -->
+<style>
+  .pk-skel-item .pk-bone-round { width: 32px; height: 32px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<!-- @inline _bridge.js -->
+<!-- @inline _kit.js -->
+<script>
+(function () {
+  "use strict";
+  /* The posts card (v3, the landing look): the account's posts as a feed —
+   * avatar and network, date, text, thumbnail, the counts as icons. Sort
+   * chips and Load more re-call the SAME read with the SAME scope (B.pickArgs);
+   * a search pages by a larger limit; a selection shows its candidates. */
+  var B = window.PostoryBridge;
+  var K = window.PostoryKit;
+  var el = B.el;
+  var SORTS = [
+    ["recent", "Recent"], ["views", "Views"], ["likes", "Likes"],
+    ["replies", "Replies"], ["reposts", "Reposts"], ["engagement", "Engagement"]
+  ];
+  var MEDIA = { IMAGE: "Photo", VIDEO: "Video", CAROUSEL: "Album" };
+  var SEARCH_MAX = 25;
+
+  var root = document.getElementById("root");
+  var state = null;
+  var busy = false;
+  var failure = "";
+
+  /* A raw tool dict (a host that forwards neither _meta nor
+   * structuredContent) → the same shape payloads.posts_payload builds.
+   * No thumbnail and no avatar: the allowed image hosts are the server's to decide. */
+  function fromRaw(body, args) {
+    var items = Array.isArray(body.items) ? body.items : [];
+    var search = typeof args.query === "string" || items.some(function (i) { return i && i.similarity !== undefined; });
+    var acting = body.acting_as && typeof body.acting_as === "object" ? body.acting_as : {};
+    /* One account per read: its platform names every item's link. */
+    var platform = K.raw.acting(acting);
+    var handle = acting[platform];
+    var tool = search ? "search_posts" : "list_posts";
+    var picked = B.pickArgs(tool, args);
+    var fresh = body.freshness && typeof body.freshness === "object" ? body.freshness : null;
+    return {
+      v: 1, widget: "posts", tool: tool, args: picked,
+      account: typeof handle === "string" ? { handle: handle, platform: platform } : {},
+      sort: search ? undefined : (picked.sort || "recent"),
+      selection: B.selection(body),
+      has_more: !!body.has_more, next_cursor: body.next_cursor, total: body.total,
+      limit_reached: body.limit_reached === true,
+      freshness: fresh ? { stale: !!fresh.stale, as_of: fresh.last_refreshed_at } : {},
+      import_needed: K.raw.importNeeded(body),
+      views_available: K.raw.views(platform) ? undefined : false,
+      items: items.filter(function (i) { return i && typeof i === "object"; }).map(function (i) {
+        return {
+          id: i.id, created_at: i.timestamp, text: typeof i.text === "string" ? i.text : "",
+          permalink: B.postLink(i.permalink), platform: platform,
+          media_type: i.media_type || "TEXT",
+          views: i.views, likes: i.likes, replies: i.replies, reposts: i.reposts, quotes: i.quotes,
+          metrics_as_of: i.metrics_as_of, metrics_available: i.metrics_available,
+          similarity: i.similarity, is_quote_post: i.is_quote_post === true
+        };
+      })
+    };
+  }
+
+  function isSearch() { return state && state.tool === "search_posts"; }
+  function ambiguous() { return !!(state.selection && state.selection.status === "ambiguous"); }
+
+  function statsTime() {
+    var items = state.items.filter(function (i) { return i.metrics_available !== false; });
+    if (!items.length) return { showEach: false, uniform: null };
+    var minutes = items.map(function (i) {
+      var date = new Date(i.metrics_as_of);
+      return i.metrics_as_of && !isNaN(date.getTime()) ? Math.floor(date.getTime() / 60000) : null;
+    });
+    var uniform = minutes[0] !== null && minutes.every(function (minute) { return minute === minutes[0]; });
+    return { showEach: !uniform,
+      uniform: uniform ? items[0].metrics_as_of : null };
+  }
+
+  function metricAge(item) {
+    var date = new Date(item.metrics_as_of);
+    if (!item.metrics_as_of || isNaN(date.getTime())) return el("span", "pk-aside", "stats time unknown");
+    var stamp = el("time", "pk-aside", "stats as of " + B.fmtDate(item.metrics_as_of));
+    stamp.dateTime = item.metrics_as_of;
+    stamp.title = B.fmtDate(item.metrics_as_of, {
+      year: "numeric", month: "long", day: "numeric", hour: "numeric",
+      minute: "2-digit", timeZoneName: "short"
+    });
+    return stamp;
+  }
+
+  function title() {
+    var args = state.args || {};
+    var focused = state.selection;
+    if (focused) return focused.status === "ambiguous" ? "Several matching posts"
+      : focused.status === "not_found" ? "No matching saved post"
+      : focused.mode === "latest" ? "Latest matching post" : "Selected post";
+    return isSearch() && args.query ? "Posts matching “" + args.query + "”" : "Posts";
+  }
+
+  function summary() {
+    var bits = [title()];
+    if (state.account && state.account.handle) bits.push(K.who(state.account.platform, state.account.handle));
+    var shown = state.items.length;
+    if (shown || typeof state.total === "number") {
+      bits.push(typeof state.total === "number" ? shown + " of " + state.total : shown + (shown === 1 ? " post" : " posts"));
+    }
+    if (K.looksOld(state.freshness)) bits.push("may be out of date");
+    var stats = statsTime();
+    if (!stats.showEach && stats.uniform) bits.push("stats as of " + B.fmtDate(stats.uniform));
+    return bits.join(" · ");
+  }
+
+  function chips() {
+    if (isSearch() || state.selection) return null;
+    var box = el("div", "pk-chips");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "Sort posts");
+    var active = state.sort || "recent";
+    SORTS.forEach(function (s) {
+      if (s[0] === "views" && state.views_available === false) return;
+      var c = el("button", "pk-chip", s[1]);
+      c.type = "button";
+      c.setAttribute("aria-pressed", s[0] === active ? "true" : "false");
+      c.disabled = busy || !B.canCall();
+      c.addEventListener("click", function () { if (s[0] !== active) resort(s[0]); });
+      box.appendChild(c);
+    });
+    return box;
+  }
+
+  /* A row of a read over every account carries its own account's face. */
+  function face(item) {
+    var a = state.account || {};
+    var mine = !item.handle || item.handle === a.handle;
+    return { handle: item.handle || a.handle, name: item.name || (mine ? a.name : undefined),
+             avatar_url: item.avatar_url || (mine ? a.avatar_url : undefined),
+             platform: item.platform || a.platform };
+  }
+
+  function tag(text) { return el("span", "pk-tag", text); }
+
+  function card(item, stats) {
+    var c = el("article", "pk-item");
+    c.appendChild(K.byline(face(item), { when: item.created_at, permalink: item.permalink }));
+    var body = c.appendChild(el("div", "pk-body"));
+    var main = body.appendChild(el("div", "pk-body-main"));
+    if (item.text) main.appendChild(K.copy(item.text));
+    var tags = el("div", "pk-tags");
+    if (ambiguous()) tags.appendChild(tag("ID " + item.id));
+    if (item.media_type && item.media_type !== "TEXT") tags.appendChild(tag(MEDIA[item.media_type] || item.media_type));
+    if (item.is_quote_post) tags.appendChild(tag("Quote"));
+    if (typeof item.similarity === "number") tags.appendChild(tag(Math.round(item.similarity * 100) + "% match"));
+    if (tags.firstChild) main.appendChild(tags);
+    if (item.thumbnail) {
+      var thumb = body.appendChild(el("div", "pk-thumb"));
+      var img = thumb.appendChild(el("img"));
+      img.alt = "";
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.referrerPolicy = "no-referrer";
+      img.addEventListener("error", function () { thumb.remove(); });
+      img.src = item.thumbnail;
+    }
+    var foot = main.appendChild(el("div", "pk-foot-row"));
+    var sort = state.sort || "recent";
+    var row = K.metricRow(item, {
+      active: isSearch() ? null : sort,
+      // "n/a" only where the post's network counts no views (Bluesky): a page
+      // that mixes networks still shows another post's views.
+      views: typeof item.views !== "number" &&
+        (!K.raw.views(face(item).platform) || state.views_available === false) ? false : undefined,
+      none: item.metrics_available === false ? "No stats for this post" : undefined
+    });
+    K.append(foot, row);
+    if (item.metrics_available !== false && !ambiguous() && stats.showEach) foot.appendChild(metricAge(item));
+    return c;
+  }
+
+  function moreAvailable() {
+    if (!B.canCall()) return false;
+    if (isSearch()) {
+      var limit = (state.args && state.args.limit) || 10;
+      return state.limit_reached === true && limit < SEARCH_MAX;
+    }
+    return !!(state.has_more && state.next_cursor);
+  }
+
+  /* What the list was filtered by, briefly: “tea” · last 30 days. */
+  function filters() {
+    var a = state.args || {}, bits = [];
+    if (a.q) bits.push("“" + a.q + "”");
+    if (a.days) bits.push("last " + a.days + (Number(a.days) === 1 ? " day" : " days"));
+    else if (a.since || a.until) {
+      var day = { month: "short", day: "numeric", year: "numeric" };
+      bits.push((a.since ? B.fmtDate(a.since, day) : "the start") + " – " + (a.until ? B.fmtDate(a.until, day) : "now"));
+    }
+    return bits.join(" · ");
+  }
+
+  /* "Not imported" only when the account holds no post at all;
+   * an archive a filter found nothing in says "No posts match". */
+  function emptyView() {
+    if (state.import_needed === true) {
+      return K.emptyState("Your post history isn't imported yet.",
+        "Ask your AI app to import your posts; until then saved coverage may be incomplete.");
+    }
+    if (state.importing === true) return K.emptyState("Your posts are being imported.", "Ask again in a few minutes.");
+    if (state.selection && state.selection.hint) return K.emptyState("No matching post.", state.selection.hint);
+    if (isSearch()) return K.emptyState("No posts match this search.", "Try other words, or a wider date range.");
+    var by = filters();
+    return by ? K.emptyState(state.args.q ? "No posts match " + by + "." : "No posts in " + (state.args.days ? "the " : "") + by + ".", "Try other words, or a wider date range.")
+      : K.emptyState("No posts in this range.", "Ask for a wider date range.");
+  }
+
+  function footer() {
+    var box = el("div", "pk-actions");
+    if (ambiguous()) box.appendChild(el("p", "pk-hint", "Choose a candidate in chat by its ID."));
+    if (state.views_available === false && state.sort === "views") {
+      box.appendChild(el("p", "pk-hint", "Bluesky has no view counts; choose another sort."));
+    }
+    if (moreAvailable()) {
+      var btn = el("button", "pk-btn", busy ? "Loading…" : state.selection ? "More matches" : "Load more");
+      btn.type = "button";
+      btn.disabled = busy;
+      btn.addEventListener("click", loadMore);
+      box.appendChild(btn);
+    }
+    if (failure) {
+      var bad = box.appendChild(el("p", "pk-hint is-bad", failure));
+      bad.setAttribute("role", "alert");
+    }
+    return box.firstChild ? box : null;
+  }
+
+  function feedSkeleton() {
+    var feed = el("div", "pk-feed");
+    feed.setAttribute("aria-busy", "true");
+    feed.setAttribute("aria-label", "Loading");
+    for (var i = 0; i < 3; i++) {
+      var c = feed.appendChild(el("div", "pk-item pk-skel pk-skel-item"));
+      var top = c.appendChild(el("div", "pk-byline"));
+      top.appendChild(el("span", "pk-bone pk-bone-round"));
+      var who = top.appendChild(el("div", "pk-who"));
+      who.appendChild(el("span", "pk-bone")).style.width = "40%";
+      who.appendChild(el("span", "pk-bone pk-bone-thin")).style.width = "25%";
+      var body = c.appendChild(el("div", "pk-body-main"));
+      body.appendChild(el("span", "pk-bone")).style.width = "92%";
+      body.appendChild(el("span", "pk-bone")).style.width = "70%";
+      body.appendChild(el("span", "pk-bone pk-bone-thin")).style.width = "50%";
+    }
+    return feed;
+  }
+
+  function paint(node) { B.clear(root); root.appendChild(node); }
+
+  function render(loading) {
+    var feed;
+    if (loading) feed = feedSkeleton();
+    else if (!state.items.length) feed = emptyView();
+    else {
+      feed = el("div", "pk-feed");
+      var stats = statsTime();
+      state.items.forEach(function (i) { feed.appendChild(card(i, stats)); });
+    }
+    paint(K.widget(K.header("Postory", summary()), chips(), feed, loading ? null : footer()));
+  }
+
+  function args(extra) {
+    var a = B.pickArgs(state.tool, state.args || {});
+    for (var j in extra) { if (Object.prototype.hasOwnProperty.call(extra, j)) a[j] = extra[j]; }
+    return a;
+  }
+
+  /* Our own copy on failure — the host's error text is not the card's to show. */
+  function run(tool, a, merge, failed, loading) {
+    busy = true;
+    failure = "";
+    render(loading);
+    B.callTool(tool, a).then(function (p) {
+      busy = false;
+      p.items = Array.isArray(p.items) ? p.items : [];
+      state = merge ? merge(p) : p;
+      render();
+    }, function () {
+      busy = false;
+      failure = failed || "Couldn't load more. Try again.";
+      render();
+    });
+  }
+
+  function resort(sort) {
+    run("list_posts", args({ sort: sort }), null, "Couldn't sort your posts. Try again.", true);
+  }
+
+  function loadMore() {
+    if (busy) return;
+    if (isSearch()) {
+      var limit = Math.min(SEARCH_MAX, ((state.args && state.args.limit) || 10) + 10);
+      run("search_posts", args({ limit: limit }));
+      return;
+    }
+    var before = state;
+    run("list_posts", args({ cursor: before.next_cursor }), function (p) {
+      p.items = before.items.concat(p.items || []);
+      p.args = before.args;
+      return p;
+    });
+  }
+
+  function loadingView() { paint(K.widget(K.header("Postory", "Loading posts…"), feedSkeleton())); }
+
+  loadingView();
+  B.start({
+    name: "posts",
+    fromRaw: fromRaw,
+    onInput: function () { if (!state) loadingView(); },
+    onResult: function (p) {
+      p.items = Array.isArray(p.items) ? p.items : [];
+      state = p;
+      busy = false;
+      failure = "";
+      render();
+    },
+    onError: function (msg) {
+      if (!state) paint(K.widget(K.header("Postory", "Posts"), K.errorState(msg)));
+    }
+  });
+})();
+</script>
+</body>
+</html>

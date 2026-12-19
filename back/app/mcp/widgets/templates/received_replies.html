@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postory replies to you</title>
+<!-- @inline _base.css -->
+<style>
+  .rr-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<!-- @inline _bridge.js -->
+<!-- @inline _kit.js -->
+<script>
+(function () {
+  "use strict";
+  /* "Replies to you" (v3, the landing look): the replies people left on your
+   * posts, as a feed grouped under the post they answer — each author's
+   * avatar (initials: platform data carries no picture) and network, the
+   * text, its counts, your answer when there is one. The Unanswered / All
+   * chips and Load more re-call the listing with its own scope; the drafting
+   * batch (no controls) is the model's working set, shown, never acted on. */
+  var B = window.PostoryBridge;
+  var K = window.PostoryKit;
+  var el = B.el;
+  var TOOL = "list_received_replies";
+  var QUOTE_SHOWN = 160;
+  var INITIAL_ROWS = 5;
+
+  var root = document.getElementById("root");
+  var state = null;
+  var busy = false;
+  var expanded = false;
+  var failure = "";
+
+  function paint(node) { B.clear(root); root.appendChild(node); }
+  function visibleCount() { return expanded ? state.items.length : Math.min(state.items.length, INITIAL_ROWS); }
+  function ambiguous() { return !!(state.selection && state.selection.status === "ambiguous"); }
+
+  function title() {
+    if (state.selection) return state.selection.status === "ambiguous" ? "Several matching comments"
+      : state.selection.status === "not_found" ? "No matching saved comment"
+      : state.selection.mode === "latest" ? (state.unanswered_only ? "Latest matching unanswered comment" : "Latest matching comment") : "Selected comment";
+    return state.controls ? "Replies to you" : "Replies to answer";
+  }
+
+  function summary() {
+    var bits = [title()];
+    if (state.account && state.account.handle) bits.push(K.who(state.account.platform, state.account.handle));
+    else if (state.accounts > 1) bits.push(state.accounts + " accounts");
+    var shown = visibleCount();
+    var total = typeof state.total === "number" ? state.total : state.items.length;
+    if (state.selection) bits.push(shown + (ambiguous() ? " candidates" : shown === 1 ? " comment" : " comments"));
+    else if (state.items.length) bits.push(shown + " of " + total + (state.has_more && typeof state.total !== "number" ? " loaded" : "") + " shown");
+    if (!state.selection && !state.unanswered_only && Number.isInteger(state.unanswered_total) && state.unanswered_total >= 0)
+      bits.push(state.unanswered_total + " unanswered");
+    if (K.looksOld(state.freshness)) bits.push("may be out of date");
+    return bits.join(" · ");
+  }
+
+  /* "Updated …" and what this read paid (K.freshLine). */
+  function freshness() {
+    var text = K.freshLine(state.freshness);
+    return text ? el("p", "pk-aside", text) : null;
+  }
+
+  function chips() {
+    if (!state.controls || state.selection) return null;
+    var box = el("div", "pk-chips");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "Which replies");
+    [[true, "Unanswered"], [false, "All"]].forEach(function (c) {
+      var chip = el("button", "pk-chip", c[1]);
+      chip.type = "button";
+      chip.setAttribute("aria-pressed", c[0] === state.unanswered_only ? "true" : "false");
+      chip.disabled = busy || !B.canCall();
+      chip.addEventListener("click", function () { if (c[0] !== state.unanswered_only) refilter(c[0]); });
+      box.appendChild(chip);
+    });
+    return box;
+  }
+
+  function tag(text, tone) { return el("span", "pk-tag" + (tone ? " is-" + tone : ""), text); }
+
+  function linkButton(label, url) {
+    var href = B.postLink(url);
+    if (!href) return null;
+    var btn = el("button", "pk-link-btn", label);
+    btn.type = "button";
+    btn.addEventListener("click", function () { B.openLink(href); });
+    return btn;
+  }
+
+  /* The post a reply answers, quoted once above its replies. */
+  function parentQuote(item) {
+    var parent = item.in_reply_to || {};
+    if (!parent.text) return null;
+    var q = el("div", "pk-quote");
+    var when = parent.posted_at ? K.fmtWhen(parent.posted_at) : "";
+    // Over several accounts each post says whose it is.
+    var own = item.owner || {};
+    var whose = own.handle ? " · " + K.who(own.platform, own.handle) : "";
+    q.appendChild(el("span", "pk-quote-who", (parent.kind === "reply" ? "On your reply" : "On your post") + whose + (when ? " · " + when : "")));
+    q.appendChild(el("span", "pk-quote-text", K.copyText(K.raw.text(parent.text, QUOTE_SHOWN))));
+    return q;
+  }
+
+  function reply(item) {
+    var r = el("div", "pk-reply");
+    var author = item.author || {};
+    var face = { handle: author.username, name: author.display_name, platform: item.platform };
+    var label = [];
+    if (author.username) label.push("@" + author.username);
+    if (typeof author.followers === "number") label.push(B.fmtNum(author.followers) + " followers");
+    var tags = el("span", "pk-tags");
+    tags.style.padding = "0";
+    if (author.verified) tags.appendChild(tag("Verified"));
+    if (item.answered) tags.appendChild(tag("Answered", "ok"));
+    if (item.low_quality) tags.appendChild(tag("Low quality"));
+    if (item.unavailable) tags.appendChild(tag("Unavailable", "bad"));
+    if (typeof item.similarity === "number") tags.appendChild(tag(Math.round(item.similarity * 100) + "% match"));
+    if (ambiguous()) tags.appendChild(tag("ID " + item.id));
+    r.appendChild(K.byline(face, { when: item.posted_at, permalink: item.permalink, label: label.join(" · "),
+                                   extra: tags.firstChild ? tags : null }));
+    if (item.text) r.appendChild(K.copy(item.text));
+    var foot = el("div", "rr-foot");
+    K.append(foot, K.metricRow(item.metrics || {}, { views: state.views_available === false ? false : undefined }));
+    if (!item.answered && !item.unavailable) K.append(foot, linkButton("Reply on " + K.netName(item.platform || ((state || {}).account || {}).platform), item.reply_url));
+    if (foot.firstChild) r.appendChild(foot);
+
+    if (item.my_answer) {
+      var mine = r.appendChild(el("div", "pk-answer"));
+      var me = item.owner || state.account || {};
+      mine.appendChild(K.byline({ handle: me.handle, name: me.name, avatar_url: me.avatar_url, platform: item.platform || me.platform },
+        { when: item.my_answer.posted_at, permalink: item.my_answer.permalink, size: 24,
+          label: "Your answer" + (me.handle ? " · @" + me.handle : "") }));
+      if (item.my_answer.text) mine.appendChild(K.copy(item.my_answer.text));
+    }
+    return r;
+  }
+
+  /* Consecutive replies on the same post share one quote of it. */
+  function groups(items) {
+    var out = [];
+    items.forEach(function (item) {
+      var p = item.in_reply_to || {};
+      var own = item.owner || {};
+      var key = (own.platform || "") + "|" + (own.handle || "") + "|" + (p.kind || "") + "|" + (p.text || "");
+      var last = out[out.length - 1];
+      if (last && last.key === key && p.text) last.items.push(item);
+      else out.push({ key: key, items: [item] });
+    });
+    return out;
+  }
+
+  function feed() {
+    var list = el("div", "pk-feed");
+    groups(state.items.slice(0, visibleCount())).forEach(function (g) {
+      var card = list.appendChild(el("section", "pk-item pk-thread"));
+      K.append(card, parentQuote(g.items[0]));
+      g.items.forEach(function (i) { card.appendChild(reply(i)); });
+    });
+    return list;
+  }
+
+  function emptyView() {
+    if (state.import_needed === true) {
+      return K.emptyState("Your comment history isn't imported yet.",
+        "Ask your AI app to import your replies; until then saved coverage may be incomplete.");
+    }
+    if (state.importing === true) return K.emptyState("Your replies are being imported.", "Ask again in a few minutes.");
+    if (state.selection && state.selection.hint) return K.emptyState("No matching comment.", state.selection.hint);
+    if (!state.controls) return K.emptyState("No replies waiting for an answer.");
+    return K.emptyState(state.unanswered_only ? "No unanswered replies in this range." : "No replies in this range.",
+      state.unanswered_only ? "You're all caught up." : "Ask for a wider date range.");
+  }
+
+  function footer() {
+    var box = el("div", "pk-actions");
+    if (state.items.length > INITIAL_ROWS) {
+      var toggle = el("button", "pk-btn", expanded ? "Collapse" : "Show more (" + (state.items.length - INITIAL_ROWS) + ")");
+      toggle.type = "button";
+      toggle.addEventListener("click", function () { expanded = !expanded; render(); });
+      box.appendChild(toggle);
+    }
+    var more = state.controls && B.canCall() && state.has_more && state.next_cursor;
+    if (more) {
+      var btn = el("button", "pk-btn", busy ? "Loading…" : state.selection ? "More matches" : "Load more");
+      btn.type = "button";
+      btn.disabled = busy;
+      btn.addEventListener("click", loadMore);
+      box.appendChild(btn);
+    }
+    var hints = el("div", "pk-actions");
+    if (ambiguous()) hints.appendChild(el("p", "pk-hint", "Choose a candidate in chat by its ID."));
+    if (!state.controls && state.items.length) {
+      hints.appendChild(el("p", "pk-hint", "Ask in the chat to draft answers — nothing is sent from this card."));
+    }
+    if (failure) hints.appendChild(el("p", "pk-hint is-bad", failure)).setAttribute("role", "alert");
+    var out = el("div");
+    if (box.firstChild) out.appendChild(box);
+    if (hints.firstChild) { if (box.firstChild) hints.style.marginTop = "8px"; out.appendChild(hints); }
+    return out.firstChild ? out : null;
+  }
+
+  function loadingFeed() {
+    var list = el("div", "pk-feed pk-skel");
+    list.setAttribute("aria-busy", "true");
+    list.setAttribute("aria-label", "Loading");
+    for (var i = 0; i < 3; i++) {
+      var c = list.appendChild(el("div", "pk-item"));
+      c.appendChild(el("span", "pk-bone pk-bone-thin")).style.width = "55%";
+      c.appendChild(el("span", "pk-bone")).style.width = "35%";
+      c.appendChild(el("span", "pk-bone")).style.width = "90%";
+    }
+    return list;
+  }
+
+  function render(loading) {
+    var body = loading ? loadingFeed() : state.items.length ? feed() : emptyView();
+    paint(K.widget(K.header("Postory", summary()), loading ? null : freshness(), chips(), body,
+      loading ? null : footer()));
+  }
+
+  function args(extra) {
+    var a = B.pickArgs(TOOL, state.args || {});
+    for (var k in extra) { if (Object.prototype.hasOwnProperty.call(extra, k)) a[k] = extra[k]; }
+    return a;
+  }
+
+  function run(a, merge, failed, loading) {
+    busy = true;
+    failure = "";
+    render(loading);
+    B.callTool(TOOL, a).then(function (p) {
+      busy = false;
+      p.items = Array.isArray(p.items) ? p.items : [];
+      if (!merge) expanded = false;
+      state = merge ? merge(p) : p;
+      render();
+    }, function () {
+      busy = false;
+      failure = failed || "Couldn't load more. Try again.";
+      render();
+    });
+  }
+
+  function refilter(unanswered) {
+    run(args({ unanswered_only: unanswered }), null, "Couldn't change the filter. Try again.", true);
+  }
+
+  function loadMore() {
+    if (busy) return;
+    var before = state;
+    run(args({ cursor: before.next_cursor }), function (p) {
+      p.items = before.items.concat(p.items);
+      p.args = before.args;
+      expanded = true;
+      return p;
+    });
+  }
+
+  /* Raw mode (_kit.js raw): the tool's own JSON, text and platform links only. The
+   * drafting batch is told apart by its ``examples``, never read beyond that
+   * test. The chips and Load more still work: a read tool's replay comes back
+   * through this same function. */
+  function fromRaw(body, a) {
+    var R = K.raw;
+    var items = R.rows(body.items);
+    var batch = body.examples !== undefined || items.some(function (i) { return i.examples !== undefined; });
+    // A template names only the read tools (lint), so the batch is marked
+    // by ``controls: false`` alone.
+    var picked = batch ? {} : B.pickArgs(TOOL, a);
+    var out = {
+      v: 1, widget: "received_replies", tool: batch ? "batch" : TOOL, args: picked, raw: true, controls: !batch,
+      account: R.account(body), freshness: R.freshness(body), import_needed: R.importNeeded(body),
+      selection: B.selection(body), accounts: R.rows(body.accounts).length,
+      unanswered_only: picked.unanswered_only !== false, has_more: body.has_more === true,
+      next_cursor: R.str(body.next_cursor, 1024), total: R.num(body.total),
+      unanswered_total: R.num(body.unanswered_total),
+      items: items.map(function (i) {
+        var au = R.obj(i.author), parent = R.obj(i.in_reply_to), mine = R.obj(i.my_answer);
+        var m = R.obj(i.metrics), metrics = {};
+        var permalink = B.postLink(i.permalink), platform = R.platform(permalink);
+        ["likes", "reposts", "replies", "quotes", "views"].forEach(function (k) { if (R.num(m[k]) !== undefined) metrics[k] = m[k]; });
+        return {
+          id: R.str(String(i.id || ""), 100), text: R.text(i.text) || "", posted_at: R.str(i.posted_at, 40),
+          permalink: permalink, platform: platform, reply_url: B.postLink(i.reply_url), metrics: metrics,
+          author: { username: R.handle(au.username, platform), display_name: R.str(au.display_name, 100),
+                    followers: R.num(au.followers), verified: au.verified === true },
+          in_reply_to: { text: R.text(parent.text), kind: R.str(parent.kind, 20) },
+          owner: i.connection_id && R.handle(i.handle, platform) ? { platform: platform, handle: R.handle(i.handle, platform) } : undefined,
+          answered: i.answered === true, low_quality: i.low_quality === true,
+          unavailable: i.unavailable === true, similarity: R.num(i.similarity),
+          my_answer: K.isObj(i.my_answer) ? { text: R.text(mine.text), posted_at: R.str(mine.posted_at, 40),
+                                                 permalink: B.postLink(mine.permalink) } : undefined
+        };
+      })
+    };
+    var acting = R.obj(body.acting_as);
+    if (out.account.handle) out.account.platform = R.acting(acting);
+    return out;
+  }
+
+  function loadingView() { paint(K.widget(K.header("Postory", "Loading replies…"), loadingFeed())); }
+
+  loadingView();
+  B.start({
+    name: "received_replies",
+    fromRaw: fromRaw,
+    onInput: function () { if (!state) loadingView(); },
+    onResult: function (p) {
+      p.items = Array.isArray(p.items) ? p.items : [];
+      state = p;
+      busy = false;
+      expanded = false;
+      failure = "";
+      render();
+    },
+    onError: function (msg) {
+      if (!state) paint(K.widget(K.header("Postory", "Replies to you"), K.errorState(msg)));
+    }
+  });
+})();
+</script>
+</body>
+</html>

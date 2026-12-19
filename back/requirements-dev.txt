@@ -1,0 +1,23 @@
+# Test-only dependencies. Installed in the DEV image (back/Dockerfile) and in CI.
+# Never installed in Dockerfile.prod.
+-r requirements.txt
+
+# pytest itself lived in requirements.txt until 2026-07-29, which put the test
+# runner in the production image. Ranges, not `==`, for the same
+# reason as everything else here: constraints.txt (inherited through the
+# `-r requirements.txt` above) already pins what they resolve to — pytest 9.0.3
+# and pytest-asyncio 1.3.0.
+pytest>=9.0.3,<10
+pytest-asyncio>=1.3,<2
+pytest-cov>=7.0,<8            # pytest 9 compatible
+pytest-xdist>=3.8,<4
+# Added 2026-07-29 after a deadlock between a test's uncommitted row locks and its
+# own fixture teardown wedged a full suite run for 1h53m with no output and no
+# failure — the run looked identical to a slow one. A per-test ceiling turns that
+# class of bug into a named failing test instead of a silent wall.
+pytest-timeout>=2.4,<3
+respx>=0.22,<0.23             # httpx 0.28 compatible
+fakeredis[lua]>=2.26,<3
+freezegun>=1.5,<2
+moto[s3]>=5.1,<6
+hypothesis>=6.100,<7          # property-based tests (tests/unit/property/)

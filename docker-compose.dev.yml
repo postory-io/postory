@@ -1,0 +1,111 @@
+# Working on Postory itself: the app from this checkout, reloading on every save. Laid over docker-compose.yml:
+#
+#   ./setup.sh                                   # once, as for any install (http://localhost:3000 is fine)
+#   make dev                                     # = docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+#   make test-back ARGS=tests/unit/agents        # pytest in its own throwaway database
+#   make test-front ARGS=src/components/auth     # vitest, beside the dev server
+#   make logs                                    # every service's output
+#
+# A change under back/app restarts the API and the workers; one under front/src shows in the browser at once.
+
+x-dev-back: &dev-back
+  # One image for every service below that uses it, named after this copy's project.
+  image: ${COMPOSE_PROJECT_NAME:-postory}-back-dev
+  build:
+    context: ./back
+    target: dev
+  pull_policy: build
+  volumes:
+    - ./back:/app
+
+services:
+  back:
+    <<: *dev-back
+    command: uvicorn app.main:app --host 0.0.0.0 --port 5551 --reload --reload-dir app
+    healthcheck:
+      start_period: 180s
+
+  worker:
+    <<: *dev-back
+    command: watchfiles --filter python "celery -A app.celery_app worker -Q celery,publish --loglevel=info --concurrency=2" app
+
+  agent-worker:
+    <<: *dev-back
+    command: watchfiles --filter python "python -m app.turn_worker" app
+
+  beat:
+    <<: *dev-back
+
+  migrate:
+    <<: *dev-back
+
+  bucket:
+    <<: *dev-back
+
+  # next dev on the mounted front; its packages live in a volume of their own, installed at the first start.
+  front:
+    image: node:22-alpine
+    build: !reset null
+    pull_policy: missing
+    working_dir: /app
+    # npm writes into the mounted checkout, which belongs to you, not to the container's user.
+    cap_drop: !reset []
+    mem_limit: 4g
+    memswap_limit: 4g
+    environment:
+      NEXT_PUBLIC_API_URL: /
+      NEXT_TELEMETRY_DISABLED: "1"
+      NODE_OPTIONS: --max-old-space-size=3072
+    command: sh -ec "[ -d node_modules/next ] || npm ci; exec npx next dev --hostname 0.0.0.0 --port $${PORT}"
+    volumes:
+      - ./front:/app
+      - front-modules:/app/node_modules
+      - front-next:/app/.next
+
+  # The back end's tests, in a database of their own that they make and drop (tests/conftest.py).
+  back-test:
+    <<: *dev-back
+    profiles: [tests]
+    restart: "no"
+    # The whole suite peaks near 1.8 GiB; a cap of its own, as the app's services have, keeps a runaway test in
+    # this container rather than the machine.
+    mem_limit: 3g
+    memswap_limit: 3g
+    # Only what CI gives them: your .env's keys and addresses would change what the tests expect.
+    env_file: !reset []
+    environment:
+      POSTORY_EDITION: open
+      DATABASE_URL: postgresql://postory:${POSTGRES_PASSWORD:?run ./setup.sh first}@postgres:5432/postory
+      REDIS_URL: redis://redis:6379/2
+      CELERY_BROKER_URL: redis://redis:6379/2
+      CELERY_RESULT_BACKEND: redis://redis:6379/3
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    volumes:
+      - ./back:/app
+      # The whole checkout, read-only, for the tests that read front/ or the compose files (tests/support/repo.py).
+      - .:/repo:ro
+    entrypoint: ["python", "-m", "pytest"]
+    command: []
+
+  # The front's tests, beside the dev server rather than inside it (vitest.config.mts refuses /app): the same
+  # checkout and packages under /work, with a memory cap of their own.
+  front-test:
+    image: node:22-alpine
+    profiles: [tests]
+    restart: "no"
+    working_dir: /work
+    mem_limit: 4g
+    memswap_limit: 4g
+    environment:
+      NODE_OPTIONS: --max-old-space-size=3072
+    volumes:
+      - ./front:/work
+      - front-modules:/work/node_modules
+    entrypoint: ["sh", "-ec", "[ -d node_modules/next ] || npm ci; exec \"$$@\"", "--"]
+    command: ["npx", "vitest", "run"]
+
+volumes:
+  front-modules:
+  front-next:

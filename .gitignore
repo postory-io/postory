@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.next/
+__pycache__/
+*.pyc
+.pytest_cache/
+# ./backup.sh's folders: the database, files and .env with its keys
+backups/

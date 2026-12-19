@@ -1,0 +1,310 @@
+# Backend dependency lock (constraints file) — DO NOT HAND-EDIT.
+#
+# WHY: requirements.txt lists ~45 direct packages; the image actually installs 197
+# distributions. Without this file every transitive dep (starlette, kombu, protobuf,
+# the google-* and litellm trees, ...) resolves to whatever is newest on PyPI at
+# `docker build` time, so a single compromised patch release of any of them lands in
+# the container that holds the app's secret keys and every user's OAuth tokens.
+#
+# HOW IT IS APPLIED: requirements.txt starts with `-c constraints.txt`, so every
+# install path picks it up automatically — back/Dockerfile (-r requirements-dev.txt,
+# which -r's requirements.txt), back/Dockerfile.prod (-r requirements.txt), CI
+# (.github/workflows/tests.yml) and any local venv. Constraints only pin versions;
+# they never install anything, so the dev-only entries below are inert in the prod
+# build. That is why `pytest` and `pytest-asyncio` are still pinned here after
+# moving out of requirements.txt into requirements-dev.txt — a pin is
+# not an install, and removing them would unpin the dev/CI environment.
+#
+# WHAT THESE VALUES ARE: `pip freeze` of the working container, verbatim — this lock
+# is a snapshot for reproducibility, NOT an upgrade. The exceptions are deliberate
+# security bumps, each also changed in requirements.txt:
+#   python-multipart  0.0.22 -> 0.0.32  GHSA-pp6c-gr5w-3c5g / GHSA-5rvq-cxj2-64vf /
+#                                       GHSA-mj87-hwqh-73pj
+#   Crawl4AI          0.8.6  -> 0.9.2   clears 4 CRITICAL + 5 HIGH. No new
+#                                       transitive deps: 0.8.6 and 0.9.2 declare the
+#                                       same requires_dist apart from lxml ~=5.3 ->
+#                                       <7,>=5.3, which the pinned 5.4.0 satisfies.
+#                                       playwright stays >=1.49.0 — no browser pin move.
+#   pydantic-settings 2.12.0 -> 2.14.2  GHSA-4xgf-cpjx-pc3j (symlink escape in
+#                                       NestedSecretsSettingsSource, which we do not
+#                                       use — bumped because it is cheap, not urgent)
+#   google-adk        2.6.1  -> 2.9.0   feature bump. Drags its own
+#                                       floors: google-genai 2.9.0 -> 2.23.0 (ADK
+#                                       2.9.0 declares <3,>=2.19) and google-auth
+#                                       2.49.2 -> 2.58.0 (google-genai 2.23.0
+#                                       declares <3.0.0,>=2.56.0). tzlocal left the
+#                                       resolved set — ADK dropped it and nothing
+#                                       else asks for it. aiohttp stayed: it left
+#                                       ADK's core deps for the all/mcp/slack
+#                                       extras, but crawl4ai requires it directly.
+#   google-adk        2.9.0  -> 2.12.0  feature bump. ADK 2.12.0
+#                                       declares google-genai<3,>=2.30, so
+#                                       google-genai 2.23.0 -> 2.32.0 (google-auth
+#                                       floor unchanged at >=2.56.0). The stale
+#                                       httpx-sse pin left with it: mcp 1.x asked
+#                                       for it, mcp 2.2.0 does not, and the image
+#                                       no longer installs it.
+#   google-adk        2.12.0 -> 2.13.0  feature bump. Core now
+#                                       requires Authlib >=1.9.1 for CVE fixes;
+#                                       Authlib 1.7.2 -> 1.9.1. Existing
+#                                       cryptography 47.0.0 and joserfc 1.7.4
+#                                       satisfy its dependency floors. ADK's
+#                                       google-genai floor remains >=2.30.
+#
+#   security sweep    2026-11-14: Dependabot's open alerts. Each pin
+#                                       moved to the lowest release that clears its
+#                                       alerts; python-jose (no fixed release) left
+#                                       for PyJWT, taking ecdsa and rsa with it. Floors
+#                                       the bumps dragged: fastapi-mail 1.6.4 -> 1.6.6
+#                                       and pyOpenSSL 26.2.0 -> 26.4.0 (both capped
+#                                       cryptography below 50); google-adk 2.13.0 ->
+#                                       2.14.0 (2.13 capped opentelemetry-api <=1.44),
+#                                       opentelemetry-sdk 1.45.2 / semantic-conventions
+#                                       0.66b2 with it; yarl 1.25.1 (aiohttp 3.14.4);
+#                                       openapi-pydantic 0.6.0 (fastmcp 4.1.2).
+#   google-adk        2.14.0 -> 2.15.0  feature bump. ADK 2.15.0
+#                                       declares google-genai<3,>=2.34, so
+#                                       google-genai 2.32.0 -> 2.34.0 (its floors —
+#                                       google-auth >=2.56, httpx >=0.28.1, pydantic
+#                                       >=2.12.5 — already met), and watchdog<8,>=7,
+#                                       so watchdog 6.0.0 -> 7.1.0. Session schema
+#                                       unchanged: no migration. Regenerated from
+#                                       the image's freeze, so weasyprint's stale
+#                                       tree left (cssselect2, fonttools, pydyf,
+#                                       pyphen, tinycss2, tinyhtml5, webencodings,
+#                                       zopfli): dropped weasyprint from
+#                                       requirements.txt but kept these pins.
+#   google-adk        2.15.0 -> 2.15.1  stability patch. Dependency
+#                                       ranges and session schema unchanged;
+#                                       no transitive bumps or migration.
+#   google-adk        2.15.1 -> 2.16.0  feature bump. Only google-genai's
+#                                       ceiling moved (<3 -> <4); 2.34.0 stays, so no
+#                                       transitive bumps. Session schema unchanged:
+#                                       no migration.
+#   google-adk        2.16.0 -> 2.17.1  feature bump. Dependency ranges
+#                                       of the [db] extra and google-genai unchanged;
+#                                       the v1 session schema changed key collation on
+#                                       MySQL/MariaDB only, so Postgres needs no migration.
+#   crawl4ai          0.9.2  -> removed: no browser in
+#                                       the backend; links are read by Exa /contents
+#                                       and a guarded plain fetch. Its 31-pin tree
+#                                       left with it (playwright, patchright, scipy,
+#                                       nltk, shapely, unclecode-litellm, pyOpenSSL,
+#                                       h2, ...), checked against the rebuilt image's
+#                                       freeze; no other pin moved. aiohttp, numpy,
+#                                       pillow, psutil, requests, greenlet and lxml
+#                                       stay (other packages require them).
+#   tinytag           new 2.3.2: an audio file's
+#                                       length. Pure Python, no dependencies, so no
+#                                       other pin moves.
+#   av                new 19.0.2        MEDIA Save frame: added it
+#                                       to requirements.txt only; pinned here from the
+#                                       image's freeze. No dependencies, no pin moves.
+#
+# REGENERATE (only after intentionally changing a version in requirements.txt):
+#   # First bump the same package HERE too, otherwise the build cannot resolve:
+#   # this file constrains the very install that is supposed to regenerate it.
+#   # Repeat for each transitive floor pip then reports as conflicting.
+#   docker compose build back && docker compose up -d back
+#   docker compose exec -T back pip freeze > back/constraints.txt.new
+#   # then re-apply this header on top of the new list
+# Always regenerate INSIDE the linux/cpython-3.12 image, never on macOS — the
+# resolved set is platform-dependent.
+#
+# NOTE: pinned versions freeze out upstream security fixes. When a `pip-audit`/
+# Dependabot alert names a package here, bump it here (and in requirements.txt if it
+# is a direct dep) rather than deleting the pin.
+
+aiofile==3.12.3
+aiohappyeyeballs==2.7.1
+aiohttp==3.14.4
+aiosignal==1.4.0
+aiosmtplib==5.1.2
+aiosqlite==0.22.1
+alembic==1.18.3
+amqp==5.3.1
+annotated-doc==0.0.4
+annotated-types==0.8.0
+anyio==4.14.2
+asyncpg==0.30.0
+attrs==26.1.0
+Authlib==1.9.1
+av==19.0.2
+bcrypt==4.0.1
+beartype==0.22.9
+billiard==4.2.4
+blinker==1.9.0
+boto3==1.43.9
+botocore==1.43.56
+cachetools==7.1.2
+caio==0.12.2
+celery==5.4.0
+certifi==2026.10.18
+cffi==2.1.0
+charset-normalizer==3.4.9
+click==8.4.2
+click-didyoumean==0.3.1
+click-plugins==1.1.1.2
+click-repl==0.3.0
+coverage==7.15.2
+cryptography==50.0.0
+cyclopts==4.23.0
+Deprecated==1.3.1
+distro==1.9.0
+dnspython==2.9.2
+docstring_parser==0.18.0
+email-validator==2.3.0
+exa-py==2.13.0
+exceptiongroup==1.3.1
+execnet==2.1.2
+fakeredis==2.37.0
+fastapi==0.136.3
+fastapi-mail==1.6.6
+fastmcp==4.1.2
+fastmcp-slim==4.1.2
+fastuuid==0.14.0
+filelock==4.3.0
+freezegun==1.5.5
+frozenlist==1.8.0
+fsspec==2026.6.0
+google-adk==2.17.1
+google-api-core==2.33.0
+google-auth==2.58.0
+google-cloud-core==2.6.0
+google-cloud-monitoring==2.31.0
+google-cloud-spanner==3.69.0
+google-genai==2.34.0
+googleapis-common-protos==1.75.0
+graphviz==0.21
+greenlet==3.5.4
+griffelib==2.2.0
+grpc-google-iam-v1==0.14.4
+grpc-interceptor==0.15.4
+grpcio==1.83.0
+grpcio-status==1.83.0
+h11==0.16.0
+hf-xet==1.5.2
+httpcore==1.0.9
+httpcore2==2.13.0
+httptools==0.8.0
+httpx==0.28.1
+httpx2==2.13.0
+huggingface_hub==1.24.0
+hypothesis==6.161.5
+idna==3.18
+importlib_metadata==8.9.0
+iniconfig==2.3.0
+jaraco.classes==3.4.0
+jaraco.context==6.1.2
+jaraco.functools==4.6.0
+jeepney==0.9.0
+Jinja2==3.1.6
+jiter==0.16.0
+jmespath==1.1.0
+joserfc==1.7.6
+jsonref==1.1.0
+jsonschema==4.26.0
+jsonschema-path==0.5.0
+jsonschema-specifications==2025.9.1
+keyring==25.7.0
+kombu==5.6.2
+limits==5.8.0
+litellm==1.100.4
+lupa==2.8
+lxml==6.1.0
+Mako==1.4.2
+markdown-it-py==4.2.0
+MarkupSafe==3.0.3
+mcp==2.2.0
+mcp-types==2.2.0
+mdurl==0.1.2
+mmh3==5.2.1
+more-itertools==11.1.0
+moto==5.2.2
+multidict==6.9.1
+numpy==2.5.1
+openai==2.48.0
+openapi-pydantic==0.6.0
+opentelemetry-api==1.45.2
+opentelemetry-resourcedetector-gcp==1.14.0
+opentelemetry-sdk==1.45.2
+opentelemetry-semantic-conventions==0.66b2
+orjson==3.11.9
+packaging==26.2
+pathable==0.6.0
+pgvector==0.4.2
+pillow==13.0.0
+platformdirs==4.11.3
+pluggy==1.6.0
+prompt_toolkit==3.0.52
+propcache==0.5.2
+proto-plus==1.28.2
+protobuf==7.35.1
+psutil==6.1.1
+psycopg2-binary==2.9.11
+py-key-value-aio==0.4.5
+py-partiql-parser==0.6.3
+pyasn1==0.6.5
+pyasn1_modules==0.4.2
+pycparser==3.0
+pydantic==2.13.4
+pydantic-settings==2.14.2
+pydantic_core==2.46.4
+Pygments==2.20.0
+PyJWT==2.15.0
+pypdfium2==5.15.2
+pyperclip==1.11.0
+pytest==9.0.3
+pytest-asyncio==1.3.0
+pytest-cov==7.1.0
+pytest-timeout==2.4.0
+pytest-xdist==3.8.0
+python-dateutil==2.9.0.post0
+python-docx==1.2.0
+python-dotenv==1.2.2
+python-multipart==0.0.32
+PyYAML==6.0.3
+qrcode==8.0
+redis==5.2.1
+referencing==0.37.0
+regex==2026.7.19
+requests==2.34.2
+responses==0.26.2
+respx==0.22.0
+rich==15.0.0
+rich-rst==2.1.0
+rpds-py==2026.6.3
+s3transfer==0.17.1
+SecretStorage==3.5.0
+six==1.17.0
+slowapi==0.1.9
+sniffio==1.3.1
+sortedcontainers==2.4.0
+SQLAlchemy==2.0.46
+sqlalchemy-spanner==1.19.0
+sqlparse==0.6.0
+sse-starlette==3.4.8
+starlette==1.3.1
+tenacity==9.1.4
+tiktoken==0.12.0
+tinytag==2.3.2
+tokenizers==0.23.1
+tqdm==4.69.1
+truststore==0.10.4
+typing-inspection==0.4.2
+typing_extensions==4.16.0
+tzdata==2026.3
+uncalled-for==0.4.0
+urllib3==2.8.0
+uvicorn==0.40.0
+uvloop==0.22.1
+vine==5.1.0
+watchdog==7.1.0
+watchfiles==1.2.0
+wcwidth==0.8.2
+websockets==15.0.1
+Werkzeug==3.1.9
+wrapt==2.2.2
+xmltodict==1.0.4
+yarl==1.25.1
+zipp==4.1.0

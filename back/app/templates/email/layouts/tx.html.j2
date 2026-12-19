@@ -1,0 +1,10 @@
+{% extends "layouts/_letter.html.j2" %}
+{% import "_components.html.j2" as c %}
+{# The tx family: short h1, what happened /
+   what to do, the button, then the button's URL spelled out UNDER it (T-6
+   judge note: v1 transactional letters put it before). A letter adds its small
+   safety line after `{{ super() }}` in after_cta. A letter whose words are
+   frozen (S-late / A-late, an open read) drops the direct link with
+   `show_url_fallback=False` in its context, or overrides after_cta. #}
+{% block family %}tx{% endblock %}
+{% block after_cta %}{% if cta_url and cta_label and show_url_fallback|default(true) %}{{ c.url_fallback(cta_url) }}{% endif %}{% endblock %}

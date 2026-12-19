@@ -1,0 +1,25 @@
+[run]
+branch = True
+source = app
+omit =
+    app/main.py
+    app/celery_app.py
+    app/database.py
+    app/config.py
+    app/scripts/*
+    app/assets/*
+    app/templates/*
+    */__pycache__/*
+    app/models/*
+    app/alembic/*
+
+[report]
+show_missing = True
+skip_covered = True
+precision = 1
+exclude_also =
+    if TYPE_CHECKING:
+    raise NotImplementedError
+    if __name__ == .__main__.:
+    \.\.\.
+    @(abc\.)?abstractmethod

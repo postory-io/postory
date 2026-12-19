@@ -1,0 +1,105 @@
+/* One card for setup. Verification and the board after setup keep the regular grid. */
+.sb-board[data-panel="setup"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+@container sb (min-width: 640px) and (max-width: 1159px) {
+  .sb-board[data-panel="setup"] .sb-tiles { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); grid-template-rows: 156px; }
+}
+@container sb (min-width: 1160px) {
+  .sb-board[data-panel="setup"]:not([data-tiles="0"]) { grid-template-columns: minmax(0, 1fr) 28%; }
+}
+.sc {
+  container: setup / inline-size;
+  position: relative; isolation: isolate; overflow: hidden;
+  color: var(--ink); background: var(--card); border: 1px solid var(--line2); border-radius: 24px;
+}
+.sc > .sb-x { position: absolute; z-index: 2; top: 16px; right: 16px; width: 34px; height: 34px; }
+.sc-body { padding: 32px 38px; width: 60%; }
+.sc-paths, .sc-actions, .sc-services, .sc-services > * { display: flex; align-items: center; gap: 8px; }
+.sc-paths { background: var(--background); padding: 4px; width: fit-content; border-radius: 999px; gap: 0; }
+.sc button, .sc a { cursor: pointer; }
+.sc-paths button, .sc-actions > :not(.sb-pill), .sc-services > * {
+  font-size: 14px; font-weight: 600; color: var(--dim); border-radius: 999px; padding: 0 16px; min-height: 36px;
+}
+.sc :is(a,button):focus-visible { outline: 2px solid var(--spot-text); outline-offset: 3px; }
+.sc :is(.sc-paths, .sc-services, .sc-actions) > :not(.sb-pill):hover { background: var(--muted); color: var(--ink); }
+.sc-paths button[aria-pressed=true] { color: var(--ink); background: var(--muted); box-shadow: 0 0 0 1px var(--line2); }
+.sc h2 {
+  font: 700 clamp(28px, 3.25cqi, 38px)/1.15 var(--disp); letter-spacing: -.045em;
+  margin: 28px 0 9px; text-wrap: balance;
+}
+.sc p { font-size: 15px; line-height: 1.55; color: var(--dim); text-wrap: pretty; }
+.sc p a { text-decoration: underline; text-underline-offset: 3px; }
+.sc-services { flex-wrap: wrap; margin-top: 20px; }
+.sc-services > * { min-height: 42px; padding: 0 13px 0 10px; border-radius: 12px; border: 1px solid var(--line2); color: var(--ink); }
+.sc-services button[aria-pressed=true] { border-color: var(--spot-text); background: color-mix(in srgb,var(--spot) 7%, transparent); }
+.sc-actions { margin-top: 26px; flex-wrap: wrap; }
+.sc-actions .sb-pill { margin: 0; gap: 12px; height: 46px; padding: 0 20px; font-size: 15px; justify-content: center; }
+.sc-actions > :not(.sb-pill) { display: inline-flex; align-items: center; padding: 0 10px; min-height: 44px; }
+.sc-art {
+  position: absolute; inset: 0 0 0 auto; width: 46%; display: grid; place-items: center;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--spot) 12%, transparent), transparent 70%);
+  pointer-events: none;
+}
+.sc-art::before {
+  content: ""; position: absolute; inset: 0; mask-image: radial-gradient(ellipse, #000 32%, transparent 76%);
+  background: radial-gradient(color-mix(in srgb, var(--ink) 15%, transparent) 1px, transparent 1.25px) center/16px 16px;
+}
+.sc-stack { position: relative; width: min(78%, 400px); aspect-ratio: 1.45; display: grid; place-items: center; }
+.sc-stack > img { position: absolute; border-radius: var(--radius-3xl, 20px); box-shadow: var(--elev-2); border: 1px solid var(--line2); }
+.sc-photo { width: 40%; height: 74%; object-fit: cover; }
+.sc-photo:first-child { transform: translate(-61%,4%) rotate(-14deg); object-position: 32% 50%; }
+.sc-photo:nth-child(2) { transform: translate(61%,4%) rotate(14deg); object-position: 70% 50%; }
+.sc-photo:nth-child(3) { transform: translateY(-8%); width: 43%; height: 81%; object-position: 85% 50%; }
+.sc-shot { width: 100%; aspect-ratio: 1.6; transform: translateY(-4%); }
+.sc-pair {
+  position: absolute; bottom: 2%; display: flex; gap: 10px; align-items: center; background: var(--card);
+  border-radius: var(--radius-3xl, 20px); padding: 7px; color: var(--dim); box-shadow: var(--elev-2); border: 1px solid var(--line2);
+}
+.sc-pair [data-brand] { width: 48px; height: 48px; align-items: center; justify-content: center; }
+.sc-pair [data-brand] > * { transform: scale(1.5); }
+.sc-logo { display: grid; place-items: center; width: 50px; height: 50px; background: var(--spot); border-radius: 15px; }
+.sc-logo img { height: 31px; filter: brightness(0); }
+/* Keep the six networks and More together, with space before the artwork. */
+@container setup (min-width: 1110px) {
+  .sc[data-path="channels"] .sc-body { width: 68%; }
+  .sc[data-path="channels"] .sc-art { width: 35%; }
+}
+@container setup (min-width: 1110px) and (max-width: 1299px) {
+  .sc[data-path="channels"] .sc-services { gap: 6px; }
+  .sc[data-path="channels"] .sc-services > * { padding: 0 clamp(7px, 3cqi - 26px, 11px); gap: 6px; font-size: 13px; }
+}
+@container setup (min-width: 500px) and (max-width: 1109px) {
+  .sc[data-path="channels"] .sc-services { display: flex; max-width: 500px; }
+}
+@container setup (max-width: 980px) {
+  .sc-body { padding: 26px; width: 64%; }
+  .sc-art { width: 38%; }
+  .sc-stack { width: 88%; }
+  .sc-services { gap: 6px; }
+  .sc-services > * { font-size: 13px; padding: 0 9px; gap: 6px; }
+  .sc-paths button { padding: 0 12px; }
+  .sc-pair { transform: scale(.85); transform-origin: bottom; }
+}
+@container setup (max-width: 760px) {
+  .sc > .sb-x { top: 12px; right: 12px; }
+  .sc > .sb-x::before { content: ""; position: absolute; inset: -5px; }
+  .sc-body { padding: 18px; width: 100%; }
+  .sc-art { position: relative; width: 100%; height: 176px; margin: 18px 0 -12px; }
+  .sc-stack { width: min(220px,70%); }
+  .sc-stack > img { border-radius: 12px; }
+  .sc-pair { transform: scale(.7); bottom: -2%; }
+  .sc-paths { width: 100%; }
+  .sc-paths button { padding: 0 4px; font-size: 13px; flex: auto; min-height: 44px; }
+  .sc h2 { font-size: 25px; margin-top: 20px; }
+  .sc p { font-size: 16px; }
+  .sc-services { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: 18px; }
+  .sc-services > * { min-height: 44px; padding: 0 11px; }
+  .sc-actions { margin-top: 18px; justify-content: center; }
+  .sc-actions .sb-pill { width: 100%; }
+}
+@container setup (max-width: 499px) {
+  .sc[data-path="channels"] .sc-services > :last-child:nth-child(odd) { grid-column: 1 / -1; justify-content: center; }
+}
+@container setup (max-width: 340px) {
+  .sc-body { padding: 12px; }
+  .sc-paths button { font-size: 12px; }
+}

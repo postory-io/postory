@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Postory posts</title>
+<!-- @inline _base.css -->
+<style>
+  /* What only this card draws: the refused items, the hint under the strip
+   * and the published links. App tokens only (_base.css). */
+  .pc-notes { margin: 0; padding: 8px 11px; list-style: none; border-radius: var(--radius); background: var(--pk-wash); }
+  .pc-notes li { font-size: 12px; line-height: 1.45; color: var(--danger-text); overflow-wrap: anywhere; }
+  .pc-notes li + li { margin-top: 3px; }
+  .pc-notes .pc-who { font-weight: 600; }
+  .pc-hint { margin: 0; padding: 0 4px; font-size: 12px; line-height: 1.45; color: var(--pk-dim); overflow-wrap: anywhere; }
+  .pc-links { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 4px; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<!-- @inline _bridge.js -->
+<!-- @inline _kit.js -->
+<script>
+/* The post cards: what a draft, schedule or publish action did,
+ * in the landing's look — a header ("Postory · 3 posts · 9 deliveries
+ * scheduled") over a strip of post cards. Display-only on the writes: the
+ * card opens Postory or a published post through the host, calls no tool and
+ * holds no token; a publish is confirmed in the chat. The payload:
+ * payloads_post_cards.py. */
+(function () {
+  "use strict";
+  var B = window.PostoryBridge, K = window.PostoryKit;
+  var root = document.getElementById("root");
+
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+  function netList(nets) { return (nets || []).map(K.netName).join(", "); }
+
+  /* The header's line, by what the action did. */
+  function summary(p) {
+    var posts = p.posts, n = posts.length, c = p.counts || {}, d = c.deliveries || 0, bits = [];
+    var withNets = true;
+    switch (p.mode) {
+      case "saved": bits.push(n > 1 ? plural(n, "draft saved", "drafts saved") : "Draft saved"); break;
+      case "updated": bits.push(n > 1 ? plural(n, "draft updated", "drafts updated") : "Draft updated"); break;
+      case "view": bits.push(n ? K.STATES[posts[0].state] || "Post" : "Post"); break;
+      case "list": bits.push(n ? plural(n, "draft", "drafts") + (p.has_more || p.more ? " and more" : "") : "No drafts"); break;
+      case "studio":
+        if (p.studio === "writing") { bits.push("Postory is writing"); withNets = false; }
+        else bits.push(n ? plural(n, "draft saved", "drafts saved") : "No drafts saved");
+        break;
+      case "scheduled":
+        withNets = false;
+        if (p.already) bits.push("Already scheduled");
+        else if (!d) bits.push("Not scheduled");
+        else {
+          bits.push(plural(n, "post", "posts"));
+          bits.push(plural(d, "delivery", "deliveries") + " scheduled");
+        }
+        break;
+      case "rescheduled": withNets = false; bits.push(d ? plural(d, "delivery moved", "deliveries moved") : "Not moved"); break;
+      case "cancelled":
+        if (p.requested) bits.push("Cancel requested");
+        else bits.push(d > 1 ? plural(d, "delivery cancelled", "deliveries cancelled") : "Cancelled");
+        if (p.back_to_draft) { bits.push("back to draft"); withNets = false; }
+        break;
+      case "archived": withNets = false; bits.push(plural(c.done || 0, "draft archived", "drafts archived")); break;
+      case "preflight":
+        bits.push(p.ready ? "Ready to publish" : "Not ready to publish");
+        break;
+      case "published":
+        bits.push(p.outcome === "published" ? "Published" : p.outcome === "failed" ? "Not published" : "Publishing");
+        var parts = p.published_parts;
+        if (p.outcome === "publishing" && parts && parts[1] > 1) bits.push(parts[0] + " of " + parts[1] + " parts live");
+        break;
+      case "status": bits.push(K.STATES[p.outcome] || "Draft"); break;
+      case "published_list": bits.push(n ? plural(n, "post published", "posts published") : "Nothing published"); break;
+      default: bits.push(n ? plural(n, "post", "posts") : "Done");
+    }
+    if (withNets && p.networks && p.networks.length) bits.push(netList(p.networks));
+    if (p.mode === "preflight" && typeof p.credits === "number") bits.push(plural(p.credits, "credit", "credits"));
+    if (p.refused && p.refused.length) bits.push(p.refused.length + " refused");
+    return bits.join(" · ");
+  }
+
+  function notes(list) {
+    if (!list || !list.length) return null;
+    var box = B.el("ul", "pc-notes");
+    list.forEach(function (r) {
+      var li = box.appendChild(B.el("li"));
+      if (r.label) { li.appendChild(B.el("span", "pc-who", r.label)); li.appendChild(document.createTextNode(" · ")); }
+      li.appendChild(document.createTextNode(r.message || "Refused."));
+    });
+    return box;
+  }
+
+  function hint(text) { return text ? B.el("p", "pc-hint", text) : null; }
+
+  /* Published: each network's post, opened through the host. */
+  function permalinks(posts) {
+    var row = B.el("div", "pc-links");
+    var seen = {};
+    posts.forEach(function (post) {
+      var links = K.isObj(post.permalinks) ? post.permalinks : {};
+      Object.keys(links).forEach(function (net) {
+        if (seen[links[net]]) return;
+        seen[links[net]] = 1;
+        K.append(row, K.linkButton("View on " + K.netName(net) + " ↗", links[net]));
+      });
+    });
+    return row.firstChild ? row : null;
+  }
+
+  function body(p) {
+    var posts = p.posts;
+    if (p.mode === "studio" && p.studio === "writing") {
+      return [K.postSkeleton(3), hint("Postory is still writing these posts; ask in the chat to collect them.")];
+    }
+    if (p.mode === "studio" && p.studio === "failed" && !posts.length) {
+      return [K.errorState("Postory couldn't finish; nothing was saved.")];
+    }
+    if (!posts.length) {
+      if (p.mode === "list") return [K.emptyState("No drafts yet.", "Ask to write a post and it lands here.")];
+      if (p.mode === "studio") return [K.emptyState("Postory saved no draft for this request.")];
+      if (p.refused && p.refused.length) return [];
+      return [K.emptyState("Done.", "Open Postory to see your posts.")];
+    }
+    if (p.mode === "preflight") {
+      // A preflight is for publishing now: no calendar time on its cards.
+      posts.forEach(function (post) { post.when_label = post.error ? "Not ready" : "Goes out now"; });
+    }
+    // One post has the room for its picture and its words, not a band of each; what goes out now is shown to be read;
+    // beside cards with a picture, one without fills that height with its text.
+    var one = posts.length === 1, pictured = posts.some(function (post) { return post.media; });
+    var out = [K.cardStrip(posts.map(function (post) {
+      var lines = one || p.mode === "preflight" ? (post.media ? 6 : 10) : (pictured && !post.media ? 8 : 2);
+      return K.postCard(post, { tz: p.tz, imageHeight: one ? 240 : 120, lines: lines, more: true,
+                                open: post.state === "draft" ? "Open draft" : "Open in Postory" });
+    }))];
+    if (p.more) out.push(hint("+" + p.more + " more in Postory."));
+    if (p.mode === "preflight") {
+      out.push(hint(p.ready ? "Nothing goes out until you say yes in the chat."
+                            : "Fix what is listed, then ask to publish again."));
+    }
+    // One delivery: its network links below the card (a list's tiles open each post).
+    if (p.mode === "published" || p.mode === "status") out.push(permalinks(posts));
+    if (p.raw) out.push(hint("Shown from the chat's copy; open Postory for the pictures and times."));
+    return out;
+  }
+
+  function draw(p) {
+    p.posts = Array.isArray(p.posts) ? p.posts.filter(K.isObj) : [];
+    var cal = K.isObj(p.links) ? p.links.calendar : null;
+    var action = cal ? { label: "Open calendar", url: cal } : null;
+    var parts = [K.header("Postory", summary(p), action), notes(p.refused)].concat(body(p));
+    B.clear(root);
+    root.appendChild(K.widget.apply(null, parts));
+  }
+
+  /* Raw mode (_kit.js raw): a host dropped _meta, so the card reads the
+   * model's JSON — text and the account only, no Postory or post links. */
+  function cardOf(d, state) {
+    var platform = K.netId(d.platform);
+    var account = platform ? { platform: platform, handle: K.raw.handle(d.handle, platform) } : {};
+    var parts = K.raw.rows(d.parts);
+    var text = parts.length ? K.raw.text(parts[0].text, 25000) : K.raw.text(d.text, 25000);
+    return { account: account, networks: platform ? [platform] : [], text: text || "",
+             state: state === "scheduled" ? "scheduled" : "draft",
+             rest: parts.slice(1, 26).map(function (part) { return K.raw.text(part.text, 25000) || ""; }),
+             parts: parts.length > 1 ? parts.length : K.raw.num(d.part_count) };
+  }
+
+  function fromRaw(json) {
+    var R = K.raw, out = { v: 1, widget: "post_cards", raw: true, mode: "done", posts: [] };
+    if (K.isObj(json.draft)) {
+      out.mode = "view";
+      out.posts = [cardOf(json.draft, json.draft.status)];
+    } else if (Array.isArray(json.items) && !K.isObj(json.account)) {
+      out.mode = "list";
+      out.posts = R.rows(json.items).slice(0, 10).map(function (i) {
+        var t = K.isObj(i.target) ? i.target : {};
+        return cardOf({ platform: t.platform, handle: t.handle, text: i.text, part_count: i.part_count }, i.status);
+      });
+    } else if (Array.isArray(json.drafts)) {
+      out.mode = "studio";
+      out.studio = json.status === "queued" || json.status === "running" ? "writing" : "done";
+      out.posts = R.rows(json.drafts).slice(0, 10).map(function (d) {
+        var a = R.rows(d.accounts)[0] || {};
+        return cardOf({ platform: a.platform, handle: a.handle, parts: a.parts }, "draft");
+      });
+    }
+    out.networks = [];
+    out.posts.forEach(function (c) { c.networks.forEach(function (n) { if (out.networks.indexOf(n) < 0) out.networks.push(n); }); });
+    return out;
+  }
+
+  root.appendChild(K.widget(K.header("Postory", "Loading…"), K.postSkeleton(3)));
+  B.start({
+    name: "post_cards",
+    fromRaw: fromRaw,
+    onResult: draw,
+    onError: function (msg) { B.clear(root); root.appendChild(K.widget(K.header("Postory"), K.errorState(msg))); }
+  });
+})();
+</script>
+</body>
+</html>

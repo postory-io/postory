@@ -1,0 +1,106 @@
+# This file stays the hand-edited list of DIRECT dependencies.
+# constraints.txt is the generated lock that pins those *and* all ~150 transitive
+# packages to the exact versions the working image has. Because the `-c` is declared
+# here rather than on each pip command line, every install path inherits it: the
+# images, CI, local venvs.
+# Adding/bumping a package here means regenerating constraints.txt — see its header.
+-c constraints.txt
+
+fastapi==0.136.3
+uvicorn[standard]==0.40.0
+# google-adk pins a moving google-genai floor and has raised it five times: 2.4
+# rewrote its interactions layer against the 2.9 SDK, 2.7.0 moved the floor to
+# >=2.12.1, 2.8.0 to >=2.19, 2.12.0 to >=2.30 and 2.15.0 to >=2.34. google-adk
+# 2.15.0 declares google-genai<3,>=2.34 (2.14 was taken for opentelemetry-api 1.45.2);
+# 2.16.0 opens it to <4, but google-genai 3 defaults the Gemini API to
+# v1 (no -latest aliases or preview models) and its HTTP client to httpx2, so it is a
+# migration of its own. Keep their declared ranges compatible.
+google-genai==2.34.0
+litellm==1.100.4
+# litellm (1.92.0 on) imports orjson on its OpenRouter path but only declares it as a
+# `proxy` extra, so it must be installed explicitly or every OpenRouter call fails.
+orjson==3.11.9
+fastapi-mail==1.6.6
+jinja2==3.1.6
+python-dotenv==1.2.2
+psycopg2-binary==2.9.11
+asyncpg==0.30.0
+sqlalchemy==2.0.46
+alembic==1.18.3
+pydantic-settings==2.14.2
+# passlib dropped 2026-07-25: 1.7.4 (last release 2020) imports the stdlib `crypt`
+# module, removed in Python 3.13. app/utils/security.py uses bcrypt directly; existing
+# $2a$/$2b$/$2y$ hashes verify unchanged.
+bcrypt==4.0.1
+# JWTs (login tokens, MCP OAuth tokens, the another product handoff). python-jose left
+# 2026-11-14: its last release carries a critical Dependabot alert
+# with no fixed version, and its ecdsa/rsa backends had their own. PyJWT was
+# already installed (mcp requires it); HS256 tokens it signs are byte-compatible
+# with jose's, so live sessions survive the swap.
+PyJWT==2.15.0
+# google-genai 2.32.0 requires google-auth>=2.56.0, so this direct pin moves with
+# the google-adk/google-genai pair. We use only google.auth.transport.requests +
+# google.oauth2.id_token (Google Sign-In verification, app/services/auth.py).
+google-auth==2.58.0
+httpx==0.28.1
+# Pulled in by fastmcp 4 (its client stack), and pinned here because installing it
+# has a side effect nothing else declares: `starlette.testclient` does
+# `import httpx2 as httpx` the moment httpx2 exists, so the whole test suite's
+# TestClient moves to httpx2 while app code and every respx mock stay on httpx 0.28.
+httpx2==2.13.0
+# 0.0.22 had 3 DoS advisories reachable from the unauthenticated POST /api/auth/login
+# form parser (GHSA-pp6c-gr5w-3c5g unbounded part headers, fixed 0.0.27;
+# GHSA-5rvq-cxj2-64vf quadratic querystring, fixed 0.0.30; GHSA-mj87-hwqh-73pj large
+# preamble, fixed 0.0.26). 0.0.32 clears all three. fastapi 0.136.3 / starlette 1.3.1
+# both ask for >=0.0.18, so this is in-range for the pinned stack.
+python-multipart==0.0.32
+google-adk[db]==2.17.1
+cachetools==7.1.2
+# Declared directly. app/agents/tools/link_tools/html_parse.py imports lxml to
+# parse untrusted HTML — it replaced the backtracking regexes that
+# measured at 109.5s of CPU on a 200KB page — for link preview and the chat link
+# tools' plain-HTTP page read. Version tracks constraints.txt.
+lxml==6.1.0
+# Chat documents: the text of a PDF (pdfium, no models) and a DOCX
+# (python-docx over the lxml above), read once at upload.
+pypdfium2==5.15.2
+python-docx==1.2.0
+pgvector==0.4.2
+psutil==6.1.1
+boto3==1.43.9
+slowapi==0.1.9
+celery[redis]==5.4.0
+watchfiles==1.2.0
+redis==5.2.1
+# No test runner here: the production image installs this file and only this file,
+# and the container that holds the token key has no reason to carry pytest and its
+# plugin machinery. Test-only deps belong in requirements-dev.txt, which the dev
+# image and CI install.
+Pillow==13.0.0
+# A video's frame at a moment (services/video_frames.py, Save frame): FFmpeg's decoders in the wheel, no apt ffmpeg.
+av==19.0.2
+# The CA list av's https reads need (its wheel's TLS finds no system one); httpx brings it too.
+certifi==2026.10.18
+# An audio file's length (services/media_audio.py): pure Python, MIT, no dependencies.
+tinytag==2.3.2
+exa-py==2.13.0
+qrcode==8.0
+tiktoken==0.12.0
+# Bluesky / AT Protocol OAuth (DPoP + identity resolution)
+# google-adk 2.13.0+ requires >=1.9.1 for its CVE fixes; Bluesky OAuth uses it too.
+authlib==1.9.1
+dnspython==2.9.2
+regex==2026.7.19
+# MCP server mounted at /mcp (app/mcp/). fastmcp 4.x pulls the `mcp` SDK 2.x
+# (+ `mcp-types`, `httpx2`, `truststore`); all resolved against the pinned
+# pydantic/starlette/uvicorn in constraints.txt.
+#
+# Why 4.x, 2026-09-18: every Claude / Claude Code connect opened with protocol
+# version 2026-07-28, which fastmcp 3.4.7 (mcp 1.29) rejected with a 400 before
+# the client retried on an older version — a wasted round trip on every session.
+# mcp 2.x speaks 2026-07-28, whose wire is a self-contained POST (no `initialize`,
+# no `Mcp-Session-Id`), which also suits the 4 prod uvicorn workers better than
+# the handshake did. Every earlier revision still negotiates unchanged.
+# Before raising it, read: from
+# 4.2.5 listen streams are on by default and OAuth redirect and refresh change.
+fastmcp==4.1.2

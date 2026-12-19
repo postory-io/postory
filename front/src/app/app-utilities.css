@@ -1,0 +1,179 @@
+/*
+ * Every Tailwind utility the front uses — the full sheet.
+ *
+ * globals.css carries only the utilities of the routes that do not import this
+ * file (scripts/tailwind-public-sources.mjs computes them from the import graph
+ * at build time). A layout imports this sheet to keep its subtree out of that
+ * core: the app, admin and settings, and the guest tools whose report UIs are
+ * heavy. It is a superset of the core and loads after it, so the cascade order
+ * Tailwind sorts holds on every page and after any client navigation.
+ *
+ * The theme, variants and custom utilities come from globals.css by reference:
+ * nothing of it is emitted twice.
+ */
+@reference "./globals.css";
+@import "tailwindcss/utilities" layer(utilities) source("../..");
+
+/*
+ * The custom classes only the app and the UI kit use, moved from globals.css
+ * with their layer kept. A class a core route renders stays in
+ * globals.css: src/test/config/tailwindPublicSources.test.ts fails on one here.
+ */
+@layer components {
+  /* Headings - use font-serif for optional elegant headlines */
+  .heading-1 {
+    @apply text-5xl font-semibold tracking-tight text-foreground leading-tight;
+  }
+
+  .heading-1-serif {
+    @apply text-5xl font-semibold tracking-tight text-foreground leading-tight font-serif;
+  }
+
+  .heading-2 {
+    @apply text-4xl font-semibold tracking-tight text-foreground leading-tight;
+  }
+
+  .heading-2-serif {
+    @apply text-4xl font-semibold tracking-tight text-foreground leading-tight font-serif;
+  }
+
+  .heading-3 {
+    @apply text-3xl font-semibold tracking-tight text-foreground leading-snug;
+  }
+
+  .heading-3-serif {
+    @apply text-3xl font-semibold tracking-tight text-foreground leading-snug font-serif;
+  }
+
+  .heading-4 {
+    @apply text-2xl font-semibold text-foreground leading-snug;
+  }
+
+  .heading-5 {
+    @apply text-xl font-semibold text-foreground leading-normal;
+  }
+
+  .heading-6 {
+    @apply text-lg font-semibold text-foreground leading-normal;
+  }
+
+  /* Body text styles */
+  .body-large {
+    @apply text-lg text-foreground leading-relaxed;
+  }
+
+  .body-default {
+    @apply text-base text-foreground leading-relaxed;
+  }
+
+  .body-small {
+    @apply text-sm text-foreground leading-relaxed;
+  }
+
+  /* Secondary text - slightly muted */
+  .text-secondary {
+    @apply text-foreground-secondary;
+  }
+
+  /* Tertiary text - more muted */
+  .text-tertiary {
+    @apply text-foreground-tertiary;
+  }
+
+  /* Muted text - most muted */
+  .text-muted {
+    @apply text-muted-foreground;
+  }
+
+  .link-accent {
+    @apply text-spot-text underline-offset-4 hover:underline cursor-pointer transition-colors;
+  }
+
+  .link-muted {
+    @apply text-muted-foreground underline-offset-4 hover:underline hover:text-foreground cursor-pointer transition-colors;
+  }
+
+  /* Inline code style */
+  .code-inline {
+    @apply bg-muted px-1.5 py-0.5 rounded-md font-mono text-sm text-foreground;
+  }
+}
+
+/* Hide scrollbar utility */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes shimmer-text {
+  0% {
+    background-position: -200% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+.shimmer-text {
+  background: linear-gradient(
+    90deg,
+    currentColor 0%,
+    currentColor 40%,
+    color-mix(in srgb, currentColor 40%, transparent) 50%,
+    currentColor 60%,
+    currentColor 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmer-text 2.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer-text {
+    animation: none;
+    background: none;
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+/* A hard run-coloured outline that blinks twice for voice training completion —
+   the chassis never glows, it flags with a 2px rule. */
+@keyframes glow-green {
+  0%,
+  100% {
+    outline-color: transparent;
+  }
+  25%,
+  75% {
+    outline-color: var(--run);
+  }
+}
+
+.animate-glow-green {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  animation: glow-green 1.5s steps(1, end);
+}
+
+/* A hard clay outline that blinks for deep-linked focus targets
+   (e.g. /calendar?view=list&focus=<id>) — a rule, never a soft halo. */
+@keyframes glow-focus {
+  0%,
+  100% {
+    outline-color: transparent;
+  }
+  50% {
+    outline-color: var(--spot-text);
+  }
+}
+
+.animate-glow-focus {
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+  animation: glow-focus 0.7s steps(1, end) 4;
+}

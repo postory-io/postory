@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postory elements</title>
+<!-- @inline _base.css -->
+<style>
+  /* What only the elements card draws: a tile per character, place or prop (a
+   * portrait picture, the name, its @slug), the kinds' chips, one element whole.
+   * App tokens only (_base.css). */
+  .el-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .el-more { align-self: center; }
+  .el-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+  .el-tile {
+    display: block; min-width: 0; padding: 0; border: 0; overflow: hidden; text-align: left; font: inherit; cursor: pointer;
+    background: var(--pk-card); color: var(--pk-text);
+    border-radius: calc(var(--radius) + 4px); box-shadow: inset 0 0 0 1px var(--pk-line), var(--pk-lift);
+  }
+  .el-tile:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--spot-text) 45%, transparent), var(--pk-lift); }
+  .el-tile:focus-visible, .el-play:focus-visible { outline: 2px solid var(--spot-text); outline-offset: 2px; }
+  .el-face { position: relative; display: block; aspect-ratio: 1; background: var(--mass); overflow: hidden; }
+  .el-face img, .el-face video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+  .el-mark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 10px; color: var(--pk-dim); }
+  .el-mark svg { width: 30px; height: 30px; opacity: .6; }
+  .el-words {
+    font-size: 11.5px; line-height: 1.45; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden;
+  }
+  .el-cap { display: block; padding: 7px 9px 8px; min-width: 0; }
+  .el-name, .el-slug { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .el-name { font-size: 12.5px; font-weight: 600; line-height: 1.3; }
+  .el-slug { margin-top: 1px; font-size: 11px; line-height: 1.35; color: var(--pk-dim); }
+  .el-one { padding: 12px; background: var(--pk-card); color: var(--pk-text); border-radius: calc(var(--radius) + 4px); box-shadow: inset 0 0 0 1px var(--pk-line), var(--pk-lift); }
+  .el-shots { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .el-shots .el-face { flex: 0 1 160px; min-width: 110px; border-radius: var(--radius); }
+  .el-title { font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+  .el-title span { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--pk-dim); }
+  .el-one .text-block { margin-top: 6px; font-size: 12.5px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+  .el-facts { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--pk-dim); overflow-wrap: anywhere; }
+  .el-facts b { font-weight: 600; color: var(--pk-text); }
+  .el-play { position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; margin: -21px 0 0 -21px; padding: 0; border: 0; border-radius: 50%;
+             display: flex; align-items: center; justify-content: center; cursor: pointer; background: var(--spot); color: var(--spot-ink); }
+  .el-play svg { width: 17px; height: 17px; }
+  .el-back { align-self: flex-start; margin-left: 4px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<!-- @inline _bridge.js -->
+<!-- @inline _kit.js -->
+<script>
+/* The elements card: the user's characters, places, props, brand and voices as
+ * pictures (Settings → Elements). A tile opens that element in the card; it
+ * calls no tool and holds no token. The payload: payloads_elements.py. */
+(function () {
+  "use strict";
+  var B = window.PostoryBridge, K = window.PostoryKit;
+  var root = document.getElementById("root");
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  var FIRST = 10;
+  var kind = "";  // the chip pressed: a category, or "" for all
+
+  /* [category, its chip, one of it]. */
+  var GROUPS = [["character", "Characters", "Character"], ["location", "Places", "Place"], ["prop", "Props", "Prop"],
+                ["brand", "Brand", "Brand"], ["voice", "Voices", "Voice"], ["other", "Other", "Element"]];
+
+  /* lucide's user, map-pin, box, palette, audio-lines, file-text, play, pause: stroked on a 24 box. */
+  var ICONS = {
+    character: ["M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2", "M8 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0"],
+    location: ["M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0", "M9 10a3 3 0 1 0 6 0a3 3 0 1 0-6 0"],
+    prop: ["M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z", "m3.3 7 8.7 5 8.7-5", "M12 22V12"],
+    brand: ["M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z", "M13.5 6.5h.01", "M17.5 10.5h.01", "M6.5 12.5h.01", "M8.5 7.5h.01"],
+    voice: ["M2 10v3", "M6 6v11", "M10 3v18", "M14 8v7", "M18 5v13", "M22 10v3"],
+    other: ["M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z", "M14 2v4a2 2 0 0 0 2 2h4", "M16 13H8", "M16 17H8"],
+    play: ["M6 4v16l13-8z"],
+    pause: ["M8 5v14", "M16 5v14"]
+  };
+
+  function el(tag, cls, text) { return B.el(tag, cls, text); }
+
+  function icon(name) {
+    var svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    svg.setAttribute("fill", name === "play" ? "currentColor" : "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", name === "pause" ? "3" : "2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    ICONS[name].forEach(function (d) { svg.appendChild(document.createElementNS(SVG_NS, "path")).setAttribute("d", d); });
+    return svg;
+  }
+
+  function group(item) { return GROUPS.filter(function (g) { return g[0] === item.category; })[0] || GROUPS[5]; }
+  function slug(item) { return item.slug ? "@" + item.slug : ""; }
+
+  /* An element with no picture to show: its words, else its kind's mark. */
+  function mark(box, item) {
+    var m = box.appendChild(el("span", "el-mark"));
+    if (item.text && item.category !== "voice") m.appendChild(el("span", "el-words", K.previewText(item.text)));
+    else m.appendChild(icon(group(item)[0]));
+  }
+
+  function face(item, file) {
+    var box = el("span", "el-face");
+    var src = file && file.type !== "audio" ? K.imageUrl(file.src) : null;
+    if (!src) { mark(box, item); return box; }
+    var pic = box.appendChild(el(file.type === "video" ? "video" : "img"));
+    if (file.type === "video") {
+      pic.muted = true;
+      pic.playsInline = true;
+      pic.preload = "metadata";
+      pic.tabIndex = -1;
+    } else {
+      pic.alt = item.name;
+      pic.loading = "lazy";
+      pic.decoding = "async";
+      pic.referrerPolicy = "no-referrer";
+    }
+    pic.addEventListener("error", function () { if (pic.parentNode) { box.removeChild(pic); mark(box, item); } });
+    pic.src = file.type === "video" ? src + "#t=0.1" : src;
+    return box;
+  }
+
+  function tile(item, open) {
+    var files = K.raw.rows(item.files);
+    var btn = el("button", "el-tile");
+    btn.type = "button";
+    btn.title = item.name;
+    var pic = btn.appendChild(face(item, files[0]));
+    if (files.length > 1) pic.appendChild(el("span", "pk-media-more", "+" + (files.length - 1)));
+    var cap = btn.appendChild(el("span", "el-cap"));
+    cap.appendChild(el("span", "el-name", item.name));
+    cap.appendChild(el("span", "el-slug", [group(item)[2], slug(item)].filter(Boolean).join(" · ")));
+    btn.addEventListener("click", function () { open(item); });
+    return btn;
+  }
+
+  /* A voice's sample, played in the card. */
+  function player(file) {
+    var src = K.imageUrl(file.src);
+    var box = el("span", "el-face");
+    box.appendChild(el("span", "el-mark"));
+    if (!src) { box.firstChild.appendChild(icon("voice")); return box; }
+    var sound = box.appendChild(el("audio"));
+    sound.preload = "none";
+    sound.src = src;
+    var btn = box.appendChild(el("button", "el-play"));
+    btn.type = "button";
+    function paint() {
+      B.clear(btn);
+      btn.appendChild(icon(sound.paused ? "play" : "pause"));
+      btn.setAttribute("aria-label", sound.paused ? "Play the sample" : "Pause");
+    }
+    btn.addEventListener("click", function () {
+      if (!sound.paused) { sound.pause(); return; }
+      var started = sound.play();
+      if (started && started.catch) started.catch(function () { B.clear(box); box.appendChild(el("span", "el-mark", "This chat can't play it")); });
+    });
+    ["play", "pause", "ended"].forEach(function (name) { sound.addEventListener(name, paint); });
+    paint();
+    return box;
+  }
+
+  function one(item) {
+    var box = el("div", "el-one");
+    var files = K.raw.rows(item.files);
+    if (files.length) {
+      var row = box.appendChild(el("div", "el-shots"));
+      files.forEach(function (f) { row.appendChild(f.type === "audio" ? player(f) : face(item, f)); });
+    }
+    var title = box.appendChild(el("div", "el-title", item.name));
+    title.appendChild(el("span", null, [slug(item), group(item)[2]].filter(Boolean).join(" · ")));
+    if (item.text) box.appendChild(K.clamp(item.text, 320));
+    [["Voice", item.voice ? [item.voice] : []], ["Places", item.locations || []], ["Props", item.props || []], ["Characters", item.characters || []]].forEach(function (f) {
+      if (!f[1].length) return;
+      var line = box.appendChild(el("p", "el-facts"));
+      line.appendChild(el("b", null, f[0] + ": "));
+      line.appendChild(document.createTextNode(f[1].join(", ")));
+    });
+    return box;
+  }
+
+  /* One grid, characters and places first; with several kinds, a chip each. */
+  function grids(p, items, open) {
+    var kinds = GROUPS.map(function (g) { return [g, items.filter(function (i) { return group(i) === g; })]; })
+      .filter(function (k) { return k[1].length; });
+    var ordered = kinds.reduce(function (all, k) { return all.concat(k[1]); }, []);
+    var on = kinds.filter(function (k) { return k[0][0] === kind; })[0];
+    var mine = on ? on[1] : ordered;
+    var out = [];
+    if (kinds.length > 1 && items.length > 4) {
+      var chips = el("div", "el-chips");
+      [["", "All", items.length]].concat(kinds.map(function (k) { return [k[0][0], k[0][1], k[1].length]; })).forEach(function (c) {
+        var chip = chips.appendChild(el("button", "pk-chip", c[1] + " " + c[2]));
+        chip.type = "button";
+        chip.setAttribute("aria-pressed", String((on ? kind : "") === c[0]));
+        chip.addEventListener("click", function () { kind = c[0]; draw(p); });
+      });
+      out.push(chips);
+    }
+    var grid = el("div", "el-grid");
+    var rest = mine.length > FIRST + 2 ? mine.slice(FIRST) : [];
+    (rest.length ? mine.slice(0, FIRST) : mine).forEach(function (i) { grid.appendChild(tile(i, open)); });
+    out.push(grid);
+    if (rest.length) {
+      var all = el("button", "pk-btn el-more", "Show " + rest.length + " more");
+      all.type = "button";
+      all.addEventListener("click", function () { rest.forEach(function (i) { grid.appendChild(tile(i, open)); }); all.remove(); });
+      out.push(all);
+    }
+    return out;
+  }
+
+  function list(p, items) {
+    if (!items.length) {
+      return [K.emptyState("No saved characters or places yet.", "Ask to save one from a photo, and it looks the same in every picture.")];
+    }
+    function show(item) {
+      var back = el("button", "link el-back", "‹ All elements");
+      back.type = "button";
+      back.addEventListener("click", function () { draw(p); });
+      paint(p, item.name, [back, one(item)]);
+    }
+    return grids(p, items, show).concat([el("p", "pk-hint", "Write an @name in the chat to use it.")]);
+  }
+
+  function counts(items) {
+    var bits = [];
+    GROUPS.slice(0, 2).forEach(function (g) {
+      var n = items.filter(function (i) { return group(i) === g; }).length;
+      if (n) bits.push(n + " " + (n === 1 ? g[2] : g[1]).toLowerCase());
+    });
+    var rest = items.length - items.filter(function (i) { return i.category === "character" || i.category === "location"; }).length;
+    if (rest) bits.push(bits.length ? rest + " more" : rest + (rest === 1 ? " element" : " elements"));
+    return bits.join(" · ") || "Elements";
+  }
+
+  function paint(p, summary, body) {
+    B.clear(root);
+    var link = p.link ? { label: "Open elements", url: p.link } : null;
+    root.appendChild(K.widget.apply(null, [K.header("Postory", summary, link)].concat(body)));
+  }
+
+  function draw(p) {
+    if (p.mode === "item") {
+      var item = K.isObj(p.item) ? p.item : {};
+      paint(p, p.saved === "created" ? "Saved to your elements" : p.saved ? "Element updated" : group(item)[2], [one(item)]);
+      return;
+    }
+    var items = K.raw.rows(p.items).filter(function (i) { return typeof i.name === "string" && i.name; });
+    paint(p, counts(items), list(p, items));
+  }
+
+  /* Raw mode (_kit.js raw): a host dropped _meta, so the card reads the
+   * model's JSON: names, texts and kinds; no picture, no link. */
+  function rawItem(R, row) {
+    function names(v) { return R.rows(v).map(function (l) { return R.str(l.name, 80); }).filter(Boolean); }
+    return { name: R.str(row.name, 80), slug: R.str(row.slug, 64), category: R.str(row.category, 20),
+             text: R.text(row.text, 2000), voice: names([R.obj(row.voice)])[0],
+             locations: names(row.locations), props: names(row.props), characters: names(row.characters) };
+  }
+
+  function fromRaw(body) {
+    var R = K.raw, out = { v: 1, widget: "elements", raw: true };
+    if (Array.isArray(body.items)) {
+      out.mode = "list";
+      out.items = R.rows(body.items).slice(0, 100).map(function (i) { return rawItem(R, i); });
+    } else {
+      out.mode = "item";
+      out.item = rawItem(R, R.obj(body.item));
+      out.saved = typeof body.created === "boolean" ? (body.created ? "created" : "updated") : undefined;
+    }
+    return out;
+  }
+
+  root.appendChild(K.widget(K.header("Postory", "Loading…"), K.postSkeleton(3)));
+  B.start({
+    name: "elements",
+    fromRaw: fromRaw,
+    onResult: draw,
+    onError: function (msg) { B.clear(root); root.appendChild(K.widget(K.header("Postory"), K.errorState(msg))); }
+  });
+})();
+</script>
+</body>
+</html>

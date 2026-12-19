@@ -1,0 +1,1353 @@
+{
+  "errors": [
+    {
+      "code": "unauthorized",
+      "status": 401
+    },
+    {
+      "code": "credit_limit",
+      "status": 402
+    },
+    {
+      "code": "plan_limit",
+      "status": 402
+    },
+    {
+      "code": "trial_limit",
+      "status": 402
+    },
+    {
+      "code": "access_paused",
+      "status": 403
+    },
+    {
+      "code": "account_blocked",
+      "status": 403
+    },
+    {
+      "code": "app_disconnected",
+      "status": 403
+    },
+    {
+      "code": "app_paused",
+      "status": 403
+    },
+    {
+      "code": "email_unverified",
+      "status": 403
+    },
+    {
+      "code": "forbidden",
+      "status": 403
+    },
+    {
+      "code": "insufficient_scope",
+      "status": 403
+    },
+    {
+      "code": "media_delete_in_app",
+      "status": 403
+    },
+    {
+      "code": "network_not_available",
+      "status": 403
+    },
+    {
+      "code": "plan_required",
+      "status": 403
+    },
+    {
+      "code": "private_address",
+      "status": 403
+    },
+    {
+      "code": "read_only",
+      "status": 403
+    },
+    {
+      "code": "scope_required",
+      "status": 403
+    },
+    {
+      "code": "social_account_limit",
+      "status": 403
+    },
+    {
+      "code": "subscription_required",
+      "status": 403
+    },
+    {
+      "code": "tool_connector_policy_in_app_only",
+      "status": 403
+    },
+    {
+      "code": "account_gone",
+      "status": 404
+    },
+    {
+      "code": "account_not_found",
+      "status": 404
+    },
+    {
+      "code": "media_folder_not_found",
+      "status": 404
+    },
+    {
+      "code": "media_not_found",
+      "status": 404
+    },
+    {
+      "code": "not_found",
+      "status": 404
+    },
+    {
+      "code": "post_not_found",
+      "status": 404
+    },
+    {
+      "code": "set_not_found",
+      "status": 404
+    },
+    {
+      "code": "video_not_found",
+      "status": 404
+    },
+    {
+      "code": "method_not_allowed",
+      "status": 405
+    },
+    {
+      "code": "account_choice_required",
+      "status": 409
+    },
+    {
+      "code": "account_has_queued_posts",
+      "status": 409
+    },
+    {
+      "code": "already_finished",
+      "status": 409
+    },
+    {
+      "code": "already_published",
+      "status": 409
+    },
+    {
+      "code": "already_publishing",
+      "status": 409
+    },
+    {
+      "code": "already_running",
+      "status": 409
+    },
+    {
+      "code": "already_scheduled",
+      "status": 409
+    },
+    {
+      "code": "approval_pending",
+      "status": 409
+    },
+    {
+      "code": "asset_in_use",
+      "status": 409
+    },
+    {
+      "code": "auto_plug_settled",
+      "status": 409
+    },
+    {
+      "code": "auto_plug_unavailable",
+      "status": 409
+    },
+    {
+      "code": "browser_approval_required",
+      "status": 409
+    },
+    {
+      "code": "channels_not_active",
+      "status": 409
+    },
+    {
+      "code": "confirmation_expired",
+      "status": 409
+    },
+    {
+      "code": "confirmation_mismatch",
+      "status": 409
+    },
+    {
+      "code": "conflict",
+      "status": 409
+    },
+    {
+      "code": "connection_suspended",
+      "status": 409
+    },
+    {
+      "code": "daily_post_limit",
+      "status": 409
+    },
+    {
+      "code": "delivery_changed",
+      "status": 409
+    },
+    {
+      "code": "delivery_choice_required",
+      "status": 409
+    },
+    {
+      "code": "delivery_not_removable",
+      "status": 409
+    },
+    {
+      "code": "draft_archived",
+      "status": 409
+    },
+    {
+      "code": "draft_changed",
+      "status": 409
+    },
+    {
+      "code": "duplicate_content",
+      "status": 409
+    },
+    {
+      "code": "feed_exists",
+      "status": 409
+    },
+    {
+      "code": "feed_limit",
+      "status": 409
+    },
+    {
+      "code": "idempotency_conflict",
+      "status": 409
+    },
+    {
+      "code": "import_active",
+      "status": 409
+    },
+    {
+      "code": "label_limit_reached",
+      "status": 409
+    },
+    {
+      "code": "label_name_taken",
+      "status": 409
+    },
+    {
+      "code": "media_folder_exists",
+      "status": 409
+    },
+    {
+      "code": "network_paused",
+      "status": 409
+    },
+    {
+      "code": "no_account",
+      "status": 409
+    },
+    {
+      "code": "no_x_account",
+      "status": 409
+    },
+    {
+      "code": "not_editable",
+      "status": 409
+    },
+    {
+      "code": "partial_delivery",
+      "status": 409
+    },
+    {
+      "code": "plan_not_active",
+      "status": 409
+    },
+    {
+      "code": "posting_too_often",
+      "status": 409
+    },
+    {
+      "code": "quote_changed",
+      "status": 409
+    },
+    {
+      "code": "reconnect_required",
+      "status": 409
+    },
+    {
+      "code": "reply_already_answered",
+      "status": 409
+    },
+    {
+      "code": "reply_daily_limit",
+      "status": 409
+    },
+    {
+      "code": "reply_one_at_a_time",
+      "status": 409
+    },
+    {
+      "code": "replying_too_often",
+      "status": 409
+    },
+    {
+      "code": "review_no_accounts",
+      "status": 409
+    },
+    {
+      "code": "review_not_a_draft",
+      "status": 409
+    },
+    {
+      "code": "set_limit_reached",
+      "status": 409
+    },
+    {
+      "code": "set_name_taken",
+      "status": 409
+    },
+    {
+      "code": "set_unreadable",
+      "status": 409
+    },
+    {
+      "code": "slots_off",
+      "status": 409
+    },
+    {
+      "code": "storage_not_active",
+      "status": 409
+    },
+    {
+      "code": "thread_part_live",
+      "status": 409
+    },
+    {
+      "code": "unsupported_platform",
+      "status": 409
+    },
+    {
+      "code": "voice_needs_posts",
+      "status": 409
+    },
+    {
+      "code": "voice_not_saved",
+      "status": 409
+    },
+    {
+      "code": "voice_refused",
+      "status": 409
+    },
+    {
+      "code": "voice_service_unready",
+      "status": 409
+    },
+    {
+      "code": "writing_profile_not_ready",
+      "status": 409
+    },
+    {
+      "code": "media_expired",
+      "status": 410
+    },
+    {
+      "code": "upload_link_expired",
+      "status": 410
+    },
+    {
+      "code": "upload_not_found",
+      "status": 410
+    },
+    {
+      "code": "length_required",
+      "status": 411
+    },
+    {
+      "code": "too_large",
+      "status": 413
+    },
+    {
+      "code": "video_size_limit",
+      "status": 413
+    },
+    {
+      "code": "not_an_image",
+      "status": 415
+    },
+    {
+      "code": "unsupported_media_type",
+      "status": 415
+    },
+    {
+      "code": "aspect_not_supported",
+      "status": 422
+    },
+    {
+      "code": "audio_edit_nothing",
+      "status": 422
+    },
+    {
+      "code": "audio_edit_timeout",
+      "status": 422
+    },
+    {
+      "code": "audio_edit_too_many",
+      "status": 422
+    },
+    {
+      "code": "audio_range_invalid",
+      "status": 422
+    },
+    {
+      "code": "audio_too_large",
+      "status": 422
+    },
+    {
+      "code": "audio_too_long",
+      "status": 422
+    },
+    {
+      "code": "audio_unreadable",
+      "status": 422
+    },
+    {
+      "code": "auto_plug_no_action",
+      "status": 422
+    },
+    {
+      "code": "auto_plug_reply_too_long",
+      "status": 422
+    },
+    {
+      "code": "bad_cursor",
+      "status": 422
+    },
+    {
+      "code": "budget_exceeded",
+      "status": 422
+    },
+    {
+      "code": "capability_unsupported",
+      "status": 422
+    },
+    {
+      "code": "change_photos_not_supported",
+      "status": 422
+    },
+    {
+      "code": "change_prompt_required",
+      "status": 422
+    },
+    {
+      "code": "change_size_unknown",
+      "status": 422
+    },
+    {
+      "code": "change_too_long",
+      "status": 422
+    },
+    {
+      "code": "change_too_short",
+      "status": 422
+    },
+    {
+      "code": "changer_unknown",
+      "status": 422
+    },
+    {
+      "code": "continue_not_supported",
+      "status": 422
+    },
+    {
+      "code": "continue_with_start_frame",
+      "status": 422
+    },
+    {
+      "code": "cover_too_large",
+      "status": 422
+    },
+    {
+      "code": "cover_unavailable",
+      "status": 422
+    },
+    {
+      "code": "cover_unsupported_type",
+      "status": 422
+    },
+    {
+      "code": "creator_preview",
+      "status": 422
+    },
+    {
+      "code": "duration_not_supported",
+      "status": 422
+    },
+    {
+      "code": "element_message_too_long",
+      "status": 422
+    },
+    {
+      "code": "element_too_many_photos",
+      "status": 422
+    },
+    {
+      "code": "empty_file",
+      "status": 422
+    },
+    {
+      "code": "feed_unreadable",
+      "status": 422
+    },
+    {
+      "code": "frame_not_supported",
+      "status": 422
+    },
+    {
+      "code": "frame_time_out_of_range",
+      "status": 422
+    },
+    {
+      "code": "frame_unreadable",
+      "status": 422
+    },
+    {
+      "code": "frame_with_references",
+      "status": 422
+    },
+    {
+      "code": "invalid_argument",
+      "status": 422
+    },
+    {
+      "code": "label_name_invalid",
+      "status": 422
+    },
+    {
+      "code": "media_folder_ambiguous",
+      "status": 422
+    },
+    {
+      "code": "model_retired",
+      "status": 422
+    },
+    {
+      "code": "model_unknown",
+      "status": 422
+    },
+    {
+      "code": "network_settings_invalid",
+      "status": 422
+    },
+    {
+      "code": "not_a_video",
+      "status": 422
+    },
+    {
+      "code": "not_a_web_url",
+      "status": 422
+    },
+    {
+      "code": "parameter_retired",
+      "status": 422
+    },
+    {
+      "code": "part_out_of_range",
+      "status": 422
+    },
+    {
+      "code": "preflight_failed",
+      "status": 422
+    },
+    {
+      "code": "profile_private",
+      "status": 422
+    },
+    {
+      "code": "prompt_required",
+      "status": 422
+    },
+    {
+      "code": "prompt_too_long",
+      "status": 422
+    },
+    {
+      "code": "reference_audio_format",
+      "status": 422
+    },
+    {
+      "code": "reference_audio_length",
+      "status": 422
+    },
+    {
+      "code": "reference_audio_not_supported",
+      "status": 422
+    },
+    {
+      "code": "reference_not_audio",
+      "status": 422
+    },
+    {
+      "code": "reference_not_image",
+      "status": 422
+    },
+    {
+      "code": "reference_not_supported",
+      "status": 422
+    },
+    {
+      "code": "reference_not_video",
+      "status": 422
+    },
+    {
+      "code": "reference_photo_not_supported",
+      "status": 422
+    },
+    {
+      "code": "reference_too_long",
+      "status": 422
+    },
+    {
+      "code": "reference_unavailable",
+      "status": 422
+    },
+    {
+      "code": "refused",
+      "status": 422
+    },
+    {
+      "code": "repeat_until_before_first",
+      "status": 422
+    },
+    {
+      "code": "resolution_not_supported",
+      "status": 422
+    },
+    {
+      "code": "set_accounts_gone",
+      "status": 422
+    },
+    {
+      "code": "set_name_invalid",
+      "status": 422
+    },
+    {
+      "code": "set_no_accounts",
+      "status": 422
+    },
+    {
+      "code": "set_too_many_accounts",
+      "status": 422
+    },
+    {
+      "code": "skill_limit_reached",
+      "status": 422
+    },
+    {
+      "code": "sound_not_supported",
+      "status": 422
+    },
+    {
+      "code": "target_not_supported",
+      "status": 422
+    },
+    {
+      "code": "too_many_reference_audios",
+      "status": 422
+    },
+    {
+      "code": "too_many_reference_photos",
+      "status": 422
+    },
+    {
+      "code": "too_many_references",
+      "status": 422
+    },
+    {
+      "code": "tool_connector_policy_locked",
+      "status": 422
+    },
+    {
+      "code": "tool_connector_unknown_tool",
+      "status": 422
+    },
+    {
+      "code": "unreachable_url",
+      "status": 422
+    },
+    {
+      "code": "unreadable_document",
+      "status": 422
+    },
+    {
+      "code": "upscale_not_needed",
+      "status": 422
+    },
+    {
+      "code": "upscale_size_unknown",
+      "status": 422
+    },
+    {
+      "code": "upscale_too_long",
+      "status": 422
+    },
+    {
+      "code": "upscaler_unknown",
+      "status": 422
+    },
+    {
+      "code": "validation_failed",
+      "status": 422
+    },
+    {
+      "code": "video_id_required",
+      "status": 422
+    },
+    {
+      "code": "video_read_failed",
+      "status": 422
+    },
+    {
+      "code": "video_too_long",
+      "status": 422
+    },
+    {
+      "code": "media_library_full",
+      "status": 429
+    },
+    {
+      "code": "publishing_limit",
+      "status": 429
+    },
+    {
+      "code": "rate_limited",
+      "status": 429
+    },
+    {
+      "code": "scheduled_posts_limit",
+      "status": 429
+    },
+    {
+      "code": "too_many_running",
+      "status": 429
+    },
+    {
+      "code": "upload_bytes_daily_limit",
+      "status": 429
+    },
+    {
+      "code": "internal_error",
+      "status": 500
+    },
+    {
+      "code": "audio_edit_busy",
+      "status": 503
+    },
+    {
+      "code": "provider_busy",
+      "status": 503
+    },
+    {
+      "code": "publish_disabled",
+      "status": 503
+    },
+    {
+      "code": "storage_unavailable",
+      "status": 503
+    },
+    {
+      "code": "temporarily_unavailable",
+      "status": 503
+    },
+    {
+      "code": "tool_connector_encryption_unavailable",
+      "status": 503
+    },
+    {
+      "code": "writes_disabled",
+      "status": 503
+    },
+    {
+      "code": "timeout",
+      "status": 504
+    },
+    {
+      "code": "voice_unknown",
+      "status": 504
+    }
+  ],
+  "operations": {
+    "answer_replies": {
+      "rate_class": "WRITE",
+      "scope": "postory:publish"
+    },
+    "archive_draft": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "attach_media_from_library": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "attach_media_from_url": {
+      "rate_class": "MEDIA",
+      "scope": "postory:drafts"
+    },
+    "bulk_delete_library_media": {
+      "rate_class": "DELETE",
+      "scope": "postory:drafts"
+    },
+    "bulk_deliveries": {
+      "rate_class": "WRITE",
+      "scope": "postory:publish"
+    },
+    "bulk_drafts": {
+      "rate_class": "NONE",
+      "scope": "postory:drafts"
+    },
+    "cancel_import": {
+      "rate_class": "DELETE",
+      "scope": "postory:import"
+    },
+    "cancel_scheduled": {
+      "rate_class": "DELETE",
+      "scope": "postory:publish"
+    },
+    "change_video": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "check_feed": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "create_account_choice": {
+      "rate_class": "WRITE",
+      "scope": "postory:publish"
+    },
+    "create_draft": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "create_feed": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "create_preview_link": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "create_webhook": {
+      "rate_class": "WRITE",
+      "scope": "postory:read"
+    },
+    "delete_draft": {
+      "rate_class": "DELETE",
+      "scope": "postory:drafts"
+    },
+    "delete_element": {
+      "rate_class": "DELETE",
+      "scope": "postory:drafts"
+    },
+    "delete_feed": {
+      "rate_class": "DELETE",
+      "scope": "postory:drafts"
+    },
+    "delete_label": {
+      "rate_class": "DELETE",
+      "scope": "postory:drafts"
+    },
+    "delete_library_media": {
+      "rate_class": "DELETE",
+      "scope": "postory:drafts"
+    },
+    "delete_media_folder": {
+      "rate_class": "DELETE",
+      "scope": "postory:drafts"
+    },
+    "delete_published_post": {
+      "rate_class": "DELETE",
+      "scope": "postory:publish"
+    },
+    "delete_set": {
+      "rate_class": "DELETE",
+      "scope": "postory:drafts"
+    },
+    "delete_skill": {
+      "rate_class": "DELETE",
+      "scope": "postory:drafts"
+    },
+    "delete_webhook": {
+      "rate_class": "WRITE",
+      "scope": "postory:read"
+    },
+    "disconnect_account": {
+      "rate_class": "DELETE",
+      "scope": "postory:publish"
+    },
+    "disconnect_tool_connector": {
+      "rate_class": "DELETE",
+      "scope": "postory:drafts"
+    },
+    "duplicate_draft": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "edit_audio": {
+      "rate_class": "MEDIA",
+      "scope": "postory:drafts"
+    },
+    "edit_published_post": {
+      "rate_class": "WRITE",
+      "scope": "postory:publish"
+    },
+    "edit_video": {
+      "rate_class": "MEDIA",
+      "scope": "postory:drafts"
+    },
+    "format_post": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "generate_image": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "generate_post": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "generate_video": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "generate_voice": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "get_archive_summary": {
+      "rate_class": "READ",
+      "scope": "postory:data"
+    },
+    "get_connect_link": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "get_draft": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "get_feed": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "get_generation": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "get_image_generation": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "get_import_run": {
+      "rate_class": "READ",
+      "scope": "postory:data"
+    },
+    "get_instructions": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "get_me": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "get_performance_summary": {
+      "rate_class": "READ",
+      "scope": "postory:data"
+    },
+    "get_platform_rules": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "get_post_media": {
+      "rate_class": "READ",
+      "scope": "postory:data"
+    },
+    "get_post_stats": {
+      "rate_class": "READ",
+      "scope": "postory:data"
+    },
+    "get_posting_slots": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "get_publish_settings": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "get_publish_status": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "get_replies_to_answer": {
+      "rate_class": "SEARCH",
+      "scope": "postory:data"
+    },
+    "get_tool_connector_link": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "get_video_generation": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "get_voice_profile": {
+      "rate_class": "READ",
+      "scope": "postory:data"
+    },
+    "get_webhook": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "library_upload": {
+      "rate_class": "MEDIA",
+      "scope": "postory:drafts"
+    },
+    "library_upload_confirm": {
+      "rate_class": "NONE",
+      "scope": "postory:drafts"
+    },
+    "list_accounts": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "list_drafts": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "list_elements": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "list_feeds": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "list_generation_options": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "list_import_runs": {
+      "rate_class": "READ",
+      "scope": "postory:data"
+    },
+    "list_labels": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "list_media_library": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "list_networks": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "list_posts": {
+      "rate_class": "READ",
+      "scope": "postory:data"
+    },
+    "list_published": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "list_received_replies": {
+      "rate_class": "READ",
+      "scope": "postory:data"
+    },
+    "list_replies": {
+      "rate_class": "READ",
+      "scope": "postory:data"
+    },
+    "list_scheduled": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "list_sets": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "list_skills": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "list_tool_connector_activity": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "list_tool_connectors": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "list_webhook_deliveries": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "list_webhooks": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "media_attach": {
+      "rate_class": "NONE",
+      "scope": "postory:drafts"
+    },
+    "media_presign": {
+      "rate_class": "MEDIA",
+      "scope": "postory:drafts"
+    },
+    "preflight_import": {
+      "rate_class": "IMPORT",
+      "scope": "postory:import"
+    },
+    "preflight_publish": {
+      "rate_class": "WRITE",
+      "scope": "postory:publish"
+    },
+    "preview_feed": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "preview_library_delete": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "preview_media_retention": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "publish_draft": {
+      "rate_class": "WRITE",
+      "scope": "postory:publish"
+    },
+    "read_video": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "refresh_voice_profile": {
+      "rate_class": "IMPORT",
+      "scope": "postory:import"
+    },
+    "remove_delivery": {
+      "rate_class": "DELETE",
+      "scope": "postory:publish"
+    },
+    "remove_media": {
+      "rate_class": "DELETE",
+      "scope": "postory:drafts"
+    },
+    "request_review": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "reschedule_delivery": {
+      "rate_class": "WRITE",
+      "scope": "postory:publish"
+    },
+    "restore_draft": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "revoke_preview_link": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "revoke_review_link": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "rotate_webhook_secret": {
+      "rate_class": "WRITE",
+      "scope": "postory:read"
+    },
+    "save_element": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "save_label": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "save_media_folder": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "save_media_to_library": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "save_set": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "save_skill": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "save_video_frame": {
+      "rate_class": "MEDIA",
+      "scope": "postory:drafts"
+    },
+    "schedule_draft": {
+      "rate_class": "WRITE",
+      "scope": "postory:publish"
+    },
+    "search_mentions": {
+      "rate_class": "READ",
+      "scope": "postory:read"
+    },
+    "search_posts": {
+      "rate_class": "SEARCH",
+      "scope": "postory:data"
+    },
+    "search_replies": {
+      "rate_class": "SEARCH",
+      "scope": "postory:data"
+    },
+    "search_replies_by_parent": {
+      "rate_class": "SEARCH",
+      "scope": "postory:data"
+    },
+    "set_auto_plug": {
+      "rate_class": "WRITE",
+      "scope": "postory:publish"
+    },
+    "set_default_account": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "set_repeat": {
+      "rate_class": "WRITE",
+      "scope": "postory:publish"
+    },
+    "start_import": {
+      "rate_class": "IMPORT",
+      "scope": "postory:import"
+    },
+    "test_webhook": {
+      "rate_class": "WRITE",
+      "scope": "postory:read"
+    },
+    "update_draft": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "update_feed": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "update_import_settings": {
+      "rate_class": "WRITE",
+      "scope": "postory:import"
+    },
+    "update_instructions": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "update_library_media": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "update_media_alt": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "update_media_settings": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "update_notification_settings": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "update_publish_settings": {
+      "rate_class": "WRITE",
+      "scope": "postory:publish"
+    },
+    "update_tool_connector": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "update_webhook": {
+      "rate_class": "WRITE",
+      "scope": "postory:read"
+    },
+    "upscale_video": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    }
+  },
+  "problem_type_base": "http://localhost:5550/docs/api/errors#",
+  "rate_limits": {
+    "DELETE": [
+      {
+        "limit": 20,
+        "per": "hour"
+      },
+      {
+        "limit": 100,
+        "per": "day"
+      }
+    ],
+    "IMPORT": [
+      {
+        "limit": 10,
+        "per": "minute"
+      },
+      {
+        "limit": 60,
+        "per": "day"
+      }
+    ],
+    "MEDIA": [
+      {
+        "limit": 20,
+        "per": "minute"
+      },
+      {
+        "limit": 60,
+        "per": "day"
+      }
+    ],
+    "READ": [
+      {
+        "limit": 120,
+        "per": "minute"
+      },
+      {
+        "limit": 5000,
+        "per": "day"
+      }
+    ],
+    "SEARCH": [
+      {
+        "limit": 30,
+        "per": "minute"
+      },
+      {
+        "limit": 500,
+        "per": "day"
+      }
+    ],
+    "WRITE": [
+      {
+        "limit": 30,
+        "per": "minute"
+      },
+      {
+        "limit": 300,
+        "per": "day"
+      }
+    ]
+  }
+}

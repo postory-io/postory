@@ -1,0 +1,16 @@
+{% extends "layouts/alert.html.j2" %}
+{% import "_components.html.j2" as c %}
+{# The alert family. v1's kicker, borrowed shield-alert tile
+   and the layout's greeting are gone — the letter now opens on the finding
+   ("Reconnect your X account") and names the account in its first line.
+   Words otherwise v1's. The button is the trigger's own cta_label. #}
+{% block headline %}{% if removed %}{{ subject }}{% else %}Reconnect your {{ platform_label }} account{% endif %}{% endblock %}
+{% block content %}
+{% if removed %}
+{{ c.p("Postory's access to " ~ handle ~ " was removed at Google, so Postory removes the channel and its data. Its scheduled posts go to Drafts.") }}
+{{ c.p("Connect it again in Channels to keep publishing to it.") }}
+{% else %}
+{% call c.p_rich() %}Postory can no longer access <strong>{{ handle_prefix | default("@") }}{{ handle }}</strong> because its authorization expired or was revoked.{% endcall %}
+{{ c.p("Reconnect it to keep using it in Postory.") }}
+{% endif %}
+{% endblock %}

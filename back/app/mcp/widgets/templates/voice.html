@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postory voice</title>
+<!-- @inline _base.css -->
+<style>
+  /* What only the voice card draws: the sample's words, a player per sample,
+   * the services to connect. App tokens only (_base.css). */
+  .vc-box { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--pk-card); color: var(--pk-text); border-radius: calc(var(--radius) + 4px); box-shadow: inset 0 0 0 1px var(--pk-line), var(--pk-lift); }
+  .vc-says { margin: 0; font-size: 14px; line-height: 1.5; font-weight: 500; overflow-wrap: anywhere; }
+  .vc-box .text-block { font-size: 12.5px; line-height: 1.5; color: var(--pk-dim); overflow-wrap: anywhere; }
+  .vc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 0 4px; }
+  .vc-foot .pk-hint { text-align: left; }
+  .vc-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--pk-card); color: var(--pk-text); border-radius: calc(var(--radius) + 4px); box-shadow: inset 0 0 0 1px var(--pk-line), var(--pk-lift); }
+  .vc-main { flex: 1; min-width: 0; }
+  .vc-name { font-size: 12.5px; font-weight: 600; line-height: 1.35; }
+  .vc-sub { font-size: 11.5px; line-height: 1.4; color: var(--pk-dim); font-variant-numeric: tabular-nums; }
+  .vc-play { flex: none; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; background: var(--spot); color: var(--spot-ink); }
+  .vc-play:focus-visible { outline: 2px solid var(--spot-text); outline-offset: 2px; }
+  .vc-play:disabled { background: var(--pk-wash); color: var(--pk-dim); cursor: default; }
+  .vc-play svg { width: 16px; height: 16px; }
+  .vc-bar { height: 4px; margin-top: 7px; border-radius: 999px; background: var(--pk-wash); overflow: hidden; }
+  .vc-bar span { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--spot-text); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<!-- @inline _bridge.js -->
+<!-- @inline _kit.js -->
+<script>
+/* The voice card: a hero's new voice. The words it will say and one button that makes it on the user's own connected
+ * ElevenLabs or MiniMax (the bridge's confirm, on their click alone), then its samples to play. With no service
+ * ready: where to connect one. The payload: payloads_voice.py. */
+(function () {
+  "use strict";
+  var B = window.PostoryBridge, K = window.PostoryKit;
+  var root = document.getElementById("root");
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  /* lucide's play and pause. */
+  var ICONS = { play: ["M6 4v16l13-8z"], pause: ["M8 5v14", "M16 5v14"] };
+  var FIX = {
+    not_connected: ["Not connected yet", "Connect"],
+    reconnect: ["Its sign-in ended", "Reconnect"],
+    review: ["Its tools changed and need your review", "Review"],
+    error: ["It isn't answering", "Open"],
+    disabled: ["Turned off", "Turn on"],
+    tool_off: ["Its voice tool is off", "Allow"]
+  };
+  /* Why a press made nothing, by the refusal's code. */
+  var REFUSED = {
+    confirmation_expired: "This offer is no longer open. Ask for the voice again in the chat.",
+    voice_service_unready: "The service needs your attention first. Ask for the voice again in the chat.",
+    voice_unknown: "The service didn't answer in time. Look in your account there before you try again.",
+    voice_not_saved: "The voice was made, but its sample couldn't be saved to your media library."
+  };
+  var sounds = [];
+  var shown = null;     /* the payload drawn */
+
+  function el(tag, cls, text) { return B.el(tag, cls, text); }
+  function num(v) { return typeof v === "number" && isFinite(v) ? v : null; }
+
+  function icon(name) {
+    var svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    svg.setAttribute("fill", name === "play" ? "currentColor" : "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", name === "pause" ? "3" : "2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    ICONS[name].forEach(function (d) { svg.appendChild(document.createElementNS(SVG_NS, "path")).setAttribute("d", d); });
+    return svg;
+  }
+
+  function button(label, accent) {
+    var b = el("button", "pk-btn" + (accent ? " pk-btn-accent" : ""), label);
+    b.type = "button";
+    return b;
+  }
+
+  function paint(summary, body) {
+    B.clear(root);
+    root.appendChild(K.widget.apply(null, [K.header("Postory", summary)].concat(body.filter(Boolean))));
+  }
+
+  /* ----------------------------------------------------------------- */
+  function quote(p) {
+    var box = el("div", "vc-box");
+    box.appendChild(el("p", "vc-says", p.text ? "“" + p.text + "”" : "A new voice"));
+    if (p.description) box.appendChild(K.clamp(p.description, 220));
+    var foot = el("div", "vc-foot"), start = K.isObj(p.start) ? p.start : null;
+    var sec = num(p.expected_seconds), many = num(p.samples) || 1;
+    var cost = "Uses your " + (p.service || "connected") + " credits, none of Postory's. " +
+      (many > 1 ? many + " takes to choose from" : "One sample") + (sec ? ", about " + sec + " s." : ".");
+    if (!start) foot.appendChild(el("p", "pk-hint", cost + " Say yes in the chat to make it."));
+    else makeButton(foot, start, Date.parse(start.expires_at) <= Date.now(), cost);
+    paint("New voice with " + (p.service || "your voice service"), [box, foot]);
+    if (start && B.kept(mark(start))) lookBack(p, start, 8);
+  }
+
+  function mark(start) { return "voice:" + String(start.token).slice(0, 12); }
+
+  /* A chat opened again draws the price: what this card made is shown at once, with no press. */
+  function lookBack(p, start, tries) {
+    if (!B.canCall()) { if (tries) setTimeout(function () { lookBack(p, start, tries - 1); }, 500); return; }
+    B.again(start.tool, start.token, mark(start)).then(function (made) { if (shown === p) draw(made); },
+      function () { /* the button is there */ });
+  }
+
+  /* One press makes it. The token is spent once, so another press (a lost answer, a yes in the chat too, the chat
+   * opened again) only shows the samples the first one made. */
+  function makeButton(foot, start, late, cost) {
+    var label = late ? "Show the voice" : "Make the voice";
+    var b = foot.appendChild(button(label, !late));
+    var hint = foot.appendChild(el("p", "pk-hint", late ? "If it was made, its samples are here." : cost));
+    b.addEventListener("click", function (e) {
+      if (!e.isTrusted || b.disabled) return;
+      b.disabled = true;
+      b.textContent = late ? "Looking…" : "Making the voice…";
+      B.confirm(e, start.tool, start.token).then(function (made) { B.keep(mark(start), { made: true }); draw(made, true); }).catch(function (err) {
+        hint.textContent = (err && (REFUSED[err.code] || (err.code === "voice_refused" && err.message))) ||
+          "That didn't come back. Press again: the same voice is never made twice.";
+        hint.setAttribute("role", "status");
+        if (err && err.code) { b.remove(); return; }
+        b.disabled = false;
+        b.textContent = label;
+      });
+    });
+  }
+
+  /* ----------------------------------------------------------------- */
+  function connect(p) {
+    var rows = K.raw.rows(p.services).map(function (s) {
+      var row = el("div", "vc-row"), words = FIX[s.state] || FIX.not_connected;
+      var main = row.appendChild(el("div", "vc-main"));
+      main.appendChild(el("div", "vc-name", s.name));
+      main.appendChild(el("div", "vc-sub", words[0]));
+      var open = s.link ? B.allowOrigin(s.link) : null;
+      if (open) row.appendChild(button(words[1], s.state === "not_connected")).addEventListener("click", function () { B.openLink(open); });
+      return row;
+    });
+    paint("Connect a voice service", rows.concat([
+      el("p", "pk-hint", "The voice is made with your own account there. Connect one, then ask for the voice again.")]));
+  }
+
+  /* ----------------------------------------------------------------- */
+  function player(v, n, all) {
+    var row = el("div", "vc-row"), src = K.imageUrl(v.src);
+    var btn = row.appendChild(el("button", "vc-play"));
+    btn.type = "button";
+    var main = row.appendChild(el("div", "vc-main"));
+    main.appendChild(el("div", "vc-name", all > 1 ? "Voice " + n : "The voice"));
+    var length = num(v.duration_seconds) ? (Math.round(v.duration_seconds * 10) / 10) + " s" : "";
+    var sub = main.appendChild(el("div", "vc-sub", [length, v.fits === false ? "too long to keep, ask for a shorter one" : ""].filter(Boolean).join(" · ")));
+    var fill = main.appendChild(el("div", "vc-bar")).appendChild(el("span"));
+    function lost() {
+      B.clear(btn);
+      btn.appendChild(icon("play"));
+      btn.disabled = true;
+      sub.textContent = "This chat can't play it. It's in your media library.";
+    }
+    if (!src) { lost(); return row; }
+    var sound = row.appendChild(el("audio"));
+    sound.preload = "none";
+    sound.src = src;
+    sounds.push(sound);
+    function face() {
+      B.clear(btn);
+      btn.appendChild(icon(sound.paused ? "play" : "pause"));
+      btn.setAttribute("aria-label", (sound.paused ? "Play voice " : "Pause voice ") + n);
+    }
+    btn.addEventListener("click", function () {
+      if (!sound.paused) { sound.pause(); return; }
+      sounds.forEach(function (other) { if (other !== sound) other.pause(); });
+      var started = sound.play();
+      if (started && started.catch) started.catch(function (err) { if (!err || err.name !== "AbortError") lost(); });
+    });
+    ["play", "pause", "ended"].forEach(function (name) { sound.addEventListener(name, face); });
+    sound.addEventListener("timeupdate", function () {
+      fill.style.width = num(sound.duration) ? (100 * sound.currentTime / sound.duration).toFixed(1) + "%" : "0";
+    });
+    face();
+    return row;
+  }
+
+  function made(p, pressed) {
+    var voices = K.raw.rows(p.voices);
+    sounds = [];
+    paint(voices.length > 1 ? voices.length + " voices to choose from" : "The voice is ready",
+      voices.map(function (v, n) { return player(v, n + 1, voices.length); }).concat([
+        el("p", "pk-hint", voices.length > 1 ? "Say in the chat which one to keep for your character."
+          : "Like it? Say in the chat to keep it for your character.")]));
+    if (!pressed) return;
+    // The model hears of a press once, silently: states and the user's own ids.
+    B.tellModel("The hero's voice is made and the user can play it in the Postory card: " + voices.map(function (v, n) {
+      return "voice " + (n + 1) + " asset_id " + v.asset_id + (v.fits === false ? " (too long to keep)" : "");
+    }).join("; ") + ". The one they keep: save_element, category voice, characters = the hero.");
+  }
+
+  function draw(p, pressed) {
+    shown = p;
+    if (p.mode === "connect") connect(p);
+    else if (p.mode === "made") made(p, pressed === true);
+    else quote(p);
+  }
+
+  /* Raw mode (_kit.js raw): a host dropped _meta, so the card reads the model's JSON. No button without the payload. */
+  function fromRaw(body) {
+    var R = K.raw, out = { v: 1, widget: "voice", raw: true, service: R.str(body.service_name, 40) };
+    if (body.status === "connect_needed") {
+      out.mode = "connect";
+      out.services = R.rows(body.services).map(function (s) { return { name: R.str(s.name, 40), state: R.str(s.state, 20) }; });
+    } else if (Array.isArray(body.voices)) {
+      out.mode = "made";
+      out.voices = R.rows(body.voices).map(function (v) {
+        return { asset_id: R.str(v.asset_id, 36), src: R.str(v.url, 2048), duration_seconds: R.num(v.duration_seconds), fits: v.fits !== false };
+      });
+    } else {
+      out.mode = "quote";
+      out.text = R.text(body.text, 300);
+      out.description = R.text(body.description, 1000);
+      out.samples = R.num(body.samples);
+      out.expected_seconds = R.num(body.takes_seconds);
+    }
+    return out;
+  }
+
+  root.appendChild(K.widget(K.header("Postory", "Loading…"), K.postSkeleton(1)));
+  B.start({
+    name: "voice",
+    fromRaw: fromRaw,
+    onResult: function (p) { draw(p); },
+    onError: function (msg) { B.clear(root); root.appendChild(K.widget(K.header("Postory", "New voice"), K.errorState(msg))); }
+  });
+})();
+</script>
+</body>
+</html>

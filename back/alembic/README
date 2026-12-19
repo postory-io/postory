@@ -1,0 +1,12 @@
+Migrations of Postory's database. `back/alembic/versions` holds them, one line with one head; the first one,
+`start.py`, builds the database as it stood at the first release.
+
+# A new migration (name the newest revision of back/alembic/versions)
+alembic revision --autogenerate -m "what changes" --head <head>
+
+# Run all pending migrations (as the database's owner: the app's own login cannot make tables)
+docker compose run --rm migrate alembic upgrade heads
+
+# Show where the database is, and the history
+alembic current
+alembic history

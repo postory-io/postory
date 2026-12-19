@@ -1,0 +1,35 @@
+{
+  "name": "Postory",
+  "short_name": "Postory",
+  "icons": [
+    {
+      "src": "/web-app-manifest-192x192.png?v=e593ac41",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/web-app-manifest-512x512.png?v=2bfbed77",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/web-app-manifest-maskable-192x192.png?v=860025f1",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/web-app-manifest-maskable-512x512.png?v=4b137ae3",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "theme_color": "#c6f24e",
+  "background_color": "#c6f24e",
+  "display": "standalone",
+  "start_url": "/app",
+  "scope": "/"
+}

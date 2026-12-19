@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postory AI image or video</title>
+<!-- @inline _base.css -->
+<style>
+  /* What only the generation card draws: the stage (the picture or player at
+   * its own shape, or that shape while it is made), the progress under it, the
+   * price row, the files it is made from. App tokens only (_base.css). */
+  .gn-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+  .gn-side { min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 0 4px; }
+  @media (min-width: 560px) {
+    /* A tall picture or clip stands beside its facts, never alone in a wide empty row. */
+    .gn-body.is-tall { grid-template-columns: minmax(0, 272px) minmax(0, 1fr); gap: 16px; }
+    .gn-body.is-tall .gn-side { padding: 4px 4px 0 0; }
+  }
+  .gn-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 8px; }
+  .gn-stage {
+    position: relative; overflow: hidden; width: 100%; max-height: 480px; margin: 0 auto;
+    background: var(--mass); border-radius: calc(var(--radius) + 4px); box-shadow: inset 0 0 0 1px var(--pk-line);
+  }
+  .gn-stage img, .gn-stage video { display: block; width: 100%; height: 100%; object-fit: contain; }
+  /* Being made: the app's own flowing gradient (front pendingGradient.css, the same colours, shapes and drift),
+   * no icon; the picture it starts from, when there is one, faint over it. Still under reduced motion. */
+  .gn-making { background: var(--pg-base); }
+  .gn-blob { position: absolute; width: 78%; height: 130%; border-radius: 50%; opacity: .85; will-change: transform; }
+  .gn-blob-1 { left: -14%; top: -30%; background: radial-gradient(closest-side, var(--spot-2), transparent); animation: gn-drift-1 16s ease-in-out infinite; }
+  .gn-blob-2 { right: -18%; top: -22%; background: radial-gradient(closest-side, var(--pg-3), transparent); animation: gn-drift-2 21s ease-in-out infinite; }
+  .gn-blob-3 { left: 18%; bottom: -60%; background: radial-gradient(closest-side, var(--spot), transparent); opacity: .75; animation: gn-drift-3 19s ease-in-out infinite; }
+  .gn-blob-4 { right: 6%; bottom: -54%; width: 60%; background: radial-gradient(closest-side, var(--pg-4), transparent); opacity: .7; animation: gn-drift-4 24s ease-in-out infinite; }
+  .gn-shade { position: absolute; inset: 0; background: linear-gradient(to top, var(--pg-shade), transparent 55%); }
+  @keyframes gn-drift-1 { 0%, 100% { transform: translate(0, 0) scale(1); } 33% { transform: translate(38%, 14%) scale(1.15); } 66% { transform: translate(14%, 34%) scale(.92); } }
+  @keyframes gn-drift-2 { 0%, 100% { transform: translate(0, 0) scale(1); } 30% { transform: translate(-34%, 20%) scale(1.1); } 70% { transform: translate(-12%, 42%) scale(1.2); } }
+  @keyframes gn-drift-3 { 0%, 100% { transform: translate(0, 0) scale(1.05); } 40% { transform: translate(40%, -26%) scale(.9); } 75% { transform: translate(-22%, -12%) scale(1.2); } }
+  @keyframes gn-drift-4 { 0%, 100% { transform: translate(0, 0) scale(1); } 35% { transform: translate(-46%, -20%) scale(1.2); } 70% { transform: translate(-18%, -42%) scale(.95); } }
+  @media (prefers-reduced-motion: reduce) { .gn-blob { animation: none; } }
+  .gn-ph {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 7px; padding: 12px; text-align: center; color: var(--pk-dim); font-size: 12px; font-weight: 500; line-height: 1.35;
+  }
+  .gn-ph svg { width: 26px; height: 26px; }
+  .gn-stage .gn-from { position: absolute; inset: 0; object-fit: cover; filter: blur(6px) grayscale(.4); transform: scale(1.1); opacity: .25; }
+  .gn-bar { height: 4px; border-radius: 999px; background: var(--pk-wash); overflow: hidden; }
+  .gn-bar span { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--spot-text); transition: width 1s linear; }
+  @media (prefers-reduced-motion: reduce) { .gn-bar span { transition: none; } }
+  .gn-time { margin-top: 6px; font-size: 12px; line-height: 1.4; color: var(--pk-dim); font-variant-numeric: tabular-nums; }
+  .gn-facts { margin: 0; font-size: 12.5px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .gn-sub { margin: 2px 0 0; font-size: 12px; line-height: 1.45; color: var(--pk-dim); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .gn-price { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 0 4px; }
+  .gn-price > div { min-width: 0; }
+  .gn-cost { flex: none; text-align: right; }
+  .gn-cost strong { display: block; font-size: 15px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .gn-sources { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 4px; }
+  .gn-source { width: 64px; min-width: 0; }
+  .gn-pic { position: relative; display: grid; place-items: center; width: 64px; height: 64px; overflow: hidden; border-radius: var(--radius); background: var(--mass); box-shadow: inset 0 0 0 1px var(--pk-line); color: var(--pk-dim); }
+  .gn-pic img, .gn-pic video { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .gn-pic svg { width: 20px; height: 20px; }
+  .gn-name { margin-top: 4px; font-size: 10.5px; line-height: 1.3; color: var(--pk-dim); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gn-take { margin: 0 0 5px; font-size: 11.5px; font-weight: 600; }
+  .gn-words { padding: 0 4px; }
+  .gn-side .gn-words, .gn-side .gn-sources { padding: 0; }
+  .gn-words .text-block { font-size: 12.5px; line-height: 1.5; color: var(--pk-dim); }
+  .gn-options { display: flex; flex-direction: column; gap: 5px; margin-bottom: 0; margin-inline: 0; padding: 0 4px; list-style: none; }
+  .gn-options li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 10px; border-radius: var(--radius); background: var(--pk-wash); font-size: 12px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+  .gn-options li.is-on { background: var(--pk-card); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--spot-text) 55%, transparent); font-weight: 600; }
+  .gn-options span:last-child { flex: none; color: var(--pk-dim); font-weight: 500; }
+  .gn-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 0 4px; }
+  .gn-side .gn-foot { padding: 0; }
+  .gn-foot .gn-foot { display: contents; }
+  .gn-accounts { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+  .gn-accounts .pk-hint { flex: 1 1 100%; }
+  .gn-accounts .pk-btn { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 6px 13px 6px 9px; }
+  .gn-accounts .pk-btn span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gn-name-field { flex: 1 1 150px; min-width: 0; max-width: 220px; height: 34px; padding: 0 14px; border: 1px solid var(--pk-line); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 13px; }
+  .gn-name-field::placeholder { color: var(--pk-dim); }
+  .gn-foot .pk-hint { text-align: left; }
+  .gn-notes { text-align: left; padding: 0 4px; }
+  /* What a press answered when it could not do its thing, and what a second press will do: read, never a footnote. */
+  .gn-refused, .gn-say { flex-basis: 100%; margin: 0; font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+  .gn-refused { color: var(--danger-text); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<!-- @inline _bridge.js -->
+<!-- @inline _kit.js -->
+<script>
+/* The generation card: one AI image or video, from its price to the finished
+ * file. A quote shows what is priced and what it is made from; a start shows
+ * the take being made, reads it by itself (get_image_generation /
+ * get_video_generation) and turns into the picture or the player. The price's
+ * own button starts that one making on the user's click (the bridge's confirm);
+ * nothing else here starts, pays or saves: a next step's button posts its own
+ * words as the user's message. The payload: payloads_generation.py. */
+(function () {
+  "use strict";
+  var B = window.PostoryBridge, K = window.PostoryKit;
+  var root = document.getElementById("root");
+  var SVG_NS = "http://www.w3.org/2000/svg";
+
+  /* lucide's image-off, audio-lines, film. Never a sparkle. */
+  var ICONS = {
+    blocked: ["M10.41 10.41a2 2 0 1 1-2.83-2.83", "M13.5 13.5 6 21", "M18 12l3 3", "M3.59 3.59A1.99 1.99 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.052-.22 1.41-.59", "M21 15V5a2 2 0 0 0-2-2H9", "m2 2 20 20"],
+    audio: ["M2 10v3", "M6 6v11", "M10 3v18", "M14 8v7", "M18 5v13", "M22 10v3"],
+    film: ["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M7 3v18", "M3 7.5h4", "M3 12h18", "M3 16.5h4", "M17 3v18", "M17 7.5h4", "M17 16.5h4"]
+  };
+
+  /* What the card calls each making. */
+  var WORDS = {
+    image: { name: "AI image", making: "Making your image", ready: "Your image is ready", failed: "The image wasn't made", go: "Generate" },
+    generate: { name: "AI video", making: "Making your video", ready: "Your video is ready", failed: "The video wasn't made", go: "Generate" },
+    upscale: { name: "1080p version", making: "Recreating your video in 1080p", ready: "Your 1080p video is ready", failed: "The 1080p version wasn't made", go: "Make it" },
+    change: { name: "Video change", making: "Changing your video", ready: "Your changed video is ready", failed: "The video wasn't changed", go: "Change it" },
+    edit: { name: "Video edit", making: "Editing your video", ready: "Your edited video is ready", failed: "The video wasn't edited", go: "Edit it" }
+  };
+  /* Why a press started nothing, by the refusal's code. */
+  var REFUSED = {
+    confirmation_expired: "This price is no longer open. Ask for a new one in the chat.",
+    quote_changed: "Something about this changed since it was priced. Ask for a new price in the chat.",
+    credit_limit: "Not enough credits for this one. Ask in the chat for a cheaper option.",
+    trial_limit: "The free trial doesn't include more of this. Say so in the chat for what to do next.",
+    plan_limit: "The account's plan doesn't include this. Say so in the chat for what to do next.",
+    rate_limited: "That's the most you can start this hour. Try again a little later.",
+    too_many_running: "Other videos are still being made. Press again when one is done.",
+    reference_unavailable: "A photo or video it's made from is gone. Ask for a new price in the chat."
+  };
+  var AFTER_SHEET = {
+    character: "Making a video? The place and the voice come next.",
+    location: "Making a video? The voice and the script come next."
+  };
+  var ACT_REFUSED = {
+    conflict: "That name is taken. Try another one.",
+    account_choice_required: "You have several accounts. Say in the chat which one the post is for.",
+    scope_required: "This app may not save to Postory. Reconnect it with that permission.",
+    upscale_too_long: "This video is too long to be made 1080p, even in parts. Ask in the chat to cut it into shorter videos and make each 1080p.",
+    upscale_not_needed: "It's 1080p already.",
+    credit_limit: "Not enough credits for this one.",
+    trial_limit: "The free trial doesn't include more of this.",
+    plan_limit: "The account's plan doesn't include this.",
+    rate_limited: "Too many at once. Try again in a few minutes.",
+    too_many_running: "Other videos are still being made. Try again when one is done.",
+    reference_unavailable: "This video is gone from your library.",
+    upscale_size_unknown: "This video can't be made 1080p."
+  };
+  /* A refusal no second press changes: its button goes, the words stay. */
+  var ACT_FINAL = ["upscale_too_long", "upscale_not_needed", "upscale_size_unknown", "reference_unavailable", "scope_required", "trial_limit", "plan_limit"];
+  var FINAL = ["confirmation_expired", "quote_changed", "reference_unavailable", "credit_limit", "trial_limit", "plan_limit"];
+  var PRICE_MS = 600000;  /* how long a price stays open (confirm_store.CONFIRM_TTL_SECONDS) */
+  /* One read waits this long on the server for the take; the pause between reads. */
+  var WAIT_S = 12, PAUSE_MS = 1500, PAUSE_MANY_MS = 5000, FAILS_MAX = 6;
+
+  var state = null;     /* the payload drawn; its items change as reads land */
+  var ticks = [];       /* redraw the clocks of the takes being made */
+  var fails = 0;
+  var asking = false;
+  var stopped = "";     /* why the card no longer reads by itself */
+  var receivedAt = 0;
+  var card = "";        /* this card's own id: its first price's key, else its first take (B.keep) */
+
+  function el(tag, cls, text) { return B.el(tag, cls, text); }
+  function num(v) { return typeof v === "number" && isFinite(v) ? v : null; }
+
+  function icon(name) {
+    var svg = document.createElementNS(SVG_NS, "svg");
+    var attrs = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2",
+                  "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", focusable: "false" };
+    Object.keys(attrs).forEach(function (k) { svg.setAttribute(k, attrs[k]); });
+    ICONS[name].forEach(function (d) {
+      svg.appendChild(document.createElementNS(SVG_NS, "path")).setAttribute("d", d);
+    });
+    return svg;
+  }
+
+  function words(p) { return p.kind === "image" ? WORDS.image : (WORDS[p.action] || WORDS.generate); }
+
+  function credits(n) {
+    if (num(n) === null) return "";
+    var shown = Math.round(n * 100) / 100;
+    return shown === 1 ? "1\u00a0credit" : new Intl.NumberFormat(B.locale(), { maximumFractionDigits: 2 }).format(shown) + "\u00a0credits";
+  }
+
+  /* 42 -> "0:42". */
+  function clock(sec) {
+    var t = Math.max(0, Math.floor(sec)), s = t % 60;
+    return Math.floor(t / 60) + ":" + (s < 10 ? "0" : "") + s;
+  }
+
+  function about(sec) {
+    if (!num(sec)) return "";
+    return sec < 50 ? "about " + Math.max(5, Math.round(sec / 5) * 5) + "\u00a0s" : "about " + Math.max(1, Math.round(sec / 60)) + "\u00a0min";
+  }
+
+  /* [w, h] of the made file, else of the shape asked ("9:16"), else square. */
+  function shapeOf(p, media) {
+    if (media && num(media.width) && num(media.height)) return [media.width, media.height];
+    var m = typeof p.aspect_ratio === "string" ? p.aspect_ratio.match(/^(\d{1,2}):(\d{1,2})$/) : null;
+    if (m && +m[1] > 0 && +m[2] > 0) return [+m[1], +m[2]];
+    return p.kind === "video" ? [9, 16] : [1, 1];
+  }
+
+  function folderName(f) { return K.isObj(f) && typeof f.name === "string" ? f.name : ""; }
+
+  function dest(p) { return K.isObj(p.destination) ? p.destination : {}; }
+
+  function where(p, done) {
+    var d = dest(p);
+    if (d.type === "draft") return (done ? "On your draft" : "Goes on your draft") + (num(d.part) > 1 ? ", part " + d.part : "");
+    if (d.type === "library") {
+      var folder = folderName(d.folder);
+      return (done ? "Saved to your media library" : "Goes to your media library") + (folder ? "\u00a0· " + folder : "");
+    }
+    return "";
+  }
+
+  /* "Seedance 2.5 · 9:16 · 720p · 8 s · no sound" */
+  function choice(p, media) {
+    var size = media && num(media.width) && num(media.height) ? media.width + "×" + media.height : "";
+    var length = num(media && media.duration_seconds) || num(p.duration_seconds);
+    return [p.model, size || p.aspect_ratio, size ? "" : p.resolution,
+            p.kind === "video" && length ? (Math.round(length * 10) / 10) + "\u00a0s" : "",
+            p.sound === false ? "no sound" : ""].filter(Boolean).join("\u00a0· ");
+  }
+
+  function prompt(p) {
+    if (typeof p.prompt !== "string" || !p.prompt) return null;
+    var box = el("div", "gn-words");
+    // A structured prompt's own labels ("[GOAL]" opening a line) say nothing to the one reading the card.
+    box.appendChild(K.clamp(K.copyText(p.prompt.replace(/^[ \t]*\[[A-Z][A-Z ,&\/-]*\][ \t]*/gm, "")) || p.prompt, 190));
+    return box;
+  }
+
+  /* ----------------------------------------------------------------- */
+  /* the stage: a picture, a player, or the shape of what is coming     */
+  /* ----------------------------------------------------------------- */
+  function stage(shape, cls) {
+    var box = el("div", "gn-stage" + (cls ? " " + cls : ""));
+    box.style.aspectRatio = shape[0] + " / " + shape[1];
+    box.style.maxWidth = Math.round(480 * shape[0] / shape[1]) + "px";
+    return box;
+  }
+
+  function placeholder(box, kind, label) {
+    var ph = box.appendChild(el("div", "gn-ph"));
+    ph.appendChild(icon(kind));
+    if (label) ph.appendChild(el("span", null, label));
+    return ph;
+  }
+
+  function player(box, src) {
+    var v = box.appendChild(el("video"));
+    v.controls = true;
+    v.playsInline = true;
+    v.preload = "metadata";
+    v.setAttribute("playsinline", "");
+    // The fragment makes a browser that draws no first frame by itself (Safari) draw one.
+    v.src = src + "#t=0.1";
+    return v;
+  }
+
+  function shown(p, item) {
+    var m = K.isObj(item.media) ? item.media : {};
+    var box = stage(shapeOf(p, m));
+    var url = K.imageUrl(m.src);
+    function lost() {
+      B.clear(box);
+      placeholder(box, "blocked", "This chat can't show it. Open it in Postory.");
+    }
+    if (!url) { lost(); return box; }
+    var node;
+    if (p.kind === "video") {
+      node = player(box, url);
+    } else {
+      node = box.appendChild(el("img"));
+      node.alt = "The generated image";
+      node.decoding = "async";
+      node.referrerPolicy = "no-referrer";
+      node.src = url;
+    }
+    node.addEventListener("error", lost);
+    return box;
+  }
+
+  function elapsed(p, item) {
+    var from = Date.parse(item.started_at || p.started_at || "");
+    var now = Date.now();
+    // A device clock behind ours would count below zero: then from when the card got it.
+    return Math.max(0, (now - (isNaN(from) || from > now ? receivedAt : from)) / 1000);
+  }
+
+  /* The bar moves to 90% over the usual time, then creeps: it never claims to be done. */
+  function share(sec, expected) {
+    var e = num(expected) || 60;
+    return sec <= e ? 0.9 * sec / e : 0.9 + 0.07 * (1 - Math.exp(-(sec - e) / e));
+  }
+
+  /* The app chat's flowing gradient, with the first picture it is made from faint over it. */
+  function making(p) {
+    var box = stage(shapeOf(p, null), "gn-making");
+    ["gn-blob gn-blob-1", "gn-blob gn-blob-2", "gn-blob gn-blob-3", "gn-blob gn-blob-4", "gn-shade"].forEach(function (cls) {
+      box.appendChild(el("span", cls)).setAttribute("aria-hidden", "true");
+    });
+    var first = K.raw.rows(p.sources).filter(function (s) { return s.type !== "video" && s.type !== "audio" && K.imageUrl(s.src); })[0];
+    if (first) {
+      var from = box.appendChild(el("img", "gn-from"));
+      from.alt = "";
+      from.referrerPolicy = "no-referrer";
+      from.addEventListener("error", function () { from.remove(); });
+      from.src = K.imageUrl(first.src);
+    }
+    return box;
+  }
+
+  function progress(p, item) {
+    var box = el("div");
+    var fill = box.appendChild(el("div", "gn-bar")).appendChild(el("span"));
+    var line = box.appendChild(el("div", "gn-time"));
+    function tick() {
+      var sec = elapsed(p, item);
+      fill.style.width = (share(sec, p.expected_seconds) * 100).toFixed(1) + "%";
+      if (stopped) { line.textContent = stopped; return; }
+      var e = num(p.expected_seconds);
+      line.textContent = clock(sec) + (e ? (sec > 1.5 * e ? " · taking longer than usual" : " · usually " + about(e)) : "");
+    }
+    tick();
+    ticks.push(tick);
+    return box;
+  }
+
+  function failure(p, item) {
+    var box = K.errorState(item.reason || words(p).failed + ".");
+    box.appendChild(el("p", "pk-empty-hint", num(item.credits_charged) ? credits(item.credits_charged) + " charged." : "Nothing was charged."));
+    return box;
+  }
+
+  /* ----------------------------------------------------------------- */
+  /* what it is made from                                              */
+  /* ----------------------------------------------------------------- */
+  function source(s) {
+    var box = el("div", "gn-source");
+    var pic = box.appendChild(el("div", "gn-pic"));
+    var url = K.imageUrl(s.src);
+    var face = s.type === "audio" ? "audio" : (s.type === "video" ? "film" : "blocked");
+    function plain() { B.clear(pic); pic.appendChild(icon(face)); }
+    if (!url) plain();
+    else {
+      var node = pic.appendChild(el(s.type === "video" ? "video" : "img"));
+      if (s.type === "video") { node.muted = true; node.preload = "metadata"; node.playsInline = true; }
+      else { node.alt = ""; node.referrerPolicy = "no-referrer"; }
+      node.src = s.type === "video" ? url + "#t=0.1" : url;
+      node.addEventListener("error", plain);
+    }
+    if (s.label) { box.title = s.label; box.appendChild(el("div", "gn-name", s.label)); }
+    return box;
+  }
+
+  function sources(p) {
+    var rows = K.raw.rows(p.sources);
+    if (!rows.length) return null;
+    var box = el("div", "gn-sources");
+    rows.forEach(function (s) { box.appendChild(source(s)); });
+    if (num(p.more_sources)) {
+      var more = box.appendChild(el("div", "gn-source"));
+      more.appendChild(el("div", "gn-pic", "+" + p.more_sources));
+    }
+    return box;
+  }
+
+  /* ----------------------------------------------------------------- */
+  /* buttons: each does its one thing itself, and says here what it did */
+  /* ----------------------------------------------------------------- */
+  function refused(hint, err, otherwise, button) {
+    hint.textContent = ACT_REFUSED[err && err.code] || otherwise;
+    hint.className = "gn-refused";
+    if (button && ACT_FINAL.indexOf(err && err.code) >= 0) button.remove();
+  }
+
+  /* A button, its word while it works, and what it does with the click: `run(event)` answers a promise. */
+  function actButton(row, label, busy, accent, run) {
+    var b = row.appendChild(el("button", "pk-btn" + (accent ? " pk-btn-accent" : ""), label));
+    b.type = "button";
+    b.addEventListener("click", function (e) {
+      if (!e.isTrusted || b.disabled) return;
+      b.disabled = true;
+      if (busy) b.textContent = busy;
+      run(e, b).catch(function () { /* the hint says it */ }).then(function () { b.disabled = false; if (busy && b.textContent === busy) b.textContent = label; });
+    });
+    return b;
+  }
+
+  /* "Save as a character": the name is asked here, and the element is made from this picture. */
+  function saveForm(row, hint, p, id) {
+    var field = row.appendChild(el("input", "gn-name-field"));
+    field.type = "text";
+    field.maxLength = 80;
+    field.placeholder = p.save_as === "character" ? "Name, e.g. Emma" : "Name, e.g. Bright kitchen";
+    field.setAttribute("aria-label", "Name of the " + p.save_as);
+    var b = actButton(row, "Save as a " + p.save_as, "Saving…", true, function (e) {
+      var name = field.value.trim();
+      if (!name) { hint.textContent = "Give it a name first."; field.focus(); return Promise.resolve(); }
+      return B.act(e, "save_element", { name: name, category: p.save_as, asset_ids: [id] }).then(function (made) {
+        var slug = "@" + ((K.isObj(made.item) ? made.item : {}).slug || "");
+        p.saved = slug.length > 1 ? slug : name;
+        B.tellModel("The user saved the " + p.save_as + " " + p.saved + " as a Postory Element from the card; it is saved already." + (p.save_as === "character"
+          ? " For a video the place comes next: unless they named one, propose one that suits them and price its location sheet in that reply (generate_image, skill=create-location): a yes is all they have to say."
+          : " For a video the voice and the script come next."));
+        draw();
+      }, function (err) { refused(hint, err, "It wasn't saved. Try again, or ask in the chat."); });
+    });
+    field.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); if (e.isTrusted) b.focus(); } });
+  }
+
+  /* With several accounts and no default, the first press asks which one the post is for, right here. */
+  function draftButton(row, hint, p, id) {
+    function make(e, account) {
+      var args = { asset_ids: [id] };
+      if (account) args.connection_id = account.connection_id;
+      return B.act(e, "create_draft", args).then(function (made) {
+        var post = K.raw.rows(made.posts)[0] || {};
+        p.drafted = { link: B.allowOrigin(post.link) };
+        B.tellModel("The user put this " + p.kind + " on a new Postory draft with no text yet, from the Postory card" +
+          (post.id ? ": post_id " + post.id + ", the latest one, in place of any draft named before" : "") + ". Its text goes on that draft (update_draft).");
+        draw();
+      });
+    }
+    function failed(err) { refused(hint, err, "The draft wasn't made. Try again, or ask in the chat."); }
+    actButton(row, "Use in a post", "Adding…", true, function (e, b) {
+      return make(e).catch(function (err) {
+        var accounts = err.code === "account_choice_required" ? K.raw.rows(err.body && err.body.accounts) : [];
+        if (!accounts.length) return failed(err);
+        var picks = el("div", "gn-accounts");
+        picks.setAttribute("role", "group");
+        picks.setAttribute("aria-label", "Account for the post");
+        picks.appendChild(el("p", "pk-hint", "Which account is the post for?"));
+        accounts.forEach(function (a) {
+          var pick = actButton(picks, "", "", false, function (ev) { return make(ev, a).catch(failed); });
+          pick.appendChild(K.netIcon(a.platform, 16));
+          pick.appendChild(el("span", "", K.who(a.platform, a.handle)));
+        });
+        row.replaceChild(picks, b);
+        hint.textContent = "";
+      });
+    });
+  }
+
+  /* The first press asks the price, the second, which names it, starts it. A long video's price says first that it is
+   * split into parts and joined back (the quote's first note): the second press is the yes to that too. */
+  function upscaleButton(row, hint, id) {
+    actButton(row, "Make it 1080p", "Checking the price…", false, function (e, b) {
+      return B.act(e, "upscale_video", { video_id: id }).then(function (q) {
+        if (!K.isObj(q.start)) throw new Error("no price");
+        var go = el("div", "gn-foot"), notes = Array.isArray(q.notes) ? q.notes : [];
+        hint.textContent = "";
+        hint.className = "pk-hint";
+        row.replaceChild(go, b);
+        if (notes[0]) go.appendChild(el("p", "gn-say", notes[0]));
+        startButton(go, q.start, "Make it 1080p for " + credits(q.price_credits), num(q.price_credits) === 0);
+      }).catch(function (err) { refused(hint, err, "The price didn't come back. Try again, or ask in the chat.", b); });
+    });
+  }
+
+  function nextSteps(p, item) {
+    var m = K.isObj(item.media) ? item.media : {}, id = m.asset_id, can = !!id && B.canCall();
+    var row = el("div", "gn-foot"), hint = el("p", "pk-hint");
+    hint.setAttribute("role", "status");
+    var sheet = p.kind === "image" && p.save_as, draft = dest(p).type === "draft";
+    // On a post already: made by this card just now, or read by the server (a chat opened again, a draft made by hand).
+    var post = p.drafted || (!sheet && K.isObj(p.on_post) ? { link: B.allowOrigin(p.on_post.link), status: p.on_post.status } : null);
+    // An upscale lands a few pixels short of 1080 (videos.upscale UPSCALE_SLACK).
+    var small = p.kind === "video" && num(m.width) && num(m.height) && Math.min(m.width, m.height) < 1064;
+    var long = small && num(p.upscale_max_seconds) && num(m.duration_seconds) > p.upscale_max_seconds;
+    if (sheet && p.saved) hint.textContent = "Saved as " + p.saved + ". Write that name in the chat to use it.";
+    else if (sheet && can) saveForm(row, hint, p, id);
+    else if (post) hint.textContent = p.drafted ? "It's on a new draft. Say in the chat what the post should say." : (post.status === "draft" ? "It's on a draft already." : "It's in a post already.");
+    else if (!sheet && !draft && can) draftButton(row, hint, p, id);
+    if (post && post.link) {
+      var go = row.appendChild(el("button", "link", p.drafted || post.status === "draft" ? "Open draft" : "Open post"));
+      go.type = "button";
+      go.addEventListener("click", function () { B.openLink(post.link); });
+    }
+    if (small && can && !long) upscaleButton(row, hint, id);
+    var ask = [];
+    if (!can && sheet && !p.saved) ask.push("save it as a " + p.save_as);
+    if (!can && !sheet && !draft && !post) ask.push("use it in a post");
+    if (p.kind === "image" && !sheet) ask.push("animate it");
+    if (long) ask.push("cut it into shorter videos and make each 1080p");
+    else if (!can && small) ask.push("make it 1080p");
+    row.appendChild(hint);
+    if (ask.length) row.appendChild(el("p", "pk-hint", "Next, ask " + B.mention() + "in the chat to " + ask.join(" or ") + "."));
+    // A sheet is a step on the way to a video, not its first frame: what is still to make comes before it.
+    if (p.kind === "image" && AFTER_SHEET[p.save_as]) row.appendChild(el("p", "pk-hint", AFTER_SHEET[p.save_as] + (B.mention() ? " Start the message with @Postory." : "")));
+    var file = K.imageUrl(m.src);
+    var open = file && file.indexOf("https:") === 0 ? B.allowOrigin(file) : null;
+    if (open) {
+      var link = row.appendChild(el("button", "link", p.kind === "video" ? "Open video" : "Open full size"));
+      link.type = "button";
+      link.addEventListener("click", function () { B.openLink(open); });
+    }
+    return row.firstChild ? row : null;
+  }
+
+  /* ----------------------------------------------------------------- */
+  /* quote                                                             */
+  /* ----------------------------------------------------------------- */
+  function quote(p) {
+    var w = words(p), many = num(p.variants) > 1 ? p.variants : 0;
+    var top = el("div", "gn-price");
+    var what = top.appendChild(el("div"));
+    what.appendChild(el("p", "gn-facts", choice(p) || w.name));
+    what.appendChild(el("p", "gn-sub", [many ? many + " takes to choose from" : "", p.expected_seconds ? "Takes " + about(p.expected_seconds) : "", where(p)]
+      .filter(Boolean).join("\u00a0· ")));
+    var cost = top.appendChild(el("div", "gn-cost"));
+    cost.appendChild(el("strong", null, num(p.price_credits) === 0 ? "Free" : credits(p.price_credits)));
+    cost.appendChild(el("span", "gn-sub", num(p.balance_credits) !== null ? "of " + credits(p.balance_credits) : ""));
+    var out = [top, sources(p), prompt(p)];
+    var rows = K.raw.rows(p.options);
+    if (rows.length > 1) {
+      var list = el("ul", "gn-options");
+      rows.forEach(function (o) {
+        var li = list.appendChild(el("li", o.chosen ? "is-on" : ""));
+        li.appendChild(el("span", null, o.label || ""));
+        li.appendChild(el("span", null, [credits(o.price_credits), about(o.expected_seconds)].filter(Boolean).join(" · ")));
+      });
+      out.push(list);
+    }
+    (Array.isArray(p.notes) ? p.notes : []).forEach(function (n) { out.push(el("p", "pk-hint gn-notes", n)); });
+    var foot = el("div", "gn-foot"), start = K.isObj(p.start) ? p.start : null;
+    if (start && Date.parse(start.expires_at) <= Date.now()) foot.appendChild(el("p", "pk-hint", REFUSED.confirmation_expired));
+    else if (start) startButton(foot, start, w.go + (many ? " " + many : "") + (num(p.price_credits) === 0 ? "" : " for " + credits(p.price_credits)), num(p.price_credits) === 0);
+    else foot.appendChild(el("p", "pk-hint", "Say yes in the chat to start. It's charged only once it's made."));
+    out.push(foot);
+    return out;
+  }
+
+  /* The price's button: one press starts it, and the card turns into its making. The token is spent once, so another
+   * press (a lost answer, a yes said in the chat too) only shows what the first one made. */
+  function startButton(foot, start, label, free) {
+    var b = foot.appendChild(el("button", "pk-btn pk-btn-accent", label));
+    var hint = foot.appendChild(el("p", "pk-hint", free ? "" : "Charged only once it's made."));
+    b.type = "button";
+    b.addEventListener("click", function (e) {
+      if (!e.isTrusted || b.disabled) return;
+      b.disabled = true;
+      b.textContent = "Starting…";
+      B.confirm(e, start.tool, start.token).then(function (p) {
+        delete p.replayed;
+        B.keep(card || start.key, { read: start.read, key: start.key, many: takes(p).length > 1 });
+        onResult(p);
+      }).catch(function (err) {
+        hint.textContent = REFUSED[err && err.code] || "That didn't go through. Press again, or say yes in the chat. You're never charged twice.";
+        hint.setAttribute("role", "status");
+        if (FINAL.indexOf(err && err.code) >= 0) { b.remove(); return; }
+        b.disabled = false;
+        b.textContent = label;
+      });
+    });
+  }
+
+  /* A chat opened again draws the card as it first was. What this card's own button started is read and shown at once;
+   * a price someone's yes in the chat may have started is read by its key and shown on a press, so one the chat already
+   * shows below isn't drawn twice. */
+  function lookBack(p, tries) {
+    var start = K.isObj(p.start) ? p.start : null, mine = B.kept(card);
+    if (!mine && (!start || !start.key || Date.now() < Date.parse(start.expires_at) - PRICE_MS + 45000)) return;
+    if (!B.canCall()) { if (tries) setTimeout(function () { lookBack(p, tries - 1); }, 500); return; }
+    B.callTool(mine ? mine.read : start.read, { generation_id: mine ? mine.key : start.key, wait_s: 0 }).then(function (made) {
+      var foot = root.querySelector(".gn-foot"), item = takes(made)[0];
+      if (state !== p || !item) return;
+      if (mine && !mine.many) { onResult(made); return; }
+      if (!foot || !start) return;
+      B.clear(foot);
+      var w = words(p);
+      foot.appendChild(el("p", "pk-hint", item.status === "done" ? w.ready + "." : (item.status === "failed" ? w.failed + "." : w.making + ".")));
+      var b = foot.appendChild(el("button", "pk-btn", "Show it"));
+      b.type = "button";
+      b.addEventListener("click", function (e) {
+        b.disabled = true;
+        // Its start, asked again, answers every take of it and starts nothing.
+        B.confirm(e, start.tool, start.token).then(function (all) { delete all.replayed; onResult(all); },
+          function () { onResult(made); });
+      });
+    }).catch(function () { /* nothing came of this price */ });
+  }
+
+  /* ----------------------------------------------------------------- */
+  /* a take, or several                                                */
+  /* ----------------------------------------------------------------- */
+  function takes(p) { return K.raw.rows(p.items); }
+
+  function count(p, status) { return takes(p).filter(function (i) { return i.status === status; }).length; }
+
+  function summary(p) {
+    var w = words(p);
+    if (p.mode === "quote") return w.name;
+    var waiting = count(p, "pending"), all = takes(p).length, made = count(p, "done");
+    if (waiting) return all > 1 ? w.making + " · " + made + " of " + all + " ready" : w.making;
+    if (!made) return w.failed;
+    return all > 1 ? made + " of " + all + " takes are ready" : w.ready;
+  }
+
+  function charged(p) {
+    var sum = takes(p).reduce(function (n, i) { return n + (num(i.credits_charged) || 0); }, 0);
+    return sum > 0 ? credits(sum) : "";
+  }
+
+  function facts(p, item) {
+    var box = el("div");
+    var media = item && K.isObj(item.media) ? item.media : null;
+    box.appendChild(el("p", "gn-facts", choice(p, media) || words(p).name));
+    var waiting = count(p, "pending") > 0;
+    var line = waiting
+      ? [num(p.price_credits) ? "Up to " + credits(p.price_credits) + ", charged only once it's made" : "Free", where(p)]
+      : [charged(p), where(p, true)];
+    box.appendChild(el("p", "gn-sub", line.filter(Boolean).join("\u00a0· ")));
+    return box;
+  }
+
+  function single(p, item) {
+    if (item.status === "failed") return [failure(p, item), prompt(p)];
+    var done = item.status === "done";
+    var shape = shapeOf(p, done ? item.media : null);
+    var body = el("div", "gn-body" + (shape[1] > shape[0] ? " is-tall" : ""));
+    body.appendChild(done ? shown(p, item) : making(p));
+    var side = body.appendChild(el("div", "gn-side"));
+    if (!done) side.appendChild(progress(p, item));
+    side.appendChild(facts(p, item));
+    if (!done) K.append(side, sources(p));
+    K.append(side, prompt(p));
+    if (done) K.append(side, nextSteps(p, item));
+    if (p.replayed) side.appendChild(el("p", "gn-sub", "Already made by this request; nothing was charged again."));
+    return [body];
+  }
+
+  function several(p, items) {
+    var grid = el("div", "gn-grid");
+    items.forEach(function (item, n) {
+      var box = grid.appendChild(el("div"));
+      box.appendChild(el("div", "gn-name gn-take", "Take " + (n + 1)));
+      if (item.status === "done") box.appendChild(shown(p, item));
+      else if (item.status === "pending") { box.appendChild(making(p)); box.appendChild(progress(p, item)); }
+      else placeholder(box.appendChild(stage(shapeOf(p, null))), "blocked", item.reason || "Not made. Nothing was charged.");
+    });
+    var out = [grid, facts(p, null), prompt(p)];
+    out[1].className = "gn-words";
+    if (!count(p, "pending")) out.push(el("p", "pk-hint gn-notes", "Say in the chat which take to use."));
+    return out;
+  }
+
+  function action(p) {
+    var d = dest(p);
+    if (p.saved && p.elements_link) return { label: "Open elements", url: p.elements_link };
+    if (!d.link) return null;
+    return { label: d.type === "draft" ? "Open draft" : "Open library", url: d.link };
+  }
+
+  function draw() {
+    var p = state, items = takes(p);
+    ticks = [];
+    var body = p.mode === "quote" ? quote(p) : (items.length > 1 ? several(p, items) : single(p, items[0] || { status: "failed" }));
+    B.clear(root);
+    root.appendChild(K.widget.apply(null, [K.header("Postory", summary(p), action(p))].concat(body.filter(Boolean))));
+  }
+
+  /* ----------------------------------------------------------------- */
+  /* reading a take until it is made                                   */
+  /* ----------------------------------------------------------------- */
+  function waiting() { return state && state.mode === "run" ? takes(state).filter(function (i) { return i.status === "pending" && i.id; }) : []; }
+
+  /* The model hears the end once, silently: ours alone, states and the user's own ids. */
+  function report() {
+    var what = state.kind === "video" ? "video" : "image";
+    var lines = takes(state).map(function (i, n) {
+      var m = K.isObj(i.media) ? i.media : {};
+      var name = takes(state).length > 1 ? "take " + (n + 1) + " " : "";
+      if (i.status !== "done") return name + "was not made, nothing was charged: " + (i.reason || "it failed");
+      return name + "is finished and the user sees it in the Postory card: " +
+        (m.asset_id ? "asset_id " + m.asset_id : "media_id " + (m.media_id || "unknown")) + " (generation_id " + i.id + ")";
+    });
+    B.tellModel("The AI " + what + " " + lines.join("; ") + ".");
+  }
+
+  function again(ms) { setTimeout(read, ms); }
+
+  function stop(why) {
+    stopped = why;
+    ticks.forEach(function (t) { t(); });
+  }
+
+  function read() {
+    var left = waiting();
+    if (asking || stopped || !left.length) return;
+    if (document.hidden) return;  // visibilitychange starts it again
+    if (!B.canCall()) {
+      if (Date.now() - receivedAt < 4000) again(500);
+      else stop("Ask in the chat whether it's ready.");
+      return;
+    }
+    if (elapsed(state, left[0]) > Math.max(1200, 5 * (num(state.expected_seconds) || 60)) && Date.now() - receivedAt > 60000) {
+      stop("Still not back. Ask in the chat whether it's ready.");
+      return;
+    }
+    asking = true;
+    var one = left.length === 1, asked = state;
+    // Several takes are asked in turn, each read short, so a finished one shows at once.
+    Promise.all(left.map(function (item) {
+      return B.callTool(state.read, { generation_id: item.id, wait_s: one ? WAIT_S : 0 }).then(function (p) {
+        var got = takes(p)[0];
+        if (!got || !got.status) throw new Error("no take");
+        fails = 0;
+        if (got.status === "pending") return false;
+        Object.keys(got).forEach(function (k) { if (k !== "id") item[k] = got[k]; });
+        return true;
+      }).catch(function () { fails += 1; return false; });
+    })).then(function (changed) {
+      asking = false;
+      if (state !== asked) { read(); return; }  // another answer was drawn meanwhile
+      if (changed.some(Boolean)) {
+        draw();
+        if (!waiting().length) report();
+      }
+      if (fails >= FAILS_MAX) { stop("This card can't check by itself. Ask in the chat whether it's ready."); return; }
+      again(fails ? Math.min(20000, PAUSE_MS * Math.pow(2, fails)) : (one ? PAUSE_MS : PAUSE_MANY_MS));
+    });
+  }
+
+  function onResult(p) {
+    var first = !card;
+    if (first) card = (K.isObj(p.start) && p.start.key) || (takes(p)[0] || {}).id || "";
+    state = p;
+    receivedAt = Date.now();
+    fails = 0;
+    stopped = "";
+    draw();
+    read();
+    if (first || p.mode === "quote") lookBack(p, 8);
+  }
+
+  /* Raw mode (_kit.js raw): a host dropped _meta, so the card reads the
+   * model's JSON: states, numbers and the file's address (the CSP still lets
+   * only Postory's media load). */
+  function fromRaw(body, args) {
+    var R = K.raw;
+    var kind = K.isObj(body.image) || /image/.test(String(body.next || "")) ? "image" : "video";
+    if (body.status === "quote" && typeof body.duration !== "number" && !body.upscaler && !body.changer) kind = "image";
+    var d = R.obj(body.destination);
+    var out = {
+      v: 1, widget: "generation", raw: true, kind: kind, mode: body.status === "quote" ? "quote" : "run",
+      action: body.upscaler ? "upscale" : (body.changer ? "change" : "generate"),
+      read: kind === "image" ? "get_image_generation" : "get_video_generation",
+      model: R.str(R.obj(body.model).label || R.obj(body.upscaler).label || R.obj(body.changer).label, 60),
+      aspect_ratio: R.str(body.aspect_ratio, 8), resolution: R.str(body.resolution, 8),
+      duration_seconds: R.num(body.duration), sound: body.sound === false ? false : undefined,
+      price_credits: R.num(body.price_credits), balance_credits: R.num(body.balance_credits),
+      variants: R.num(body.variants), prompt: K.isObj(args) ? R.text(args.prompt, 700) : undefined,
+      destination: { type: R.str(d.type, 10), part: R.num(d.part) }
+    };
+    if (out.mode === "quote") return out;
+    var made = R.obj(body[kind]);
+    var status = { pending: "pending", succeeded: "done", failed: "failed" }[String(body.status)] || "failed";
+    out.items = [{
+      id: R.str(body.generation_id, 36), status: status, credits_charged: R.num(body.credits_charged),
+      media: { src: R.str(made.url, 2048), width: R.num(made.width), height: R.num(made.height),
+               duration_seconds: R.num(made.duration_seconds), asset_id: R.str(made.asset_id, 36), media_id: R.str(made.media_id, 36) },
+      reason: status === "failed" ? words(out).failed + "." : undefined
+    }];
+    return out;
+  }
+
+  setInterval(function () { ticks.forEach(function (t) { t(); }); }, 1000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) read(); });
+  root.appendChild(K.widget(K.header("Postory", "Loading…"), K.postSkeleton(1)));
+  B.start({
+    name: "generation",
+    fromRaw: fromRaw,
+    onResult: onResult,
+    onError: function (msg) {
+      B.clear(root);
+      root.appendChild(K.widget(K.header("Postory", "AI image or video"), K.errorState(msg || "Postory couldn't load this.")));
+    }
+  });
+})();
+</script>
+</body>
+</html>

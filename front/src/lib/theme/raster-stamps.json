@@ -1,0 +1,17 @@
+{
+  "_source": "Written by the raster generators (front/scripts/lib/rasterStamp.mjs): the palette values each committed file was rendered from. Never edit by hand; src/lib/theme/rasterStamps.test.ts fails when palette.json moves past them.",
+  "favicon": {
+    "front/public/web-app-manifest-192x192.png": {"light.spot":"#c6f24e","light.spot-ink":"#141413"},
+    "front/public/web-app-manifest-512x512.png": {"light.spot":"#c6f24e","light.spot-ink":"#141413"},
+    "front/public/web-app-manifest-maskable-192x192.png": {"light.spot":"#c6f24e","light.spot-ink":"#141413"},
+    "front/public/web-app-manifest-maskable-512x512.png": {"light.spot":"#c6f24e","light.spot-ink":"#141413"},
+    "front/src/app/apple-icon.png": {"light.spot":"#c6f24e","light.spot-ink":"#141413"},
+    "front/src/app/favicon.ico": {"light.spot":"#c6f24e","light.spot-ink":"#141413"},
+    "front/src/app/icon0.svg": {"light.spot":"#c6f24e","light.spot-ink":"#141413"},
+    "front/src/app/icon1.png": {"light.spot":"#c6f24e","light.spot-ink":"#141413"}
+  },
+  "logo": {
+    "back/app/assets/postory.png": {"light.spot-text":"#4a6e00"},
+    "front/public/postory.png": {"light.spot-text":"#4a6e00"}
+  }
+}

@@ -1,0 +1,2 @@
+- Here the tool interface is the `tool_calls` field of your answer, in the answer format at the end when tools are offered: Postory runs what you list there, and nothing else you write runs anything. No one answers a question tool here: ask the user in your answer instead.
+- A photo in the conversation arrives as a file it names: view that file with read_file. It is the only file you can open.

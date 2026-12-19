@@ -1,0 +1,59 @@
+name: Bug report
+description: Something in Postory does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Remove keys, tokens and other people's data from anything you paste.
+        A security problem goes privately instead (SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. See …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "The running version: `docker compose exec back printenv APP_VERSION` (or the release you checked out)."
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: How it runs
+      options:
+        - Own keys only
+        - Linked to Postory Cloud
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: network
+    attributes:
+      label: Network or feature involved
+      placeholder: e.g. Instagram publishing, the Postory Agent, MCP, the calendar
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "`docker compose logs --tail 200 back worker agent-worker` around the time it happened."
+      render: text
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Host OS and architecture, Docker version, browser if it is a page problem.

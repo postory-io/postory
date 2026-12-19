@@ -1,0 +1,266 @@
+/* ──────────────────────────────────────────────────────────────
+   The public header's mega-menu panel and the mobile nav drawer, in the
+   public pages' look (`components/landing/frame/frame.css`): rounded,
+   soft borders and shadow, sentence-case labels, lime on hover. Both only
+   render inside MainLayout's `.pf-site`, which carries the tokens'
+   light/dark scale (app/globals.css).
+
+   Plain CSS for the descendant hovers and the shared badge pieces from
+   components/features/PlatformBadge without forking them. Unlayered,
+   so it outranks the Radix/shadcn utilities on the same nodes.
+   ────────────────────────────────────────────────────────────── */
+
+/* ── the mega-menu panel ── */
+.pf-site .site-header [data-slot="navigation-menu-content"].pf-mega {
+  margin-top: 8px; border: 1px solid var(--line2); border-radius: 20px; overflow: hidden;
+  background: var(--card); color: var(--ink);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 5%, transparent), 0 28px 60px -20px color-mix(in srgb, var(--ink) 28%, transparent);
+}
+/* Products groups and the tools under a shared heading use the same tracks. */
+.pf-mega-grid, .pf-mega-group.single ul {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+}
+.pf-mega-grid { width: min(990px, calc(100vw - 2rem)); padding: 10px 10px 14px; }
+.pf-mega-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pf-mega-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(1240px, calc(100vw - 2rem)); }
+/* Its four headings share one height, so the lists start on one line. */
+.pf-mega-grid.cols-4 > .pf-mega-group { display: grid; grid-row: 1 / span 2; grid-template-rows: subgrid; row-gap: 0; }
+.pf-mega-grid.cols-4 > .pf-mega-group:nth-child(1) { grid-column: 1; }
+.pf-mega-grid.cols-4 > .pf-mega-group:nth-child(2) { grid-column: 2; }
+.pf-mega-grid.cols-4 > .pf-mega-group:nth-child(3) { grid-column: 3; }
+.pf-mega-grid.cols-4 > .pf-mega-group:nth-child(4) { grid-column: 4; }
+/* Five groups (the AI writing tools first): one more column, the panel a little wider. */
+.pf-mega-grid.cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); width: min(1360px, calc(100vw - 2rem)); }
+.pf-mega-grid.cols-5 > .pf-mega-group:nth-child(5) { grid-column: 5; }
+/* A short window never cuts the panel off: it scrolls inside instead. */
+.pf-mega-grid { max-height: calc(100dvh - 96px); overflow-y: auto; overscroll-behavior: contain; }
+.pf-mega-group { --wash: var(--spot); min-width: 0; }
+.pf-mega-group:nth-child(2) { --wash: var(--aurora-2); }
+.pf-mega-group:nth-child(3) { --wash: var(--aurora-3); }
+.pf-mega-group:nth-child(4) { --wash: var(--aurora-4); }
+.pf-mega-group:nth-child(5) { --wash: var(--aurora-5); }
+/* The hub link under the groups: the menu shows the featured few, the hub all. */
+.pf-site .pf-mega-hub[data-slot="navigation-menu-link"] {
+  grid-column: 1 / -1; justify-self: end; display: inline-flex; flex-direction: row; align-items: center; gap: 6px;
+  margin: 2px 6px 0; padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--ink);
+}
+/* Four columns: it sits in the free space under the shortest (last) list, adding no row. */
+.pf-site .pf-mega-grid.cols-4 .pf-mega-hub[data-slot="navigation-menu-link"] {
+  grid-column: 4; grid-row: 2; align-self: end; justify-self: start; margin: 0 0 4px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.pf-site .pf-mega-grid.cols-5 .pf-mega-hub[data-slot="navigation-menu-link"] { grid-column: 5; }
+.pf-site .pf-mega-hub[data-slot="navigation-menu-link"]:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.pf-mega-group.single { --wash: var(--aurora-1); grid-column: 1 / -1; }
+.pf-mega-group .hd {
+  position: relative; overflow: hidden; padding: 16px 84px 16px 16px; border-radius: 12px;
+  background: linear-gradient(110deg,
+    color-mix(in srgb, var(--wash) 14%, var(--card)),
+    color-mix(in srgb, var(--wash) 38%, var(--card)));
+}
+.pf-mega-group .lbl {
+  font: 700 20px/1.25 var(--disp); letter-spacing: -.035em; text-wrap: balance;
+}
+.pf-mega-group .blurb { margin-top: 4px; color: var(--dim); font-size: 12.5px; line-height: 1.55; text-wrap: pretty; }
+.pf-mega-art {
+  position: absolute; width: 66px; right: 12px; top: 50%; transform: translateY(-50%); fill: none;
+  stroke: color-mix(in srgb, var(--ink) 45%, var(--wash)); stroke-width: 1.15;
+}
+.pf-mega-group.single .hd { padding-right: 42%; }
+.pf-mega-group.single .pf-mega-art {
+  right: 0; width: 40%; mask-image: linear-gradient(to right, transparent, black 35%);
+}
+
+.pf-mega-group ul { margin: 10px 0 0; padding: 0; list-style: none; }
+.pf-site .pf-mega-row[data-slot="navigation-menu-link"] {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; align-items: start;
+  height: 100%; padding: 12px 16px; border-radius: 12px; background: none; color: var(--ink);
+}
+.pf-site .pf-mega-row[data-slot="navigation-menu-link"]:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--wash) 14%, var(--card));
+}
+.pf-site .pf-mega-row[data-slot="navigation-menu-link"]:focus-visible { outline: 2px solid var(--spot-text); outline-offset: -2px; }
+.pf-mega-row .pf-mega-icon { width: 19px; height: 19px; color: var(--dim); }
+.pf-mega-row:is(:hover, :focus-visible) .pf-mega-icon { color: var(--ink); }
+.pf-mega-row .t { font-size: 15px; font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.pf-mega-row .d { display: block; margin-top: 3px; color: var(--dim); font-size: 13px; line-height: 1.5; text-wrap: pretty; }
+.pf-mega-group:not(.single) li:not(:last-child) .d { min-height: 2lh; }
+/* An entry whose page is still to come (`NavLinkItem.pending`): muted, not a link. */
+.pf-site .pf-mega-row.is-off { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 16px; font-size: 14px; line-height: 20px; color: var(--faint); cursor: default; }
+.pf-mega-row.is-off .pf-mega-icon { opacity: .5; }
+.pf-mega-row.is-off .d { color: var(--faint); }
+.pf-mnav-item.is-off { color: var(--faint); cursor: default; }
+.pf-mnav-item.is-off .pf-tile { opacity: .45; }
+.pf-mnav-item.is-off:hover { background: none; }
+.pf-mnav-item.is-off:hover .t { color: inherit; }
+
+/* Mobile drawer icon tiles */
+.pf-tile {
+  display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--spot-text) 35%, transparent);
+  background: color-mix(in srgb, var(--spot) 22%, var(--bg)); color: var(--spot-text);
+  transition: border-color .12s ease, color .12s ease, background-color .12s ease;
+}
+.pf-tile svg { width: 15px; height: 15px; color: inherit; }
+.pf-tile.teal {
+  border-color: color-mix(in srgb, var(--spot-2-text) 35%, transparent);
+  background: color-mix(in srgb, var(--spot-2) 22%, var(--bg)); color: var(--spot-2-text);
+}
+.pf-mnav-item:hover .pf-tile { border-color: var(--spot); background: var(--spot); color: var(--spot-ink); }
+.pf-mnav-item:hover .pf-tile.teal { border-color: var(--spot-2); background: var(--spot-2); color: var(--spot-2-ink); }
+
+/* ── badges: platform marks as bare glyphs (a box would echo the item's icon tile), price, status ── */
+.pf-plat { margin-top: 7px; gap: 8px !important; }
+.pf-plat > span[aria-hidden="true"] {
+  width: auto; height: auto; border: 0; border-radius: 0;
+  background: none; color: var(--dim);
+}
+.pf-plat svg { width: 12px; height: 12px; }
+.pf-chip {
+  display: inline-flex; align-items: center; border: 1px solid var(--line2); border-radius: 999px;
+  padding: 0 7px; background: none; color: var(--dim);
+  font-family: var(--body); font-size: 11px; font-weight: 600;
+}
+.pf-chip.free { color: var(--run-text); border-color: color-mix(in srgb, var(--run) 45%, transparent); }
+.pf-chip.paid { color: var(--spot-text); border-color: color-mix(in srgb, var(--spot-text) 45%, transparent); }
+
+/* ── the mobile drawer ── */
+.pf-mnav {
+  background: var(--card); color: var(--ink); border-left: 1px solid var(--line2);
+  font-family: var(--body);
+}
+.pf-mnav-hd { height: 64px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--line); }
+.pf-mnav-x {
+  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 999px;
+  border: 1px solid var(--line2); background: none; color: var(--dim); cursor: pointer;
+}
+.pf-mnav-x:hover { color: var(--ink); background: var(--panel); }
+.pf-mnav nav { padding: 0; }
+.pf-mnav-sec { border-bottom: 1px solid var(--line); }
+.pf-mnav-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 15px 20px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none;
+  font-family: var(--body); font-size: 16px; font-weight: 600;
+  background: none; width: 100%; cursor: pointer; text-align: left;
+}
+.pf-mnav-sec .pf-mnav-top { border-bottom: 0; }
+.pf-mnav-top:hover { color: var(--spot-text); background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.pf-mnav-top .arw { color: var(--faint); font-size: 14px; }
+.pf-mnav-top > svg { width: 15px; height: 15px; color: var(--faint); }
+.pf-mnav-sechd { display: flex; align-items: stretch; }
+.pf-mnav-sechd .pf-mnav-top { flex: 1 1 auto; }
+/* Without a hub, the entire label folds the section. */
+.pf-mnav-sechd .pf-mnav-top[aria-expanded="true"] svg { transform: rotate(180deg); }
+.pf-mnav-fold {
+  display: inline-flex; align-items: center; justify-content: center; width: 52px;
+  border: 0; border-left: 1px solid var(--line); background: none; color: var(--faint); cursor: pointer;
+}
+.pf-mnav-fold:hover { color: var(--spot-text); }
+.pf-mnav-fold svg { width: 15px; height: 15px; transition: transform .15s ease; }
+.pf-mnav-fold[aria-expanded="true"] svg { transform: rotate(180deg); }
+.pf-mnav-group { border-top: 1px solid var(--line); }
+.pf-mnav-group .lbl {
+  padding: 12px 20px 4px; color: var(--faint); font-family: var(--body);
+  font-size: 12.5px; font-weight: 600;
+}
+.pf-mnav-item {
+  display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 0 12px; align-items: start;
+  padding: 9px 20px; color: var(--ink); text-decoration: none; font-size: 14px; line-height: 1.35;
+}
+.pf-mnav-item .pf-tile { width: 30px; height: 30px; }
+.pf-mnav-item .pf-tile svg { width: 14px; height: 14px; }
+.pf-mnav-item:hover { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.pf-mnav-item:hover .t { color: var(--spot-text); }
+.pf-mnav-item .t { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 5px; }
+.pf-mnav-item .pf-plat { margin-top: 6px; }
+.pf-mnav-group:last-child { padding-bottom: 8px; }
+.pf-mnav-end { border-top: 1px solid var(--line); padding: 14px; }
+.pf-mnav-cta {
+  display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
+  padding: 14px 18px; border: 1px solid var(--spot); border-radius: 12px; background: var(--spot); color: var(--spot-ink);
+  font-family: var(--body); font-size: 15px; font-weight: 600; text-decoration: none;
+}
+.pf-mnav-cta:hover { background: var(--brand); border-color: var(--brand); }
+
+/* ── the footer ── */
+.pf-foot { margin-top: 96px; border-top: 1px solid var(--line2); }
+.pf-foot .grid { display: grid; grid-template-columns: minmax(0, 1.1fr) repeat(8, minmax(0, 1fr)); }
+.pf-foot .grid > div { padding: 40px 22px 36px; }
+.pf-foot .grid > div:first-child { padding-left: var(--gut, 34px); }
+.pf-foot .grid > div:last-child { padding-right: var(--gut, 34px); }
+/* A longer language's line leaves no room beside it: the X link goes under it, never squeezed. */
+.pf-foot .by {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px;
+  color: var(--faint); font-family: var(--body); font-size: 13px;
+}
+.pf-foot .by a {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 999px;
+  border: 1px solid var(--line2); background: var(--card); color: var(--dim);
+}
+.pf-foot .by a:hover { border-color: var(--spot-text); color: var(--spot-text); }
+.pf-foot .by svg { width: 13px; height: 13px; }
+.pf-foot h3 {
+  display: flex; align-items: center; gap: 10px; margin: 0; color: var(--ink);
+  font-family: var(--body); font-size: 13.5px; font-weight: 600;
+}
+.pf-foot h3 a { color: inherit; text-decoration: none; transition: color .12s ease; }
+.pf-foot h3 a:hover { color: var(--spot-text); }
+.pf-foot h3 a:focus-visible { outline: 2px solid var(--spot-text); outline-offset: 2px; }
+.pf-foot ul { margin: 16px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 9px; }
+/* A label too long for its column breaks into two even lines, never one lone word. */
+/* A translated word wider than its column (Nutzungsbedingungen) is hyphenated, never past the edge. */
+.pf-foot li { text-wrap: balance; overflow-wrap: break-word; hyphens: auto; hyphenate-limit-chars: 14; }
+.pf-foot ul a { color: var(--dim); font-size: 14px; line-height: 1.4; text-decoration: none; transition: color .12s ease; }
+.pf-foot ul a:hover { color: var(--spot-text); }
+.pf-foot ul a:focus-visible { outline: 2px solid var(--spot-text); outline-offset: 2px; }
+.pf-foot .bar {
+  display: flex; justify-content: flex-end; padding: 18px var(--gut, 34px); border-top: 1px solid var(--line);
+  color: var(--faint); font-family: var(--body); font-size: 13px;
+}
+
+@media (max-width: 1100px) {
+  /* The brand cell takes its own row; the eight link columns sit under it, 4 + 4. */
+  .pf-foot .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pf-foot .grid > div { padding-left: var(--gut, 34px); }
+  .pf-foot .grid > div:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .pf-foot .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-foot { margin-top: 64px; }
+  .pf-foot .grid > div { padding: 22px var(--gut, 20px) 20px; }
+  .pf-foot ul { gap: 0; margin-top: 8px; }
+  .pf-foot ul a { display: block; padding: 8px 0; line-height: 1.25; }
+}
+
+/* The two directories keep the pen-stroke heads. Ten channels fit in two
+   even rows, and only destinations with a page look interactive. */
+.pf-mega-grid.directory .single ul { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.pf-mega-grid.directory .hd { min-height: 106px; }
+.pf-mega-grid.directory .single .hd { min-height: auto; }
+/* Integrations' columns: the rows sit apart like the channels' tiles, never fused into one strip. */
+.pf-mega-grid.directory .pf-mega-group:not(.single) ul { display: grid; gap: 8px; align-content: start; }
+.pf-mega-grid.directory .pf-mega-row {
+  align-items: center; min-height: 52px; padding: 12px; gap: 10px;
+}
+.pf-mega-grid.directory .pf-mega-row .d { display: none; }
+.pf-mega-grid.directory .pf-mega-row[data-slot="navigation-menu-link"],
+.pf-mnav-sec.directory a.pf-mnav-item {
+  background: color-mix(in srgb, var(--wash, var(--spot)) 14%, var(--card));
+}
+.pf-mega-grid.directory .pf-mega-row[data-slot="navigation-menu-link"]:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--wash) 32%, var(--card));
+}
+.pf-mnav-sec.directory .pf-mnav-group {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding: 6px 10px;
+}
+.pf-mnav-sec.directory .lbl { grid-column: 1 / -1; padding: 6px 8px; }
+.pf-mnav-sec.directory .pf-mnav-item {
+  grid-template-columns: 19px 1fr; align-items: center; gap: 7px; padding: 8px;
+  min-height: 44px; border-radius: 10px;
+}
+.pf-mnav-sec.directory .pf-tile {
+  width: 19px; height: 19px; background: none; border: 0; color: inherit; box-shadow: none;
+}
+.pf-mnav-sec.directory .pf-tile svg { width: 18px; height: 18px; }
+.pf-mnav-sec.directory .t { padding: 0; }
+.pf-mnav-sec.directory a .t { font-weight: 600; }

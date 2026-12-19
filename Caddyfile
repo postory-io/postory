@@ -1,0 +1,46 @@
+# One public address: the app's pages, its API and MCP server, and the bundled file store.
+{
+	admin off
+	servers {
+		trusted_proxies static {$TRUSTED_PROXIES}
+		# The address the trusted proxy itself saw, never one the visitor wrote in X-Forwarded-For.
+		trusted_proxies_strict
+	}
+}
+
+{$SITE_ADDRESS} {
+	# The browser's policy reports land on a page of the front end, the rest of /api on the API.
+	@reports path /api/csp-report
+	@api path /api /api/* /mcp /mcp/* /.well-known/*
+	@upload path /api/mcp/uploads /api/mcp/uploads/*
+
+	request_body @upload {
+		max_size 110MB
+	}
+	# A policy report is a few lines, and anyone can send one: the page that takes it reads it whole.
+	request_body @reports {
+		max_size 64KB
+	}
+
+	handle @reports {
+		reverse_proxy front:{$FRONT_PORT} {
+			header_up X-Real-IP {client_ip}
+		}
+	}
+	handle @api {
+		reverse_proxy back:5551 {
+			header_up X-Real-IP {client_ip}
+		}
+	}
+	# People's files share the app's own address, so none of them may run anything here.
+	handle /{$BUCKET}/* {
+		header >X-Content-Type-Options nosniff
+		header >Content-Security-Policy "default-src 'none'; img-src 'self'; media-src 'self'; object-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+		reverse_proxy files:7070
+	}
+	handle {
+		reverse_proxy front:{$FRONT_PORT} {
+			header_up X-Real-IP {client_ip}
+		}
+	}
+}

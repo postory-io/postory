@@ -1,0 +1,291 @@
+/* ──────────────────────────────────────────────────────────────
+   /docs/api — a docs site in the site's look (no hero, no
+   centred card nav, one page per subject). A sidebar pinned to the left
+   edge under the 64px header (sticky, its own scroll), the page beside it
+   in a ~760px reading column, an "On this page" rail on wide screens for
+   the long pages. Below 1024px the sidebar is a "Docs menu" disclosure at
+   the top of the content. Code on the home's dark mat; tables scroll
+   sideways inside their own box, never the page.
+   Unlayered and compounded on .pf-site, so it outranks the components'
+   Tailwind utilities (McpCopySnippet) and frame.css alike.
+   ────────────────────────────────────────────────────────────── */
+
+.pf-site .ad-shell {
+  display: grid; grid-template-columns: 264px minmax(0, 1fr);
+  min-height: calc(100vh - 64px);
+}
+.pf-site .ad-content { min-width: 0; padding: 44px 56px 88px; }
+
+/* ── the sidebar ── */
+.pf-site .ad-side {
+  position: sticky; top: 64px; align-self: start;
+  height: calc(100vh - 64px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 32px 18px 48px var(--gut); box-sizing: border-box;
+  border-right: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+.pf-site .ad-nav-group + .ad-nav-group { margin-top: 26px; }
+.pf-site .ad-nav-h {
+  margin: 0 0 8px 10px; color: var(--faint);
+  font-family: var(--body); font-size: 12.5px; font-weight: 650; letter-spacing: .01em;
+}
+.pf-site .ad-nav ul { margin: 0; padding: 0; list-style: none; }
+.pf-site .ad-nav li + li { margin-top: 1px; }
+.pf-site .ad-nav a {
+  display: block; padding: 6px 10px; border-radius: 8px;
+  color: var(--dim); font-family: var(--body); font-size: 14.5px; font-weight: 500; line-height: 1.35;
+  text-decoration: none; transition: background-color .12s ease, color .12s ease;
+}
+.pf-site .ad-nav a:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.pf-site .ad-nav a[aria-current="page"] {
+  color: var(--ink); font-weight: 650; background: color-mix(in srgb, var(--spot) 32%, transparent);
+}
+.dark .pf-site .ad-nav a[aria-current="page"] { background: color-mix(in srgb, var(--spot) 16%, transparent); }
+.pf-site .ad-nav a:focus-visible,
+.pf-site .ad-rail a:focus-visible,
+.pf-site .ad-menu summary:focus-visible { outline: 2px solid var(--spot-text); outline-offset: 1px; }
+
+/* the phone and tablet menu: hidden while the sidebar shows */
+.pf-site .ad-menu { display: none; }
+
+/* ── a page: the reading column, and the rail beside it on wide screens ── */
+.pf-site .ad-page { display: grid; grid-template-columns: minmax(0, 760px); column-gap: 56px; }
+.pf-site .ad-rail { display: none; }
+@media (min-width: 1280px) {
+  .pf-site .ad-page.has-rail { grid-template-columns: minmax(0, 760px) 208px; }
+  .pf-site .ad-rail {
+    display: block; position: sticky; top: 104px; align-self: start;
+    max-height: calc(100vh - 136px); overflow-y: auto; scrollbar-width: thin;
+  }
+}
+.pf-site .ad-rail .ad-nav-h { margin-left: 0; }
+.pf-site .ad-rail ul { margin: 0; padding: 0; list-style: none; border-left: 1px solid var(--line); }
+.pf-site .ad-rail a {
+  display: block; margin-left: -1px; padding: 4px 0 4px 14px; border-left: 2px solid transparent;
+  color: var(--dim); font-size: 13px; line-height: 1.4; text-decoration: none; overflow-wrap: break-word;
+}
+.pf-site .ad-rail a:hover { color: var(--ink); }
+.pf-site .ad-rail a[aria-current] { color: var(--ink); font-weight: 600; border-left-color: var(--spot-text); }
+.pf-site .ad-rail li.sub a { padding-left: 26px; font-size: 12.5px; }
+
+/* ── the article: a plain H1, calm prose ── */
+.pf-site .ad-article { min-width: 0; color: var(--dim); font-size: 16px; line-height: 1.7; }
+.pf-site .ad-article > h1 {
+  margin: 0 0 22px; color: var(--ink); font-family: var(--disp); font-weight: 750;
+  font-size: 36px; line-height: 1.15; letter-spacing: -.03em;
+}
+.pf-site .ad-article :where(p) { margin: 0; color: var(--dim); }
+.pf-site .ad-article > * + *, .pf-site .ad-sec > * + * { margin-top: 16px; }
+.pf-site .ad-sec { margin-top: 44px; }
+.pf-site .ad-sec > h2, .pf-site .ad-group > h2 {
+  margin: 0; color: var(--ink); font-family: var(--disp); font-weight: 700;
+  font-size: 23px; line-height: 1.25; letter-spacing: -.02em;
+}
+.pf-site .ad-sec > h2 code { font-size: .9em; }
+.pf-site .ad-article ul:not([class]), .pf-site .ad-article ol:not([class]) { padding-left: 22px; list-style: disc; }
+.pf-site .ad-article ul:not([class]) > li + li { margin-top: 8px; }
+.pf-site .ad-article li::marker { color: var(--spot-text); }
+.pf-site .ad-article a { color: var(--spot-text); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.pf-site .ad-article .ad-note { color: var(--ink); font-weight: 600; }
+
+/* inline names */
+.pf-site .ad-article code {
+  padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 6.5%, transparent);
+  color: var(--ink); font-family: var(--mono); font-size: .86em; overflow-wrap: anywhere;
+}
+.pf-site .ad-article a code { color: inherit; }
+
+/* ── code blocks (McpCopySnippet) on the home's dark mat; a long line scrolls inside ── */
+.pf-site .ad-article div:has(> pre) {
+  overflow: hidden; border: 0; border-radius: 14px;
+  background: linear-gradient(160deg, #2a2a26, #141413 70%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07);
+}
+.pf-site .ad-article div:has(> pre) > div:first-child {
+  padding: 6px 8px 6px 16px; border-bottom: 1px solid rgb(255 255 255 / .08); background: rgb(255 255 255 / .03);
+}
+.pf-site .ad-article div:has(> pre) > div:first-child > span { color: rgb(255 255 255 / .55); font-size: 12.5px; font-weight: 600; }
+.pf-site .ad-article div:has(> pre) button { color: rgb(255 255 255 / .78); border-radius: 8px; }
+.pf-site .ad-article div:has(> pre) button:hover { color: #fff; background: rgb(255 255 255 / .1); }
+.pf-site .ad-article pre {
+  margin: 0; padding: 14px 18px 16px; overflow-x: auto;
+  white-space: pre; overflow-wrap: normal; color: #ecebe4; font-size: 13px; line-height: 1.65;
+  scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .25) transparent;
+}
+.pf-site .ad-article pre code { padding: 0; background: none; color: inherit; font-size: inherit; overflow-wrap: normal; }
+
+/* ── tables: their own box scrolls sideways ── */
+.pf-site .ad-table { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; scrollbar-width: thin; }
+.pf-site .ad-table table { width: 100%; min-width: 34rem; border-collapse: collapse; text-align: left; font-size: 14px; line-height: 1.55; }
+.pf-site .ad-table th {
+  padding: 9px 14px; border-bottom: 1px solid var(--line); background: var(--panel);
+  color: var(--faint); font-size: 12.5px; font-weight: 600; white-space: nowrap;
+}
+.pf-site .ad-table td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--dim); }
+.pf-site .ad-table tr:last-child td { border-bottom: 0; }
+.pf-site .ad-table td.n { white-space: nowrap; }
+.pf-site .ad-table td.n code { font-weight: 600; overflow-wrap: normal; }
+.pf-site .ad-table td.nested { padding-left: 32px; }
+.pf-site .ad-table td.nested code { font-weight: 500; }
+.pf-site .ad-table td.t { min-width: 7rem; }
+.pf-site .ad-table td.t code { background: none; padding: 0; color: var(--dim); overflow-wrap: normal; }
+.pf-site .ad-table td.d { min-width: 14rem; }
+.pf-site .ad-table td.d p + p { margin-top: 6px; }
+.pf-site .ad-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.pf-site .ad-table .w-20 { width: 5rem; }
+.pf-site .ad-req { margin-left: 8px; color: var(--spot-text); font-family: var(--body); font-size: 11.5px; font-weight: 650; }
+.pf-site .ad-facts { display: block; margin-top: 2px; color: var(--faint); font-size: 12.5px; }
+.pf-site .ad-scope + .ad-scope { margin-left: 6px; }
+.pf-site .ad-article code.ad-dim { background: none; color: var(--faint); font-size: 12px; }
+.pf-site .ad-codes { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; }
+.pf-site .ad-article .ad-codes a { color: var(--ink); font-family: var(--mono); font-size: 12.5px; font-weight: 500; text-decoration: none; }
+.pf-site .ad-article .ad-codes a:hover { color: var(--spot-text); text-decoration: underline; }
+
+/* ── the overview ── */
+.pf-site .ad-facts-list { margin: 26px 0 0; border: 1px solid var(--line); border-radius: 12px; }
+.pf-site .ad-facts-list > div {
+  display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 4px 16px; padding: 12px 18px;
+}
+.pf-site .ad-facts-list > div + div { border-top: 1px solid var(--line); }
+.pf-site .ad-facts-list dt { color: var(--ink); font-size: 14px; font-weight: 600; }
+.pf-site .ad-facts-list dd { margin: 0; font-size: 15px; }
+.pf-site .ad-cards {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;
+  margin: 32px 0 0; padding: 0; list-style: none;
+}
+.pf-site .ad-article .ad-cards a {
+  display: block; height: 100%; box-sizing: border-box; padding: 18px 20px;
+  border: 1px solid var(--line2); border-radius: 14px; background: var(--card);
+  font-weight: 400; text-decoration: none; transition: border-color .15s ease;
+}
+.pf-site .ad-article .ad-cards a:hover { border-color: color-mix(in srgb, var(--spot-text) 55%, var(--line2)); }
+.pf-site .ad-cards .t { display: flex; justify-content: space-between; gap: 12px; color: var(--ink); font-size: 16px; font-weight: 650; }
+.pf-site .ad-cards .go { color: var(--spot-text); transition: transform .15s ease; }
+.pf-site .ad-cards a:hover .go { transform: translateX(3px); }
+.pf-site .ad-cards .l { display: block; margin-top: 6px; color: var(--dim); font-size: 14.5px; line-height: 1.55; }
+
+/* ── the reference index ── */
+.pf-site .ad-group { margin-top: 36px; }
+.pf-site .ad-article .ad-group > h2 a { color: var(--ink); font-weight: inherit; text-decoration: none; }
+.pf-site .ad-article .ad-group > h2 a:hover { color: var(--spot-text); }
+.pf-site .ad-endpoints { margin: 12px 0 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.pf-site .ad-endpoints li + li { border-top: 1px solid var(--line); }
+.pf-site .ad-article .ad-endpoints a {
+  display: flex; align-items: center; gap: 12px; padding: 9px 14px;
+  color: var(--ink); font-weight: 400; text-decoration: none;
+}
+.pf-site .ad-article .ad-endpoints a:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.pf-site .ad-article .ad-endpoints .p, .pf-site .ad-article .ad-op-h .p { padding: 0; background: none; font-size: 14px; }
+
+/* ── a reference operation ── */
+.pf-site .ad-op { margin-top: 48px; padding-top: 40px; border-top: 1px solid var(--line); scroll-margin-top: 80px; }
+.pf-site .ad-article > h1 + .ad-op, .pf-site .ad-article > p + .ad-op { margin-top: 28px; }
+.pf-site .ad-op:target .ad-op-h .p { color: var(--spot-text); }
+.pf-site .ad-op > * + * { margin-top: 14px; }
+.pf-site .ad-op-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; font-size: 18px; line-height: 1.4; }
+.pf-site .ad-article .ad-op-h .p { font-size: 17px; font-weight: 650; }
+.pf-site .ad-op-d > p + p { margin-top: 10px; }
+.pf-site .ad-m {
+  flex: 0 0 auto; padding: 2px 8px; border-radius: 6px; font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .02em;
+  background: color-mix(in srgb, var(--aurora-2) 26%, var(--card)); color: color-mix(in srgb, var(--aurora-2) 45%, var(--ink));
+}
+.pf-site .ad-m[data-method="post"] { background: color-mix(in srgb, var(--spot) 40%, var(--card)); color: var(--spot-text); }
+.pf-site .ad-m[data-method="put"], .pf-site .ad-m[data-method="patch"] { background: color-mix(in srgb, var(--aurora-3) 30%, var(--card)); color: color-mix(in srgb, var(--aurora-3) 50%, var(--ink)); }
+.pf-site .ad-m[data-method="delete"] { background: color-mix(in srgb, var(--block) 16%, var(--card)); color: var(--block-text); }
+.pf-site .ad-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+.pf-site .ad-chips li {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
+  border: 1px solid var(--line2); border-radius: 999px; font-size: 12.5px; line-height: 1.5;
+}
+.pf-site .ad-chips .k { color: var(--faint); }
+.pf-site .ad-article .ad-chips code { padding: 0; background: none; font-size: 12.5px; }
+.pf-site .ad-block { margin-top: 26px; }
+.pf-site .ad-block > * + * { margin-top: 12px; }
+.pf-site .ad-block-h { margin: 0; color: var(--ink); font-size: 14.5px; font-weight: 650; }
+.pf-site .ad-statuses { margin: 0; }
+.pf-site .ad-statuses > div {
+  display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: 12px;
+  padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14.5px;
+}
+.pf-site .ad-statuses > div:first-child { border-top: 1px solid var(--line); }
+.pf-site .ad-statuses dd { margin: 0; }
+
+/* ── the errors page: every code, its line lit when a link lands on it ── */
+.pf-site .ad-errlist { margin: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.pf-site .ad-errlist > div {
+  display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 4px 18px; padding: 12px 18px; scroll-margin-top: 80px;
+}
+.pf-site .ad-errlist > div + div { border-top: 1px solid var(--line); }
+.pf-site .ad-errlist > div:target { background: color-mix(in srgb, var(--spot) 18%, var(--card)); }
+.pf-site .ad-errlist dt { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.pf-site .ad-errlist dt .s { color: var(--faint); font-family: var(--mono); font-size: 12.5px; }
+.pf-site .ad-errlist dt code { font-weight: 600; }
+.pf-site .ad-errlist dd { margin: 0; font-size: 15px; line-height: 1.6; }
+
+/* ── webhook events ── */
+.pf-site .ad-event + .ad-event { margin-top: 26px; }
+.pf-site .ad-event > h3 { margin: 0 0 10px; font-size: 15px; }
+.pf-site .ad-event .ad-table table { min-width: 26rem; }
+
+/* ── prev / next ── */
+.pf-site .ad-pager {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;
+  margin-top: 64px; padding-top: 28px; border-top: 1px solid var(--line);
+}
+.pf-site .ad-article .ad-pager a {
+  display: flex; flex-direction: column; gap: 2px; padding: 14px 18px;
+  border: 1px solid var(--line2); border-radius: 12px; text-decoration: none; font-weight: 400;
+  transition: border-color .15s ease;
+}
+.pf-site .ad-article .ad-pager a:hover { border-color: color-mix(in srgb, var(--spot-text) 55%, var(--line2)); }
+.pf-site .ad-pager .next { grid-column: 2; text-align: right; }
+.pf-site .ad-pager .k { color: var(--faint); font-size: 12.5px; }
+.pf-site .ad-pager .t { color: var(--ink); font-size: 15px; font-weight: 650; }
+
+@media (max-width: 1023px) {
+  .pf-site .ad-shell { grid-template-columns: minmax(0, 1fr); }
+  .pf-site .ad-side { display: none; }
+  .pf-site .ad-content { padding: 24px var(--gut) 72px; }
+  .pf-site .ad-menu {
+    display: block; margin-bottom: 28px; border: 1px solid var(--line2); border-radius: 12px; background: var(--card);
+  }
+  .pf-site .ad-menu summary {
+    display: flex; align-items: center; gap: 10px; padding: 12px 16px; cursor: pointer;
+    list-style: none; font-size: 14.5px; border-radius: 12px;
+  }
+  .pf-site .ad-menu summary::-webkit-details-marker { display: none; }
+  .pf-site .ad-menu summary .k { color: var(--faint); font-weight: 600; }
+  .pf-site .ad-menu summary .here { min-width: 0; color: var(--ink); font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pf-site .ad-menu summary .chev { flex: 0 0 auto; width: 16px; height: 16px; margin-left: auto; color: var(--dim); transition: transform .15s ease; }
+  .pf-site .ad-menu[open] summary .chev { transform: rotate(180deg); }
+  .pf-site .ad-menu .ad-nav {
+    max-height: 62vh; overflow-y: auto; padding: 12px 8px 14px; border-top: 1px solid var(--line);
+  }
+}
+@media (max-width: 640px) {
+  .pf-site .ad-content { padding: 20px 18px 64px; }
+  .pf-site .ad-article { font-size: 15.5px; }
+  .pf-site .ad-article > h1 { font-size: 29px; }
+  .pf-site .ad-sec > h2, .pf-site .ad-group > h2 { font-size: 21px; }
+  .pf-site .ad-cards { grid-template-columns: minmax(0, 1fr); }
+  .pf-site .ad-facts-list > div { grid-template-columns: minmax(0, 1fr); }
+  .pf-site .ad-errlist > div { grid-template-columns: minmax(0, 1fr); }
+  .pf-site .ad-article pre { padding: 12px 14px 14px; font-size: 12.5px; }
+  .pf-site .ad-pager { grid-template-columns: minmax(0, 1fr); }
+  .pf-site .ad-pager .next { grid-column: auto; }
+  /* A parameter or field per row is a small card: name, place and type on a
+     line, the description under them at full width — four columns at 390px
+     left the description one letter wide. */
+  .pf-site .ad-table.fields { overflow-x: visible; }
+  .pf-site .ad-table.fields table, .pf-site .ad-table.fields tbody { display: block; min-width: 0; }
+  .pf-site .ad-table.fields thead { display: none; }
+  .pf-site .ad-table.fields tr {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px;
+    padding: 12px 14px; border-bottom: 1px solid var(--line);
+  }
+  .pf-site .ad-table.fields tr:last-child { border-bottom: 0; }
+  .pf-site .ad-table.fields td { display: block; padding: 0; border: 0; min-width: 0; }
+  .pf-site .ad-table.fields td.nested { padding-left: 16px; }
+  .pf-site .ad-table.fields td.t code { overflow-wrap: anywhere; }
+  .pf-site .ad-table.fields td.d { flex-basis: 100%; }
+}

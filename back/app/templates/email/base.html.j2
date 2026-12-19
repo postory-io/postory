@@ -1,0 +1,128 @@
+{%- import "_components.html.j2" as c -%}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+{# v3 shell — direction B, "branded card",
+   the one letter design. A white card with a hairline edge on the gray-150 canvas,
+   branded once at the top (the app icon, the wordmark, an optional context
+   label), an optional picture across the card, one lime button, the footer outside the card.
+   Tokens are the app palette (front/src/app/globals.css); every text colour is
+   a class the dark block below reaches. Keep the dark block's opening line
+   literally `@media (prefers-color-scheme: dark)`: the admin preview's light/
+   dark toggle rewrites that string. No webfont, no gradient, no postal address.
+   The wordmark is built here rather than from `logo_html`, whose
+   inline colour and serif size are not this design's
+   (services/email.py::get_logo_html). #}
+<title>{{ subject }}</title>
+<style>
+  :root { color-scheme: light dark; supported-color-schemes: light dark; }
+  .email-text strong { color: {{ theme.foreground }}; }
+  @media only screen and (max-width: 600px) {
+    .email-gutter { padding: 24px 12px !important; }
+    .email-header { padding: 18px 24px 16px !important; }
+    .email-content { padding: 28px 24px 24px !important; }
+    .email-footer { padding: 20px 24px 0 !important; }
+    .email-title { font-size: 24px !important; line-height: 30px !important; }
+    .email-btn-table { width: 100% !important; }
+    .email-btn { display: block !important; text-align: center !important; }
+  }
+  @media only screen and (max-width: 480px) {
+    .email-header-label { display: none !important; }
+    .email-sep { display: none !important; }
+    .email-stack { display: block !important; padding: 4px 0 !important; white-space: normal !important; }
+    .email-stat-cell { display: block !important; width: 100% !important; box-sizing: border-box !important; padding: 0 0 16px !important; }
+    .email-row-label, .email-row-value { display: block !important; width: 100% !important; box-sizing: border-box !important; text-align: left !important; }
+    .email-row-label { padding: 14px 16px 2px !important; }
+    .email-row-value { padding: 0 16px 14px !important; border-top: 0 !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body.email-body, .email-outer { background: {{ theme_dark.background }} !important; }
+    .email-card { background: {{ theme_dark.background_secondary }} !important; border-color: {{ theme_dark.secondary }} !important; box-shadow: none !important; }
+    .email-header, .email-content { background: {{ theme_dark.background_secondary }} !important; }
+    .email-title, .email-subtitle, .email-value, .email-stat-num, .email-wordmark, .email-link,
+    .email-text strong, .email-copy h1, .email-copy h2, .email-copy h3, .email-copy strong { color: {{ theme_dark.foreground }} !important; }
+    .email-text, .email-copy p, .email-copy td, .email-copy li, .email-footer .email-link { color: {{ theme_dark.foreground_secondary }} !important; }
+    .email-muted, .email-label, .email-header-label, .email-footer-text, .email-sep { color: {{ theme_dark.muted_foreground }} !important; }
+    .email-rule { border-color: {{ theme_dark.secondary }} !important; }
+    .email-panel { background: {{ theme_dark.background }} !important; border-color: {{ theme_dark.secondary }} !important; }
+    .email-bar-track { background: {{ theme_dark.secondary }} !important; }
+    .email-bar-fill { background: {{ theme_dark.spot }} !important; }
+    .email-btn-cell { background: {{ theme_dark.spot }} !important; }
+    .email-btn { color: {{ theme_dark.spot_ink }} !important; }
+    .email-num { color: {{ theme_dark.primary_foreground }} !important; }
+    .email-num { background: {{ theme_dark.primary }} !important; }
+  }
+  [data-ogsc] .email-title, [data-ogsc] .email-subtitle, [data-ogsc] .email-value,
+  [data-ogsc] .email-stat-num, [data-ogsc] .email-wordmark, [data-ogsc] .email-link,
+  [data-ogsc] .email-text strong { color: {{ theme_dark.foreground }} !important; }
+  [data-ogsc] .email-text, [data-ogsc] .email-footer .email-link { color: {{ theme_dark.foreground_secondary }} !important; }
+  [data-ogsc] .email-muted, [data-ogsc] .email-label, [data-ogsc] .email-header-label,
+  [data-ogsc] .email-footer-text, [data-ogsc] .email-sep { color: {{ theme_dark.muted_foreground }} !important; }
+  [data-ogsb] .email-btn-cell { background: {{ theme_dark.spot }} !important; }
+  [data-ogsc] .email-btn { color: {{ theme_dark.spot_ink }} !important; }
+  [data-ogsb] .email-num { background: {{ theme_dark.primary }} !important; }
+  [data-ogsc] .email-num { color: {{ theme_dark.primary_foreground }} !important; }
+</style>
+</head>
+{#- The header's context label (empty = none), defined here and printed in the
+    header below. A letter sets it only while its body stays within the
+    family's word budget (condition c). #}
+{%- if false %}{% block header_label %}{% endblock %}{% endif %}
+{%- set _label = self.header_label()|trim %}
+<body class="email-body" style="margin:0;padding:0;background:{{ theme.background_tertiary }};-webkit-text-size-adjust:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;">
+{% if preheader %}<span style="display:none!important;visibility:hidden;opacity:0;color:transparent;height:0;width:0;overflow:hidden;mso-hide:all;">{{ preheader }}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</span>{% endif %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-outer" bgcolor="{{ theme.background_tertiary }}" style="background:{{ theme.background_tertiary }};">
+<tr><td align="center" class="email-gutter" style="padding:40px 16px 32px;">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" class="email-card" bgcolor="{{ theme.card }}" style="max-width:560px;width:100%;background:{{ theme.card }};border:1px solid {{ theme.secondary }};border-radius:14px;border-collapse:separate;overflow:hidden;box-shadow:0 1px 2px rgba(20,20,19,0.04),0 8px 24px rgba(20,20,19,0.06);">
+{# The brand bar: one solid lime stripe (no gradient in mail), decorative, so hidden from screen readers. #}
+<tr><td class="email-bar" aria-hidden="true" bgcolor="{{ theme.spot }}" style="height:4px;line-height:4px;font-size:0;background:{{ theme.spot }};border-radius:14px 14px 0 0;">&nbsp;</td></tr>
+{# The header: the app icon — its own lime ground keeps the P readable on the dark
+   card, where the bare green mark was not — the name as real text (it stands with
+   images off), and — on the few letters whose word budget has room for it — a
+   context label in the product's own words, hidden below 480 px. Every family
+   carries it: in this design the brand lives in the frame. #}
+<tr><td class="email-header email-rule" style="padding:22px 40px 20px;background:{{ theme.card }};border-bottom:1px solid {{ theme.secondary }};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td valign="middle"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td valign="middle" style="padding-right:10px;"><img src="{{ frontend_url }}/images/email/app-icon.png" alt="" width="28" height="28" style="display:block;border:0;"></td><td class="email-wordmark" valign="middle" style="font-family:Georgia,serif;font-size:20px;line-height:28px;font-weight:700;color:{{ theme.foreground }};">Postory</td></tr></table></td>
+{% if _label %}<td class="email-header-label" align="right" valign="middle" style="font-size:13px;line-height:20px;font-weight:500;color:{{ theme.foreground_tertiary }};">{{ _label }}</td>{% endif %}
+</tr></table>
+</td></tr>
+{# One picture from front/public/images/email, the card's full width: (file, alt). A letter sets it
+   by filling the block with c.hero(...), a transactional one by tx_image. #}
+{% block hero %}{% if tx_image %}{{ c.hero(*tx_image) }}{% endif %}{% endblock %}
+<tr><td class="email-content email-fam-{% block family %}tx{% endblock %}" align="left" style="padding:36px 40px 28px;background:{{ theme.card }};text-align:left;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;">
+{% block body %}{% endblock %}
+</td></tr>
+</table>
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;width:100%;">
+<tr><td class="email-footer" align="center" style="padding:24px 40px 0;text-align:center;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;">
+{% if transactional and not support_email %}
+{% elif transactional %}
+<p class="email-footer-text" style="margin:0;font-size:12px;line-height:18px;color:{{ theme.foreground_tertiary }};">
+Need help? Contact
+<a class="email-link" href="mailto:{{ support_email }}" style="color:{{ theme.foreground_secondary }};font-weight:600;text-decoration:none;">{{ support_email }}</a>.
+</p>
+{% else %}
+{# Three optional links: the guest ladder has no settings page and one stream, and a product-class
+   `product_alerts` letter renders no "Unsubscribe from all" on purpose. The
+   middots are the only break points; below 480 px they hide and the links
+   stack one per line. #}
+<p class="email-footer-text" style="margin:0 0 8px;font-size:12px;line-height:18px;color:{{ theme.foreground_tertiary }};">
+{{ footer_reason or "You're receiving this because you have a Postory account." }}
+</p>
+<p class="email-footer-text" style="margin:0;font-size:12px;line-height:20px;color:{{ theme.foreground_tertiary }};">
+<a class="email-link email-stack" href="{{ unsubscribe_url }}" style="color:{{ theme.foreground_secondary }};text-decoration:none;white-space:nowrap;">Unsubscribe from {{ category_label }} emails</a>
+{%- if unsubscribe_all_url %}<span class="email-sep" style="color:{{ theme.foreground_tertiary }};">&nbsp;&nbsp;&middot;&nbsp; </span><a class="email-link email-stack" href="{{ unsubscribe_all_url }}" style="color:{{ theme.foreground_secondary }};text-decoration:none;white-space:nowrap;">Unsubscribe from all</a>{% endif %}
+{%- if settings_url %}<span class="email-sep" style="color:{{ theme.foreground_tertiary }};">&nbsp;&nbsp;&middot;&nbsp; </span><a class="email-link email-stack" href="{{ settings_url }}" style="color:{{ theme.foreground_secondary }};text-decoration:none;white-space:nowrap;">Notification settings</a>{% endif %}
+</p>
+{% endif %}
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

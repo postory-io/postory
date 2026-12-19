@@ -1,0 +1,23 @@
+{
+  "post": [
+    "archived",
+    "draft",
+    "scheduled",
+    "session_shadow"
+  ],
+  "publish_task": [
+    "failed",
+    "pending",
+    "publishing",
+    "success"
+  ],
+  "scheduled_post": [
+    "cancelled",
+    "failed",
+    "pending",
+    "published",
+    "publishing",
+    "reminded",
+    "skipped"
+  ]
+}

@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postory calendar</title>
+<!-- @inline _base.css -->
+<style>
+  /* The app's week (front/src/components/calendar: CalendarWeekView,
+     cards/CalendarPostCard, CardCap, cardStatus CAP_COLORS), in a chat. */
+  .cal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 0 0 10px; }
+  .cal-nav {
+    display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+    background: var(--pk-card); border-radius: calc(var(--radius) + 2px); box-shadow: inset 0 0 0 1px var(--pk-line);
+  }
+  .cal-step {
+    width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--radius); background: none;
+    font-size: 16px; line-height: 1; color: var(--pk-text); cursor: pointer;
+  }
+  .cal-step:hover:not(:disabled) { color: var(--spot-text); background: var(--pk-wash); }
+  .cal-step:disabled { opacity: .4; cursor: default; }
+  .cal-range { padding: 0 6px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cal-tz { margin-left: 5px; font-size: 11px; font-weight: 500; color: var(--pk-dim); }
+  .cal-today {
+    height: 30px; padding: 0 10px; border: 0; border-radius: calc(var(--radius) + 2px);
+    background: var(--pk-card); box-shadow: inset 0 0 0 1px var(--pk-line);
+    font-size: 12px; font-weight: 500; color: var(--pk-dim); cursor: pointer;
+  }
+  .cal-today:hover { color: var(--spot-text); }
+  .cal-filter { font-size: 11.5px; color: var(--pk-dim); }
+  .cal-step:focus-visible, .cal-today:focus-visible, .cal-more:focus-visible { outline: 2px solid var(--spot-text); outline-offset: 1px; }
+
+  /* The grid: seven day columns under their heads, ruled like the app's. */
+  .cal-week { position: relative; transition: opacity .15s ease; }
+  .cal-week[aria-busy="true"] { opacity: .45; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { .cal-week { transition: none; } }
+  .cal-grid {
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+    background: var(--pk-card); border-radius: calc(var(--radius) + 4px);
+    box-shadow: inset 0 0 0 1px var(--pk-line); overflow: hidden;
+  }
+  .cal-col { min-width: 0; display: flex; flex-direction: column; }
+  .cal-col + .cal-col { box-shadow: inset 1px 0 0 var(--pk-line); }
+  .cal-dayhead { padding: 7px 2px 6px; text-align: center; background: var(--panel); box-shadow: inset 0 -1px 0 var(--pk-line); }
+  .cal-col + .cal-col .cal-dayhead { box-shadow: inset 1px 0 0 var(--pk-line), inset 0 -1px 0 var(--pk-line); }
+  .cal-wd { font-size: 10.5px; line-height: 1.2; color: var(--pk-dim); }
+  .cal-dn { margin-top: 2px; font-family: var(--disp); font-size: 17px; font-weight: 800; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .cal-col.is-today .cal-dayhead { box-shadow: inset 0 2px 0 var(--spot-text), inset 0 -1px 0 var(--pk-line); }
+  .cal-col + .cal-col.is-today .cal-dayhead { box-shadow: inset 0 2px 0 var(--spot-text), inset 1px 0 0 var(--pk-line), inset 0 -1px 0 var(--pk-line); }
+  .cal-col.is-today .cal-wd, .cal-col.is-today .cal-dn { color: var(--spot-text); }
+  .cal-daybody { flex: 1; display: flex; flex-direction: column; gap: 4px; padding: 4px; min-height: 96px; }
+  .cal-grid.is-empty .cal-daybody { display: none; }
+  .cal-grid.is-empty + .pk-empty { margin-top: 8px; }
+  .cal-col.is-past .cal-daybody { background: var(--pk-wash); }
+  .cal-more {
+    padding: 3px 4px; border: 0; border-radius: var(--radius); background: none;
+    font-size: 11px; font-weight: 600; color: var(--pk-dim); cursor: pointer; text-align: center;
+  }
+  .cal-more:hover { color: var(--spot-text); background: var(--pk-wash); }
+
+  /* A slot: the app's post card — a status cap, the account, the picture,
+     the copy, its tags. */
+  .cal-card {
+    container-type: inline-size; position: relative; display: flex; flex-direction: column; min-width: 0;
+    background: var(--pk-card); border: 1px solid var(--line2); border-radius: calc(var(--radius) + 1px);
+    overflow: hidden; text-align: left; transition: border-color .15s ease, transform .15s ease;
+  }
+  .cal-card.is-link { cursor: pointer; }
+  .cal-card.is-link:hover { border-color: var(--spot-text); transform: translateY(-1px); }
+  .cal-card.is-link:focus-visible { outline: none; border-color: var(--spot-text); box-shadow: 0 0 0 1px var(--spot-text); }
+  @media (prefers-reduced-motion: reduce) { .cal-card { transition: none; } .cal-card.is-link:hover { transform: none; } }
+  .cal-card.is-draft { border-style: dashed; background: var(--bg); }
+  .cal-card.is-failed { border-color: var(--block); box-shadow: 0 0 0 1px var(--block); }
+  .cal-card.is-overdue { border-color: var(--wait); box-shadow: 0 0 0 1px var(--wait); }
+  .cal-card.is-published { opacity: .8; }
+  .cal-card.is-published .cal-media img { filter: grayscale(1); }
+  /* A failure the account got later: history, as a published row is. */
+  .cal-card.is-superseded { opacity: .8; }
+  .cal-card.is-muted { opacity: .7; }
+  .cal-card.is-muted .cal-text { text-decoration: line-through; }
+
+  .cal-cap {
+    display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 7px; flex: none;
+    overflow: hidden; white-space: nowrap; font-size: 11.5px; line-height: 1;
+  }
+  .cal-cap-word { flex: none; font-weight: 600; }
+  .cal-cap-dot { flex: none; opacity: .6; }
+  .cal-cap-time { flex: none; font-family: var(--mono); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .cal-cap-glyph { display: none; flex: none; }
+  .cal-cap .pk-state { background: transparent; color: inherit; }
+  .cal-cap-aside { margin-left: auto; padding: 1px; display: inline-flex; align-items: center; gap: 3px; min-width: 0; }
+  .cal-cap-aside .cal-dot { flex: none; box-shadow: 0 0 0 1px currentColor; }
+  /* A week column: the glyph for the word; the meridiem stays (no hour rail
+     here says it) until the column is too narrow for it too. */
+  @container (max-width: 118px) {
+    .cal-cap { gap: 3px; padding: 0 5px; }
+    .cal-cap-word, .cal-cap-dot { display: none; }
+    .cal-cap-glyph { display: inline-flex; }
+    .cal-cap-aside { display: none; } /* the labels show under the text */
+  }
+  @container (max-width: 76px) { .cal-meridiem { display: none; } }
+  .cal-cap-scheduled { background: var(--spot); color: var(--spot-ink); }
+  .cal-cap-reminder { background: var(--wait); color: var(--spot-ink); }
+  .cal-cap-publishing { background: var(--spot-2); color: var(--spot-ink); }
+  .cal-cap-published { background: var(--run); color: var(--spot-ink); }
+  .cal-cap-failed { background: var(--block-text); color: var(--bg); }
+  .cal-cap-overdue { background: var(--surface-blush); color: var(--ink); }
+  .cal-cap-draft { background: var(--idle); color: var(--spot-ink); }
+  .cal-cap-cancelled, .cal-cap-skipped, .cal-cap-superseded { background: var(--line2); color: var(--ink); }
+
+  .cal-head { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 6px 7px 2px; }
+  .cal-stack { display: inline-flex; flex: none; align-items: center; }
+  .cal-stack > .pk-av + .pk-av { margin-left: -6px; }
+  .cal-stack > .pk-av { box-shadow: 0 0 0 1.5px var(--pk-card); border-radius: 50%; }
+  .cal-who { min-width: 0; flex: 1; font-size: 11px; line-height: 1.25; color: var(--pk-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-extra {
+    flex: none; display: inline-flex; align-items: center; justify-content: center; height: 16px; min-width: 16px; padding: 0 3px;
+    margin-left: -3px; border-radius: 999px; background: var(--panel); box-shadow: 0 0 0 1.5px var(--pk-card);
+    font-family: var(--mono); font-size: 9px; font-weight: 600; color: var(--pk-dim);
+  }
+  .cal-media { position: relative; margin-top: 4px; aspect-ratio: 16 / 10; background: var(--mass); overflow: hidden; }
+  .cal-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .cal-media-tag {
+    position: absolute; right: 4px; bottom: 4px; padding: 0 4px; border-radius: 4px;
+    background: color-mix(in srgb, var(--ink) 65%, transparent); color: var(--card);
+    font-family: var(--mono); font-size: 9.5px; font-weight: 600; line-height: 15px;
+  }
+  .cal-media.is-video { display: flex; align-items: center; justify-content: center; }
+  .cal-media.is-video .cal-media-tag { position: static; }
+  .cal-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px 7px 7px; }
+  .cal-text {
+    margin: 0; font-size: 11.5px; line-height: 1.38; overflow-wrap: anywhere; white-space: normal;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
+  }
+  .cal-card.has-media .cal-text { -webkit-line-clamp: 2; }
+  .cal-text.is-none { color: var(--pk-dim); font-style: italic; }
+  .cal-card.is-published .cal-text, .cal-card.is-superseded .cal-text { color: var(--pk-dim); }
+  .cal-tags { display: flex; flex-wrap: wrap; gap: 3px 6px; min-width: 0; }
+  .cal-tag {
+    display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%;
+    font-family: var(--mono); font-size: 10px; line-height: 1.4; color: var(--pk-dim);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .cal-tag > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .cal-dot { flex: none; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--idle); }
+  .cal-dot-ink { background: var(--ink); }
+  .cal-dot-spot { background: var(--spot); }
+  .cal-dot-spot-2 { background: var(--spot-2); }
+  .cal-dot-run { background: var(--run); }
+  .cal-dot-wait { background: var(--wait); }
+  .cal-dot-block { background: var(--block); }
+  .cal-dot-surface-lavender { background: var(--surface-lavender-foreground); }
+  .cal-dot-surface-mint { background: var(--surface-mint-foreground); }
+  .cal-dot-surface-sage { background: var(--surface-sage-foreground); }
+  .cal-dot-surface-blush { background: var(--surface-blush-foreground); }
+  .cal-error {
+    margin: 0; font-size: 10.5px; line-height: 1.35; color: var(--danger-text); overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+  }
+
+  /* The agenda (a phone's chat): the week as a list, one day after another. */
+  .cal-agenda { display: flex; flex-direction: column; gap: 12px; }
+  .cal-aday { display: flex; flex-direction: column; gap: 6px; }
+  .cal-aday-head { display: flex; align-items: baseline; gap: 8px; padding: 0 2px; }
+  .cal-aday-name { font-size: 12.5px; font-weight: 600; }
+  .cal-aday.is-today .cal-aday-name { color: var(--spot-text); }
+  .cal-aday-mark {
+    padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--spot) 30%, transparent);
+    font-size: 10.5px; font-weight: 600; line-height: 1.6; color: var(--spot-text);
+  }
+  .cal-aday-n { margin-left: auto; font-size: 11px; color: var(--pk-dim); }
+  .cal-agenda .cal-card { flex-direction: column; }
+  .cal-row { display: flex; gap: 10px; min-width: 0; padding: 7px 9px 9px; }
+  .cal-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .cal-row .cal-head, .cal-row .cal-copy { padding: 0; }
+  .cal-row .cal-text { font-size: 12.5px; -webkit-line-clamp: 3; }
+  .cal-card.has-media .cal-row .cal-text { -webkit-line-clamp: 3; }
+  .cal-row .cal-media { flex: none; width: 64px; height: 64px; margin: 0; aspect-ratio: auto; border-radius: var(--radius); }
+  .cal-row .cal-who { font-size: 12px; }
+
+  .cal-note { padding: 10px 2px 0; font-size: 12px; color: var(--pk-dim); text-align: center; }
+  .cal-note.is-why { padding: 0 4px; text-align: left; }
+  .cal-note.is-bad { color: var(--danger-text); }
+  .cal-foot { display: flex; justify-content: center; padding-top: 10px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<!-- @inline _bridge.js -->
+<!-- @inline _kit.js -->
+<script>
+(function () {
+  "use strict";
+  var B = window.PostoryBridge;
+  var K = window.PostoryKit;
+  var el = B.el;
+  var DAY = 86400000;
+  /* What a day column shows before "+N more". */
+  var DAY_CAP = 5;
+  /* Below this width the week is a list of days (a phone's chat column). */
+  var AGENDA_BELOW = 560;
+  var WORDS = {
+    scheduled: "Scheduled", reminder: "Reminder", publishing: "Publishing", published: "Published",
+    failed: "Failed", overdue: "Overdue", draft: "Draft", cancelled: "Cancelled", skipped: "Skipped",
+    superseded: "Posted later"
+  };
+  /* The kit's state glyph for each cap (K.stateIcon knows five). */
+  var GLYPH = {
+    scheduled: "scheduled", reminder: "scheduled", overdue: "scheduled", publishing: "publishing",
+    published: "published", failed: "failed", draft: "draft", cancelled: "draft", skipped: "draft",
+    superseded: "failed"
+  };
+  var LABEL_COLORS = { idle: 1, ink: 1, spot: 1, "spot-2": 1, run: 1, wait: 1, block: 1,
+    "surface-lavender": 1, "surface-mint": 1, "surface-sage": 1, "surface-blush": 1 };
+  /* A delivery's status and list_published's -> the cap (payloads_calendar). */
+  var DELIVERY_STATES = { pending: "scheduled", reminded: "reminder", publishing: "publishing",
+    processing: "publishing", published: "published", failed: "failed", cancelled: "cancelled", skipped: "skipped" };
+  var PUBLISHED_STATES = { published: "published", in_progress: "publishing", partial: "failed" };
+
+  var root = document.getElementById("root");
+  var state = null;      // the first payload (its args, tz, account, links)
+  var pool = [];         // the slots it and its "Load more" pages brought
+  var weeks = {};        // weekStart -> the slots a week's own read brought
+  var weekStart = null;
+  var busy = false;
+  var paging = false;
+  var problem = "";
+  var jump = null;  // {text, week}: the asked days are empty, the card shows the next post's week
+  var open = {};         // day -> true: its "+N more" is open
+  var agenda = window.innerWidth < AGENDA_BELOW;
+
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+
+  /* ---- time, on the user's own clock (payload tz, else the host's) ---- */
+  function zone() {
+    var tz = state && state.tz;
+    if (typeof tz === "string" && tz) {
+      try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return tz; } catch (e) { /* not a zone */ }
+    }
+    return B.timeZone();
+  }
+
+  function partsOf(ms, opts) {
+    var o = opts;
+    var tz = zone();
+    if (tz) o.timeZone = tz;
+    var v = {};
+    new Intl.DateTimeFormat("en-US", o).formatToParts(new Date(ms)).forEach(function (p) { v[p.type] = p.value; });
+    return v;
+  }
+
+  /* A day: UTC midnight of the calendar date in the zone (DST-proof maths). */
+  function dayOf(ms) {
+    var v = partsOf(ms, { year: "numeric", month: "numeric", day: "numeric", calendar: "gregory", numberingSystem: "latn" });
+    return Date.UTC(+v.year, +v.month - 1, +v.day);
+  }
+
+  /* The zone's offset at instant ms (local wall clock minus UTC). */
+  function offsetAt(ms) {
+    var v = partsOf(ms, { year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric",
+                          second: "numeric", hourCycle: "h23", calendar: "gregory", numberingSystem: "latn" });
+    return Date.UTC(+v.year, +v.month - 1, +v.day, +v.hour % 24, +v.minute, +v.second) - Math.floor(ms / 1000) * 1000;
+  }
+
+  /* The instant a day starts in the zone. */
+  function startOf(day) {
+    var at = day - offsetAt(day);
+    var again = offsetAt(at);
+    return day - again !== at ? day - again : at;
+  }
+
+  function weekOf(day) {
+    var first = typeof (state && state.week_starts_on) === "number" ? state.week_starts_on % 7 : 1;
+    return day - ((new Date(day).getUTCDay() - first + 7) % 7) * DAY;
+  }
+
+  function label(day, opts) {
+    opts.timeZone = "UTC";
+    try { return new Intl.DateTimeFormat(B.locale(), opts).format(new Date(day)); }
+    catch (e) { return new Date(day).toISOString().slice(0, 10); }
+  }
+
+  function msOf(slot) { var t = new Date(slot.when).getTime(); return isNaN(t) ? null : t; }
+
+  /* "9:42" and its "AM" apart (a narrow card drops the meridiem, the app's):
+   * the kit's one time format, on the user's clock (K.clockParts). */
+  function clock(ms) {
+    return K.clockParts(ms, zone()) || { time: new Date(ms).toISOString().slice(11, 16), meridiem: "" };
+  }
+
+  /* "CET", as the app's week bar names the zone; an offset ("GMT+1") only
+   * where no locale has a short name for it. */
+  function zoneName(ms) {
+    var o = { timeZoneName: "short" };
+    var tz = zone();
+    if (tz) o.timeZone = tz;
+    var best = "";
+    [B.locale(), "en-US", "en-GB"].forEach(function (loc) {
+      if (best && !/^(GMT|UTC)[+-]/.test(best)) return;
+      try {
+        var p = new Intl.DateTimeFormat(loc, o).formatToParts(new Date(ms)).filter(function (x) { return x.type === "timeZoneName"; });
+        if (p.length && (!best || !/^(GMT|UTC)[+-]/.test(p[0].value))) best = p[0].value;
+      } catch (e) { /* that locale is unknown here */ }
+    });
+    return best;
+  }
+
+  /* ---- data ---- */
+  function slotsOf(p) { return Array.isArray(p.items) ? p.items.filter(function (s) { return s && typeof s === "object" && s.id; }) : []; }
+
+  function weekSlots() {
+    var end = weekStart + 7 * DAY;
+    var src = has(weeks, weekStart) ? weeks[weekStart] : pool;
+    return src.filter(function (s) {
+      var t = msOf(s);
+      if (t === null) return false;
+      var d = dayOf(t);
+      return d >= weekStart && d < end;
+    }).sort(function (a, b) { return msOf(a) - msOf(b); });
+  }
+
+  /* A scheduled delivery whose time has passed is overdue (cardStatus.ts). */
+  function capOf(slot) {
+    var st = has(WORDS, slot.state) ? slot.state : "draft";
+    if (st === "scheduled" && msOf(slot) !== null && msOf(slot) < Date.now() - 5 * 60000) return "overdue";
+    return st;
+  }
+
+  function periodDay(value, end) {
+    if (typeof value !== "string" || !value) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      var n = value.split("-").map(Number);
+      return Date.UTC(n[0], n[1] - 1, n[2]);
+    }
+    var t = new Date(value).getTime();
+    return isNaN(t) ? null : dayOf(end ? t - 1 : t);
+  }
+
+  /* The week the card opens on. A range over more than one week opens where
+   * its posts are (the payload's open_week: today's week if it holds one, else
+   * the first post's), never on an empty first week; a range inside one week
+   * on that week; no range on today, or the next week with a post. */
+  function firstWeek() {
+    var p = state.period || {};
+    var opens = periodDay(state.open_week, false);
+    if (opens !== null) return weekOf(opens);
+    var now = Date.now();
+    var today = weekOf(dayOf(now));
+    var times = pool.map(msOf).filter(function (t) { return t !== null; }).sort(function (a, b) { return a - b; });
+    var since = periodDay(p.since, false);
+    if (since !== null) {
+      var until = periodDay(p.until, true);
+      if (until !== null && weekOf(until) === weekOf(since)) return weekOf(since);
+      var inside = times.filter(function (t) { var d = dayOf(t); return d >= since && (until === null || d <= until); });
+      if (!inside.length) return weekOf(since);
+      return inside.some(function (t) { return weekOf(dayOf(t)) === today; }) ? today : weekOf(dayOf(inside[0]));
+    }
+    if (!times.length || times.some(function (t) { return weekOf(dayOf(t)) === today; })) return today;
+    var ahead = times.filter(function (t) { return t >= now; });
+    return weekOf(dayOf(ahead.length ? ahead[0] : times[times.length - 1]));
+  }
+
+  /* The asked days hold nothing, but a post is queued for another time
+   * (the payload's next_post_at): the line that says so. */
+  function emptyRange() {
+    var t = new Date(state.next_post_at || "").getTime();
+    if (isNaN(t)) return "";
+    var p = state.period || {};
+    var from = periodDay(p.since, false), to = periodDay(p.until, true);
+    var day = { month: "short", day: "numeric" };
+    var asked = from !== null && to !== null ? (from === to ? "on " + label(from, day) : label(from, day) + " – " + label(to, day))
+      : from !== null ? "from " + label(from, day) : to !== null ? "until " + label(to, day) : "here";
+    return "Nothing planned " + asked + ". The next post goes out " + K.fmtWhen(state.next_post_at, zone()) + ".";
+  }
+
+  /* The week's read: the first call's account and label, every state. */
+  function weekArgs(start) {
+    var a = B.pickArgs("list_scheduled", state.args || {});
+    a.status = "all";
+    a.include = ["drafts", "published"];
+    a.since = new Date(startOf(start)).toISOString();
+    a.until = new Date(startOf(start + 7 * DAY)).toISOString();
+    a.limit = 100;
+    return a;
+  }
+
+  function adopt(p) {
+    if (p && p.links && typeof p.links === "object") p.links.calendar = B.allowOrigin(p.links.calendar);
+    return p;
+  }
+
+  function go(start) {
+    weekStart = start;
+    open = {};
+    problem = "";
+    if (has(weeks, start) || !B.canCall()) { render(); return; }
+    busy = true;
+    render();
+    B.callTool("list_scheduled", weekArgs(start)).then(function (p) {
+      busy = false;
+      weeks[start] = slotsOf(adopt(p));
+      if (weekStart === start) render();
+    }, function () {
+      busy = false;
+      // Our own words: the host's error text is not the card's to show.
+      if (weekStart === start) { problem = "Couldn't load this week. Try again."; render(); }
+    });
+  }
+
+  /* "Load more" pages through deliveries in time order, so one post's
+   * accounts at one time can split across pages: a later page's slot joins
+   * the chip already shown for that post and time (payloads_calendar._group,
+   * the app's groupCalendarItems) — its accounts, count and worst state
+   * merged in, the summary recounted from the pool. */
+  var WORST_FIRST = ["failed", "publishing", "scheduled", "reminder", "published", "superseded"];
+
+  function groupKey(s) {
+    var t = msOf(s);
+    return s.kind === "delivery" && s.post_id && t !== null ? s.post_id + "|" + t : null;
+  }
+
+  function faces(s) {
+    var list = Array.isArray(s.accounts) && s.accounts.length ? s.accounts : (s.account ? [s.account] : []);
+    return list.filter(function (a) { return a && typeof a === "object"; });
+  }
+
+  function merged(a, b) {
+    var states = [a.state, b.state];
+    var st = WORST_FIRST.filter(function (w) { return states.indexOf(w) >= 0; })[0] ||
+      (a.state === "cancelled" && b.state === "cancelled" ? "cancelled" : "skipped");
+    var lead = a.state === st ? a : (b.state === st ? b : a);
+    var seen = {}, list = [];
+    // A cancelled or skipped side draws no face beside a live one.
+    var dead = function (s) { return s.state === "cancelled" || s.state === "skipped"; };
+    var sides = dead(a) && !dead(b) ? [b] : (dead(b) && !dead(a) ? [a] : [a, b]);
+    sides.map(faces).reduce(function (x, y) { return x.concat(y); }, []).forEach(function (f) {
+      var k = (K.netId(f.platform) || f.platform) + "|" + (f.handle || f.name || "");
+      if (!seen[k]) { seen[k] = 1; list.push(f); }
+    });
+    list.sort(function (x, y) {
+      return K.netRank(x.platform) - K.netRank(y.platform) || String(x.handle || "").localeCompare(String(y.handle || ""));
+    });
+    var g = {};
+    for (var k in a) { if (has(a, k)) g[k] = a[k]; }
+    g.state = st;
+    g.error = lead.error;
+    g.permalink = lead.permalink || a.permalink || b.permalink;
+    g.deliveries = rowsIn(a) + rowsIn(b);
+    g.accounts = list.slice(0, 12);
+    g.account = list[0] || a.account;
+    var nets = [];
+    list.forEach(function (f) { if (f.platform && nets.indexOf(f.platform) < 0) nets.push(f.platform); });
+    if (nets.length > 1) g.networks = nets.slice(0, 6); else delete g.networks;
+    return g;
+  }
+
+  function regroup(have, more) {
+    var out = have.slice(), at = {};
+    out.forEach(function (s, i) { var k = groupKey(s); if (k && !has(at, k)) at[k] = i; });
+    more.forEach(function (s) {
+      var k = groupKey(s);
+      if (k && has(at, k)) out[at[k]] = merged(out[at[k]], s);
+      else { if (k) at[k] = out.length; out.push(s); }
+    });
+    return out;
+  }
+
+  function loadMore() {
+    if (paging || !state.next_cursor) return;
+    var a = B.pickArgs("list_scheduled", state.args || {});
+    a.cursor = state.next_cursor;
+    paging = true;
+    render();
+    B.callTool("list_scheduled", a).then(function (p) {
+      paging = false;
+      pool = regroup(pool, slotsOf(p));
+      state.has_more = !!p.has_more;
+      state.next_cursor = p.next_cursor;
+      render();
+    }, function () {
+      paging = false;
+      problem = "Couldn't load more. Try again.";
+      render();
+    });
+  }
+
+  /* ---- one slot: the app's CalendarPostCard ---- */
+  function tag(text, dotColor) {
+    var t = el("span", "cal-tag");
+    if (dotColor !== undefined) t.appendChild(el("i", "cal-dot" + (has(LABEL_COLORS, dotColor) && dotColor !== "idle" ? " cal-dot-" + dotColor : "")));
+    t.appendChild(el("span", null, text));
+    return t;
+  }
+
+  function cap(slot, kind) {
+    var c = el("div", "cal-cap cal-cap-" + kind);
+    c.title = kind === "superseded" ? "Failed, then posted later on this account"
+      : (slot.error ? WORDS[kind] + " · " + slot.error : WORDS[kind]);
+    var g = c.appendChild(el("span", "cal-cap-glyph"));
+    g.appendChild(K.stateIcon(GLYPH[kind], 14));
+    c.appendChild(el("span", "cal-cap-word", WORDS[kind]));
+    var t = slot.undated ? null : msOf(slot);  // a draft dated only by its creation: no time
+    if (t !== null) {
+      c.appendChild(el("span", "cal-cap-dot", "·")).setAttribute("aria-hidden", "true");
+      var ck = clock(t);
+      var time = c.appendChild(el("span", "cal-cap-time", ck.time));
+      if (ck.meridiem) time.appendChild(el("span", "cal-meridiem", " " + ck.meridiem));
+    }
+    var labels = Array.isArray(slot.labels) ? slot.labels.slice(0, 3) : [];
+    if (labels.length) {
+      var aside = c.appendChild(el("span", "cal-cap-aside"));
+      labels.forEach(function (l) {
+        var d = aside.appendChild(el("i", "cal-dot" + (has(LABEL_COLORS, l.color) && l.color !== "idle" ? " cal-dot-" + l.color : "")));
+        d.setAttribute("aria-hidden", "true");
+      });
+    }
+    return c;
+  }
+
+  function face(slot) {
+    var a = slot.account && typeof slot.account === "object" ? slot.account : (state.account || {});
+    return a;
+  }
+
+  /* The accounts a chip posts as: one, or a group's stack (the app's
+   * CardAvatars: three overlapping, then "+N"). */
+  function accountsOf(slot) {
+    var list = Array.isArray(slot.accounts) ? slot.accounts.filter(function (a) { return a && typeof a === "object"; }) : [];
+    return list.length > 1 ? list : [face(slot)];
+  }
+
+  function whoLine(a) {
+    var handle = K.who(a.platform, a.handle);
+    var name = (typeof a.name === "string" && a.name) || handle || "Your account";
+    return [handle || name, a.platform ? K.netName(a.platform) : ""].filter(Boolean).join(" · ");
+  }
+
+  function head(slot, size) {
+    var list = accountsOf(slot);
+    var h = el("div", "cal-head");
+    var stack = h.appendChild(el("span", "cal-stack"));
+    list.slice(0, 3).forEach(function (a) { stack.appendChild(K.avatar(a, size)); });
+    var nets = Array.isArray(slot.networks) ? slot.networks : [];
+    var extra = list.length > 1 ? list.length - Math.min(list.length, 3) : (nets.length > 1 ? nets.length - 1 : 0);
+    if (extra > 0) {
+      var more = h.appendChild(el("span", "cal-extra", "+" + extra));
+      more.title = list.length > 1 ? list.slice(3).map(whoLine).join(", ") : nets.map(K.netName).join(", ");
+    }
+    var line = list.map(whoLine).join(", ");
+    // A week column has room for the avatars alone (the app's): the words on hover.
+    if (agenda) h.appendChild(el("span", "cal-who", list.length > 1 ? list.map(function (a) { return a.platform ? K.netName(a.platform) : whoLine(a); }).join(", ") : line));
+    h.title = line;
+    return h;
+  }
+
+  function media(slot) {
+    var m = Array.isArray(slot.media) && slot.media[0] && typeof slot.media[0] === "object" ? slot.media[0] : null;
+    var count = typeof slot.media_count === "number" ? slot.media_count : (m ? 1 : 0);
+    if (!m) return null;
+    var src = m.type === "video" ? null : K.imageUrl(m.url);
+    var box = el("div", "cal-media" + (src ? "" : " is-video"));
+    if (src) {
+      var img = box.appendChild(el("img"));
+      img.alt = "";
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.referrerPolicy = "no-referrer";
+      img.addEventListener("error", function () { if (box.parentNode) box.parentNode.removeChild(box); });
+      img.src = src;
+      if (count > 1) box.appendChild(el("span", "cal-media-tag", "+" + (count - 1)));
+    } else {
+      box.appendChild(el("span", "cal-media-tag", count > 1 ? "Video +" + (count - 1) : "Video"));
+    }
+    return box;
+  }
+
+  function copy(slot) {
+    var c = el("div", "cal-copy");
+    // A card's few lines are the post's words as one run (K.previewText): a
+    // line break would spend a line, a blank one put the clamp's "…" on it.
+    var text = K.previewText(slot.text);
+    if (text && slot.text_truncated) text += "…";
+    c.appendChild(el("p", "cal-text" + (text ? "" : " is-none"), text || "No text"));
+    var tags = el("div", "cal-tags");
+    if (typeof slot.parts === "number" && slot.parts > 1) tags.appendChild(tag(slot.parts + " parts"));
+    var labels = Array.isArray(slot.labels) ? slot.labels : [];
+    if (labels[0] && typeof labels[0].name === "string") tags.appendChild(tag(labels[0].name, labels[0].color || "idle"));
+    if (labels.length > 1) tags.appendChild(tag("+" + (labels.length - 1)));
+    if (tags.firstChild) c.appendChild(tags);
+    if (typeof slot.error === "string" && slot.error) c.appendChild(el("p", "cal-error", slot.error));
+    return c;
+  }
+
+  /* Where a click goes: a published post's own page on its network, else the
+   * post in Postory (the payload's link, its origin granted by allowOrigin). */
+  function target(slot) {
+    if (slot.state === "published") {
+      var post = B.postLink(slot.permalink);
+      if (post) return { href: post, word: "open it on " + K.netName(face(slot).platform) };
+    }
+    var page = B.allowOrigin(slot.link);
+    return page ? { href: page, word: "open in Postory" } : null;
+  }
+
+  function card(slot) {
+    var kind = capOf(slot);
+    var m = media(slot);
+    var box = el("div", "cal-card is-" + (kind === "cancelled" || kind === "skipped" ? "muted" : kind) + (m ? " has-media" : ""));
+    box.setAttribute("data-state", kind);
+    box.appendChild(cap(slot, kind));
+    if (agenda) {
+      var row = box.appendChild(el("div", "cal-row"));
+      var main = row.appendChild(el("div", "cal-row-main"));
+      main.appendChild(head(slot, 20));
+      main.appendChild(copy(slot));
+      if (m) row.appendChild(m);
+    } else {
+      box.appendChild(head(slot, 18));
+      if (m) box.appendChild(m);
+      box.appendChild(copy(slot));
+    }
+    var dest = target(slot);
+    if (dest) {
+      box.classList.add("is-link");
+      box.tabIndex = 0;
+      box.setAttribute("role", "link");
+      var t = msOf(slot);
+      // The time as the card shows it ("Tue, Nov 17 · 17:30"); an undated draft its day.
+      var spoken = "";
+      if (t !== null) {
+        var ck = slot.undated ? { time: "", meridiem: "" } : clock(t);
+        spoken = " · " + label(dayOf(t), { weekday: "short", month: "short", day: "numeric" }) +
+          (ck.time ? " · " + ck.time + (ck.meridiem ? " " + ck.meridiem : "") : "");
+      }
+      box.setAttribute("aria-label", WORDS[kind] + spoken + " — " + dest.word);
+      box.addEventListener("click", function () { B.openLink(dest.href); });
+      box.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); B.openLink(dest.href); }
+      });
+    }
+    return box;
+  }
+
+  /* ---- the week ---- */
+  /* A chip's deliveries: a group's rows, else one. */
+  function rowsIn(s) { return typeof s.deliveries === "number" && s.deliveries > 1 ? s.deliveries : 1; }
+
+  function summary(slots) {
+    var n = { scheduled: 0, draft: 0, published: 0, failed: 0 };
+    var sent = 0;
+    slots.forEach(function (s) {
+      var k = capOf(s);
+      if (k === "scheduled" || k === "reminder" || k === "publishing" || k === "overdue") { n.scheduled++; sent += rowsIn(s); }
+      else if (k === "draft") n.draft++;
+      else if (k === "published") n.published++;
+      else if (k === "failed") n.failed++;
+    });
+    var bits = ["Week of " + label(weekStart, { month: "short", day: "numeric" })];
+    // Posts as the chips show them; the deliveries too when a post goes to several accounts.
+    if (n.scheduled) bits.push(n.scheduled + " scheduled" + (sent > n.scheduled ? " (" + sent + " deliveries)" : ""));
+    if (n.draft) bits.push(n.draft + (n.draft === 1 ? " draft" : " drafts"));
+    if (n.published) bits.push(n.published + " published");
+    if (n.failed) bits.push(n.failed + " failed");
+    if (bits.length === 1) bits.push(slots.length ? slots.length + (slots.length === 1 ? " post" : " posts") : "nothing scheduled");
+    return bits.join(" · ");
+  }
+
+  function bar() {
+    var b = el("div", "cal-bar");
+    var nav = b.appendChild(el("div", "cal-nav"));
+    var prev = nav.appendChild(el("button", "cal-step", "‹"));
+    prev.type = "button";
+    prev.setAttribute("aria-label", "Previous week");
+    prev.disabled = busy;
+    prev.addEventListener("click", function () { go(weekStart - 7 * DAY); });
+    var end = weekStart + 6 * DAY;
+    var range = label(weekStart, { month: "short", day: "numeric" }) + " – " +
+      label(end, label(weekStart, { month: "numeric" }) === label(end, { month: "numeric" }) ? { day: "numeric" } : { month: "short", day: "numeric" }) +
+      ", " + label(end, { year: "numeric" });
+    var r = nav.appendChild(el("span", "cal-range", range));
+    var tz = zoneName(startOf(weekStart) + DAY / 2);
+    if (tz) r.appendChild(el("span", "cal-tz", tz));
+    var next = nav.appendChild(el("button", "cal-step", "›"));
+    next.type = "button";
+    next.setAttribute("aria-label", "Next week");
+    next.disabled = busy;
+    next.addEventListener("click", function () { go(weekStart + 7 * DAY); });
+    var thisWeek = weekOf(dayOf(Date.now()));
+    if (weekStart !== thisWeek) {
+      var today = b.appendChild(el("button", "cal-today", "Today"));
+      today.type = "button";
+      today.disabled = busy;
+      today.addEventListener("click", function () { go(thisWeek); });
+    }
+    var tagName = state.args && typeof state.args.tag === "string" ? state.args.tag : "";
+    if (tagName) b.appendChild(tag("Label · " + tagName, "idle")).classList.add("cal-filter");
+    return b;
+  }
+
+  function dayCards(list, day, into) {
+    var shown = open[day] || list.length <= DAY_CAP + 1 ? list : list.slice(0, DAY_CAP);
+    shown.forEach(function (s) { into.appendChild(card(s)); });
+    if (shown.length < list.length) {
+      var more = into.appendChild(el("button", "cal-more", "+" + (list.length - shown.length) + " more"));
+      more.type = "button";
+      more.addEventListener("click", function () { open[day] = true; render(); });
+    }
+  }
+
+  function byDay(slots) {
+    var out = {};
+    slots.forEach(function (s) { var d = dayOf(msOf(s)); (out[d] = out[d] || []).push(s); });
+    return out;
+  }
+
+  function grid(slots) {
+    var g = el("div", "cal-grid");
+    var days = byDay(slots);
+    var today = dayOf(Date.now());
+    for (var k = 0; k < 7; k++) {
+      var day = weekStart + k * DAY;
+      var col = g.appendChild(el("div", "cal-col" + (day === today ? " is-today" : day < today ? " is-past" : "")));
+      var dh = col.appendChild(el("div", "cal-dayhead"));
+      dh.appendChild(el("div", "cal-wd", label(day, { weekday: "short" })));
+      dh.appendChild(el("div", "cal-dn", label(day, { day: "numeric" })));
+      dayCards(days[day] || [], day, col.appendChild(el("div", "cal-daybody")));
+    }
+    return g;
+  }
+
+  function list(slots) {
+    var a = el("div", "cal-agenda");
+    var days = byDay(slots);
+    var today = dayOf(Date.now());
+    for (var k = 0; k < 7; k++) {
+      var day = weekStart + k * DAY;
+      if (!days[day]) continue;
+      var box = a.appendChild(el("div", "cal-aday" + (day === today ? " is-today" : "")));
+      var h = box.appendChild(el("div", "cal-aday-head"));
+      h.appendChild(el("span", "cal-aday-name", label(day, { weekday: "long", month: "short", day: "numeric" })));
+      if (day === today) h.appendChild(el("span", "cal-aday-mark", "Today"));
+      h.appendChild(el("span", "cal-aday-n", days[day].length === 1 ? "1 post" : days[day].length + " posts"));
+      dayCards(days[day], day, box);
+    }
+    return a;
+  }
+
+  function render() {
+    var slots = weekSlots();
+    var action = state.links && state.links.calendar ? { label: "Open calendar", url: state.links.calendar } : null;
+    var week = el("div", "cal-week");
+    week.setAttribute("aria-busy", busy ? "true" : "false");
+    // An empty week: the day heads (grid) and the kit's empty state.
+    if (!agenda) week.appendChild(grid(slots)).classList.toggle("is-empty", !slots.length);
+    if (slots.length && agenda) week.appendChild(list(slots));
+    if (!slots.length) {
+      week.appendChild(K.emptyState(busy ? "Reading this week…" : "Nothing planned this week.",
+        busy ? "" : "Ask for a post and a time: drafts, scheduled and published posts show up here."));
+    }
+    var note = null;
+    var pooled = !has(weeks, weekStart);
+    if (problem) note = el("p", "cal-note is-bad", problem);
+    else if (pooled && state.has_more && !(state.next_cursor && B.canCall()))
+      note = el("p", "cal-note", "Showing the first posts only — open the calendar for the rest.");
+    var foot = null;
+    if (pooled && state.has_more && state.next_cursor && B.canCall()) {
+      foot = el("div", "cal-foot");
+      var btn = foot.appendChild(el("button", "btn", paging ? "Loading…" : "Load more"));
+      btn.type = "button";
+      btn.disabled = paging;
+      btn.addEventListener("click", loadMore);
+    }
+    B.clear(root);
+    var why = jump && (jump.week === weekStart || !B.canCall()) ? el("p", "cal-note is-why", jump.text) : null;
+    root.appendChild(K.widget(K.header("Postory", summary(slots), action), bar(), why, week, note, foot));
+  }
+
+  /* ---- raw mode: a host dropped _meta; the tool's own JSON, no Postory links ---- */
+  function accountOf(row, fallback) {
+    var R = K.raw;
+    var t = row.target && typeof row.target === "object" ? row.target
+      : (Array.isArray(row.targets) && row.targets[0] && typeof row.targets[0] === "object" ? row.targets[0] : row);
+    var platform = R.str(t.platform, 20);
+    var handle = R.handle(t.handle, platform);
+    return platform || handle ? { platform: platform, handle: handle } : fallback;
+  }
+
+  function slotOf(kind, row, account) {
+    var R = K.raw;
+    var status = R.str(row.status, 20) || "";
+    var st = kind === "draft" ? "draft" : kind === "published"
+      ? (has(PUBLISHED_STATES, status) ? PUBLISHED_STATES[status] : "published")
+      : (has(DELIVERY_STATES, status) ? DELIVERY_STATES[status] : "skipped");
+    if (st === "scheduled" && row.mode === "reminder") st = "reminder";
+    if (st === "failed" && kind === "delivery" && row.superseded === true) st = "superseded";
+    var when = kind === "draft" ? (R.str(row.event_date, 40) || R.str(row.scheduled_at, 40))
+      : kind === "published" ? (R.str(row.delivered_at, 40) || R.str(row.scheduled_at, 40)) : R.str(row.scheduled_at, 40);
+    return {
+      id: R.str(row.id, 64), kind: kind, state: st, when: when,
+      text: R.text(row.text, 140) || "", text_truncated: row.text_truncated === true,
+      parts: R.num(row.part_count), account: accountOf(row, account),
+      error: st === "failed" ? (kind === "published" ? "Only part of the thread went out." : R.text(row.last_error, 300)) : undefined,
+      permalink: B.postLink(row.permalink) || undefined
+    };
+  }
+
+  function fromRaw(body, args) {
+    var R = K.raw;
+    var head = R.obj(body.account);
+    var platform = R.str(head.platform, 20);
+    var account = { platform: platform, handle: R.handle(head.handle, platform) };
+    var items = R.rows(body.items).map(function (r) { return slotOf("delivery", r, account); });
+    var seen = {};
+    items.forEach(function (s) { seen[s.id] = 1; });
+    items = items.concat(R.rows(body.drafts).map(function (r) { return slotOf("draft", r, account); }));
+    R.rows(body.published).forEach(function (r) {
+      var s = slotOf("published", r, account);
+      if (!has(seen, s.id)) items.push(s);
+    });
+    var period = R.obj(body.period);
+    return {
+      v: 1, widget: "calendar", tool: "list_scheduled", raw: true,
+      args: B.pickArgs("list_scheduled", args), week_starts_on: 1, account: account,
+      period: { since: R.str(period.since, 40), until: R.str(period.until, 40) },
+      next_post_at: items.length ? undefined : R.str(body.next_post_at, 40),
+      items: items.filter(function (s) { return s.id; }), has_more: !!body.has_more,
+      next_cursor: R.str(body.next_cursor, 1000)
+    };
+  }
+
+  function loading() {
+    B.clear(root);
+    root.appendChild(K.widget(K.header("Postory", "Reading your calendar…"), K.postSkeleton(3)));
+  }
+
+  function showError(msg) {
+    B.clear(root);
+    root.appendChild(K.widget(K.header("Postory", "Calendar"), K.errorState(msg)));
+  }
+
+  window.addEventListener("resize", function () {
+    var now = window.innerWidth < AGENDA_BELOW;
+    if (now !== agenda) { agenda = now; if (state) render(); }
+  });
+
+  loading();
+  B.start({
+    name: "calendar",
+    fromRaw: fromRaw,
+    onInput: function () { if (!state) loading(); },
+    onResult: function (p) {
+      state = adopt(p);
+      pool = slotsOf(state);
+      weeks = {};
+      busy = false;
+      problem = "";
+      weekStart = firstWeek();
+      var text = emptyRange();
+      jump = text ? { text: text, week: weekOf(dayOf(new Date(state.next_post_at).getTime())) } : null;
+      if (jump && B.canCall()) { go(jump.week); return; }
+      // Nothing queued and only that was asked: the week's drafts and published
+      // posts are read too, so the card never calls a week with posts empty.
+      if (!pool.length && state.status === "active" && !(state.args || {}).include && B.canCall()) { go(weekStart); return; }
+      render();
+    },
+    onContext: function () { if (state) render(); },
+    onError: function (msg) { if (!state) showError(msg); }
+  });
+})();
+</script>
+</body>
+</html>

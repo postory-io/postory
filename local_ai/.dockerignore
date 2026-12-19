@@ -1,0 +1,5 @@
+*
+!bridge
+!requirements.txt
+!install_clis.py
+bridge/__pycache__

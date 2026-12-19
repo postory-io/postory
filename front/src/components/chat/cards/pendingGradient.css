@@ -1,0 +1,67 @@
+/* A photo or video being made (PendingGradient): a dark field with four soft blobs of colour
+   drifting and breathing, slowly and never the same twice — Kling's flowing gradient in the
+   site's own colours: teal, lime and deep blue-green, for a photo and a video alike.
+   Transforms only; still under prefers-reduced-motion, paused off screen (data-paused). */
+
+.pg {
+  --pg-base: #0f1514;
+  --pg-1: var(--spot-2);
+  --pg-2: var(--spot);
+  --pg-3: #2f6fd6;
+  --pg-4: #1f9d8a;
+  background: var(--pg-base);
+}
+
+.pg-blob {
+  position: absolute;
+  width: 78%;
+  height: 130%;
+  border-radius: 50%;
+  opacity: 0.85;
+  will-change: transform;
+}
+.pg-blob--1 { left: -14%; top: -30%; background: radial-gradient(closest-side, var(--pg-1), transparent); animation: pg-drift-1 16s ease-in-out infinite; }
+.pg-blob--2 { right: -18%; top: -22%; background: radial-gradient(closest-side, var(--pg-3), transparent); animation: pg-drift-2 21s ease-in-out infinite; }
+.pg-blob--3 { left: 18%; bottom: -60%; background: radial-gradient(closest-side, var(--pg-2), transparent); opacity: 0.75; animation: pg-drift-3 19s ease-in-out infinite; }
+.pg-blob--4 { right: 6%; bottom: -54%; width: 60%; background: radial-gradient(closest-side, var(--pg-4), transparent); opacity: 0.7; animation: pg-drift-4 24s ease-in-out infinite; }
+
+/* A quiet film of grain-free dark over the colour so the text stays readable. */
+.pg-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.5), transparent 55%);
+}
+
+.pg[data-paused] *,
+.pg[data-paused] *::after {
+  animation-play-state: paused;
+  will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg *,
+  .pg *::after {
+    animation: none !important;
+  }
+}
+
+@keyframes pg-drift-1 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(38%, 14%) scale(1.15); }
+  66% { transform: translate(14%, 34%) scale(0.92); }
+}
+@keyframes pg-drift-2 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  30% { transform: translate(-34%, 20%) scale(1.1); }
+  70% { transform: translate(-12%, 42%) scale(1.2); }
+}
+@keyframes pg-drift-3 {
+  0%, 100% { transform: translate(0, 0) scale(1.05); }
+  40% { transform: translate(40%, -26%) scale(0.9); }
+  75% { transform: translate(-22%, -12%) scale(1.2); }
+}
+@keyframes pg-drift-4 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  35% { transform: translate(-46%, -20%) scale(1.2); }
+  70% { transform: translate(-18%, -42%) scale(0.95); }
+}

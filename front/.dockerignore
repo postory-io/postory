@@ -1,0 +1,19 @@
+node_modules
+.next
+out
+build
+.env
+.env.*
+!.env.example
+# Needed by the BUILDER stage only: `next build` inlines NEXT_PUBLIC_* from it
+# and next.config.ts reads ANALYTICS_PERSONAL_API_KEY for source-map upload.
+# Dockerfile.prod deletes every .env out of the runner stage afterwards — do
+# not remove that step, or a phx_ personal API key ships inside the running
+# production image (findings M32 / L26 / L43).
+!.env.production
+npm-debug.log*
+.git
+.gitignore
+README.md
+Dockerfile*
+docker-compose*

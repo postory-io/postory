@@ -1,0 +1,99 @@
+{
+  "catchall_500": [
+    500,
+    {
+      "detail": "Internal server error",
+      "message": "<str>"
+    }
+  ],
+  "credit_limit_429": [
+    429,
+    {
+      "detail": {
+        "code": "credit_limit",
+        "current": 20,
+        "limit": 20,
+        "metric": "credits",
+        "plan": "creator",
+        "reset_at": "<str>",
+        "upgrade_message": "Start your subscription to unlock the full limit."
+      }
+    }
+  ],
+  "feature_403": [
+    403,
+    {
+      "detail": {
+        "code": "feature_locked",
+        "metric": "account_analyzer",
+        "plan": "free",
+        "upgrade_message": "This feature requires a higher plan."
+      }
+    }
+  ],
+  "http_401": [
+    401,
+    {
+      "detail": "detail for 401"
+    }
+  ],
+  "http_403": [
+    403,
+    {
+      "detail": "detail for 403"
+    }
+  ],
+  "http_404": [
+    404,
+    {
+      "detail": "detail for 404"
+    }
+  ],
+  "http_409": [
+    409,
+    {
+      "detail": "detail for 409"
+    }
+  ],
+  "limit_429": [
+    429,
+    {
+      "detail": {
+        "code": "publishing_limit",
+        "current": 3,
+        "limit": 3,
+        "metric": "publishing",
+        "plan": "free",
+        "reset_at": "<str>",
+        "upgrade_message": "Upgrade to keep publishing."
+      }
+    }
+  ],
+  "subscription_required_403": [
+    403,
+    {
+      "detail": {
+        "code": "subscription_required",
+        "message": "<str>",
+        "state": "lapsed",
+        "upgrade_message": "Your account is read-only. Subscribe to keep creating."
+      }
+    }
+  ],
+  "validation_422": [
+    422,
+    {
+      "detail": [
+        {
+          "input": "x",
+          "loc": [
+            "body",
+            "count"
+          ],
+          "msg": "<str>",
+          "type": "int_parsing"
+        }
+      ]
+    }
+  ]
+}

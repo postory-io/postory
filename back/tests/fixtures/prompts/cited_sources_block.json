@@ -1,0 +1,10 @@
+{
+  "header": "## Sources cited earlier in this conversation",
+  "instruction_line_count": 1,
+  "source_lines": [
+    "- \"Growth guide\" — https://example.com/a",
+    "- \"Pricing notes\" (no link)",
+    "- \"Threads reply caps\" — https://example.com/c"
+  ],
+  "max_sources_default": 12
+}

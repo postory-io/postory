@@ -1,0 +1,26 @@
+{% extends "layouts/alert.html.j2" %}
+{% import "_components.html.j2" as c %}
+{# The alert family. v1's kicker, send tile and greeting are
+   gone; the platform's reason sits on the aside fill instead of v1's red
+   callout. Cut: ", and {platform} rejected it" — false in two of the four
+   send paths (an out-of-credits hold and held deliveries never reached the
+   platform), and the reason line under it says what actually happened. #}
+{% block headline %}Your post didn't go out{% endblock %}
+{% block content %}
+{% if handle %}
+{% call c.p_rich() %}We tried to publish your {% if is_scheduled %}scheduled {% endif %}post to <strong>{{ handle_prefix | default("@") }}{{ handle }}</strong> on {{ platform_label }}.{% endcall %}
+{% else %}
+{% call c.p_rich() %}We tried to publish your {% if is_scheduled %}scheduled {% endif %}post to <strong>{{ platform_label }}</strong>.{% endcall %}
+{% endif %}
+{{ c.aside_text(reason|e) }}
+{% if is_auth_error %}
+{{ c.p("The account needs a reconnect. Do that and the post is ready to go out again.") }}
+{% elif fix_elsewhere|default(false) %}
+{# A cta_override (out of credits -> the credits page) means
+   the fix is not in the post, and the reason line already names it; "Open it,
+   fix what's flagged above" contradicted the button. A cut; v1 = v2 words. #}
+{{ c.p("Your post is still saved.") }}
+{% else %}
+{{ c.p("Your post is still saved. Open it, fix what's flagged above, then publish or reschedule it.") }}
+{% endif %}
+{% endblock %}

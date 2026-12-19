@@ -1,0 +1,29 @@
+name: New social network
+description: Ask for a network Postory does not publish to yet, or for more of one it does.
+labels: [network]
+body:
+  - type: input
+    id: network
+    attributes:
+      label: Network
+      placeholder: e.g. Reddit, Tumblr, a LinkedIn Company Page
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: What you would post there
+      description: Text, images, video, threads, stories; personal accounts or business pages.
+    validations:
+      required: true
+  - type: textarea
+    id: api
+    attributes:
+      label: Its API
+      description: Link to its developer docs if you know them, and whether its app needs a review.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to build it myself (see "A new social network" in CONTRIBUTING.md).

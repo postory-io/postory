@@ -1,0 +1,68 @@
+<p align="center">
+  <a href="docs/networks/README.md"><img src="docs/images/networks.svg" width="600" alt="Postory supports Instagram, YouTube, X, LinkedIn, Bluesky, Threads, Facebook Pages, Pinterest, Telegram and Mastodon"></a>
+</p>
+
+<h1 align="center">Run your social media with AI</h1>
+
+<p align="center">
+  <strong>Postory is an open-source AI social media scheduler.</strong><br>
+  Create posts, photos and short videos in ChatGPT, Claude or the Postory Agent.<br>
+  Schedule everything on one calendar.
+</p>
+
+<p align="center">
+  <strong><a href="#quick-start">Self-host for free</a> &nbsp; · &nbsp; <a href="https://postory.io">Try Postory Cloud</a></strong>
+</p>
+
+![ChatGPT, Claude and the Postory Agent schedule travel posts on the same calendar](docs/images/scheduler-agentic.webp)
+
+## Bring your own AI
+
+<img src="docs/images/ai.svg" width="340" alt="Claude Code, Codex, Grok Bot, Muse, Google Antigravity and Ollama">
+
+- **API keys.** One [OpenRouter key](SELF_HOSTING.md#your-own-keys) covers chat, writing, images and video. You can also use a Gemini key directly.
+- **Subscriptions.** Use [your existing plan](local_ai/README.md) through Claude Code, Codex, Google Antigravity or Grok Build. Grok can generate video, too.
+- **Local models.** Run open-source models with [Ollama](local_ai/README.md#ollama-models-you-run-yourself) for chat, writing and editing.
+
+**Use Cloud just for publishing and storage.** [Link your Postory account](SELF_HOSTING.md#linked-to-postory-cloud), keep your own AI and publish through the channels you’ve already connected. Sync posts, drafts and media for storage in both places.
+
+## Schedule by agent or by hand
+
+Every agent and every post on one calendar, out on time to every network. Posting slots, a queue and drag and drop, with or without AI.
+
+![A week on Postory's calendar filling up: ChatGPT plans the posts, Claude fills the gaps, n8n adds one from a new article, one is dragged to Saturday by hand, then all of them go out on time](docs/images/schedule-week.webp)
+
+## Create standout AI videos and images for your social media
+
+Give the AI a product shot and a creator reference. Generate a vertical ad, watch it in chat and use it in a Reel or Short. You can also make product photos and carousels.
+
+![Claude uses product and creator references to generate a skincare video with Postory](docs/images/ai-videos.webp)
+
+## Add Postory to your pipeline
+
+Connect an AI agent over [MCP](https://postory.io/features/mcp) at `https://your-domain.example/mcp`. Or use [n8n](https://postory.io/integrations/n8n), the REST API (its reference is at `/docs/api` on your server) and webhooks to schedule posts and track delivery. [How to connect them](SELF_HOSTING.md#connect-ai-apps-and-automations).
+
+![An n8n workflow reads a sheet, schedules posts in Postory and marks the rows as scheduled](docs/images/way-workflow.webp)
+
+## Quick start
+
+With Docker Compose and OpenSSL installed, run these commands locally.
+
+```sh
+git clone https://github.com/postory-io/postory.git
+cd postory
+./setup.sh
+docker compose up -d
+```
+
+Press Enter to skip the optional Cloud key. Open [localhost:3000/register](http://localhost:3000/register) and enter the one-time owner code printed by `setup.sh`.
+
+[Self-hosting guide](SELF_HOSTING.md) · [Connect channels](docs/networks/README.md) · [Coolify](docs/deploy/coolify.md) · [Dokploy](docs/deploy/dokploy.md) · [Back up](SELF_HOSTING.md#back-up) · [Update](docs/updating.md)
+
+**Install count.** Postory sends a [weekly install report](SELF_HOSTING.md#install-count). Set `POSTORY_TELEMETRY=off` in `.env` to opt out.
+
+---
+
+[Discussions](https://github.com/postory-io/postory/discussions) · [Issues](https://github.com/postory-io/postory/issues) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Architecture](ARCHITECTURE.md) · [Changelog](CHANGELOG.md)
+
+[AGPL-3.0-or-later](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Trademarks](TRADEMARKS.md)

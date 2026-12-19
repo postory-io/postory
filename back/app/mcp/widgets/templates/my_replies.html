@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postory your replies</title>
+<!-- @inline _base.css -->
+<style>
+  .mr-parent .text-block p { margin: 6px 0 0; font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .mr-parent .text-block .link { margin-top: 2px; font-size: 12px; }
+  .mr-more { margin: 8px 0 0 16px; font-size: 11.5px; color: var(--pk-dim); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<!-- @inline _bridge.js -->
+<!-- @inline _kit.js -->
+<script>
+(function () {
+  "use strict";
+  /* "Your replies" (v3, the landing look): your own replies as a feed — the
+   * post each answers quoted above it, your avatar and network, the text,
+   * the counts as icons. The list sorts and pages by re-calling itself; a
+   * search shows its matches, grouped by conversation when asked. */
+  var B = window.PostoryBridge;
+  var K = window.PostoryKit;
+  var el = B.el;
+  var TOOL = "list_replies";
+  var SORTS = [
+    ["recent", "Recent"], ["views", "Views"], ["likes", "Likes"],
+    ["replies", "Replies"], ["reposts", "Reposts"], ["engagement", "Engagement"]
+  ];
+
+  var root = document.getElementById("root");
+  var state = null;
+  var busy = false;
+  var failure = "";
+
+  function paint(node) { B.clear(root); root.appendChild(node); }
+  function isList() { return state && state.tool === TOOL; }
+  function grouped() { return Array.isArray(state.groups); }
+
+  function summary() {
+    var bits = [isList() ? "Your replies" : grouped() ? "Your replies · by conversation" : "Your replies · search"];
+    if (state.account && state.account.handle) bits.push(K.who(state.account.platform, state.account.handle));
+    var shown = grouped() ? state.groups.length : state.items.length;
+    var noun = grouped() ? (shown === 1 ? " conversation" : " conversations") : (shown === 1 ? " reply" : " replies");
+    if (shown || typeof state.total === "number") bits.push(typeof state.total === "number" ? shown + " of " + state.total + noun : shown + noun);
+    var fr = state.freshness || {};
+    if (typeof fr.newest_saved === "string") bits.push(fr.newest_saved ? "newest saved " + B.fmtDate(fr.newest_saved) : "none saved");
+    else if (K.looksOld(fr)) bits.push("may be out of date");
+    else if (fr.as_of) bits.push("updated " + B.fmtDate(fr.as_of));
+    return bits.join(" · ");
+  }
+
+  function chips() {
+    if (!isList()) return null;
+    var box = el("div", "pk-chips");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "Sort replies");
+    var active = (state.args && state.args.sort) || "recent";
+    SORTS.forEach(function (s) {
+      if (s[0] === "views" && state.views_available === false) return;
+      var c = el("button", "pk-chip", s[1]);
+      c.type = "button";
+      c.setAttribute("aria-pressed", s[0] === active ? "true" : "false");
+      c.disabled = busy || !B.canCall();
+      c.addEventListener("click", function () { if (s[0] !== active) resort(s[0]); });
+      box.appendChild(c);
+    });
+    return box;
+  }
+
+  /* A parent's text, marked "…" when the server cut it — once: cap_text
+   * already ends its cut with "…", so the last character decides. */
+  function parentText(parent) {
+    var text = parent.text;
+    return parent.text_truncated && text.charAt(text.length - 1) !== "…" ? text + "…" : text;
+  }
+
+  function parentQuote(parent) {
+    if (!parent || !parent.text) return null;
+    var who = parent.author_display_name || (parent.author_username ? "@" + parent.author_username : "");
+    var q = el("div", "pk-quote");
+    q.appendChild(el("span", "pk-quote-who", who ? "Replying to " + who : "Replying to"));
+    q.appendChild(el("span", "pk-quote-text", K.copyText(K.raw.text(parentText(parent), 200))));
+    return q;
+  }
+
+  function tag(text) { return el("span", "pk-tag", text); }
+
+  /* A search over every account: each reply names its account; the
+     header's face is the answer's one account, so another account's row gets
+     its handle alone. */
+  function me(item) {
+    var a = state.account || {};
+    var mine = !item.handle || item.handle === a.handle;
+    return { handle: item.handle || a.handle, name: item.name || (mine ? a.name : undefined),
+             avatar_url: item.avatar_url || (mine ? a.avatar_url : undefined), platform: item.platform || a.platform };
+  }
+
+  function reply(item, withParent) {
+    var r = el("div", withParent ? "" : "pk-answer");
+    if (withParent) K.append(r, parentQuote(item.parent));
+    var tags = el("span", "pk-tags");
+    tags.style.padding = "0";
+    if (item.is_self_thread) tags.appendChild(tag("Thread"));
+    else if (item.is_nested) tags.appendChild(tag("In a conversation"));
+    if (typeof item.similarity === "number") tags.appendChild(tag(Math.round(item.similarity * 100) + "% match"));
+    var line = K.byline(me(item), { when: item.created_at, permalink: item.permalink, size: withParent ? 32 : 24,
+                                    extra: tags.firstChild ? tags : null });
+    if (withParent && r.firstChild) line.style.marginTop = "9px";
+    r.appendChild(line);
+    if (item.text) r.appendChild(K.copy(item.text)).style.marginTop = "6px";
+    var sort = (state.args && state.args.sort) || "recent";
+    var foot = el("div", "pk-foot-row");
+    K.append(foot, K.metricRow(item.metrics || {}, { active: isList() ? sort : null,
+                                                     views: state.views_available === false ? false : undefined }));
+    if (foot.firstChild) r.appendChild(foot);
+    return r;
+  }
+
+  function group(g) {
+    var box = el("section", "pk-item mr-parent");
+    var p = g.parent || {};
+    var tags = el("span", "pk-tags");
+    tags.style.padding = "0";
+    if (typeof g.similarity === "number") tags.appendChild(tag(Math.round(g.similarity * 100) + "% match"));
+    var platform = (g.replies && g.replies[0] && g.replies[0].platform) || (state.account || {}).platform;
+    box.appendChild(K.byline({ handle: p.author_username, name: p.author_display_name || (p.author_username ? "" : "A post"),
+                               platform: platform }, { when: p.created_at, extra: tags.firstChild ? tags : null }));
+    if (p.text) box.appendChild(K.clamp(parentText(p), 200));
+    (g.replies || []).forEach(function (r) { box.appendChild(reply(r, false)); });
+    if (typeof g.more === "number" && g.more > 0) box.appendChild(el("p", "mr-more", "+" + g.more + " more in this conversation"));
+    return box;
+  }
+
+  function emptyView() {
+    if (state.import_needed === true) {
+      return K.emptyState("Nothing imported yet.", "Ask your AI app to import your replies.");
+    }
+    if (state.importing === true) return K.emptyState("Your replies are being imported.", "Ask again in a few minutes.");
+    if (!isList()) return K.emptyState("No replies match this search.", "Try other words.");
+    var a = state.args || {}, bits = [];
+    if (a.q) bits.push("“" + a.q + "”");
+    if (a.days) bits.push("last " + a.days + " days");
+    else if (a.since || a.until) bits.push("this date range");
+    return bits.length ? K.emptyState("No replies match " + bits.join(" · ") + ".", "Try other words, or a wider date range.")
+      : K.emptyState("No replies in this range.", "Ask for a wider date range.");
+  }
+
+  function feed() {
+    var list = el("div", "pk-feed");
+    if (grouped()) state.groups.forEach(function (g) { list.appendChild(group(g)); });
+    else state.items.forEach(function (i) { list.appendChild(el("article", "pk-item")).appendChild(reply(i, true)); });
+    return list;
+  }
+
+  function footer() {
+    var box = el("div", "pk-actions");
+    if (!isList() && state.limit_reached) box.appendChild(el("p", "pk-hint", "Showing the closest matches — ask in the chat for more."));
+    if (isList() && state.views_available === false && state.args && state.args.sort === "views") {
+      box.appendChild(el("p", "pk-hint", "Bluesky has no view counts; choose another sort."));
+    }
+    if (isList() && B.canCall() && state.has_more && state.next_cursor) {
+      var btn = el("button", "pk-btn", busy ? "Loading…" : "Load more");
+      btn.type = "button";
+      btn.disabled = busy;
+      btn.addEventListener("click", loadMore);
+      box.appendChild(btn);
+    }
+    if (failure) box.appendChild(el("p", "pk-hint is-bad", failure)).setAttribute("role", "alert");
+    return box.firstChild ? box : null;
+  }
+
+  function loadingFeed() {
+    var list = el("div", "pk-feed pk-skel");
+    list.setAttribute("aria-busy", "true");
+    list.setAttribute("aria-label", "Loading");
+    for (var i = 0; i < 3; i++) {
+      var c = list.appendChild(el("div", "pk-item"));
+      c.appendChild(el("span", "pk-bone pk-bone-thin")).style.width = "60%";
+      c.appendChild(el("span", "pk-bone")).style.width = "35%";
+      c.appendChild(el("span", "pk-bone")).style.width = "85%";
+    }
+    return list;
+  }
+
+  function render(loading) {
+    var rows = grouped() ? state.groups : state.items;
+    var note = state.coverage_note ? el("p", "pk-notice", state.coverage_note) : null;
+    var body = loading ? loadingFeed() : rows.length ? feed() : emptyView();
+    paint(K.widget(K.header("Postory", summary()), chips(), note, body, loading ? null : footer()));
+  }
+
+  function args(extra) {
+    var a = B.pickArgs(TOOL, state.args || {});
+    for (var k in extra) { if (Object.prototype.hasOwnProperty.call(extra, k)) a[k] = extra[k]; }
+    return a;
+  }
+
+  function normalize(p) {
+    if (!Array.isArray(p.groups)) p.items = Array.isArray(p.items) ? p.items : [];
+    return p;
+  }
+
+  function run(a, merge, failed, loading) {
+    busy = true;
+    failure = "";
+    render(loading);
+    B.callTool(TOOL, a).then(function (p) {
+      busy = false;
+      p = normalize(p);
+      state = merge ? merge(p) : p;
+      render();
+    }, function () {
+      busy = false;
+      failure = failed || "Couldn't load more. Try again.";
+      render();
+    });
+  }
+
+  function resort(sort) {
+    run(args({ sort: sort }), null, "Couldn't sort your replies. Try again.", true);
+  }
+
+  function loadMore() {
+    if (busy) return;
+    var before = state;
+    run(args({ cursor: before.next_cursor }), function (p) {
+      p.items = before.items.concat(p.items);
+      p.args = before.args;
+      return p;
+    });
+  }
+
+  /* Raw mode (_kit.js raw): text and platform links only, the shape
+   * payloads_replies.my_replies_payload builds. Grouped rows carry their
+   * ``replies``; a search carries a query or a similarity. */
+  function rawParent(v, platform) {
+    var R = K.raw, p = R.obj(v);
+    return { text: R.text(p.text), author_username: R.handle(p.author_username, platform),
+             author_display_name: R.str(p.author_display_name, 100),
+             created_at: R.str(p.timestamp, 40), text_truncated: p.text_truncated === true };
+  }
+
+  function rawReply(i, handle) {
+    var R = K.raw, metrics = {};
+    var permalink = B.postLink(i.permalink), platform = R.platform(permalink);
+    ["likes", "reposts", "replies", "quotes", "views"].forEach(function (k) { if (R.num(i[k]) !== undefined) metrics[k] = i[k]; });
+    return { id: R.str(String(i.id || ""), 100), text: R.text(i.text) || "", created_at: R.str(i.timestamp, 40),
+             permalink: permalink, platform: platform, metrics: metrics, similarity: R.num(i.similarity),
+             is_nested: i.is_nested === true, is_self_thread: i.is_self_thread === true,
+             parent: K.isObj(i.parent) ? rawParent(i.parent, platform) : undefined,
+             handle: R.str(i.handle || handle, 64) };
+  }
+
+  function fromRaw(body, a) {
+    var R = K.raw;
+    var items = R.rows(body.items);
+    var groups = items.length > 0 && items.every(function (i) { return Array.isArray(i.replies); });
+    var search = typeof a.query === "string" || items.some(function (i) { return i.similarity !== undefined; });
+    // Only the list replays its call; a search is marked, not named (lint:
+    // a template names only the read tools).
+    var list = !groups && !search;
+    var acting = R.obj(body.acting_as);
+    var out = {
+      v: 1, widget: "my_replies", tool: list ? TOOL : "search", args: list ? B.pickArgs(TOOL, a) : {}, raw: true,
+      account: R.account(body), freshness: R.freshness(body), import_needed: R.importNeeded(body),
+      views_available: R.views(R.acting(acting)) ? undefined : false,
+      has_more: body.has_more === true, next_cursor: R.str(body.next_cursor, 500), total: R.num(body.total),
+      limit_reached: body.limit_reached === true, coverage_note: R.text(body.coverage_note, 600)
+    };
+    if (out.account.handle) out.account.platform = R.acting(acting);
+    if (groups) {
+      out.groups = items.map(function (g) {
+        var replies = R.rows(g.replies).map(function (r) { return rawReply(r, g.handle); }), total = R.num(g.replies_total);
+        var platform = replies.length ? replies[0].platform : R.acting(acting);
+        return { parent: rawParent(g.parent, platform), similarity: R.num(g.similarity), replies: replies,
+                 more: total !== undefined ? Math.max(total - replies.length, 0) : undefined };
+      });
+    } else {
+      out.items = items.map(function (i) { return rawReply(i); });
+    }
+    return out;
+  }
+
+  function loadingView() { paint(K.widget(K.header("Postory", "Loading your replies…"), loadingFeed())); }
+
+  loadingView();
+  B.start({
+    name: "my_replies",
+    fromRaw: fromRaw,
+    onInput: function () { if (!state) loadingView(); },
+    onResult: function (p) {
+      state = normalize(p);
+      busy = false;
+      failure = "";
+      render();
+    },
+    onError: function (msg) {
+      if (!state) paint(K.widget(K.header("Postory", "Your replies"), K.errorState(msg)));
+    }
+  });
+})();
+</script>
+</body>
+</html>

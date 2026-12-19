@@ -1,0 +1,162 @@
+/* ──────────────────────────────────────────────────────────────
+   The header "Setup" popover, in the start band's language (band.css,
+   after the landing's home.css): one rounded card with the soft lime and
+   peach glow, confident display type, a round progress dial, round step
+   ticks (a done step calm: its tick, no strike-through), and the next step
+   as the one card with its poster and its one button.
+   ────────────────────────────────────────────────────────────── */
+
+.sp {
+  --t1: var(--spot); --t2: var(--aurora-5); --mix: 26%;
+  border: 1px solid color-mix(in srgb, var(--line2) 80%, transparent); border-radius: 22px;
+  background:
+    radial-gradient(120% 60% at 0% 0%, color-mix(in srgb, var(--t1) var(--mix), transparent), transparent 60%),
+    radial-gradient(90% 50% at 100% 100%, color-mix(in srgb, var(--t2) var(--mix), transparent), transparent 64%),
+    var(--popover);
+  color: var(--ink);
+  box-shadow: 0 24px 48px -20px rgb(20 20 19 / .28), 0 2px 8px -2px rgb(20 20 19 / .08);
+}
+.dark .sp { --mix: 11%; box-shadow: 0 24px 48px -16px rgb(0 0 0 / .7), 0 0 0 1px rgb(255 255 255 / .03); }
+
+/* The panel opens inside the top bar (z-30): while it is open the bar rises
+   over the page's own floating controls (the calendar's z-50 New post button
+   covered the panel's foot on a phone). */
+[data-testid="app-header"]:has(.sp) { z-index: 60; }
+
+/* ── the header: mark, title, Change goal; the dial on the right ── */
+.sp-head { display: flex; align-items: center; gap: 12px; padding: 18px 18px 14px; }
+.sp-head-tx { min-width: 0; flex: 1; }
+.sp-h {
+  margin: 0; overflow-wrap: anywhere; font-family: var(--disp); font-size: 19px; font-weight: 750;
+  line-height: 1.2; letter-spacing: -.025em;
+}
+.sp-sub { display: flex; align-items: center; gap: 6px; margin-top: 3px; color: var(--faint); font-size: 12.5px; font-weight: 550; }
+.sp-link { border-radius: 6px; color: var(--spot-text); font-weight: 650; }
+.sp-link:hover { text-decoration: underline; }
+.sp-dial { position: relative; flex: 0 0 auto; width: 46px; height: 46px; }
+.sp-dial svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.sp-dial circle { fill: none; stroke-width: 4; }
+.sp-dial .sp-dial-track { stroke: color-mix(in srgb, var(--ink) 11%, transparent); }
+.sp-dial .sp-dial-fill { stroke: var(--spot-text); stroke-linecap: round; transition: stroke-dashoffset .5s ease; }
+.dark .sp-dial .sp-dial-fill { stroke: var(--spot-text); }
+.sp-dial-n {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.01em;
+}
+
+/* ── the steps ── */
+.sp-list { display: flex; min-height: 0; flex-direction: column; gap: 2px; padding: 0 10px 10px; overflow-y: auto; overscroll-behavior: contain; }
+.sp-cap { margin: 10px 8px 2px; color: var(--faint); font-size: 11.5px; font-weight: 650; letter-spacing: .02em; text-transform: uppercase; }
+
+/* a step's round tick: its number open, a lime check done, a dashed ring skipped */
+.sp-tick {
+  display: inline-flex; flex: 0 0 auto; width: 22px; height: 22px; align-items: center; justify-content: center;
+  border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--ink) 22%, transparent);
+  color: var(--faint); font-size: 11px; font-weight: 750; font-variant-numeric: tabular-nums;
+}
+.sp-tick[data-state="done"] { border-color: transparent; background: var(--spot); color: var(--spot-ink); }
+.sp-tick[data-optional="true"]:not([data-state="done"]) { border-style: dashed; }
+.sp-tick[data-next="true"] { border-color: var(--spot-text); color: var(--spot-text); }
+
+.sp-marks { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 3px; }
+
+/* a quiet row: done, skipped, or open and not next */
+.sp-row { display: flex; align-items: center; gap: 4px; border-radius: 14px; transition: background-color .15s ease; }
+.sp-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.sp-row-main {
+  display: flex; min-width: 0; flex: 1; align-items: center; gap: 12px; padding: 9px 8px; border-radius: 14px; text-align: left;
+}
+.sp-row-tx { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+.sp-row-label { color: var(--ink); font-size: 14px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.sp-row-line { overflow: hidden; margin-top: 1px; color: var(--faint); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.sp-row[data-state="done"] .sp-row-label { color: var(--dim); font-weight: 550; }
+.sp-row[data-state="skipped"] .sp-row-main { opacity: .5; }
+.sp-row[data-state="skipped"] .sp-row-label { text-decoration: line-through; }
+.sp-row[data-blocked="true"] .sp-row-main { opacity: .6; }
+.sp-row-main:disabled { cursor: default; }
+.sp-row > .sp-quiet { margin-right: 4px; }
+.sp-row-state { flex: 0 0 auto; color: var(--faint); font-size: 12px; font-weight: 600; }
+/* A row's network marks (eleven for Connect a channel) took the row and squeezed its label: one letter a line on a
+   phone (mobile audit), broken mid-word in the desktop panel too, which is never wider than 400px.
+   The label keeps the row; the next-step card (.sp-meta) still shows the marks. */
+.sp-row .sp-marks { display: none; }
+.sp-quiet {
+  flex: 0 0 auto; padding: 5px 8px; border-radius: 8px; color: var(--faint); font-size: 12.5px; font-weight: 600;
+}
+.sp-quiet:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.sp-quiet:disabled { opacity: .5; }
+
+/* the next step: the one card, its poster on the dark mat and its one button */
+.sp-next {
+  margin: 2px 0 6px; padding: 6px 6px 12px; border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--spot-text) 70%, transparent);
+  background:
+    radial-gradient(110% 80% at 0% 0%, color-mix(in srgb, var(--spot) 22%, transparent), transparent 62%),
+    var(--card);
+}
+.dark .sp-next { background: radial-gradient(110% 80% at 0% 0%, color-mix(in srgb, var(--spot) 9%, transparent), transparent 62%), var(--card); }
+.sp-poster {
+  overflow: hidden; aspect-ratio: 16 / 7; padding: 4px; border-radius: 13px;
+  background: linear-gradient(160deg, #2a2a26, #141413 70%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07);
+}
+.sp-poster img { display: block; width: 100%; height: 100%; border-radius: 9px; object-fit: cover; object-position: top left; }
+.sp-next-tx { padding: 10px 8px 0; }
+.sp-meta { display: flex; height: 22px; align-items: center; gap: 8px; }
+.sp-meta .sp-marks { margin-left: auto; }
+.sp-tag {
+  display: inline-flex; padding: 2px 9px; border-radius: 999px;
+  background: color-mix(in srgb, var(--spot) 34%, var(--card)); color: var(--spot-text);
+  font-size: 12px; font-weight: 650; white-space: nowrap;
+}
+.dark .sp-tag { background: color-mix(in srgb, var(--spot) 16%, var(--card)); }
+.sp-title { margin: 8px 0 0; font-family: var(--disp); font-size: 17px; font-weight: 750; line-height: 1.25; letter-spacing: -.02em; }
+.sp-line { margin: 3px 0 0; color: var(--dim); font-size: 13px; line-height: 1.45; }
+.sp-acts { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.sp-pill {
+  display: inline-flex; height: 36px; align-items: center; gap: 6px; padding: 0 16px; border-radius: 999px;
+  background: var(--ink); color: var(--bg); font-size: 13.5px; font-weight: 650; text-decoration: none; transition: opacity .15s ease;
+}
+.sp-pill:hover { opacity: .9; }
+.sp-pill:disabled { opacity: .5; }
+.sp-pill[data-size="s"] { height: 30px; padding: 0 12px; font-size: 12.5px; }
+
+/* ── the footer ── */
+.sp-foot { display: flex; justify-content: flex-end; padding: 10px 14px 12px; border-top: 1px solid color-mix(in srgb, var(--line2) 70%, transparent); }
+.sp-foot .sp-pill { width: 100%; justify-content: center; }
+
+/* app marks (home.css .hm-tile), as the band draws them */
+.sp .hm-tile {
+  position: relative; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
+  width: 20px; height: 20px; border-radius: 6px; overflow: hidden;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.sp .hm-tile .hm-glyph { width: 58%; height: 58%; }
+
+.sp-link:focus-visible, .sp-row-main:focus-visible, .sp-quiet:focus-visible, .sp-pill:focus-visible {
+  outline: 2px solid var(--spot-text); outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-dial .sp-dial-fill { transition: none; }
+}
+
+/* "Try Postory" under setup: its own small heading; a tried step is struck through like a skipped one. */
+.sp-try { display: flex; flex-direction: column; gap: 2px; }
+.sp-sec {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 12px 8px 4px;
+  padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--line2) 60%, transparent);
+  color: var(--ink); font-size: 13px; font-weight: 650;
+}
+.sp-sec-n { color: var(--faint); font-size: 12px; font-weight: 550; }
+/* Each chapter's own small label over its steps. */
+.sp-try-ch { display: flex; flex-direction: column; gap: 2px; }
+.sp-ch {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 8px 8px 0;
+  color: var(--dim); font-size: 11.5px; font-weight: 650; letter-spacing: .02em; text-transform: uppercase;
+}
+.sp-try .sp-row-line { white-space: normal; text-wrap: pretty; color: var(--dim); }
+.sp-try .sp-row-main, .sp-try .sp-quiet { min-height: 44px; }
+.sp-try .sp-row[data-state="skipped"] .sp-row-main { opacity: 1; }
+.sp-try .sp-row[data-state="skipped"] .sp-row-label { color: var(--dim); }
+.sp-try .sp-row[data-state="done"] .sp-row-label { text-decoration: line-through; }

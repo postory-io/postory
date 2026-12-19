@@ -1,0 +1,165 @@
+{# v3 macros — direction B, "branded card": lime button, tinted
+   panels with a hairline edge, number discs, a rule before what sits under
+   the button. Import as {% import "_components.html.j2" as c %}. The v1 macro
+   names a letter not yet in its own family still calls (cta_button,
+   stat_tile, badge, benefit) render the v3 element.
+
+   Construction rule: every element that sets a text colour carries a class the
+   shell's dark block colours. Colours are the
+   app tokens only; the accent (theme.spot) is never text. `|safe` arguments follow
+   v1's contract: template-owned literals, or values escaped by the caller. #}
+
+{% macro p(html) -%}
+<p class="email-text" style="margin:0 0 16px;color:{{ theme.foreground_secondary }};font-size:15px;line-height:24px;">{{ html|safe }}</p>
+{%- endmacro %}
+
+{# A call block keeps template markup while Jinja escapes the values in it. #}
+{% macro p_rich() -%}
+<p class="email-text" style="margin:0 0 16px;color:{{ theme.foreground_secondary }};font-size:15px;line-height:24px;">{{ caller() }}</p>
+{%- endmacro %}
+
+{% macro muted(html) -%}
+<p class="email-muted" style="margin:0 0 16px;color:{{ theme.foreground_tertiary }};font-size:13px;line-height:20px;">{{ html|safe }}</p>
+{%- endmacro %}
+
+{% macro muted_rich() -%}
+<p class="email-muted" style="margin:0 0 16px;color:{{ theme.foreground_tertiary }};font-size:13px;line-height:20px;">{{ caller() }}</p>
+{%- endmacro %}
+
+{% macro section_title(text) -%}
+<h2 class="email-subtitle" style="margin:24px 0 8px;font-size:15px;line-height:22px;font-weight:700;color:{{ theme.foreground }};">{{ text }}</h2>
+{%- endmacro %}
+
+{# The picture row under the header: the file's name under front/public/images/email, 1120 px wide,
+   shown at the card's 560. What it says is in its alt, so the letter reads with images off; the
+   letter's point is never only in it. #}
+{% macro hero(file, alt) -%}
+<tr><td class="email-hero" style="padding:0;font-size:13px;line-height:20px;"><img class="email-muted" src="{{ frontend_url }}/images/email/{{ file }}" alt="{{ alt }}" width="560" style="display:block;width:100%;max-width:560px;height:auto;border:0;color:{{ theme.foreground_tertiary }};"></td></tr>
+{%- endmacro %}
+
+{# One per letter: the site's lime button with ink text, the same in both themes. Solid
+   fill, the `bgcolor` keeps a filled square where radius and <a> padding are
+   dropped (Outlook). 50 px tall, full width below 600 px; the label is the
+   campaign's own cta_label, never an arrow. #}
+{% macro button(url, label) -%}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" class="email-btn-table" style="margin:12px 0 8px;"><tr><td class="email-btn-cell" bgcolor="{{ theme.spot }}" align="center" style="background:{{ theme.spot }};border-radius:10px;mso-padding-alt:15px 30px;"><a class="email-btn" href="{{ url }}" style="display:inline-block;padding:15px 30px;font-size:16px;line-height:20px;font-weight:700;color:{{ theme.spot_ink }};text-decoration:none;border-radius:10px;">{{ label }}</a></td></tr></table>
+{%- endmacro %}
+
+{# v1 name, kept so letters not yet in their own family get the button. #}
+{% macro cta_button(url, label) -%}{{ button(url, label) }}{%- endmacro %}
+
+{% macro text_link(url, label) -%}
+<a class="email-link" href="{{ url }}" style="color:{{ theme.foreground }};font-weight:600;text-decoration:underline;">{{ label }}</a>
+{%- endmacro %}
+
+{# The button's URL spelled out: survives clients that strip buttons (#11).
+   Quiet on purpose (T-6 direction check): muted, small, the link muted too
+   (class email-muted, not email-link, so dark mode keeps it grey). A family
+   layout places it after the button ({% block after_cta %}). #}
+{% macro url_fallback(url) -%}
+<p class="email-muted" style="margin:0 0 16px;color:{{ theme.foreground_tertiary }};font-size:12px;line-height:18px;">Direct link: <a class="email-muted" href="{{ url }}" style="color:{{ theme.foreground_tertiary }};text-decoration:underline;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all;">{{ url }}</a></p>
+{%- endmacro %}
+
+{# Label/value rows on a tinted panel with a hairline edge. A status is the
+   value's word, never a colour or a pill (row() adds B's decorative dot
+   beside two words; the word still carries the meaning). Rows are split by a hairline; the first row's two cells
+   drop theirs (the `replace`, count 2), so the panel edge is never doubled. #}
+{% macro rows() -%}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-panel" bgcolor="{{ theme.background }}" style="margin:0 0 24px;background:{{ theme.background }};border:1px solid {{ theme.secondary }};border-radius:10px;border-collapse:separate;">
+{{ caller()|replace("border-top:1px solid " ~ theme.secondary, "border-top:0", 2) }}
+</table>
+{%- endmacro %}
+
+{# The label is what went wrong, so it reads as body text in the wider cell;
+   the value sits right in value weight. Below 480 px the shell stacks the
+   value under the label, both left (.email-row-*). #}
+{% macro row(label, value) -%}
+<tr><td class="email-text email-rule email-row-label" width="60%" valign="middle" style="padding:14px 12px 14px 18px;border-top:1px solid {{ theme.secondary }};font-size:14px;line-height:20px;color:{{ theme.foreground_secondary }};">{{ label }}</td>
+<td class="email-value email-rule email-row-value" width="40%" align="right" valign="middle" style="padding:14px 18px 14px 0;border-top:1px solid {{ theme.secondary }};font-size:14px;line-height:20px;font-weight:700;color:{{ theme.foreground }};text-align:right;">
+{{- value }}</td></tr>
+{%- endmacro %}
+
+{# 1-3 numbers, each over its label; stacked below 480 px. #}
+{% macro stats() -%}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;"><tr>
+{{ caller() }}
+</tr></table>
+{%- endmacro %}
+
+{% macro _bar(pct) -%}
+{%- set pct = [[pct|int, 0]|max, 100]|min -%}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 0;border-collapse:collapse;"><tr>
+{%- if pct > 0 %}<td class="email-bar-fill" width="{{ pct }}%" bgcolor="{{ theme.spot }}" style="height:6px;font-size:0;line-height:0;background:{{ theme.spot }};">&nbsp;</td>{% endif -%}
+{%- if pct < 100 %}<td class="email-bar-track" bgcolor="{{ theme.background_tertiary }}" style="height:6px;font-size:0;line-height:0;background:{{ theme.background_tertiary }};">&nbsp;</td>{% endif -%}
+</tr></table>
+{%- endmacro %}
+
+{# A delta is label text ("+12 since last scan") — no arrows, no green/red. #}
+{% macro stat(value, label, bar_pct=None) -%}
+<td class="email-stat-cell" valign="top" style="padding:0 16px 0 0;">
+<p class="email-stat-num" style="margin:0;font-size:28px;line-height:32px;font-weight:700;color:{{ theme.foreground }};font-variant-numeric:tabular-nums;">{{ value }}</p>
+<p class="email-label" style="margin:4px 0 0;font-size:13px;line-height:20px;color:{{ theme.foreground_tertiary }};">{{ label }}</p>
+{%- if bar_pct is not none %}{{ _bar(bar_pct) }}{% endif %}
+</td>
+{%- endmacro %}
+
+{# v1 signature. Renders as a v3 stat cell; the delta becomes label text. #}
+{% macro stat_tile(label, value, delta=None, delta_positive=True) -%}
+<td width="50%" class="email-stat-cell" valign="top" style="padding:0 16px 16px 0;">
+<p class="email-stat-num" style="margin:0;font-size:28px;line-height:32px;font-weight:700;color:{{ theme.foreground }};font-variant-numeric:tabular-nums;">{{ value }}</p>
+<p class="email-label" style="margin:4px 0 0;font-size:13px;line-height:20px;color:{{ theme.foreground_tertiary }};">{{ label }}{% if delta is not none %} &middot; {{ '+' if delta_positive else '-' }}{{ delta }}{% endif %}</p>
+</td>
+{%- endmacro %}
+
+{# v1 signature. A status word in value weight; the tone is not shown. #}
+{% macro badge(text, tone='ok') -%}
+<span class="email-value" style="font-size:15px;line-height:20px;font-weight:600;color:{{ theme.foreground }};">{{ text }}</span>
+{%- endmacro %}
+
+{# A list line. Ranked (`n`) gets a 22 px charcoal number disc (cream in dark;
+   a square in Outlook); otherwise no marker. The space after the number cell
+   keeps "1" and the title apart in the text part. `last=loop.last` gives the
+   list a paragraph's 16 px below its last line. #}
+{% macro item(html, n=None, last=False) -%}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 {{ '16px' if last else '12px' }};"><tr>
+{%- if n is not none %}<td valign="top" width="34" style="width:34px;padding-top:1px;"><div class="email-num" style="width:22px;height:22px;border-radius:11px;background:{{ theme.primary }};color:{{ theme.primary_foreground }};font-size:12px;line-height:22px;font-weight:700;text-align:center;">{{ n }}</div></td> {% endif -%}
+<td class="email-text" valign="top" style="color:{{ theme.foreground_secondary }};font-size:15px;line-height:24px;">{{ html|safe }}</td>
+</tr></table>
+{%- endmacro %}
+
+{# v1 name: the ✓ is gone, the text is kept. #}
+{% macro benefit(html, last=False) -%}{{ item(html, last=last) }}{%- endmacro %}
+
+{# A tinted note block: the call body sits on the panel (cream fill, hairline
+   edge; an inset darker surface in dark mode). #}
+{% macro aside() -%}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;"><tr><td class="email-panel email-aside" bgcolor="{{ theme.background }}" style="padding:14px 18px;background:{{ theme.background }};border:1px solid {{ theme.secondary }};border-radius:10px;">{{ caller() }}</td></tr></table>
+{%- endmacro %}
+
+{# A titled panel around a block of content (a ranked action list): the title as a small h2 over a hairline, the call body under it. #}
+{% macro panel(title=None) -%}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-panel" bgcolor="{{ theme.background }}" style="margin:0 0 24px;background:{{ theme.background }};border:1px solid {{ theme.secondary }};border-radius:10px;border-collapse:separate;">
+{%- if title %}<tr><td class="email-rule" style="padding:14px 18px 12px;border-bottom:1px solid {{ theme.secondary }};"><h2 class="email-subtitle" style="margin:0;font-size:14px;line-height:20px;font-weight:700;color:{{ theme.foreground }};">{{ title }}</h2></td></tr>{% endif %}
+<tr><td style="padding:16px 18px 4px;">{{ caller() }}</td></tr></table>
+{%- endmacro %}
+
+{# Title as value, note as small; `|safe` arguments: template-owned literals,
+   or values escaped by the caller. #}
+{% macro aside_row(title, note) -%}
+{% call aside() %}<p class="email-value" style="margin:0 0 4px;color:{{ theme.foreground }};font-size:15px;line-height:22px;font-weight:600;">{{ title|safe }}</p>
+<p class="email-muted" style="margin:0;color:{{ theme.foreground_tertiary }};font-size:13px;line-height:20px;">{{ note|safe }}</p>{% endcall %}
+{%- endmacro %}
+
+{# One quoted sentence on the aside fill — a platform's or a run's own reason
+   (publish_failed; v1's red callout). Body text, not a
+   status colour. Same `|safe` contract as p(): escape values at the call. #}
+{% macro aside_text(html) -%}
+{% call aside() %}<p class="email-text" style="margin:0;color:{{ theme.foreground_secondary }};font-size:15px;line-height:24px;">{{ html|safe }}</p>{% endcall %}
+{%- endmacro %}
+
+{# What sits under the button (a direct link, a hedge, a safety line, the
+   paid ask), set off by a hairline — B's footnote. Printed only when the
+   letter has something there. #}
+{% macro coda(html) -%}
+{%- if html|trim %}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0;"><tr><td class="email-rule" style="padding-top:20px;border-top:1px solid {{ theme.secondary }};">{{ html }}</td></tr></table>{% endif -%}
+{%- endmacro %}

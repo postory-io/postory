@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postory add images</title>
+<!-- @inline _base.css -->
+<style>
+  /* The upload card in the kit's look (v3): the Postory header, the drafts
+   * it adds to with their networks' tiles, a dashed drop zone, each file as
+   * a rounded row with its thumbnail. The class names the script sets
+   * (.file, .thumb, .name, .meta, .state, .bad, .on, .bar-mini, .link,
+   * .banner) are styled here; App tokens only (_base.css). */
+  .picker { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .up-targets { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 0 2px; }
+  .up-targets:empty { display: none; }
+  .up-acct {
+    display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 26px;
+    padding: 3px 10px 3px 4px; border-radius: 999px; background: var(--pk-card);
+    box-shadow: inset 0 0 0 1px var(--pk-line); font-size: 12px; font-weight: 500; line-height: 1.3;
+  }
+  .up-acct > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .up-part { padding: 3px 9px; border-radius: 999px; background: var(--pk-wash); color: var(--pk-dim); font-size: 11.5px; font-weight: 600; line-height: 1.5; }
+  .up-why { margin-inline: 0; margin-bottom: 0; padding: 0 4px; font-size: 12px; line-height: 1.45; color: var(--pk-dim); overflow-wrap: anywhere; }
+  .up-drop {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 18px 14px 16px; text-align: center;
+    border: 1.5px dashed color-mix(in srgb, var(--ink) 22%, transparent);
+    border-radius: calc(var(--radius) + 4px); background: var(--pk-card);
+    transition: border-color .15s ease, background .15s ease;
+  }
+  .up-drop.is-over { border-color: var(--spot-text); border-style: solid; background: color-mix(in srgb, var(--spot) 8%, var(--pk-card)); }
+  .up-drop.is-off { opacity: 0.6; }
+  @media (prefers-reduced-motion: reduce) { .up-drop { transition: none; } }
+  .up-ico {
+    display: flex; align-items: center; justify-content: center; width: 38px; height: 38px;
+    border-radius: 50%; background: var(--pk-wash); color: var(--pk-dim);
+  }
+  .up-ico svg { width: 19px; height: 19px; }
+  .up-drop-text { margin: 0; max-width: 420px; font-size: 12.5px; line-height: 1.45; color: var(--pk-dim); }
+  #card .banner {
+    margin-inline: 0; margin-bottom: 0; padding: 8px 11px; border: 0; border-left: 3px solid var(--spot-text);
+    border-radius: var(--radius); background: var(--pk-wash); color: var(--pk-text); font-size: 12px; line-height: 1.45;
+  }
+  #card .banner-bad { border-left-color: var(--block); color: var(--danger-text); }
+  /* The header's own space stands in for the rows above that this card leaves out. */
+  .up-targets:empty + .up-why:not([hidden]), .up-targets:empty + .up-why[hidden] + .up-drop,
+  .up-targets:empty + .up-why[hidden] + .up-drop[hidden] + .banner[hidden] + .banner[hidden] + .up-queue:empty + .up-landed { margin-top: 0; }
+  .up-queue { display: flex; flex-direction: column; gap: 6px; }
+  .up-queue:empty { display: none; }
+  .up-landed .up-title { margin: 0 0 6px; padding: 0 4px; font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--pk-dim); }
+  .up-files { display: flex; flex-direction: column; gap: 6px; }
+  .file {
+    display: flex; align-items: center; gap: 10px; min-width: 0; padding: 7px 10px 7px 7px;
+    background: var(--pk-card); border-radius: calc(var(--radius) + 2px);
+    box-shadow: inset 0 0 0 1px var(--pk-line), var(--pk-lift);
+  }
+  .file[hidden] { display: none; }
+  .file .name { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+  .file .name .meta { display: block; margin-top: 1px; font-size: 11px; font-weight: 400; color: var(--pk-dim); font-variant-numeric: tabular-nums; }
+  .file .state { flex-shrink: 0; font-size: 11.5px; font-weight: 600; color: var(--pk-dim); font-variant-numeric: tabular-nums; }
+  .file .bad, .file .state.bad { color: var(--danger-text); font-weight: 500; }
+  .file .on { display: block; font-size: 11px; font-weight: 400; color: var(--pk-dim); }
+  .file .link {
+    flex-shrink: 0; min-height: 28px; padding: 3px 11px; border-radius: 999px;
+    background: var(--pk-wash); color: var(--pk-text); font-size: 11.5px; font-weight: 600;
+  }
+  .file .link:hover { text-decoration: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--spot-text) 55%, transparent); }
+  .file .link:disabled { opacity: .55; cursor: default; }
+  .file .thumb {
+    width: 44px; height: 44px; display: grid; place-items: center; border: 0;
+    border-radius: var(--radius); background: var(--mass); box-shadow: inset 0 0 0 1px var(--pk-line);
+    font-size: 9.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--pk-dim);
+  }
+  /* A thin meter (4px): track --pk-wash, value --spot-text (a line, not a fill). */
+  .bar-mini { height: 4px; border-radius: 999px; background: var(--pk-wash); overflow: hidden; margin-top: 5px; }
+  .bar-mini span { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--spot-text); transition: width .2s ease; }
+  @media (prefers-reduced-motion: reduce) { .bar-mini span { transition: none; } }
+  .up-rules { margin-inline: 0; margin-bottom: 0; padding: 0 4px; font-size: 11.5px; line-height: 1.5; color: var(--pk-dim); }
+  .up-rules:empty { display: none; }
+  .up-rules .line { display: block; }
+  .up-shared { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 2px; }
+  .up-shared[hidden] { display: none; }
+  .up-shared .pk-hint { margin: 0; padding: 0; text-align: left; min-width: 0; }
+  .pk-head > .pill { flex: none; }
+</style>
+</head>
+<body>
+<div class="up-shared" id="shared" hidden><p class="pk-hint">Nothing to do here: add the file in the Postory upload card in this reply; it reaches this draft too.</p></div>
+<div class="pk-widget" id="card">
+  <div class="pk-head">
+    <span class="pk-mark" id="mark"></span>
+    <div class="pk-head-text">
+      <span class="pk-title">Postory</span>
+      <span class="pk-sub" id="title">Add a file to your draft</span>
+    </div>
+    <span class="pill" id="badge" hidden></span>
+  </div>
+  <div class="up-targets" id="sub"></div>
+  <p class="up-why" id="why" hidden></p>
+  <div class="up-drop" id="drop">
+    <span class="up-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10l-3.1-3.1a2 2 0 0 0-2.814.014L6 21"/><path d="m14 19.5 3-3 3 3"/><path d="M17 22v-5.5"/><circle cx="9" cy="9" r="2"/></svg></span>
+    <p class="up-drop-text" id="drop-text">Drop images, a video or audio here, or</p>
+    <button type="button" class="pk-btn pk-btn-accent" id="pick">Choose files</button>
+    <p class="up-drop-text">A file the assistant made in this chat? Download it first, then add it here.</p>
+    <input class="picker" id="input" type="file" multiple
+           accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/x-wav,audio/ogg,.mp3,.m4a,.wav,.ogg,.opus">
+  </div>
+  <div class="banner" id="notice" role="status" hidden></div>
+  <div class="banner" id="result" role="status" hidden></div>
+  <div class="up-queue" id="queue"></div>
+  <div class="up-landed" id="landed-box" hidden>
+    <h3 class="up-title" id="landed-title">Added</h3>
+    <div class="up-files" id="landed"></div>
+  </div>
+  <p class="up-rules" id="rules"></p>
+</div>
+<!-- @inline _bridge.js -->
+<!-- @inline _kit.js -->
+<script>
+(function () {
+  "use strict";
+  var B = window.PostoryBridge;
+  var K = window.PostoryKit;
+  var el = B.el;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var EXPIRED = "This upload link expired. Ask the assistant to open the upload card again.";
+  var CONVERT = "Convert to JPEG or PNG first (iPhone: Share > Options > Most Compatible, or screenshot it).";
+  var NO_FILES = "No file came through. Add them one at a time.";
+  var NETWORK = "The upload did not reach Postory. Check your connection and try again.";
+  var GENERIC = "Postory could not add this file.";
+  var NOT_REMOVED = "Postory could not remove this file. Try again.";
+  var NOT_LOADED = "Postory could not load this card's files. Try again in a moment.";
+  /* ChatGPT hands a chat's files over (openai/fileParams): the card opens there only when the chat holds none. */
+  var WHY = B.mention() ? "Add it here, or send it in the chat." : "This app cannot pass the chat's files to Postory, so add it here.";
+  var WHY_ONE = WHY + " It goes on the draft above.";
+  var WHY_MANY = WHY + " Once: it lands on every draft above.";
+  var NO_SEND = "No need to send anything in the chat.";
+  var LIBRARY_DONE = "Saved to your media library.";
+  /* An answer that is not ours (nginx's or Cloudflare's own page, no JSON):
+   * its status alone says these two, and a bare 401 is the expired link. */
+  var BY_STATUS = {
+    413: "That file is larger than 95 MB, the most the upload card takes.",
+    429: "Too many uploads at once. Wait a minute and try again."
+  };
+  /* Worth one more try: the connection dropped or the edge lost our answer
+   * (a refusal sent before the body was read can come back as a bare 502). */
+  var RETRY = { 0: 1, 502: 1, 503: 1, 504: 1 };
+  var IMAGE_TYPES = { "image/jpeg": 1, "image/png": 1, "image/gif": 1, "image/webp": 1 };
+  var VIDEO_TYPES = { "video/mp4": 1, "video/quicktime": 1 };
+  var AUDIO_TYPES = { "audio/mpeg": 1, "audio/mp3": 1, "audio/mp4": 1, "audio/x-m4a": 1, "audio/m4a": 1, "audio/wav": 1,
+                      "audio/x-wav": 1, "audio/wave": 1, "audio/vnd.wave": 1, "audio/ogg": 1, "audio/opus": 1 };
+  /* Postory's own upload endpoint, nothing else (the CSP allows only it). */
+  var UPLOAD_URL = /^(https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?|http:\/\/localhost(:\d{1,5})?)\/api\/mcp\/uploads$/;
+
+  var payload = null;
+  var upload = null;
+  var deadline = 0;
+  var limits = { image_bytes: 8 * 1024 * 1024, video_bytes: 95 * 1024 * 1024, audio_bytes: 50 * 1024 * 1024 };
+  var landed = [];
+  /* Every draft the card adds to: {label, handle, platform, part, media} —
+   * the payload's first, then each read's (state.targets on a card over
+   * several drafts; the one draft's own state otherwise). */
+  var targets = [];
+  var queue = [];
+  /* Queue rows of files that landed, each with the media ids it put on the card. */
+  var shown = [];
+  var busy = false;
+  var expired = false;
+  /* This batch: drafts that took a file (by label) and each refusal. */
+  var batch = { took: [], refused: [] };
+  /* Bumped by every write's state, so an older GET answer is dropped. */
+  var writes = 0;
+  var lastRead = 0;
+
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+
+  function size(n) {
+    if (typeof n !== "number" || !isFinite(n)) return "";
+    if (n >= 1024 * 1024) return (Math.round(n / 104857.6) / 10) + " MB";
+    return Math.max(1, Math.round(n / 1024)) + " KB";
+  }
+
+  function notice(text, bad) { K.notice($("notice"), text, null, bad); }
+
+  function setOff(off) {
+    $("drop").classList.toggle("is-off", !!off);
+    $("pick").disabled = !!off;
+    $("input").disabled = !!off;
+  }
+
+  function many() { return targets.length > 1; }
+
+  /* "Threads refused: <reason>" — the reason alone when it names the draft. */
+  function refusal(label, message) {
+    return message.indexOf(label + " ") === 0 ? message : label + " refused: " + message;
+  }
+
+  /* "X @handle" — how the card names one draft; a draft for several
+   * accounts is named by each of them ("X @a · Threads @b"). */
+  function who(t) {
+    var accounts = K.raw.rows(t.accounts);
+    if (accounts.length > 1) return accounts.map(who).join(" · ");
+    var handle = typeof t.handle === "string" && t.handle ? " @" + t.handle.replace(/^@/, "") : "";
+    return (t.label || "Draft") + handle;
+  }
+
+  /* The card of a call with no draft: the files go to the media library. */
+  function library() { return !!payload && payload.library === true; }
+
+  function header() {
+    var doneOnly = !upload && payload && payload.state === "done";
+    var n = targets.length;
+    if (library()) {
+      $("title").textContent = doneOnly ? "Saved to your media library" : "Add a file to your media library";
+      $("why").textContent = WHY;
+      $("why").hidden = !upload || expired;
+      status();
+      return;
+    }
+    $("title").textContent = doneOnly
+      ? (n > 1 ? "Added to your " + n + " drafts" : "Added to your draft")
+      : (n > 1 ? "Add a file to your " + n + " drafts" : "Add a file to your draft");
+    var part = payload && payload.part > 1 ? "Part " + payload.part + " · " : "";
+    drawTargets(part);
+    $("why").textContent = n > 1 ? WHY_MANY : WHY_ONE;
+    $("why").hidden = !upload || expired;
+    status();
+  }
+
+  function status() {
+    var badge = $("badge");
+    badge.hidden = !(busy || expired);
+    badge.textContent = expired ? "Link expired" : "Uploading";
+    badge.className = "pill " + (expired ? "pill-bad" : "pill-live");
+  }
+
+  /* The drafts the card adds to: each account as a chip with its network's
+   * tile ("X @handle" in its title), after "Part 2" for a later part. */
+  function drawTargets(part) {
+    var box = $("sub");
+    B.clear(box);
+    if (part) box.appendChild(el("span", "up-part", part.replace(/ · $/, "")));
+    targets.forEach(function (t) {
+      var accounts = K.raw.rows(t.accounts);
+      (accounts.length > 1 ? accounts : [t]).forEach(function (a) {
+        var chip = box.appendChild(el("span", "up-acct"));
+        chip.title = who(a);
+        chip.appendChild(K.netIcon(a.platform, 18));
+        var handle = K.who(a.platform, a.handle);
+        chip.appendChild(el("span", null, handle || a.label || "Draft"));
+      });
+    });
+  }
+
+  /* Each platform's rule, one line each — only the platforms on this card. */
+  function showRules(lines, text) {
+    var box = $("rules");
+    B.clear(box);
+    var list = Array.isArray(lines) ? lines.filter(function (l) { return typeof l === "string" && l; }) : [];
+    if (!list.length && typeof text === "string" && text) list = [text];
+    list.forEach(function (line) { box.appendChild(el("span", "line", line)); });
+  }
+
+  function kindName(item) {
+    return item.type === "video" ? "Video" : item.type === "audio" ? "Audio" : "Image";
+  }
+
+  function thumb(item) {
+    var box = el("div", "thumb");
+    if (item.type !== "video" && item.type !== "audio" && typeof item.url === "string" && item.url) {
+      var img = box.appendChild(el("img"));
+      img.alt = "";
+      img.referrerPolicy = "no-referrer";
+      img.src = item.url;
+    } else {
+      box.textContent = kindName(item);
+    }
+    return box;
+  }
+
+  /* One row per uploaded file: the same upload (upload_id) on several
+   * drafts is one row naming the drafts it is on. */
+  function landedRows() {
+    if (!many()) return landed.map(function (item) { return { item: item, labels: [] }; });
+    var rows = [];
+    var seen = {};
+    targets.forEach(function (t) {
+      K.raw.rows(t.media).forEach(function (m) {
+        var key = m.upload_id ? "u:" + m.upload_id : "m:" + m.id;
+        var row = seen[key];
+        if (!row) { row = seen[key] = { item: m, labels: [] }; rows.push(row); }
+        if (row.labels.indexOf(t.label) < 0) row.labels.push(t.label);
+      });
+    });
+    return rows;
+  }
+
+  function renderLanded() {
+    var list = $("landed");
+    B.clear(list);
+    var rows = landedRows();
+    rows.forEach(function (entry) {
+      var item = entry.item;
+      var row = list.appendChild(el("div", "file"));
+      row.appendChild(thumb(item));
+      var name = row.appendChild(el("div", "name", item.file_name || kindName(item)));
+      name.appendChild(el("span", "meta", size(item.size_bytes)));
+      if (entry.labels.length) name.appendChild(el("span", "on", "On " + entry.labels.join(" · ")));
+      if (upload && !expired && payload && payload.state !== "raw" && !library()) {
+        var rm = el("button", "link", "Remove");
+        rm.type = "button";
+        rm.addEventListener("click", function () { removeItem(item, rm); });
+        row.appendChild(rm);
+      }
+    });
+    $("landed-box").hidden = !rows.length;
+    header();
+  }
+
+  function applyState(s) {
+    if (!K.isObj(s)) return;
+    if (Array.isArray(s.media)) landed = s.media.filter(K.isObj);
+    if (library()) {
+      targets = [];
+    } else if (Array.isArray(s.targets) && s.targets.length) {
+      targets = s.targets.filter(K.isObj);
+    } else {
+      var own = K.isObj(targets[0]) ? targets[0] : {};
+      targets = [{ label: own.label, handle: typeof s.handle === "string" ? s.handle : own.handle,
+                   platform: s.platform || own.platform, part: s.part, media: landed,
+                   accounts: Array.isArray(s.accounts) ? s.accounts : own.accounts }];
+    }
+    if (K.isObj(s.limits)) {
+      if (typeof s.limits.image_bytes === "number") limits.image_bytes = s.limits.image_bytes;
+      if (typeof s.limits.video_bytes === "number") limits.video_bytes = s.limits.video_bytes;
+      if (typeof s.limits.audio_bytes === "number") limits.audio_bytes = s.limits.audio_bytes;
+    }
+    showRules(s.rule_lines, s.rules);
+    prune();
+    if (s.editable === false) {
+      setOff(true);
+      notice("This post is no longer a draft, so files cannot be added here.", true);
+    }
+    renderLanded();
+  }
+
+  /* A landed file's queue row goes once none of its media is on the card any
+   * more (Remove here, or in Postory); a failed Remove changes no state. */
+  function prune() {
+    var live = {};
+    targets.reduce(function (all, t) { return all.concat(K.raw.rows(t.media)); }, landed)
+      .forEach(function (m) { live[m.id] = 1; });
+    shown = shown.filter(function (job) {
+      var on = job.ids.some(function (id) { return has(live, id); });
+      if (!on) job.row.remove();
+      return on;
+    });
+  }
+
+  /* One request to the upload API; resolves {status, body, json} — json is
+   * false when the answer was not Postory's own JSON. */
+  function call(method, path, form, onProgress) {
+    return new Promise(function (resolve) {
+      var xhr = new XMLHttpRequest();
+      xhr.open(method, upload.url + path);
+      xhr.setRequestHeader("Authorization", "Bearer " + upload.token);
+      xhr.responseType = "text";
+      if (onProgress && xhr.upload) {
+        xhr.upload.onprogress = function (e) { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+      }
+      xhr.onload = function () {
+        var body = null;
+        try { body = JSON.parse(xhr.responseText); } catch (e) { body = null; }
+        resolve({ status: xhr.status, body: K.isObj(body) ? body : {}, json: K.isObj(body) });
+      };
+      xhr.onerror = function () { resolve({ status: 0, body: {}, json: false }); };
+      xhr.ontimeout = xhr.onerror;
+      xhr.send(form || null);
+    });
+  }
+
+  function linkGone() {
+    expired = true;
+    queue.forEach(function (job) { job.fail(EXPIRED); });
+    queue = [];
+    setOff(true);
+    notice(EXPIRED, true);
+    renderLanded();
+  }
+
+  /* Why a request failed; `fallback` when the answer gives no reason. */
+  function failed(res, fallback) {
+    if (res.body.code === "upload_link_expired" || (!res.json && res.status === 401)) { linkGone(); return EXPIRED; }
+    if (res.status === 0) return NETWORK;
+    if (typeof res.body.message === "string" && res.body.message) return res.body.message;
+    if (!res.json && has(BY_STATUS, res.status)) return BY_STATUS[res.status];
+    return fallback || GENERIC;
+  }
+
+  function refresh() {
+    if (!upload || expired) return;
+    if (Date.now() > deadline) { linkGone(); return; }
+    var seen = writes;
+    lastRead = Date.now();
+    call("GET", "").then(function (res) {
+      if (seen !== writes) return;
+      if (res.status === 200) applyState(res.body);
+      else { var msg = failed(res, NOT_LOADED); if (!expired) notice(msg, true); }
+    });
+  }
+
+  /* Drafts that join after the card opened show up when the user comes to it. */
+  function refreshSoon() {
+    if (!busy && !queue.length && Date.now() - lastRead > 4000) refresh();
+  }
+
+  function writeState(s) {
+    writes += 1;
+    applyState(s);
+  }
+
+  function removeItem(item, btn) {
+    if (!upload || expired || !item.id) return;
+    if (Date.now() > deadline) { linkGone(); return; }
+    btn.disabled = true;
+    btn.textContent = "Removing…";
+    call("DELETE", "/" + encodeURIComponent(item.id)).then(function (res) {
+      if (res.status === 200) {
+        var kept = Array.isArray(res.body.not_removed) ? res.body.not_removed.filter(K.isObj) : [];
+        notice(kept.map(function (r) { return (r.label || K.netName(r.platform)) + ": " + (r.message || NOT_REMOVED); }).join(" "), true);
+        /* The last batch's "Added to …" line no longer holds: say nothing. */
+        K.notice($("result"), "", null, false);
+        writeState(res.body.state);
+        report();
+        return;
+      }
+      btn.disabled = false;
+      btn.textContent = "Remove";
+      var msg = failed(res, NOT_REMOVED);
+      if (!expired) notice(msg, true);
+    });
+  }
+
+  /* A job row in the queue: name, a bar, a state line. */
+  function jobRow(file) {
+    var row = $("queue").appendChild(el("div", "file"));
+    var name = row.appendChild(el("div", "name", file.name || "File"));
+    name.appendChild(el("span", "meta", size(file.size)));
+    var bar = name.appendChild(el("div", "bar-mini"));
+    var fill = bar.appendChild(el("span"));
+    var st = row.appendChild(el("span", "state meta", "Waiting"));
+    return {
+      file: file,
+      row: row,
+      ids: [],
+      progress: function (f) { fill.style.width = Math.round(f * 100) + "%"; st.textContent = Math.round(f * 100) + "%"; },
+      done: function (text) { fill.style.width = "100%"; st.className = "state meta"; st.textContent = text; },
+      note: function (text) { name.appendChild(el("span", "meta bad", text)); },
+      fail: function (text) {
+        bar.hidden = true;
+        st.className = "state meta bad";
+        st.textContent = "Not added";
+        name.appendChild(el("span", "meta bad", text));
+      }
+    };
+  }
+
+  /* What the browser already says cannot work — a hint, never the authority
+   * (the server sniffs the bytes). */
+  function precheck(file) {
+    var type = (file.type || "").toLowerCase();
+    var lower = (file.name || "").toLowerCase();
+    if (/\.(heic|heif)$/.test(lower) || type === "image/heic" || type === "image/heif") return CONVERT;
+    if (has(IMAGE_TYPES, type) && file.size > limits.image_bytes) return "That image is larger than " + size(limits.image_bytes) + ".";
+    if (has(VIDEO_TYPES, type) && file.size > limits.video_bytes) return "That video is larger than " + size(limits.video_bytes) + ".";
+    if (has(AUDIO_TYPES, type) && file.size > limits.audio_bytes) return "That audio file is larger than " + size(limits.audio_bytes) + ".";
+    if (type && !has(IMAGE_TYPES, type) && !has(VIDEO_TYPES, type) && !has(AUDIO_TYPES, type)) {
+      return "This file is not a JPEG, PNG, GIF or WEBP image, an MP4 or MOV video or an MP3, M4A, WAV or OGG audio file. " + CONVERT;
+    }
+    return null;
+  }
+
+  /* After a batch: the card itself says where the files went, in plain
+   * words, so nothing has to be said in the chat. */
+  function finishBatch() {
+    var b = batch;
+    batch = { took: [], refused: [] };
+    if (!b.took.length && !b.refused.length) return;
+    if (library()) {
+      var saved = b.took.length > 0;
+      K.notice($("result"), saved ? LIBRARY_DONE + " Write " + (B.mention() ? B.mention() + "and what to do with it" : "in the chat to go on") + "." : "Nothing was saved.", null, false);
+      report();
+      return;
+    }
+    var text = !b.took.length ? "Nothing was added."
+      : (many() ? "Added to " + b.took.join(" · ") + "." : "Added to your draft.");
+    b.refused.forEach(function (r) {
+      text += " " + refusal(r.label, r.message);
+      if (!/[.!?]$/.test(text)) text += ".";
+    });
+    K.notice($("result"), text + " " + NO_SEND, null, false);
+    report();
+  }
+
+  /* The model hears what is on the drafts now — silently, one fixed line
+   * of ours (counts and platform names only), never a chat message. */
+  function report() {
+    if (library()) {
+      var ids = landed.map(function (m) { return kindName(m).toLowerCase() + " asset_id " + m.id; });
+      if (ids.length) B.tellModel("The user added files in the Postory upload card; now in the media library: " + ids.join(", ") + ".");
+      return;
+    }
+    var parts = targets.map(function (t) {
+      var n = K.raw.rows(t.media).length;
+      return (t.label || "Draft") + " " + n + (n === 1 ? " file" : " files");
+    });
+    if (parts.length) B.tellModel("The user added files in the Postory upload card; now on the drafts: " + parts.join(", ") + ".");
+  }
+
+  /* POST one file. A dropped connection or a bare edge 5xx is tried once
+   * more; a bare answer its status cannot explain asks the token's own state
+   * (a GET, no body to lose) for the reason. */
+  function send(job, again) {
+    var form = new FormData();
+    form.append("file", job.file, job.file.name || "file");
+    return call("POST", "", form, job.progress).then(function (res) {
+      if (res.json || res.status === 200) return res;
+      if (!again && has(RETRY, res.status)) { job.progress(0); return send(job, true); }
+      if (res.status === 0 || res.status === 401 || has(BY_STATUS, res.status)) return res;
+      return call("GET", "").then(function (probe) {
+        return probe.json && probe.status !== 200 ? probe : res;
+      });
+    });
+  }
+
+  function next() {
+    if (busy || expired) return;
+    var job = queue.shift();
+    if (!job) { header(); finishBatch(); return; }
+    if (Date.now() > deadline) { job.fail(EXPIRED); linkGone(); return; }
+    busy = true;
+    header();
+    send(job, false).then(function (res) {
+      busy = false;
+      if (res.status === 200 && K.isObj(res.body.media)) {
+        var results = Array.isArray(res.body.results) ? res.body.results.filter(K.isObj) : [];
+        var count = function (st) { return results.filter(function (r) { return st[r.status] === 1; }).length; };
+        var of = results.length || 1;
+        var added = results.length ? count({ added: 1 }) : (res.body.media.duplicate === true ? 0 : 1);
+        var on = results.length ? count({ added: 1, duplicate: 1 }) : 1;
+        var verb = added ? "Added" : "Already added";
+        job.done(on < of ? verb + " to " + on + " of " + of : (of > 1 ? verb + " to all " + of : verb));
+        results.forEach(function (r) {
+          if (r.status === "refused") job.note(refusal(r.label || "A draft", r.message || GENERIC));
+        });
+        job.ids = [res.body.media.id].concat(results.map(function (r) { return K.raw.obj(r.media).id; })).filter(Boolean);
+        /* Every draft took it: the "Added" list and the result line say so,
+         * so its upload row steps aside; a refusal keeps it, with the reason. */
+        if (on >= of) job.row.hidden = true;
+        shown.push(job);
+        results.forEach(function (r) {
+          var label = r.label || "A draft";
+          var said = batch.refused.some(function (x) { return x.label === label; });
+          if (r.status === "refused") { if (!said) batch.refused.push({ label: label, message: r.message || GENERIC }); }
+          else if (batch.took.indexOf(label) < 0) batch.took.push(label);
+        });
+        if (!results.length) batch.took.push(library() ? "your media library" : "your draft");
+        writeState(res.body.state);
+      } else {
+        job.fail(failed(res));
+      }
+      next();
+    });
+  }
+
+  function add(files) {
+    if (!upload || expired) return;
+    if (!files || !files.length) { notice(NO_FILES); return; }
+    notice("");
+    K.notice($("result"), "", null, false);
+    for (var i = 0; i < files.length; i++) {
+      var job = jobRow(files[i]);
+      var bad = precheck(files[i]);
+      if (bad) job.fail(bad);
+      else queue.push(job);
+    }
+    next();
+  }
+
+  function wire() {
+    var input = $("input");
+    $("pick").addEventListener("click", function () { if (!input.disabled) input.click(); });
+    input.addEventListener("change", function () {
+      var files = input.files ? Array.prototype.slice.call(input.files) : [];
+      // Re-pickable: the same file, or one more, can be chosen again.
+      input.value = "";
+      add(files);
+    });
+    $("card").addEventListener("pointerenter", refreshSoon);
+    $("card").addEventListener("focusin", refreshSoon);
+    var drop = $("drop");
+    drop.addEventListener("dragover", function (e) { e.preventDefault(); drop.classList.add("is-over"); });
+    drop.addEventListener("dragleave", function () { drop.classList.remove("is-over"); });
+    drop.addEventListener("drop", function (e) {
+      e.preventDefault();
+      drop.classList.remove("is-over");
+      add(e.dataTransfer && e.dataTransfer.files ? Array.prototype.slice.call(e.dataTransfer.files) : []);
+    });
+  }
+
+  function showFailed(list) {
+    var lines = [];
+    (list || []).forEach(function (f) {
+      if (K.isObj(f) && f.code !== "file_not_received" && typeof f.message === "string") lines.push(f.message);
+    });
+    if (lines.length) notice(lines.join(" "), true);
+  }
+
+  function render(p) {
+    payload = p;
+    $("shared").hidden = p.state !== "shared";
+    $("card").hidden = p.state === "shared";
+    if (p.state === "shared") return;
+    landed = Array.isArray(p.attached) ? p.attached.filter(K.isObj) : [];
+    targets = K.raw.rows(p.targets).map(function (t) {
+      return { label: t.label, handle: t.handle, platform: t.platform, part: p.part, media: [], accounts: t.accounts };
+    });
+    if (targets.length === 1) targets[0].media = landed;
+    // The files are in: what a file may be matters only while one can still be added or was refused.
+    if (p.state !== "done" || (Array.isArray(p.failed) && p.failed.length)) showRules(p.rule_lines, p.rules);
+    var u = K.isObj(p.upload) ? p.upload : null;
+    upload = u && typeof u.url === "string" && UPLOAD_URL.test(u.url) && typeof u.token === "string" ? u : null;
+    setOff(!upload);
+    if (upload) {
+      deadline = Date.now() + Math.max(60, typeof upload.expires_in === "number" ? upload.expires_in : 3600) * 1000 - 30000;
+      showFailed(p.failed);
+      refresh();
+    } else {
+      $("drop").hidden = p.state === "done";
+      if (p.state === "unavailable") notice("Uploads are unavailable right now. Ask the assistant to open the upload card again in a minute.", true);
+      else if (p.state === "raw") notice("This app did not pass the upload link to the card. Ask the assistant to open the upload card again.", true);
+      else showFailed(p.failed);
+    }
+    renderLanded();
+  }
+
+  /* Raw mode (_kit.js raw): the tool's own JSON, with no upload link — what
+   * landed, as text, and nothing to upload with. */
+  function fromRaw(body) {
+    var R = K.raw;
+    var items = R.rows(body.attached).map(function (m) {
+      return { id: R.str(m.id || m.asset_id, 36), type: R.str(m.type, 10), file_name: R.str(m.file_name, 120),
+               size_bytes: R.num(m.size_bytes), duplicate: m.duplicate === true };
+    });
+    var failures = R.rows(body.failed).map(function (f) {
+      return { code: R.str(f.code, 48), message: R.text(f.message, 400) };
+    });
+    return { v: 1, widget: "media_upload", raw: true, part: R.num(body.part) || 1, library: body.destination === "library",
+             rules: R.text(body.rules, 300), attached: items, failed: failures,
+             state: body.upload_card === true ? "raw"
+               : (body.upload_card_in_other_call === true ? "shared" : "done") };
+  }
+
+  // The Postory mark and the card's page button, the kit's own header's; the one-line pointer has the button too.
+  function head() {
+    B.clear($("mark")).appendChild(K.header().querySelector(".pk-mark svg"));
+    [document.querySelector("#card .pk-head"), $("shared")].forEach(function (box) {
+      var link = K.header().querySelector(".pk-head-link"), old = box.querySelector(".pk-head-link");
+      if (old) old.remove();
+      if (link) box.appendChild(link);
+    });
+  }
+  head();
+  wire();
+  setOff(true);
+  B.start({
+    name: "media_upload",
+    fromRaw: fromRaw,
+    onResult: function (p) { head(); render(p); },
+    onError: function (msg) { setOff(true); notice(msg, true); }
+  });
+})();
+</script>
+</body>
+</html>

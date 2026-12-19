@@ -1,0 +1,311 @@
+/* ──────────────────────────────────────────────────────────────
+   The sign-in pages in the home page's look (home.css's language): the
+   site header's bar with the logo at the top-left, the engraved pen-stroke
+   ground, a centred display headline, soft branded gradient cards (30px),
+   the lime primary button and calm spacing.
+   Plain CSS, scoped under `.pa-auth` / `.pa-status`, unlayered so it
+   outranks the layered Tailwind utilities on the shared form primitives.
+   /welcome (`.pa-wiz`) stands on the same ground, its steps in the bar.
+   ────────────────────────────────────────────────────────────── */
+
+.pa-auth, .pa-wiz, .pa-status {
+  --pa-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent), 0 24px 56px -28px color-mix(in srgb, var(--ink) 30%, transparent);
+}
+.pa-auth, .pa-status {
+  --gut: 34px;
+  --accent-ink: linear-gradient(100deg, var(--spot-text) 10%, color-mix(in srgb, var(--spot-text) 72%, var(--ink)) 90%);
+  /* the home's card: two soft branded corners on the card colour */
+  --pa-t1: var(--spot); --pa-t2: var(--aurora-5); --pa-mix: 30%;
+  --pa-card:
+    radial-gradient(110% 80% at 0% 0%, color-mix(in srgb, var(--pa-t1) var(--pa-mix), transparent), transparent 62%),
+    radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--pa-t2) var(--pa-mix), transparent), transparent 64%),
+    var(--card);
+  --pa-card-line: color-mix(in srgb, var(--line2) 70%, transparent);
+  --pa-card-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent), 0 30px 60px -36px color-mix(in srgb, var(--ink) 32%, transparent);
+  position: relative; isolation: isolate;
+  min-height: 100vh;
+  display: flex; flex-direction: column;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--body);
+}
+.dark .pa-auth, .dark .pa-status {
+  --accent-ink: linear-gradient(100deg, var(--spot) 10%, var(--brand) 90%);
+  --pa-mix: 14%;
+}
+.pa-auth ::selection, .pa-status ::selection { background: var(--spot); color: var(--spot-ink); }
+
+/* the engraved pen strokes (the home hero's ground), quiet behind the page */
+.pa-auth::before, .pa-status::before, .pa-wiz::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  inset: 0 0 auto; height: max(100vh, 760px);
+  background: linear-gradient(105deg, transparent, var(--hero-stroke-color) 30%, transparent 48%, transparent 58%, var(--hero-stroke-color) 80%, transparent 108%);
+  mask: var(--hero-strokes) center / cover no-repeat;
+}
+
+/* ── the bar: the public header's place and logo ──
+   As the site header (frame.css `.pf-site .site-header`): a frosted strip
+   with a rule under it across the window, the logo at the frame's left edge. */
+.pa-head {
+  position: sticky; top: 0; z-index: 30;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
+  border-bottom: 1px solid color-mix(in srgb, var(--line2) 70%, transparent);
+}
+.pa-head > .pa-head-in {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  max-width: 1440px; height: 64px; margin: 0 auto; padding: 0 var(--gut);
+}
+.pa-head a.pa-back {
+  display: inline-flex; align-items: center; height: 36px; padding: 0 16px;
+  border: 1px solid var(--line2); border-radius: 999px; background: var(--card);
+  color: var(--ink); font-family: var(--body); font-size: 14px; font-weight: 600; text-decoration: none;
+  transition: border-color .15s ease;
+}
+.pa-head a.pa-back:hover { border-color: color-mix(in srgb, var(--ink) 25%, var(--line2)); }
+.pa-head a.pa-back:focus-visible { outline: 2px solid var(--spot-text); outline-offset: 3px; }
+
+/* the body under the bar: showcase and form, in the site's 1440 frame */
+.pa-grid {
+  flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr);
+  width: 100%; max-width: 1440px; margin: 0 auto;
+}
+
+/* ── left: the showcase (lg and up) ──
+   One display line straight on the page ground, a quiet label,
+   then the creators' quotes from X filling the rest of the column as a wall.
+   It fills the viewport under the bar and never scrolls the page. */
+.pa-show { display: none; min-width: 0; min-height: 0; }
+.pa-show > .pa-show-in { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.pa-show .pa-head-line {
+  flex: none; margin: 0; padding: clamp(24px, 4vh, 44px) 24px 0; text-align: center;
+  color: var(--ink); font-family: var(--disp); font-weight: 800; letter-spacing: -.035em; line-height: 1.08;
+  font-size: clamp(32px, min(2.7vw, 4.4vh), 40px); text-wrap: balance;
+}
+.pa-show .pa-head-line em {
+  display: block; font-style: normal; padding-bottom: .06em;
+  background: var(--accent-ink); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+/* the quiet, rule-flanked label over the wall */
+.pa-voices { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding-top: clamp(18px, 3.4vh, 34px); }
+.pa-voices-hd {
+  display: flex; align-items: center; gap: 14px; margin: 0 0 4px; padding: 0 12px;
+  color: var(--faint); font-family: var(--body); font-size: 13.5px; font-weight: 500; letter-spacing: 0; white-space: nowrap;
+}
+.pa-voices-hd::before, .pa-voices-hd::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--line2); }
+
+/* ── the wall: two columns sliding vertically in opposite directions. Each
+   track holds its cards twice and slides by one copy, a seamless loop; one
+   copy is taller than the wall. Fades top and bottom; hover pauses, keyboard
+   focus stops a column at its start, reduced motion holds it still. ── */
+.pa-wall {
+  flex: 1 1 auto; min-height: 0; overflow: hidden;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;
+  padding: 0 6px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 86%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 86%, transparent);
+}
+.pa-col { min-width: 0; overflow: hidden; }
+.pa-col .trk { display: flex; flex-direction: column; animation: pa-wall-up 64s linear infinite; will-change: transform; }
+.pa-col .trk.rev { animation-name: pa-wall-down; animation-duration: 78s; }
+.pa-wall:hover .trk { animation-play-state: paused; }
+.pa-col:has(:focus-visible) .trk { animation: none; }
+.pa-col .grp { display: flex; flex-direction: column; gap: 14px; padding: 7px 0; }
+@keyframes pa-wall-up { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+@keyframes pa-wall-down { from { transform: translateY(-50%); } to { transform: translateY(0); } }
+/* the landing's quote card, sized to its column */
+.pa-wall .pf-voice { width: auto; border-color: var(--pa-card-line); background: var(--card); }
+.pa-wall .pf-voice .hd { align-items: center; padding: 16px 18px 0; }
+.pa-wall .pf-voice .hd .who { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.pa-wall .pf-voice .hd .who > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pa-wall .pf-voice .hd img { flex: none; width: 36px; height: 36px; }
+.pa-wall .pf-voice p { padding: 12px 18px 18px; color: var(--ink); font-size: 14.5px; line-height: 1.6; }
+@media (prefers-reduced-motion: reduce) {
+  .pa-col .trk, .pa-col .trk.rev { animation: none; }
+  .pa-col .grp[aria-hidden] { display: none; }
+}
+
+/* ── left on an own server (OwnServerShowcase): the headline and one line, the
+   landing's agent loop on its dark mat, the networks row, then how signing in
+   works here in the home's soft card. One width for the loop, the rule and the
+   card; sized to fit the column under the bar without scrolling: the loop takes
+   what the rest leaves (less while the owner's step shows). ── */
+.pa-own > .pa-show-in {
+  --own-w: min(100%, 620px, calc((100dvh - 64px - 470px) * 1.6));
+  align-items: center; padding: 0 24px clamp(16px, 3vh, 32px);
+}
+.pa-own:has([data-step="owner"]) > .pa-show-in { --own-w: min(100%, 620px, calc((100dvh - 64px - 540px) * 1.6)); }
+.pa-own .pa-head-line { padding-left: 0; padding-right: 0; }
+.pa-own .pa-head-line em { display: inline; }
+.pa-own-lede {
+  flex: none; max-width: 52ch; margin: 10px 0 0; text-align: center;
+  color: var(--dim); font-size: 16px; line-height: 1.55; text-wrap: balance;
+}
+.pa-own-loop {
+  flex: none; width: var(--own-w); box-sizing: border-box;
+  margin-top: clamp(16px, 2.6vh, 26px); padding: 8px; border-radius: 24px;
+  background: linear-gradient(160deg, #2a2a26, #141413 70%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07), 0 22px 44px -26px rgb(20 20 19 / .55);
+}
+.dark .pa-own-loop { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07), 0 22px 44px -28px rgb(0 0 0 / .9); }
+.pa-own-loop .hm-frame { position: relative; overflow: hidden; border-radius: 17px; }
+.pa-own-loop .hm-frame > video, .pa-own-loop .hm-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pa-own-nets { flex: none; margin-top: clamp(12px, 2vh, 18px); }
+.pa-own-nets .hm-nets { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pa-own-how { flex: none; width: var(--own-w); margin-top: clamp(14px, 2.4vh, 24px); }
+.pa-own-how .pa-voices-hd { padding: 0; margin-bottom: 10px; }
+.pa-own-how ul {
+  display: grid; gap: 0; margin: 0; padding: 0 20px;
+  border: 1px solid var(--pa-card-line); border-radius: 22px; background: var(--pa-card); box-shadow: var(--pa-card-shadow);
+  list-style: none;
+}
+.pa-own-how li {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 16px 0;
+  color: var(--dim); font-size: 14.5px; line-height: 1.5; text-wrap: pretty;
+}
+.pa-own-how li + li { border-top: 1px solid var(--pa-card-line); }
+.pa-own-how li b { color: var(--ink); font-weight: 600; font-size: 15px; }
+.pa-own-code {
+  padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink); font-family: var(--mono); font-size: .88em; white-space: nowrap;
+}
+.pa-own-cmd {
+  display: flex; align-items: center; gap: 4px; margin-top: 6px; min-width: 0;
+  padding: 4px 4px 4px 12px; border-radius: 12px; border: 1px solid var(--line2); background: var(--bg);
+}
+.pa-own-cmd code {
+  flex: 1 1 auto; min-width: 0; padding: 4px 0;
+  color: var(--ink); font-family: var(--mono); font-size: 12.5px; line-height: 1.6;
+}
+
+/* ── right: the form column ── */
+.pa-main {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0;
+  padding: 40px 20px calc(40px + var(--cookie-banner-reserve, 0px));
+}
+.pa-main > .pa-slot { width: 100%; max-width: 480px; min-width: 0; }
+
+/* the form card (AuthPanel), and a ui Card in the slot (reset, verify, the
+   callbacks): the home's soft gradient card, a big display title */
+.pa-panel, .pa-cards [data-slot="card"], .pa-status-box {
+  border: 1px solid var(--pa-card-line); border-radius: 30px; background: var(--pa-card);
+  box-shadow: var(--pa-card-shadow); overflow: hidden;
+}
+.pa-cards [data-slot="card"] { gap: 0; padding: 0; }
+.pa-panel > header, .pa-cards [data-slot="card-header"] { padding: 32px 36px 6px; gap: 0; text-align: left; }
+.pa-panel .pa-title, .pa-cards [data-slot="card-title"] {
+  margin: 0; color: var(--ink); font-family: var(--disp); font-weight: 800; text-align: left;
+  font-size: clamp(30px, 2.6vw, 38px); letter-spacing: -.04em; line-height: 1.06; text-wrap: balance;
+}
+.pa-panel .pa-desc, .pa-cards [data-slot="card-description"] { margin-top: 12px; color: var(--dim); font-size: 15px; line-height: 1.6; text-align: left; }
+.pa-panel > .pa-body, .pa-cards [data-slot="card-content"] { padding: 22px 36px 30px; }
+.pa-cards [data-slot="card-footer"] { padding: 6px 36px 28px; }
+
+/* the form's controls: white fields, 12px corners, the home's lime button */
+.pa-cards [data-slot="input"] { height: 48px; border-radius: 12px; background: var(--card); }
+.pa-cards [data-slot="button"] { border-radius: 12px; }
+.pa-cards [data-slot="button"][data-variant="accent"] {
+  background: var(--spot); color: var(--spot-ink); border: 1px solid var(--spot);
+  font-size: 15px; font-weight: 600;
+  box-shadow: 0 1px 0 color-mix(in srgb, #fff 40%, transparent) inset, 0 10px 26px -10px color-mix(in srgb, var(--spot-text) 70%, transparent);
+  transition: background-color .15s ease, border-color .15s ease, transform .15s ease;
+}
+.pa-cards [data-slot="button"][data-variant="accent"]:hover:not(:disabled) {
+  background: var(--brand); border-color: var(--brand); color: var(--spot-ink); transform: translateY(-1px);
+}
+.pa-cards [data-slot="button"][data-variant="accent"]:focus-visible { outline: 2px solid var(--spot-text); outline-offset: 3px; }
+
+/* the "or use email" rule */
+.pa-or { display: flex; align-items: center; gap: 14px; color: var(--faint); font-family: var(--body); font-size: 13px; }
+.pa-or::before, .pa-or::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--line2); }
+
+/* text links under the form */
+.pa-links { font-family: var(--body); font-size: 13.5px; color: var(--faint); text-align: center; }
+.pa-links a { color: var(--ink); font-weight: 600; text-decoration: none; }
+.pa-links a:hover, .pa-links a:focus-visible { color: var(--spot-text); text-decoration: underline; outline: none; }
+
+@media (min-width: 1024px) {
+  /* The page is the viewport: the bar and the grid fill it exactly, so it
+     never scrolls; the form column scrolls on its own only when its form
+     truly cannot fit (register with errors on a short screen). */
+  .pa-auth { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+  .pa-grid {
+    min-height: 0; grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  }
+  .pa-show { display: block; padding: 0 0 0 var(--gut); }
+  .pa-main {
+    justify-content: flex-start; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    padding: 24px var(--gut) calc(24px + var(--cookie-banner-reserve, 0px));
+  }
+  /* centred while it fits, top-aligned (never clipped) once it does not */
+  .pa-main > .pa-slot { margin-block: auto; }
+  /* The cookie banner (CookieConsentBanner, bottom-right on the public
+     pages) sits over the showcase here, never over the form's submit. */
+  body:has(.pa-auth) [data-testid="cookie-consent-banner"] { right: auto; left: 1rem; }
+}
+
+/* a short screen: the form card tightens so register still fits at 1440×900 */
+@media (max-height: 940px) and (min-width: 1024px) {
+  .pa-main { padding-top: 12px; padding-bottom: calc(12px + var(--cookie-banner-reserve, 0px)); }
+  .pa-panel > header, .pa-cards [data-slot="card-header"] { padding-top: 24px; }
+  .pa-panel .pa-title, .pa-cards [data-slot="card-title"] { font-size: clamp(28px, 2.3vw, 34px); }
+  .pa-panel > .pa-body, .pa-cards [data-slot="card-content"] { padding-top: 16px; padding-bottom: 22px; }
+}
+
+@media (max-width: 900px) {
+  .pa-auth, .pa-status { --gut: 18px; }
+}
+
+@media (max-width: 640px) {
+  /* the page starts at the card: on a 390×844 phone Sign in clears the cookie banner */
+  .pa-main { justify-content: flex-start; padding-top: 10px; padding-left: 10px; padding-right: 10px; }
+  .pa-panel, .pa-cards [data-slot="card"], .pa-status-box { border-radius: 24px; }
+  .pa-panel > header, .pa-cards [data-slot="card-header"] { padding: 22px 20px 2px; }
+  .pa-panel .pa-title, .pa-cards [data-slot="card-title"] { font-size: 28px; }
+  .pa-panel .pa-desc, .pa-cards [data-slot="card-description"] { margin-top: 8px; font-size: 14.5px; }
+  .pa-panel > .pa-body, .pa-cards [data-slot="card-content"] { padding: 18px 20px 24px; }
+  .pa-cards [data-slot="card-footer"] { padding: 6px 20px 18px; }
+}
+
+/* ── /welcome: the onboarding wizard ── */
+.pa-wiz {
+  --gut: 34px;
+  position: relative; isolation: isolate;
+  min-height: 100vh;
+  background-color: var(--bg);
+  color: var(--ink);
+}
+/* its bar: the logo, the numbered steps in the middle, the way past on the right */
+.pa-wiz .pa-head-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 620px) minmax(0, 1fr); gap: 32px; }
+.pa-wiz-steps { min-width: 0; }
+.pa-wiz-aside { display: flex; justify-content: flex-end; min-width: 0; }
+/* its steps are `welcome-stage.css`; a ui Card inside one (the API key's) is a panel, not a second step */
+.pa-wiz .pa-wiz-inset [data-slot="card"] { gap: 0; padding: 0; border: 1px solid var(--line2); border-radius: 14px; background: var(--card); box-shadow: none; }
+.pa-wiz .pa-wiz-inset [data-slot="card-title"] {
+  font-family: inherit; font-weight: 600; font-size: 15px; letter-spacing: 0; line-height: 1.35;
+}
+.pa-wiz .pa-wiz-inset [data-slot="card-description"] { margin-top: 4px; color: var(--dim); font-size: 13px; line-height: 1.5; }
+.pa-wiz .pa-wiz-inset [data-slot="card-header"] { gap: 0; padding: 14px 16px 4px; }
+.pa-wiz .pa-wiz-inset [data-slot="card-content"] { padding: 12px 16px 16px; }
+
+@media (max-width: 1000px) {
+  /* the steps on a row of their own, under the logo */
+  .pa-wiz .pa-head-in { grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; height: auto; padding-top: 8px; padding-bottom: 12px; }
+  .pa-wiz-steps { grid-column: 1 / -1; grid-row: 2; padding-top: 8px; }
+  .pa-wiz-aside { min-height: 40px; }
+}
+
+@media (max-width: 640px) {
+  .pa-wiz { --gut: 16px; }
+}
+
+/* ── callbacks and the browser hand-off: a calm status card ──
+   Its ground, bar and card are the sign-in pages' (above). */
+.pa-status-col { display: flex; flex: 1 1 auto; flex-direction: column; width: 100%; max-width: 560px; margin: 0 auto; min-width: 0; }
+.pa-status-body {
+  flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center;
+  padding: 40px var(--gut) calc(40px + var(--cookie-banner-reserve, 0px));
+}
+.pa-status-box { padding: 40px 24px; text-align: center; }
+.pa-status-box [data-testid="oauth-callback-status"] { max-width: 34ch; line-height: 1.6; }

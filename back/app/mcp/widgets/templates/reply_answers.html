@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postory replies to send</title>
+<!-- @inline _base.css -->
+<style>
+  .ra-head { display: flex; align-items: center; gap: 8px; }
+  .ra-head .pk-byline { flex: 1; min-width: 0; }
+  .ra-parts { display: flex; flex-direction: column; gap: 6px; }
+  .ra-part .pk-copy { -webkit-line-clamp: unset; display: block; }
+  .ra-part-meta { margin-top: 2px; font-size: 11px; color: var(--pk-dim); font-variant-numeric: tabular-nums; }
+  /* A reply that won't go reads quieter by colour, never opacity: its red line stays >= 4.5:1. */
+  .refused .pk-copy, .refused .ra-quote p { color: var(--pk-dim); }
+  .ra-quote p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ra-quote .link { margin-top: 2px; font-size: 11.5px; }
+  .ra-error { margin: 8px 0 0; font-size: 12px; line-height: 1.4; color: var(--danger-text); overflow-wrap: anywhere; }
+  .ra-note { margin: 8px 0 0; font-size: 12px; color: var(--pk-dim); }
+  .ra-why .pk-link-btn { margin-top: 8px; }
+  .ra-noface { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--pk-wash); color: var(--pk-dim); }
+  .ra-next { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  .ra-totals { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<p class="pk-hint" id="note" hidden>Ask your AI app for the current status.</p>
+<!-- @inline _bridge.js -->
+<!-- @inline _kit.js -->
+<script>
+(function () {
+  "use strict";
+  /* "Replies to send" (v3, the landing look), display-only: the plan (who
+   * each answer goes to, its exact text, when it goes, what it costs, what
+   * can't go) or the outcome (a snapshot of each reply's status when sent).
+   * It holds no token and calls no tool; the yes is given in the chat, or on
+   * Postory's own approval page when the account asks for that. */
+  var B = window.PostoryBridge;
+  var K = window.PostoryKit;
+  var el = B.el;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var root = $("root");
+  var state = null;
+
+  function paint(node) { B.clear(root); root.appendChild(node); }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+
+  function offset(seconds) {
+    if (typeof seconds !== "number") return "";
+    if (seconds < 60) return "First";
+    var mins = Math.round(seconds / 60);
+    return mins < 60 ? "+" + mins + " min" : "+" + Math.round(mins / 6) / 10 + " h";
+  }
+
+  function outcomeState(line) {
+    if (line.status === "cancelled") return "cancelled";
+    if (!line.ok || line.status === "failed" || line.status === "skipped") return "failed";
+    if (line.status === "success" || line.status === "published") return "posted";
+    return line.kind === "queued" ? "queued" : "posting";
+  }
+
+  function tag(text, tone) { return el("span", "pk-tag" + (tone ? " is-" + tone : ""), text); }
+
+  var counts = null;
+
+  function summary() {
+    var bits = [];
+    counts = null;
+    if (state.phase === "outcome") {
+      bits.push("Reply outcomes");
+      if (state.account && state.account.handle) bits.push(K.who(state.account.platform, state.account.handle));
+      /* The host keeps this card as a saved snapshot; it never reads
+       * the viewer's clock to claim a current status. A replay was re-read at
+       * the retry, not at the send. */
+      bits.push(state.replayed ? "Status at retry" : "Status when sent");
+      counts = { posted: 0, posting: 0, queued: 0, failed: 0, cancelled: 0 };
+      (state.lines || []).forEach(function (line) { counts[outcomeState(line)]++; });
+      ["posted", "posting", "queued", "failed", "cancelled"].forEach(function (key) {
+        if (counts[key]) bits.push(counts[key] + " " + key);
+      });
+    } else {
+      bits.push("Replies to send");
+      if (state.account && state.account.handle) bits.push(K.who(state.account.platform, state.account.handle));
+      if (state.will_send || !state.refused) bits.push(plural(state.will_send || 0, "reply ready", "replies ready"));
+      if (state.refused) bits.push(state.refused + " can't send");
+    }
+    return bits.join(" · ");
+  }
+
+  /* The badges beside the header line: Approved / Needs approval, Retried. */
+  function badges() {
+    var box = el("div", "ra-totals");
+    if (state.phase === "outcome") {
+      if (state.replayed) box.appendChild(tag("Retried"));
+      var spacing = state.spacing_seconds;
+      if (counts && counts.queued && typeof spacing === "number" && spacing > 0) {
+        box.appendChild(tag(spacing === 60 ? "Published one at a time, at least 1 minute apart"
+          : "Published one at a time, at least " + spacing + " seconds apart"));
+      }
+    } else if (state.approval_required) {
+      box.appendChild(state.approval_status === "approved" ? tag("Approved", "ok") : tag("Needs approval"));
+    }
+    return box.firstChild ? box : null;
+  }
+
+  function me() {
+    var a = state.account || {};
+    return { handle: a.handle, name: a.name, avatar_url: a.avatar_url, platform: a.platform };
+  }
+
+  /* Whom the answer goes to (their initials: platform data has no picture). */
+  function target(line, side) {
+    var to = line.reply_to || {};
+    var head = el("div", "ra-head");
+    var row = head.appendChild(el("div", "pk-byline"));
+    var platform = (state.account || {}).platform || line.platform;
+    // No author known (a refused reply named by its id): a reply mark, never a "?" face.
+    if (to.author) row.appendChild(K.avatar({ handle: to.author, platform: platform }, 28));
+    else row.appendChild(el("span", "ra-noface")).appendChild(K.metricIcon("replies", 15));
+    var who = row.appendChild(el("div", "pk-who"));
+    who.appendChild(el("div", "pk-name", to.author ? "To @" + to.author : "Reply " + ((line.index || 0) + 1)));
+    K.append(head, side);
+    return head;
+  }
+
+  function answer(line) {
+    var box = el("div", "pk-answer ra-parts");
+    var parts = line.parts || [];
+    box.appendChild(K.byline(me(), { size: 22, label: "Your answer" }));
+    parts.forEach(function (p, i) {
+      var part = box.appendChild(el("div", "ra-part"));
+      part.appendChild(el("p", "pk-copy", p.text || ""));
+      var bits = [];
+      if (parts.length > 1) bits.push((i + 1) + "/" + parts.length);
+      if (typeof p.chars === "number") bits.push(p.chars + " chars");
+      if (bits.length) part.appendChild(el("div", "ra-part-meta", bits.join(" · ")));
+    });
+    return parts.length ? box : null;
+  }
+
+  function theirText(line) {
+    var to = line.reply_to || {};
+    if (!to.text) return null;
+    var q = el("div", "pk-quote");
+    q.appendChild(K.clamp(to.text, 160, "ra-quote"));
+    return q;
+  }
+
+  function planLine(line) {
+    var r = el("article", "pk-item" + (line.will_send ? "" : " refused"));
+    var side = !line.will_send ? tag("Won't send", "bad") : offset(line.offset_seconds) ? tag(offset(line.offset_seconds)) : null;
+    r.appendChild(target(line, side));
+    K.append(r, theirText(line));
+    K.append(r, answer(line));
+    K.append(r, refusal(line.error));
+    return r;
+  }
+
+  function who() {
+    var h = (state.account || {}).handle;
+    return h ? K.who(((state || {}).account || {}).platform, String(h)) : "this account";
+  }
+
+  function needsReconnect() {
+    return (state.lines || []).some(function (l) { return l.error && l.error.reconnect; });
+  }
+
+  /* Why a line won't send: the preflight issues' own words (else the
+   * refusal's), and for a dead token where to reconnect — never "fix the
+   * drafts", which no edit can do. */
+  function refusal(e) {
+    if (!e) return null;
+    var box = el("div", "ra-why");
+    var said = (e.issues || []).map(function (i) { return i.message; }).filter(Boolean);
+    if (!said.length && e.message) said = [e.message];
+    said.forEach(function (m) { box.appendChild(el("p", "ra-error", m)); });
+    if (e.reconnect) {
+      var link = state.links && state.links.reconnect;
+      if (!link) box.appendChild(el("p", "ra-note", "Reconnect " + who() + " in Postory, then ask again."));
+      else {
+        var btn = box.appendChild(el("button", "pk-link-btn", "Reconnect in Postory"));
+        btn.type = "button";
+        btn.addEventListener("click", function () {
+          var href = B.allowOrigin(link);
+          if (href) B.openLink(href);
+        });
+      }
+    }
+    return box.childNodes.length ? box : null;
+  }
+
+  function outcomeLine(line) {
+    var r = el("article", "pk-item");
+    var result = outcomeState(line);
+    var side = el("span", "ra-totals");
+    var icon = { failed: "failed", cancelled: "draft", queued: "scheduled", posted: "published", posting: "publishing" }[result];
+    if (result === "failed") side.appendChild(tag("Failed", "bad"));
+    else if (result === "cancelled") side.appendChild(tag("Cancelled"));
+    else if (result === "queued") side.appendChild(tag(line.scheduled_at ? "Scheduled for " + B.fmtDate(line.scheduled_at) : "Queued"));
+    else if (result === "posted") side.appendChild(tag("Posted", "ok"));
+    else side.appendChild(tag("Posting"));
+    side.appendChild(K.stateIcon(icon, 22));
+    r.appendChild(target(line, side));
+    K.append(r, theirText(line));
+    K.append(r, answer(line));
+    if (line.error && line.error.message) r.appendChild(el("p", "ra-error", line.error.message));
+    if (line.needs_reconnect) r.appendChild(el("p", "ra-note", "Reconnect this account in Postory, then ask again."));
+    var href = B.postLink(line.permalink);
+    if (href) {
+      var actions = r.appendChild(el("div", "pk-foot-row"));
+      var view = actions.appendChild(el("button", "pk-link-btn", "View on " + K.netName(line.platform || ((state || {}).account || {}).platform)));
+      view.type = "button";
+      view.addEventListener("click", function () { B.openLink(href); });
+    }
+    return r;
+  }
+
+  function approveButton(url) {
+    var btn = el("button", "pk-btn pk-btn-accent", "Approve in Postory");
+    btn.type = "button";
+    btn.addEventListener("click", function () {
+      var href = B.allowOrigin(url);
+      if (href) B.openLink(href);
+    });
+    return btn;
+  }
+
+  function credits(n) { return plural(n, "credit", "credits"); }
+
+  function planFooter() {
+    var box = el("div", "ra-next");
+    var bits = [];
+    var priced = typeof state.credits_total === "number";
+    if (typeof state.deliveries === "number") bits.push(plural(state.deliveries, "delivery", "deliveries"));
+    if (priced) bits.push(credits(state.credits_total));
+    if (typeof state.spacing_seconds === "number" && state.spacing_seconds >= 60) bits.push("at least " + Math.floor(state.spacing_seconds / 60) + " min apart");
+    if (typeof state.expires_in === "number") bits.push("this plan expires in " + Math.max(1, Math.round(state.expires_in / 60)) + " min");
+    if (bits.length) {
+      var totals = box.appendChild(el("div", "ra-totals"));
+      bits.forEach(function (b) { totals.appendChild(tag(b)); });
+    }
+    if (!state.will_send) {
+      box.appendChild(el("p", "pk-hint", needsReconnect()
+        ? "Nothing here can be sent until " + who() + " is reconnected in Postory."
+        : "Nothing here can be sent — ask in the chat to fix the drafts."));
+      return box;
+    }
+    if (state.approval_required && state.approval_status !== "approved") {
+      var link = state.links && state.links.approve;
+      if (link) box.appendChild(approveButton(link));
+      box.appendChild(el("p", "pk-hint", link ? "Approve there, then tell the chat to go ahead."
+        : "Approve these in Postory under Settings → AI agents, then tell the chat to go ahead."));
+      return box;
+    }
+    var n = typeof state.deliveries === "number" ? state.deliveries : state.will_send;
+    box.appendChild(el("p", "pk-hint", priced
+      ? "Nothing is sent yet — say yes in the chat to send " + plural(n, "delivery", "deliveries") + " for " + credits(state.credits_total) + "."
+      : "Nothing is sent yet — say yes in the chat to send."));
+    return box;
+  }
+
+  function render() {
+    var head = K.header("Postory", summary());
+    var lines = state.lines || [];
+    var list;
+    if (!lines.length) list = K.emptyState(state.phase === "outcome" ? "No replies were sent." : "No replies to send.");
+    else {
+      list = el("div", "pk-feed");
+      lines.forEach(function (l) { list.appendChild(state.phase === "outcome" ? outcomeLine(l) : planLine(l)); });
+    }
+    var note = $("note");
+    note.hidden = !(state.phase === "outcome" && counts && counts.queued);
+    paint(K.widget(head, badges(), list, state.phase !== "outcome" ? planFooter() : null, note.hidden ? null : note));
+  }
+
+  /* Raw mode (_kit.js raw): the plan or the outcome as text and platform links.
+   * Never an approval link — the footer then names where to approve. */
+  var RECONNECT = { reauth_required: 1, reconnect_required: 1, x_reauth_required: 1 };
+  function rawError(v) {
+    var R = K.raw, e = R.obj(v);
+    if (!K.isObj(v)) return undefined;
+    var issues = R.rows(e.issues).slice(0, 3).map(function (i) {
+      return { code: R.str(i.code, 64), message: R.text(i.message, 600) };
+    }).filter(function (i) { return i.message; });
+    var codes = [R.str(e.code, 64)].concat(issues.map(function (i) { return i.code; }));
+    return { code: R.str(e.code, 64), message: R.text(e.message, 600), issues: issues,
+             reconnect: codes.some(function (c) { return c && RECONNECT.hasOwnProperty(c); }) };
+  }
+
+  function fromRaw(body) {
+    var R = K.raw;
+    var out = { v: 1, widget: "reply_answers", args: {}, raw: true, account: R.account(body) };
+    var acting = R.obj(body.acting_as);
+    var platform = R.acting(acting);
+    if (out.account.handle) out.account.platform = platform;
+    if (Array.isArray(body.results)) {
+      out.phase = "outcome";
+      out.lines = R.rows(body.results).map(function (l) {
+        var pv = R.obj(l.preview), to = R.obj(pv.reply_to);
+        var parts = R.rows(pv.parts).map(function (p) { return { text: R.text(p.text) || "", chars: R.num(p.chars) }; });
+        var failure = rawError(l.error) || (R.text(l.last_error, 600) ? { message: R.text(l.last_error, 600) } : undefined);
+        var permalink = B.postLink(l.permalink);
+        return { index: R.num(l.index), ok: l.ok === true, kind: R.str(l.kind, 20), status: R.str(l.status, 20),
+                 scheduled_at: R.str(l.scheduled_at, 40), permalink: permalink, platform: R.platform(permalink), error: failure,
+                 reply_to: { author: R.handle(to.author, platform), text: R.text(to.text) }, parts: parts,
+                 needs_reconnect: l.needs_reconnect === true };
+      });
+      ["sent", "queued", "failed"].forEach(function (k) { out[k] = R.num(body[k]) || 0; });
+      out.spacing_seconds = R.num(body.spacing_seconds);
+      out.replayed = body.replayed === true;
+      return out;
+    }
+    var cost = R.obj(body.cost);
+    out.phase = "plan";
+    out.lines = R.rows(body.items).map(function (l) {
+      var pv = R.obj(l.preview), to = R.obj(pv.reply_to);
+      var parts = R.rows(pv.parts).map(function (p) { return { text: R.text(p.text) || "", chars: R.num(p.chars) }; });
+      return { index: R.num(l.index), will_send: l.will_send === true,
+               reply_to: { author: R.handle(to.author, platform), text: R.text(to.text) }, parts: parts,
+               offset_seconds: R.num(l.offset_seconds), error: rawError(l.error) };
+    });
+    out.will_send = R.num(body.will_send) || 0;
+    out.refused = R.num(body.refused) || 0;
+    out.deliveries = R.num(cost.deliveries);
+    var total = R.num(cost.credits_total);
+    out.credits_total = typeof total === "number" && total > 0 && total <= 100000 ? total : undefined;
+    out.spacing_seconds = R.num(body.spacing_seconds);
+    out.expires_in = R.num(body.expires_in);
+    out.approval_required = body.approval_required === true;
+    out.approval_status = R.str(body.approval_status, 20);
+    return out;
+  }
+
+  function loadingView() {
+    var list = el("div", "pk-feed pk-skel");
+    list.setAttribute("aria-busy", "true");
+    for (var i = 0; i < 2; i++) {
+      var c = list.appendChild(el("div", "pk-item"));
+      c.appendChild(el("span", "pk-bone")).style.width = "40%";
+      c.appendChild(el("span", "pk-bone")).style.width = "90%";
+      c.appendChild(el("span", "pk-bone pk-bone-thin")).style.width = "60%";
+    }
+    paint(K.widget(K.header("Postory", "Loading replies…"), list));
+  }
+
+  loadingView();
+  B.start({
+    name: "reply_answers",
+    fromRaw: fromRaw,
+    onInput: function () { if (!state) loadingView(); },
+    onResult: function (p) {
+      p.lines = Array.isArray(p.lines) ? p.lines : [];
+      state = p;
+      render();
+    },
+    onError: function (msg) {
+      if (!state) paint(K.widget(K.header("Postory", "Replies to send"), K.errorState(msg)));
+    }
+  });
+})();
+</script>
+</body>
+</html>

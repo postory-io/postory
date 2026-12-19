@@ -1,0 +1,15 @@
+{% extends "layouts/tx.html.j2" %}
+{% import "_components.html.j2" as c %}
+{# Tx family (mcp_first_publish), cut to the 60-word budget:
+   what happened, what to do if it was not you (the button follows the colon),
+   the pause alternative as the small line under it. client_name and
+   account_label arrive HTML-escaped from tasks/mcp_emails.py::_context, so
+   they print |safe here — autoescaping them again would show "&amp;". #}
+{% block headline %}An AI app just published for you{% endblock %}
+{% block content %}
+{% call c.p_rich() %}<strong>{{ client_name|safe }}</strong> published a post to {{ account_label|safe }} through your Postory account.{% endcall %}
+{{ c.p("Not you? Disconnect the app to stop it now, including anything it scheduled:") }}
+{% endblock %}
+{% block after_cta %}{{ super() }}
+{{ c.muted("Or turn on “Pause AI access” there to block every AI app.") }}
+{% endblock %}

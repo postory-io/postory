@@ -1,0 +1,521 @@
+/* ──────────────────────────────────────────────────────────────
+   The public pages' frame (the home page first, then every page that
+   shares its blocks): a calm warm-white ground, an aurora gradient field
+   behind the hero, rounded white cards with a soft border and shadow,
+   Manrope headings, sentence-case labels and the lime accent. The home
+   page's own blocks: components/landing/home/home.css.
+
+   Plain CSS on purpose, scoped under `.pf-site`: the look lives in
+   descendant rules (a card's hover lifts it and recolours its heading and
+   arrow at once), which Tailwind utilities would spell out on every
+   element. Unlayered, so it outranks Tailwind's layered utilities on
+   the shared Header and Footer it restyles.
+
+   Light is the default ground (ThemeProvider: light, no system) and
+   `.dark` swaps the scale (tokens: app/globals.css). On the light ground
+   small accent text uses the deeper `--spot-text` so it stays readable.
+
+   A page or area file that overrides a rule here outranks it by
+   specificity, never by load order: dev and client-side navigation insert
+   CSS chunks in a different order than a hard load, so an equal-specificity
+   override wins on one and loses on the other. Compound the frame class
+   on the same element (`.pf-hero.tf-hero h1`, `.pf-ev.pv-case`) or prefix
+   the panel (`.pf-ev .pv-letter p` beats `.pf-cap p`).
+   ────────────────────────────────────────────────────────────── */
+
+/* The tokens (--bg, --panel, --line2, --spot-text, --disp, --aurora-*…)
+   are global, in app/globals.css, so the app shares them. */
+.pf-site {
+  --gut: 34px;
+  /* the width of the home's wide cards (its in-action plate, the fact strip)
+     — every page's hero media, mode card and plate reads it,
+     so the product pages line up with the home */
+  --wide: 1320px;
+  --card-r: 18px;
+  --card-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent), 0 8px 24px -12px color-mix(in srgb, var(--ink) 14%, transparent);
+  --card-shadow-hi: 0 2px 6px color-mix(in srgb, var(--ink) 5%, transparent), 0 22px 44px -18px color-mix(in srgb, var(--ink) 26%, transparent);
+  /* the accent words of a heading: the deep lime, darkening toward the ink */
+  --accent-ink: linear-gradient(100deg, var(--spot-text) 10%, color-mix(in srgb, var(--spot-text) 72%, var(--ink)) 90%);
+
+  min-height: 100vh;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--body);
+  overflow-x: clip;
+  padding-bottom: 40px;
+}
+.dark .pf-site { --accent-ink: linear-gradient(100deg, var(--spot) 10%, var(--brand) 90%); }
+.pf-site ::selection { background: var(--spot); color: var(--spot-ink); }
+
+/* anchors land below the sticky 64px header */
+.pf-site [id] { scroll-margin-top: 72px; }
+
+.pf-frame { position: relative; max-width: 1440px; margin: 0 auto; }
+
+/* the logo glyph as a mask, so it takes whatever colour it is given */
+.pf-site .mark {
+  display: block; background: currentColor;
+  -webkit-mask: url("/postory.svg") center/contain no-repeat;
+  mask: url("/postory.svg") center/contain no-repeat;
+}
+
+/* ── shared Header ──
+   The header sits in .pf-frame (the content width); its bar — the frosted
+   fill and the rule under it — spans the whole window: a ::before bled out to
+   the viewport's edges (.pf-site's overflow-x: clip trims the scrollbar's
+   width), while the logo, links and account stay inside the frame. */
+.pf-site .site-header { background: none; isolation: isolate; }
+.pf-site .site-header::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  top: 0; bottom: 0; left: calc(50% - 50vw); right: calc(50% - 50vw);
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
+  border-bottom: 1px solid color-mix(in srgb, var(--line2) 70%, transparent);
+}
+.pf-site .site-header > div { max-width: 1440px; height: 64px; padding: 0 var(--gut); }
+.pf-site .site-header [data-slot="navigation-menu-list"] { gap: 2px; }
+.pf-site .site-header [data-slot="navigation-menu-list"] > [data-slot="navigation-menu-item"] > [data-slot="navigation-menu-trigger"],
+.pf-site .site-header [data-slot="navigation-menu-list"] > [data-slot="navigation-menu-item"] > [data-slot="navigation-menu-link"] {
+  background: none; border-radius: 999px; color: var(--dim);
+  font-family: var(--body); font-size: 14.5px; font-weight: 500; letter-spacing: 0; text-transform: none;
+  padding: 8px 14px;
+}
+.pf-site .site-header [data-slot="navigation-menu-list"] > [data-slot="navigation-menu-item"] > [data-slot="navigation-menu-trigger"]:hover,
+.pf-site .site-header [data-slot="navigation-menu-list"] > [data-slot="navigation-menu-item"] > [data-slot="navigation-menu-trigger"][data-state="open"],
+.pf-site .site-header [data-slot="navigation-menu-list"] > [data-slot="navigation-menu-item"] > [data-slot="navigation-menu-link"]:hover {
+  color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.pf-site .site-header [data-slot="navigation-menu-content"] { border-radius: 18px; }
+.pf-site .site-header [data-slot="button"] {
+  border-radius: 999px; font-family: var(--body); font-weight: 600;
+  font-size: 14px; letter-spacing: 0; text-transform: none;
+}
+.pf-site .site-header a[data-slot="button"][href="/register"] {
+  background: var(--spot); color: var(--spot-ink); border: 1px solid var(--spot);
+  box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--spot) 90%, transparent);
+}
+.pf-site .site-header a[data-slot="button"][href="/register"]:hover { background: var(--brand); border-color: var(--brand); color: var(--spot-ink); }
+.pf-site .site-header a[data-slot="button"][href="/login"] { border: 1px solid var(--line2); background: var(--card); color: var(--ink); }
+.pf-site .site-header a[data-slot="button"][href="/login"]:hover { border-color: color-mix(in srgb, var(--ink) 25%, var(--line2)); background: var(--card); }
+.pf-site .site-header .theme-toggle {
+  width: 36px; height: 36px; border: 1px solid var(--line2); border-radius: 999px; color: var(--dim); background: var(--card);
+}
+.pf-site .site-header .theme-toggle:hover { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 25%, var(--line2)); }
+.pf-site .site-header .theme-toggle svg { width: 16px; height: 16px; }
+
+/* ── hero: the home page's (every public page in its look) —
+   centred, the engraved pen strokes quiet behind the headline, a big balanced
+   H1, one dim line, one primary button, the meta line under it. A page's own
+   hero compounds this (`.pf-hero.hm-hero`, `.pf-hero.pf-fhero`). ── */
+.pf-hero { position: relative; isolation: isolate; padding: 104px var(--gut) 64px; text-align: center; }
+.pf-hero::before {
+  content: ""; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; pointer-events: none;
+  background: linear-gradient(105deg, transparent, var(--hero-stroke-color) 30%, transparent 48%, transparent 58%, var(--hero-stroke-color) 80%, transparent 108%);
+  mask: var(--hero-strokes) center / cover no-repeat;
+}
+.pf-hero .in { position: relative; z-index: 1; }
+/* The old ghost glyphs behind heroes and closes: the aurora field replaces them. */
+.pf-site .pf-ghost { display: none; }
+.pf-eyebrow {
+  display: inline-flex; align-items: center; gap: 9px; color: var(--spot-text);
+  font-family: var(--body); font-size: 13.5px; font-weight: 600; letter-spacing: 0; text-transform: none;
+}
+.pf-eyebrow s {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--spot); text-decoration: none; flex: 0 0 auto;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--spot-text) 20%, transparent);
+}
+/* platform tiles: a rounded icon tile beside each name (the sign-in showcase) */
+.pf-platforms { gap: 14px; flex-wrap: wrap; }
+.pf-platforms > span { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); }
+.pf-platforms i {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--line2); background: var(--card);
+  color: var(--ink); box-shadow: var(--card-shadow); transition: border-color .15s ease, color .15s ease;
+}
+.pf-platforms i svg { width: 14px; height: 14px; }
+.pf-platforms > span:hover i { border-color: var(--spot-text); color: var(--spot-text); }
+.pf-hero h1 {
+  font-family: var(--disp); font-weight: 800; letter-spacing: -.04em; line-height: 1.04;
+  font-size: clamp(36px, 6.1vw, 90px); margin: 0 auto; max-width: 16ch; color: var(--ink); text-wrap: balance;
+}
+.pf-hero h1 em, .pf-sechd h2 em, .pf-end h2 em {
+  font-style: normal; color: var(--spot-text);
+  background: var(--accent-ink); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+.pf-lede { color: var(--dim); font-size: 18px; line-height: 1.65; max-width: 54ch; margin: 26px 0 0; }
+.pf-lede b { color: var(--ink); font-weight: 600; }
+/* the hero's one dim line, as the home's (.hm-sub) */
+.pf-hero .pf-lede { margin: 30px auto 0; max-width: 46ch; font-size: clamp(17px, 1.45vw, 21px); line-height: 1.55; text-wrap: balance; }
+.pf-hero .pf-go { justify-content: center; margin-top: 40px; }
+.pf-hero .pf-btn { padding: 16px 26px; font-size: 16px; }
+.pf-hero .pf-meta { margin-top: 16px; }
+/* a hero's second way in, as a quiet text link under the one button */
+.pf-site .pf-golink {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 18px;
+  color: var(--spot-text); font-size: 15px; font-weight: 600; text-decoration: none;
+}
+.pf-site .pf-golink:hover { text-decoration: underline; }
+.pf-site .pf-golink:focus-visible { outline: 2px solid var(--spot-text); outline-offset: 3px; border-radius: 4px; }
+
+.pf-go { display: flex; align-items: center; gap: 12px; margin-top: 36px; flex-wrap: wrap; }
+.pf-btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 14px 22px; border: 1px solid var(--line2); border-radius: 12px;
+  font-family: var(--body); font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none;
+  text-decoration: none; color: var(--ink); background: var(--card);
+  box-shadow: var(--card-shadow);
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+.pf-btn .arw { transition: transform .15s ease; }
+.pf-btn:hover { transform: translateY(-1px); box-shadow: var(--card-shadow-hi); }
+.pf-btn:hover .arw { transform: translateX(3px); }
+.pf-btn.solid {
+  background: var(--spot); border-color: var(--spot); color: var(--spot-ink);
+  box-shadow: 0 1px 0 color-mix(in srgb, #fff 40%, transparent) inset, 0 10px 26px -10px color-mix(in srgb, var(--spot-text) 70%, transparent);
+}
+.pf-btn.solid:hover { background: var(--brand); border-color: var(--brand); color: var(--spot-ink); }
+.pf-btn.ghost:hover { border-color: color-mix(in srgb, var(--ink) 22%, var(--line2)); }
+.pf-btn:focus-visible { outline: 2px solid var(--spot-text); outline-offset: 3px; }
+.pf-meta {
+  margin-top: 18px; color: var(--faint); font-family: var(--body);
+  font-size: 13.5px; letter-spacing: 0; line-height: 1.7;
+}
+.pf-meta a { color: var(--spot-text); font-weight: 600; text-decoration: none; }
+.pf-meta a:hover { text-decoration: underline; }
+
+.pf-proof { display: flex; align-items: center; gap: 14px; margin-top: 28px; }
+.pf-hero .pf-proof { justify-content: center; }
+.pf-proof .faces { display: flex; }
+.pf-proof .faces img {
+  width: 34px; height: 34px; object-fit: cover; border-radius: 50%; border: 2px solid var(--card);
+  margin-left: -9px; background: var(--panel); box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.pf-proof .faces img:first-child { margin-left: 0; }
+.pf-proof span { color: var(--dim); font-family: var(--body); font-size: 14px; letter-spacing: 0; }
+.pf-proof span b { color: var(--ink); font-weight: 600; }
+
+/* ── cards: the home page's soft branded gradient (its .hm-card) for every
+   page — 30px corners, two tinted corners on --card; `data-tone` picks the
+   pair. Its own class so home.css's equal-weight .hm-card overrides never race
+   it on load order. `.pf-mat` is the dark mat a capture sits on (.hm-frame). ── */
+.pf-site .pf-card {
+  --t1: var(--spot); --t2: var(--aurora-5); --mix: 34%;
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--line2) 70%, transparent); border-radius: 30px;
+  background:
+    radial-gradient(110% 80% at 0% 0%, color-mix(in srgb, var(--t1) var(--mix), transparent), transparent 62%),
+    radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--t2) var(--mix), transparent), transparent 64%),
+    var(--card);
+  color: var(--ink);
+}
+.dark .pf-site .pf-card { --mix: 16%; }
+.pf-site .pf-card[data-tone="peach"] { --t1: var(--aurora-3); --t2: var(--aurora-5); }
+.pf-site .pf-card[data-tone="olive"] { --t1: var(--spot-text); --t2: var(--spot); }
+.pf-site .pf-card[data-tone="sky"] { --t1: var(--aurora-2); --t2: var(--aurora-1); }
+.pf-site .pf-mat {
+  position: relative; overflow: hidden; padding: 8px; border-radius: 24px;
+  background: linear-gradient(160deg, #2a2a26, #141413 70%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07), 0 22px 44px -26px rgb(20 20 19 / .55);
+}
+.dark .pf-site .pf-mat { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07), 0 22px 44px -28px rgb(0 0 0 / .9); }
+
+/* the number strip as one soft card: the figures centred, hairlines between */
+.pf-strip.pf-card { gap: 0; max-width: var(--wide); margin: 8px auto 0; padding: 30px 0; width: calc(100% - 2 * var(--gut)); box-sizing: border-box; }
+.pf-strip.pf-card .pf-stat { padding: 6px 22px; border: 0; border-radius: 0; background: none; box-shadow: none; text-align: center; }
+.pf-strip.pf-card .pf-stat + .pf-stat { border-left: 1px solid color-mix(in srgb, var(--line2) 80%, transparent); }
+.pf-strip.pf-card .pf-stat b { font-size: clamp(34px, 3.6vw, 52px); letter-spacing: -.04em; }
+.pf-strip.pf-card .pf-stat span { justify-content: center; margin-top: 14px; }
+
+/* ── numbers: rounded stat cards ── */
+.pf-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding: 8px var(--gut) 0; }
+.pf-stat {
+  position: relative; display: block; padding: 22px 24px 22px; border-radius: var(--card-r);
+  border: 1px solid var(--line2); background: var(--card); box-shadow: var(--card-shadow);
+  text-decoration: none; color: inherit; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+a.pf-stat:hover { transform: translateY(-2px); box-shadow: var(--card-shadow-hi); border-color: color-mix(in srgb, var(--spot-text) 30%, var(--line2)); }
+.pf-stat b {
+  display: block; font-family: var(--disp); font-weight: 800; font-size: clamp(30px, 3vw, 42px);
+  letter-spacing: -.03em; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.pf-stat span {
+  display: flex; align-items: center; gap: 9px; margin-top: 12px;
+  color: var(--dim); font-family: var(--body); font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none;
+}
+a.pf-stat:hover span { color: var(--ink); }
+/* Label-row icons: the small line icon before a label — the stats, the
+   guarantees, /pricing's assurance strip, the MCP access eyebrow. One size,
+   16px. A row joins by adding its selector here, never by
+   restating the values. `:where` keeps this at .pf-site's weight so a row's
+   own exception (a payment wordmark) still outranks it. Colour is each
+   row's own: --spot-text here; the guarantees and the MCP eyebrow inherit
+   their label's. */
+.pf-site :where(.pf-stat span, .pf-trust .k, .pp-assure li, .ba-finds .k, .pf-cap .tag.pf-tagicon, .mcp-access .pf-eyebrow) > svg {
+  width: 16px; height: 16px; flex: 0 0 16px; margin-block: -1px;
+}
+.pf-site :where(.pf-stat span, .pp-assure li, .ba-finds .k, .pf-cap .tag.pf-tagicon) > svg { color: var(--spot-text); }
+.pf-site .pf-stat span > svg {
+  box-sizing: content-box; padding: 6px; border-radius: 9px; flex-basis: 16px;
+  background: color-mix(in srgb, var(--spot) 26%, var(--card));
+}
+@keyframes pf-pulse { 0%, 100% { opacity: .25 } 50% { opacity: 1 } }
+
+/* ── FIG · a product clip in a rounded window ── */
+.pf-fig { position: relative; isolation: isolate; padding: 64px var(--gut) 40px; }
+.pf-fig::before {
+  content: ""; position: absolute; inset: 120px 4% 0; z-index: -1; pointer-events: none; border-radius: 50%;
+  background:
+    radial-gradient(40% 60% at 20% 40%, color-mix(in srgb, var(--aurora-1) 30%, transparent), transparent 70%),
+    radial-gradient(40% 60% at 80% 40%, color-mix(in srgb, var(--aurora-3) 30%, transparent), transparent 70%),
+    radial-gradient(40% 50% at 50% 70%, color-mix(in srgb, var(--spot) 26%, transparent), transparent 70%);
+  filter: blur(30px);
+}
+.pf-fighd {
+  display: flex; align-items: baseline; gap: 16px; padding: 0 4px 16px;
+  color: var(--faint); font-family: var(--body); font-size: 14px; letter-spacing: 0; text-transform: none;
+}
+.pf-fighd h2 { margin: 0; color: var(--ink); font-family: var(--disp); font-weight: 700; font-size: 22px; letter-spacing: -.015em; }
+.pf-plate {
+  position: relative; border: 1px solid color-mix(in srgb, var(--line2) 80%, transparent); border-radius: 22px;
+  background: var(--card); overflow: hidden; padding-top: 40px;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 5%, transparent), 0 40px 80px -30px color-mix(in srgb, var(--ink) 38%, transparent);
+}
+/* the window bar: three dots on a soft strip */
+.pf-plate::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 40px;
+  border-bottom: 1px solid var(--line);
+  background:
+    radial-gradient(circle at 22px 20px, #ff6159 5px, transparent 5.5px),
+    radial-gradient(circle at 40px 20px, #ffbd2e 5px, transparent 5.5px),
+    radial-gradient(circle at 58px 20px, #28c941 5px, transparent 5.5px),
+    var(--panel);
+}
+
+/* the MCP clip as the home's in-action plate:
+   a centred head, the window in one big soft card, no window bar */
+.pf-fig.pf-demo { padding: 112px var(--gut) 0; }
+.pf-fig.pf-demo::before { display: none; }
+.pf-demo .pf-fighd { flex-direction: column; align-items: center; gap: 12px; padding: 0 0 36px; text-align: center; }
+.pf-demo .pf-fighd h2 { font-weight: 800; font-size: clamp(30px, 3.4vw, 48px); line-height: 1.04; letter-spacing: -.04em; }
+.pf-demo .pf-card { max-width: var(--wide); margin: 0 auto; padding: 18px; border-radius: 36px; }
+/* the window sits on the home's dark mat, like a screen in its bezel */
+.pf-demo .pf-plate {
+  padding: 8px; border: 0; border-radius: 24px;
+  background: linear-gradient(160deg, #2a2a26, #141413 70%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07), 0 22px 44px -26px rgb(20 20 19 / .55);
+}
+.dark .pf-demo .pf-plate { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07), 0 22px 44px -28px rgb(0 0 0 / .9); }
+.pf-demo .pf-plate::before { display: none; }
+.pf-demo .pf-plate > :not(.box) { overflow: hidden; border-radius: 16px; }
+
+/* ── section head: the home's (.hm-head) — centred, big, generous room above,
+   one dim line under. An eyebrow without its dot is a small lime tag above. ── */
+.pf-sechd { padding: 136px var(--gut) 52px; text-align: center; }
+.pf-sechd h2 {
+  margin: 14px auto 0; font-family: var(--disp); font-weight: 800; letter-spacing: -.04em; line-height: 1.04;
+  font-size: clamp(34px, 4.5vw, 64px); color: var(--ink); max-width: 22ch; text-wrap: balance;
+}
+.pf-sechd p { margin: 18px auto 0; color: var(--dim); font-size: 18.5px; line-height: 1.6; max-width: 46ch; text-wrap: balance; }
+.pf-sechd .pf-eyebrow:not(:has(> s)) {
+  padding: 6px 12px; border-radius: 999px;
+  background: color-mix(in srgb, var(--spot) 34%, var(--card)); color: var(--spot-text);
+  font-size: 13px; font-weight: 650;
+}
+.dark .pf-sechd .pf-eyebrow:not(:has(> s)) { background: color-mix(in srgb, var(--spot) 16%, var(--card)); }
+.pf-sechd .pf-eyebrow:not(:has(> s)) + h2 { margin-top: 20px; }
+
+/* ── product rows: one rounded card each ── */
+.pf-caps { display: flex; flex-direction: column; gap: 18px; padding: 0 var(--gut); }
+.pf-cap {
+  display: grid; grid-template-columns: 64px minmax(0, 52ch) minmax(0, 1fr);
+  gap: 0 36px; align-items: start; padding: 30px 30px 30px 28px;
+  border: 1px solid var(--line2); border-radius: 22px; background: var(--card); box-shadow: var(--card-shadow);
+  text-decoration: none; color: inherit; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.pf-cap:hover { transform: translateY(-2px); box-shadow: var(--card-shadow-hi); border-color: color-mix(in srgb, var(--spot-text) 26%, var(--line2)); }
+.pf-cap { position: relative; }
+/* the title's link covers the whole row; a row's `pages` links sit above it */
+.pf-cap .go { color: inherit; text-decoration: none; outline: none; }
+.pf-cap .go::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.pf-cap:has(.go:focus-visible) { outline: 2px solid var(--spot-text); outline-offset: 3px; }
+.pf-cap .n {
+  display: grid; place-items: center; width: 52px; height: 52px; border-radius: 15px;
+  font-family: var(--disp); font-weight: 800; font-size: 19px; line-height: 1;
+  letter-spacing: -.02em; color: var(--spot-ink); background: color-mix(in srgb, var(--spot) 70%, var(--card));
+  transition: background-color .15s ease;
+}
+.pf-cap:hover .n { background: var(--spot); }
+.pf-cap .tag {
+  display: inline-flex; align-items: center; gap: 7px; margin-bottom: 10px; padding: 3px 10px; border-radius: 999px;
+  color: var(--dim); background: var(--panel); font-family: var(--body);
+  font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none;
+}
+.pf-cap h3 {
+  margin: 0; font-family: var(--disp); font-weight: 700; letter-spacing: -.02em;
+  font-size: 23px; line-height: 1.25; color: var(--ink); transition: color .15s ease;
+}
+.pf-cap:hover h3 { color: var(--spot-text); }
+.pf-cap .arw {
+  margin-left: 6px; font-family: var(--body); font-weight: 400; font-size: 16px;
+  color: var(--faint); transition: color .15s ease, margin-left .15s ease;
+}
+.pf-cap:hover .arw { color: var(--spot-text); margin-left: 10px; }
+.pf-cap p { margin: 10px 0 0; color: var(--dim); font-size: 15.5px; line-height: 1.7; max-width: 62ch; }
+
+.pf-ev {
+  align-self: center; justify-self: end; width: 100%; max-width: 520px;
+  border: 1px solid var(--line2); border-radius: 16px; background: var(--bg); padding: 13px 15px;
+  font-family: var(--body); font-size: 12.5px; color: var(--faint);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 60%, transparent);
+}
+/* the panels' own scenes: panels.css */
+
+/* ── guarantees: three cards with tinted icon tiles ── */
+.pf-trust { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; padding: 96px var(--gut) 0; }
+.pf-trust > div { padding: 26px 26px 28px; border: 1px solid var(--line2); border-radius: 20px; background: var(--card); box-shadow: var(--card-shadow); }
+.pf-trust .k {
+  display: flex; align-items: center; gap: 10px; color: var(--spot-text);
+  font-family: var(--body); font-size: 13.5px; font-weight: 600; letter-spacing: 0; text-transform: none;
+}
+.pf-site .pf-trust .k > svg {
+  box-sizing: content-box; padding: 9px; border-radius: 12px; flex-basis: 16px;
+  background: color-mix(in srgb, var(--spot) 30%, var(--card)); color: var(--spot-text);
+}
+.pf-trust > div:nth-child(2) .k > svg { background: color-mix(in srgb, var(--aurora-2) 26%, var(--card)); color: color-mix(in srgb, var(--aurora-2) 55%, var(--ink)); }
+.pf-trust > div:nth-child(3) .k > svg { background: color-mix(in srgb, var(--aurora-3) 26%, var(--card)); color: color-mix(in srgb, var(--aurora-3) 60%, var(--ink)); }
+.pf-trust h3 { margin: 16px 0 0; font-family: var(--disp); font-weight: 700; font-size: 20px; letter-spacing: -.015em; color: var(--ink); }
+.pf-trust p { margin: 8px 0 0; color: var(--dim); font-size: 15px; line-height: 1.65; }
+
+/* ── instant tools: a list of rounded link cards ── */
+.pf-index { display: flex; flex-direction: column; gap: 12px; padding: 0 var(--gut); }
+.pf-index a {
+  display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; gap: 0 26px; align-items: center;
+  padding: 22px 26px; border: 1px solid var(--line2); border-radius: 18px; background: var(--card); box-shadow: var(--card-shadow);
+  text-decoration: none; color: inherit; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.pf-index a:hover { transform: translateY(-2px); box-shadow: var(--card-shadow-hi); border-color: color-mix(in srgb, var(--spot-text) 26%, var(--line2)); }
+.pf-index a:focus-visible { outline: 2px solid var(--spot-text); outline-offset: 3px; }
+.pf-index .k {
+  justify-self: start; padding: 4px 11px; border-radius: 999px; background: var(--panel);
+  color: var(--dim); font-family: var(--body); font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none;
+}
+.pf-index .k.free { color: var(--run-text); background: color-mix(in srgb, var(--run) 14%, var(--card)); }
+.pf-index h3 { margin: 0; font-family: var(--disp); font-weight: 700; letter-spacing: -.015em; font-size: 20px; color: var(--ink); }
+.pf-index a:hover h3 { color: var(--spot-text); }
+.pf-index p { margin: 6px 0 0; color: var(--dim); font-size: 15px; line-height: 1.6; max-width: 74ch; }
+.pf-index .go {
+  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
+  background: var(--panel); color: var(--dim); font-size: 16px; transition: background-color .15s ease, color .15s ease;
+}
+.pf-index a:hover .go { background: var(--spot); color: var(--spot-ink); }
+
+/* ── voices: two rows sliding in opposite directions (closing.tsx → CreatorQuotes). Each
+   track holds its cards twice and slides by half its width, a seamless loop; a
+   group must stay wider than the frame. Reduced motion: a static grid. ── */
+.pf-voices { display: flex; flex-direction: column; gap: 16px; padding: 6px 0 20px; }
+.pf-marq {
+  overflow: hidden; padding: 6px 0 14px;
+  mask-image: linear-gradient(to right, transparent, #000 var(--gut), #000 calc(100% - var(--gut)), transparent);
+}
+.pf-marq .trk { display: flex; width: max-content; animation: pf-marq-l 60s linear infinite; }
+.pf-marq .trk.rev { animation-name: pf-marq-r; }
+.pf-marq:hover .trk, .pf-marq:focus-within .trk { animation-play-state: paused; }
+/* Keyboard focus stops the row at its start, with the real (not aria-hidden) cards in
+   view, so the browser can scroll the focused card into sight. */
+.pf-marq:has(:focus-visible) .trk { animation: none; }
+.pf-marq .grp { display: flex; gap: 16px; padding-right: 16px; }
+@keyframes pf-marq-l { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes pf-marq-r { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+/* the sign-in wall's quote card (AuthShowcase) */
+.pf-voice {
+  position: relative; display: flex; flex-direction: column; flex: none; width: min(80vw, 340px); min-width: 0;
+  border: 1px solid var(--line2); border-radius: 18px; background: var(--card); box-shadow: var(--card-shadow);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.pf-voice:hover { border-color: color-mix(in srgb, var(--spot-text) 35%, var(--line2)); box-shadow: var(--card-shadow-hi); }
+.pf-voice:has(.hd a:focus-visible) { outline: 2px solid var(--spot-text); outline-offset: 2px; }
+.pf-voice .hd {
+  display: flex; align-items: center; gap: 10px; padding: 14px 16px 0;
+  color: var(--faint); font-family: var(--body); font-size: 13px; letter-spacing: 0; text-transform: none;
+}
+.pf-voice .hd img { width: 30px; height: 30px; object-fit: cover; border-radius: 50%; }
+.pf-voice .hd a { color: inherit; text-decoration: none; outline: none; }
+.pf-voice .hd a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.pf-voice .hd b { white-space: nowrap; color: var(--ink); font-weight: 600; text-transform: none; letter-spacing: 0; font-size: 14px; }
+.pf-voice .hd svg { margin-left: auto; width: 13px; height: 13px; color: var(--ink); }
+.pf-voice p { margin: 0; padding: 12px 16px 18px; color: var(--dim); font-size: 15px; line-height: 1.65; white-space: pre-line; }
+
+/* ── close: a rounded panel on the aurora ── */
+.pf-end {
+  position: relative; isolation: isolate; overflow: hidden; margin: 96px var(--gut) 0; padding: 88px 48px 92px;
+  border-radius: 32px; text-align: center; border: 1px solid color-mix(in srgb, var(--line2) 70%, transparent);
+  background: var(--card); box-shadow: var(--card-shadow);
+}
+.pf-end::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(40% 70% at 10% 0%, color-mix(in srgb, var(--aurora-1) 34%, transparent), transparent 70%),
+    radial-gradient(40% 70% at 90% 0%, color-mix(in srgb, var(--aurora-3) 36%, transparent), transparent 70%),
+    radial-gradient(50% 60% at 50% 110%, color-mix(in srgb, var(--spot) 40%, transparent), transparent 70%),
+    radial-gradient(30% 50% at 70% 60%, color-mix(in srgb, var(--aurora-4) 22%, transparent), transparent 72%);
+}
+.pf-end .in { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; }
+.pf-end h2 {
+  font-family: var(--disp); font-weight: 800; letter-spacing: -.035em; line-height: 1.04;
+  font-size: clamp(36px, 5vw, 68px); margin: 0; max-width: 16ch; color: var(--ink);
+}
+.pf-end p { margin: 20px 0 0; color: var(--dim); font-size: 17px; line-height: 1.7; max-width: 52ch; }
+.pf-end .pf-go { justify-content: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-voices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 6px var(--gut) 20px; }
+  .pf-marq, .pf-marq .trk, .pf-marq .grp { display: contents; animation: none; }
+  .pf-marq .grp[aria-hidden] { display: none; }
+  .pf-voice { width: auto; }
+  .pf-cap, .pf-cap:hover, .pf-stat, a.pf-stat:hover, .pf-index a:hover, .pf-btn:hover { transform: none; }
+}
+
+@media (max-width: 1100px) {
+  .pf-voices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 900px) {
+  .pf-site { --gut: 18px; padding-bottom: 24px; }
+  .pf-hero { display: flex; flex-direction: column; }
+  .pf-strip { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pf-stat { padding: 18px 18px 18px; }
+  .pf-strip.pf-card { gap: 22px 0; padding: 24px 0; border-radius: 24px; }
+  .pf-strip.pf-card .pf-stat { padding: 4px 12px; }
+  .pf-strip.pf-card .pf-stat:nth-child(odd) { border-left: 0; }
+  .pf-strip.pf-card .pf-stat span { flex-direction: column; gap: 8px; }
+  .pf-cap { grid-template-columns: minmax(0, 1fr); gap: 14px 0; padding: 22px 20px; }
+  .pf-cap .n { width: 44px; height: 44px; font-size: 16px; border-radius: 13px; }
+  .pf-ev { grid-column: 1; margin-top: 6px; justify-self: stretch; max-width: none; }
+  .pf-fig { padding: 40px var(--gut) 24px; }
+  .pf-fig.pf-demo { padding: 72px var(--gut) 0; }
+  .pf-demo .pf-card { padding: 10px; border-radius: 24px; }
+  .pf-demo .pf-plate { border-radius: 17px; }
+  .pf-hero { padding: 64px var(--gut) 56px; }
+  .pf-sechd { padding: 88px var(--gut) 32px; }
+  .pf-trust { grid-template-columns: 1fr; gap: 12px; padding-top: 64px; }
+  .pf-end { margin: 64px var(--gut) 0; padding: 56px 22px 60px; }
+}
+
+@media (max-width: 640px) {
+  .pf-platforms { gap: 10px; flex-wrap: nowrap; font-size: 12px; }
+  .pf-platforms > s { display: none; }
+  .pf-platforms > span { gap: 6px; }
+  .pf-platforms i { width: 27px; height: 27px; }
+  .pf-platforms i svg { width: 13px; height: 13px; }
+  .pf-lede { font-size: 16.5px; }
+  .pf-voices { grid-template-columns: minmax(0, 1fr); }
+  .pf-index a { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 14px; padding: 18px 18px; }
+  .pf-index .k { grid-column: 1 / -1; }
+  .pf-fighd { flex-wrap: wrap; gap: 6px 16px; }
+  .pf-plate { border-radius: 18px; }
+  .pf-fig.pf-demo { padding-inline: 8px; }
+  .pf-demo .pf-card { padding: 5px; border-radius: 22px; }
+  .pf-demo .pf-plate { padding: 5px; border-radius: 17px; }
+  .pf-demo .pf-plate > :not(.box) { border-radius: 12px; }
+  .pf-btn { flex: 1 1 100%; justify-content: center; }
+}

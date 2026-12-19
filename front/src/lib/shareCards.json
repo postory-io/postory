@@ -1,0 +1,19 @@
+{
+  "cards": {},
+  "parts": {
+    "paper": "og/parts/paper.4218585b5f.png",
+    "x": "og/parts/x.8282d7584b.png",
+    "x-premium": "og/parts/x-premium.39f2ac1b7e.png",
+    "threads": "og/parts/threads.870890768f.png",
+    "bluesky": "og/parts/bluesky.4c6cdf2999.png",
+    "linkedin": "og/parts/linkedin.4d82422b2d.png",
+    "instagram": "og/parts/instagram.5658c18c3e.png",
+    "facebook": "og/parts/facebook.984be2491d.png",
+    "youtube": "og/parts/youtube.61bdabe1bd.png",
+    "telegram": "og/parts/telegram.06427c42a4.png",
+    "tiktok": "og/parts/tiktok.962eddbdb0.png",
+    "pinterest": "og/parts/pinterest.4fae0ed286.png",
+    "google_business": "og/parts/google_business.65f3101292.png",
+    "mastodon": "og/parts/mastodon.1c00c01c58.png"
+  }
+}

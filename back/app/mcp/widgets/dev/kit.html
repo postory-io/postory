@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postory card kit (dev only)</title>
+<!-- @inline _base.css -->
+<style>
+  /* Dev-only captions between the gallery's groups. */
+  .dev-group + .dev-group { margin-top: 18px; }
+  .dev-cap { margin: 0 0 6px 2px; font: 600 11px/1.4 var(--mono); color: var(--faint); }
+  .dev-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 4px 2px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<!-- @inline _bridge.js -->
+<!-- @inline _kit.js -->
+<script>
+/* The kit gallery (harness card "kit"): every v3 component in its states,
+ * drawn from the fixture payload dev/cards_kit.py builds. Not a served card:
+ * no tool hosts it, build.py never registers it. */
+(function () {
+  "use strict";
+  var B = window.PostoryBridge, K = window.PostoryKit;
+  var root = document.getElementById("root");
+
+  function block(g) {
+    switch (g.kind) {
+      case "strip": return K.cardStrip((g.posts || []).map(function (p) { return K.postCard(p, g.opts); }));
+      case "empty": return K.emptyState(g.message, g.hint);
+      case "error": return K.errorState(g.message);
+      case "skeleton": return K.postSkeleton(g.count);
+      case "nets":
+        var nets = B.el("div", "dev-row");
+        (g.sizes || [17]).forEach(function (s) {
+          (g.platforms || []).forEach(function (p) { nets.appendChild(K.netIcon(p, s)); });
+        });
+        return nets;
+      case "avatars":
+        var avs = B.el("div", "dev-row");
+        (g.accounts || []).forEach(function (a) { avs.appendChild(K.avatar(a, g.size || 32)); });
+        return avs;
+      case "states":
+        var sts = B.el("div", "dev-row");
+        Object.keys(K.STATES).forEach(function (s) { sts.appendChild(K.stateIcon(s, 28)); });
+        return sts;
+    }
+    return null;
+  }
+
+  function draw(payload) {
+    B.clear(root);
+    (payload.widgets || []).forEach(function (w) {
+      var group = root.appendChild(B.el("section", "dev-group"));
+      if (w.caption) group.appendChild(B.el("p", "dev-cap", w.caption));
+      var parts = [w.header ? K.header(w.header.title, w.header.summary, w.header.action) : null];
+      (w.blocks || []).forEach(function (g) { parts.push(block(g)); });
+      group.appendChild(K.widget.apply(null, parts));
+    });
+  }
+
+  root.appendChild(K.widget(K.header("Postory", "Loading…"), K.postSkeleton(3)));
+  B.start({
+    name: "kit",
+    onResult: draw,
+    onError: function (msg) { B.clear(root); root.appendChild(K.widget(K.header("Postory"), K.errorState(msg))); },
+    fromRaw: function () { return { widgets: [] }; }
+  });
+})();
+</script>
+</body>
+</html>

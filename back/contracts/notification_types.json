@@ -1,0 +1,11 @@
+[
+  "auto_run_issue",
+  "feed_draft",
+  "feed_paused",
+  "mcp_approval_pending",
+  "mcp_publish",
+  "mcp_schedule_skipped",
+  "post_failed",
+  "scheduled_reminder",
+  "webhook_turned_off"
+]

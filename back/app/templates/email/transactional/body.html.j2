@@ -1,0 +1,17 @@
+{% extends "layouts/tx.html.j2" %}
+{% import "_components.html.j2" as c %}
+{# The shell every inline transactional letter renders
+   through — billing_emails, security_emails and the three *_failed guest
+   letters. Their callers pass structured parts:
+     tx_headline    the h1              (html, escaped by the caller)
+     tx_paragraphs  body paragraphs     (html, escaped by the caller)
+     tx_small       small lines under the button (html, escaped by the caller)
+     cta_url, cta_label  the one button (raw; escaped here), direct link under
+                    it unless show_url_fallback is False (tx.html.j2)
+   A caller that passes only body_html gets it inside .email-copy, no h1. #}
+{% block body %}{% if tx_headline %}{{ super() }}{% else %}<div class="email-copy">{{ body_html|safe }}</div>{% endif %}{% endblock %}
+{% block headline %}{{ tx_headline|safe }}{% endblock %}
+{% block content %}{% for html in tx_paragraphs or [] %}{{ c.p(html) }}
+{% endfor %}{% endblock %}
+{% block after_cta %}{{ super() }}{% for html in tx_small or [] %}{{ c.muted(html) }}
+{% endfor %}{% endblock %}

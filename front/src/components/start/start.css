@@ -1,0 +1,70 @@
+/* The strokes are strongest beside the composer and fade behind its centre. */
+.start-hero-strokes {
+  background: linear-gradient(110deg, var(--hero-stroke-color), transparent 42%, var(--hero-stroke-color) 95%);
+  mask: var(--hero-strokes) center / cover no-repeat;
+}
+
+/* Room to write, like an AI tool's prompt box: the empty composer's text area
+   scales with the window, so the whole box stands at most ~180px on a wide
+   screen (after Kling) and less on a narrow one; typing
+   still grows it (autosize). Its loading skeleton's field takes the same height. */
+.start-composer-box [data-testid="chat-composer"],
+.start-composer-box [data-composer-field] {
+  min-height: clamp(4.5rem, 2.5rem + 3.5vw, 6.9rem);
+}
+
+/* Floating at the page's foot it stays low, so the examples behind it show: the
+   field no taller than the "+" tile, and ~15px from the tile to the tools' row.*/
+.start-composer-box[data-floating="true"] [data-testid="chat-composer"] {
+  min-height: 0;
+}
+
+.start-composer-box[data-floating="true"] [data-attach-row] {
+  margin-bottom: 0.6875rem;
+}
+
+/* The composer's box (ChatInput's glass box) gets the page's lifted look, in the
+   hero and floating alike; its fill, hairline and blur are GLASS_BOX's. */
+.start-composer-box > [data-testid="start-composer"] > :first-child > .overflow-hidden {
+  box-shadow: 0 1px 2px rgb(20 20 19 / 0.05), 0 24px 48px -28px rgb(20 20 19 / 0.45);
+}
+
+.dark .start-composer-box > [data-testid="start-composer"] > :first-child > .overflow-hidden {
+  box-shadow: 0 24px 48px -28px rgb(0 0 0 / 0.85);
+}
+
+/* Floating over the page, a deeper lift — a box-shadow, never a filter on an
+   ancestor, which would stop the glass blurring what is behind it. */
+.start-composer-box[data-floating="true"] > [data-testid="start-composer"] > :first-child > .overflow-hidden {
+  box-shadow: 0 1px 2px rgb(20 20 19 / 0.06), 0 18px 40px rgb(20 20 19 / 0.22);
+}
+
+.dark .start-composer-box[data-floating="true"] > [data-testid="start-composer"] > :first-child > .overflow-hidden {
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.7);
+}
+
+@keyframes start-float-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+.start-float-in {
+  animation: start-float-in 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .start-float-in { animation: none; }
+}
+
+/* "Made with Postory" on a phone (the gallery under 576px, one column): a swipe row, each example 84% wide so the
+   next one peeks in, snapping to its start (Gallery's useRowMasonry leaves it to CSS). Bleeds to the page's edge
+   (its px-4). */
+@container gallery (max-width: 575.98px) {
+  .start-gallery-list[data-masonry="row"] {
+    display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; overflow-y: hidden; margin-inline: -16px;
+    padding: 4px 16px 12px; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; overscroll-behavior-x: contain;
+    overflow-anchor: none; scrollbar-width: none;
+  }
+  .start-gallery-list[data-masonry="row"]::-webkit-scrollbar { display: none; }
+  .start-gallery-list[data-masonry="row"] > li { flex: 0 0 84%; margin-bottom: 0; scroll-snap-align: start; }
+}

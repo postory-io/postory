@@ -1,0 +1,20 @@
+{% extends "base.html.j2" %}
+{% import "_components.html.j2" as c %}
+{# The skeleton the alert, report and tx families share: the finding as the headline, an optional lead, the content,
+   one button, then what sits under it (after_cta). Each family file only
+   names its family; the note family has its own layout (note.html.j2).
+
+   A letter that leaves the headline block empty gets no <h1>, never an empty one. #}
+{% block headline %}{% endblock %}
+{% block body %}
+{% set _headline = self.headline() -%}
+{% if _headline|trim %}<h1 class="email-title" style="margin:0 0 16px;font-size:28px;line-height:34px;font-weight:800;letter-spacing:-0.6px;color:{{ theme.foreground }};">{{ _headline }}</h1>{% endif %}
+{% block lead %}{% endblock %}
+{% block content %}{% endblock %}
+{% block cta %}{% if cta_url and cta_label %}{{ c.button(cta_url, cta_label) }}{% endif %}{% endblock %}
+{# Under the button, below a hairline (c.coda): a url_fallback, a muted
+   hedge or safety line. The block is defined here and printed through coda,
+   so a letter with nothing under its button gets no rule. #}
+{% if false %}{% block after_cta %}{% endblock %}{% endif %}
+{{ c.coda(self.after_cta()) }}
+{% endblock %}

@@ -1,0 +1,1074 @@
+/*
+ * Tailwind scans no files on its own here: scripts/tailwind-public-sources.mjs
+ * (a PostCSS plugin, postcss.config.mjs) appends the @source lines — in a
+ * production build, only the files the core routes import; every other route
+ * loads app-utilities.css too. In `next dev`, the whole front.
+ */
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Ensure sonner toasts remain tappable when Radix dialogs/sheets set
+   pointer-events:none on <body> (e.g. posts sheet open on mobile) */
+[data-sonner-toaster] {
+  pointer-events: auto;
+}
+
+@theme inline {
+  /* Core colors */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-geist-mono);
+  /* Headings: the soft display face (Manrope), Inter for what it lacks. */
+  --font-serif: var(--disp);
+  --font-display: var(--disp);
+  /* `font-title`: every heading's weight, one value (--weight-display in :root). */
+  --font-weight-title: var(--weight-display);
+
+  /* The chassis scale (values in :root / .dark below): bg-panel, border-line2, text-dim… */
+  --color-panel: var(--panel);
+  --color-shell: var(--shell);
+  --color-mass: var(--mass);
+  --color-ink: var(--ink);
+  --color-dim: var(--dim);
+  --color-faint: var(--faint);
+  --color-faint2: var(--faint2);
+  --color-line: var(--line);
+  --color-line2: var(--line2);
+  --color-spot: var(--spot);
+  --color-spot-text: var(--spot-text);
+  --color-spot-ink: var(--spot-ink);
+  --color-spot-warm: var(--spot-warm);
+  --color-spot-2: var(--spot-2);
+  --color-spot-2-text: var(--spot-2-text);
+  --color-spot-2-ink: var(--spot-2-ink);
+  --color-run: var(--run);
+  --color-run-text: var(--run-text);
+  --color-wait: var(--wait);
+  --color-wait-text: var(--wait-text);
+  --color-idle: var(--idle);
+  --color-block: var(--block);
+  --color-block-text: var(--block-text);
+
+  /* Sidebar colors */
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+
+  /* Chart colors */
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+
+  /* UI colors */
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--danger-foreground);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  /* Claude-specific colors */
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-foreground-secondary: var(--foreground-secondary);
+  --color-foreground-tertiary: var(--foreground-tertiary);
+  --color-background-secondary: var(--background-secondary);
+  --color-background-tertiary: var(--background-tertiary);
+  --color-interactive: var(--interactive);
+  --color-interactive-foreground: var(--interactive-foreground);
+
+  /* Soft secondary surfaces — tinted pastels for status + kind semantics */
+  --color-surface-lavender: var(--surface-lavender);
+  --color-surface-lavender-border: var(--surface-lavender-border);
+  --color-surface-lavender-foreground: var(--surface-lavender-foreground);
+  --color-surface-mint: var(--surface-mint);
+  --color-surface-mint-border: var(--surface-mint-border);
+  --color-surface-mint-foreground: var(--surface-mint-foreground);
+  --color-surface-sage: var(--surface-sage);
+  --color-surface-sage-border: var(--surface-sage-border);
+  --color-surface-sage-foreground: var(--surface-sage-foreground);
+  --color-surface-blush: var(--surface-blush);
+  --color-surface-blush-border: var(--surface-blush-border);
+  --color-surface-blush-foreground: var(--surface-blush-foreground);
+
+  /* Soft corners everywhere: controls (buttons, inputs) take rounded-lg,
+     cards and panels rounded-xl / 2xl, dialogs and sheets rounded-3xl, small
+     thumbs rounded-md. rounded-full stays for pills, chips and dots. */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+  --radius-4xl: 28px;
+
+  /* Soft, layered shadows: a card rests, a floating layer lifts. */
+  --shadow-card: var(--elev-1);
+  --shadow-float: var(--elev-2);
+  --shadow-pop: var(--elev-3);
+
+  /* The composer's glass (after Kling): its fill, hairline and
+     lift, and the segmented tracks and toolbar pills on it. */
+  --color-glass: var(--glass);
+  --color-glass-line: var(--glass-line);
+  --color-glass-hover: var(--glass-hover);
+  --color-glass-chip: var(--glass-chip);
+  --color-glass-chip-hover: var(--glass-chip-hover);
+  --color-seg-track: var(--seg-track);
+  --color-seg-on: var(--seg-on);
+  --shadow-glass: var(--glass-shadow);
+  --shadow-seg-on: var(--seg-on-shadow);
+}
+
+:root, .light {
+  /* A shared style change (a token, a look of a component the cards also draw) also updates
+     back/app/mcp/widgets/templates/_base.css and is checked in the widget harness
+     (`python -m app.mcp.widgets.dev.harness <card>`); colours and shape tokens sync by
+     themselves via gen-theme-palette.mjs. */
+  /* The look: a calm warm-white ground, white cards with a soft 1px border and a
+     gentle shadow, rounded corners, Inter for text and Manrope for headings,
+     one lime accent (the logo's; "bring back our lime").
+     --spot is the lime FILL (dark --spot-ink on it: the main action, a bar, a
+     tick); --spot-text is the deep lime any accent TEXT, icon or thin line takes.
+     The "AI" layer is the aurora (--aurora-*: soft teal, sky, peach and coral
+     glows, globals.css .ai-aurora), kept sparse in the app.
+     The palette is set here and nowhere else: a token that is the accent
+     reads var(--spot), and code that cannot read CSS takes the generated
+     src/lib/theme/palette.json (scripts/gen-theme-palette.mjs). `.light`
+     beside :root lets a probe read the light values under a dark page. */
+  --bg: #faf9f5; --panel: #f3f1ea; --mass: #ebe8de;
+  --shell: #efede5; /* the app's ground, a step under the rail and the page card on it (bg-shell) */
+  --ink: #141413; --dim: #4b4a45; --faint: #6d6c66; --faint2: #73726c; /* 4.6:1 cream, 4.3:1 panel: faint2 is text too */
+  --line: #ebe9e1; --line2: #d9d6cb;
+  --spot: #c6f24e; --spot-ink: #141413; --spot-text: #4a6e00;
+  /* A post the user wrote by hand: its source label ("You"), a whisper of green, greyer on light. */
+  --source-manual: #eceee4; --source-manual-ink: #141413;
+  --spot-warm: #e6fa9c; /* the light end of the accent gradient (UPGRADE_GRADIENT) */
+  /* The second accent: charts and secondary marks. A fill like --spot; text and strong marks
+     take --spot-2-text. Buttons and main accents stay --spot. */
+  --spot-2: #3ed6b5; --spot-2-ink: #141413; --spot-2-text: #0b7a66;
+  --grid: #efede5;
+  --run: #2f9a58; --wait: #c08a12; --block: #d24b3e; --idle: #8d8c85;
+  --draft-cap: #e2e2e2; /* a draft card's cap, light grey in both themes, --spot-ink on it */
+  --wait-text: #8a6208; /* --wait is a dot colour; small amber text needs this */
+  --block-text: #b53333; /* --block is a dot/fill colour; red text takes this */
+  --run-text: #297d49; /* the same for green: --run is 3.3:1 on the ground, this 4.9:1 */
+  --disp: var(--font-manrope), var(--font-inter), system-ui, sans-serif;
+  /* The weight of every heading, H1 to card titles (CSS rules and `font-title`).
+     Big figures and prices take 800. */
+  --weight-display: 700;
+  --body: var(--font-inter), system-ui, sans-serif;
+  --mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius: 10px;
+
+  /* Elevation: a card at rest, a floating layer (menu, popover), a dialog. */
+  --elev-1: 0 1px 2px rgb(23 24 27 / 0.04), 0 1px 3px rgb(23 24 27 / 0.05);
+  --elev-2: 0 2px 6px rgb(23 24 27 / 0.05), 0 12px 28px -8px rgb(23 24 27 / 0.14);
+  --elev-3: 0 4px 12px rgb(23 24 27 / 0.06), 0 28px 60px -16px rgb(23 24 27 / 0.24);
+
+  /* Glass (the composer and its popovers; Kling's structure, our palette ):
+     the card colour, mostly opaque, the page blurred through it
+     (backdrop-blur by the caller, glass.ts), an ink hairline, a soft lift.
+     --seg-*: a segmented track and its chosen segment; --glass-hover: a pill or
+     segment under the pointer. Each mixes a theme token, so .dark only
+     re-states what differs. */
+  --glass: color-mix(in srgb, var(--card) 88%, transparent);
+  --glass-line: color-mix(in srgb, var(--ink) 9%, transparent);
+  --glass-hover: color-mix(in srgb, var(--ink) 5%, transparent);
+  /* A filled toolbar chip on the glass (no border), a step stronger on hover or open. */
+  --glass-chip: color-mix(in srgb, var(--ink) 5.5%, transparent);
+  --glass-chip-hover: color-mix(in srgb, var(--ink) 9%, transparent);
+  --glass-shadow: 0 1px 2px rgb(23 24 27 / 0.04), 0 4px 16px rgb(23 24 27 / 0.08);
+  --seg-track: color-mix(in srgb, var(--ink) 5%, transparent);
+  --seg-on: color-mix(in srgb, var(--card) 96%, transparent);
+  --seg-on-shadow: 0 1px 2px rgb(23 24 27 / 0.08), 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
+
+  /* Engraved artwork shared by the landing and start pages. */
+  --hero-strokes: url("/images/pen-strokes.webp");
+  --hero-stroke-color: #806c3c57;
+
+  /* The aurora palette for AI controls and feature pages. */
+  --aurora-1: #3fb8c9;
+  --aurora-2: #7cc4f5;
+  --aurora-3: #f4a15d;
+  --aurora-4: #f58f8f;
+  --aurora-5: #fde3c4;
+
+  /* Backgrounds */
+  --background: #faf9f5;           /* the warm-white ground */
+  --foreground: #141413;           /* near-black text */
+
+  /* Cards - pure white */
+  --card: #ffffff;
+  --card-foreground: #141413;
+
+  /* Popovers */
+  --popover: #ffffff;
+  --popover-foreground: #141413;
+
+  /* Primary - the dark button; the lime accent is the main action */
+  --primary: #141413;
+  --primary-foreground: #faf9f5;
+
+  /* Secondary - light button style */
+  --secondary: #e8e6dc;
+  --secondary-foreground: #30302e;
+
+  /* Muted */
+  --muted: #f3f1ea;                /* the panel */
+  --muted-foreground: #706f69;     /* muted text (4.78:1 on the ground) */
+
+  /* Accent - the lime */
+  --accent: var(--spot);
+  --accent-foreground: #141413;    /* dark on lime */
+
+  /* Destructive */
+  --destructive: #b53333;          /* dark red for destructive/danger */
+  --danger: #b53333;               /* dark red for danger buttons */
+  --danger-foreground: #ffffff;    /* white text on danger */
+
+  /* Borders & Inputs - soft grey */
+  --border: #d9d6cb;               /* the soft rule (--line2) */
+  --input: #d9d6cb;                /* a touch above the rule, so fields read */
+  --ring: var(--spot-text);        /* the accent, deep enough to see on the ground */
+
+  /* Charts */
+  --chart-1: var(--spot);          /* the accent */
+  --chart-2: var(--spot-2);        /* the second accent */
+  --chart-3: #5b9ec4;              /* sky */
+  --chart-4: #a35a7c;              /* fig */
+  --chart-5: #d4c5a9;              /* oat */
+  --chart-muted: #e8e6dc;          /* a below-target bar, muted against the card */
+
+  /* Sidebar */
+  --sidebar: #faf9f5;              /* the ground */
+  --sidebar-foreground: #141413;
+  --sidebar-primary: var(--spot);  /* the accent */
+  --sidebar-primary-foreground: #141413;
+  --sidebar-accent: #f3f1ea;       /* the panel */
+  --sidebar-accent-foreground: #141413;
+  --sidebar-border: #d9d6cb;       /* the soft rule */
+  --sidebar-ring: var(--spot-text);
+
+  /* Tile hover color */
+  --tile: #e8e6dc;                 /* subtle warm highlight for tile hover */
+
+  /* Brand */
+  --brand: #b4e03a;                /* the lime's hover: a step deeper */
+  --brand-foreground: #141413;
+
+  /* Interactive - for active/submit buttons */
+  --interactive: #5b9ec4;          /* sky blue for active states */
+  --interactive-foreground: #ffffff;
+
+  /* Text hierarchy */
+  --foreground-secondary: #30302e; /* secondary text */
+  --foreground-tertiary: #5e5d59;  /* tertiary text */
+
+  /* Background hierarchy */
+  --background-secondary: #f5f4ed; /* secondary background */
+  --background-tertiary: #f0eee6;  /* tertiary background */
+
+  /* Scrollbar */
+  --scrollbar-thumb: #d6d5d2;      /* light gray scrollbar */
+  --scrollbar-thumb-hover: #87867f; /* darker on hover */
+
+  /* Soft secondary surfaces (light theme) */
+  --surface-lavender: #ede8ff;               /* reply / draft */
+  --surface-lavender-border: #d6cef7;
+  --surface-lavender-foreground: #4b3f91;
+  --surface-mint: #b3dfc2;                   /* done / post */
+  --surface-mint-border: #91cfa6;
+  --surface-mint-foreground: #2c6a44;
+  --surface-sage: #bcd1cb;                   /* today / neutral info */
+  --surface-sage-border: #a2bbb3;
+  --surface-sage-foreground: #3e5a53;
+  --surface-blush: #eccece;                  /* missed / warning */
+  --surface-blush-border: #dfb3b3;
+  --surface-blush-foreground: #8c4b4b;
+}
+
+.dark {
+  --bg: #141413; --panel: #1c1c1a; --mass: #252523;
+  --shell: #0c0c0b;
+  --ink: #f3f1ea; --dim: #c9c7bf; --faint: #a3a29c; --faint2: #85847e;
+  --line: #242422; --line2: #33332f;
+  --source-manual: #fcfff5; --source-manual-ink: #141413;
+  --spot-text: var(--spot);
+  --spot-2-text: var(--spot-2);
+  --grid: #1c1c1b;
+  --run: #5fae74; --wait: #d3a027; --block: #ef6a5c; --idle: #85847e;
+  --wait-text: #d3a027;
+  --block-text: var(--block);
+  --run-text: var(--run);
+
+  --elev-1: 0 1px 2px rgb(0 0 0 / 0.3);
+  --elev-2: 0 2px 6px rgb(0 0 0 / 0.3), 0 16px 32px -10px rgb(0 0 0 / 0.6);
+  --elev-3: 0 4px 12px rgb(0 0 0 / 0.35), 0 28px 60px -16px rgb(0 0 0 / 0.75);
+
+  /* The glass on the dark ground: the dark card, an ink hairline; the chosen
+     segment a lighter ink tint (no shadow on dark). */
+  --glass: color-mix(in srgb, var(--card) 88%, transparent);
+  --glass-line: color-mix(in srgb, var(--ink) 10%, transparent);
+  --glass-hover: color-mix(in srgb, var(--ink) 6%, transparent);
+  --glass-chip: color-mix(in srgb, var(--ink) 8%, transparent);
+  --glass-chip-hover: color-mix(in srgb, var(--ink) 13%, transparent);
+  --glass-shadow: 0 4px 16px rgb(0 0 0 / 0.32);
+  --seg-track: color-mix(in srgb, var(--ink) 5%, transparent);
+  --seg-on: color-mix(in srgb, var(--ink) 13%, transparent);
+  --seg-on-shadow: none;
+
+  --hero-stroke-color: #c9c39755;
+  --aurora-1: #1d6f86;
+  --aurora-2: #2b5d9a;
+  --aurora-3: #c2562e;
+  --aurora-4: #b8485a;
+  --aurora-5: #d98a2b;
+
+  /* Backgrounds */
+  --background: #141413;           /* the dark ground */
+  --foreground: #faf9f5;           /* near-white text */
+
+  /* Cards - a step above the ground */
+  --card: #1c1c1a;
+  --card-foreground: #faf9f5;
+
+  /* Popovers */
+  --popover: #1e1e1c;
+  --popover-foreground: #faf9f5;
+
+  /* Primary - the light button on dark */
+  --primary: #faf9f5;
+  --primary-foreground: #141413;
+
+  /* Secondary */
+  --secondary: #30302e;
+  --secondary-foreground: #faf9f5;
+
+  /* Muted */
+  --muted: #30302e;
+  --muted-foreground: #a3a29c;     /* muted text (4.6:1 on the dark ground) */
+
+  /* Accent - the lime */
+  --accent: var(--spot);
+  --accent-foreground: #141413;
+
+  /* Destructive */
+  --destructive: #c44444;          /* dark red for destructive/danger (dark mode) */
+  --danger: #c44444;               /* dark red for danger buttons (dark mode) */
+  --danger-foreground: #ffffff;    /* white text on danger */
+
+  /* Borders & Inputs */
+  --border: #33332f;               /* the soft rule (--line2) */
+  --input: #3a3a36;                /* a touch above the rule, so fields read */
+  --ring: var(--spot-text);        /* the accent: focus ring color */
+
+  /* Charts */
+  --chart-1: var(--spot);          /* the accent */
+  --chart-2: var(--spot-2);        /* the second accent */
+  --chart-3: #5b9ec4;              /* sky */
+  --chart-4: #a35a7c;              /* fig */
+  --chart-5: #d4c5a9;              /* oat */
+  --chart-muted: #5e5d59;          /* a below-target bar */
+
+  /* Sidebar */
+  --sidebar: #141413;              /* the ground */
+  --sidebar-foreground: #faf9f5;
+  --sidebar-primary: var(--spot);  /* the accent */
+  --sidebar-primary-foreground: #141413;
+  --sidebar-accent: #252523;       /* the mass */
+  --sidebar-accent-foreground: #faf9f5;
+  --sidebar-border: #33332f;       /* the soft rule */
+  --sidebar-ring: var(--spot-text);
+
+  /* Tile hover color */
+  --tile: #30302e;                 /* subtle highlight for tile hover in dark */
+
+  /* Brand */
+  --brand: #d9f78a;                /* the lime's hover on dark: a step lighter */
+  --brand-foreground: #141413;
+
+  /* Interactive - for active/submit buttons */
+  --interactive: #6bb3d9;          /* lighter sky blue for dark mode */
+  --interactive-foreground: #141413;
+
+  /* Text hierarchy */
+  --foreground-secondary: #c4c3bb; /* secondary text on dark */
+  --foreground-tertiary: #a3a299;  /* tertiary text on dark */
+
+  /* Background hierarchy */
+  --background-secondary: #1e1e1c; /* secondary background */
+  --background-tertiary: #30302e;  /* tertiary background */
+
+  /* Scrollbar */
+  --scrollbar-thumb: #4a4a46;      /* visible on dark backgrounds */
+  --scrollbar-thumb-hover: #5e5d59; /* brighter on hover */
+
+  /* Soft secondary surfaces (dark theme) — muted tints of the light palette */
+  --surface-lavender: #2b2640;
+  --surface-lavender-border: #3d3560;
+  --surface-lavender-foreground: #c9bfff;
+  --surface-mint: #1f3a2a;
+  --surface-mint-border: #2f5940;
+  --surface-mint-foreground: #a6dcba;
+  --surface-sage: #263733;
+  --surface-sage-border: #3a524c;
+  --surface-sage-foreground: #b8cec7;
+  --surface-blush: #5a3232;
+  --surface-blush-border: #854848;
+  --surface-blush-foreground: #f5caca;
+}
+
+@keyframes heroFadeIn {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  /* Headings take the display face; a heading that sets its own font keeps it. */
+  h1, h2, h3 {
+    font-family: var(--disp);
+  }
+  /* The cookie banner's covered strip (CookieConsentBanner sets the variable
+     on <html> while it shows): a page whose document scrolls reserves it at
+     its end. A shell that scrolls its own box marks itself data-cookie-reserve
+     and pads that box instead (AppShell, auth, admin) — body padding under a
+     one-screen shell would scroll the whole page. */
+  body:not(:has([data-cookie-reserve])) {
+    padding-bottom: var(--cookie-banner-reserve, 0px);
+  }
+  :root {
+    color-scheme: light;
+  }
+  .dark {
+    color-scheme: dark;
+  }
+}
+
+/* ── Languages (lib/i18n/config.ts) ──
+   Arabic and Hebrew read from right to left: scripts/css-logical.mjs turns the layout
+   under <html dir="rtl">, and these are what it cannot know. `dir="ltr"` on a part keeps it. */
+[dir="rtl"] :is(
+  .lucide-arrow-left, .lucide-arrow-right, .lucide-arrow-up-right, .lucide-chevron-left, .lucide-chevron-right,
+  .lucide-chevrons-left, .lucide-chevrons-right, .lucide-corner-down-right, .lucide-corner-down-left, .lucide-panel-left, .lucide-panel-right,
+  .lucide-panel-left-close, .lucide-panel-left-open, .lucide-panel-right-close, .lucide-panel-right-open,
+  .lucide-reply, .lucide-send, .lucide-send-horizontal, .lucide-undo-2, .lucide-redo-2, .lucide-log-out, .lucide-external-link,
+  .lucide-list, .lucide-text-quote, .arw, .arw-in
+):not([dir="ltr"] *) { scale: -1 1; }
+[dir="rtl"] :where(.arw, .arw-in) { display: inline-block; } /* an arrow in a line of text turns only as a box */
+/* Code, ids and addresses are left-to-right inside any text. */
+[dir="rtl"] :is(pre, code, kbd, samp, input[type="email"], input[type="url"], input[type="password"], input[type="tel"]) { direction: ltr; unicode-bidi: isolate; }
+[dir="rtl"] :is(input[type="email"], input[type="url"], input[type="password"], input[type="tel"]) { text-align: right; }
+/* What a person wrote (a post, a message) takes its own direction, line by line, whatever the interface's. */
+[dir="rtl"] :is(textarea, input:not([type]), input[type="text"], input[type="search"], [contenteditable="true"], .whitespace-pre-wrap, .whitespace-pre-line, .whitespace-break-spaces) { unicode-bidi: plaintext; }
+/* Arabic letters join and Thai marks stack: spacing made for Latin headings breaks them. */
+:is(:lang(ar), :lang(th)) * { letter-spacing: 0 !important; }
+/* Korean breaks between words, as it is written. */
+:lang(ko) { word-break: keep-all; overflow-wrap: anywhere; }
+
+/* Custom Scrollbar Styles */
+/* Standard properties — Firefox, Safari 18+, Chrome 121+ */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb, #d6d5d2) transparent;
+}
+
+/* Webkit pseudo-elements — Chrome < 121, Edge, older Chromium browsers.
+   Safari 16+ ignores these, which is fine since Safari 18+ uses the
+   standard properties above. */
+@supports selector(::-webkit-scrollbar) {
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+    border-radius: 3px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb, #d6d5d2);
+    border-radius: 3px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scrollbar-thumb-hover, #87867f);
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+/* Typography Utility Classes - Claude Design System */
+@layer components {
+  /* Link styles */
+  .link {
+    @apply text-foreground underline-offset-4 hover:underline cursor-pointer transition-colors;
+  }
+
+  /* Caption and overline styles */
+  .caption {
+    @apply text-xs text-muted-foreground leading-normal;
+  }
+
+  .overline {
+    @apply text-xs font-semibold text-muted-foreground;
+  }
+
+  /* Lead paragraph - larger intro text */
+  .lead {
+    @apply text-xl text-foreground-secondary leading-relaxed;
+  }
+
+  /* Blockquote style */
+  .blockquote {
+    @apply border-l-4 border-spot-text pl-4 italic text-foreground-secondary;
+  }
+}
+
+/* ─── AI Chat Message Markdown Styles ─── */
+
+/* Headings */
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4,
+.prose h5,
+.prose h6 {
+  color: var(--foreground);
+  font-weight: 650;
+  line-height: 1.3;
+  margin-top: 1.25em;
+  margin-bottom: 0.5em;
+}
+
+.prose h1 {
+  font-size: 1.375rem;
+}
+
+.prose h2 {
+  font-size: 1.5rem;
+}
+
+.prose h3 {
+  font-size: 1.075rem;
+}
+
+.prose h4,
+.prose h5,
+.prose h6 {
+  font-size: 1rem;
+}
+
+.prose h1:first-child,
+.prose h2:first-child,
+.prose h3:first-child,
+.prose h4:first-child,
+.prose h5:first-child,
+.prose h6:first-child {
+  margin-top: 0;
+}
+
+/* Paragraphs */
+.prose p {
+  margin-top: 0.5em;
+  margin-bottom: 0.5em;
+  line-height: 1.7;
+}
+
+.prose p:first-child {
+  margin-top: 0;
+}
+
+.prose p:last-child {
+  margin-bottom: 0;
+}
+
+/* Bold & italic */
+.prose strong {
+  color: var(--foreground);
+  font-weight: 650;
+}
+
+.prose em {
+  font-style: italic;
+}
+
+/* Links */
+.prose a {
+  color: var(--spot-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--spot-text) 40%, transparent);
+  transition: text-decoration-color 0.15s ease;
+}
+
+.prose a:hover {
+  text-decoration-color: var(--spot-text);
+}
+
+/* Lists */
+.prose ul {
+  list-style-type: disc;
+  padding-left: 1.5em;
+  margin-top: 0.5em;
+  margin-bottom: 0.5em;
+}
+
+.prose ol {
+  list-style-type: decimal;
+  padding-left: 1.5em;
+  margin-top: 0.5em;
+  margin-bottom: 0.5em;
+}
+
+.prose li {
+  margin-top: 0.25em;
+  margin-bottom: 0.25em;
+  line-height: 1.65;
+}
+
+.prose li::marker {
+  color: var(--muted-foreground);
+}
+
+.prose ul ul,
+.prose ol ol,
+.prose ul ol,
+.prose ol ul {
+  margin-top: 0.25em;
+  margin-bottom: 0.25em;
+}
+
+/* Inline code */
+.prose code:not(pre code) {
+  background-color: var(--muted);
+  color: var(--foreground);
+  padding: 0.15em 0.4em;
+  border-radius: 0.3rem;
+  font-size: 0.875em;
+  font-weight: 500;
+  font-family: var(--font-mono);
+}
+
+/* Code blocks */
+.prose pre {
+  background-color: var(--background-secondary);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.875rem 1rem;
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
+  overflow-x: auto;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.prose pre code {
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  font-size: inherit;
+  font-weight: 400;
+  color: var(--foreground);
+  font-family: var(--font-mono);
+}
+
+/* TL;DR Callout */
+.tldr-callout {
+  position: relative;
+  background-color: none;
+  border: 1px solid var(--line2);
+  border-left: 3px solid var(--spot-text);
+  border-radius: 14px;
+  padding: 1.25em 1.5em;
+  margin-top: 1em;
+  margin-bottom: 1.5em;
+  font-style: normal;
+}
+
+.tldr-callout-label {
+  display: inline-block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--spot-text);
+  margin-bottom: 0.5em;
+}
+
+.tldr-callout-content p {
+  margin: 0;
+  color: var(--foreground);
+  font-style: normal;
+  font-size: 1.05em;
+  line-height: 1.6;
+}
+
+/* FAQ Section */
+.faq-section {
+  margin-top: 3.5em;
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--elev-1);
+  padding: 2em 2em 1.5em;
+}
+
+.faq-section h2 {
+  margin-top: 0 !important;
+}
+
+.faq-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.faq-item {
+  /* no borders between items */
+}
+
+.faq-item summary {
+  cursor: pointer;
+  padding: 0.75em 0;
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: var(--foreground);
+  transition: color 0.15s ease;
+}
+
+.faq-answer {
+  padding-bottom: 1.25em;
+  font-size: 0.9rem;
+  color: var(--foreground-secondary);
+}
+
+.faq-answer p {
+  margin-top: 0;
+  font-size: 0.9rem !important;
+}
+
+/* Blockquotes */
+.prose blockquote {
+  border-left: 3px solid var(--spot-text);
+  padding-left: 1em;
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
+  color: var(--foreground-secondary);
+  font-style: italic;
+}
+
+.prose blockquote p {
+  margin-top: 0.25em;
+  margin-bottom: 0.25em;
+}
+
+/* Horizontal rules */
+.prose hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 1.25em 0;
+}
+
+/* Tables */
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.prose thead {
+  border-bottom: 2px solid var(--border);
+}
+
+.prose th {
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  font-weight: 600;
+  color: var(--foreground);
+  white-space: nowrap;
+}
+
+.prose td {
+  padding: 0.4rem 0.75rem;
+  color: var(--foreground-secondary);
+  border-bottom: 1px solid var(--border);
+}
+
+.prose tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.prose tbody tr:hover {
+  background-color: var(--muted);
+}
+
+/* Images */
+.prose img {
+  border-radius: 0.5rem;
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
+  max-width: 100%;
+}
+
+/* Task lists (GFM) */
+.prose input[type="checkbox"] {
+  accent-color: var(--spot-text);
+  margin-right: 0.5em;
+  vertical-align: middle;
+}
+
+.prose ul:has(input[type="checkbox"]) {
+  list-style-type: none;
+  padding-left: 0.25em;
+}
+
+/* Spark that runs along a card's edge — see components/ui/spark-border.tsx.
+   The mask carves a 2px ring out of this box; the beam inside is an oversized
+   conic gradient that ROTATES, so the comet sweeps the ring.
+
+   Rotating (transform) instead of animating the gradient's angle is the whole
+   point: an angle animation repaints the full card every frame on the main
+   thread, which measured ~14x the paint cost and stalled the page. A transform
+   paints once and animates on the compositor. Don't "simplify" this back into a
+   ::before with an animated @property angle. */
+.spark-border {
+  position: absolute;
+  inset: 0;
+  z-index: 20; /* above the card's own washes and content — it's pointer-events-none */
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+  padding: 2px; /* ring thickness */
+  /* The spark's own colour, the same in both themes: coral, not the lime chassis.
+     Its own variable so a change to --accent or --spot never
+     recolours it again. */
+  --spark: #f9836c;
+  container-type: size; /* gives the beam cqmax, so it covers any card aspect ratio */
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* Square, and never narrower than the card's diagonal, so no matter the aspect
+   ratio the rotating gradient still covers every edge. Both terms of the min()
+   clear the diagonal on their own (w+h ≥ √(w²+h²), and 1.5 > √2); taking the
+   smaller one keeps the layer as close to the diagonal as CSS can express.
+
+   Size is the whole ballgame here: this layer is rasterized at device scale, so
+   on a retina banner every extra 100 CSS px of side costs millions of GPU
+   pixels, and the compositor pays for them on every scrolled frame. One beam at
+   diagonal size scrolls at a full 60fps; two at 150cqmax (the old core + blurred
+   halo) dropped the page to ~37-53. Don't add a second layer, and don't put a
+   filter on this one — the bloom lives in the gradient's stops, and a filter
+   would repaint it every frame. */
+.spark-border__beam {
+  position: absolute;
+  /* Pinned to the ring's top-left and centred by `translate` alone With `top/left: 50%` the beam's LAYOUT position followed the
+     card's size, so a card that grew (a field appearing, the form revealing)
+     moved the beam: a counted layout shift of 0.018 on a form page,
+     for a ring nobody sees move. A transform is not layout and is never a
+     shift. 50cq + 2px is the centre of the padding box (cq units measure the
+     content box; the ring's padding is 2px). */
+  top: 0;
+  left: 0;
+  width: min(150cqmax, calc(100cqw + 100cqh));
+  height: min(150cqmax, calc(100cqw + 100cqh));
+  translate: calc(50cqw + 2px - 50%) calc(50cqh + 2px - 50%); /* not transform: the orbit below owns that */
+  /* A coral comet — the one exception to the lime chassis (the
+     spark is orange, as it used to be). The soft ramp (300°→355°) is its tail
+     and the bloom a blurred second layer used to give; the near-white tip is its
+     head.*/
+  background: conic-gradient(
+    transparent 0deg,
+    transparent 300deg,
+    color-mix(in srgb, var(--spark) 14%, transparent) 330deg,
+    color-mix(in srgb, var(--spark) 55%, transparent) 347deg,
+    var(--spark) 355deg,
+    #fff3dc 359.2deg,
+    transparent 360deg
+  );
+  animation: spark-orbit 4s linear infinite;
+  will-change: transform;
+}
+
+/* Large surfaces (the locked-plan upsell cards): a fast orbit reads as frantic. */
+.spark-border--slow .spark-border__beam {
+  animation-duration: 9s;
+}
+
+/* Off-screen freeze: an IntersectionObserver toggles this class while the card
+   isn't visible. Dropping will-change with it matters as much as stopping the
+   orbit — will-change alone pins the layer's texture on the GPU, and a paused
+   beam that keeps its texture still costs the compositor on every scrolled
+   frame. Chrome re-promotes it on its own once the animation resumes. */
+.spark-border--paused .spark-border__beam {
+  animation-play-state: paused;
+  will-change: auto;
+}
+
+@keyframes spark-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spark-border {
+    display: none;
+  }
+}
+
+.blog-article {
+  font-size: 1.175rem;
+}
+
+.blog-article table {
+  display: block;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.blog-article table,
+.blog-article td,
+.blog-article th {
+  font-size: 1rem;
+}
+
+/* Warm cream background for article images so transparent PNGs (diagrams,
+   screenshots without a background) sit on the brand surface instead of a
+   dark-mode void. */
+.blog-article img {
+  background-color: #faf4eb;
+}
+
+button {
+  cursor: pointer;
+}
+
+/* Calendar: a past hour or day — a flat, slightly darker tint, so it reads as
+   unavailable next to the open slots (light and dark alike). No hatch: the
+   look has no ruled textures. */
+@utility calendar-past {
+  background-color: color-mix(in srgb, var(--foreground) 5%, var(--background));
+}
+
+/* VideoPlayer (components/ui/video-player.tsx) keeps one central Play/Pause of
+ * its own, so Android Chrome's overlay play button over the same video goes.
+ * The native bottom bar stays. iOS is handled in the component. */
+[data-video-player] video::-webkit-media-controls-overlay-play-button {
+  display: none !important;
+}
+
+/* ─── The AI layer: the aurora ───
+   .ai-aurora: a soft field of teal, sky, peach and coral glows (the --aurora-*
+   tokens) for the space behind an AI surface — a composer, Generate image, a
+   hero. Absolutely placed by the caller, pointer-events none. Its strength is
+   --aurora-strength (1 by default; the app keeps it low, a hero raises it). */
+.ai-aurora {
+  --aurora-strength: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 60% at 18% 20%, color-mix(in srgb, var(--aurora-1) calc(32% * var(--aurora-strength)), transparent), transparent 70%),
+    radial-gradient(36% 56% at 42% 0%, color-mix(in srgb, var(--aurora-2) calc(26% * var(--aurora-strength)), transparent), transparent 70%),
+    radial-gradient(38% 60% at 82% 12%, color-mix(in srgb, var(--aurora-3) calc(30% * var(--aurora-strength)), transparent), transparent 70%),
+    radial-gradient(30% 50% at 64% 40%, color-mix(in srgb, var(--aurora-4) calc(22% * var(--aurora-strength)), transparent), transparent 72%),
+    radial-gradient(60% 40% at 50% 0%, color-mix(in srgb, var(--aurora-5) calc(34% * var(--aurora-strength)), transparent), transparent 80%);
+  filter: saturate(1.05);
+}
+.dark .ai-aurora {
+  background:
+    radial-gradient(40% 60% at 18% 20%, color-mix(in srgb, var(--aurora-1) calc(40% * var(--aurora-strength)), transparent), transparent 70%),
+    radial-gradient(36% 56% at 42% 0%, color-mix(in srgb, var(--aurora-2) calc(26% * var(--aurora-strength)), transparent), transparent 70%),
+    radial-gradient(38% 60% at 82% 12%, color-mix(in srgb, var(--aurora-3) calc(30% * var(--aurora-strength)), transparent), transparent 70%),
+    radial-gradient(30% 50% at 64% 40%, color-mix(in srgb, var(--aurora-4) calc(20% * var(--aurora-strength)), transparent), transparent 72%),
+    radial-gradient(60% 40% at 50% 0%, color-mix(in srgb, var(--aurora-5) calc(16% * var(--aurora-strength)), transparent), transparent 80%);
+}
+/* A gentle lift on hover for cards that link somewhere. */
+.lift {
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.lift:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--elev-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lift, .lift:hover { transform: none; }
+}
+
+/* The app's page card (AppShell) and the restricted page: a faint aurora glow at
+   the top, sparse — in place of the old ruled grid. Sets the image only, so the
+   caller's background colour stays. */
+.app-glow {
+  background-image:
+    radial-gradient(44% 280px at 12% 0%, color-mix(in srgb, var(--aurora-1) 9%, transparent), transparent 75%),
+    radial-gradient(40% 260px at 88% 0%, color-mix(in srgb, var(--aurora-3) 8%, transparent), transparent 75%);
+  background-repeat: no-repeat;
+}
+
+/*
+ * The faces and the public chassis, folded into this one stylesheet:
+ * a phone's first paint waits on every stylesheet the page links, and
+ * each was its own request. Last, so they cascade after the rules above as
+ * when they loaded as their own files.
+ */
+@import "./fonts/fonts.css";
+@import "../components/layout/site-chrome.css";
+@import "../components/landing/frame/frame.css";

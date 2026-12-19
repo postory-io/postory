@@ -1,0 +1,12 @@
+{% extends "layouts/tx.html.j2" %}
+{% import "_components.html.j2" as c %}
+{# Tx family. The v1 "If the button does not work, copy this
+   link into your browser:" line and its URL are the layout's direct link
+   under the button now. #}
+{% block headline %}Verify your email to finish setup{% endblock %}
+{% block content %}
+{{ c.p("Confirm this email address to activate your Postory account.") }}
+{% endblock %}
+{% block after_cta %}{{ super() }}
+{{ c.muted("If you didn't create a Postory account, you can ignore this email.") }}
+{% endblock %}

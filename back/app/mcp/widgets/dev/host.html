@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postory card harness (dev only)</title>
+<style>
+  :root { --bg: #f4f4f5; --fg: #18181b; --panel: #ffffff; --line: #d4d4d8; }
+  body[data-theme="dark"] { --bg: #212121; --fg: #ececec; --panel: #2f2f2f; --line: #444; }
+  body { margin: 0; font: 13px system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px;
+           border-bottom: 1px solid var(--line); background: var(--panel); }
+  header b { margin-right: 8px; }
+  header button[aria-pressed="true"] { font-weight: 700; outline: 2px solid currentColor; }
+  main { display: grid; grid-template-columns: minmax(0, 720px) minmax(0, 1fr); gap: 16px; padding: 16px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  iframe { width: 100%; border: 0; display: block; min-height: 120px; background: transparent; }
+  .chat { background: var(--panel); border-radius: 12px; padding: 12px; }
+  .bubble { margin: 0 0 10px; opacity: 0.8; }
+  pre { background: var(--panel); border-radius: 12px; padding: 12px; margin: 0; font-size: 11px;
+        white-space: pre-wrap; word-break: break-all; max-height: 80vh; overflow: auto; }
+  /* ?shot=1: the card alone on the host's ground, for screenshots. */
+  body.shot header, body.shot pre, body.shot .bubble { display: none; }
+  body.shot main { display: block; padding: 16px; }
+  body.shot .chat { background: transparent; padding: 0; }
+</style>
+</head>
+<body data-theme="light">
+<header>
+  <b id="name"></b>
+  <span>Theme:</span>
+  <button type="button" data-theme-btn="light" aria-pressed="true">Light</button>
+  <button type="button" data-theme-btn="dark" aria-pressed="false">Dark</button>
+  <span>State:</span>
+  <span id="states"></span>
+  <label><input type="checkbox" id="nohost"> no host bridge (tools/call refused)</label>
+  <label><input type="checkbox" id="noinit"> host refuses ui/initialize (card cannot call tools)</label>
+</header>
+<main>
+  <div class="chat">
+    <p class="bubble" id="bubble"></p>
+    <iframe id="frame" sandbox="allow-scripts" title="card"></iframe>
+  </div>
+  <pre id="log"></pre>
+</main>
+<script>
+(function () {
+  "use strict";
+  var DATA = /*@DATA@*/null;
+  var frame = document.getElementById("frame");
+  var log = document.getElementById("log");
+  var theme = "light";
+  var stateName = DATA.default_state;
+  var font = "ui-rounded, system-ui, sans-serif";
+
+  function write(dir, msg) {
+    var line = dir + " " + JSON.stringify(msg);
+    log.textContent = line.slice(0, 600) + "\n\n" + log.textContent.slice(0, 20000);
+  }
+  function toFrame(msg) { write("host→card", msg); frame.contentWindow.postMessage(msg, "*"); }
+  function context() {
+    return { theme: theme, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, locale: navigator.language,
+             displayMode: "inline", styles: { variables: { "--font-sans": font, "--color-background-primary": "#ff00ff" } } };
+  }
+
+  function load() {
+    var st = DATA.states[stateName];
+    document.getElementById("bubble").textContent = "Assistant called " + st.tool + " " + JSON.stringify(st.args);
+    // The host's CSP, as the card's resource _meta.ui.csp asks for it.
+    var csp = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; " +
+      "img-src " + DATA.resource_domains.join(" ") + " data:; media-src " + DATA.resource_domains.join(" ") + " data:; style-src 'unsafe-inline'; " +
+      "script-src 'unsafe-inline'; connect-src " +
+      ((DATA.connect_domains || []).join(" ") || "'none'") + "\">";
+    // ?oa=1: ChatGPT's own bridge beside MCP Apps, so the buttons that speak in the chat show.
+    var oa = params.get("oa") !== "1" ? "" : "<script>window.openai={sendFollowUpMessage:function(o){" +
+      "parent.postMessage({method:'harness/say',text:o.prompt},'*');return Promise.resolve();}};<\/script>";
+    frame.srcdoc = DATA.html.replace("<head>", "<head>" + csp + oa);
+    frame.style.height = "160px";
+  }
+
+  window.addEventListener("message", function (ev) {
+    if (ev.source !== frame.contentWindow) return;
+    var m = ev.data || {};
+    write("card→host", m);
+    var st = DATA.states[stateName];
+    if (m.method === "ui/initialize" && document.getElementById("noinit").checked) {
+      // Not an MCP Apps host: B.canCall() is false. The result still arrives;
+      // the card cannot report size.
+      toFrame({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "Method not found" } });
+      frame.style.height = "640px";
+      toFrame({ jsonrpc: "2.0", method: "ui/notifications/tool-input", params: { arguments: st.args } });
+      if (st.result) setTimeout(function () {
+        toFrame({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: st.result });
+      }, 500);
+    } else if (m.method === "ui/initialize") {
+      toFrame({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: "2026-01-26",
+        hostInfo: { name: "postory-harness", version: "1" }, hostCapabilities: { openLinks: {}, serverTools: {}, updateModelContext: { text: {} } },
+        hostContext: context() } });
+    } else if (m.method === "ui/notifications/initialized") {
+      toFrame({ jsonrpc: "2.0", method: "ui/notifications/tool-input", params: { arguments: st.args } });
+      if (st.result) setTimeout(function () {
+        toFrame({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: st.result });
+      }, 500);
+    } else if (m.method === "ui/notifications/size-changed") {
+      frame.style.height = Math.max(32, m.params.height) + "px";
+    } else if (m.method === "ui/update-model-context") {
+      write("MODEL-CONTEXT", (m.params.content || []).map(function (c) { return c.text; }).join(" "));
+      toFrame({ jsonrpc: "2.0", id: m.id, result: {} });
+    } else if (m.method === "harness/say") {
+      write("CHAT-MESSAGE", m.text);
+    } else if (m.method === "ui/open-link") {
+      write("OPEN-LINK", m.params.url);
+      toFrame({ jsonrpc: "2.0", id: m.id, result: {} });
+    } else if (m.method === "tools/call") {
+      if (document.getElementById("nohost").checked) {
+        toFrame({ jsonrpc: "2.0", id: m.id, error: { code: -32000, message: "Host refused the call." } });
+        return;
+      }
+      var a = m.params.arguments || {};
+      var pg = a.cursor ? "p2" : "p1";
+      var key = m.params.name + "|" + (a.sort || "") + "|" + pg + "|" + (a.limit || "");
+      var hit = null;
+      if (typeof a.unanswered_only === "boolean") hit = DATA.calls[m.params.name + "|" + (a.unanswered_only ? "u1" : "u0") + "|" + pg];
+      // The calendar's arrows: one week's read, by its start (dev/cards_calendar.py).
+      if (a.since && !a.cursor) hit = hit || DATA.calls[m.params.name + "|since|" + a.since];
+      // The generation card's reads, by the take (dev/cards_generation.py).
+      if (a.generation_id) hit = DATA.calls[m.params.name + "|" + a.generation_id];
+      if (a.video_id) hit = DATA.calls[m.params.name + "|" + a.video_id];
+      // A new draft's account, once picked (dev/cards_generation.py).
+      if (a.connection_id) hit = hit || DATA.calls[m.params.name + "|account|" + a.connection_id];
+      // The voice card's button, by the offer's token (dev/cards_voice.py).
+      if (a.confirmation_token) hit = hit || DATA.calls[m.params.name + "||" + a.confirmation_token + "|"];
+      hit = hit || DATA.calls[key] || DATA.calls[m.params.name + "|" + (a.sort || "") + "|" + pg + "|"];
+      setTimeout(function () {
+        toFrame(hit && hit.error ? { jsonrpc: "2.0", id: m.id, error: hit.error } : hit ? { jsonrpc: "2.0", id: m.id, result: hit }
+                    : { jsonrpc: "2.0", id: m.id, error: { code: -32602, message: "harness has no page for " + key } });
+      }, 700);
+    } else if (m.id !== undefined && m.method) {
+      toFrame({ jsonrpc: "2.0", id: m.id, result: {} });
+    }
+  });
+
+  document.querySelectorAll("[data-theme-btn]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      theme = b.getAttribute("data-theme-btn");
+      document.body.setAttribute("data-theme", theme);
+      document.querySelectorAll("[data-theme-btn]").forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+      toFrame({ jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: { theme: theme } });
+    });
+  });
+  document.getElementById("noinit").addEventListener("change", function () { load(); });
+  var states = document.getElementById("states");
+  Object.keys(DATA.states).forEach(function (name) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = name;
+    b.setAttribute("data-state", name);
+    b.setAttribute("aria-pressed", name === stateName ? "true" : "false");
+    b.addEventListener("click", function () {
+      stateName = name;
+      states.querySelectorAll("button").forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+      load();
+    });
+    states.appendChild(b);
+  });
+  document.getElementById("name").textContent = DATA.name + " · " + DATA.uri + (DATA.live ? " · LIVE dev data" : " · fixtures");
+  var params = new URLSearchParams(location.search);
+  // ?w=<px>: the card's frame width (a phone's chat column is ~358-390px).
+  var width = parseInt(params.get("w") || "", 10);
+  if (width >= 240 && width <= 1600) {
+    frame.style.width = width + "px";
+    document.querySelector("main").style.gridTemplateColumns = (width + 24) + "px minmax(0, 1fr)";
+  }
+  if (params.get("shot") === "1") document.body.classList.add("shot");
+  if (params.get("noinit") === "1") document.getElementById("noinit").checked = true;
+  if (params.get("theme") === "dark") document.querySelector("[data-theme-btn=dark]").click();
+  if (params.get("state") && DATA.states[params.get("state")]) states.querySelector("[data-state=\"" + params.get("state") + "\"]").click();
+  else load();
+})();
+</script>
+</body>
+</html>

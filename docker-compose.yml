@@ -1,0 +1,324 @@
+# Postory on your own server: ./setup.sh, then docker compose up -d.
+# Every setting lives in .env (made by setup.sh from .env.example).
+#
+# The app runs from the images published for each release (POSTORY_VERSION in .env picks one; latest by default).
+# To build them from this checkout instead: docker compose build, then docker compose up -d. The subscription
+# bridge (ai-bridge) is always built here: it bundles other companies' command-line tools, which are not ours to
+# hand out in an image.
+#
+# mem_limit is a ceiling, not a reservation: a process that runs away dies in its own container, not the server
+# with it. memswap_limit equals it, or the container may swap as much again. `docker inspect` says OOMKilled where
+# one was too low for you: raise it in a docker-compose.override.yml, which an update leaves alone.
+#
+# The project takes this folder's name (or COMPOSE_PROJECT_NAME in .env), so two copies in two folders keep apart.
+
+x-app: &app
+  image: ghcr.io/postory-io/postory-back:${POSTORY_VERSION:-latest}
+  build: ./back
+  pull_policy: missing
+  restart: unless-stopped
+  mem_limit: 1536m
+  memswap_limit: 1536m
+  # A stop that comes while a process is still starting reaches it too.
+  init: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  env_file: [.env]
+  # Ollama on this machine, at Settings' default address http://host.docker.internal:11434 (Docker Desktop has it).
+  extra_hosts: ["host.docker.internal:host-gateway"]
+  networks:
+    default:
+
+x-app-env: &app-env
+  POSTORY_EDITION: open
+  ENVIRONMENT: production
+  DEBUG: "false"
+  # The running app signs in as postory_app, which reads and writes rows and nothing more: no new tables, no
+  # files on the database server. Migrations alone run as the database's owner (migrate, db-role).
+  DATABASE_URL: postgresql://postory_app:${POSTGRES_APP_PASSWORD:?run ./setup.sh first}@postgres:5432/postory
+  # .env holds the owner's password too: it stays with postgres, migrate and db-role.
+  POSTGRES_PASSWORD: ""
+  # No mail server is assumed: letters go out only through the one named in .env.
+  MAIL_SERVER: ${MAIL_SERVER:-}
+  REDIS_URL: redis://redis:6379/0
+  CELERY_BROKER_URL: redis://redis:6379/0
+  CELERY_RESULT_BACKEND: redis://redis:6379/1
+  API_PUBLIC_BASE_URL: ${FRONTEND_URL}
+  # The subscription bridge below, where its profile is on.
+  LOCAL_AI_BRIDGE_URL: ${COMPOSE_PROFILES:+http://ai-bridge:8765}
+  # The bundled file store. Your own S3 or R2 in .env replaces it: see "Files" there.
+  R2_ENDPOINT_URL: ${R2_ENDPOINT_URL:-http://files:7070}
+  # Where browsers send uploads: your own bucket's endpoint when you set one, else the bundled store behind this address.
+  R2_PUBLIC_ENDPOINT_URL: ${R2_PUBLIC_ENDPOINT_URL:-${R2_ENDPOINT_URL:-${FRONTEND_URL}}}
+  R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-postory}
+  R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY}
+  R2_BUCKET_NAME: ${R2_BUCKET_NAME:-postory-media}
+  R2_PUBLIC_URL: ${R2_PUBLIC_URL:-${FRONTEND_URL}/${R2_BUCKET_NAME:-postory-media}}
+
+x-ready: &ready
+  db-role: { condition: service_completed_successfully }
+  bucket: { condition: service_completed_successfully }
+  redis: { condition: service_healthy }
+
+services:
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    memswap_limit: 256m
+    ports:
+      - "${HTTP_LISTEN:-127.0.0.1:3000}:80"
+      - "${HTTPS_LISTEN:-127.0.0.1:0}:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      FRONT_PORT: ${FRONT_PORT:-3000}
+      BUCKET: ${R2_BUCKET_NAME:-postory-media}
+      # Whose X-Forwarded-For names the visitor. Behind your own proxy (BEHIND_PROXY=true) it reaches this one
+      # through Docker from the compose network's range, which is read at start; TRUSTED_PROXIES in .env replaces
+      # it (a proxy elsewhere). Otherwise nobody's is believed: each visitor is their own address.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      BEHIND_PROXY: ${BEHIND_PROXY:-false}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        if [ -z "$$TRUSTED_PROXIES" ]; then
+          TRUSTED_PROXIES=127.0.0.1/32
+          [ "$$BEHIND_PROXY" != true ] || TRUSTED_PROXIES=$$(ip -4 route | awk '$$2 == "dev" && $$1 ~ /\// { print $$1; exit }')
+        fi
+        export TRUSTED_PROXIES
+        echo "proxy: trusted proxies: $$TRUSTED_PROXIES"
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    networks:
+      default:
+        # The site's own name leads here from inside too: the app reads its files by their public address.
+        aliases: ["${SITE_HOST:-proxy}"]
+    depends_on: [front, back]
+
+  front:
+    image: ghcr.io/postory-io/postory-front:${POSTORY_VERSION:-latest}
+    build: ./front
+    pull_policy: missing
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    environment:
+      API_URL: http://back:5551
+      # Read when it starts, so the same image serves any address (src/edition/runtimeConfig.ts).
+      SITE_URL: ${FRONTEND_URL}
+      MEDIA_URL: ${R2_PUBLIC_URL:-${FRONTEND_URL}/${R2_BUCKET_NAME:-postory-media}}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      X_CLIENT_ID: ${X_CLIENT_ID:-}
+      # Unnamed, Node takes about half of mem_limit, too little for twenty languages.
+      NODE_OPTIONS: --max-old-space-size=1024
+      PORT: ${FRONT_PORT:-3000}
+
+  back:
+    <<: *app
+    environment:
+      <<: *app-env
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+    depends_on: *ready
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:5551/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+
+  # Publishing, imports, pictures, letters.
+  worker:
+    <<: *app
+    mem_limit: 2g
+    memswap_limit: 2g
+    environment: *app-env
+    depends_on: *ready
+    command: celery -A app.celery_app worker -Q celery,publish --concurrency=${WORKER_CONCURRENCY:-4} --loglevel=info
+    stop_grace_period: 200s
+
+  # The chat agent. It reads pages people paste, so it gets only what a chat turn reads, named one by one: no letters,
+  # no Postory Cloud key, no key that signs a session. It still reaches the database (as postory_app) and the file
+  # store, as every app service does. A network's app secret reaches
+  # it only as the word "set", which tells it the network is offered here and opens nothing.
+  agent-worker:
+    <<: *app
+    env_file: []
+    environment:
+      <<: *app-env
+      SERVICE_ROLE: agent-worker
+      FRONTEND_URL: ${FRONTEND_URL}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+      REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-false}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      FAL_KEY: ${FAL_KEY:-}
+      EXA_AI_API_KEY: ${EXA_AI_API_KEY:-}
+      X_BEARER_KEY: ${X_BEARER_KEY:-}
+      # Its tool-connector calls are signed for the API, which holds the connections' tokens.
+      TOOL_BROKER_SECRET: ${TOOL_BROKER_SECRET:-}
+      LOCAL_AI_BRIDGE_SECRET: ${LOCAL_AI_BRIDGE_SECRET:-}
+      # Your Ollama server behind a key: the key goes to OLLAMA_URL alone.
+      OLLAMA_URL: ${OLLAMA_URL:-}
+      OLLAMA_API_KEY: ${OLLAMA_API_KEY:-}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      TIKTOK_USE_SANDBOX: ${TIKTOK_USE_SANDBOX:-false}
+      X_CLIENT_ID: ${X_CLIENT_ID:-}
+      X_CLIENT_SECRET: ${X_CLIENT_SECRET:+set}
+      LINKEDIN_CLIENT_ID: ${LINKEDIN_CLIENT_ID:-}
+      LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:+set}
+      THREADS_APP_ID: ${THREADS_APP_ID:-}
+      THREADS_APP_SECRET: ${THREADS_APP_SECRET:+set}
+      META_APP_ID: ${META_APP_ID:-}
+      META_APP_SECRET: ${META_APP_SECRET:+set}
+      INSTAGRAM_APP_ID: ${INSTAGRAM_APP_ID:-}
+      INSTAGRAM_APP_SECRET: ${INSTAGRAM_APP_SECRET:+set}
+      YOUTUBE_CLIENT_ID: ${YOUTUBE_CLIENT_ID:-}
+      YOUTUBE_CLIENT_SECRET: ${YOUTUBE_CLIENT_SECRET:+set}
+      PINTEREST_CLIENT_ID: ${PINTEREST_CLIENT_ID:-}
+      PINTEREST_CLIENT_SECRET: ${PINTEREST_CLIENT_SECRET:+set}
+      TIKTOK_CLIENT_KEY: ${TIKTOK_CLIENT_KEY:-}
+      TIKTOK_CLIENT_SECRET: ${TIKTOK_CLIENT_SECRET:+set}
+      TIKTOK_SANDBOX_CLIENT_KEY: ${TIKTOK_SANDBOX_CLIENT_KEY:-}
+      TIKTOK_SANDBOX_CLIENT_SECRET: ${TIKTOK_SANDBOX_CLIENT_SECRET:+set}
+      GOOGLE_BUSINESS_CLIENT_ID: ${GOOGLE_BUSINESS_CLIENT_ID:-}
+      GOOGLE_BUSINESS_CLIENT_SECRET: ${GOOGLE_BUSINESS_CLIENT_SECRET:+set}
+      POSTORY_TELEGRAM_BOT_TOKEN: ${POSTORY_TELEGRAM_BOT_TOKEN:+set}
+    depends_on: *ready
+    command: python -m app.turn_worker
+    stop_grace_period: 610s
+
+  # The clock of every scheduled post and job. Never run two.
+  beat:
+    <<: *app
+    mem_limit: 384m
+    memswap_limit: 384m
+    environment: *app-env
+    depends_on: *ready
+    command: celery -A app.celery_app beat --loglevel=info --schedule=/var/lib/celerybeat/celerybeat-schedule
+    volumes:
+      - beat:/var/lib/celerybeat
+
+  # The database's owner makes and changes the tables; nothing else signs in as it.
+  migrate:
+    <<: *app
+    environment:
+      <<: *app-env
+      DATABASE_URL: postgresql://postory:${POSTGRES_PASSWORD:?run ./setup.sh first}@postgres:5432/postory
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+    command: sh -ec "alembic upgrade heads && python scripts/adk_bootstrap_tables.py"
+
+  # The running app's own role, made or brought up to date after every migration (back/scripts/create_app_role.sql).
+  db-role:
+    image: pgvector/pgvector:pg17
+    restart: "no"
+    mem_limit: 128m
+    memswap_limit: 128m
+    environment:
+      PGHOST: postgres
+      PGUSER: postory
+      PGDATABASE: postory
+      PGPASSWORD: ${POSTGRES_PASSWORD:?run ./setup.sh first}
+      APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?run ./setup.sh first}
+    volumes:
+      - ./back/scripts/create_app_role.sql:/create_app_role.sql:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    command: sh -ec 'psql -q -v ON_ERROR_STOP=1 -v app_password="$$APP_PASSWORD" -f /create_app_role.sql > /dev/null'
+
+  bucket:
+    <<: *app
+    environment:
+      <<: *app-env
+      R2_ENDPOINT_URL: http://files:7070
+    restart: "no"
+    depends_on:
+      files: { condition: service_healthy }
+    command: python -m scripts.make_bucket
+
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    mem_limit: 1g
+    memswap_limit: 1g
+    environment:
+      POSTGRES_USER: postory
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./setup.sh first}
+      POSTGRES_DB: postory
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postory -d postory"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Valkey: an open-source Redis fork that speaks the same protocol. It
+  # reads the data a Redis 7.4 of an earlier copy left (relaxed: that file's format is Redis's newer one).
+  redis:
+    image: valkey/valkey:9-alpine
+    restart: unless-stopped
+    mem_limit: 384m
+    memswap_limit: 384m
+    command: valkey-server --appendonly yes --rdb-version-check relaxed
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # An S3 store over a plain folder: every file lies in the volume under its own name.
+  files:
+    image: versity/versitygw:v1.12.0
+    restart: unless-stopped
+    mem_limit: 512m
+    memswap_limit: 512m
+    command: --quiet --health /health posix /data
+    environment:
+      ROOT_ACCESS_KEY: ${R2_ACCESS_KEY_ID:-postory}
+      ROOT_SECRET_KEY: ${R2_SECRET_ACCESS_KEY}
+      VGW_REGION: auto
+    volumes:
+      - files:/data
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://localhost:7070/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Your own Claude, ChatGPT, Grok or Gemini subscription instead of an API key, for the owner alone.
+  # Started only with COMPOSE_PROFILES=subscriptions in .env.
+  ai-bridge:
+    build: ./local_ai
+    profiles: [subscriptions]
+    restart: unless-stopped
+    mem_limit: 2g
+    memswap_limit: 2g
+    environment:
+      # It refuses to start without one (local_ai/bridge/common.py); setup.sh writes it.
+      LOCAL_AI_BRIDGE_SECRET: ${LOCAL_AI_BRIDGE_SECRET:?run ./setup.sh first}
+    volumes:
+      - ai-auth:/auth
+    read_only: true
+    tmpfs: ["/tmp:rw,exec,nosuid,nodev,size=1g,mode=1777"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 512
+
+volumes:
+  postgres:
+  redis:
+  files:
+  beat:
+  caddy:
+  ai-auth:

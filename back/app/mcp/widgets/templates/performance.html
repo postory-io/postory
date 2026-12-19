@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postory performance</title>
+<!-- @inline _base.css -->
+<style>
+  .pf-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .pf-tile {
+    min-width: 0; padding: 10px 12px 11px; border-radius: calc(var(--radius) + 4px);
+    background: var(--pk-card); box-shadow: inset 0 0 0 1px var(--pk-line), var(--pk-lift);
+  }
+  .pf-tile-label { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 500; color: var(--pk-dim); }
+  .pf-tile-n {
+    margin-top: 4px; font-family: var(--disp); font-weight: var(--weight-display); font-size: 21px;
+    line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .pf-tile-n.is-none { color: var(--pk-dim); font-weight: 500; font-size: 17px; }
+  .pf-change { display: block; margin-top: 3px; font-size: 11px; font-weight: 600; line-height: 1.3; color: var(--pk-dim); font-variant-numeric: tabular-nums; }
+  .pf-change.is-up { color: var(--spot-text); }
+  .pf-change .pf-vs { font-weight: 400; }
+  @media (max-width: 480px) {
+    .pf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pf-tile-n { font-size: 19px; }
+  }
+  .pf-panel {
+    min-width: 0; padding: 11px 12px 12px; border-radius: calc(var(--radius) + 4px);
+    background: var(--pk-card); box-shadow: inset 0 0 0 1px var(--pk-line), var(--pk-lift);
+  }
+  .pf-panel > :last-child { margin-bottom: 0; }
+  .pf-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 8px; }
+  .pf-h-title { font-size: 12.5px; font-weight: 600; color: var(--pk-text); }
+  .pf-h-aside { font-size: 11px; color: var(--pk-dim); text-align: right; }
+  .pf-chart svg { display: block; width: 100%; height: 76px; }
+  .pf-bar { fill: color-mix(in srgb, var(--spot-text) 55%, transparent); }
+  .pf-bar.is-peak { fill: var(--spot-text); }
+  .pf-base { stroke: var(--pk-line); stroke-width: 1; }
+  .pf-line { fill: none; stroke: var(--spot-text); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .pf-area { fill: color-mix(in srgb, var(--spot-text) 14%, transparent); }
+  .pf-axis { display: flex; justify-content: space-between; margin-top: 5px; font-size: 10.5px; color: var(--pk-dim); font-variant-numeric: tabular-nums; }
+  .pf-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; }
+  @media (max-width: 480px) { .pf-split { grid-template-columns: minmax(0, 1fr); } }
+  .pf-best { display: flex; flex-direction: column; gap: 9px; }
+  .pf-best-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .pf-best-key {
+    flex: none; min-width: 46px; padding: 5px 8px; border-radius: var(--radius); text-align: center;
+    background: color-mix(in srgb, var(--spot) 22%, transparent); color: var(--spot-text);
+    font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  .pf-best-text { min-width: 0; font-size: 12px; line-height: 1.35; color: var(--pk-dim); }
+  .pf-best-text b { display: block; font-weight: 600; color: var(--pk-text); }
+  .pf-media { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 7px 10px; font-size: 12px; }
+  .pf-media-name { color: var(--pk-text); font-weight: 500; }
+  .pf-media-track { height: 7px; border-radius: 999px; background: var(--pk-wash); overflow: hidden; }
+  .pf-media-fill { display: block; height: 100%; border-radius: 999px; background: var(--spot); }
+  .pf-media-n { color: var(--pk-dim); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .pf-rank {
+    flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
+    border-radius: 50%; background: var(--pk-wash); color: var(--pk-dim); font-size: 11px; font-weight: 700;
+  }
+  .pf-rank.is-first { background: var(--spot); color: var(--spot-ink); }
+  .pf-top .pk-item { padding: 9px 11px 9px; }
+  .pf-top .pk-copy { -webkit-line-clamp: 2; font-size: 12.5px; }
+  .pf-top .pk-foot-row { margin-top: 7px; }
+  .pf-toggle { align-self: center; }
+  /* Several accounts: one row each, the same four numbers in columns. */
+  .pf-acc { padding: 4px 12px; }
+  .pf-acc-row { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(4, minmax(0, 1fr)); align-items: center; gap: 8px; padding: 9px 0; }
+  .pf-acc-row + .pf-acc-row { border-top: 1px solid var(--pk-line); }
+  .pf-acc-head { padding: 7px 0 6px; font-size: 11px; font-weight: 500; color: var(--pk-dim); }
+  .pf-acc-head span, .pf-cell { text-align: right; }
+  .pf-acc-head span:first-child { text-align: left; }
+  .pf-cell { min-width: 0; font-variant-numeric: tabular-nums; }
+  .pf-cell-n { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.25; color: var(--pk-text); white-space: nowrap; }
+  .pf-cell-n.is-none { font-weight: 500; color: var(--pk-dim); }
+  .pf-cell-sub { display: block; font-size: 11px; line-height: 1.3; color: var(--pk-dim); white-space: nowrap; }
+  .pf-cell-sub.is-up { color: var(--spot-text); font-weight: 600; }
+  .pf-cell-label { display: none; }
+  @media (max-width: 520px) {
+    .pf-acc-head { display: none; }
+    .pf-acc-row { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 7px; }
+    .pf-acc-row > .pk-byline { grid-column: 1 / -1; }
+    .pf-cell { text-align: left; }
+    .pf-cell-label { display: block; font-size: 10.5px; color: var(--pk-dim); }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<!-- @inline _bridge.js -->
+<!-- @inline _kit.js -->
+<script>
+(function () {
+  "use strict";
+  /* The performance card (v3): read-only. A period summary — KPI tiles with
+   * the change against the previous period, a daily series, the best day and
+   * hour, results by media type, the top and lowest posts — or one post's
+   * counts and its daily readings; several accounts at once are one short
+   * card, a row each. It calls no tool. Bluesky has no views:
+   * "n/a", never 0; a post with no counts says so. */
+  var B = window.PostoryBridge;
+  var K = window.PostoryKit;
+  var el = B.el;
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  var MEDIA = { TEXT: "Text", IMAGE: "Photo", VIDEO: "Video", CAROUSEL: "Album", GIF: "GIF", LINK: "Link" };
+  var WEEKDAYS = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday",
+                   Sat: "Saturday", Sun: "Sunday" };
+  var DAY = 86400000;
+  /* performance.MIN_BASELINE_ITEMS: a period before with fewer items is no baseline. */
+  var MIN_BASELINE = 3;
+
+  var root = document.getElementById("root");
+  var state = null;
+  var showLowest = false;
+
+  function num(v) { return typeof v === "number" && isFinite(v); }
+  function full(n) { try { return new Intl.NumberFormat(B.locale()).format(n); } catch (e) { return String(n); } }
+  function pct(n) { return (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, "") + "%"; }
+  function noViews() { return state.views_available === false; }
+  function paint(node) { B.clear(root); root.appendChild(node); }
+
+  function periodLabel() {
+    var p = state.period || {};
+    if (state.ranged && p.since && p.until) {
+      var opts = { month: "short", day: "numeric" };
+      var end = new Date(new Date(p.until).getTime() - 1).toISOString();
+      return B.fmtDate(p.since, opts) + " – " + B.fmtDate(end, { month: "short", day: "numeric" });
+    }
+    var days = num(state.days) ? state.days : null;
+    return days ? (days === 1 ? "last day" : "last " + days + " days") : "";
+  }
+
+  function headline() {
+    var bits = [state.kind === "post" ? "Post stats" : "Performance"];
+    var when = state.kind === "post" ? (num(state.days) ? "last " + state.days + " days" : "") : periodLabel();
+    if (when) bits.push(when);
+    if (state.account && state.account.handle) bits.push(K.who(state.account.platform, state.account.handle));
+    if (state.kind === "accounts") bits.push((state.accounts || []).length + " accounts");
+    if (state.kind !== "post" && state.stream === "replies") bits.push("replies");
+    return bits.join(" · ");
+  }
+
+  /* ---- tiles ---------------------------------------------------------- */
+  function change(value, unit) {
+    if (!num(value)) return null;
+    var up = value > 0;
+    var box = el("span", "pf-change" + (up ? " is-up" : ""));
+    box.appendChild(document.createTextNode((up ? "▲ +" : value < 0 ? "▼ −" : "") +
+      (unit === "pts" ? String(Math.abs(value)) : pct(Math.abs(value))) + " "));
+    box.appendChild(el("span", "pf-vs", "vs previous"));
+    box.title = "Change against the previous " + (num(state.days) ? state.days + " days" : "period");
+    return box;
+  }
+
+  // A tile has room for every digit below 10,000 (1,287 followers, not 1.3K).
+  function tileNum(value) { return num(value) && Math.abs(value) < 10000 ? full(value) : B.fmtNum(value); }
+
+  function tile(icon, label, value, opts) {
+    var o = opts || {};
+    var t = el("div", "pf-tile");
+    var head = t.appendChild(el("div", "pf-tile-label"));
+    if (icon) head.appendChild(K.metricIcon(icon, 13));
+    head.appendChild(el("span", null, label));
+    var na = value === null || value === undefined;
+    var n = t.appendChild(el("div", "pf-tile-n" + (na ? " is-none" : ""), na ? "n/a" : o.text || tileNum(value)));
+    n.title = na ? (o.why || "Not available") : (o.title || full(value));
+    K.append(t, o.change || null);
+    return t;
+  }
+
+  function summaryTiles() {
+    var t = state.totals || {};
+    var c = state.change || {};
+    var box = el("div", "pf-tiles");
+    box.appendChild(tile("views", "Views", noViews() ? null : t.views,
+      { change: change(c.views), why: "Bluesky doesn't count views" }));
+    box.appendChild(tile("likes", "Likes", t.likes));
+    box.appendChild(tile("replies", "Replies", t.replies));
+    box.appendChild(tile("reposts", "Reposts", t.reposts));
+    box.appendChild(tile("engagement", "Engagement rate", noViews() || !num(state.rate) ? null : state.rate,
+      { text: num(state.rate) ? pct(state.rate) : "", title: "Likes, replies, reposts and quotes per view",
+        change: change(c.engagement_rate), why: noViews() ? "Bluesky doesn't count views" : "No views counted" }));
+    var f = state.followers;
+    if (f && num(f.end)) {
+      var fc = num(f.change) && f.change !== 0 ? el("span", "pf-change" + (f.change > 0 ? " is-up" : ""),
+        (f.change > 0 ? "▲ +" : "▼ −") + full(Math.abs(f.change)) + " in this period") : null;
+      box.appendChild(tile("followers", "Followers", f.end, { change: fc }));
+    } else {
+      box.appendChild(tile("engagement", "Engagement", t.engagement,
+        { change: change(c.engagement), title: "Likes, replies, reposts and quotes" }));
+    }
+    return box;
+  }
+
+  function postTiles(post) {
+    var box = el("div", "pf-tiles");
+    box.appendChild(tile("views", "Views", noViews() ? null : post.views, { why: "Bluesky doesn't count views" }));
+    box.appendChild(tile("likes", "Likes", post.likes));
+    box.appendChild(tile("replies", "Replies", post.replies));
+    box.appendChild(tile("reposts", "Reposts", post.reposts));
+    box.appendChild(tile("quotes", "Quotes", post.quotes));
+    box.appendChild(tile("engagement", "Engagement rate", noViews() || !num(post.rate) ? null : post.rate,
+      { text: num(post.rate) ? pct(post.rate) : "", title: "Likes, replies, reposts and quotes per view",
+        why: noViews() ? "Bluesky doesn't count views" : "No views counted" }));
+    return box;
+  }
+
+  /* ---- charts --------------------------------------------------------- */
+  function svg(tag, attrs) {
+    var node = document.createElementNS(SVG_NS, tag);
+    for (var k in attrs) { if (Object.prototype.hasOwnProperty.call(attrs, k)) node.setAttribute(k, attrs[k]); }
+    return node;
+  }
+
+  function dayIndex(iso, first) { return Math.round((Date.parse(iso + "T00:00:00Z") - first) / DAY); }
+
+  function panel(title, aside) {
+    var p = el("section", "pf-panel");
+    var h = p.appendChild(el("div", "pf-h"));
+    h.appendChild(el("span", "pf-h-title", title));
+    if (aside) h.appendChild(el("span", "pf-h-aside", aside));
+    return p;
+  }
+
+  /* A calendar day ("2026-10-24", the server's local date) as "Oct 24": the
+   * date itself, read in no zone — never shifted by the viewer's offset. */
+  function shortDay(iso) {
+    var d = new Date(iso + "T12:00:00Z");
+    if (isNaN(d.getTime())) return "";
+    try { return new Intl.DateTimeFormat(B.locale(), { month: "short", day: "numeric", timeZone: "UTC" }).format(d); }
+    catch (e) { return iso.slice(5); }
+  }
+
+  /* The calendar day an instant falls on in the period's zone (period.tz,
+   * else the card's clock): a period starts at the user's LOCAL midnight
+   * (Warsaw: 2026-10-23T22:00Z is Oct 24), and the daily rows are local dates. */
+  function zoneDay(ms) {
+    var d = new Date(ms);
+    if (isNaN(d.getTime())) return null;
+    var zones = [(state.period || {}).tz, B.timeZone(), "UTC"];
+    for (var i = 0; i < zones.length; i++) {
+      if (!zones[i]) continue;
+      try {
+        var parts = {};
+        new Intl.DateTimeFormat("en-US", { timeZone: zones[i], year: "numeric", month: "2-digit", day: "2-digit" })
+          .formatToParts(d).forEach(function (x) { parts[x.type] = x.value; });
+        return parts.year + "-" + parts.month + "-" + parts.day;
+      } catch (e) { /* an unknown zone: the next one */ }
+    }
+    return null;
+  }
+
+  /* Bars by the day the posts went out: a day with no post has no bar (not 0). */
+  function barChart(rows, key) {
+    var p = state.period || {};
+    var first = Date.parse(rows[0].date + "T00:00:00Z");
+    var sinceDay = p.since ? zoneDay(Date.parse(p.since)) : null;
+    var since = sinceDay ? Date.parse(sinceDay + "T00:00:00Z") : NaN;
+    if (!isNaN(since) && since < first) first = since;
+    var lastDay = dayIndex(rows[rows.length - 1].date, first);
+    // The period's last local day (until is exclusive: "now", or the midnight after a ranged end).
+    var untilDay = p.until ? zoneDay(Date.parse(p.until) - 1) : null;
+    var ends = untilDay ? dayIndex(untilDay, first) + 1 : (num(state.days) ? state.days : 0);
+    var span = Math.max(lastDay + 1, ends, 7);
+    var max = 0, peak = null;
+    rows.forEach(function (r) { if (num(r[key]) && r[key] > max) { max = r[key]; peak = r; } });
+    var label = key === "views" ? "Views by day posted" : "Engagement by day posted";
+    var box = panel(label, peak ? "Peak " + B.fmtNum(max) + " · " + shortDay(peak.date) : "");
+    var wrap = box.appendChild(el("div", "pf-chart"));
+    var chart = wrap.appendChild(svg("svg", { viewBox: "0 0 " + span * 10 + " 76", preserveAspectRatio: "none",
+                                              role: "img", "aria-label": label }));
+    chart.appendChild(svg("line", { x1: 0, y1: 75.5, x2: span * 10, y2: 75.5, "class": "pf-base" }));
+    rows.forEach(function (r) {
+      if (!num(r[key]) || !max) return;
+      var h = Math.max(2, Math.round(70 * r[key] / max));
+      var bar = chart.appendChild(svg("rect", { x: dayIndex(r.date, first) * 10 + 1.5, y: 75 - h, width: 7, height: h,
+                                                rx: 1.5, "class": "pf-bar" + (r === peak ? " is-peak" : "") }));
+      var t = svg("title", {});
+      t.textContent = shortDay(r.date) + ": " + full(r[key]) + (key === "views" ? " views" : " engagements") +
+        (num(r.items) ? " · " + r.items + (r.items === 1 ? " post" : " posts") : "");
+      bar.appendChild(t);
+    });
+    var axis = wrap.appendChild(el("div", "pf-axis"));
+    axis.appendChild(el("span", null, shortDay(new Date(first).toISOString().slice(0, 10))));
+    axis.appendChild(el("span", null, shortDay(new Date(first + (span - 1) * DAY).toISOString().slice(0, 10))));
+    return box;
+  }
+
+  /* One post's counts at each reading: a line that only climbs. */
+  function lineChart(rows, key) {
+    var max = 0;
+    rows.forEach(function (r) { if (num(r[key]) && r[key] > max) max = r[key]; });
+    var label = key === "views" ? "Views over time" : "Engagement over time";
+    var box = panel(label, rows.length + (rows.length === 1 ? " reading" : " daily readings"));
+    var wrap = box.appendChild(el("div", "pf-chart"));
+    var w = Math.max(rows.length - 1, 1) * 20;
+    var chart = wrap.appendChild(svg("svg", { viewBox: "0 0 " + w + " 76", preserveAspectRatio: "none",
+                                              role: "img", "aria-label": label }));
+    var pts = rows.map(function (r, i) {
+      var v = num(r[key]) && max ? r[key] / max : 0;
+      return [rows.length === 1 ? w / 2 : i * 20, 73 - 68 * v];
+    });
+    var line = pts.map(function (p) { return p[0] + "," + p[1].toFixed(1); }).join(" ");
+    chart.appendChild(svg("polygon", { points: "0,76 " + line + " " + w + ",76", "class": "pf-area" }));
+    chart.appendChild(svg("polyline", { points: line, "class": "pf-line" }));
+    var axis = wrap.appendChild(el("div", "pf-axis"));
+    axis.appendChild(el("span", null, shortDay(rows[0].date)));
+    axis.appendChild(el("span", null, B.fmtNum(max) + (key === "views" ? " views" : " engagements") + " · " +
+      shortDay(rows[rows.length - 1].date)));
+    return box;
+  }
+
+  /* ---- insights ------------------------------------------------------- */
+  function bucketText(b) {
+    var bits = [];
+    if (num(b.avg_engagement)) bits.push(B.fmtNum(b.avg_engagement) + " avg engagement");
+    if (!noViews() && num(b.avg_views)) bits.push(B.fmtNum(b.avg_views) + " avg views");
+    if (num(b.items)) bits.push(b.items + (b.items === 1 ? "\u00a0post" : "\u00a0posts"));
+    return bits.join(" · ");
+  }
+
+  /* An hour of the user's day (the server's bucket is already local): the kit's one time format. */
+  function hourText(h) { return K.fmtTime(new Date(Date.UTC(2000, 0, 1, h)), "UTC"); }
+
+  function bestPanel() {
+    var best = state.best || {};
+    if (!best.weekday && !best.hour) return null;
+    var box = panel("When it works");
+    var list = box.appendChild(el("div", "pf-best"));
+    [[best.weekday, function (b) { return b.weekday; }, function (b) { return "Best day: " + (WEEKDAYS[b.weekday] || b.weekday); }],
+     [best.hour, function (b) { return hourText(b.hour); }, function (b) { return "Best hour: " + hourText(b.hour) + "–" + hourText((b.hour + 1) % 24); }]]
+      .forEach(function (row) {
+        if (!row[0]) return;
+        var r = list.appendChild(el("div", "pf-best-row"));
+        r.appendChild(el("span", "pf-best-key", row[1](row[0])));
+        var t = r.appendChild(el("div", "pf-best-text"));
+        t.appendChild(el("b", null, row[2](row[0])));
+        t.appendChild(document.createTextNode(bucketText(row[0])));
+      });
+    var tz = (state.period || {}).tz;
+    if (tz) box.appendChild(el("p", "pk-aside", "Times in " + tz.replace(/_/g, " ")));
+    return box;
+  }
+
+  function mediaPanel() {
+    var rows = (state.media || []).filter(function (m) { return num(m.items); });
+    if (!rows.length) return null;
+    var box = panel("By media type", "avg engagement");
+    var grid = box.appendChild(el("div", "pf-media"));
+    var max = 0;
+    rows.forEach(function (m) { if (num(m.avg_engagement) && m.avg_engagement > max) max = m.avg_engagement; });
+    rows.forEach(function (m) {
+      grid.appendChild(el("span", "pf-media-name", (MEDIA[m.type] || m.type) + " · " + m.items));
+      var track = grid.appendChild(el("span", "pf-media-track"));
+      var fill = track.appendChild(el("span", "pf-media-fill"));
+      fill.style.width = (max && num(m.avg_engagement) && m.avg_engagement > 0 ? Math.max(4, Math.round(100 * m.avg_engagement / max)) : 0) + "%";
+      var n = grid.appendChild(el("span", "pf-media-n", num(m.avg_engagement) ? B.fmtNum(m.avg_engagement) : "–"));
+      n.title = bucketText(m);
+    });
+    return box;
+  }
+
+  /* ---- posts ---------------------------------------------------------- */
+  function face(item) {
+    var a = item.owner || state.account || {};
+    return { handle: a.handle, name: a.name, avatar_url: a.avatar_url, platform: item.platform || a.platform };
+  }
+
+  function topCard(item, rank) {
+    var c = el("article", "pk-item");
+    var badge = el("span", "pf-rank" + (rank === 1 ? " is-first" : ""), String(rank));
+    c.appendChild(K.byline(face(item), { when: item.posted_at, permalink: item.permalink, size: 24, extra: null }));
+    c.firstChild.insertBefore(badge, c.firstChild.firstChild);
+    if (item.text) c.appendChild(K.copy(item.text)).style.marginTop = "7px";
+    var foot = c.appendChild(el("div", "pk-foot-row"));
+    var counts = { views: item.views, engagement: item.engagement };
+    K.append(foot, K.metricRow(counts, { keys: ["views", "engagement"], views: noViews() ? false : undefined }));
+    if (num(item.rate)) foot.appendChild(el("span", "pk-aside", pct(item.rate) + " engagement rate"));
+    return c;
+  }
+
+  function topPanel() {
+    var top = state.top || [];
+    if (!top.length) return null;
+    var box = panel("Top posts", "by engagement");
+    box.classList.add("pf-top");
+    var feed = box.appendChild(el("div", "pk-feed"));
+    top.forEach(function (item, i) { feed.appendChild(topCard(item, i + 1)); });
+    var low = state.bottom || [];
+    if (low.length) {
+      var lowFeed = el("div", "pk-feed");
+      lowFeed.style.marginTop = "8px";
+      lowFeed.hidden = !showLowest;
+      low.forEach(function (item, i) { lowFeed.appendChild(topCard(item, top.length + low.length - i)); });
+      var actions = box.appendChild(el("div", "pk-actions"));
+      actions.style.marginTop = "8px";
+      var btn = actions.appendChild(el("button", "pk-btn pf-toggle",
+        showLowest ? "Hide the lowest " + low.length : "Show the lowest " + low.length));
+      btn.type = "button";
+      btn.setAttribute("aria-expanded", showLowest ? "true" : "false");
+      btn.addEventListener("click", function () { showLowest = !showLowest; render(); });
+      box.appendChild(lowFeed);
+    }
+    return box;
+  }
+
+  function notes() {
+    var bits = [];
+    var t = state.totals || {};
+    if (num(t.items)) {
+      var line = t.items + (t.items === 1 ? " post" : " posts") + " in this period";
+      var c = (state.change || {}).items;
+      if (num(c)) line += " (" + (c > 0 ? "+" : c < 0 ? "−" : "") + pct(Math.abs(c)) + " vs previous)";
+      bits.push(line);
+    }
+    if (num(state.no_metrics) && state.no_metrics > 0) {
+      bits.push(state.no_metrics + (state.no_metrics === 1 ? " post has" : " posts have") + " no stats yet and " +
+        (state.no_metrics === 1 ? "is" : "are") + " left out");
+    }
+    var base = state.baseline || {};
+    var what = state.stream === "replies" ? "replies" : "posts";
+    if (base.held_since) {
+      bits.push("Postory holds " + what + " only from " + shortDay(base.held_since) +
+        ", so there is no change vs the period before");
+    } else if (num(base.items)) {
+      bits.push("Too few " + what + " in the period before to compare");
+    }
+    if (noViews()) bits.push("Bluesky doesn't count views, so posts rank by engagement");
+    if (K.looksOld(state.freshness)) bits.push("may be out of date");
+    return bits.length ? el("p", "pk-notice", bits.join(" · ")) : null;
+  }
+
+  /* "Updated …" and what this read paid (K.freshLine); a post's stats read
+   * no account refresh, so its line is when its counts were read. */
+  function freshness() {
+    var text = K.freshLine(state.freshness);
+    var post = state.post || {};
+    if (!text && state.kind === "post" && post.metrics_as_of) text = "Updated " + B.fmtDate(post.metrics_as_of);
+    return text ? el("p", "pk-aside", text) : null;
+  }
+
+  function renderSummary() {
+    var t = state.totals || {};
+    if (!num(t.items) || t.items === 0) {
+      var empty = num(state.no_metrics) && state.no_metrics > 0
+        ? K.emptyState("No stats yet for this period.", state.no_metrics + (state.no_metrics === 1 ? " post is" : " posts are") +
+          " waiting for counts; they are left out, not counted as zero.")
+        : K.emptyState("No posts in this period.", "Ask for a longer period, or post something first.");
+      return K.widget(K.header("Postory", headline()), freshness(), empty);
+    }
+    var daily = state.daily || [];
+    var key = noViews() ? "engagement" : "views";
+    var chart = daily.length ? barChart(daily, key) : null;
+    var best = bestPanel(), media = mediaPanel();
+    var split = null;
+    if (best || media) {
+      split = el("div", best && media ? "pf-split" : "");
+      K.append(split, best);
+      K.append(split, media);
+    }
+    return K.widget(K.header("Postory", headline()), freshness(), summaryTiles(), notes(), chart, split, topPanel());
+  }
+
+  function renderPost() {
+    var post = state.post || {};
+    var c = el("article", "pk-item");
+    c.appendChild(K.byline(face(post), { when: post.posted_at, permalink: post.permalink }));
+    if (post.text) c.appendChild(K.copy(post.text)).style.marginTop = "8px";
+    var none = post.metrics_available === false;
+    if (none) {
+      var foot = c.appendChild(el("div", "pk-foot-row"));
+      foot.appendChild(K.metricRow({}, { none: "Postory hasn't saved this post's counts yet." }));
+    }
+    var daily = state.daily || [];
+    var key = noViews() ? "engagement" : "views";
+    var chart = daily.length >= 2 ? lineChart(daily, key) : null;
+    return K.widget(K.header("Postory", headline()), freshness(), c, none ? null : postTiles(post), chart);
+  }
+
+  /* ---- several accounts ------------------------------------------------ */
+  var COLUMNS = ["Followers", "Posts", "Views", "Engagement"];
+
+  function cell(label, value, sub, up, why) {
+    var c = el("div", "pf-cell");
+    c.appendChild(el("span", "pf-cell-label", label));
+    var na = !num(value);
+    var n = c.appendChild(el("span", "pf-cell-n" + (na ? " is-none" : ""), na ? "n/a" : tileNum(value)));
+    n.title = na ? (why || "Not available") : full(value) + " " + label.toLowerCase();
+    if (sub) c.appendChild(el("span", "pf-cell-sub" + (up ? " is-up" : ""), sub));
+    return c;
+  }
+
+  function signed(n, text) { return (n > 0 ? "+" : "−") + text; }
+
+  function accountRow(a) {
+    var t = a.totals || {}, c = a.change || {}, f = a.followers || {};
+    var hidden = a.views_available === false;
+    var r = el("div", "pf-acc-row");
+    r.appendChild(K.byline(a, { size: 28 }));
+    r.appendChild(cell("Followers", f.end, num(f.change) && f.change !== 0 ? signed(f.change, full(Math.abs(f.change))) : "",
+      f.change > 0, "Not read yet"));
+    r.appendChild(cell(state.stream === "replies" ? "Replies" : "Posts", num(t.items) ? t.items : 0));
+    r.appendChild(cell("Views", hidden ? null : num(t.views) ? t.views : 0,
+      !hidden && num(c.views) && c.views !== 0 ? signed(c.views, pct(Math.abs(c.views))) : "", c.views > 0,
+      K.netName(a.platform) + " doesn't count views"));
+    r.appendChild(cell("Engagement", num(t.engagement) ? t.engagement : 0, num(a.rate) ? pct(a.rate) + " rate" : "", false));
+    return r;
+  }
+
+  function renderAccounts() {
+    var t = state.totals || {};
+    var rows = state.accounts || [];
+    var counted = rows.some(function (a) { return a.views_available !== false; });
+    var tiles = el("div", "pf-tiles");
+    tiles.appendChild(tile("", state.stream === "replies" ? "Replies" : "Posts", num(t.items) ? t.items : 0));
+    tiles.appendChild(tile("views", "Views", counted ? t.views : null, { why: "These networks don't count views" }));
+    tiles.appendChild(tile("engagement", "Engagement", t.engagement, { title: "Likes, replies, reposts and quotes" }));
+    var table = el("section", "pf-panel pf-acc");
+    var head = table.appendChild(el("div", "pf-acc-row pf-acc-head"));
+    head.appendChild(el("span", null, "Account"));
+    COLUMNS.forEach(function (c) { head.appendChild(el("span", null, c === "Posts" && state.stream === "replies" ? "Replies" : c)); });
+    rows.forEach(function (a) { table.appendChild(accountRow(a)); });
+    var old = num(state.stale) && state.stale > 0
+      ? (state.stale === rows.length ? "These numbers may be out of date" : state.stale + " of " + rows.length + " accounts may be out of date") +
+        ". Ask about one account to refresh it." : "";
+    return K.widget(K.header("Postory", headline()), tiles, table, old ? el("p", "pk-notice", old) : null, topPanel());
+  }
+
+  function render() {
+    paint(state.kind === "post" ? renderPost() : state.kind === "accounts" ? renderAccounts() : renderSummary());
+  }
+
+  /* Raw mode (_kit.js raw): the tool's own JSON — numbers, text and platform
+   * links only; the summary is told from one post's stats by its period. */
+  function rawTop(rows, platform) {
+    var R = K.raw;
+    return R.rows(rows).slice(0, 3).map(function (i) {
+      var permalink = B.postLink(i.url);
+      return { text: R.text(i.text, 140) || "", posted_at: R.str(i.posted_at, 40), permalink: permalink,
+               platform: R.platform(permalink) || platform, views: R.num(i.views), engagement: R.num(i.engagement),
+               rate: R.num(i.engagement_rate_pct) };
+    });
+  }
+
+  function rawCounts(v, keys) {
+    var R = K.raw, o = R.obj(v), out = {};
+    keys.forEach(function (k) { if (R.num(o[k]) !== undefined) out[k] = o[k]; });
+    return out;
+  }
+
+  /* The merged answer (performance_ops.performance_accounts), no _meta. */
+  function rawAccounts(body, a, out) {
+    var R = K.raw;
+    var period = R.obj(body.period);
+    out.kind = "accounts";
+    out.account = {};
+    out.views_available = undefined;
+    out.stream = body.stream === "replies" ? "replies" : "posts";
+    out.period = { since: R.str(period.since, 40), until: R.str(period.until, 40), tz: R.str(period.tz, 64) };
+    out.days = out.period.since && out.period.until
+      ? Math.max(1, Math.round((Date.parse(out.period.until) - Date.parse(out.period.since)) / DAY)) : undefined;
+    out.ranged = !!(a && (a.since || a.until));
+    var keys = ["items", "views", "likes", "replies", "reposts", "quotes", "engagement"];
+    out.totals = rawCounts(body.totals, keys);
+    out.accounts = R.rows(body.accounts).map(function (e) {
+      var platform = K.netId(R.str(e.platform, 20));
+      return { platform: platform, handle: R.handle(e.handle, platform), totals: rawCounts(e.totals, keys),
+               rate: R.num(e.engagement_rate_pct), change: rawCounts(e.change_pct, ["views", "engagement"]),
+               followers: rawCounts(e.followers, ["end", "change"]),
+               views_available: e.views_available === false ? false : undefined };
+    });
+    out.stale = R.rows(body.accounts).filter(function (e) { return R.obj(e.freshness).stale === true; }).length || undefined;
+    out.top = rawTop(body.top).map(function (item, i) {
+      var e = R.rows(body.top)[i];
+      item.owner = { platform: item.platform, handle: R.handle(e.handle, item.platform) };
+      return item;
+    });
+    return out;
+  }
+
+  function fromRaw(body, a) {
+    var R = K.raw;
+    var acting = R.obj(body.acting_as);
+    var platform = R.acting(acting);
+    var account = R.account(body);
+    if (account.handle) account.platform = platform;
+    var hidden = body.views_available === false || !R.views(platform);
+    var out = { v: 1, widget: "performance", args: {}, raw: true, account: account,
+                views_available: hidden ? false : undefined, freshness: R.freshness(body) };
+    if (!R.obj(body.period).since) {
+      var permalink = B.postLink(body.url);
+      var totals = R.obj(body.totals);
+      out.kind = "post";
+      out.days = R.num(body.days);
+      out.post = { text: R.text(body.text, 140), posted_at: R.str(body.posted_at, 40), permalink: permalink,
+                   platform: R.platform(permalink) || platform, metrics_as_of: R.str(body.metrics_as_of, 40),
+                   rate: R.num(totals.engagement_rate_pct) };
+      var counts = rawCounts(totals, ["views", "likes", "replies", "reposts", "quotes", "engagement"]);
+      for (var k in counts) { if (Object.prototype.hasOwnProperty.call(counts, k)) out.post[k] = counts[k]; }
+      if (body.metrics_available === false || !Object.keys(counts).length) out.post.metrics_available = false;
+      out.daily = R.rows(body.daily).map(function (d) {
+        var row = rawCounts(d, ["views", "likes", "replies", "reposts", "quotes", "engagement"]);
+        row.date = R.str(d.date, 10);
+        return row;
+      }).filter(function (d) { return d.date; });
+      return out;
+    }
+    if (Array.isArray(body.accounts)) return rawAccounts(body, a, out);
+    var period = R.obj(body.period), prev = R.obj(R.obj(body.previous).change_pct);
+    out.kind = "summary";
+    out.stream = body.stream === "replies" ? "replies" : "posts";
+    out.period = { since: R.str(period.since, 40), until: R.str(period.until, 40), tz: R.str(period.tz, 64) };
+    out.days = out.period.since && out.period.until
+      ? Math.max(1, Math.round((Date.parse(out.period.until) - Date.parse(out.period.since)) / DAY)) : undefined;
+    out.ranged = !!(a && (a.since || a.until));
+    out.totals = rawCounts(body.totals, ["items", "views", "likes", "replies", "reposts", "quotes", "engagement"]);
+    out.rate = hidden ? undefined : R.num(R.obj(body.averages).engagement_rate_pct);
+    out.change = rawCounts(prev, ["items", "views", "engagement", "engagement_rate"]);
+    var before = R.obj(body.previous), had = R.num(R.obj(before.totals).items);
+    if (!Object.keys(out.change).length && R.num(out.totals.items) > 0 && K.isObj(body.previous)) {
+      var held = R.str(before.held_since, 10);
+      if (held && /^\d{4}-\d{2}-\d{2}$/.test(held)) out.baseline = { held_since: held };
+      else if (had > 0 && had < MIN_BASELINE) out.baseline = { items: had };
+    }
+    var f = R.obj(body.followers);
+    out.followers = R.num(f.end) !== undefined ? { start: R.num(f.start), end: f.end, change: R.num(f.change) } : undefined;
+    out.daily = R.rows(body.daily).map(function (d) {
+      var row = rawCounts(d, ["items", "views", "engagement"]);
+      row.date = R.str(d.date, 10);
+      return row;
+    }).filter(function (d) { return d.date; });
+    var best = {};
+    var wd = R.obj(body.best_weekday), hr = R.obj(body.best_hour);
+    if (WEEKDAYS[wd.weekday]) best.weekday = { weekday: wd.weekday, items: R.num(wd.items), avg_views: R.num(wd.avg_views), avg_engagement: R.num(wd.avg_engagement) };
+    if (R.num(hr.hour) !== undefined) best.hour = { hour: hr.hour, items: R.num(hr.items), avg_views: R.num(hr.avg_views), avg_engagement: R.num(hr.avg_engagement) };
+    out.best = best;
+    var media = R.obj(body.by_media_type);
+    out.media = Object.keys(media).filter(function (k) { return MEDIA[k]; }).map(function (k) {
+      var m = R.obj(media[k]);
+      return { type: k, items: R.num(m.items), avg_views: R.num(m.avg_views), avg_engagement: R.num(m.avg_engagement) };
+    }).sort(function (x, y) { return (y.items || 0) - (x.items || 0); });
+    out.top = rawTop(body.top, platform);
+    out.bottom = rawTop(body.bottom, platform);
+    out.no_metrics = R.num(R.obj(body.excluded).no_metrics);
+    return out;
+  }
+
+  function loadingView() {
+    var box = el("div", "pf-tiles pk-skel");
+    box.setAttribute("aria-busy", "true");
+    box.setAttribute("aria-label", "Loading");
+    for (var i = 0; i < 6; i++) {
+      var t = box.appendChild(el("div", "pf-tile"));
+      t.appendChild(el("span", "pk-bone pk-bone-thin")).style.width = "55%";
+      t.appendChild(el("span", "pk-bone")).style.cssText = "width: 40%; height: 18px; margin-top: 8px;";
+    }
+    paint(K.widget(K.header("Postory", "Loading performance…"), box));
+  }
+
+  loadingView();
+  B.start({
+    name: "performance",
+    fromRaw: fromRaw,
+    onInput: function () { if (!state) loadingView(); },
+    onResult: function (p) { state = p; showLowest = false; render(); },
+    onError: function (msg) {
+      if (!state) paint(K.widget(K.header("Postory", "Performance"), K.errorState(msg)));
+    }
+  });
+})();
+</script>
+</body>
+</html>

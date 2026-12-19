@@ -1,0 +1,16 @@
+{
+  "colors": [
+    "idle",
+    "ink",
+    "spot",
+    "spot-2",
+    "run",
+    "wait",
+    "block",
+    "surface-lavender",
+    "surface-mint",
+    "surface-sage",
+    "surface-blush"
+  ],
+  "default": "idle"
+}

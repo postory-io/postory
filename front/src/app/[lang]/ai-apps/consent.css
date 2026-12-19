@@ -1,0 +1,42 @@
+/* The two focused AI-app screens — /ai-apps/connect (OAuth consent) and
+   /ai-apps/approve (a delivery to approve) — in the public pages' look: a
+   calm ground with a soft aurora glow, one rounded white card, notes with a
+   status edge. Presentation only. */
+
+.mc-ground {
+  min-height: 100vh; background-color: var(--bg); color: var(--ink);
+  background-image:
+    radial-gradient(48% 38% at 10% 0%, color-mix(in srgb, var(--aurora-1) 22%, transparent), transparent 72%),
+    radial-gradient(40% 32% at 50% -6%, color-mix(in srgb, var(--aurora-5) 30%, transparent), transparent 74%),
+    radial-gradient(42% 36% at 94% 4%, color-mix(in srgb, var(--aurora-3) 18%, transparent), transparent 72%);
+  background-repeat: no-repeat;
+}
+.mc-card[data-slot="card"] {
+  gap: 0; padding: 0; background: var(--card); border: 1px solid var(--line2); border-radius: 20px;
+  overflow: clip; /* not hidden: .mc-actions sticks to the window */
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent), 0 24px 56px -28px color-mix(in srgb, var(--ink) 30%, transparent);
+}
+.mc-card [data-slot="card-header"] { padding: 24px 22px 18px; border-bottom: 1px solid var(--line); }
+.mc-card [data-slot="card-title"] { font-weight: var(--weight-display); letter-spacing: -.025em; font-size: 24px; line-height: 1.15; }
+.mc-card [data-slot="card-description"] { margin-top: 4px; color: var(--dim); font-size: 14px; line-height: 1.6; }
+.mc-card [data-slot="card-content"] { padding: 20px 22px 24px; }
+.mc-note {
+  margin: 0; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--wait) 35%, var(--line2)); border-radius: 12px;
+  background: color-mix(in srgb, var(--wait) 8%, transparent); color: var(--ink); font-size: 13.5px; line-height: 1.6;
+}
+.mc-note a { color: var(--spot-text); }
+/* Allow and Deny stay in view: Zapier and Make open this page in a small window. */
+.mc-actions {
+  position: sticky; bottom: 0; display: flex; gap: 12px; margin: 0 -22px -24px; padding: 14px 22px 16px;
+  border-top: 1px solid var(--line); background: var(--card);
+}
+.mc-fine { color: var(--faint); font-size: 12.5px; line-height: 1.7; }
+.mc-link { color: var(--spot-text); font-size: 13.5px; font-weight: 600; text-decoration: none; }
+.mc-link:hover { text-decoration: underline; }
+.mc-perms > * + * { padding-top: 12px; border-top: 1px solid var(--line); }
+.mc-item { border: 1px solid var(--line2); border-radius: 14px; background: var(--panel); }
+.mc-item > p:first-child { color: var(--faint); font-size: 12.5px; font-weight: 600; }
+.mc-cost { padding: 12px 0 0; border-top: 1px solid var(--line); }
+.mc-cost dt { color: var(--faint); font-size: 12.5px; font-weight: 600; }
+.mc-cost dd { color: var(--ink); font-family: var(--mono); font-size: 12.5px; }
+.mc-status { padding: 10px 14px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel); }

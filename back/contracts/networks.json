@@ -1,0 +1,2326 @@
+{
+  "capabilities_copy": {
+    "capabilities": {
+      "alt_text": {
+        "label": {
+          "ar": "\u0627\u0644\u0646\u0635 \u0627\u0644\u0628\u062f\u064a\u0644",
+          "cs": "Popis (ALT)",
+          "de": "Alt-Text",
+          "en": "Alt text",
+          "es": "Texto alternativo",
+          "fr": "Texte alternatif",
+          "he": "\u05d8\u05e7\u05e1\u05d8 \u05d7\u05dc\u05d5\u05e4\u05d9",
+          "id": "Teks alt",
+          "it": "Testo alternativo",
+          "ja": "\u4ee3\u66ff\u30c6\u30ad\u30b9\u30c8",
+          "ko": "\ub300\uccb4 \ud14d\uc2a4\ud2b8",
+          "nl": "Alt-tekst",
+          "pl": "Tekst alternatywny",
+          "pt": "Texto alternativo",
+          "ru": "\u0410\u043b\u044c\u0442\u0435\u0440\u043d\u0430\u0442\u0438\u0432\u043d\u044b\u0439 \u0442\u0435\u043a\u0441\u0442",
+          "th": "\u0e02\u0e49\u0e2d\u0e04\u0e27\u0e32\u0e21\u0e41\u0e17\u0e19\u0e20\u0e32\u0e1e",
+          "tr": "Alternatif metin",
+          "uk": "\u0410\u043b\u044c\u0442-\u0442\u0435\u043a\u0441\u0442",
+          "vi": "V\u0103n b\u1ea3n thay th\u1ebf",
+          "zh": "\u66ff\u4ee3\u6587\u672c"
+        },
+        "noun": {
+          "ar": "\u0627\u0644\u0646\u0635 \u0627\u0644\u0628\u062f\u064a\u0644",
+          "cs": "popis ALT",
+          "de": "Alt-Text",
+          "en": "alt text",
+          "es": "el texto alternativo",
+          "fr": "le texte alternatif",
+          "he": "\u05dc\u05d4\u05d5\u05e1\u05d9\u05e3 \u05d8\u05e7\u05e1\u05d8 \u05d7\u05dc\u05d5\u05e4\u05d9",
+          "id": "teks alt",
+          "it": "il testo alternativo",
+          "ja": "\u4ee3\u66ff\u30c6\u30ad\u30b9\u30c8",
+          "ko": "\ub300\uccb4 \ud14d\uc2a4\ud2b8",
+          "nl": "alt-tekst",
+          "pl": "tekst alternatywny",
+          "pt": "texto alternativo",
+          "ru": "\u0430\u043b\u044c\u0442\u0435\u0440\u043d\u0430\u0442\u0438\u0432\u043d\u044b\u0439 \u0442\u0435\u043a\u0441\u0442",
+          "th": "\u0e02\u0e49\u0e2d\u0e04\u0e27\u0e32\u0e21\u0e41\u0e17\u0e19\u0e20\u0e32\u0e1e",
+          "tr": "alternatif metin",
+          "uk": "\u0430\u043b\u044c\u0442-\u0442\u0435\u043a\u0441\u0442\u0443",
+          "vi": "v\u0103n b\u1ea3n thay th\u1ebf",
+          "zh": "\u66ff\u4ee3\u6587\u672c"
+        }
+      },
+      "analytics": {
+        "label": {
+          "ar": "\u0627\u0644\u0625\u062d\u0635\u0627\u0621\u0627\u062a",
+          "cs": "Statistiky",
+          "de": "Statistiken",
+          "en": "Stats",
+          "es": "Estad\u00edsticas",
+          "fr": "Statistiques",
+          "he": "\u05e1\u05d8\u05d8\u05d9\u05e1\u05d8\u05d9\u05e7\u05d5\u05ea",
+          "id": "Statistik",
+          "it": "Statistiche",
+          "ja": "\u7d71\u8a08",
+          "ko": "\ud1b5\uacc4",
+          "nl": "Statistieken",
+          "pl": "Statystyki",
+          "pt": "Estat\u00edsticas",
+          "ru": "\u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043a\u0430",
+          "th": "\u0e2a\u0e16\u0e34\u0e15\u0e34",
+          "tr": "\u0130statistikler",
+          "uk": "\u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043a\u0430",
+          "vi": "Th\u1ed1ng k\u00ea",
+          "zh": "\u7edf\u8ba1"
+        },
+        "noun": {
+          "ar": "\u0625\u062d\u0635\u0627\u0621\u0627\u062a \u0627\u0644\u0645\u0646\u0634\u0648\u0631\u0627\u062a",
+          "cs": "statistiky p\u0159\u00edsp\u011bvk\u016f",
+          "de": "Beitragsstatistiken",
+          "en": "post stats",
+          "es": "las estad\u00edsticas de publicaciones",
+          "fr": "les statistiques de publications",
+          "he": "\u05dc\u05d4\u05e6\u05d9\u05d2 \u05e1\u05d8\u05d8\u05d9\u05e1\u05d8\u05d9\u05e7\u05d5\u05ea \u05e4\u05d5\u05e1\u05d8\u05d9\u05dd",
+          "id": "statistik postingan",
+          "it": "le statistiche dei post",
+          "ja": "\u6295\u7a3f\u306e\u7d71\u8a08",
+          "ko": "\uac8c\uc2dc\ubb3c \ud1b5\uacc4",
+          "nl": "de statistieken van posts",
+          "pl": "statystyki post\u00f3w",
+          "pt": "estat\u00edsticas de posts",
+          "ru": "\u043f\u043e\u043a\u0430\u0437\u0430\u0442\u0435\u043b\u0438 \u043f\u043e\u0441\u0442\u043e\u0432",
+          "th": "\u0e2a\u0e16\u0e34\u0e15\u0e34\u0e42\u0e1e\u0e2a\u0e15\u0e4c",
+          "tr": "g\u00f6nderi istatistikleri",
+          "uk": "\u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043a\u0438 \u043f\u043e\u0441\u0442\u0456\u0432",
+          "vi": "th\u1ed1ng k\u00ea b\u00e0i \u0111\u0103ng",
+          "zh": "\u5e16\u5b50\u7edf\u8ba1\u6570\u636e"
+        }
+      },
+      "archive": {
+        "label": {
+          "ar": "\u0623\u0631\u0634\u064a\u0641 \u0627\u0644\u0645\u0646\u0634\u0648\u0631\u0627\u062a",
+          "cs": "Archiv p\u0159\u00edsp\u011bvk\u016f",
+          "de": "Beitragsarchiv",
+          "en": "Post archive",
+          "es": "Archivo de publicaciones",
+          "fr": "Archive des publications",
+          "he": "\u05d0\u05e8\u05db\u05d9\u05d5\u05df \u05e4\u05d5\u05e1\u05d8\u05d9\u05dd",
+          "id": "Arsip postingan",
+          "it": "Archivio dei post",
+          "ja": "\u6295\u7a3f\u30a2\u30fc\u30ab\u30a4\u30d6",
+          "ko": "\uac8c\uc2dc\ubb3c \ubcf4\uad00\ud568",
+          "nl": "Postarchief",
+          "pl": "Archiwum post\u00f3w",
+          "pt": "Arquivo de posts",
+          "ru": "\u0410\u0440\u0445\u0438\u0432 \u043f\u043e\u0441\u0442\u043e\u0432",
+          "th": "\u0e04\u0e25\u0e31\u0e07\u0e42\u0e1e\u0e2a\u0e15\u0e4c",
+          "tr": "G\u00f6nderi ar\u015fivi",
+          "uk": "\u0410\u0440\u0445\u0456\u0432 \u043f\u043e\u0441\u0442\u0456\u0432",
+          "vi": "Kho b\u00e0i \u0111\u0103ng",
+          "zh": "\u5e16\u5b50\u5b58\u6863"
+        },
+        "noun": {
+          "ar": "\u0627\u0633\u062a\u064a\u0631\u0627\u062f \u0645\u0646\u0634\u0648\u0631\u0627\u062a\u0643",
+          "cs": "na\u010dten\u00ed va\u0161ich p\u0159\u00edsp\u011bvk\u016f",
+          "de": "deine Beitr\u00e4ge importieren",
+          "en": "reading your posts back",
+          "es": "importar tus publicaciones",
+          "fr": "la relecture de vos publications",
+          "he": "\u05dc\u05d9\u05d9\u05d1\u05d0 \u05d0\u05ea \u05d4\u05e4\u05d5\u05e1\u05d8\u05d9\u05dd \u05e9\u05dc\u05db\u05dd",
+          "id": "mengimpor postingan Anda",
+          "it": "la lettura dei tuoi post",
+          "ja": "\u904e\u53bb\u306e\u6295\u7a3f\u306e\u8aad\u307f\u8fbc\u307f",
+          "ko": "\uac8c\uc2dc\ubb3c \ubd88\ub7ec\uc624\uae30",
+          "nl": "het terug lezen van je posts",
+          "pl": "odczyt Twoich post\u00f3w",
+          "pt": "importar seus posts",
+          "ru": "\u0447\u0442\u0435\u043d\u0438\u0435 \u0432\u0430\u0448\u0438\u0445 \u043f\u043e\u0441\u0442\u043e\u0432",
+          "th": "\u0e01\u0e32\u0e23\u0e2d\u0e48\u0e32\u0e19\u0e42\u0e1e\u0e2a\u0e15\u0e4c\u0e02\u0e2d\u0e07\u0e04\u0e38\u0e13\u0e01\u0e25\u0e31\u0e1a\u0e21\u0e32",
+          "tr": "g\u00f6nderilerinizi geri okuma",
+          "uk": "\u0456\u043c\u043f\u043e\u0440\u0442\u0443 \u0432\u0430\u0448\u0438\u0445 \u043f\u043e\u0441\u0442\u0456\u0432",
+          "vi": "vi\u1ec7c \u0111\u1ecdc l\u1ea1i c\u00e1c b\u00e0i \u0111\u0103ng c\u1ee7a b\u1ea1n",
+          "zh": "\u5bfc\u5165\u4f60\u7684\u5e16\u5b50"
+        }
+      },
+      "auto_plug_reply": {
+        "label": {
+          "ar": "\u0631\u062f Auto-plug",
+          "cs": "Odpov\u011b\u010f Auto-plug",
+          "de": "Auto-plug-Antwort",
+          "en": "Auto-plug reply",
+          "es": "Respuesta Auto-plug",
+          "fr": "R\u00e9ponse Auto-plug",
+          "he": "\u05ea\u05d2\u05d5\u05d1\u05ea Auto-plug",
+          "id": "Balasan Auto-plug",
+          "it": "Risposta Auto-plug",
+          "ja": "\u30aa\u30fc\u30c8\u30d7\u30e9\u30b0\u306e\u8fd4\u4fe1",
+          "ko": "\uc790\ub3d9 \ud64d\ubcf4 \ub2f5\uae00",
+          "nl": "Auto-plug-antwoord",
+          "pl": "Odpowied\u017a Auto-plug",
+          "pt": "Resposta do Auto-plug",
+          "ru": "\u041e\u0442\u0432\u0435\u0442 Auto-plug",
+          "th": "\u0e04\u0e33\u0e15\u0e2d\u0e1a Auto-plug",
+          "tr": "Auto-plug yan\u0131t\u0131",
+          "uk": "\u0412\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u044c Auto-plug",
+          "vi": "Ph\u1ea3n h\u1ed3i Auto-plug",
+          "zh": "\u81ea\u52a8\u63a8\u5e7f\u56de\u590d"
+        },
+        "noun": {
+          "ar": "\u0631\u062f Auto-plug",
+          "cs": "odpov\u011b\u010f Auto-plug",
+          "de": "eine Auto-plug-Antwort",
+          "en": "an Auto-plug reply",
+          "es": "una respuesta Auto-plug",
+          "fr": "une r\u00e9ponse Auto-plug",
+          "he": "\u05dc\u05d4\u05d5\u05e1\u05d9\u05e3 \u05ea\u05d2\u05d5\u05d1\u05ea Auto-plug",
+          "id": "balasan Auto-plug",
+          "it": "una risposta Auto-plug",
+          "ja": "\u30aa\u30fc\u30c8\u30d7\u30e9\u30b0\u306e\u8fd4\u4fe1",
+          "ko": "\uc790\ub3d9 \ud64d\ubcf4 \ub2f5\uae00",
+          "nl": "een Auto-plug-antwoord",
+          "pl": "odpowied\u017a Auto-plug",
+          "pt": "uma resposta do Auto-plug",
+          "ru": "\u043e\u0442\u0432\u0435\u0442 Auto-plug",
+          "th": "\u0e04\u0e33\u0e15\u0e2d\u0e1a Auto-plug",
+          "tr": "Auto-plug yan\u0131t\u0131",
+          "uk": "\u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u0456 Auto-plug",
+          "vi": "m\u1ed9t ph\u1ea3n h\u1ed3i Auto-plug",
+          "zh": "\u81ea\u52a8\u63a8\u5e7f\u56de\u590d"
+        }
+      },
+      "auto_plug_repost": {
+        "label": {
+          "ar": "\u0625\u0639\u0627\u062f\u0629 \u0646\u0634\u0631 Auto-plug",
+          "cs": "Repost Auto-plug",
+          "de": "Auto-plug-Repost",
+          "en": "Auto-plug repost",
+          "es": "Repost Auto-plug",
+          "fr": "Republication Auto-plug",
+          "he": "\u05e8\u05d9\u05e4\u05d5\u05e1\u05d8 Auto-plug",
+          "id": "Repost Auto-plug",
+          "it": "Repost Auto-plug",
+          "ja": "\u30aa\u30fc\u30c8\u30d7\u30e9\u30b0\u306e\u30ea\u30dd\u30b9\u30c8",
+          "ko": "\uc790\ub3d9 \ud64d\ubcf4 \ub9ac\ud3ec\uc2a4\ud2b8",
+          "nl": "Auto-plug-repost",
+          "pl": "Repost Auto-plug",
+          "pt": "Repost do Auto-plug",
+          "ru": "\u0420\u0435\u043f\u043e\u0441\u0442 Auto-plug",
+          "th": "\u0e23\u0e35\u0e42\u0e1e\u0e2a\u0e15\u0e4c Auto-plug",
+          "tr": "Auto-plug repost",
+          "uk": "\u0420\u0435\u043f\u043e\u0441\u0442 Auto-plug",
+          "vi": "\u0110\u0103ng l\u1ea1i Auto-plug",
+          "zh": "\u81ea\u52a8\u63a8\u5e7f\u8f6c\u53d1"
+        },
+        "noun": {
+          "ar": "\u0625\u0639\u0627\u062f\u0629 \u0646\u0634\u0631 Auto-plug",
+          "cs": "repost Auto-plug",
+          "de": "ein Auto-plug-Repost",
+          "en": "an Auto-plug repost",
+          "es": "un repost Auto-plug",
+          "fr": "une republication Auto-plug",
+          "he": "\u05dc\u05d4\u05d5\u05e1\u05d9\u05e3 \u05e8\u05d9\u05e4\u05d5\u05e1\u05d8 Auto-plug",
+          "id": "repost Auto-plug",
+          "it": "un repost Auto-plug",
+          "ja": "\u30aa\u30fc\u30c8\u30d7\u30e9\u30b0\u306e\u30ea\u30dd\u30b9\u30c8",
+          "ko": "\uc790\ub3d9 \ud64d\ubcf4 \ub9ac\ud3ec\uc2a4\ud2b8",
+          "nl": "een Auto-plug-repost",
+          "pl": "repost Auto-plug",
+          "pt": "um repost do Auto-plug",
+          "ru": "\u0440\u0435\u043f\u043e\u0441\u0442 Auto-plug",
+          "th": "\u0e01\u0e32\u0e23\u0e23\u0e35\u0e42\u0e1e\u0e2a\u0e15\u0e4c Auto-plug",
+          "tr": "Auto-plug repost",
+          "uk": "\u0440\u0435\u043f\u043e\u0441\u0442\u0443 Auto-plug",
+          "vi": "m\u1ed9t l\u01b0\u1ee3t \u0111\u0103ng l\u1ea1i Auto-plug",
+          "zh": "\u81ea\u52a8\u63a8\u5e7f\u8f6c\u53d1"
+        }
+      },
+      "community": {
+        "label": {
+          "ar": "\u0627\u0644\u0645\u062c\u062a\u0645\u0639",
+          "cs": "Komunita",
+          "de": "Community",
+          "en": "Community",
+          "es": "Comunidad",
+          "fr": "Communaut\u00e9",
+          "he": "Community",
+          "id": "Komunitas",
+          "it": "Community",
+          "ja": "\u30b3\u30df\u30e5\u30cb\u30c6\u30a3",
+          "ko": "\ucee4\ubba4\ub2c8\ud2f0",
+          "nl": "Community",
+          "pl": "Spo\u0142eczno\u015b\u0107",
+          "pt": "Comunidade",
+          "ru": "\u0421\u043e\u043e\u0431\u0449\u0435\u0441\u0442\u0432\u043e",
+          "th": "\u0e0a\u0e38\u0e21\u0e0a\u0e19",
+          "tr": "Topluluk",
+          "uk": "\u0421\u043f\u0456\u043b\u044c\u043d\u043e\u0442\u0430",
+          "vi": "C\u1ed9ng \u0111\u1ed3ng",
+          "zh": "\u793e\u7fa4"
+        },
+        "noun": {
+          "ar": "\u0627\u0644\u0646\u0634\u0631 \u0641\u064a \u0645\u062c\u062a\u0645\u0639",
+          "cs": "publikov\u00e1n\u00ed do komunity",
+          "de": "in einer Community posten",
+          "en": "posting to a community",
+          "es": "publicar en una comunidad",
+          "fr": "la publication dans une communaut\u00e9",
+          "he": "\u05dc\u05e4\u05e8\u05e1\u05dd \u05d1-Community",
+          "id": "memposting ke komunitas",
+          "it": "la pubblicazione in una community",
+          "ja": "\u30b3\u30df\u30e5\u30cb\u30c6\u30a3\u3078\u306e\u6295\u7a3f",
+          "ko": "\ucee4\ubba4\ub2c8\ud2f0 \uac8c\uc2dc",
+          "nl": "het posten in een community",
+          "pl": "publikowanie w spo\u0142eczno\u015bci",
+          "pt": "postar em uma comunidade",
+          "ru": "\u0440\u0430\u0437\u043c\u0435\u0449\u0435\u043d\u0438\u0435 \u043f\u043e\u0441\u0442\u043e\u0432 \u0432 \u0441\u043e\u043e\u0431\u0449\u0435\u0441\u0442\u0432\u0435",
+          "th": "\u0e01\u0e32\u0e23\u0e42\u0e1e\u0e2a\u0e15\u0e4c\u0e43\u0e19\u0e0a\u0e38\u0e21\u0e0a\u0e19",
+          "tr": "toplulu\u011fa g\u00f6nderi yay\u0131nlama",
+          "uk": "\u043f\u0443\u0431\u043b\u0456\u043a\u0430\u0446\u0456\u0457 \u0432 \u0441\u043f\u0456\u043b\u044c\u043d\u043e\u0442\u0456",
+          "vi": "vi\u1ec7c \u0111\u0103ng v\u00e0o m\u1ed9t c\u1ed9ng \u0111\u1ed3ng",
+          "zh": "\u53d1\u5e03\u5230\u793e\u7fa4"
+        }
+      },
+      "delete": {
+        "label": {
+          "ar": "\u0627\u0644\u062d\u0630\u0641 \u0645\u0646 \u0627\u0644\u0634\u0628\u0643\u0629",
+          "cs": "Smazat ze s\u00edt\u011b",
+          "de": "Im Netzwerk l\u00f6schen",
+          "en": "Delete from the network",
+          "es": "Eliminar de la red",
+          "fr": "Supprimer du r\u00e9seau",
+          "he": "\u05de\u05d7\u05d9\u05e7\u05d4 \u05de\u05d4\u05e8\u05e9\u05ea",
+          "id": "Hapus dari jaringan",
+          "it": "Elimina dalla rete",
+          "ja": "SNS\u304b\u3089\u524a\u9664",
+          "ko": "\ub124\ud2b8\uc6cc\ud06c\uc5d0\uc11c \uc0ad\uc81c",
+          "nl": "Verwijderen van het netwerk",
+          "pl": "Usu\u0144 z sieci",
+          "pt": "Excluir da rede",
+          "ru": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u0438\u0437 \u0441\u043e\u0446\u0441\u0435\u0442\u0438",
+          "th": "\u0e25\u0e1a\u0e08\u0e32\u0e01\u0e40\u0e04\u0e23\u0e37\u0e2d\u0e02\u0e48\u0e32\u0e22",
+          "tr": "A\u011fdan sil",
+          "uk": "\u0412\u0438\u0434\u0430\u043b\u0438\u0442\u0438 \u0437 \u043c\u0435\u0440\u0435\u0436\u0456",
+          "vi": "X\u00f3a kh\u1ecfi m\u1ea1ng x\u00e3 h\u1ed9i",
+          "zh": "\u4ece\u5e73\u53f0\u5220\u9664"
+        },
+        "noun": {
+          "ar": "\u062d\u0630\u0641 \u0627\u0644\u0645\u0646\u0634\u0648\u0631\u0627\u062a",
+          "cs": "maz\u00e1n\u00ed p\u0159\u00edsp\u011bvk\u016f",
+          "de": "Beitr\u00e4ge l\u00f6schen",
+          "en": "deleting posts",
+          "es": "eliminar publicaciones",
+          "fr": "la suppression de publications",
+          "he": "\u05dc\u05de\u05d7\u05d5\u05e7 \u05e4\u05d5\u05e1\u05d8\u05d9\u05dd",
+          "id": "menghapus postingan",
+          "it": "l\u2019eliminazione dei post",
+          "ja": "\u6295\u7a3f\u306e\u524a\u9664",
+          "ko": "\uac8c\uc2dc\ubb3c \uc0ad\uc81c",
+          "nl": "het verwijderen van posts",
+          "pl": "usuwanie post\u00f3w",
+          "pt": "excluir posts",
+          "ru": "\u0443\u0434\u0430\u043b\u0435\u043d\u0438\u0435 \u043f\u043e\u0441\u0442\u043e\u0432",
+          "th": "\u0e01\u0e32\u0e23\u0e25\u0e1a\u0e42\u0e1e\u0e2a\u0e15\u0e4c",
+          "tr": "g\u00f6nderi silme",
+          "uk": "\u0432\u0438\u0434\u0430\u043b\u0435\u043d\u043d\u044f \u043f\u043e\u0441\u0442\u0456\u0432",
+          "vi": "vi\u1ec7c x\u00f3a b\u00e0i \u0111\u0103ng",
+          "zh": "\u5220\u9664\u5e16\u5b50"
+        }
+      },
+      "edit_published": {
+        "label": {
+          "ar": "\u062a\u0639\u062f\u064a\u0644 \u0627\u0644\u0645\u0646\u0634\u0648\u0631 \u0628\u0639\u062f \u0646\u0634\u0631\u0647",
+          "cs": "\u00daprava zve\u0159ejn\u011bn\u00e9ho p\u0159\u00edsp\u011bvku",
+          "de": "Ver\u00f6ffentlichten Beitrag bearbeiten",
+          "en": "Edit a published post",
+          "es": "Editar una publicaci\u00f3n",
+          "fr": "Modifier une publication publi\u00e9e",
+          "he": "\u05e2\u05e8\u05d9\u05db\u05ea \u05e4\u05d5\u05e1\u05d8 \u05e9\u05e4\u05d5\u05e8\u05e1\u05dd",
+          "id": "Edit postingan yang sudah terbit",
+          "it": "Modifica un post pubblicato",
+          "ja": "\u516c\u958b\u6e08\u307f\u6295\u7a3f\u306e\u7de8\u96c6",
+          "ko": "\uac8c\uc2dc\ub41c \uac8c\uc2dc\ubb3c \uc218\uc815",
+          "nl": "Gepubliceerde post bewerken",
+          "pl": "Edytuj opublikowany post",
+          "pt": "Editar um post publicado",
+          "ru": "\u041f\u0440\u0430\u0432\u0438\u0442\u044c \u043e\u043f\u0443\u0431\u043b\u0438\u043a\u043e\u0432\u0430\u043d\u043d\u044b\u0439 \u043f\u043e\u0441\u0442",
+          "th": "\u0e41\u0e01\u0e49\u0e44\u0e02\u0e42\u0e1e\u0e2a\u0e15\u0e4c\u0e17\u0e35\u0e48\u0e40\u0e1c\u0e22\u0e41\u0e1e\u0e23\u0e48\u0e41\u0e25\u0e49\u0e27",
+          "tr": "Yay\u0131nlanm\u0131\u015f g\u00f6nderiyi d\u00fczenle",
+          "uk": "\u0420\u0435\u0434\u0430\u0433\u0443\u0432\u0430\u0442\u0438 \u043e\u043f\u0443\u0431\u043b\u0456\u043a\u043e\u0432\u0430\u043d\u0438\u0439 \u043f\u043e\u0441\u0442",
+          "vi": "S\u1eeda b\u00e0i \u0111\u00e3 \u0111\u0103ng",
+          "zh": "\u7f16\u8f91\u5df2\u53d1\u5e03\u7684\u5e16\u5b50"
+        },
+        "noun": {
+          "ar": "\u062a\u0639\u062f\u064a\u0644 \u0645\u0646\u0634\u0648\u0631 \u0628\u0639\u062f \u0646\u0634\u0631\u0647",
+          "cs": "\u00fapravu zve\u0159ejn\u011bn\u00e9ho p\u0159\u00edsp\u011bvku",
+          "de": "einen ver\u00f6ffentlichten Beitrag bearbeiten",
+          "en": "editing a published post",
+          "es": "editar una publicaci\u00f3n ya publicada",
+          "fr": "la modification d\u2019une publication publi\u00e9e",
+          "he": "\u05dc\u05e2\u05e8\u05d5\u05da \u05e4\u05d5\u05e1\u05d8 \u05e9\u05e4\u05d5\u05e8\u05e1\u05dd",
+          "id": "mengedit postingan yang sudah dipublikasikan",
+          "it": "la modifica di un post gi\u00e0 pubblicato",
+          "ja": "\u516c\u958b\u6e08\u307f\u6295\u7a3f\u306e\u7de8\u96c6",
+          "ko": "\uac8c\uc2dc\ub41c \uac8c\uc2dc\ubb3c \uc218\uc815",
+          "nl": "het bewerken van een gepubliceerde post",
+          "pl": "edycj\u0119 opublikowanego posta",
+          "pt": "editar um post publicado",
+          "ru": "\u0440\u0435\u0434\u0430\u043a\u0442\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u0435 \u043e\u043f\u0443\u0431\u043b\u0438\u043a\u043e\u0432\u0430\u043d\u043d\u043e\u0433\u043e \u043f\u043e\u0441\u0442\u0430",
+          "th": "\u0e01\u0e32\u0e23\u0e41\u0e01\u0e49\u0e44\u0e02\u0e42\u0e1e\u0e2a\u0e15\u0e4c\u0e17\u0e35\u0e48\u0e40\u0e1c\u0e22\u0e41\u0e1e\u0e23\u0e48\u0e41\u0e25\u0e49\u0e27",
+          "tr": "yay\u0131nlanm\u0131\u015f g\u00f6nderiyi d\u00fczenleme",
+          "uk": "\u0440\u0435\u0434\u0430\u0433\u0443\u0432\u0430\u043d\u043d\u044f \u043e\u043f\u0443\u0431\u043b\u0456\u043a\u043e\u0432\u0430\u043d\u043e\u0433\u043e \u043f\u043e\u0441\u0442\u0430",
+          "vi": "vi\u1ec7c s\u1eeda m\u1ed9t b\u00e0i \u0111\u00e3 \u0111\u0103ng",
+          "zh": "\u7f16\u8f91\u5df2\u53d1\u5e03\u7684\u5e16\u5b50"
+        }
+      },
+      "finisher": {
+        "label": {
+          "ar": "\u0627\u0644\u062e\u0627\u062a\u0645\u0629",
+          "cs": "Z\u00e1v\u011br",
+          "de": "Abschluss-Post",
+          "en": "Finisher",
+          "es": "Publicaci\u00f3n final",
+          "fr": "Publication finale",
+          "he": "\u05e4\u05d5\u05e1\u05d8 \u05e1\u05d9\u05d5\u05dd",
+          "id": "Penutup",
+          "it": "Finisher",
+          "ja": "\u7de0\u3081\u306e\u6587",
+          "ko": "\ub9c8\ubb34\ub9ac \uac8c\uc2dc\ubb3c",
+          "nl": "Finisher",
+          "pl": "Finisher",
+          "pt": "Encerramento",
+          "ru": "\u0424\u0438\u043d\u0430\u043b\u044c\u043d\u044b\u0439 \u043f\u043e\u0441\u0442",
+          "th": "\u0e42\u0e1e\u0e2a\u0e15\u0e4c\u0e1b\u0e34\u0e14\u0e17\u0e49\u0e32\u0e22",
+          "tr": "Kapan\u0131\u015f metni",
+          "uk": "\u0417\u0430\u0432\u0435\u0440\u0448\u0430\u043b\u044c\u043d\u0438\u0439 \u0442\u0435\u043a\u0441\u0442",
+          "vi": "Ph\u1ea7n k\u1ebft b\u00e0i",
+          "zh": "\u6536\u5c3e\u5e16"
+        },
+        "noun": {
+          "ar": "\u0645\u0646\u0634\u0648\u0631 \u062e\u0627\u062a\u0645\u0629",
+          "cs": "z\u00e1v\u011bre\u010dn\u00fd p\u0159\u00edsp\u011bvek",
+          "de": "ein Abschluss-Post",
+          "en": "a finisher post",
+          "es": "una publicaci\u00f3n final",
+          "fr": "une publication finale",
+          "he": "\u05dc\u05d4\u05d5\u05e1\u05d9\u05e3 \u05e4\u05d5\u05e1\u05d8 \u05e1\u05d9\u05d5\u05dd",
+          "id": "postingan penutup",
+          "it": "un post finale (finisher)",
+          "ja": "\u7de0\u3081\u306e\u6587",
+          "ko": "\ub9c8\ubb34\ub9ac \uac8c\uc2dc\ubb3c",
+          "nl": "een finisher-post",
+          "pl": "post Finisher",
+          "pt": "um post de encerramento",
+          "ru": "\u0444\u0438\u043d\u0430\u043b\u044c\u043d\u044b\u0439 \u043f\u043e\u0441\u0442",
+          "th": "\u0e42\u0e1e\u0e2a\u0e15\u0e4c\u0e1b\u0e34\u0e14\u0e17\u0e49\u0e32\u0e22",
+          "tr": "kapan\u0131\u015f g\u00f6nderisi",
+          "uk": "\u0437\u0430\u0432\u0435\u0440\u0448\u0430\u043b\u044c\u043d\u043e\u0433\u043e \u043f\u043e\u0441\u0442\u0430",
+          "vi": "m\u1ed9t b\u00e0i \u0111\u0103ng k\u1ebft b\u00e0i",
+          "zh": "\u6536\u5c3e\u5e16"
+        }
+      },
+      "first_comment": {
+        "label": {
+          "ar": "\u0627\u0644\u062a\u0639\u0644\u064a\u0642 \u0627\u0644\u0623\u0648\u0644",
+          "cs": "Prvn\u00ed koment\u00e1\u0159",
+          "de": "Erster Kommentar",
+          "en": "First comment",
+          "es": "Primer comentario",
+          "fr": "Premier commentaire",
+          "he": "\u05ea\u05d2\u05d5\u05d1\u05d4 \u05e8\u05d0\u05e9\u05d5\u05e0\u05d4",
+          "id": "Komentar pertama",
+          "it": "Primo commento",
+          "ja": "\u6700\u521d\u306e\u30b3\u30e1\u30f3\u30c8",
+          "ko": "\uccab \ub313\uae00",
+          "nl": "Eerste reactie",
+          "pl": "Pierwszy komentarz",
+          "pt": "Primeiro coment\u00e1rio",
+          "ru": "\u041f\u0435\u0440\u0432\u044b\u0439 \u043a\u043e\u043c\u043c\u0435\u043d\u0442\u0430\u0440\u0438\u0439",
+          "th": "\u0e04\u0e2d\u0e21\u0e40\u0e21\u0e19\u0e15\u0e4c\u0e41\u0e23\u0e01",
+          "tr": "\u0130lk yorum",
+          "uk": "\u041f\u0435\u0440\u0448\u0438\u0439 \u043a\u043e\u043c\u0435\u043d\u0442\u0430\u0440",
+          "vi": "B\u00ecnh lu\u1eadn \u0111\u1ea7u ti\u00ean",
+          "zh": "\u9996\u6761\u8bc4\u8bba"
+        },
+        "noun": {
+          "ar": "\u062a\u0639\u0644\u064a\u0642\u064b\u0627 \u0623\u0648\u0644",
+          "cs": "prvn\u00ed koment\u00e1\u0159",
+          "de": "ein erster Kommentar",
+          "en": "a first comment",
+          "es": "un primer comentario",
+          "fr": "un premier commentaire",
+          "he": "\u05dc\u05d4\u05d5\u05e1\u05d9\u05e3 \u05ea\u05d2\u05d5\u05d1\u05d4 \u05e8\u05d0\u05e9\u05d5\u05e0\u05d4",
+          "id": "komentar pertama",
+          "it": "un primo commento",
+          "ja": "\u6700\u521d\u306e\u30b3\u30e1\u30f3\u30c8",
+          "ko": "\uccab \ub313\uae00",
+          "nl": "een eerste reactie",
+          "pl": "pierwszy komentarz",
+          "pt": "um primeiro coment\u00e1rio",
+          "ru": "\u043f\u0435\u0440\u0432\u044b\u0439 \u043a\u043e\u043c\u043c\u0435\u043d\u0442\u0430\u0440\u0438\u0439",
+          "th": "\u0e04\u0e2d\u0e21\u0e40\u0e21\u0e19\u0e15\u0e4c\u0e41\u0e23\u0e01",
+          "tr": "ilk yorum",
+          "uk": "\u043f\u0435\u0440\u0448\u043e\u0433\u043e \u043a\u043e\u043c\u0435\u043d\u0442\u0430\u0440\u044f",
+          "vi": "m\u1ed9t b\u00ecnh lu\u1eadn \u0111\u1ea7u ti\u00ean",
+          "zh": "\u9996\u6761\u8bc4\u8bba"
+        }
+      },
+      "ghost": {
+        "label": {
+          "ar": "\u0645\u0646\u0634\u0648\u0631 \u0627\u0644\u0634\u0628\u062d",
+          "cs": "Ghost post",
+          "de": "Ghost-Post",
+          "en": "Ghost post",
+          "es": "Ghost post",
+          "fr": "Ghost post",
+          "he": "Ghost post",
+          "id": "Postingan hantu",
+          "it": "Ghost post",
+          "ja": "\u30b4\u30fc\u30b9\u30c8\u6295\u7a3f",
+          "ko": "\uace0\uc2a4\ud2b8 \uac8c\uc2dc",
+          "nl": "Ghost post",
+          "pl": "Post Ghost",
+          "pt": "Ghost post",
+          "ru": "\u041f\u0440\u0438\u0437\u0440\u0430\u0447\u043d\u044b\u0439 \u043f\u043e\u0441\u0442",
+          "th": "Ghost post",
+          "tr": "Hayalet g\u00f6nderi",
+          "uk": "\u041f\u043e\u0441\u0442-\u043f\u0440\u0438\u0432\u0438\u0434",
+          "vi": "Ghost post",
+          "zh": "\u5e7d\u7075\u5e16\u5b50"
+        },
+        "noun": {
+          "ar": "\u0645\u0646\u0634\u0648\u0631\u0627\u062a \u0627\u0644\u0634\u0628\u062d",
+          "cs": "ghost posty",
+          "de": "Ghost-Posts",
+          "en": "ghost posts",
+          "es": "los ghost posts",
+          "fr": "les ghost posts",
+          "he": "\u05dc\u05e4\u05e8\u05e1\u05dd Ghost post",
+          "id": "postingan hantu",
+          "it": "i ghost post",
+          "ja": "\u30b4\u30fc\u30b9\u30c8\u6295\u7a3f",
+          "ko": "\uace0\uc2a4\ud2b8 \uac8c\uc2dc",
+          "nl": "ghost posts",
+          "pl": "posty Ghost",
+          "pt": "ghost posts",
+          "ru": "\u043f\u0440\u0438\u0437\u0440\u0430\u0447\u043d\u044b\u0435 \u043f\u043e\u0441\u0442\u044b",
+          "th": "Ghost post",
+          "tr": "hayalet g\u00f6nderiler",
+          "uk": "\u043f\u043e\u0441\u0442\u0456\u0432-\u043f\u0440\u0438\u0432\u0438\u0434\u0456\u0432",
+          "vi": "ghost post",
+          "zh": "\u5e7d\u7075\u5e16\u5b50"
+        }
+      },
+      "mention_search": {
+        "label": {
+          "ar": "\u0627\u0644\u0628\u062d\u062b \u0639\u0646 \u0627\u0644\u0625\u0634\u0627\u0631\u0627\u062a",
+          "cs": "Hled\u00e1n\u00ed zm\u00ednek",
+          "de": "Suche f\u00fcr Erw\u00e4hnungen",
+          "en": "Mention search",
+          "es": "B\u00fasqueda de menciones",
+          "fr": "Recherche de mentions",
+          "he": "\u05d7\u05d9\u05e4\u05d5\u05e9 \u05d0\u05d6\u05db\u05d5\u05e8\u05d9\u05dd",
+          "id": "Cari sebutan",
+          "it": "Ricerca menzioni",
+          "ja": "\u30e1\u30f3\u30b7\u30e7\u30f3\u691c\u7d22",
+          "ko": "\uba58\uc158 \uac80\uc0c9",
+          "nl": "Zoeken naar vermeldingen",
+          "pl": "Wyszukiwanie wzmianek",
+          "pt": "Busca de men\u00e7\u00f5es",
+          "ru": "\u041f\u043e\u0438\u0441\u043a \u0443\u043f\u043e\u043c\u0438\u043d\u0430\u043d\u0438\u0439",
+          "th": "\u0e04\u0e49\u0e19\u0e2b\u0e32\u0e01\u0e32\u0e23\u0e01\u0e25\u0e48\u0e32\u0e27\u0e16\u0e36\u0e07",
+          "tr": "Bahsetme aramas\u0131",
+          "uk": "\u041f\u043e\u0448\u0443\u043a \u0437\u0433\u0430\u0434\u043e\u043a",
+          "vi": "T\u00ecm ng\u01b0\u1eddi \u0111\u1ec3 nh\u1eafc \u0111\u1ebfn",
+          "zh": "\u63d0\u53ca\u641c\u7d22"
+        },
+        "noun": {
+          "ar": "\u0627\u0644\u0628\u062d\u062b \u0639\u0646 \u062d\u0633\u0627\u0628\u0627\u062a \u0644\u0644\u0625\u0634\u0627\u0631\u0629 \u0625\u0644\u064a\u0647\u0627",
+          "cs": "vyhled\u00e1v\u00e1n\u00ed \u00fa\u010dt\u016f k ozna\u010den\u00ed",
+          "de": "Konten zum Erw\u00e4hnen suchen",
+          "en": "searching accounts to mention",
+          "es": "buscar cuentas para mencionar",
+          "fr": "la recherche de comptes \u00e0 mentionner",
+          "he": "\u05dc\u05d7\u05e4\u05e9 \u05d7\u05e9\u05d1\u05d5\u05e0\u05d5\u05ea \u05dc\u05d4\u05d6\u05db\u05d9\u05e8",
+          "id": "mencari akun untuk disebut",
+          "it": "la ricerca di account da menzionare",
+          "ja": "\u30e1\u30f3\u30b7\u30e7\u30f3\u3059\u308b\u30a2\u30ab\u30a6\u30f3\u30c8\u306e\u691c\u7d22",
+          "ko": "\uba58\uc158\ud560 \uacc4\uc815 \uac80\uc0c9",
+          "nl": "het zoeken naar accounts om te vermelden",
+          "pl": "wyszukiwanie kont do wspomnienia",
+          "pt": "buscar contas para mencionar",
+          "ru": "\u043f\u043e\u0438\u0441\u043a \u0430\u043a\u043a\u0430\u0443\u043d\u0442\u043e\u0432 \u0434\u043b\u044f \u0443\u043f\u043e\u043c\u0438\u043d\u0430\u043d\u0438\u044f",
+          "th": "\u0e01\u0e32\u0e23\u0e04\u0e49\u0e19\u0e2b\u0e32\u0e1a\u0e31\u0e0d\u0e0a\u0e35\u0e17\u0e35\u0e48\u0e08\u0e30\u0e01\u0e25\u0e48\u0e32\u0e27\u0e16\u0e36\u0e07",
+          "tr": "bahsedilecek hesaplar\u0131 arama",
+          "uk": "\u043f\u043e\u0448\u0443\u043a\u0443 \u0430\u043a\u0430\u0443\u043d\u0442\u0456\u0432 \u0434\u043b\u044f \u0437\u0433\u0430\u0434\u043e\u043a",
+          "vi": "vi\u1ec7c t\u00ecm t\u00e0i kho\u1ea3n \u0111\u1ec3 nh\u1eafc \u0111\u1ebfn",
+          "zh": "\u641c\u7d22\u8981\u63d0\u53ca\u7684\u8d26\u53f7"
+        }
+      },
+      "part_delay": {
+        "label": {
+          "ar": "\u0627\u0644\u0627\u0646\u062a\u0638\u0627\u0631 \u0628\u064a\u0646 \u0627\u0644\u0623\u062c\u0632\u0627\u0621",
+          "cs": "\u010cek\u00e1n\u00ed mezi \u010d\u00e1stmi",
+          "de": "Pause zwischen Teilen",
+          "en": "Wait between parts",
+          "es": "Espera entre partes",
+          "fr": "Pause entre les parties",
+          "he": "\u05d4\u05de\u05ea\u05e0\u05d4 \u05d1\u05d9\u05df \u05d7\u05dc\u05e7\u05d9\u05dd",
+          "id": "Jeda antarbagian",
+          "it": "Attesa tra le parti",
+          "ja": "\u30d1\u30fc\u30c8\u9593\u306e\u5f85\u6a5f",
+          "ko": "\ud30c\ud2b8 \uc0ac\uc774 \ub300\uae30",
+          "nl": "Wachttijd tussen delen",
+          "pl": "Przerwa mi\u0119dzy cz\u0119\u015bciami",
+          "pt": "Espera entre partes",
+          "ru": "\u041f\u0430\u0443\u0437\u0430 \u043c\u0435\u0436\u0434\u0443 \u0447\u0430\u0441\u0442\u044f\u043c\u0438",
+          "th": "\u0e01\u0e32\u0e23\u0e40\u0e27\u0e49\u0e19\u0e0a\u0e48\u0e27\u0e07\u0e23\u0e30\u0e2b\u0e27\u0e48\u0e32\u0e07\u0e2a\u0e48\u0e27\u0e19",
+          "tr": "Par\u00e7alar aras\u0131 bekleme",
+          "uk": "\u041f\u0430\u0443\u0437\u0430 \u043c\u0456\u0436 \u0447\u0430\u0441\u0442\u0438\u043d\u0430\u043c\u0438",
+          "vi": "Ch\u1edd gi\u1eefa c\u00e1c ph\u1ea7n",
+          "zh": "\u90e8\u5206\u4e4b\u95f4\u7684\u7b49\u5f85"
+        },
+        "noun": {
+          "ar": "\u0641\u062a\u0631\u0627\u062a \u0627\u0646\u062a\u0638\u0627\u0631 \u0628\u064a\u0646 \u0627\u0644\u0623\u062c\u0632\u0627\u0621",
+          "cs": "\u010dek\u00e1n\u00ed mezi \u010d\u00e1stmi",
+          "de": "Pausen zwischen Teilen",
+          "en": "waits between parts",
+          "es": "pausas entre partes",
+          "fr": "les pauses entre les parties",
+          "he": "\u05dc\u05d4\u05d2\u05d3\u05d9\u05e8 \u05d4\u05de\u05ea\u05e0\u05d4 \u05d1\u05d9\u05df \u05d7\u05dc\u05e7\u05d9\u05dd",
+          "id": "jeda antarbagian",
+          "it": "pause tra le parti",
+          "ja": "\u30d1\u30fc\u30c8\u9593\u306e\u5f85\u6a5f",
+          "ko": "\ud30c\ud2b8 \uc0ac\uc774 \ub300\uae30",
+          "nl": "pauzes tussen delen",
+          "pl": "przerwy mi\u0119dzy cz\u0119\u015bciami",
+          "pt": "esperas entre partes",
+          "ru": "\u043f\u0430\u0443\u0437\u044b \u043c\u0435\u0436\u0434\u0443 \u0447\u0430\u0441\u0442\u044f\u043c\u0438",
+          "th": "\u0e01\u0e32\u0e23\u0e40\u0e27\u0e49\u0e19\u0e0a\u0e48\u0e27\u0e07\u0e23\u0e30\u0e2b\u0e27\u0e48\u0e32\u0e07\u0e2a\u0e48\u0e27\u0e19",
+          "tr": "par\u00e7alar aras\u0131 bekleme",
+          "uk": "\u043f\u0430\u0443\u0437 \u043c\u0456\u0436 \u0447\u0430\u0441\u0442\u0438\u043d\u0430\u043c\u0438",
+          "vi": "vi\u1ec7c ch\u1edd gi\u1eefa c\u00e1c ph\u1ea7n",
+          "zh": "\u90e8\u5206\u4e4b\u95f4\u7684\u7b49\u5f85"
+        }
+      },
+      "repeat": {
+        "label": {
+          "ar": "\u0627\u0644\u062a\u0643\u0631\u0627\u0631",
+          "cs": "Opakov\u00e1n\u00ed",
+          "de": "Wiederholen",
+          "en": "Repeat",
+          "es": "Repetir",
+          "fr": "R\u00e9p\u00e9ter",
+          "he": "\u05d7\u05d6\u05e8\u05d4",
+          "id": "Ulangi",
+          "it": "Ripeti",
+          "ja": "\u7e70\u308a\u8fd4\u3057",
+          "ko": "\ubc18\ubcf5",
+          "nl": "Herhalen",
+          "pl": "Powtarzanie",
+          "pt": "Repetir",
+          "ru": "\u041f\u043e\u0432\u0442\u043e\u0440",
+          "th": "\u0e17\u0e33\u0e0b\u0e49\u0e33",
+          "tr": "Tekrarla",
+          "uk": "\u041f\u043e\u0432\u0442\u043e\u0440",
+          "vi": "L\u1eb7p l\u1ea1i",
+          "zh": "\u91cd\u590d"
+        },
+        "noun": {
+          "ar": "\u062a\u0643\u0631\u0627\u0631 \u0627\u0644\u0645\u0646\u0634\u0648\u0631\u0627\u062a",
+          "cs": "opakov\u00e1n\u00ed p\u0159\u00edsp\u011bvk\u016f",
+          "de": "Beitr\u00e4ge wiederholen",
+          "en": "repeating posts",
+          "es": "repetir publicaciones",
+          "fr": "la r\u00e9p\u00e9tition de publications",
+          "he": "\u05dc\u05d7\u05d6\u05d5\u05e8 \u05d5\u05dc\u05e4\u05e8\u05e1\u05dd \u05e4\u05d5\u05e1\u05d8\u05d9\u05dd",
+          "id": "mengulang postingan",
+          "it": "la ripetizione dei post",
+          "ja": "\u6295\u7a3f\u306e\u7e70\u308a\u8fd4\u3057",
+          "ko": "\uac8c\uc2dc\ubb3c \ubc18\ubcf5",
+          "nl": "het herhalen van posts",
+          "pl": "powtarzanie post\u00f3w",
+          "pt": "repetir posts",
+          "ru": "\u043f\u043e\u0432\u0442\u043e\u0440 \u043f\u043e\u0441\u0442\u043e\u0432",
+          "th": "\u0e01\u0e32\u0e23\u0e17\u0e33\u0e42\u0e1e\u0e2a\u0e15\u0e4c\u0e0b\u0e49\u0e33",
+          "tr": "g\u00f6nderileri tekrarlama",
+          "uk": "\u043f\u043e\u0432\u0442\u043e\u0440\u044e\u0432\u0430\u043d\u0438\u0445 \u043f\u043e\u0441\u0442\u0456\u0432",
+          "vi": "vi\u1ec7c l\u1eb7p l\u1ea1i b\u00e0i \u0111\u0103ng",
+          "zh": "\u91cd\u590d\u53d1\u5e03\u5e16\u5b50"
+        }
+      },
+      "replies": {
+        "label": {
+          "ar": "\u0627\u0644\u0631\u062f\u0648\u062f",
+          "cs": "Odpov\u011bdi",
+          "de": "Antworten",
+          "en": "Replies",
+          "es": "Respuestas",
+          "fr": "R\u00e9ponses",
+          "he": "\u05ea\u05d2\u05d5\u05d1\u05d5\u05ea",
+          "id": "Balasan",
+          "it": "Risposte",
+          "ja": "\u8fd4\u4fe1",
+          "ko": "\ub2f5\uae00",
+          "nl": "Reacties",
+          "pl": "Odpowiedzi",
+          "pt": "Respostas",
+          "ru": "\u041e\u0442\u0432\u0435\u0442\u044b",
+          "th": "\u0e01\u0e32\u0e23\u0e15\u0e2d\u0e1a\u0e01\u0e25\u0e31\u0e1a",
+          "tr": "Yan\u0131tlar",
+          "uk": "\u0412\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u0456",
+          "vi": "Ph\u1ea3n h\u1ed3i",
+          "zh": "\u56de\u590d"
+        },
+        "noun": {
+          "ar": "\u0627\u0644\u0625\u062c\u0627\u0628\u0629 \u0639\u0646 \u0627\u0644\u0631\u062f\u0648\u062f",
+          "cs": "odpov\u00edd\u00e1n\u00ed na koment\u00e1\u0159e",
+          "de": "auf Kommentare antworten",
+          "en": "answering replies",
+          "es": "responder a los comentarios",
+          "fr": "la r\u00e9ponse aux commentaires",
+          "he": "\u05dc\u05d4\u05e9\u05d9\u05d1 \u05dc\u05ea\u05d2\u05d5\u05d1\u05d5\u05ea",
+          "id": "menjawab balasan",
+          "it": "la risposta ai commenti",
+          "ja": "\u8fd4\u4fe1\u3078\u306e\u56de\u7b54",
+          "ko": "\ub2f5\uae00 \ub2ec\uae30",
+          "nl": "het beantwoorden van reacties",
+          "pl": "odpowiadanie na komentarze",
+          "pt": "responder a respostas",
+          "ru": "\u043e\u0442\u0432\u0435\u0442\u044b \u043d\u0430 \u043a\u043e\u043c\u043c\u0435\u043d\u0442\u0430\u0440\u0438\u0438",
+          "th": "\u0e01\u0e32\u0e23\u0e15\u0e2d\u0e1a\u0e01\u0e25\u0e31\u0e1a",
+          "tr": "yan\u0131tlara cevap verme",
+          "uk": "\u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u0435\u0439 \u043d\u0430 \u043a\u043e\u043c\u0435\u043d\u0442\u0430\u0440\u0456",
+          "vi": "vi\u1ec7c tr\u1ea3 l\u1eddi c\u00e1c ph\u1ea3n h\u1ed3i",
+          "zh": "\u56de\u590d\u8bc4\u8bba"
+        }
+      },
+      "reply_control": {
+        "label": {
+          "ar": "\u0645\u0646 \u064a\u0645\u0643\u0646\u0647 \u0627\u0644\u0631\u062f",
+          "cs": "Kdo m\u016f\u017ee odpov\u00eddat",
+          "de": "Wer antworten darf",
+          "en": "Who can reply",
+          "es": "Qui\u00e9n puede responder",
+          "fr": "Qui peut r\u00e9pondre",
+          "he": "\u05de\u05d9 \u05d9\u05db\u05d5\u05dc \u05dc\u05d4\u05d2\u05d9\u05d1",
+          "id": "Siapa yang bisa membalas",
+          "it": "Chi pu\u00f2 rispondere",
+          "ja": "\u8fd4\u4fe1\u3067\u304d\u308b\u4eba",
+          "ko": "\ub2f5\uae00 \ud5c8\uc6a9 \ub300\uc0c1",
+          "nl": "Wie kan reageren",
+          "pl": "Kto mo\u017ce odpowiada\u0107",
+          "pt": "Quem pode responder",
+          "ru": "\u041a\u0442\u043e \u043c\u043e\u0436\u0435\u0442 \u043e\u0442\u0432\u0435\u0447\u0430\u0442\u044c",
+          "th": "\u0e43\u0e04\u0e23\u0e15\u0e2d\u0e1a\u0e01\u0e25\u0e31\u0e1a\u0e44\u0e14\u0e49",
+          "tr": "Kimler yan\u0131tlayabilir",
+          "uk": "\u0425\u0442\u043e \u043c\u043e\u0436\u0435 \u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u0430\u0442\u0438",
+          "vi": "Ai c\u00f3 th\u1ec3 ph\u1ea3n h\u1ed3i",
+          "zh": "\u8c01\u53ef\u4ee5\u56de\u590d"
+        },
+        "noun": {
+          "ar": "\u0627\u062e\u062a\u064a\u0627\u0631 \u0645\u0646 \u064a\u0645\u0643\u0646\u0647 \u0627\u0644\u0631\u062f",
+          "cs": "v\u00fdb\u011br, kdo m\u016f\u017ee odpov\u00eddat",
+          "de": "festlegen, wer antworten darf",
+          "en": "choosing who can reply",
+          "es": "elegir qui\u00e9n puede responder",
+          "fr": "le choix de qui peut r\u00e9pondre",
+          "he": "\u05dc\u05d1\u05d7\u05d5\u05e8 \u05de\u05d9 \u05d9\u05db\u05d5\u05dc \u05dc\u05d4\u05d2\u05d9\u05d1",
+          "id": "memilih siapa yang bisa membalas",
+          "it": "la scelta di chi pu\u00f2 rispondere",
+          "ja": "\u8fd4\u4fe1\u3067\u304d\u308b\u4eba\u306e\u6307\u5b9a",
+          "ko": "\ub2f5\uae00 \ud5c8\uc6a9 \ub300\uc0c1 \uc120\ud0dd",
+          "nl": "het kiezen van wie er kan reageren",
+          "pl": "wyb\u00f3r, kto mo\u017ce odpowiada\u0107",
+          "pt": "escolher quem pode responder",
+          "ru": "\u0432\u044b\u0431\u043e\u0440 \u0442\u043e\u0433\u043e, \u043a\u0442\u043e \u043c\u043e\u0436\u0435\u0442 \u043e\u0442\u0432\u0435\u0447\u0430\u0442\u044c",
+          "th": "\u0e01\u0e32\u0e23\u0e40\u0e25\u0e37\u0e2d\u0e01\u0e27\u0e48\u0e32\u0e43\u0e04\u0e23\u0e15\u0e2d\u0e1a\u0e01\u0e25\u0e31\u0e1a\u0e44\u0e14\u0e49",
+          "tr": "kimin yan\u0131tlayabilece\u011fini se\u00e7me",
+          "uk": "\u0432\u0438\u0431\u043e\u0440\u0443, \u0445\u0442\u043e \u043c\u043e\u0436\u0435 \u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u0430\u0442\u0438",
+          "vi": "vi\u1ec7c ch\u1ecdn ai \u0111\u01b0\u1ee3c ph\u1ea3n h\u1ed3i",
+          "zh": "\u8bbe\u7f6e\u8c01\u53ef\u4ee5\u56de\u590d"
+        }
+      },
+      "thread": {
+        "label": {
+          "ar": "\u0623\u062c\u0632\u0627\u0621 \u0627\u0644\u0633\u0644\u0633\u0644\u0629",
+          "cs": "\u010c\u00e1sti vl\u00e1kna",
+          "de": "Thread-Teile",
+          "en": "Thread parts",
+          "es": "Partes del hilo",
+          "fr": "Parties du thread",
+          "he": "\u05d7\u05dc\u05e7\u05d9 \u05e9\u05e8\u05e9\u05d5\u05e8",
+          "id": "Bagian thread",
+          "it": "Parti del thread",
+          "ja": "\u30b9\u30ec\u30c3\u30c9\u306e\u30d1\u30fc\u30c8",
+          "ko": "\uc2a4\ub808\ub4dc \ud30c\ud2b8",
+          "nl": "Threaddelen",
+          "pl": "Cz\u0119\u015bci w\u0105tku",
+          "pt": "Partes da thread",
+          "ru": "\u0427\u0430\u0441\u0442\u0438 \u0442\u0440\u0435\u0434\u0430",
+          "th": "\u0e2a\u0e48\u0e27\u0e19\u0e02\u0e2d\u0e07\u0e40\u0e18\u0e23\u0e14",
+          "tr": "Thread par\u00e7alar\u0131",
+          "uk": "\u0427\u0430\u0441\u0442\u0438\u043d\u0438 \u0442\u0440\u0435\u0434\u0443",
+          "vi": "C\u00e1c ph\u1ea7n thread",
+          "zh": "\u4e32\u6587\u90e8\u5206"
+        },
+        "noun": {
+          "ar": "\u0623\u062c\u0632\u0627\u0621 \u0627\u0644\u0633\u0644\u0633\u0644\u0629",
+          "cs": "\u010d\u00e1sti vl\u00e1kna",
+          "de": "Thread-Teile",
+          "en": "thread parts",
+          "es": "las partes de un hilo",
+          "fr": "les parties de thread",
+          "he": "\u05dc\u05e4\u05e8\u05e1\u05dd \u05e9\u05e8\u05e9\u05d5\u05e8 \u05de\u05db\u05de\u05d4 \u05d7\u05dc\u05e7\u05d9\u05dd",
+          "id": "bagian thread",
+          "it": "le parti di un thread",
+          "ja": "\u30b9\u30ec\u30c3\u30c9\u306e\u30d1\u30fc\u30c8",
+          "ko": "\uc2a4\ub808\ub4dc \ud30c\ud2b8",
+          "nl": "threaddelen",
+          "pl": "cz\u0119\u015bci w\u0105tku",
+          "pt": "partes de thread",
+          "ru": "\u0447\u0430\u0441\u0442\u0438 \u0442\u0440\u0435\u0434\u0430",
+          "th": "\u0e2a\u0e48\u0e27\u0e19\u0e02\u0e2d\u0e07\u0e40\u0e18\u0e23\u0e14",
+          "tr": "thread par\u00e7alar\u0131",
+          "uk": "\u0447\u0430\u0441\u0442\u0438\u043d \u0442\u0440\u0435\u0434\u0443",
+          "vi": "c\u00e1c ph\u1ea7n thread",
+          "zh": "\u4e32\u6587"
+        }
+      },
+      "topic_tag": {
+        "label": {
+          "ar": "\u0627\u0644\u0645\u0648\u0636\u0648\u0639",
+          "cs": "T\u00e9ma",
+          "de": "Thema",
+          "en": "Topic",
+          "es": "Tema",
+          "fr": "Sujet",
+          "he": "\u05e0\u05d5\u05e9\u05d0",
+          "id": "Topik",
+          "it": "Argomento",
+          "ja": "\u30c8\u30d4\u30c3\u30af",
+          "ko": "\uc8fc\uc81c",
+          "nl": "Onderwerp",
+          "pl": "Temat",
+          "pt": "Tema",
+          "ru": "\u0422\u0435\u043c\u0430",
+          "th": "\u0e2b\u0e31\u0e27\u0e02\u0e49\u0e2d",
+          "tr": "Konu",
+          "uk": "\u0422\u0435\u043c\u0430",
+          "vi": "Ch\u1ee7 \u0111\u1ec1",
+          "zh": "\u4e3b\u9898"
+        },
+        "noun": {
+          "ar": "\u0648\u0633\u0645 \u0645\u0648\u0636\u0648\u0639",
+          "cs": "\u0161t\u00edtek t\u00e9matu",
+          "de": "ein Thema",
+          "en": "a topic tag",
+          "es": "un tema",
+          "fr": "un tag de sujet",
+          "he": "\u05dc\u05d4\u05d5\u05e1\u05d9\u05e3 \u05ea\u05d2 \u05e0\u05d5\u05e9\u05d0",
+          "id": "tag topik",
+          "it": "un tag di argomento",
+          "ja": "\u30c8\u30d4\u30c3\u30af\u30bf\u30b0",
+          "ko": "\uc8fc\uc81c \ud0dc\uadf8",
+          "nl": "een onderwerptag",
+          "pl": "tag tematu",
+          "pt": "uma tag de tema",
+          "ru": "\u0442\u0435\u0433 \u0442\u0435\u043c\u044b",
+          "th": "\u0e41\u0e17\u0e47\u0e01\u0e2b\u0e31\u0e27\u0e02\u0e49\u0e2d",
+          "tr": "konu etiketi",
+          "uk": "\u0442\u0435\u0433\u0443 \u0442\u0435\u043c\u0438",
+          "vi": "m\u1ed9t th\u1ebb ch\u1ee7 \u0111\u1ec1",
+          "zh": "\u4e3b\u9898\u6807\u7b7e"
+        }
+      }
+    },
+    "states": {
+      "needs_reconnect": {
+        "ar": "{label}: \u0623\u0639\u062f \u0631\u0628\u0637 \u062d\u0633\u0627\u0628 {network} \u0647\u0630\u0627 \u0623\u0648\u0644\u064b\u0627",
+        "cs": "{label}: nejd\u0159\u00edv znovu p\u0159ipojte tento \u00fa\u010det s\u00edt\u011b {network}",
+        "de": "{label}: Verbinde dieses {network}-Konto zuerst neu",
+        "en": "{label}: reconnect this {network} account first",
+        "es": "{label}: reconecta primero esta cuenta de {network}",
+        "fr": "{label}\u00a0: reconnectez d\u2019abord ce compte {network}",
+        "he": "{label}: \u05e7\u05d5\u05d3\u05dd \u05d7\u05d1\u05e8\u05d5 \u05de\u05d7\u05d3\u05e9 \u05d0\u05ea \u05d4\u05d7\u05e9\u05d1\u05d5\u05df \u05d4\u05d6\u05d4 \u05d1\u05e8\u05e9\u05ea {network}",
+        "id": "{label}: hubungkan ulang dulu akun {network} ini",
+        "it": "{label}: ricollega prima questo canale {network}",
+        "ja": "{label}\uff1a\u5148\u306b\u3053\u306e{network}\u30a2\u30ab\u30a6\u30f3\u30c8\u3092\u518d\u9023\u643a\u3057\u3066\u304f\u3060\u3055\u3044",
+        "ko": "{label}: \uba3c\uc800 {network} \uacc4\uc815\uc744 \ub2e4\uc2dc \uc5f0\uacb0\ud558\uc138\uc694",
+        "nl": "{label}: koppel eerst dit {network}-account opnieuw",
+        "pl": "{label}: najpierw po\u0142\u0105cz ponownie to konto {network}",
+        "pt": "{label}: reconecte primeiro esta conta de {network}",
+        "ru": "{label}: \u0441\u043d\u0430\u0447\u0430\u043b\u0430 \u043f\u0435\u0440\u0435\u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u0435 \u044d\u0442\u043e\u0442 \u0430\u043a\u043a\u0430\u0443\u043d\u0442 {network}",
+        "th": "{label}: \u0e40\u0e0a\u0e37\u0e48\u0e2d\u0e21\u0e15\u0e48\u0e2d\u0e1a\u0e31\u0e0d\u0e0a\u0e35 {network} \u0e19\u0e35\u0e49\u0e43\u0e2b\u0e21\u0e48\u0e01\u0e48\u0e2d\u0e19",
+        "tr": "{label}: \u00f6nce bu {network} hesab\u0131n\u0131 yeniden ba\u011flay\u0131n",
+        "uk": "{label}: \u0441\u043f\u0435\u0440\u0448\u0443 \u043f\u0456\u0434\u043a\u043b\u044e\u0447\u0456\u0442\u044c \u0446\u0435\u0439 \u0430\u043a\u0430\u0443\u043d\u0442 {network} \u0437\u043d\u043e\u0432\u0443",
+        "vi": "{label}: h\u00e3y k\u1ebft n\u1ed1i l\u1ea1i t\u00e0i kho\u1ea3n {network} n\u00e0y tr\u01b0\u1edbc",
+        "zh": "{label}\uff1a\u8bf7\u5148\u91cd\u65b0\u8fde\u63a5\u8fd9\u4e2a {network} \u8d26\u53f7"
+      },
+      "not_available_yet": {
+        "ar": "{label}: \u0642\u0631\u064a\u0628\u064b\u0627 \u0639\u0644\u0649 {network}",
+        "cs": "{label}: na {network} brzy doraz\u00ed",
+        "de": "{label}: bald auf {network}",
+        "en": "{label}: coming soon on {network}",
+        "es": "{label}: pr\u00f3ximamente en {network}",
+        "fr": "{label}\u00a0: bient\u00f4t disponible sur {network}",
+        "he": "{label}: \u05d1\u05e7\u05e8\u05d5\u05d1 \u05d1\u05e8\u05e9\u05ea {network}",
+        "id": "{label}: segera hadir di {network}",
+        "it": "{label}: presto su {network}",
+        "ja": "{label}\uff1a{network}\u3067\u306f\u8fd1\u65e5\u5bfe\u5fdc",
+        "ko": "{label}: {network}\uc5d0\uc11c \uace7 \uc9c0\uc6d0 \uc608\uc815",
+        "nl": "{label}: binnenkort beschikbaar op {network}",
+        "pl": "{label}: wkr\u00f3tce w {network}",
+        "pt": "{label}: em breve em {network}",
+        "ru": "{label}: \u0441\u043a\u043e\u0440\u043e \u0432 {network}",
+        "th": "{label}: \u0e40\u0e23\u0e47\u0e27\u0e46 \u0e19\u0e35\u0e49\u0e1a\u0e19 {network}",
+        "tr": "{label}: {network} i\u00e7in yak\u0131nda",
+        "uk": "{label}: \u043d\u0435\u0437\u0430\u0431\u0430\u0440\u043e\u043c \u0443 {network}",
+        "vi": "{label}: s\u1eafp c\u00f3 tr\u00ean {network}",
+        "zh": "{label}\uff1a{network} \u4e0a\u5373\u5c06\u63a8\u51fa"
+      },
+      "unsupported": {
+        "ar": "{network} \u0644\u0627 \u062a\u062a\u064a\u062d {noun}",
+        "cs": "{network} nepovoluje {noun}",
+        "de": "Auf {network} nicht m\u00f6glich: {noun}",
+        "en": "{network} doesn't allow {noun}",
+        "es": "{network} no permite {noun}",
+        "fr": "{network} n\u2019autorise pas {noun}",
+        "he": "\u05d1\u05e8\u05e9\u05ea {network} \u05d0\u05d9 \u05d0\u05e4\u05e9\u05e8 {noun}",
+        "id": "{network} tidak mengizinkan {noun}",
+        "it": "{network} non consente {noun}",
+        "ja": "{network}\u3067\u306f{noun}\u306b\u5bfe\u5fdc\u3057\u3066\u3044\u307e\u305b\u3093",
+        "ko": "{network}\uc5d0\uc11c\ub294 {noun} \uae30\ub2a5\uc744 \uc9c0\uc6d0\ud558\uc9c0 \uc54a\uc544\uc694",
+        "nl": "{network} staat {noun} niet toe",
+        "pl": "{network} nie zezwala na {noun}",
+        "pt": "{network} n\u00e3o permite {noun}",
+        "ru": "{network} \u043d\u0435 \u0440\u0430\u0437\u0440\u0435\u0448\u0430\u0435\u0442 {noun}",
+        "th": "{network} \u0e44\u0e21\u0e48\u0e23\u0e2d\u0e07\u0e23\u0e31\u0e1a {noun}",
+        "tr": "{network} \u015funa izin vermiyor: {noun}",
+        "uk": "{network} \u043d\u0435 \u0434\u043e\u0437\u0432\u043e\u043b\u044f\u0454 {noun}",
+        "vi": "{network} kh\u00f4ng cho ph\u00e9p {noun}",
+        "zh": "{network} \u4e0d\u5141\u8bb8{noun}"
+      }
+    }
+  },
+  "networks": [
+    {
+      "auto_post_types": [
+        {
+          "min_items": 0,
+          "post_type": "post"
+        }
+      ],
+      "capabilities": {
+        "alt_text": "available",
+        "analytics": "available",
+        "archive": "available",
+        "auto_plug_reply": "available",
+        "auto_plug_repost": "available",
+        "community": "available",
+        "delete": "available",
+        "edit_published": "unsupported",
+        "finisher": "available",
+        "first_comment": "available",
+        "ghost": "unsupported",
+        "mention_search": "available",
+        "part_delay": "available",
+        "repeat": "available",
+        "replies": "available",
+        "reply_control": "available",
+        "thread": "available",
+        "topic_tag": "unsupported"
+      },
+      "caption_optional_with_media": true,
+      "comment_media": null,
+      "connect_page": null,
+      "counting": "x_weighted",
+      "first_comment": true,
+      "formatting": "unicode",
+      "handle_prefix": "@",
+      "label": "X",
+      "limits": {
+        "base": 280,
+        "hashtags": null,
+        "links": null,
+        "premium": 25000
+      },
+      "media": {
+        "alt_text_max": 1000,
+        "audio_mimes": null,
+        "image_mimes": null,
+        "max_audio_bytes": null,
+        "max_audios": 0,
+        "max_gif_bytes": 8388608,
+        "max_gifs": 1,
+        "max_image_bytes": 5242880,
+        "max_images": 20,
+        "max_items_per_part": 20,
+        "max_video_bytes": 536870912,
+        "max_video_seconds": null,
+        "max_videos": 1,
+        "mix_images_and_video": false
+      },
+      "name": "X",
+      "order": 10,
+      "paused": false,
+      "platform": "x",
+      "post_types": [
+        {
+          "caption": true,
+          "comments": true,
+          "frame": "auto",
+          "id": "post",
+          "image_aspect": null,
+          "label": "Post",
+          "max_items": 20,
+          "max_video_bytes": null,
+          "max_video_seconds": null,
+          "media_kinds": [
+            "image",
+            "gif",
+            "video"
+          ],
+          "media_required": false,
+          "min_items": 0,
+          "required_kind": null,
+          "title_field": null
+        }
+      ],
+      "preview_layout": "feed_text",
+      "release": "public",
+      "settings_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "community_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Community Id",
+            "x-postory-applies-to": "first_part",
+            "x-postory-widget": "community_id"
+          },
+          "reply_settings": {
+            "default": "everyone",
+            "enum": [
+              "everyone",
+              "following",
+              "mentionedUsers",
+              "subscribers",
+              "verified"
+            ],
+            "title": "Reply Settings",
+            "type": "string",
+            "x-postory-applies-to": "first_part"
+          },
+          "share_with_followers": {
+            "default": true,
+            "title": "Share With Followers",
+            "type": "boolean",
+            "x-postory-applies-to": "first_part",
+            "x-postory-requires": [
+              "community_id"
+            ]
+          }
+        },
+        "title": "XSettings",
+        "type": "object"
+      },
+      "thread_mode": "thread"
+    },
+    {
+      "auto_post_types": [
+        {
+          "min_items": 0,
+          "post_type": "post"
+        }
+      ],
+      "capabilities": {
+        "alt_text": "available",
+        "analytics": "available",
+        "archive": "available",
+        "auto_plug_reply": "available",
+        "auto_plug_repost": "available",
+        "community": "unsupported",
+        "delete": "not_available_yet",
+        "edit_published": "unsupported",
+        "finisher": "available",
+        "first_comment": "available",
+        "ghost": "available",
+        "mention_search": "not_available_yet",
+        "part_delay": "available",
+        "repeat": "available",
+        "replies": "available",
+        "reply_control": "available",
+        "thread": "available",
+        "topic_tag": "available"
+      },
+      "caption_optional_with_media": false,
+      "comment_media": null,
+      "connect_page": null,
+      "counting": "code_points",
+      "first_comment": true,
+      "formatting": "unicode",
+      "handle_prefix": "@",
+      "label": "Threads",
+      "limits": {
+        "base": 500,
+        "hashtags": null,
+        "links": 5,
+        "premium": null
+      },
+      "media": {
+        "alt_text_max": 1000,
+        "audio_mimes": null,
+        "image_mimes": [
+          "image/jpeg",
+          "image/png"
+        ],
+        "max_audio_bytes": null,
+        "max_audios": 0,
+        "max_gif_bytes": null,
+        "max_gifs": 0,
+        "max_image_bytes": 8388608,
+        "max_images": 20,
+        "max_items_per_part": 20,
+        "max_video_bytes": 1073741824,
+        "max_video_seconds": 300,
+        "max_videos": 20,
+        "mix_images_and_video": true
+      },
+      "name": "Threads",
+      "order": 20,
+      "paused": false,
+      "platform": "threads",
+      "post_types": [
+        {
+          "caption": true,
+          "comments": true,
+          "frame": "auto",
+          "id": "post",
+          "image_aspect": null,
+          "label": "Post",
+          "max_items": 20,
+          "max_video_bytes": null,
+          "max_video_seconds": null,
+          "media_kinds": [
+            "image",
+            "video"
+          ],
+          "media_required": false,
+          "min_items": 0,
+          "required_kind": null,
+          "title_field": null
+        }
+      ],
+      "preview_layout": "feed_text",
+      "release": "public",
+      "settings_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "is_ghost": {
+            "default": false,
+            "title": "Is Ghost",
+            "type": "boolean",
+            "x-postory-applies-to": "first_part",
+            "x-postory-requires": [
+              "single_part",
+              "no_media"
+            ]
+          },
+          "reply_control": {
+            "default": "everyone",
+            "enum": [
+              "everyone",
+              "accounts_you_follow",
+              "mentioned_only",
+              "parent_post_author_only",
+              "followers_only"
+            ],
+            "title": "Reply Control",
+            "type": "string",
+            "x-postory-applies-to": "first_part"
+          },
+          "topic_tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Topic Tag",
+            "x-postory-applies-to": "first_part",
+            "x-postory-widget": "topic_tag"
+          }
+        },
+        "title": "ThreadsSettings",
+        "type": "object"
+      },
+      "thread_mode": "thread"
+    },
+    {
+      "auto_post_types": [
+        {
+          "min_items": 0,
+          "post_type": "post"
+        }
+      ],
+      "capabilities": {
+        "alt_text": "available",
+        "analytics": "available",
+        "archive": "available",
+        "auto_plug_reply": "available",
+        "auto_plug_repost": "available",
+        "community": "unsupported",
+        "delete": "available",
+        "edit_published": "unsupported",
+        "finisher": "available",
+        "first_comment": "available",
+        "ghost": "unsupported",
+        "mention_search": "available",
+        "part_delay": "available",
+        "repeat": "available",
+        "replies": "available",
+        "reply_control": "available",
+        "thread": "available",
+        "topic_tag": "unsupported"
+      },
+      "caption_optional_with_media": false,
+      "comment_media": null,
+      "connect_page": null,
+      "counting": "graphemes",
+      "first_comment": true,
+      "formatting": "unicode",
+      "handle_prefix": "@",
+      "label": "Bluesky",
+      "limits": {
+        "base": 300,
+        "hashtags": null,
+        "links": null,
+        "premium": null
+      },
+      "media": {
+        "alt_text_max": 2000,
+        "audio_mimes": null,
+        "image_mimes": null,
+        "max_audio_bytes": null,
+        "max_audios": 0,
+        "max_gif_bytes": null,
+        "max_gifs": 0,
+        "max_image_bytes": 8388608,
+        "max_images": 4,
+        "max_items_per_part": 4,
+        "max_video_bytes": 300000000,
+        "max_video_seconds": 600,
+        "max_videos": 1,
+        "mix_images_and_video": false
+      },
+      "name": "Bluesky",
+      "order": 30,
+      "paused": false,
+      "platform": "bluesky",
+      "post_types": [
+        {
+          "caption": true,
+          "comments": true,
+          "frame": "auto",
+          "id": "post",
+          "image_aspect": null,
+          "label": "Post",
+          "max_items": 4,
+          "max_video_bytes": null,
+          "max_video_seconds": null,
+          "media_kinds": [
+            "image",
+            "video"
+          ],
+          "media_required": false,
+          "min_items": 0,
+          "required_kind": null,
+          "title_field": null
+        }
+      ],
+      "preview_layout": "feed_text",
+      "release": "public",
+      "settings_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_quotes": {
+            "default": true,
+            "title": "Allow Quotes",
+            "type": "boolean",
+            "x-postory-applies-to": "first_part"
+          },
+          "reply_allow": {
+            "items": {
+              "enum": [
+                "mention",
+                "follower",
+                "following"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Reply Allow",
+            "type": "array",
+            "x-postory-applies-to": "first_part",
+            "x-postory-requires": [
+              "reply_gate=custom"
+            ]
+          },
+          "reply_gate": {
+            "default": "everyone",
+            "enum": [
+              "everyone",
+              "nobody",
+              "custom"
+            ],
+            "title": "Reply Gate",
+            "type": "string",
+            "x-postory-applies-to": "first_part"
+          }
+        },
+        "title": "BlueskySettings",
+        "type": "object"
+      },
+      "thread_mode": "thread"
+    },
+    {
+      "auto_post_types": [
+        {
+          "min_items": 0,
+          "post_type": "post"
+        }
+      ],
+      "capabilities": {
+        "alt_text": "available",
+        "analytics": "unsupported",
+        "archive": "unsupported",
+        "auto_plug_reply": "unsupported",
+        "auto_plug_repost": "unsupported",
+        "community": "unsupported",
+        "delete": "available",
+        "edit_published": "unsupported",
+        "finisher": "unsupported",
+        "first_comment": "unsupported",
+        "ghost": "unsupported",
+        "mention_search": "unsupported",
+        "part_delay": "unsupported",
+        "repeat": "available",
+        "replies": "unsupported",
+        "reply_control": "unsupported",
+        "thread": "unsupported",
+        "topic_tag": "unsupported"
+      },
+      "caption_optional_with_media": false,
+      "comment_media": null,
+      "connect_page": null,
+      "counting": "utf16",
+      "first_comment": false,
+      "formatting": "unicode",
+      "handle_prefix": "",
+      "label": "LinkedIn Personal",
+      "limits": {
+        "base": 3000,
+        "hashtags": null,
+        "links": null,
+        "premium": null
+      },
+      "media": {
+        "alt_text_max": 4086,
+        "audio_mimes": null,
+        "image_mimes": [
+          "image/gif",
+          "image/jpeg",
+          "image/png"
+        ],
+        "max_audio_bytes": null,
+        "max_audios": 0,
+        "max_gif_bytes": null,
+        "max_gifs": 0,
+        "max_image_bytes": 8388608,
+        "max_images": 20,
+        "max_items_per_part": 20,
+        "max_video_bytes": 524288000,
+        "max_video_seconds": 1800,
+        "max_videos": 1,
+        "mix_images_and_video": false
+      },
+      "name": "LinkedIn",
+      "order": 40,
+      "paused": false,
+      "platform": "linkedin",
+      "post_types": [
+        {
+          "caption": true,
+          "comments": true,
+          "frame": "auto",
+          "id": "post",
+          "image_aspect": null,
+          "label": "Post",
+          "max_items": 20,
+          "max_video_bytes": null,
+          "max_video_seconds": null,
+          "media_kinds": [
+            "image",
+            "video"
+          ],
+          "media_required": false,
+          "min_items": 0,
+          "required_kind": null,
+          "title_field": null
+        }
+      ],
+      "preview_layout": "feed_text",
+      "release": "public",
+      "settings_schema": {
+        "additionalProperties": false,
+        "description": "LinkedIn Personal takes no per-account settings.",
+        "properties": {},
+        "title": "LinkedInSettings",
+        "type": "object"
+      },
+      "thread_mode": "none"
+    },
+    {
+      "auto_post_types": [
+        {
+          "min_items": 0,
+          "post_type": "post"
+        },
+        {
+          "min_items": 2,
+          "post_type": "carousel"
+        }
+      ],
+      "capabilities": {
+        "alt_text": "available",
+        "analytics": "available",
+        "archive": "available",
+        "auto_plug_reply": "unsupported",
+        "auto_plug_repost": "unsupported",
+        "community": "unsupported",
+        "delete": "available",
+        "edit_published": "unsupported",
+        "finisher": "unsupported",
+        "first_comment": "available",
+        "ghost": "unsupported",
+        "mention_search": "unsupported",
+        "part_delay": "unsupported",
+        "repeat": "available",
+        "replies": "available",
+        "reply_control": "unsupported",
+        "thread": "available",
+        "topic_tag": "unsupported"
+      },
+      "caption_optional_with_media": true,
+      "comment_media": null,
+      "connect_page": null,
+      "counting": "code_points",
+      "first_comment": true,
+      "formatting": "plain",
+      "handle_prefix": "@",
+      "label": "Instagram",
+      "limits": {
+        "base": 2200,
+        "hashtags": 30,
+        "links": null,
+        "premium": null
+      },
+      "media": {
+        "alt_text_max": 1000,
+        "audio_mimes": null,
+        "image_mimes": [
+          "image/jpeg",
+          "image/png",
+          "image/webp"
+        ],
+        "max_audio_bytes": null,
+        "max_audios": 0,
+        "max_gif_bytes": null,
+        "max_gifs": 0,
+        "max_image_bytes": 8388608,
+        "max_images": 20,
+        "max_items_per_part": 20,
+        "max_video_bytes": 314572800,
+        "max_video_seconds": 900,
+        "max_videos": 20,
+        "mix_images_and_video": true
+      },
+      "name": "Instagram",
+      "order": 45,
+      "paused": false,
+      "platform": "instagram",
+      "post_types": [
+        {
+          "caption": true,
+          "comments": true,
+          "frame": "auto",
+          "id": "post",
+          "image_aspect": [
+            0.8,
+            1.91
+          ],
+          "label": "Post",
+          "max_items": 1,
+          "max_video_bytes": null,
+          "max_video_seconds": null,
+          "media_kinds": [
+            "image",
+            "video"
+          ],
+          "media_required": true,
+          "min_items": 0,
+          "required_kind": null,
+          "title_field": null
+        },
+        {
+          "caption": true,
+          "comments": true,
+          "frame": "auto",
+          "id": "carousel",
+          "image_aspect": [
+            0.8,
+            1.91
+          ],
+          "label": "Carousel",
+          "max_items": 20,
+          "max_video_bytes": null,
+          "max_video_seconds": null,
+          "media_kinds": [
+            "image",
+            "video"
+          ],
+          "media_required": true,
+          "min_items": 2,
+          "required_kind": null,
+          "title_field": null
+        },
+        {
+          "caption": true,
+          "comments": true,
+          "frame": "vertical",
+          "id": "reel",
+          "image_aspect": null,
+          "label": "Reel",
+          "max_items": 1,
+          "max_video_bytes": null,
+          "max_video_seconds": null,
+          "media_kinds": [
+            "video"
+          ],
+          "media_required": true,
+          "min_items": 0,
+          "required_kind": null,
+          "title_field": null
+        },
+        {
+          "caption": false,
+          "comments": false,
+          "frame": "vertical",
+          "id": "story",
+          "image_aspect": null,
+          "label": "Story",
+          "max_items": 1,
+          "max_video_bytes": 104857600,
+          "max_video_seconds": 60,
+          "media_kinds": [
+            "image",
+            "video"
+          ],
+          "media_required": true,
+          "min_items": 0,
+          "required_kind": null,
+          "title_field": null
+        }
+      ],
+      "preview_layout": "media_first",
+      "release": "public",
+      "settings_schema": {
+        "additionalProperties": false,
+        "description": "The kind of post, up to three collaborators (invited by username; not on a\nstory), whether a reel also shows in the feed and whether it is a trial reel.\nA trial needs ``post_type`` \"reel\" set, else it is refused: sent as anything\nelse it would reach the followers it was kept from. Publishing reads them (S3).",
+        "properties": {
+          "collaborators": {
+            "items": {
+              "pattern": "^[A-Za-z0-9._]{1,30}$",
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Collaborators",
+            "type": "array",
+            "x-postory-applies-to": "first_part",
+            "x-postory-widget": "usernames"
+          },
+          "post_type": {
+            "default": "post",
+            "enum": [
+              "post",
+              "carousel",
+              "reel",
+              "story"
+            ],
+            "title": "Post Type",
+            "type": "string",
+            "x-postory-applies-to": "first_part",
+            "x-postory-widget": "post_type"
+          },
+          "share_to_feed": {
+            "default": true,
+            "title": "Share To Feed",
+            "type": "boolean",
+            "x-postory-applies-to": "first_part",
+            "x-postory-requires": [
+              "post_type=reel"
+            ]
+          },
+          "trial_reel": {
+            "default": "off",
+            "description": "A trial reel is shown only to people who do not follow the account (public, 200+ followers). auto: Instagram shares it with followers if it performs well; manual: the user shares it in the Instagram app; off: an ordinary reel.",
+            "enum": [
+              "off",
+              "auto",
+              "manual"
+            ],
+            "title": "Trial Reel",
+            "type": "string",
+            "x-postory-applies-to": "first_part",
+            "x-postory-requires": [
+              "post_type=reel"
+            ]
+          }
+        },
+        "title": "InstagramSettings",
+        "type": "object"
+      },
+      "thread_mode": "comment"
+    },
+    {
+      "auto_post_types": [
+        {
+          "min_items": 0,
+          "post_type": "post"
+        }
+      ],
+      "capabilities": {
+        "alt_text": "not_available_yet",
+        "analytics": "available",
+        "archive": "available",
+        "auto_plug_reply": "unsupported",
+        "auto_plug_repost": "unsupported",
+        "community": "unsupported",
+        "delete": "available",
+        "edit_published": "available",
+        "finisher": "unsupported",
+        "first_comment": "available",
+        "ghost": "unsupported",
+        "mention_search": "unsupported",
+        "part_delay": "unsupported",
+        "repeat": "available",
+        "replies": "available",
+        "reply_control": "unsupported",
+        "thread": "available",
+        "topic_tag": "unsupported"
+      },
+      "caption_optional_with_media": true,
+      "comment_media": {
+        "max_images": 1,
+        "max_videos": 0
+      },
+      "connect_page": null,
+      "counting": "code_points",
+      "first_comment": true,
+      "formatting": "plain",
+      "handle_prefix": "",
+      "label": "Facebook",
+      "limits": {
+        "base": 63206,
+        "hashtags": null,
+        "links": null,
+        "premium": null
+      },
+      "media": {
+        "alt_text_max": null,
+        "audio_mimes": null,
+        "image_mimes": [
+          "image/jpeg",
+          "image/png"
+        ],
+        "max_audio_bytes": null,
+        "max_audios": 0,
+        "max_gif_bytes": null,
+        "max_gifs": 0,
+        "max_image_bytes": 8388608,
+        "max_images": 10,
+        "max_items_per_part": 10,
+        "max_video_bytes": 4294967296,
+        "max_video_seconds": 14400,
+        "max_videos": 1,
+        "mix_images_and_video": false
+      },
+      "name": "Facebook",
+      "order": 50,
+      "paused": false,
+      "platform": "facebook",
+      "post_types": [
+        {
+          "caption": true,
+          "comments": true,
+          "frame": "auto",
+          "id": "post",
+          "image_aspect": null,
+          "label": "Post",
+          "max_items": 10,
+          "max_video_bytes": null,
+          "max_video_seconds": null,
+          "media_kinds": [
+            "image",
+            "video"
+          ],
+          "media_required": false,
+          "min_items": 0,
+          "required_kind": null,
+          "title_field": null
+        },
+        {
+          "caption": true,
+          "comments": true,
+          "frame": "vertical",
+          "id": "reel",
+          "image_aspect": null,
+          "label": "Reel",
+          "max_items": 1,
+          "max_video_bytes": null,
+          "max_video_seconds": 90,
+          "media_kinds": [
+            "video"
+          ],
+          "media_required": true,
+          "min_items": 0,
+          "required_kind": null,
+          "title_field": null
+        }
+      ],
+      "preview_layout": "feed_text",
+      "release": "public",
+      "settings_schema": {
+        "additionalProperties": false,
+        "description": "A Page post or a reel. Publishing reads it.",
+        "properties": {
+          "post_type": {
+            "default": "post",
+            "enum": [
+              "post",
+              "reel"
+            ],
+            "title": "Post Type",
+            "type": "string",
+            "x-postory-applies-to": "first_part",
+            "x-postory-widget": "post_type"
+          }
+        },
+        "title": "FacebookSettings",
+        "type": "object"
+      },
+      "thread_mode": "comment"
+    },
+    {
+      "auto_post_types": [
+        {
+          "min_items": 0,
+          "post_type": "video"
+        }
+      ],
+      "capabilities": {
+        "alt_text": "unsupported",
+        "analytics": "unsupported",
+        "archive": "unsupported",
+        "auto_plug_reply": "unsupported",
+        "auto_plug_repost": "unsupported",
+        "community": "unsupported",
+        "delete": "unsupported",
+        "edit_published": "unsupported",
+        "finisher": "unsupported",
+        "first_comment": "unsupported",
+        "ghost": "unsupported",
+        "mention_search": "unsupported",
+        "part_delay": "unsupported",
+        "repeat": "unsupported",
+        "replies": "unsupported",
+        "reply_control": "unsupported",
+        "thread": "unsupported",
+        "topic_tag": "unsupported"
+      },
+      "caption_optional_with_media": true,
+      "comment_media": null,
+      "connect_page": null,
+      "counting": "code_points",
+      "first_comment": false,
+      "formatting": "plain",
+      "handle_prefix": "@",
+      "label": "YouTube",
+      "limits": {
+        "base": 5000,
+        "hashtags": null,
+        "links": null,
+        "premium": null
+      },
+      "media": {
+        "alt_text_max": null,
+        "audio_mimes": null,
+        "image_mimes": [
+          "image/jpeg",
+          "image/png"
+        ],
+        "max_audio_bytes": null,
+        "max_audios": 0,
+        "max_gif_bytes": null,
+        "max_gifs": 0,
+        "max_image_bytes": 8388608,
+        "max_images": 1,
+        "max_items_per_part": 2,
+        "max_video_bytes": 4294967296,
+        "max_video_seconds": 43200,
+        "max_videos": 1,
+        "mix_images_and_video": true
+      },
+      "name": "YouTube",
+      "order": 65,
+      "paused": false,
+      "platform": "youtube",
+      "post_types": [
+        {
+          "caption": true,
+          "comments": false,
+          "frame": "auto",
+          "id": "video",
+          "image_aspect": null,
+          "label": "Video",
+          "max_items": 2,
+          "max_video_bytes": null,
+          "max_video_seconds": null,
+          "media_kinds": [
+            "video",
+            "image"
+          ],
+          "media_required": true,
+          "min_items": 1,
+          "required_kind": "video",
+          "title_field": "title"
+        }
+      ],
+      "preview_layout": "media_first",
+      "release": "public",
+      "settings_schema": {
+        "additionalProperties": false,
+        "description": "A video's title, who sees it, its audience and paid-promotion declarations,\ntags, category and whether subscribers hear of it (``videos.insert``:\n``snippet`` and ``status``), and its cover. The title, privacy and \"made for\nkids\" are the user's to pick (no default): saved empty on a draft, refused at\nschedule and publish until set. The title takes no ``<`` or ``>`` (YouTube's\n``invalidTitle``). Paid product placement is always sent (YouTube has no\ndefault for it since 2026-11-16). The cover (``thumbnail_media_id``) is one of\nthe user's library files (``media_assets.id``, a JPEG or PNG up to 50 MB,\n``thumbnails.set``): this account's alone, never the post's shared media, so\nno other network gets it.",
+        "properties": {
+          "category_id": {
+            "default": "22",
+            "enum": [
+              "1",
+              "2",
+              "10",
+              "15",
+              "17",
+              "19",
+              "20",
+              "22",
+              "23",
+              "24",
+              "25",
+              "26",
+              "27",
+              "28",
+              "29"
+            ],
+            "title": "Category Id",
+            "type": "string",
+            "x-postory-applies-to": "first_part"
+          },
+          "has_paid_product_placement": {
+            "default": false,
+            "title": "Has Paid Product Placement",
+            "type": "boolean",
+            "x-postory-applies-to": "first_part"
+          },
+          "made_for_kids": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Made For Kids",
+            "x-postory-applies-to": "first_part",
+            "x-postory-no-default": true
+          },
+          "notify_subscribers": {
+            "default": true,
+            "title": "Notify Subscribers",
+            "type": "boolean",
+            "x-postory-applies-to": "first_part"
+          },
+          "privacy_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "public",
+                  "unlisted",
+                  "private"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Privacy Status",
+            "x-postory-applies-to": "first_part",
+            "x-postory-no-default": true
+          },
+          "tags": {
+            "items": {
+              "maxLength": 500,
+              "minLength": 1,
+              "pattern": "^[^<>]*$",
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array",
+            "x-postory-applies-to": "first_part",
+            "x-postory-widget": "tags"
+          },
+          "thumbnail_media_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Thumbnail Media Id",
+            "x-postory-applies-to": "first_part",
+            "x-postory-widget": "cover"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "pattern": "^[^<>]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title",
+            "x-postory-applies-to": "first_part",
+            "x-postory-no-default": true
+          }
+        },
+        "title": "YouTubeSettings",
+        "type": "object"
+      },
+      "thread_mode": "none"
+    },
+    {
+      "auto_post_types": [
+        {
+          "min_items": 0,
+          "post_type": "pin"
+        }
+      ],
+      "capabilities": {
+        "alt_text": "available",
+        "analytics": "available",
+        "archive": "available",
+        "auto_plug_reply": "unsupported",
+        "auto_plug_repost": "unsupported",
+        "community": "unsupported",
+        "delete": "available",
+        "edit_published": "unsupported",
+        "finisher": "unsupported",
+        "first_comment": "unsupported",
+        "ghost": "unsupported",
+        "mention_search": "unsupported",
+        "part_delay": "unsupported",
+        "repeat": "available",
+        "replies": "unsupported",
+        "reply_control": "unsupported",
+        "thread": "unsupported",
+        "topic_tag": "unsupported"
+      },
+      "caption_optional_with_media": true,
+      "comment_media": null,
+      "connect_page": null,
+      "counting": "code_points",
+      "first_comment": false,
+      "formatting": "plain",
+      "handle_prefix": "@",
+      "label": "Pinterest",
+      "limits": {
+        "base": 500,
+        "hashtags": null,
+        "links": null,
+        "premium": null
+      },
+      "media": {
+        "alt_text_max": 500,
+        "audio_mimes": null,
+        "image_mimes": [
+          "image/jpeg",
+          "image/png",
+          "image/webp"
+        ],
+        "max_audio_bytes": null,
+        "max_audios": 0,
+        "max_gif_bytes": null,
+        "max_gifs": 0,
+        "max_image_bytes": 8388608,
+        "max_images": 5,
+        "max_items_per_part": 5,
+        "max_video_bytes": 2147483648,
+        "max_video_seconds": 900,
+        "max_videos": 1,
+        "mix_images_and_video": false
+      },
+      "name": "Pinterest",
+      "order": 70,
+      "paused": false,
+      "platform": "pinterest",
+      "post_types": [
+        {
+          "caption": true,
+          "comments": false,
+          "frame": "auto",
+          "id": "pin",
+          "image_aspect": null,
+          "label": "Pin",
+          "max_items": 5,
+          "max_video_bytes": null,
+          "max_video_seconds": null,
+          "media_kinds": [
+            "image",
+            "video"
+          ],
+          "media_required": true,
+          "min_items": 1,
+          "required_kind": null,
+          "title_field": "title"
+        }
+      ],
+      "preview_layout": "media_first",
+      "release": "public",
+      "settings_schema": {
+        "additionalProperties": false,
+        "description": "A Pin's board, title and destination link (``POST /v5/pins``: title \u2264 100,\nlink \u2264 2048). The board is the user's to pick (no default): saved empty on a\ndraft, refused at schedule and publish until set. Its choices are the\naccount's own boards (``x-postory-options``), never the catalog's.",
+        "properties": {
+          "board_id": {
+            "anyOf": [
+              {
+                "pattern": "^\\d+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Board Id",
+            "x-postory-applies-to": "first_part",
+            "x-postory-no-default": true,
+            "x-postory-options": "/api/accounts/pinterest/{connection_id}/boards",
+            "x-postory-widget": "account_choice"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "pattern": "^https?://\\S+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Link",
+            "x-postory-applies-to": "first_part"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title",
+            "x-postory-applies-to": "first_part"
+          }
+        },
+        "title": "PinterestSettings",
+        "type": "object"
+      },
+      "thread_mode": "none"
+    },
+    {
+      "auto_post_types": [
+        {
+          "min_items": 0,
+          "post_type": "post"
+        }
+      ],
+      "capabilities": {
+        "alt_text": "available",
+        "analytics": "unsupported",
+        "archive": "unsupported",
+        "auto_plug_reply": "unsupported",
+        "auto_plug_repost": "unsupported",
+        "community": "unsupported",
+        "delete": "available",
+        "edit_published": "unsupported",
+        "finisher": "available",
+        "first_comment": "available",
+        "ghost": "unsupported",
+        "mention_search": "unsupported",
+        "part_delay": "available",
+        "repeat": "available",
+        "replies": "unsupported",
+        "reply_control": "unsupported",
+        "thread": "available",
+        "topic_tag": "unsupported"
+      },
+      "caption_optional_with_media": true,
+      "comment_media": null,
+      "connect_page": null,
+      "counting": "graphemes",
+      "first_comment": true,
+      "formatting": "unicode",
+      "handle_prefix": "@",
+      "label": "Mastodon",
+      "limits": {
+        "base": 500,
+        "hashtags": null,
+        "links": null,
+        "premium": null
+      },
+      "media": {
+        "alt_text_max": 1500,
+        "audio_mimes": null,
+        "image_mimes": null,
+        "max_audio_bytes": 52428800,
+        "max_audios": 1,
+        "max_gif_bytes": 8388608,
+        "max_gifs": 1,
+        "max_image_bytes": 8388608,
+        "max_images": 4,
+        "max_items_per_part": 4,
+        "max_video_bytes": 103809024,
+        "max_video_seconds": null,
+        "max_videos": 1,
+        "mix_images_and_video": false
+      },
+      "name": "Mastodon",
+      "order": 90,
+      "paused": false,
+      "platform": "mastodon",
+      "post_types": [
+        {
+          "caption": true,
+          "comments": true,
+          "frame": "auto",
+          "id": "post",
+          "image_aspect": null,
+          "label": "Post",
+          "max_items": 4,
+          "max_video_bytes": null,
+          "max_video_seconds": null,
+          "media_kinds": [
+            "image",
+            "gif",
+            "video",
+            "audio"
+          ],
+          "media_required": false,
+          "min_items": 0,
+          "required_kind": null,
+          "title_field": null
+        }
+      ],
+      "preview_layout": "feed_text",
+      "release": "public",
+      "settings_schema": {
+        "additionalProperties": false,
+        "description": "Who sees the post and its content warning (``spoiler_text``), on every\npart of a thread (docs.joinmastodon.org/methods/statuses/#create).",
+        "properties": {
+          "spoiler_text": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Spoiler Text",
+            "x-postory-applies-to": "every_part"
+          },
+          "visibility": {
+            "default": "public",
+            "enum": [
+              "public",
+              "unlisted",
+              "private"
+            ],
+            "title": "Visibility",
+            "type": "string",
+            "x-postory-applies-to": "every_part"
+          }
+        },
+        "title": "MastodonSettings",
+        "type": "object"
+      },
+      "thread_mode": "thread"
+    },
+    {
+      "auto_post_types": [
+        {
+          "min_items": 0,
+          "post_type": "post"
+        }
+      ],
+      "capabilities": {
+        "alt_text": "unsupported",
+        "analytics": "unsupported",
+        "archive": "unsupported",
+        "auto_plug_reply": "unsupported",
+        "auto_plug_repost": "unsupported",
+        "community": "unsupported",
+        "delete": "available",
+        "edit_published": "available",
+        "finisher": "available",
+        "first_comment": "available",
+        "ghost": "unsupported",
+        "mention_search": "unsupported",
+        "part_delay": "available",
+        "repeat": "available",
+        "replies": "unsupported",
+        "reply_control": "unsupported",
+        "thread": "available",
+        "topic_tag": "unsupported"
+      },
+      "caption_optional_with_media": true,
+      "comment_media": null,
+      "connect_page": null,
+      "counting": "utf16",
+      "first_comment": true,
+      "formatting": "unicode",
+      "handle_prefix": "@",
+      "label": "Telegram",
+      "limits": {
+        "base": 4096,
+        "hashtags": null,
+        "links": null,
+        "premium": null
+      },
+      "media": {
+        "alt_text_max": null,
+        "audio_mimes": [
+          "audio/m4a",
+          "audio/mp3",
+          "audio/mp4",
+          "audio/mpeg",
+          "audio/x-m4a"
+        ],
+        "image_mimes": null,
+        "max_audio_bytes": 52428800,
+        "max_audios": 1,
+        "max_gif_bytes": 8388608,
+        "max_gifs": 1,
+        "max_image_bytes": 8388608,
+        "max_images": 10,
+        "max_items_per_part": 10,
+        "max_video_bytes": 52428800,
+        "max_video_seconds": null,
+        "max_videos": 10,
+        "mix_images_and_video": true
+      },
+      "name": "Telegram",
+      "order": 100,
+      "paused": false,
+      "platform": "telegram",
+      "post_types": [
+        {
+          "caption": true,
+          "comments": true,
+          "frame": "auto",
+          "id": "post",
+          "image_aspect": null,
+          "label": "Post",
+          "max_items": 10,
+          "max_video_bytes": null,
+          "max_video_seconds": null,
+          "media_kinds": [
+            "image",
+            "gif",
+            "video",
+            "audio"
+          ],
+          "media_required": false,
+          "min_items": 0,
+          "required_kind": null,
+          "title_field": null
+        }
+      ],
+      "preview_layout": "feed_text",
+      "release": "public",
+      "settings_schema": {
+        "additionalProperties": false,
+        "description": "How a Telegram message goes out (Bot API ``sendMessage`` and the media\ncalls): ``disable_notification``, ``link_preview_options.is_disabled`` (a\ntext message only) and ``protect_content`` \u2014 on every part of a thread\n(core.telegram.org/bots/api#sendmessage).",
+        "properties": {
+          "disable_link_preview": {
+            "default": false,
+            "title": "Disable Link Preview",
+            "type": "boolean",
+            "x-postory-applies-to": "every_part"
+          },
+          "protect_content": {
+            "default": false,
+            "title": "Protect Content",
+            "type": "boolean",
+            "x-postory-applies-to": "every_part"
+          },
+          "silent": {
+            "default": false,
+            "title": "Silent",
+            "type": "boolean",
+            "x-postory-applies-to": "every_part"
+          }
+        },
+        "title": "TelegramSettings",
+        "type": "object"
+      },
+      "thread_mode": "thread"
+    }
+  ],
+  "writing_only_limits": {}
+}

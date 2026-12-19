@@ -1,0 +1,46 @@
+import { renderHook, waitFor } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
+import { AuthContext } from "@/contexts/AuthContext";
+import { makeUser } from "@/test/factories/user";
+import { makeAuthValue } from "@/test/render/providers";
+import { getAiImageModels } from "@/services/aiImages";
+import { resetAiImageModelsCache, useAiImageModels } from "./useAiImageModels";
+
+vi.mock("@/services/aiImages", () => ({ getAiImageModels: vi.fn() }));
+beforeEach(() => { resetAiImageModelsCache(); vi.mocked(getAiImageModels).mockReset(); });
+it("keeps image catalogues isolated by account and enabled providers", async () => {
+  const models = { models: [], default_model: "api", aspects: [], match_aspects: [], prompt_max: 2000 };
+  vi.mocked(getAiImageModels).mockResolvedValue(models);
+  const first = makeUser({ local_ai_available: true, local_subscriptions: { claude: false, codex: true } });
+  let user = first;
+  const wrapper = ({ children }: { children: ReactNode }) => <AuthContext.Provider value={makeAuthValue({ user })}>{children}</AuthContext.Provider>;
+  const view = renderHook(() => useAiImageModels(), { wrapper });
+  await waitFor(() => expect(view.result.current).toEqual(models));
+  expect(getAiImageModels).toHaveBeenCalledTimes(1);
+  user = { ...first, local_subscriptions: { claude: false, codex: false } };
+  view.rerender();
+  expect(view.result.current).toBeNull();
+  await waitFor(() => expect(getAiImageModels).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(view.result.current).toEqual(models));
+  user = first;
+  view.rerender();
+  await waitFor(() => expect(getAiImageModels).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(view.result.current).toEqual(models));
+  user = makeUser({ local_ai_available: true, local_subscriptions: { claude: false, codex: false } });
+  view.rerender();
+  expect(view.result.current).toBeNull();
+  await waitFor(() => expect(getAiImageModels).toHaveBeenCalledTimes(4));
+});
+it("re-reads when a provider it has never heard of is switched", async () => {
+  const models = { models: [], default_model: "api", aspects: [], match_aspects: [], prompt_max: 2000 };
+  vi.mocked(getAiImageModels).mockResolvedValue(models);
+  let user = makeUser({ local_ai_available: true, local_subscriptions: { claude: false, codex: false, grok: false } });
+  const wrapper = ({ children }: { children: ReactNode }) => <AuthContext.Provider value={makeAuthValue({ user })}>{children}</AuthContext.Provider>;
+  const view = renderHook(() => useAiImageModels(), { wrapper });
+  await waitFor(() => expect(view.result.current).toEqual(models));
+  user = { ...user, local_subscriptions: { claude: false, codex: false, grok: true } };
+  view.rerender();
+  expect(view.result.current).toBeNull();
+  await waitFor(() => expect(getAiImageModels).toHaveBeenCalledTimes(2));
+});

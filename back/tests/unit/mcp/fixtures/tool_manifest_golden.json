@@ -1,0 +1,1037 @@
+{
+  "answer_replies": [
+    "postory:drafts postory:publish",
+    "PUBLISH",
+    "WRITE",
+    false,
+    true,
+    true,
+    "Answer replies"
+  ],
+  "archive_draft": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Archive a draft"
+  ],
+  "attach_media_from_chat": [
+    "postory:drafts",
+    "MEDIA",
+    "NONE",
+    false,
+    false,
+    true,
+    "Attach images from the chat"
+  ],
+  "attach_media_from_library": [
+    "postory:drafts",
+    "MEDIA",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Attach media from the library"
+  ],
+  "attach_media_from_url": [
+    "postory:drafts",
+    "MEDIA",
+    "MEDIA",
+    false,
+    false,
+    true,
+    "Attach media from a URL"
+  ],
+  "bulk_deliveries": [
+    "postory:drafts postory:publish",
+    "PUBLISH",
+    "WRITE",
+    false,
+    true,
+    true,
+    "Schedule, re-time or cancel posts"
+  ],
+  "bulk_drafts": [
+    "postory:drafts",
+    "WRITE",
+    "NONE",
+    false,
+    true,
+    false,
+    "Archive drafts"
+  ],
+  "cancel_import": [
+    "postory:data postory:import",
+    "IMPORT",
+    "DELETE",
+    false,
+    true,
+    false,
+    "Cancel a running refresh"
+  ],
+  "cancel_scheduled": [
+    "postory:drafts postory:publish",
+    "PUBLISH",
+    "DELETE",
+    false,
+    true,
+    false,
+    "Cancel a scheduled post"
+  ],
+  "change_video": [
+    "postory:drafts",
+    "MEDIA",
+    "WRITE",
+    false,
+    false,
+    false,
+    "Change something in a video"
+  ],
+  "check_feed": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    false,
+    true,
+    "Check an RSS feed now"
+  ],
+  "create_account_choice": [
+    "postory:drafts postory:publish",
+    "PUBLISH",
+    "WRITE",
+    false,
+    false,
+    true,
+    "Create an account choice"
+  ],
+  "create_draft": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    true,
+    "Create a draft"
+  ],
+  "create_feed": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    false,
+    true,
+    "Add an RSS feed"
+  ],
+  "create_preview_link": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    false,
+    true,
+    "Make a post's preview link"
+  ],
+  "create_webhook": [
+    "postory:read",
+    "WRITE",
+    "WRITE",
+    false,
+    false,
+    true,
+    "Create a webhook"
+  ],
+  "delete_element": [
+    "postory:drafts",
+    "DELETE",
+    "DELETE",
+    false,
+    true,
+    false,
+    "Delete an element"
+  ],
+  "delete_feed": [
+    "postory:drafts",
+    "DELETE",
+    "DELETE",
+    false,
+    true,
+    false,
+    "Remove an RSS feed"
+  ],
+  "delete_label": [
+    "postory:drafts",
+    "DELETE",
+    "DELETE",
+    false,
+    true,
+    false,
+    "Delete a label"
+  ],
+  "delete_media_folder": [
+    "postory:drafts",
+    "MEDIA",
+    "DELETE",
+    false,
+    true,
+    false,
+    "Delete a library folder"
+  ],
+  "delete_set": [
+    "postory:drafts",
+    "DELETE",
+    "DELETE",
+    false,
+    true,
+    false,
+    "Delete a set"
+  ],
+  "delete_skill": [
+    "postory:drafts",
+    "DELETE",
+    "DELETE",
+    false,
+    true,
+    false,
+    "Delete a skill"
+  ],
+  "delete_webhook": [
+    "postory:read",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Delete a webhook"
+  ],
+  "disconnect_tool_connector": [
+    "postory:drafts",
+    "DELETE",
+    "DELETE",
+    false,
+    true,
+    true,
+    "Disconnect a tool connector"
+  ],
+  "duplicate_draft": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    false,
+    false,
+    "Duplicate a post"
+  ],
+  "edit_audio": [
+    "postory:drafts",
+    "MEDIA",
+    "MEDIA",
+    false,
+    false,
+    false,
+    "Trim, cut, join or loop audio"
+  ],
+  "edit_published_post": [
+    "postory:drafts postory:publish",
+    "PUBLISH",
+    "WRITE",
+    false,
+    true,
+    true,
+    "Edit a published post on its network"
+  ],
+  "edit_video": [
+    "postory:drafts",
+    "MEDIA",
+    "MEDIA",
+    false,
+    false,
+    false,
+    "Join, trim or cut videos"
+  ],
+  "format_post": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Fix and format a post"
+  ],
+  "generate_image": [
+    "postory:drafts",
+    "MEDIA",
+    "WRITE",
+    false,
+    false,
+    false,
+    "Generate an AI image"
+  ],
+  "generate_post": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    true,
+    "Write posts with Postory AI"
+  ],
+  "generate_video": [
+    "postory:drafts",
+    "MEDIA",
+    "WRITE",
+    false,
+    false,
+    false,
+    "Generate an AI video"
+  ],
+  "generate_voice": [
+    "postory:drafts",
+    "MEDIA",
+    "WRITE",
+    false,
+    false,
+    false,
+    "Make a character's voice"
+  ],
+  "get_archive_summary": [
+    "postory:data",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "Get the data summary"
+  ],
+  "get_connect_link": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "Get a link to connect an account"
+  ],
+  "get_draft": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "Get a draft"
+  ],
+  "get_feed": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "Get an RSS feed"
+  ],
+  "get_generation": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "Get a post generation's result"
+  ],
+  "get_image_generation": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "Get an AI image's result"
+  ],
+  "get_import_run": [
+    "postory:data",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "Get a refresh run"
+  ],
+  "get_instructions": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "Get AI instructions"
+  ],
+  "get_me": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "Show this connection's permissions"
+  ],
+  "get_performance_summary": [
+    "postory:data",
+    "READ",
+    "READ",
+    false,
+    false,
+    true,
+    "Get a performance summary"
+  ],
+  "get_platform_rules": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "Get platform rules"
+  ],
+  "get_post_media": [
+    "postory:data",
+    "READ",
+    "READ",
+    true,
+    false,
+    true,
+    "View a saved post's media"
+  ],
+  "get_post_stats": [
+    "postory:data",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "Get one post's stats"
+  ],
+  "get_posting_slots": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "Get the next posting slots"
+  ],
+  "get_publish_settings": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "Get an account's slots and finisher"
+  ],
+  "get_publish_status": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "Get a publish status"
+  ],
+  "get_replies_to_answer": [
+    "postory:data",
+    "SEARCH",
+    "SEARCH",
+    false,
+    false,
+    true,
+    "Get replies to answer"
+  ],
+  "get_tool_connector_link": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "Get a link to connect a tool"
+  ],
+  "get_video_generation": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "Get an AI video's result"
+  ],
+  "get_voice_profile": [
+    "postory:data",
+    "READ",
+    "READ",
+    false,
+    false,
+    true,
+    "Get the account's post profile"
+  ],
+  "get_webhook": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "Get a webhook"
+  ],
+  "list_accounts": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "List connected accounts"
+  ],
+  "list_drafts": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "List drafts"
+  ],
+  "list_elements": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "List the elements"
+  ],
+  "list_feeds": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "List RSS feeds"
+  ],
+  "list_generation_options": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "List generation options"
+  ],
+  "list_import_runs": [
+    "postory:data",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "List refresh runs"
+  ],
+  "list_labels": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "List labels"
+  ],
+  "list_media_library": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "List media library"
+  ],
+  "list_networks": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "List networks"
+  ],
+  "list_posts": [
+    "postory:data",
+    "READ",
+    "READ",
+    false,
+    false,
+    true,
+    "List saved posts"
+  ],
+  "list_published": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "List published deliveries"
+  ],
+  "list_received_replies": [
+    "postory:data",
+    "READ",
+    "READ",
+    false,
+    false,
+    true,
+    "List replies received"
+  ],
+  "list_replies": [
+    "postory:data",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "List saved replies"
+  ],
+  "list_scheduled": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "List scheduled posts"
+  ],
+  "list_sets": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "List sets"
+  ],
+  "list_skills": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "List skills"
+  ],
+  "list_tool_connector_activity": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "List tool connector activity"
+  ],
+  "list_tool_connectors": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "List tool connectors"
+  ],
+  "list_webhook_deliveries": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "List a webhook's deliveries"
+  ],
+  "list_webhooks": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "List webhooks"
+  ],
+  "preflight_import": [
+    "postory:data postory:import",
+    "IMPORT",
+    "IMPORT",
+    false,
+    false,
+    false,
+    "Quote an account data refresh"
+  ],
+  "preflight_publish": [
+    "postory:drafts postory:publish",
+    "PUBLISH",
+    "WRITE",
+    false,
+    false,
+    false,
+    "Check a draft before publishing"
+  ],
+  "preview_feed": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    true,
+    "Preview an RSS feed"
+  ],
+  "publish_draft": [
+    "postory:drafts postory:publish",
+    "PUBLISH",
+    "WRITE",
+    false,
+    true,
+    true,
+    "Publish a draft"
+  ],
+  "read_video": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    false,
+    false,
+    "Read a video's words and content"
+  ],
+  "refresh_voice_profile": [
+    "postory:data postory:import",
+    "IMPORT",
+    "IMPORT",
+    false,
+    true,
+    false,
+    "Rebuild an account's writing profile"
+  ],
+  "remove_media": [
+    "postory:drafts",
+    "MEDIA",
+    "DELETE",
+    false,
+    true,
+    false,
+    "Remove media from a draft"
+  ],
+  "request_review": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    true,
+    "Send a draft for client approval"
+  ],
+  "restore_draft": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Restore an archived post"
+  ],
+  "revoke_preview_link": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    true,
+    "Revoke a post's preview link"
+  ],
+  "revoke_review_link": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    true,
+    "Revoke a draft's review link"
+  ],
+  "rotate_webhook_secret": [
+    "postory:read",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Rotate a webhook's secret"
+  ],
+  "save_element": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Save an element"
+  ],
+  "save_label": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Save a label"
+  ],
+  "save_media_folder": [
+    "postory:drafts",
+    "MEDIA",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Make or rename a library folder"
+  ],
+  "save_media_to_library": [
+    "postory:drafts",
+    "MEDIA",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Save media to the library"
+  ],
+  "save_set": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Save a set"
+  ],
+  "save_skill": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Save a skill"
+  ],
+  "save_video_frame": [
+    "postory:drafts",
+    "MEDIA",
+    "MEDIA",
+    false,
+    false,
+    false,
+    "Save a video frame"
+  ],
+  "schedule_draft": [
+    "postory:drafts postory:publish",
+    "PUBLISH",
+    "WRITE",
+    false,
+    true,
+    true,
+    "Schedule a draft"
+  ],
+  "search_mentions": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    true,
+    "Search mentions"
+  ],
+  "search_posts": [
+    "postory:data",
+    "SEARCH",
+    "SEARCH",
+    false,
+    false,
+    true,
+    "Search saved posts"
+  ],
+  "search_replies": [
+    "postory:data",
+    "SEARCH",
+    "SEARCH",
+    true,
+    false,
+    false,
+    "Search saved replies"
+  ],
+  "search_replies_by_parent": [
+    "postory:data",
+    "SEARCH",
+    "SEARCH",
+    true,
+    false,
+    false,
+    "Search posts the user replied to"
+  ],
+  "set_auto_plug": [
+    "postory:drafts postory:publish",
+    "PUBLISH",
+    "WRITE",
+    false,
+    true,
+    true,
+    "Set a post's Auto-plug"
+  ],
+  "set_default_account": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Set the default account"
+  ],
+  "set_repeat": [
+    "postory:drafts postory:publish",
+    "PUBLISH",
+    "WRITE",
+    false,
+    true,
+    true,
+    "Repeat a post"
+  ],
+  "start_import": [
+    "postory:data postory:import",
+    "IMPORT",
+    "IMPORT",
+    false,
+    false,
+    true,
+    "Refresh account data"
+  ],
+  "test_webhook": [
+    "postory:read",
+    "WRITE",
+    "WRITE",
+    false,
+    false,
+    true,
+    "Send a webhook test event"
+  ],
+  "update_draft": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Update a draft"
+  ],
+  "update_feed": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    true,
+    "Change an RSS feed"
+  ],
+  "update_import_settings": [
+    "postory:data postory:import",
+    "IMPORT",
+    "WRITE",
+    false,
+    false,
+    false,
+    "Auto-update settings (retired)"
+  ],
+  "update_instructions": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Update AI instructions"
+  ],
+  "update_library_media": [
+    "postory:drafts",
+    "MEDIA",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Update library files"
+  ],
+  "update_media_alt": [
+    "postory:drafts",
+    "MEDIA",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Set media alt text"
+  ],
+  "update_media_settings": [
+    "postory:drafts",
+    "MEDIA",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Update media settings"
+  ],
+  "update_notification_settings": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Update notification settings"
+  ],
+  "update_publish_settings": [
+    "postory:drafts postory:publish",
+    "PUBLISH",
+    "WRITE",
+    false,
+    true,
+    true,
+    "Update an account's slots and finisher"
+  ],
+  "update_tool_connector": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Change a tool connector"
+  ],
+  "update_webhook": [
+    "postory:read",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    true,
+    "Change a webhook"
+  ],
+  "upscale_video": [
+    "postory:drafts",
+    "MEDIA",
+    "WRITE",
+    false,
+    false,
+    false,
+    "Recreate a video in 1080p"
+  ]
+}

@@ -1,0 +1,20 @@
+/* The video progress bar's current segment: a light running across it (VideoProgress). The frame's own
+   look is pendingGradient.css. */
+
+.vmf-shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, transparent, rgb(255 255 255 / 0.75), transparent);
+  transform: translateX(-100%);
+  animation: vmf-shine 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vmf-shine {
+    display: none;
+  }
+}
+
+@keyframes vmf-shine {
+  to { transform: translateX(100%); }
+}

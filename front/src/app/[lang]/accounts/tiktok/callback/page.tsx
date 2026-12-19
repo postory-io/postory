@@ -1,0 +1,73 @@
+"use client";
+
+import { Suspense, useEffect, useRef } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useIntl } from "react-intl";
+import { toast } from "sonner";
+import { ConnectingFrame } from "@/components/connectors/ConnectingFrame";
+import { broadcastOAuthDone, claimOAuthCallback, readOAuthPopupNonce } from "@/lib/oauthConnectChannel";
+import { refusalText } from "@/lib/apiErrorText";
+import { ApiError, getAuthToken } from "@/services/api";
+import { connectTikTok, consumeOAuthEntryPoint, consumeOAuthReturnPath } from "@/services/connectors";
+
+function TikTokCallback() {
+  const intl = useIntl();
+  const params = useSearchParams();
+  const router = useRouter();
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const code = params.get("code");
+    const state = params.get("state");
+    const error = params.get("error");
+    const payload = { type: "tiktok_oauth_callback", code, state, error };
+    const returnPath = consumeOAuthReturnPath();
+
+    const finishHere = (nonce: string | null) => {
+      const entry = consumeOAuthEntryPoint();
+      const destination = returnPath || (entry === "welcome" ? "/welcome" : "/settings/channels");
+      const failed = intl.formatMessage({ id: "connectors.tiktok.failed", defaultMessage: "TikTok was not connected. Try connecting again." });
+      if (!code || !state || error) {
+        toast.error(failed);
+        router.replace(destination);
+        return;
+      }
+      if (!getAuthToken()) {
+        toast.error(failed);
+        router.replace("/login");
+        return;
+      }
+      void connectTikTok(code, state, entry).then(() => {
+        broadcastOAuthDone(payload.type, nonce);
+        toast.success(intl.formatMessage({ id: "connectors.tiktok.connected", defaultMessage: "TikTok connected." }));
+      }).catch((err: unknown) => {
+        toast.error(err instanceof ApiError && err.status < 500 ? refusalText(err, intl, err.detail, failed) : failed);
+      }).finally(() => router.replace(destination));
+    };
+
+    if (!error && code && !state) {
+      finishHere(null);
+      return;
+    }
+    const nonce = returnPath ? null : readOAuthPopupNonce(payload.type);
+    if (!returnPath && window.opener && !window.opener.closed) {
+      window.opener.postMessage(payload, window.location.origin);
+      window.close();
+      return;
+    }
+    if (nonce) {
+      void claimOAuthCallback({ kind: "callback", nonce, ...payload }).then((claimed) => {
+        if (claimed) window.close();
+        else finishHere(nonce);
+      });
+    } else {
+      finishHere(null);
+    }
+  }, [intl, params, router]);
+  return <ConnectingFrame platform="TikTok" />;
+}
+
+export default function TikTokCallbackPage() {
+  return <Suspense fallback={<ConnectingFrame platform="TikTok" />}><TikTokCallback /></Suspense>;
+}

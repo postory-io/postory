@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postory media</title>
+<!-- @inline _base.css -->
+<style>
+  /* What only the media card draws: the library's tiles (the app's MediaTile:
+   * a 5:4 preview, the name, size · posts), the folder chips, one big image
+   * with its facts, the placeholder a blocked or missing image leaves.
+   * App tokens only (_base.css). */
+  .md-folders { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 2px; }
+  .md-chip {
+    display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 26px;
+    padding: 3px 10px; border-radius: 999px; background: var(--pk-wash); color: var(--pk-dim);
+    font-size: 11.5px; font-weight: 500; line-height: 1.4;
+  }
+  .md-chip > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .md-chip svg { flex: none; width: 13px; height: 13px; }
+  .md-chip.is-on { background: var(--pk-card); color: var(--pk-text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--spot-text) 55%, transparent); }
+  .md-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .md-grid.is-one { grid-template-columns: minmax(0, 260px); }
+  .pk-hint.md-left { padding: 0 4px; text-align: left; }
+  .md-tile {
+    min-width: 0; overflow: hidden; background: var(--pk-card); color: var(--pk-text);
+    border-radius: calc(var(--radius) + 4px); box-shadow: inset 0 0 0 1px var(--pk-line), var(--pk-lift);
+  }
+  .md-thumb { position: relative; aspect-ratio: 5 / 4; background: var(--mass); overflow: hidden; }
+  .md-thumb img, .md-thumb video { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .md-thumb .pk-media-play { width: 30px; height: 30px; margin: -15px 0 0 -15px; }
+  .md-alt {
+    position: absolute; left: 6px; top: 6px; padding: 0 6px; border-radius: 999px;
+    background: color-mix(in srgb, var(--shell) 78%, transparent); color: var(--ink);
+    font-size: 9.5px; font-weight: 700; letter-spacing: .04em; line-height: 1.7;
+  }
+  :root:not([data-theme="dark"]) .md-alt { background: color-mix(in srgb, var(--ink) 62%, transparent); color: var(--card); }
+  .md-thumb.is-video { background: linear-gradient(160deg, var(--mass), color-mix(in srgb, var(--ink) 14%, var(--mass))); }
+  .md-len {
+    position: absolute; right: 6px; bottom: 6px; padding: 0 6px; border-radius: 999px;
+    background: color-mix(in srgb, var(--shell) 78%, transparent); color: var(--ink);
+    font-size: 10px; font-weight: 600; line-height: 1.7; font-variant-numeric: tabular-nums;
+  }
+  :root:not([data-theme="dark"]) .md-len { background: color-mix(in srgb, var(--ink) 62%, transparent); color: var(--card); }
+  .md-cap { padding: 7px 9px 8px; min-width: 0; }
+  .md-name { font-size: 12px; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .md-meta { margin-top: 2px; font-size: 11px; line-height: 1.35; color: var(--pk-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .md-where { display: flex; align-items: center; gap: 4px; }
+  .md-where svg { flex: none; width: 11px; height: 11px; }
+  /* The placeholder: never a gap where a picture would be. */
+  .md-ph {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 5px; padding: 8px; text-align: center; color: var(--pk-dim);
+    font-size: 10.5px; font-weight: 500; line-height: 1.3;
+  }
+  .md-ph svg { width: 22px; height: 22px; opacity: .8; }
+  .md-face { gap: 4px; color: var(--pk-dim); }
+  .md-face svg { width: 26px; height: 26px; opacity: .55; }
+  .md-face-type { font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: .06em; opacity: .8; }
+  /* One image: the picture whole on the dark mass, its facts under it. */
+  .md-stage {
+    position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden;
+    min-height: 150px; background: var(--mass); border-radius: calc(var(--radius) + 4px);
+    box-shadow: inset 0 0 0 1px var(--pk-line);
+  }
+  .md-stage > img { display: block; max-width: 100%; max-height: 420px; object-fit: contain; }
+  .md-frame { position: relative; margin: 0 auto; max-width: 100%; min-height: 0; }
+  .md-ph.is-big { font-size: 12px; gap: 7px; }
+  .md-ph.is-big svg { width: 28px; height: 28px; }
+  .md-ph .md-ph-hint { font-weight: 400; font-size: 11px; max-width: 260px; }
+  .md-line { display: flex; align-items: center; gap: 7px; padding: 0 4px; font-size: 12.5px; font-weight: 500; line-height: 1.4; }
+  .md-line svg { flex: none; width: 15px; height: 15px; color: var(--spot-text); }
+  .md-source { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; }
+  .md-source-host { min-width: 0; font-size: 12px; line-height: 1.4; color: var(--pk-dim); overflow-wrap: anywhere; }
+  .md-source-host strong { display: block; color: var(--pk-text); font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<!-- @inline _bridge.js -->
+<!-- @inline _kit.js -->
+<script>
+/* The media card: the library as a grid of tiles with its
+ * folders; a file just saved to the library; a saved post's image with its
+ * verified source. The card calls no tool and holds no token: a next page or
+ * "use it in a post" are asked in the chat. The payload: payloads_media.py. */
+(function () {
+  "use strict";
+  var B = window.PostoryBridge, K = window.PostoryKit;
+  var root = document.getElementById("root");
+  var SVG_NS = "http://www.w3.org/2000/svg";
+
+  /* lucide's image, image-off, folder, check;
+   * the kit's play mark. [stroked?, [[tag, attrs], …]] on a 24 box. */
+  var ICONS = {
+    image: [true, [["rect", { x: "3", y: "3", width: "18", height: "18", rx: "2" }],
+                   ["circle", { cx: "9", cy: "9", r: "2" }],
+                   ["path", { d: "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" }]]],
+    blocked: [true, [["path", { d: "M10.41 10.41a2 2 0 1 1-2.83-2.83" }], ["path", { d: "M13.5 13.5 6 21" }],
+                     ["path", { d: "M18 12l3 3" }],
+                     ["path", { d: "M3.59 3.59A1.99 1.99 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.052-.22 1.41-.59" }],
+                     ["path", { d: "M21 15V5a2 2 0 0 0-2-2H9" }], ["path", { d: "m2 2 20 20" }]]],
+    folder: [true, [["path", { d: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" }]]],
+    check: [true, [["path", { d: "M20 6 9 17l-5-5" }]]],
+    play: [false, [["path", { d: "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" }]]]
+  };
+
+  function icon(name) {
+    var g = ICONS[name];
+    var svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    if (g[0]) {
+      svg.setAttribute("fill", "none");
+      svg.setAttribute("stroke", "currentColor");
+      svg.setAttribute("stroke-width", "2");
+      svg.setAttribute("stroke-linecap", "round");
+      svg.setAttribute("stroke-linejoin", "round");
+    } else {
+      svg.setAttribute("fill", "currentColor");
+    }
+    g[1].forEach(function (part) {
+      var node = document.createElementNS(SVG_NS, part[0]);
+      Object.keys(part[1]).forEach(function (k) { node.setAttribute(k, part[1][k]); });
+      svg.appendChild(node);
+    });
+    return svg;
+  }
+
+  function el(tag, cls, text) { return B.el(tag, cls, text); }
+  function num(v) { return typeof v === "number" && isFinite(v) ? v : null; }
+  function plural(n, one, many) { return B.fmtNum(n) + " " + (n === 1 ? one : many); }
+
+  /* The app's formatBytes: KB under a megabyte, one decimal past it. */
+  function bytes(n) {
+    if (num(n) === null || n < 0) return "";
+    if (n < 1024) return n + " B";
+    if (n < 1024 * 1024) return Math.max(1, Math.round(n / 1024)) + " KB";
+    if (n < 1024 * 1024 * 1024) return (Math.round(n / 104857.6) / 10) + " MB";
+    return (Math.round(n / 107374182.4) / 10) + " GB";
+  }
+
+  /* 27.4 -> "0:27", 3725 -> "1:02:05". */
+  function clock(sec) {
+    var t = Math.max(0, Math.round(sec)), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
+    var mm = h ? (m < 10 ? "0" : "") + m : String(m);
+    return (h ? h + ":" : "") + mm + ":" + (s < 10 ? "0" : "") + s;
+  }
+
+  function dims(w, h) { return num(w) && num(h) ? w + "×" + h : ""; }
+
+  function folderName(f) { return K.isObj(f) && typeof f.name === "string" && f.name ? f.name : ""; }
+
+  /* A picture, or the labelled placeholder where it cannot show. */
+  function placeholder(kind, label, hint, big) {
+    var ph = el("div", "md-ph" + (big ? " is-big" : ""));
+    ph.appendChild(icon(kind));
+    ph.appendChild(el("span", null, label));
+    if (hint) ph.appendChild(el("span", "md-ph-hint", hint));
+    return ph;
+  }
+
+  var NO_PREVIEW = "No preview in this chat";
+
+  function picture(box, src, alt, onFail) {
+    var url = K.imageUrl(src);
+    if (!url) return false;
+    var img = box.appendChild(el("img"));
+    img.alt = alt || "";
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.referrerPolicy = "no-referrer";
+    img.addEventListener("error", function () {
+      if (img.parentNode) img.parentNode.removeChild(img);
+      onFail();
+    });
+    img.src = url;
+    return true;
+  }
+
+  /* A library tile with no picture to show (an audio file, an origin the card
+   * may not show, a file gone from storage): a quiet file face — the image
+   * mark and its type ("JPG") — not an error on every tile; the name and
+   * size under it say which file it is. */
+  function fileFace(name) {
+    var ext = typeof name === "string" ? (name.match(/\.([a-z0-9]{2,5})$/i) || [])[1] : "";
+    var face = el("div", "md-ph md-face");
+    face.appendChild(icon("image"));
+    face.appendChild(el("span", "md-face-type", ext ? ext.toUpperCase() : "Image"));
+    face.title = "Open Postory to see it";
+    return face;
+  }
+
+  /* One library file — the app's MediaTile, read-only. */
+  function tile(f, opts) {
+    var o = opts || {};
+    var box = el("div", "md-tile");
+    var name = typeof f.name === "string" && f.name ? f.name : (f.type === "video" ? "Video" : f.type === "audio" ? "Audio" : "Image");
+    box.title = name;
+    var thumb = box.appendChild(el("div", "md-thumb"));
+    if (f.type === "video") {
+      // The library keeps no poster: the file's own first frame under the play
+      // mark, and the length when it is known.
+      thumb.classList.add("is-video");
+      var clip = K.imageUrl(f.src);
+      if (clip) {
+        var still = thumb.appendChild(el("video"));
+        still.muted = true;
+        still.playsInline = true;
+        still.preload = "metadata";
+        still.tabIndex = -1;
+        still.src = clip + "#t=0.1";
+        still.addEventListener("error", function () { if (still.parentNode) still.parentNode.removeChild(still); });
+      }
+      thumb.appendChild(el("span", "pk-media-play")).appendChild(icon("play"));
+      thumb.appendChild(el("span", "md-len", num(f.duration_seconds) ? clock(f.duration_seconds) : "Video"));
+    } else if (f.type === "audio" || !picture(thumb, f.src, f.alt || name, function () {
+      thumb.appendChild(fileFace(f.name));
+    })) {
+      thumb.appendChild(fileFace(f.name));
+    }
+    if (f.alt) {
+      var alt = thumb.appendChild(el("span", "md-alt", "ALT"));
+      alt.title = "Has alt text";
+    }
+    var cap = box.appendChild(el("div", "md-cap"));
+    cap.appendChild(el("div", "md-name", name));
+    var bits = [];
+    if (bytes(f.size_bytes)) bits.push(bytes(f.size_bytes));
+    if (num(f.used_in_posts) > 0) bits.push("in " + plural(f.used_in_posts, "post", "posts"));
+    else if (num(f.used_in_posts) === 0) bits.push("not used yet");
+    cap.appendChild(el("div", "md-meta", bits.join(" · ") || (dims(f.width, f.height) || " ")));
+    var where = folderName(f.folder);
+    if (where && !o.hideFolder) {
+      var line = cap.appendChild(el("div", "md-meta md-where"));
+      line.appendChild(icon("folder"));
+      line.appendChild(el("span", null, where));
+    }
+    return box;
+  }
+
+  function chip(label, on, glyph) {
+    var c = el("span", "md-chip" + (on ? " is-on" : ""));
+    if (glyph) c.appendChild(icon(glyph));
+    c.appendChild(el("span", null, label));
+    return c;
+  }
+
+  function hint(text, bad, left) { return text ? el("p", "pk-hint" + (bad ? " is-bad" : "") + (left ? " md-left" : ""), text) : null; }
+
+  /* ----------------------------------------------------------------- */
+  /* library                                                           */
+  /* ----------------------------------------------------------------- */
+  function librarySummary(p, files) {
+    var total = num(p.total) !== null ? p.total : files.length;
+    var bits = ["Media library", total ? plural(total, "file", "files") : "no files"];
+    if (K.isObj(p.folder)) bits.push(p.folder.root ? "No folder" : folderName(p.folder));
+    if (typeof p.q === "string" && p.q) bits.push("“" + p.q + "”");
+    return bits.filter(Boolean).join(" · ");
+  }
+
+  var FIRST_FILES = 8;
+
+  function library(p) {
+    var files = K.raw.rows(p.files);
+    var folders = K.raw.rows(p.folders);
+    var out = [];
+    var chosen = K.isObj(p.folder) ? p.folder : null;
+    if (folders.length || chosen) {
+      var row = el("div", "md-folders");
+      row.appendChild(chip("All files", !chosen));
+      var shown = folders.slice(0, 12);
+      shown.forEach(function (f) { row.appendChild(chip(folderName(f), !!chosen && folderName(chosen) === folderName(f), "folder")); });
+      if (chosen && chosen.root) row.appendChild(chip("No folder", true, "folder"));
+      else if (chosen && !shown.some(function (f) { return folderName(f) === folderName(chosen); })) {
+        row.appendChild(chip(folderName(chosen), true, "folder"));
+      }
+      if (folders.length > shown.length) row.appendChild(chip("+" + (folders.length - shown.length) + " folders", false));
+      out.push(row);
+    }
+    if (!files.length && p.q && !chosen) {
+      // A search that found nothing is one line: a model often tries several words, one card each.
+      return [hint("No files match “" + p.q + "”.")];
+    }
+    if (!files.length) {
+      var why = chosen ? "No files in this folder." : (p.q ? "No files match “" + p.q + "”." : "Your media library is empty.");
+      // `generate`: this client may offer an AI image (absent in Claude).
+      out.push(K.emptyState(why, p.generate ? "Upload in Postory, or ask in the chat to generate an image." : "Upload in Postory."));
+      return out;
+    }
+    var grid = el("div", "md-grid");
+    var draw = function (f) { grid.appendChild(tile(f, { hideFolder: !!chosen && !chosen.root })); };
+    // Two rows at first: a model reads up to a page of files to pick one, and the whole page fills the chat.
+    var rest = files.length > FIRST_FILES + 1 ? files.slice(FIRST_FILES) : [];
+    (rest.length ? files.slice(0, FIRST_FILES) : files).forEach(draw);
+    out.push(grid);
+    if (rest.length) {
+      var all = el("button", "pk-btn", "Show " + plural(rest.length, "more file", "more files"));
+      all.type = "button";
+      all.addEventListener("click", function () { rest.forEach(draw); all.remove(); });
+      out.push(all);
+    }
+    if (p.over_limit) out.push(hint("Your library is over its storage limit; delete files in Postory to make room.", true));
+    var more = num(p.more) || 0;
+    out.push(hint(more > 0 || p.has_more
+      ? (files.length === 1 ? "This is 1" : "These are " + files.length) + (num(p.total) ? " of your " + B.fmtNum(p.total) + " files" : files.length === 1 ? " file" : " files") + ". Ask in the chat for more, or to put one on a post."
+      : "Ask in the chat to put one of these on a post."));
+    return out;
+  }
+
+  /* ----------------------------------------------------------------- */
+  /* a picture's frame                                                 */
+  /* ----------------------------------------------------------------- */
+  function ratio(aspect) {
+    var m = typeof aspect === "string" ? aspect.match(/^(\d{1,2}):(\d{1,2})$/) : null;
+    return m && +m[1] > 0 && +m[2] > 0 ? [+m[1], +m[2]] : [1, 1];
+  }
+
+  /* A frame at the image's shape, at most 260px tall, the placeholder in it. */
+  function frame(aspect, inner) {
+    var stage = el("div", "md-stage");
+    var r = ratio(aspect);
+    var box = stage.appendChild(el("div", "md-frame"));
+    box.style.aspectRatio = r[0] + " / " + r[1];
+    box.style.width = "min(100%, " + Math.round(260 * r[0] / r[1]) + "px)";
+    box.appendChild(inner);
+    return stage;
+  }
+
+  /* ----------------------------------------------------------------- */
+  /* saved, post image                                                 */
+  /* ----------------------------------------------------------------- */
+  function saved(p) {
+    var f = K.isObj(p.file) ? p.file : {};
+    var grid = el("div", "md-grid is-one");
+    grid.appendChild(tile(f, { hideFolder: true }));
+    var line = el("div", "md-line");
+    line.appendChild(icon(folderName(f.folder) ? "folder" : "check"));
+    line.appendChild(el("span", null, folderName(f.folder) ? "Filed in " + folderName(f.folder) : "In your media library"));
+    return [grid, line,
+            p.duplicate ? hint("The same file was already in your library; it took no extra room.", false, true) : null,
+            hint("Ask in the chat to put it on another post.", false, true)];
+  }
+
+  /* The picture as the payload names it; the source link only for an https
+   * one (the harness's inline crop shows, with no link). */
+  function postImage(p) {
+    var src = !p.raw && typeof p.source_url === "string" ? K.imageUrl(p.source_url) : null;
+    var source = src && src.indexOf("https:") === 0 ? B.allowOrigin(src) : null;
+    var stage = el("div", "md-stage");
+    var out = [stage];
+    function fail(why) {
+      B.clear(stage);
+      stage.appendChild(frame("4:3", placeholder("blocked", NO_PREVIEW, why, true)).firstChild);
+    }
+    if (!src || !picture(stage, src, "Saved image from your imported post", function () {
+      fail(source ? "This chat could not load it. Open the verified source directly." : "");
+    })) {
+      fail("This card cannot show this source. Ask in the chat for the verified direct link.");
+    }
+    if (source) {
+      var row = el("div", "md-source");
+      var host = row.appendChild(el("div", "md-source-host"));
+      host.appendChild(el("strong", null, "Verified source"));
+      host.appendChild(el("span", null, p.source_host || "Saved image source"));
+      var btn = row.appendChild(el("button", "pk-btn", "Open original image"));
+      btn.type = "button";
+      btn.addEventListener("click", function () { B.openLink(source); });
+      out.push(row);
+    }
+    return out;
+  }
+
+  /* ----------------------------------------------------------------- */
+  function draw(p) {
+    var head, body;
+    if (p.mode === "library") {
+      head = K.header("Postory", librarySummary(p, K.raw.rows(p.files)), p.link ? { label: "Open library", url: p.link } : null);
+      body = library(p);
+    } else if (p.mode === "saved") {
+      head = K.header("Postory", p.duplicate ? "Already in your media library" : "Saved to your media library",
+                      p.link ? { label: "Open library", url: p.link } : null);
+      body = saved(p);
+    } else {
+      head = K.header("Postory", "Saved post image" + (num(p.media_index) > 0 ? " · image " + (p.media_index + 1) : ""));
+      body = postImage(p);
+    }
+    if (p.raw) body.push(hint("Shown from the chat's copy; open Postory for the pictures."));
+    B.clear(root);
+    root.appendChild(K.widget.apply(null, [head].concat(body)));
+  }
+
+  /* Raw mode (_kit.js raw): a host dropped _meta, so the card reads the
+   * model's JSON: text, numbers and states only; no picture, no link. */
+  function fileOf(R, f) {
+    return { name: R.str(f.file_name, 120), type: f.type === "video" || f.type === "audio" ? f.type : "image", preview: "raw",
+             size_bytes: R.num(f.size_bytes), used_in_posts: R.num(f.used_in_posts),
+             duration_seconds: R.num(f.duration_seconds),
+             alt: R.str(f.alt_text, 300), folder: K.isObj(f.folder) ? { name: R.str(f.folder.name, 100) } : null };
+  }
+
+  function fromRaw(body) {
+    var R = K.raw, out = { v: 1, widget: "media", raw: true };
+    if (Array.isArray(body.items)) {
+      out.mode = "library";
+      out.files = R.rows(body.items).slice(0, 60).map(function (f) { return fileOf(R, f); });
+      out.folders = R.rows(body.folders).slice(0, 40).map(function (f) { return { name: R.str(f.name, 100) }; });
+      out.total = R.num(body.total);
+      out.has_more = body.has_more === true;
+      out.more = out.total !== undefined ? Math.max(0, out.total - out.files.length) : 0;
+      return out;
+    }
+    if (K.isObj(body.asset)) {
+      out.mode = "saved";
+      out.file = fileOf(R, body.asset);
+      out.duplicate = body.duplicate === true;
+      return out;
+    }
+    out.mode = "post_image";
+    out.media_index = R.num(body.media_index);
+    return out;
+  }
+
+  root.appendChild(K.widget(K.header("Postory", "Loading…"), K.postSkeleton(1)));
+  B.start({
+    name: "media",
+    fromRaw: fromRaw,
+    onResult: draw,
+    onError: function (msg) {
+      B.clear(root);
+      root.appendChild(K.widget(K.header("Postory", "Media"), K.errorState(msg || "Postory couldn't load this.")));
+    }
+  });
+})();
+</script>
+</body>
+</html>

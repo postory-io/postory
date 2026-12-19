@@ -1,0 +1,872 @@
+{
+  "DELETE /api/v1/accounts/default": {
+    "operation": "set_default_account",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "DELETE /api/v1/accounts/{connection_id}": {
+    "operation": "disconnect_account",
+    "scope": "postory:publish",
+    "class": "DELETE",
+    "rate": "DELETE"
+  },
+  "DELETE /api/v1/drafts/{post_id}": {
+    "operation": "delete_draft",
+    "scope": "postory:drafts",
+    "class": "DELETE",
+    "rate": "DELETE"
+  },
+  "DELETE /api/v1/drafts/{post_id}/media/{media_id}": {
+    "operation": "remove_media",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "DELETE"
+  },
+  "DELETE /api/v1/drafts/{post_id}/preview-link": {
+    "operation": "revoke_preview_link",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "DELETE /api/v1/drafts/{post_id}/repeat": {
+    "operation": "set_repeat",
+    "scope": "postory:publish",
+    "class": "PUBLISH",
+    "rate": "WRITE"
+  },
+  "DELETE /api/v1/drafts/{post_id}/review-request": {
+    "operation": "revoke_review_link",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "DELETE /api/v1/elements/{item}": {
+    "operation": "delete_element",
+    "scope": "postory:drafts",
+    "class": "DELETE",
+    "rate": "DELETE"
+  },
+  "DELETE /api/v1/feeds/{feed_id}": {
+    "operation": "delete_feed",
+    "scope": "postory:drafts",
+    "class": "DELETE",
+    "rate": "DELETE"
+  },
+  "DELETE /api/v1/labels/{label}": {
+    "operation": "delete_label",
+    "scope": "postory:drafts",
+    "class": "DELETE",
+    "rate": "DELETE"
+  },
+  "DELETE /api/v1/media-library/folders/{folder}": {
+    "operation": "delete_media_folder",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "DELETE"
+  },
+  "DELETE /api/v1/media-library/{asset_id}": {
+    "operation": "delete_library_media",
+    "scope": "postory:drafts",
+    "class": "DELETE",
+    "rate": "DELETE"
+  },
+  "DELETE /api/v1/sets/{set}": {
+    "operation": "delete_set",
+    "scope": "postory:drafts",
+    "class": "DELETE",
+    "rate": "DELETE"
+  },
+  "DELETE /api/v1/skills/{skill}": {
+    "operation": "delete_skill",
+    "scope": "postory:drafts",
+    "class": "DELETE",
+    "rate": "DELETE"
+  },
+  "DELETE /api/v1/tool-connectors/{connection_id}": {
+    "operation": "disconnect_tool_connector",
+    "scope": "postory:drafts",
+    "class": "DELETE",
+    "rate": "DELETE"
+  },
+  "DELETE /api/v1/webhooks/{webhook_id}": {
+    "operation": "delete_webhook",
+    "scope": "postory:read",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "GET /api/v1/accounts": {
+    "operation": "list_accounts",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/accounts/{connection_id}/publish-settings": {
+    "operation": "get_publish_settings",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/accounts/{connection_id}/slots": {
+    "operation": "get_posting_slots",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/archive/media/{post_id}": {
+    "operation": "get_post_media",
+    "scope": "postory:data",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/archive/posts": {
+    "operation": "list_posts",
+    "scope": "postory:data",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/archive/received-replies": {
+    "operation": "list_received_replies",
+    "scope": "postory:data",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/archive/replies": {
+    "operation": "list_replies",
+    "scope": "postory:data",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/archive/search/posts": {
+    "operation": "search_posts",
+    "scope": "postory:data",
+    "class": "SEARCH",
+    "rate": "SEARCH"
+  },
+  "GET /api/v1/archive/search/replies": {
+    "operation": "search_replies",
+    "scope": "postory:data",
+    "class": "SEARCH",
+    "rate": "SEARCH"
+  },
+  "GET /api/v1/archive/search/replies-by-parent": {
+    "operation": "search_replies_by_parent",
+    "scope": "postory:data",
+    "class": "SEARCH",
+    "rate": "SEARCH"
+  },
+  "GET /api/v1/archive/summary": {
+    "operation": "get_archive_summary",
+    "scope": "postory:data",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/deliveries": {
+    "operation": "list_scheduled",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/deliveries/published": {
+    "operation": "list_published",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/deliveries/{task_id}": {
+    "operation": "get_publish_status",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/drafts": {
+    "operation": "list_drafts",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/drafts/{post_id}": {
+    "operation": "get_draft",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/elements": {
+    "operation": "list_elements",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/elements/{item}": {
+    "operation": "list_elements",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/feeds": {
+    "operation": "list_feeds",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/feeds/{feed_id}": {
+    "operation": "get_feed",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/generation-options": {
+    "operation": "list_generation_options",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/generations/{generation_id}": {
+    "operation": "get_generation",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/images/{generation_id}": {
+    "operation": "get_image_generation",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/imports": {
+    "operation": "list_import_runs",
+    "scope": "postory:data",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/imports/{run_id}": {
+    "operation": "get_import_run",
+    "scope": "postory:data",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/insights/performance": {
+    "operation": "get_performance_summary",
+    "scope": "postory:data",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/insights/post-stats": {
+    "operation": "get_post_stats",
+    "scope": "postory:data",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/insights/voice-profile": {
+    "operation": "get_voice_profile",
+    "scope": "postory:data",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/instructions": {
+    "operation": "get_instructions",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/labels": {
+    "operation": "list_labels",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/me": {
+    "operation": "get_me",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/media-library": {
+    "operation": "list_media_library",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/media-library/retention/preview": {
+    "operation": "preview_media_retention",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/mentions": {
+    "operation": "search_mentions",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/networks": {
+    "operation": "list_networks",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/networks/{network}/connect-link": {
+    "operation": "get_connect_link",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/platforms/{platform}/rules": {
+    "operation": "get_platform_rules",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/replies-to-answer": {
+    "operation": "get_replies_to_answer",
+    "scope": "postory:data",
+    "class": "SEARCH",
+    "rate": "SEARCH"
+  },
+  "GET /api/v1/sets": {
+    "operation": "list_sets",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/skills": {
+    "operation": "list_skills",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/skills/{skill}": {
+    "operation": "list_skills",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/tool-connectors": {
+    "operation": "list_tool_connectors",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/tool-connectors/activity": {
+    "operation": "list_tool_connector_activity",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/tool-connectors/link/{slug}": {
+    "operation": "get_tool_connector_link",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/videos/{generation_id}": {
+    "operation": "get_video_generation",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/webhooks": {
+    "operation": "list_webhooks",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/webhooks/{webhook_id}": {
+    "operation": "get_webhook",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "GET /api/v1/webhooks/{webhook_id}/deliveries": {
+    "operation": "list_webhook_deliveries",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "PATCH /api/v1/accounts/{connection_id}/publish-settings": {
+    "operation": "update_publish_settings",
+    "scope": "postory:publish",
+    "class": "PUBLISH",
+    "rate": "WRITE"
+  },
+  "PATCH /api/v1/drafts/{post_id}": {
+    "operation": "update_draft",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "PATCH /api/v1/drafts/{post_id}/media/{media_id}": {
+    "operation": "update_media_alt",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "WRITE"
+  },
+  "PATCH /api/v1/elements/{item}": {
+    "operation": "save_element",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "PATCH /api/v1/feeds/{feed_id}": {
+    "operation": "update_feed",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "PATCH /api/v1/imports/settings": {
+    "operation": "update_import_settings",
+    "scope": "postory:import",
+    "class": "IMPORT",
+    "rate": "WRITE"
+  },
+  "PATCH /api/v1/instructions": {
+    "operation": "update_instructions",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "PATCH /api/v1/labels/{label}": {
+    "operation": "save_label",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "PATCH /api/v1/me/notifications": {
+    "operation": "update_notification_settings",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "PATCH /api/v1/media-library": {
+    "operation": "update_library_media",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "WRITE"
+  },
+  "PATCH /api/v1/media-library/folders/{folder}": {
+    "operation": "save_media_folder",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "WRITE"
+  },
+  "PATCH /api/v1/media-library/settings": {
+    "operation": "update_media_settings",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "WRITE"
+  },
+  "PATCH /api/v1/sets/{set}": {
+    "operation": "save_set",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "PATCH /api/v1/skills/{skill}": {
+    "operation": "save_skill",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "PATCH /api/v1/tool-connectors/{connection_id}": {
+    "operation": "update_tool_connector",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "PATCH /api/v1/webhooks/{webhook_id}": {
+    "operation": "update_webhook",
+    "scope": "postory:read",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/accounts/{connection_id}/choices/{field}": {
+    "operation": "create_account_choice",
+    "scope": "postory:publish",
+    "class": "PUBLISH",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/audio/edit": {
+    "operation": "edit_audio",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "MEDIA"
+  },
+  "POST /api/v1/deliveries/bulk": {
+    "operation": "bulk_deliveries",
+    "scope": "postory:publish",
+    "class": "PUBLISH",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/deliveries/{scheduled_post_id}/cancel": {
+    "operation": "cancel_scheduled",
+    "scope": "postory:publish",
+    "class": "PUBLISH",
+    "rate": "DELETE"
+  },
+  "POST /api/v1/deliveries/{scheduled_post_id}/remove": {
+    "operation": "remove_delivery",
+    "scope": "postory:publish",
+    "class": "PUBLISH",
+    "rate": "DELETE"
+  },
+  "POST /api/v1/deliveries/{scheduled_post_id}/reschedule": {
+    "operation": "reschedule_delivery",
+    "scope": "postory:publish",
+    "class": "PUBLISH",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/drafts": {
+    "operation": "create_draft",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/drafts/bulk": {
+    "operation": "bulk_drafts",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "NONE"
+  },
+  "POST /api/v1/drafts/{post_id}/archive": {
+    "operation": "archive_draft",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/drafts/{post_id}/duplicate": {
+    "operation": "duplicate_draft",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/drafts/{post_id}/media/from-library": {
+    "operation": "attach_media_from_library",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/drafts/{post_id}/media/from-url": {
+    "operation": "attach_media_from_url",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "MEDIA"
+  },
+  "POST /api/v1/drafts/{post_id}/preflight": {
+    "operation": "preflight_publish",
+    "scope": "postory:publish",
+    "class": "PUBLISH",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/drafts/{post_id}/preview-link": {
+    "operation": "create_preview_link",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/drafts/{post_id}/publish": {
+    "operation": "publish_draft",
+    "scope": "postory:publish",
+    "class": "PUBLISH",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/drafts/{post_id}/restore": {
+    "operation": "restore_draft",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/drafts/{post_id}/review-request": {
+    "operation": "request_review",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/drafts/{post_id}/schedule": {
+    "operation": "schedule_draft",
+    "scope": "postory:publish",
+    "class": "PUBLISH",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/elements": {
+    "operation": "save_element",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/feeds": {
+    "operation": "create_feed",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/feeds/preview": {
+    "operation": "preview_feed",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "POST /api/v1/feeds/{feed_id}/check": {
+    "operation": "check_feed",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/format": {
+    "operation": "format_post",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/generations": {
+    "operation": "generate_post",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/images": {
+    "operation": "generate_image",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/images/quote": {
+    "operation": "generate_image",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/imports": {
+    "operation": "start_import",
+    "scope": "postory:import",
+    "class": "IMPORT",
+    "rate": "IMPORT"
+  },
+  "POST /api/v1/imports/quote": {
+    "operation": "preflight_import",
+    "scope": "postory:import",
+    "class": "IMPORT",
+    "rate": "IMPORT"
+  },
+  "POST /api/v1/imports/{run_id}/cancel": {
+    "operation": "cancel_import",
+    "scope": "postory:import",
+    "class": "IMPORT",
+    "rate": "DELETE"
+  },
+  "POST /api/v1/insights/voice-profile/quote": {
+    "operation": "refresh_voice_profile",
+    "scope": "postory:import",
+    "class": "IMPORT",
+    "rate": "IMPORT"
+  },
+  "POST /api/v1/insights/voice-profile/refresh": {
+    "operation": "refresh_voice_profile",
+    "scope": "postory:import",
+    "class": "IMPORT",
+    "rate": "IMPORT"
+  },
+  "POST /api/v1/labels": {
+    "operation": "save_label",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/media": {
+    "operation": "media_presign",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "MEDIA"
+  },
+  "POST /api/v1/media-library": {
+    "operation": "save_media_to_library",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/media-library/delete": {
+    "operation": "bulk_delete_library_media",
+    "scope": "postory:drafts",
+    "class": "DELETE",
+    "rate": "DELETE"
+  },
+  "POST /api/v1/media-library/delete/preview": {
+    "operation": "preview_library_delete",
+    "scope": "postory:read",
+    "class": "READ",
+    "rate": "READ"
+  },
+  "POST /api/v1/media-library/folders": {
+    "operation": "save_media_folder",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/media-library/from-url": {
+    "operation": "attach_media_from_url",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "MEDIA"
+  },
+  "POST /api/v1/media-library/upload": {
+    "operation": "library_upload",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "MEDIA"
+  },
+  "POST /api/v1/media-library/{asset_id}/confirm": {
+    "operation": "library_upload_confirm",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "NONE"
+  },
+  "POST /api/v1/media-library/{asset_id}/read": {
+    "operation": "read_video",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/media/{media_id}/attach": {
+    "operation": "media_attach",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "NONE"
+  },
+  "POST /api/v1/posts": {
+    "operation": "create_draft",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/posts/{post_id}/delete-from-network": {
+    "operation": "delete_published_post",
+    "scope": "postory:publish",
+    "class": "PUBLISH",
+    "rate": "DELETE"
+  },
+  "POST /api/v1/posts/{post_id}/edit-on-network": {
+    "operation": "edit_published_post",
+    "scope": "postory:publish",
+    "class": "PUBLISH",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/posts/{post_id}/format": {
+    "operation": "format_post",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/replies": {
+    "operation": "answer_replies",
+    "scope": "postory:publish",
+    "class": "PUBLISH",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/sets": {
+    "operation": "save_set",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/skills": {
+    "operation": "save_skill",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/videos": {
+    "operation": "generate_video",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/videos/change": {
+    "operation": "change_video",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/videos/change/quote": {
+    "operation": "change_video",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/videos/edit": {
+    "operation": "edit_video",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "MEDIA"
+  },
+  "POST /api/v1/videos/frame": {
+    "operation": "save_video_frame",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "MEDIA"
+  },
+  "POST /api/v1/videos/quote": {
+    "operation": "generate_video",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/videos/upscale": {
+    "operation": "upscale_video",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/videos/upscale/quote": {
+    "operation": "upscale_video",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/voices": {
+    "operation": "generate_voice",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/voices/quote": {
+    "operation": "generate_voice",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/webhooks": {
+    "operation": "create_webhook",
+    "scope": "postory:read",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/webhooks/{webhook_id}/rotate-secret": {
+    "operation": "rotate_webhook_secret",
+    "scope": "postory:read",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "POST /api/v1/webhooks/{webhook_id}/test": {
+    "operation": "test_webhook",
+    "scope": "postory:read",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "PUT /api/v1/accounts/{connection_id}/default": {
+    "operation": "set_default_account",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
+  "PUT /api/v1/drafts/{post_id}/auto-plug": {
+    "operation": "set_auto_plug",
+    "scope": "postory:publish",
+    "class": "PUBLISH",
+    "rate": "WRITE"
+  },
+  "PUT /api/v1/drafts/{post_id}/repeat": {
+    "operation": "set_repeat",
+    "scope": "postory:publish",
+    "class": "PUBLISH",
+    "rate": "WRITE"
+  }
+}
