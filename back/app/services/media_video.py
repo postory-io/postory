@@ -11,8 +11,11 @@ sits after the mdat, queues :func:`make_faststart` on the worker.
 The remux streams the object to a temp file and back (the moov alone in
 memory; ``video_container.faststart``), without re-encoding, under the same key,
 so every URL already handed out keeps working. A file already fast-start is
-never rewritten. Nothing here ever fails an upload: an unreadable file keeps
-NULL facts and its original bytes, and the reason is logged.
+never rewritten. A file with no whole moov anywhere (text named .mp4, a video cut
+short) plays nowhere: :func:`inspect_upload` raises :class:`UnreadableVideo` and the
+confirm refuses it (``media.checked_video``). Any other file we cannot
+read, and a storage error, fails no upload: NULL facts, the original bytes, the
+reason logged.
 """
 
 from __future__ import annotations
@@ -28,6 +31,7 @@ from app.models.post_media import PostMedia
 from app.services import r2_storage
 from app.services.video_container import (
     MAX_MOOV_BYTES,
+    NoMovieError,
     VideoContainerError,
     faststart,
     locate_moov,
@@ -37,10 +41,15 @@ from app.services.video_container import (
 logger = logging.getLogger(__name__)
 
 
+class UnreadableVideo(Exception):
+    """The stored bytes hold no movie: no MP4/MOV at all, or one cut short."""
+
+
 def inspect_upload(media: PostMedia, total_size: int) -> bool:
     """Store the video's facts on ``media``; True when it needs a fast-start remux.
 
-    The caller commits. Any failure leaves the facts NULL and returns False.
+    The caller commits. Bytes that hold no movie raise :class:`UnreadableVideo`; any
+    other failure leaves the facts NULL and returns False.
     """
     if media.media_type != "video" or total_size <= 0:
         return False
@@ -53,6 +62,9 @@ def inspect_upload(media: PostMedia, total_size: int) -> bool:
             raise VideoContainerError("moov too large to read")
         moov = r2_storage.read_range(media.r2_key, layout.moov.offset, layout.moov.size)
         facts = read_video_facts(moov)
+    except NoMovieError as exc:
+        logger.info("Video %s: holds no movie (%s)", media.id, exc)
+        raise UnreadableVideo(str(exc)) from exc
     except VideoContainerError as exc:
         logger.info("Video %s: facts not read (%s)", media.id, exc)
         return False

@@ -13,6 +13,7 @@ from tests.factories import make_post, make_post_media
 from tests.support.fakes.r2 import r2  # noqa: F401  (fixture import)
 from tests.unit.services.test_video_container import (
     already_faststart,
+    box,
     moov_at_end,
     top_level,
 )
@@ -64,10 +65,36 @@ def test_confirm_does_not_queue_an_already_faststart_video(client, db, user, as_
     assert queued == []
 
 
-def test_an_unreadable_video_still_confirms(client, db, user, as_user, r2, monkeypatch):
+def test_a_file_that_holds_no_movie_is_refused_and_dropped(client, db, user, as_user, r2, monkeypatch):
+    # Text named .mp4 became a post's video and failed at the network.
     queued = []
     monkeypatch.setattr(media_video, "queue_faststart", queued.append)
     post, media = _video_row(db, user, b"not a movie at all" * 4, r2)
+    db.commit()  # the refused request rolls back
+
+    resp = client.post(f"/api/posts/{post.id}/media/{media.id}/confirm", headers=as_user)
+
+    assert resp.status_code == 422, resp.text
+    assert resp.json()["code"] == "unreadable_video"
+    assert resp.json()["detail"] == "This video file is damaged or not a real video. Try exporting it again."
+    db.refresh(media)
+    assert media.status == "pending" and media.asset_id is None
+    assert "Contents" not in r2.list_objects_v2(Bucket=settings.r2_bucket_name, Prefix=media.r2_key)
+    assert queued == []
+
+
+@pytest.mark.parametrize("broken", ["odd moov", "storage"])
+def test_a_movie_we_cannot_read_still_confirms(client, db, user, as_user, r2, monkeypatch, broken):
+    # Our limits and a storage error are no damage: the file is kept, its facts unknown.
+    queued = []
+    monkeypatch.setattr(media_video, "queue_faststart", queued.append)
+    data = box(b"ftyp", b"qt  ") + box(b"moov", box(b"cmov", bytes(8)))
+    post, media = _video_row(db, user, data, r2)
+    if broken == "storage":
+        def down(*_a, **_k):
+            raise RuntimeError("storage is down")
+
+        monkeypatch.setattr(media_video.r2_storage, "read_range", down)
 
     resp = client.post(f"/api/posts/{post.id}/media/{media.id}/confirm", headers=as_user)
 

@@ -7,6 +7,8 @@
  * sends must be a declared parameter or model field. That turns a backend rename
  * into a red FE test on the same commit instead of a 422 in production.
  *
+ * The routes the open edition alone serves are not in the cloud's schema: they are read from
+ * `back/contracts/open_routes.json` (`scripts/dump_contracts.py`).
  * `back/` is there under the front's test container and in CI; without it this
  * suite reports as SKIPPED.
  * Regenerate the schema with `scripts/dump_openapi.py` when routes move.
@@ -15,7 +17,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it, vi } from "vitest";
 
-import { BACK_DIR, describeCrossStack, readOpenApi } from "@/test/support/backend";
+import { BACK_DIR, describeCrossStack, readContract, readOpenApi } from "@/test/support/backend";
 
 // These are multi-request integration cases and the whole FE suite runs its
 // files in parallel; the 5 s default trips on a loaded machine long before any
@@ -284,6 +286,9 @@ let cached: { spec: Spec; calls: CallSite[] } | null = null;
 function load() {
   if (cached) return cached;
   const spec = readOpenApi() as unknown as Spec;
+  const open = readContract<{ paths: Spec["paths"]; schemas: NonNullable<Spec["components"]>["schemas"] }>("open_routes");
+  Object.assign(spec.paths, open.paths);
+  Object.assign(((spec.components ??= {}).schemas ??= {}), open.schemas);
   const calls = SERVICES_DIRS.flatMap((dir) =>
     readdirSync(dir)
       .filter((f) => f.endsWith(".ts") && !f.includes(".test.") && f !== "api.ts")

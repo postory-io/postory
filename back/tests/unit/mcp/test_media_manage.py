@@ -443,7 +443,7 @@ def test_no_mcp_tool_deletes_a_library_file():
     from app.api.v1_invoke import API_OPERATIONS
     from app.mcp.registry import TOOL_MANIFEST
 
-    for name in ("delete_library_media", "bulk_delete_library_media", "library_upload"):
+    for name in ("delete_library_media", "bulk_delete_library_media"):
         assert name in API_OPERATIONS and name not in TOOL_MANIFEST
     assert json.dumps(sorted(TOOL_MANIFEST)).count("delete") == json.dumps(
         ["delete_element", "delete_feed", "delete_label", "delete_media_folder", "delete_set", "delete_skill",

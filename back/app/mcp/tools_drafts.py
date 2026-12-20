@@ -269,13 +269,13 @@ async def create_draft(
     """Save a written post or thread as a draft ([$no AI charge; $]Postory's AI:
     `generate_post`), or several in ONE call; `scheduled_at` also schedules it.
 
-    `parts`: the thread, 1-25 parts, text only (none, with media: no text yet). Its media goes in this same call:
+    `parts`: 1-25, the thread, text only (none, with media: no text yet). Media, in this same call:
     library files, a video or `generate_image` image made: `asset_ids`; links:
-    `media_urls`. In a call after it: this chat's files (`attach_media_from_chat` opens
+    `media_urls`; on disk: `upload_media` first. In a call after it: this chat's files (`attach_media_from_chat` opens
     an upload card) and media of parts 2+.
     Parts 2..N `delay_seconds`: wait after the previous, 0 or 60-7200.
 
-    `posts` (not `parts`): all the posts asked for, 1-10, in one call; an
+    `posts` (not `parts`): all the posts asked for, 1-10; an
     omitted field is the call's.
 
     `scheduled_at` (ISO 8601, no offset = the user's clock; 2 min-30 days,

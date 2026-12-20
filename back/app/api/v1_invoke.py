@@ -66,6 +66,8 @@ STATUS_BY_CODE: dict[str, int] = {
         "element_too_many_photos",
         # A document with no text to read (a scan) or a broken or locked one.
         "unreadable_document",
+        # An uploaded image or video whose bytes are none, or damaged.
+        "unreadable_image", "unreadable_video",
         # An image quote whose prompt's elements hold more images than the model takes.
         "too_many_references",
         # An account's `network_settings` its network's model or the cover check refuses.

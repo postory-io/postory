@@ -3,20 +3,15 @@ does. ``GET /media-library``, ``POST
 /media-library`` and the attach from it are in ``media.py``.
 
 Over the MCP tools (same operation through ``v1_invoke.invoke``):
+a direct upload (``upload_media``, a presigned single ``PUT`` with the app's own quota, room, type and size
+rules, the MEDIA bucket once, at the presign; a known ``content_md5`` answers that file, ``duplicate``;
+``confirm_media_upload``),
 folders (``save_media_folder``, ``delete_media_folder``), files
 (``update_library_media``), Media settings (``update_media_settings``) and a
 video's read (``read_video``).
 
 REST-only operations (``@api_operation``):
 
-* a direct upload into the library — ``POST /media-library/upload`` (a presigned
-  single ``PUT``; a known ``content_md5`` answers that file, ``duplicate``) and
-  ``POST /media-library/{asset_id}/confirm`` — with the app's own quota, room,
-  type and size rules (``media_library_uploads``), the upload events on the API
-  surface and the MEDIA bucket once, at the presign. An AI app has no bytes to
-  PUT: MCP's path is attach_media_from_chat / attach_media_from_url with no
-  ``post_id`` (``library_files_ops``); the second is ``POST
-  /media-library/from-url`` here too;
 * the permanent deletes — ``DELETE /media-library/{asset_id}``, ``POST
   /media-library/delete`` and their preview — and the auto-delete preview
   (the API may delete, MCP and the chat never). On ``/api/v1``
@@ -34,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.api_key_auth import ApiCaller
 from app.api.routes.v1._common import Answer, op, public_router
-from app.api.routes.v1.media import UPLOAD_URL_TTL_S, MimeType, _refusal
+from app.api.routes.v1.media import MimeType
 from app.api.v1_invoke import api_operation, idempotent, invoke
 from app.edition_doc import ALWAYS_ZERO
 from app.edition_text import sold
@@ -279,30 +274,6 @@ async def bulk_delete_library_media(asset_ids: list, force: bool = False) -> dic
     return await anyio.to_thread.run_sync(media_manage_ops.delete_many, caller, _ids(asset_ids), bool(force))
 
 
-@api_operation(
-    scope=SCOPE_DRAFTS, tool_class=ToolClass.MEDIA, rate_class=RateClass.MEDIA, title="Start a library upload",
-)
-async def library_upload(
-    file_name: str, mime_type: str, file_size: int, folder: Optional[str] = None, content_md5: Optional[str] = None,
-) -> dict:
-    caller = resolve_caller()
-    params = {
-        "file_name": file_name, "mime_type": mime_type, "file_size": int(file_size), "folder": folder,
-        "content_md5": content_md5.lower() if content_md5 else None, "expires_in": UPLOAD_URL_TTL_S,
-    }
-    return await anyio.to_thread.run_sync(media_manage_ops.upload, caller, params, _refusal)
-
-
-@api_operation(
-    scope=SCOPE_DRAFTS, tool_class=ToolClass.MEDIA, rate_class=RateClass.NONE, title="Confirm a library upload",
-)
-async def library_upload_confirm(asset_id: str) -> dict:
-    caller = resolve_caller()
-    return await anyio.to_thread.run_sync(
-        media_manage_ops.confirm, caller, parse_uuid(asset_id, "asset_id"), _refusal,
-    )
-
-
 # --------------------------------------------------------------------------- #
 # routes
 # --------------------------------------------------------------------------- #
@@ -385,7 +356,7 @@ async def get_retention_preview(
 
 @router.post(
     "/media-library/upload", status_code=201, response_model=LibraryUploadAnswer,
-    openapi_extra=op("library_upload", errors=(404, 413), idempotent=True, responses={"429": {
+    openapi_extra=op("upload_media", errors=(404, 413), idempotent=True, responses={"429": {
         "description": "No room in the media library (`media_library_full`), the daily upload allowance spent "
         "(`upload_bytes_daily_limit`), or rate limit spent; see Retry-After",
         "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}},
@@ -398,7 +369,7 @@ async def post_library_upload(request: Request, caller: ApiCaller, body: UploadB
     `duplicate: true` with that file (`asset`), and nothing is to be sent."""
 
     async def answer() -> Response:
-        return await invoke("library_upload", caller, status_code=201, **body.model_dump(exclude_none=True))
+        return await invoke("upload_media", caller, status_code=201, **body.model_dump(exclude_none=True))
 
     return await idempotent(request, caller, answer)
 
@@ -416,12 +387,12 @@ async def post_library_from_url(caller: ApiCaller, body: LibraryFromUrlBody) -> 
 
 @router.post(
     "/media-library/{asset_id}/confirm", response_model=AssetAnswer,
-    openapi_extra=op("library_upload_confirm", errors=(404, 410, 413)),
+    openapi_extra=op("confirm_media_upload", errors=(404, 410, 413)),
 )
 async def post_library_confirm(caller: ApiCaller, asset_id: AssetPath) -> Response:
     """Make the uploaded file a library file once the `PUT` is done. Bytes
     already in the library answer that file (`duplicate: true`, its own id)."""
-    return await invoke("library_upload_confirm", caller, asset_id=asset_id)
+    return await invoke("confirm_media_upload", caller, asset_id=asset_id)
 
 
 @router.post(

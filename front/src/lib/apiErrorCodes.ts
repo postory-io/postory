@@ -161,6 +161,7 @@ export const API_ERROR_LINES: Readonly<Record<string, { id: string; defaultMessa
   slots_off: { id: "api_error.slots_off", defaultMessage: "Posting slots are off for this channel. Pick a time to schedule this post." },
   tool_connector_unknown_provider: { id: "api_error.tool_connector_unknown_provider", defaultMessage: "Name a connector or a custom server." },
   unreadable_image: { id: "api_error.unreadable_image", defaultMessage: "This image file is damaged or not a real image. Try exporting it again." },
+  unreadable_video: { id: "api_error.unreadable_video", defaultMessage: "This video file is damaged or not a real video. Try exporting it again." },
   upload_link_expired: { id: "api_error.upload_link_expired", defaultMessage: "The upload didn't finish. Try again." },
   upload_not_found: { id: "api_error.upload_link_expired", defaultMessage: "The upload didn't finish. Try again." },
 };

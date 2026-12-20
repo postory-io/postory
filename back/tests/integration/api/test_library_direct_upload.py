@@ -12,6 +12,7 @@ from app.services import media, media_quota
 from tests.factories import auth_headers, make_post
 from tests.support.fakes.r2 import r2  # noqa: F401
 from tests.support.images import DAMAGED_GIF, image_bytes, jpeg_with_big_xmp
+from tests.unit.services.test_video_container import already_faststart
 
 pytestmark = pytest.mark.integration
 
@@ -101,6 +102,30 @@ def test_a_damaged_image_is_refused_at_confirm_and_its_object_dropped(client, db
     db.expire_all()
     assert db.get(MediaAsset, asset_id).status == "pending"
     assert client.get("/api/media-library", headers=as_user).json()["items"] == []
+
+
+def test_a_file_that_holds_no_movie_is_refused_at_confirm_and_its_object_dropped(client, db, user, as_user, r2):
+    """Text named .mp4 is refused with a coded 422 and deleted from
+    storage, as a damaged image is; a real video confirms with its facts."""
+    text = b"plain text, no film"
+    asset_id = start(client, as_user, size=len(text), mime="video/mp4", name="clip.mp4").json()["asset_id"]
+    key = put(r2, db, asset_id, text)
+
+    refused = client.post(f"/api/media-library/{asset_id}/confirm", headers=as_user)
+
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["code"] == "unreadable_video"
+    assert not _exists(r2, key)
+    db.expire_all()
+    assert db.get(MediaAsset, asset_id).status == "pending"
+    assert client.get("/api/media-library", headers=as_user).json()["items"] == []
+
+    film = already_faststart()
+    asset_id = start(client, as_user, size=len(film), mime="video/mp4", name="clip.mp4").json()["asset_id"]
+    put(r2, db, asset_id, film)
+    kept = client.post(f"/api/media-library/{asset_id}/confirm", headers=as_user)
+    assert kept.status_code == 200, kept.text
+    assert (kept.json()["width"], kept.json()["height"]) == (1280, 720)
 
 
 def test_a_jpeg_whose_size_lies_past_the_head_confirms_with_its_size(client, db, user, as_user, r2):

@@ -466,6 +466,7 @@
   "api_error.slots_off": "Les créneaux de publication sont désactivés pour ce canal. Choisissez une heure pour programmer cette publication.",
   "api_error.tool_connector_unknown_provider": "Nommez un connecteur ou un serveur personnalisé.",
   "api_error.unreadable_image": "Ce fichier image est endommagé ou n’est pas une vraie image. Essayez de l’exporter à nouveau.",
+  "api_error.unreadable_video": "Ce fichier vidéo est endommagé ou n’est pas une vraie vidéo. Essayez de l’exporter à nouveau.",
   "api_error.upload_link_expired": "L’import ne s’est pas terminé. Réessayez.",
   "api_error.chat_count_limit": "Vous avez atteint le maximum de chats autorisés. Supprimez d’anciens chats pour en commencer un nouveau.",
   "api_error.chat_empty": "Ce chat est vide. Envoyez d’abord un message.",

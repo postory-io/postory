@@ -13,6 +13,7 @@ from .analytics_events import analytics_events
 from .limit_error_codes import limit_error_codes
 from .networks import networks
 from .notification_types import notification_types
+from .open_routes import open_routes
 from .post_label_colors import post_label_colors
 from .status_enums import status_enums
 
@@ -23,6 +24,7 @@ EXTRACTORS = {
     "notification_types": notification_types,
     "networks": networks,
     "post_label_colors": post_label_colors,
+    "open_routes": open_routes,
 }
 
 if CLOUD:

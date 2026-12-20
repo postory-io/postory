@@ -714,13 +714,13 @@
     "rate": "MEDIA"
   },
   "POST /api/v1/media-library/upload": {
-    "operation": "library_upload",
+    "operation": "upload_media",
     "scope": "postory:drafts",
     "class": "MEDIA",
     "rate": "MEDIA"
   },
   "POST /api/v1/media-library/{asset_id}/confirm": {
-    "operation": "library_upload_confirm",
+    "operation": "confirm_media_upload",
     "scope": "postory:drafts",
     "class": "MEDIA",
     "rate": "NONE"

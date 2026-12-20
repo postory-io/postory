@@ -4048,6 +4048,7 @@
   "api_error.slots_off": "このチャンネルでは投稿枠がオフです。この投稿を予約する時間を選んでください。",
   "api_error.tool_connector_unknown_provider": "コネクターまたはカスタムサーバーの名前を入力してください。",
   "api_error.unreadable_image": "この画像ファイルは壊れているか、画像ではありません。もう一度書き出してからお試しください。",
+  "api_error.unreadable_video": "この動画ファイルは壊れているか、動画ではありません。もう一度書き出してからお試しください。",
   "api_error.upload_link_expired": "アップロードが完了しませんでした。もう一度お試しください。",
   "api_error.chat_count_limit": "チャットの上限数に達しています。新しく始めるには、古いチャットを削除してください。",
   "api_error.chat_empty": "このチャットは空です。先にメッセージを送信してください。",

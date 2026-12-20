@@ -30,6 +30,7 @@ from tests.support.fakes.redis import fake_redis  # noqa: F401  (fixture import)
 from tests.support.generations import ends
 from tests.unit.mcp._caller import as_caller
 from tests.unit.mcp._media_support import encoded, make_asset
+from tests.unit.services.test_video_container import already_faststart
 from tests.unit.mcp.test_generate_post import (  # noqa: F401  (fixtures)
     _direct, _drafts, _generate, _get, _nothing_ran, _refused, _rows, sessions, stack,
 )
@@ -37,7 +38,7 @@ from tests.unit.mcp.test_generate_post import (  # noqa: F401  (fixtures)
 pytestmark = pytest.mark.db
 
 PHOTO, OTHER, CLIP, GONE = (f"https://cdn.example.com/{n}" for n in ("a.png", "b.png", "c.mp4", "gone.png"))
-MP4 = b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2" + b"\x00" * 64
+MP4 = already_faststart()
 
 
 def _image(size=(8, 8)):

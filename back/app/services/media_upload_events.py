@@ -3,7 +3,7 @@
 An unconfirmed upload row is swept within the hour and a refusal or a
 duplicate writes no row at all, so the rows cannot say how many uploads
 succeeded. Each upload surface (post media, library, chat photos, the v1 API's
-presign and attach) reports its presign and its confirm here instead, from the route, as
+presign and attach, an AI app's ``upload_media``) reports its presign and its confirm here instead, from the route, as
 ``media_upload_requested`` and ``media_upload_confirmed``.
 
 Privacy: ids, codes, sizes and the MIME type only — never a file name, an R2
@@ -30,6 +30,8 @@ SURFACE_POST = "post"
 SURFACE_LIBRARY = "library"
 SURFACE_CHAT = "chat"
 SURFACE_API = "api"
+#: An AI app that sends the file itself (``mcp/tools_media_upload``).
+SURFACE_MCP = "mcp"
 
 OUTCOME_PRESIGNED = "presigned"
 OUTCOME_DUPLICATE = "duplicate"
@@ -52,6 +54,8 @@ EMPTY_FILE = "empty_file"
 #: An image whose stored bytes do not open as one; the refusal is a
 #: ``CodedHTTPException`` with this ``code``.
 UNREADABLE_IMAGE = "unreadable_image"
+#: A video whose stored bytes hold no movie, refused the same way.
+UNREADABLE_VIDEO = "unreadable_video"
 
 _MIME_MAX = 100
 _UUID_NS = uuid5(NAMESPACE_URL, "https://postory.io/analytics/media-upload")

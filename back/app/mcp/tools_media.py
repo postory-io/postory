@@ -138,8 +138,8 @@ async def attach_media_from_url(
     `url`: a public `https://` link to the file itself (not a page containing
     it), on a normal domain name; no `http://`, IP addresses, logins, private
     or internal hosts, wherever it redirects. A file attached,
-    pasted or dropped in this chat goes through `attach_media_from_chat`, not
-    this tool; a local path has no URL. Never report media as attached
+    pasted or dropped in this chat goes through `attach_media_from_chat`, a file on
+    disk through `upload_media`, not this tool. Never report media as attached
     without a successful call.
 
     `part` is the 1-based thread part and must exist (`update_draft` adds

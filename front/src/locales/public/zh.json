@@ -466,6 +466,7 @@
   "api_error.slots_off": "此频道已关闭发布时段。请选择一个时间来定时发布此帖子。",
   "api_error.tool_connector_unknown_provider": "请填写一个连接器或自定义服务器的名称。",
   "api_error.unreadable_image": "此图片文件已损坏，或不是真正的图片。请重新导出再试。",
+  "api_error.unreadable_video": "此视频文件已损坏，或不是真正的视频。请重新导出再试。",
   "api_error.upload_link_expired": "上传未完成。请重试。",
   "api_error.chat_count_limit": "你的对话数量已达上限。请删除一些旧对话后再开始新的。",
   "api_error.chat_empty": "此对话是空的。请先发送一条消息。",

@@ -447,7 +447,8 @@ _WORDS = {
         "their_audio": "a voice-over or music file in their Postory Media",
         "connection": ("- No Postory tools: the Postory connection is not signed in. Ask them to sign in to it (Claude Code: /mcp, "
                        "then Postory; they log in to Postory in the browser).\n"),
-        "own_file": ("a local file on this computer cannot be sent. Ask them to upload it at "
+        "own_file": ("a file on this computer you send yourself: `upload_media`, the PUT its answer names, then "
+                     "`confirm_media_upload` answers its asset_id. If that fails, ask them to upload it at "
                      f"{settings.public_origin()}/media-library, then find it with `list_media_library` (q is the file name) and "
                      "use its id."),
         "show_price": "Show the price and the main settings in a line or two",
@@ -464,7 +465,8 @@ _WORDS["app"] = {
     **_WORDS["plugin"],
     "connection": "",
     "own_file": ("`attach_media_from_chat` with no post_id saves what they put in this chat and answers its asset_id, or "
-                 "shows an upload card: then ask them in one line to add the file there."),
+                 "shows an upload card: then ask them in one line to add the file there. A file your own shell can open: "
+                 "`upload_media`, then `confirm_media_upload` answers its asset_id."),
     "show_price": "A card shows the price, the settings and a button: say in one line what you chose and why",
     "waiting": ("After the start a card in the chat shows the picture or video being made and turns into the finished one by "
                 "itself (a picture in about 20 seconds, a video in 1-5 minutes, 5-15 on a model whose line says so): say in one line that it is being made and "

@@ -65,8 +65,8 @@ FIXTURE = Path(__file__).resolve().parent / "fixtures" / "tool_manifest_golden.j
 #: every session, so the prose is charged for on every turn; the step-10 brief
 #: originally fixed the budget at 900 characters. Adds precise ID-display
 #: guidance while preserving account-safety and publish-confirmation wording.
-#: 1,000 -> 1,250 for the blocked-tool sentence.
-MAX_INSTRUCTIONS_CHARS = 1250
+#: 1,000 -> 1,250 for the blocked-tool sentence; 1,260 on 12-20 for a file on disk (`upload_media`).
+MAX_INSTRUCTIONS_CHARS = 1260
 
 #: Ceiling on one tool's description. Claude Code cuts a description at 2,048
 #: characters and appends "… [truncated]" — and what a publishing tool keeps at
@@ -386,7 +386,9 @@ MAX_PARAM_DESCRIPTION_CHARS = 745
 #: Measured 147,607. Raised to 147,610.
 #: 2026-12-20, Discord is public: its name in the tools' network lists, its channel among the required settings.
 #: Measured 147,799. Raised to 147,800.
-MAX_CATALOG_CHARS = 147_800
+#: 2026-12-20, `upload_media` and `confirm_media_upload`: a file on the agent's disk, with no card.
+#: Measured 149,520. Raised to 149,550.
+MAX_CATALOG_CHARS = 149_550
 
 #: Ceiling on ONE tool's descriptor ``_meta``, compact JSON. Wire bytes, not
 #: model context — but every host downloads it on every ``tools/list``, and a

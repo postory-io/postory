@@ -83,6 +83,8 @@ const HELP = defineMessages({
   unsupported_media_type: { id: "docs_api.error.unsupported_media_type", defaultMessage: "That file type is not accepted. Send a supported image or video type." },
   not_an_image: { id: "docs_api.error.not_an_image", defaultMessage: "That file is not an image. Send an image file." },
   unreadable_document: { id: "docs_api.error.unreadable_document", defaultMessage: "No text could be read from that document: a scan, or a damaged or locked file. Send a PDF with text, a DOCX or a text file." },
+  unreadable_image: { id: "docs_api.error.unreadable_image", defaultMessage: "The uploaded file does not open as an image: it is damaged or not one. Export it again and upload it anew." },
+  unreadable_video: { id: "docs_api.error.unreadable_video", defaultMessage: "The uploaded file holds no video: it is damaged, cut short or not an MP4 or MOV. Export it again and upload it anew." },
   method_not_allowed: { id: "docs_api.error.method_not_allowed", defaultMessage: "The route does not take that HTTP method. Use one that the Allow header lists." },
   network_not_available: { id: "docs_api.error.network_not_available", defaultMessage: "This network is not open to your account yet. Use an account on another network." },
   network_paused: { id: "docs_api.error.network_paused", defaultMessage: "Postory has paused publishing to this network (platform names it). Until it resumes, a call scoped to an account there is refused: writing, publishing or scheduling a post, and reads such as its drafts or mentions. Use an account on another network." },

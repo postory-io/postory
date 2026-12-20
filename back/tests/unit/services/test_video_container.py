@@ -14,6 +14,7 @@ import pytest
 
 from app.services.publish_media_preflight import collect_threads_media_issues
 from app.services.video_container import (
+    NoMovieError,
     VideoContainerError,
     drop_audio,
     faststart,
@@ -152,6 +153,24 @@ def test_an_already_faststart_mp4_is_left_as_is():
     changed, result = run_faststart(original)
     assert not changed
     assert result == b""  # nothing written: the caller keeps the original object
+
+
+@pytest.mark.parametrize("data", [
+    b"just some plain text",  # 4 letters read as a huge box
+    b"\x89PNG\r\n\x1a\n" + bytes(64),
+    b"short",
+    FTYP + box(b"mdat", b"frames"),  # a recording never finished: no moov written
+    moov_at_end()[:-20],  # cut short inside its moov
+], ids=["text", "png", "stub", "no-moov", "cut"])
+def test_a_file_with_no_whole_moov_holds_no_movie(data):
+    with pytest.raises(NoMovieError):
+        locate_moov(lambda o, n: data[o:o + n], len(data))
+
+
+def test_a_movie_is_found_past_an_unusual_first_box_and_before_junk():
+    # QuickTime's old preview box first; bytes after the moov are never walked.
+    for data in (box(b"pnot", bytes(12)) + moov_at_end(), moov_at_end() + b"trailing junk"):
+        assert locate_moov(lambda o, n, data=data: data[o:o + n], len(data)).moov.type == b"moov"
 
 
 def test_not_a_video_is_refused_not_rewritten():

@@ -8,11 +8,13 @@ from app.config import settings
 from app.models.media_asset import MediaAsset
 from app.services import media_library_uploads, r2_storage
 from tests.support.fakes.r2 import r2  # noqa: F401
+from tests.unit.services.test_video_container import already_faststart, box
 
 
 def test_resume_and_complete_read_storage_parts_once(client, db, as_user, r2):
-    chunk = b"a" * r2_storage.MULTIPART_CHUNK_BYTES
-    tail = b"tail"
+    film = already_faststart()
+    film += box(b"free", bytes(r2_storage.MULTIPART_CHUNK_BYTES + 4 - len(film) - 8))
+    chunk, tail = film[:-4], film[-4:]
     body = {"file_name": "clip.mp4", "mime_type": "video/mp4", "file_size": len(chunk) + len(tail),
             "resumable": True, "content_md5": hashlib.md5(chunk + tail, usedforsecurity=False).hexdigest()}
     def start():

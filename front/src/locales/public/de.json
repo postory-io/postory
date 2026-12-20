@@ -466,6 +466,7 @@
   "api_error.slots_off": "Posting-Slots sind für diesen Kanal aus. Wähle eine Uhrzeit, um diesen Beitrag zu planen.",
   "api_error.tool_connector_unknown_provider": "Nenne einen Connector oder einen eigenen Server.",
   "api_error.unreadable_image": "Diese Bilddatei ist beschädigt oder kein echtes Bild. Versuche, sie erneut zu exportieren.",
+  "api_error.unreadable_video": "Diese Videodatei ist beschädigt oder kein echtes Video. Versuche, sie erneut zu exportieren.",
   "api_error.upload_link_expired": "Der Upload wurde nicht abgeschlossen. Versuche es erneut.",
   "api_error.chat_count_limit": "Du hast die maximale Anzahl an Chats erreicht. Lösche ein paar alte Chats, um einen neuen zu starten.",
   "api_error.chat_empty": "Dieser Chat ist leer. Sende zuerst eine Nachricht.",

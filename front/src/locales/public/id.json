@@ -466,6 +466,7 @@
   "api_error.slots_off": "Slot posting nonaktif untuk kanal ini. Pilih waktu untuk menjadwalkan postingan ini.",
   "api_error.tool_connector_unknown_provider": "Sebutkan konektor atau server kustom.",
   "api_error.unreadable_image": "File gambar ini rusak atau bukan gambar asli. Coba ekspor lagi.",
+  "api_error.unreadable_video": "File video ini rusak atau bukan video asli. Coba ekspor lagi.",
   "api_error.upload_link_expired": "Unggahan tidak selesai. Coba lagi.",
   "api_error.chat_count_limit": "Jumlah chat Anda sudah maksimal. Hapus beberapa chat lama untuk memulai yang baru.",
   "api_error.chat_empty": "Chat ini kosong. Kirim pesan dulu.",

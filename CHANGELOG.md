@@ -19,6 +19,19 @@ how to update: [docs/updating.md](docs/updating.md). A step you must take by han
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-20
+
+### Added
+- An AI app with its own shell (Claude Code, Codex) can send a file from your computer to the media library and into a
+  draft over MCP (`upload_media`, then `confirm_media_upload`); if its network blocks your storage, it shows the
+  upload card instead.
+
+### Fixed
+- A video file with no video in it (text renamed to .mp4, a file cut short) is now refused at upload with a clear
+  message; it used to be saved and then fail when published.
+- A file you delete in a linked copy's media library is now deleted on Postory Cloud too; it used to stay there. A
+  file deleted before the update stays on the cloud: delete it there.
+
 ## [1.2.0] — 2026-12-20
 
 ### Added

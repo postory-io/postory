@@ -4048,6 +4048,7 @@
   "api_error.slots_off": "Termíny publikování jsou pro tento kanál vypnuté. Zvolte čas, na který chcete tento příspěvek naplánovat.",
   "api_error.tool_connector_unknown_provider": "Pojmenujte konektor nebo vlastní server.",
   "api_error.unreadable_image": "Tento obrázkový soubor je poškozený nebo to není skutečný obrázek. Zkuste ho exportovat znovu.",
+  "api_error.unreadable_video": "Tento videosoubor je poškozený nebo to není skutečné video. Zkuste ho exportovat znovu.",
   "api_error.upload_link_expired": "Nahrávání se nedokončilo. Zkuste to znovu.",
   "api_error.chat_count_limit": "Máte nejvyšší povolený počet chatů. Smažte některé staré a začněte nový.",
   "api_error.chat_empty": "Tento chat je prázdný. Nejdřív pošlete zprávu.",

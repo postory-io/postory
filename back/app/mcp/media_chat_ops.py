@@ -325,9 +325,10 @@ def _join_open_card(caller, post_id, part: int) -> Optional[dict]:
 #: What the model says on ``awaiting_upload``, and what it never asks.
 SAY_ONCE = (
     "Tell the user in one sentence to add the file in the card above; the "
-    "card confirms when it lands. A file you made in this chat cannot reach "
-    "Postory by itself: then say to download it first and add it in the card, "
-    "and that the post goes out without it until then. Do not ask them to say "
+    "card confirms when it lands. A file you made, or one your own shell can "
+    "open, you send yourself with upload_media, with no card; only if that "
+    "failed, say to download it first and add it in the card, and that the "
+    "post goes out without it until then. Do not ask them to say "
     "or send anything when done. Nothing from the card is attached until "
     "get_draft lists it."
 )
@@ -335,7 +336,8 @@ SAY_ONCE = (
 #: ``SAY_ONCE`` for a client that draws no card (``card_host``): no upload
 #: card shows, so the file goes on the draft's own page.
 SAY_NO_CARD = (
-    "Tell the user in one sentence to add the file on the draft's page "
+    "A file your own shell can open: send it yourself with upload_media, then "
+    "attach_media_from_library. Else tell the user in one sentence to add the file on the draft's page "
     "(draft.url). Do not ask them to say or send anything when done. "
     "Nothing is attached until get_draft lists it."
 )

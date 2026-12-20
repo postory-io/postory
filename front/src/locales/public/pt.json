@@ -466,6 +466,7 @@
   "api_error.slots_off": "Os horários de postagem estão desativados neste canal. Escolha um horário para agendar este post.",
   "api_error.tool_connector_unknown_provider": "Indique um conector ou um servidor personalizado.",
   "api_error.unreadable_image": "Este arquivo de imagem está danificado ou não é uma imagem de verdade. Tente exportá-lo de novo.",
+  "api_error.unreadable_video": "Este arquivo de vídeo está danificado ou não é um vídeo de verdade. Tente exportá-lo de novo.",
   "api_error.upload_link_expired": "O envio não terminou. Tente de novo.",
   "api_error.chat_count_limit": "Você já tem o máximo de chats permitido. Exclua alguns chats antigos para começar um novo.",
   "api_error.chat_empty": "Este chat está vazio. Envie uma mensagem primeiro.",

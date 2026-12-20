@@ -466,6 +466,7 @@
   "api_error.slots_off": "Khung giờ đăng đang tắt cho kênh này. Hãy chọn một giờ để lên lịch bài đăng này.",
   "api_error.tool_connector_unknown_provider": "Hãy đặt tên cho một connector hoặc một máy chủ tùy chỉnh.",
   "api_error.unreadable_image": "Tệp ảnh này bị hỏng hoặc không phải ảnh thật. Hãy thử xuất lại.",
+  "api_error.unreadable_video": "Tệp video này bị hỏng hoặc không phải video thật. Hãy thử xuất lại.",
   "api_error.upload_link_expired": "Việc tải lên chưa hoàn tất. Hãy thử lại.",
   "api_error.chat_count_limit": "Bạn đang có số chat tối đa được phép. Hãy xóa vài chat cũ để bắt đầu chat mới.",
   "api_error.chat_empty": "Chat này trống. Hãy gửi một tin nhắn trước.",

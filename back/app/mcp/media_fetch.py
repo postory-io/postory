@@ -245,7 +245,8 @@ def refuse_non_web_url(url: str) -> None:
             "and paths on a computer, cannot be read from a URL.",
             code="not_a_web_url", message_id="not_a_web_url",
             hint="For a file in this chat call attach_media_from_chat (it takes "
-            "the chat's files or shows an upload card); this tool needs a "
+            "the chat's files or shows an upload card), for a file your own shell "
+            "can open upload_media; this tool needs a "
             "public https:// link to the file itself.",
             hint_id="file_not_url",
         )

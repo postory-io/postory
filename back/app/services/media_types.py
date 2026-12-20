@@ -20,6 +20,12 @@ _EXTENSIONS = {
     "audio/wav": "wav", "audio/x-wav": "wav", "audio/wave": "wav", "audio/vnd.wave": "wav",
     "audio/ogg": "ogg", "audio/opus": "opus",
 }
+#: The type a file's name says, for a client that names no type (``mime_for_name``).
+_MIME_BY_EXTENSION = {
+    "jpg": "image/jpeg", "jpeg": "image/jpeg", "jfif": "image/jpeg", "png": "image/png", "webp": "image/webp",
+    "gif": "image/gif", "mp4": "video/mp4", "m4v": "video/mp4", "mov": "video/quicktime", "mp3": "audio/mpeg",
+    "m4a": "audio/mp4", "wav": "audio/wav", "ogg": "audio/ogg", "oga": "audio/ogg", "opus": "audio/opus",
+}
 #: The end of a file name that is its extension: a media format's only, so "trip v2.5" and "Mr. Smith" are whole names.
 #: The app shows the same split beside the field (``front/src/components/media/fileName.ts``).
 _NAME_EXTENSION = re.compile(
@@ -40,6 +46,11 @@ def classify_media_type(mime_type: str) -> str:
     if mime_type in ALLOWED_AUDIO_TYPES:
         return "audio"
     raise unsupported_type(mime_type)
+
+
+def mime_for_name(file_name: str) -> str | None:
+    """The type ``file_name``'s extension says, when it is one an upload takes; else None."""
+    return _MIME_BY_EXTENSION.get(file_name.rpartition(".")[2].strip().lower()) if "." in file_name else None
 
 
 def unsupported_type(mime_type: str) -> HTTPException:

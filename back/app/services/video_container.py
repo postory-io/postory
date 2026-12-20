@@ -13,7 +13,9 @@ Bluesky took both. Two jobs, both pure Python so the image needs no ffmpeg:
   file keeps its size; ``mdat`` is streamed, only ``moov`` is held in memory.
 
 Every malformed or unsupported input raises :class:`VideoContainerError`; the
-callers (``services/media_video.py``) log it and keep the original file.
+callers (``services/media_video.py``) log it and keep the original file — but one
+whose top level holds no whole moov (:class:`NoMovieError`) plays nowhere, and an
+upload's confirm refuses it.
 """
 
 from __future__ import annotations
@@ -38,6 +40,10 @@ _CONTAINERS = frozenset({b"moov", b"trak", b"mdia", b"minf", b"stbl"})
 
 class VideoContainerError(ValueError):
     """The bytes are not an MP4/MOV we can read or reorder safely."""
+
+
+class NoMovieError(VideoContainerError):
+    """The file was walked and holds no whole moov: no MP4/MOV at all, or one cut short."""
 
 
 @dataclass(frozen=True)
@@ -101,7 +107,10 @@ def iter_top_level(read: Callable[[int, int], bytes], total: int) -> Iterator[Bo
         if offset >= total:
             return
         head = read(offset, min(16, total - offset))
-        box = _header(head, 0, total - offset)
+        try:
+            box = _header(head, 0, total - offset)
+        except VideoContainerError as exc:
+            raise NoMovieError(str(exc)) from exc
         yield Box(box.type, offset, box.size, box.header)
         offset += box.size
     raise VideoContainerError("too many top-level boxes")
@@ -110,15 +119,13 @@ def iter_top_level(read: Callable[[int, int], bytes], total: int) -> Iterator[Bo
 def locate_moov(read: Callable[[int, int], bytes], total: int) -> TopLevel:
     """The moov and the first mdat, walking only as far as the moov."""
     first_mdat: Optional[Box] = None
-    for index, box in enumerate(iter_top_level(read, total)):
-        if index == 0 and box.type not in (b"ftyp", b"wide", b"free", b"skip", b"mdat", b"moov"):
-            raise VideoContainerError("not an MP4/MOV file")
+    for box in iter_top_level(read, total):
         if box.type == b"mdat" and first_mdat is None:
             first_mdat = box
         if box.type == b"moov":
             insert_at = first_mdat.offset if first_mdat is not None else box.offset
             return TopLevel(box, first_mdat, insert_at)
-    raise VideoContainerError("no moov box")
+    raise NoMovieError("no moov box")
 
 
 def _children(data: bytes, start: int, end: int) -> Iterator[Box]:

@@ -4048,6 +4048,7 @@
   "api_error.slots_off": "Los horarios de publicación están desactivados en este canal. Elige una hora para programar esta publicación.",
   "api_error.tool_connector_unknown_provider": "Indica un conector o un servidor propio.",
   "api_error.unreadable_image": "Este archivo de imagen está dañado o no es una imagen real. Prueba a exportarlo de nuevo.",
+  "api_error.unreadable_video": "Este archivo de video está dañado o no es un video real. Prueba a exportarlo de nuevo.",
   "api_error.upload_link_expired": "La subida no terminó. Inténtalo de nuevo.",
   "api_error.chat_count_limit": "Ya tienes el máximo de chats permitidos. Elimina algunos chats antiguos para empezar uno nuevo.",
   "api_error.chat_empty": "Este chat está vacío. Envía primero un mensaje.",

@@ -4048,6 +4048,7 @@
   "api_error.slots_off": "Posttijden staan uit voor dit kanaal. Kies een tijdstip om deze post in te plannen.",
   "api_error.tool_connector_unknown_provider": "Noem een connector of een eigen server.",
   "api_error.unreadable_image": "Dit afbeeldingsbestand is beschadigd of geen echte afbeelding. Probeer het opnieuw te exporteren.",
+  "api_error.unreadable_video": "Dit videobestand is beschadigd of geen echte video. Probeer het opnieuw te exporteren.",
   "api_error.upload_link_expired": "De upload is niet afgerond. Probeer het opnieuw.",
   "api_error.chat_count_limit": "Je hebt het maximale aantal chats. Verwijder oude chats om een nieuwe te starten.",
   "api_error.chat_empty": "Deze chat is leeg. Stuur eerst een bericht.",

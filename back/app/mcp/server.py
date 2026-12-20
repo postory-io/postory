@@ -55,6 +55,7 @@ from app.mcp import (  # noqa: F401
     tools_media,
     tools_media_chat,
     tools_media_library,
+    tools_media_upload,
     tools_mentions,
     tools_notifications,
     tools_platform,
@@ -131,10 +132,10 @@ MCP_INSTRUCTIONS = (
     "\n\n"
     # No permanent delete over MCP: archive answers carry `archive_url` for the
     # user. Images put in the chat reach a draft only through
-    # `attach_media_from_chat` (or its upload card). The paid writer is for a
+    # `attach_media_from_chat` (or its upload card); one the agent's shell can open, through `upload_media`. The paid writer is for a
     # request that Postory write, never for a text already there.
     "Remove = `archive_draft`; only the user deletes for good, in the Archive. "
-    "Chat image: `attach_media_from_chat` (or its card). "
+    "Chat image: `attach_media_from_chat`; file on disk: `upload_media`. "
     "Skills: `list_skills`. `generate_post`" + sold(" (paid)") + ": only when asked that Postory write."
     "\n\n"
     # Accounts: an unnamed call uses the user's default; with none and 2+

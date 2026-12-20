@@ -291,6 +291,24 @@ def checked_image_size(r2_key: str, total_size: int) -> tuple[int, int] | None:
         ) from None
 
 
+def checked_video(row, total_size: int) -> bool:
+    """A confirmed video's facts stored on ``row`` (a library or post file); True when
+    it needs the fast-start remux. Bytes that hold no movie delete the object and
+    refuse the confirm with ``unreadable_video``, before anything is
+    copied or committed, as :func:`checked_image_size` does. Not a video: False."""
+    from app.services.coded_http_error import CodedHTTPException
+
+    try:
+        return media_video.inspect_upload(row, total_size)
+    except media_video.UnreadableVideo:
+        delete_object(row.r2_key)
+        raise CodedHTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "This video file is damaged or not a real video. Try exporting it again.",
+            code=upload_events.UNREADABLE_VIDEO,
+        ) from None
+
+
 def confirm_upload(
     db: Session, user_id: UUID, media_id: UUID, *, commit: bool = True, source: str = "post",
     duration_seconds: float | None = None,
@@ -358,8 +376,8 @@ def confirm_upload(
         media.width, media.height = checked_image_size(media.r2_key, media.file_size or 0) or (None, None)
 
     # A video's duration, size and frame rate for the Threads pre-flight, read
-    # from its moov by range; never fails the upload.
-    needs_faststart = media_video.inspect_upload(media, media.file_size)
+    # from its moov by range; no movie in the file refuses it.
+    needs_faststart = checked_video(media, media.file_size)
     if media.media_type == "audio" and duration_seconds is not None:
         media.duration_seconds = duration_seconds
 

@@ -73295,7 +73295,7 @@
         "tags": [
           "Media"
         ],
-        "x-postory-operation": "library_upload"
+        "x-postory-operation": "upload_media"
       }
     },
     "/api/v1/media-library/{asset_id}": {
@@ -73515,7 +73515,7 @@
         "tags": [
           "Media"
         ],
-        "x-postory-operation": "library_upload_confirm"
+        "x-postory-operation": "confirm_media_upload"
       }
     },
     "/api/v1/media-library/{asset_id}/read": {

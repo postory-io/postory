@@ -4048,6 +4048,7 @@
   "api_error.slots_off": "이 채널은 게시 시간대가 꺼져 있어요. 이 게시물을 예약할 시간을 고르세요.",
   "api_error.tool_connector_unknown_provider": "커넥터나 커스텀 서버를 지정하세요.",
   "api_error.unreadable_image": "이 이미지 파일이 손상되었거나 진짜 이미지가 아니에요. 다시 내보내 보세요.",
+  "api_error.unreadable_video": "이 동영상 파일이 손상되었거나 진짜 동영상이 아니에요. 다시 내보내 보세요.",
   "api_error.upload_link_expired": "업로드가 끝나지 않았어요. 다시 시도하세요.",
   "api_error.chat_count_limit": "만들 수 있는 채팅 수가 한도예요. 오래된 채팅을 삭제하면 새로 시작할 수 있어요.",
   "api_error.chat_empty": "이 채팅은 비어 있어요. 먼저 메시지를 보내세요.",

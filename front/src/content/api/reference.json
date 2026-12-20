@@ -681,6 +681,14 @@
       "status": 422
     },
     {
+      "code": "unreadable_image",
+      "status": 422
+    },
+    {
+      "code": "unreadable_video",
+      "status": 422
+    },
+    {
       "code": "upscale_not_needed",
       "status": 422
     },
@@ -820,6 +828,10 @@
     },
     "check_feed": {
       "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
+    "confirm_media_upload": {
+      "rate_class": "NONE",
       "scope": "postory:drafts"
     },
     "create_account_choice": {
@@ -1009,14 +1021,6 @@
     "get_webhook": {
       "rate_class": "READ",
       "scope": "postory:read"
-    },
-    "library_upload": {
-      "rate_class": "MEDIA",
-      "scope": "postory:drafts"
-    },
-    "library_upload_confirm": {
-      "rate_class": "NONE",
-      "scope": "postory:drafts"
     },
     "list_accounts": {
       "rate_class": "READ",
@@ -1285,6 +1289,10 @@
     "update_webhook": {
       "rate_class": "WRITE",
       "scope": "postory:read"
+    },
+    "upload_media": {
+      "rate_class": "MEDIA",
+      "scope": "postory:drafts"
     },
     "upscale_video": {
       "rate_class": "WRITE",

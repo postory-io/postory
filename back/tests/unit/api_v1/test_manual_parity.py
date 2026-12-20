@@ -97,8 +97,8 @@ MANUAL: dict[str, frozenset[str]] = {
         "POST /api/media-library/{asset_id}/frame/image": {"save_video_frame"},
         # The Media page: a file straight into the library, folders, moves, order, a file's
         # alt and keep, Media settings, and the permanent deletes (API only).
-        "POST /api/media-library/upload": {f"POST {V1}/media-library/upload"},
-        "POST /api/media-library/{asset_id}/confirm": {f"POST {V1}/media-library/{{asset_id}}/confirm"},
+        "POST /api/media-library/upload": {"upload_media"},
+        "POST /api/media-library/{asset_id}/confirm": {"confirm_media_upload"},
         "POST /api/media-library/folders": {"save_media_folder"},
         "PATCH /api/media-library/folders/{folder_id}": {"save_media_folder"},
         "DELETE /api/media-library/folders/{folder_id}": {"delete_media_folder"},

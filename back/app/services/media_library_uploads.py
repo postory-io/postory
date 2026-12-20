@@ -213,6 +213,7 @@ def confirm_upload(db: Session, user: User, asset_id: UUID) -> tuple[MediaAsset,
         )
     if asset.media_type == "image":
         asset.width, asset.height = media.checked_image_size(asset.r2_key, actual_size) or (None, None)
+    media.checked_video(asset, actual_size)
     if asset.r2_key.startswith("chat-incoming/"):
         from app.services.posts.parts import delete_r2_objects_after_commit
 
@@ -243,7 +244,6 @@ def confirm_upload(db: Session, user: User, asset_id: UUID) -> tuple[MediaAsset,
         db.commit()
         db.refresh(twin)
         return twin, True
-    media_video.inspect_upload(asset, actual_size)
     asset.status = "uploaded"
     db.commit()
     db.refresh(asset)
@@ -316,7 +316,7 @@ def save_file(
         elif media_type == "audio":
             asset.duration_seconds = seconds
         else:
-            media_video.inspect_upload(asset, size)
+            media.checked_video(asset, size)
         db.add(asset)
         db.commit()
     except BaseException:

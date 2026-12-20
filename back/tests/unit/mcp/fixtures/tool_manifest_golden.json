@@ -98,6 +98,15 @@
     true,
     "Check an RSS feed now"
   ],
+  "confirm_media_upload": [
+    "postory:drafts",
+    "MEDIA",
+    "NONE",
+    false,
+    false,
+    false,
+    "Confirm an uploaded file"
+  ],
   "create_account_choice": [
     "postory:drafts postory:publish",
     "PUBLISH",
@@ -1033,6 +1042,15 @@
     true,
     true,
     "Change a webhook"
+  ],
+  "upload_media": [
+    "postory:drafts",
+    "MEDIA",
+    "MEDIA",
+    false,
+    false,
+    false,
+    "Upload a file"
   ],
   "upscale_video": [
     "postory:drafts",

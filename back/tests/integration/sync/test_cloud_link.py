@@ -592,6 +592,22 @@ def test_room_freed_here_takes_nothing_there(home):
     home.db.commit()
     home.sync(2)
     assert ("media", file) in home.cloud.docs
+    # Its folder deleted later moves the marked row too: still no delete of the user's.
+    home.db.query(MediaAsset).filter_by(id=held.id).update({MediaAsset.folder_id: None, MediaAsset.sort_rank: None})
+    home.db.commit()
+    home.sync(2)
+    assert ("media", file) in home.cloud.docs
+
+
+def test_a_file_the_user_deletes_here_goes_there(home):
+    from app.services import media_library
+
+    file = home.cloud.file(PNG, "sea.png")
+    home.sync()
+    held = home.db.query(MediaAsset).filter_by(user_id=home.user.id).one()
+    media_library.delete_asset(home.db, home.user.id, held.id, force=True)
+    home.sync(2)
+    assert ("media", file) not in home.cloud.docs
 
 
 def test_a_page_read_before_a_hand_over_does_not_undo_it(home):  # noqa: F811

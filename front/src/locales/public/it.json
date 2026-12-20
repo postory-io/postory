@@ -466,6 +466,7 @@
   "api_error.slots_off": "Gli slot di pubblicazione sono disattivati per questo canale. Scegli un orario per programmare questo post.",
   "api_error.tool_connector_unknown_provider": "Indica un connettore o un server personalizzato.",
   "api_error.unreadable_image": "Questo file immagine è danneggiato o non è una vera immagine. Prova a esportarlo di nuovo.",
+  "api_error.unreadable_video": "Questo file video è danneggiato o non è un vero video. Prova a esportarlo di nuovo.",
   "api_error.upload_link_expired": "Il caricamento non è finito. Riprova.",
   "api_error.chat_count_limit": "Hai raggiunto il massimo di chat consentite. Elimina qualche vecchia chat per iniziarne una nuova.",
   "api_error.chat_empty": "Questa chat è vuota. Invia prima un messaggio.",

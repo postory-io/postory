@@ -11,9 +11,11 @@ everything the web Media page does by hand, through its own services.
 * Settings: ``update_settings`` sets the default folder and the three
   auto-delete periods (``media_retention.save``); ``settings_body`` reads them
   (``list_media_library``'s first page).
+* A file sent by its holder: ``upload`` / ``confirm`` (``media_library_uploads``), for ``/api/v1`` and the AI
+  app with a shell (``tools_media_upload``).
 * REST only: ``retention_preview`` and ``delete_preview`` (the app's impact
   previews), ``delete_one`` / ``delete_many`` (``media_library.delete_asset`` /
-  ``delete_assets``), and ``upload`` / ``confirm`` (``media_library_uploads``).
+  ``delete_assets``).
 
 a permanent delete of a library file is the user's own act; ``/api/v1`` may,
 MCP and Postory's chat may not. Two settings delete files at the next sweep, so
@@ -459,8 +461,44 @@ def delete_many(caller, asset_ids: list[UUID], force: bool) -> dict:
 
 
 # --------------------------------------------------------------------------- #
-# direct upload (REST only)
+# direct upload (`upload_media` / `confirm_media_upload`, and /api/v1's two routes)
 # --------------------------------------------------------------------------- #
+#: How long the PUT link stays valid (``r2_storage.generate_presigned_upload_url``'s own default).
+UPLOAD_URL_TTL_S = 3600
+
+
+def refusal(exc: BaseException) -> BaseException:
+    """``exc`` as the upload events name it: our own ``McpFailure`` carries no HTTP
+    status, so it is named by the status and code the API answers with."""
+    from app.api.v1_invoke import status_for
+    from app.services import media_upload_events as upload_events
+
+    if not isinstance(exc, McpFailure):
+        return exc
+    return upload_events.tag_refusal(HTTPException(status_for(exc, exc.code)), exc.code)
+
+
+def _surface(caller) -> str:
+    from app.services import media_upload_events as upload_events
+
+    return upload_events.SURFACE_API if caller.transport == "rest" else upload_events.SURFACE_MCP
+
+
+def _send_words(url: str, mime_type: str) -> str:
+    """What an AI app does with the link: the one command, the confirm, and the way out when its
+    sandbox may not reach the store (claude.ai and Cowork allow only the sites the user lists)."""
+    from urllib.parse import urlsplit
+
+    host = urlsplit(url).hostname or ""
+    return (
+        f'Now send the file: curl -sS -f -X PUT -H "Content-Type: {mime_type}" -T "<path to the file>" "<upload.url>" '
+        "(the whole url, in quotes), then call confirm_media_upload with asset_id. Never show the link. If your "
+        f"network refuses {host} (a proxy's 403, no connection), do not retry: tell the user you could not send the "
+        f"file because this app's network settings do not allow {host} (they can add it there), and call "
+        "attach_media_from_chat so they add the file themselves."
+    )
+
+
 def _asset_answer(db, user, asset, **extra) -> dict:
     from app.services import media_library, media_retention
 
@@ -469,10 +507,10 @@ def _asset_answer(db, user, asset, **extra) -> dict:
     return {"asset": asset_item(asset, used, folders_by_id(db, user.id), deletes), **extra}
 
 
-def upload(caller, params: dict, refusal) -> dict:
+def upload(caller, params: dict) -> dict:
     """Reserve a library file and its PUT link (``media_library_uploads.request_upload``);
-    a known ``content_md5`` answers that file (``duplicate``), nothing to send.
-    ``refusal`` names a failure for the upload events (the route's ``_refusal``)."""
+    a known ``content_md5`` answers that file (``duplicate``), nothing to send. What to do next is said
+    as each surface does it: the confirm's route on ``/api/v1``, words for the model over MCP."""
     from app.services import media_library
     from app.services import media_library_uploads as uploads
     from app.services import media_upload_events as upload_events
@@ -481,7 +519,7 @@ def upload(caller, params: dict, refusal) -> dict:
     try:
         user = require_writer(db, caller)
         attempt = dict(
-            user_id=user.id, surface=upload_events.SURFACE_API, mime_type=params["mime_type"],
+            user_id=user.id, surface=_surface(caller), mime_type=params["mime_type"],
             size_bytes=params["file_size"],
         )
         try:
@@ -498,25 +536,28 @@ def upload(caller, params: dict, refusal) -> dict:
         twin = started.get("duplicate")
         if twin is not None:
             upload_events.requested(**attempt, outcome=upload_events.OUTCOME_DUPLICATE)
-            return _asset_answer(db, user, twin, duplicate=True)
+            found = _asset_answer(db, user, twin, duplicate=True)
+            return found if caller.transport == "rest" else {"status": "saved", "asset_id": str(twin.id), **found}
         upload_events.requested(
             **attempt, outcome=upload_events.OUTCOME_PRESIGNED, upload_id=started["asset_id"],
         )
         asset_id = str(started["asset_id"])
-        return {
+        out = {
             "asset_id": asset_id,
             "duplicate": False,
             "upload": {
                 "method": "PUT", "url": started["upload_url"], "headers": {"Content-Type": params["mime_type"]},
-                "expires_in": params["expires_in"],
+                "expires_in": UPLOAD_URL_TTL_S,
             },
-            "confirm": {"method": "POST", "path": f"/api/v1/media-library/{asset_id}/confirm"},
         }
+        if caller.transport == "rest":
+            return {**out, "confirm": {"method": "POST", "path": f"/api/v1/media-library/{asset_id}/confirm"}}
+        return {"status": "awaiting_file", **out, "message": _send_words(started["upload_url"], params["mime_type"])}
     finally:
         db.close()
 
 
-def confirm(caller, asset_id: UUID, refusal) -> dict:
+def confirm(caller, asset_id: UUID) -> dict:
     """Make the PUT file a library file (``media_library_uploads.confirm_upload``)."""
     from app.models.media_asset import MediaAsset
     from app.services import media_library_uploads as uploads
@@ -530,13 +571,14 @@ def confirm(caller, asset_id: UUID, refusal) -> dict:
         except Exception as exc:
             db.rollback()
             upload_events.confirmed(
-                user_id=user.id, surface=upload_events.SURFACE_API, upload_id=asset_id,
+                user_id=user.id, surface=_surface(caller), upload_id=asset_id,
                 outcome=upload_events.OUTCOME_FAILED, failure=refusal(exc),
                 row=upload_events.attempt_row(db, MediaAsset, asset_id, user.id),
             )
             if isinstance(exc, HTTPException) and exc.status_code == 404 and not getattr(exc, "code", None):
                 raise McpFailure(
-                    "That upload was not found; start again with POST /api/v1/media-library/upload.",
+                    "That upload was not found; start again with "
+                    + ("POST /api/v1/media-library/upload." if caller.transport == "rest" else "upload_media."),
                     code="media_not_found",
                 ) from exc
             raise
@@ -544,9 +586,18 @@ def confirm(caller, asset_id: UUID, refusal) -> dict:
         if duplicate:
             row = db.get(MediaAsset, asset_id) or asset
         upload_events.confirmed(
-            user_id=user.id, surface=upload_events.SURFACE_API, upload_id=asset_id,
+            user_id=user.id, surface=_surface(caller), upload_id=asset_id,
             outcome=upload_events.OUTCOME_OK, row=row, duplicate=duplicate,
         )
-        return _asset_answer(db, user, asset, duplicate=duplicate)
+        answer = _asset_answer(db, user, asset, duplicate=duplicate)
+        if caller.transport == "rest":
+            return answer
+        saved = {"status": "saved", "asset_id": str(asset.id), **answer}
+        if asset.media_type == "video" and asset.width is None:
+            saved["message"] = (
+                "Saved, but Postory could not read a video in this file: it may be damaged or not a video. Check that "
+                "it plays and tell the user before you put it in a post."
+            )
+        return saved
     finally:
         db.close()

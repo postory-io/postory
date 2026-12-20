@@ -37,12 +37,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.api_key_auth import ApiCaller
 from app.api.routes.v1._common import Answer, cursor_query, limit_query, op, public_router
-from app.api.v1_invoke import api_operation, idempotent, invoke, status_for
+from app.api.v1_invoke import api_operation, idempotent, invoke
 from app.edition_text import sold
 from app.mcp import networks
 from app.mcp.auth import resolve_caller
 from app.mcp.common import parse_uuid
 from app.mcp.errors import McpFailure
+from app.mcp.media_manage_ops import UPLOAD_URL_TTL_S, refusal as _refusal
 from app.mcp.ratelimit import RateClass
 from app.mcp.registry import SCOPE_DRAFTS, ToolClass
 from app.mcp.tools_media_library import LIST_DEFAULT as LIBRARY_LIST_DEFAULT
@@ -51,8 +52,6 @@ from app.services.media_library import LIBRARY_PAGE_MAX
 
 router = public_router("Media")
 
-#: How long the presigned PUT URL stays valid.
-UPLOAD_URL_TTL_S = 3600
 #: What a client may declare; the web's own list (``media_types``).
 MimeType = Literal[
     "image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/quicktime",
@@ -175,14 +174,6 @@ def _part_of(post, segment_id) -> int:
         if segment.id == segment_id:
             return index + 2
     return 1
-
-
-def _refusal(exc: BaseException) -> BaseException:
-    """``exc`` as the upload events name it: our own ``McpFailure`` carries no HTTP
-    status, so it is named by the status and code the API answers with."""
-    if not isinstance(exc, McpFailure):
-        return exc
-    return upload_events.tag_refusal(HTTPException(status_for(exc, exc.code)), exc.code)
 
 
 def _attach(caller, media_id: UUID) -> dict:

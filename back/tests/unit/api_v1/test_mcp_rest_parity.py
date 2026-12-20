@@ -162,6 +162,9 @@ PARITY = _rows(
     delete_media_folder=({"delete_media_folder"}, {"DELETE /media-library/folders/{folder}"}),
     update_library_media=({"update_library_media"}, {"PATCH /media-library"}),
     update_media_settings=({"update_media_settings"}, {"PATCH /media-library/settings"}),
+    # A file its holder sends itself: an API client, or an AI app with a shell.
+    upload_media=({"upload_media"}, {"POST /media-library/upload"}),
+    confirm_media_upload=({"confirm_media_upload"}, {"POST /media-library/{asset_id}/confirm"}),
     # What an uploaded video says and shows.
     read_video=({"read_video"}, {"POST /media-library/{asset_id}/read"}),
     # AI images: the quote and the start are one tool's two forms, like imports' two routes.
@@ -235,10 +238,10 @@ PARITY = _rows(
 )
 
 #: The binary upload step. A REST client holds the file: it gets a presigned
-#: link, PUTs the bytes to storage and attaches the stored file. An AI app has
-#: no file bytes to PUT — MCP's media path is its own (`attach_media_from_chat`
-#: and the upload card for chat files, `attach_media_from_url` for links).
-_UPLOAD = "A REST client's binary upload step; MCP replaces it with attach_media_from_chat (chat files) and attach_media_from_url."
+#: link, PUTs the bytes to storage and attaches the stored file. An AI app's file
+#: goes to the library first (`upload_media`), then onto a draft by its asset id;
+#: chat files and links have `attach_media_from_chat` and `attach_media_from_url`.
+_UPLOAD = "A REST client's binary upload onto a draft; over MCP upload_media puts the file in the library and create_draft or attach_media_from_library on the draft."
 
 #: MCP tools with no ``/api/v1`` route, and why.
 MCP_ONLY: dict[str, str] = {
@@ -257,11 +260,6 @@ _PERMANENT_DELETE = (
     "archived post; an AI app over MCP only archives (archive_draft, bulk_drafts) and gives the user the Archive link."
 )
 
-#: A file straight into the library: the same binary step.
-_LIBRARY_UPLOAD = (
-    "A REST client's binary upload straight into the library; an AI app has no bytes to PUT: MCP's path is "
-    "attach_media_from_chat or attach_media_from_url with no post_id."
-)
 #: Library files deleted for good.
 _LIBRARY_DELETE = (
     "A permanent delete of library files is the user's own act: the API may; no MCP tool deletes "
@@ -293,8 +291,6 @@ REST_ONLY: dict[str, str] = {
     f"POST {V1}/posts/{{post_id}}/delete-from-network": _NETWORK_DELETE,
     f"POST {V1}/deliveries/{{scheduled_post_id}}/remove": _DELIVERY_REMOVE,
     f"DELETE {V1}/accounts/{{connection_id}}": _DISCONNECT,
-    f"POST {V1}/media-library/upload": _LIBRARY_UPLOAD,
-    f"POST {V1}/media-library/{{asset_id}}/confirm": _LIBRARY_UPLOAD,
     f"DELETE {V1}/media-library/{{asset_id}}": _LIBRARY_DELETE,
     f"POST {V1}/media-library/delete": _LIBRARY_DELETE,
     f"POST {V1}/media-library/delete/preview": _LIBRARY_DELETE,
@@ -433,6 +429,9 @@ CHAT = {
         update_library_media={"library.update_files"},
         update_media_settings={"library.settings"},
         read_video={"watch_video"},
+        # A file straight into the library: in chat the user's pasted photo, no post.
+        upload_media={"library.save_photos"},
+        confirm_media_upload={"library.save_photos"},
         generate_image={"image", "create.image"},
         # An AI video: the agent starts on ask — the words ask for it, the Video pill priced it before the send,
         # its card follows the clip.
@@ -495,9 +494,6 @@ CHAT = {
     # A REST client's upload of its own file: in chat the user pastes it.
     f"POST {V1}/media": frozenset({"edit.photos", "create.photos"}),
     f"POST {V1}/media/{{media_id}}/attach": frozenset({"edit.photos"}),
-    # A REST client's upload straight into the library: in chat the user's pasted photo, no post.
-    f"POST {V1}/media-library/upload": frozenset({"library.save_photos"}),
-    f"POST {V1}/media-library/{{asset_id}}/confirm": frozenset({"library.save_photos"}),
 }
 
 _WEBHOOKS = (

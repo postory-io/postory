@@ -123,12 +123,13 @@ def _library_url() -> str:
 
 #: What the model reads when the card collects the files.
 SAY_CARD = (
-    "The upload card is shown; a file added there lands in the user's media library. Tell the user in one sentence "
+    "The upload card is shown; a file added there lands in the user's media library. A file your own shell can open: "
+    "send it yourself with upload_media instead. Else tell the user in one sentence "
     "to add the file in the card above and end your turn. When they write next, list_media_library names what they "
     "added in just_added, with its asset_id."
 )
 SAY_NO_CARD = (
-    "Tell the user in one sentence to upload the file on their Media page (library_url), then find it with "
+    "A file your own shell can open: send it yourself with upload_media. Else tell the user in one sentence to upload the file on their Media page (library_url), then find it with "
     "list_media_library (newest first)."
 )
 

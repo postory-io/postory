@@ -130,7 +130,10 @@ def attach_from_library(
         asset_id=asset.id,
     )
     from app.services import media_video
-    needs_faststart = media_video.inspect_upload(media, media.file_size)
+    try:
+        needs_faststart = media_video.inspect_upload(media, media.file_size)
+    except media_video.UnreadableVideo:  # saved before the confirm refused one: attached as it is
+        needs_faststart = False
     db.add(media)
     asset.last_used_at = now
     receipts.end(db, change)
