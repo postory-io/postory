@@ -2190,6 +2190,7 @@
   "connectors.disconnect.x_data_retention": "저장된 X 게시물과 답글이 삭제돼요. 다시 보려면 채널을 다시 연결하고 데이터를 새로고침하세요.",
   "connectors.disconnect.reconnect_required": "이 {platform} 채널을 다시 쓰려면 다시 연결하고 접근을 승인해야 해요. 연결을 해제해도 플랫폼에 이미 게시한 게시물은 삭제되지 않아요.",
   "connectors.conflict.title": "이미 연결된 채널이에요",
+  "connectors.conflict.title_refused": "이 채널은 연결할 수 없어요",
   "connectors.conflict.body_server": "이 채널은 이미 Postory에 연결돼 있어요. 본인이 한 일이 아니거나 Postory 계정을 여러 개 써서 같은 채널을 둘 이상 연결해야 한다면 이 Postory 서버를 운영하는 사람에게 문의하세요.",
   "connectors.conflict.owner_google": "이 채널은 Google로 로그인하는 다른 Postory 계정({email})에 연결돼 있어요. 로그아웃한 뒤 그 계정으로 로그인해 사용하세요.",
   "connectors.conflict.owner_email": "이 채널은 이메일로 로그인하는 다른 Postory 계정({email})에 연결돼 있어요. 로그아웃한 뒤 그 계정으로 로그인해 사용하세요.",

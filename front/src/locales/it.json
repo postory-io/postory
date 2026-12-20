@@ -2190,6 +2190,7 @@
   "connectors.disconnect.x_data_retention": "I post e le risposte di X salvati verranno rimossi. Per rivederli, ricollega il canale e aggiorna i suoi dati.",
   "connectors.disconnect.reconnect_required": "Per usare di nuovo questo canale {platform}, dovrai ricollegarlo e autorizzare l’accesso. Scollegarlo non elimina i post già pubblicati sulla piattaforma.",
   "connectors.conflict.title": "Canale già collegato",
+  "connectors.conflict.title_refused": "Impossibile collegare questo canale",
   "connectors.conflict.body_server": "Questo canale è già collegato a Postory. Se non sei stato tu, o se usi più account Postory e ti serve lo stesso canale collegato a più di uno, chiedi a chi gestisce questo server Postory.",
   "connectors.conflict.owner_google": "Questo canale è collegato a un altro account Postory che accede con Google ({email}). Esci, poi accedi a quell’account per usarlo.",
   "connectors.conflict.owner_email": "Questo canale è collegato a un altro account Postory che accede con email ({email}). Esci, poi accedi a quell’account per usarlo.",

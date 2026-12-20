@@ -77,6 +77,7 @@
   "mcp.scope.import_needs_data": "קבלת נתוני ערוץ דורשת גם את “לקרוא את נתוני הערוצים שלכם”, שאין לסוכן הזה. כדי להפעיל אותה, הסירו את Postory בסוכן ה-AI שלכם והוסיפו אותה שוב.",
   "mcp.scope.import_needs_data_consent": "סמנו “לקרוא את נתוני הערוצים שלכם” כדי להשתמש בזה.",
   "connectors.conflict.title": "הערוץ כבר מחובר",
+  "connectors.conflict.title_refused": "אי אפשר לחבר את הערוץ הזה",
   "connectors.conflict.body_server": "הערוץ הזה כבר מחובר ל-Postory. אם לא אתם עשיתם את זה, או אם יש לכם כמה חשבונות Postory ואתם צריכים את אותו ערוץ מחובר ליותר מאחד, פנו למי שמפעיל את שרת Postory הזה.",
   "connectors.conflict.owner_google": "הערוץ הזה מחובר לחשבון Postory אחר שמתחבר עם Google ({email}). התנתקו, ואז התחברו לחשבון ההוא כדי להשתמש בו.",
   "connectors.conflict.owner_email": "הערוץ הזה מחובר לחשבון Postory אחר שמתחבר עם אימייל ({email}). התנתקו, ואז התחברו לחשבון ההוא כדי להשתמש בו.",

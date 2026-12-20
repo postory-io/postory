@@ -292,9 +292,19 @@ describe("the elements gallery", () => {
   it("duplicates with the files still in Media, and deletes after the confirm", async () => {
     const user = userEvent.setup();
     const requests = captureRequests();
-    mount([wireItem("b-logo", "logo", "Logo", { images: [image("a-1"), image("a-2", false)] })], [
-      http.post(api("/api/elements"), () => HttpResponse.json(wireItem("b-copy", "logo-copy", "Logo Copy", { images: [image("a-1")] }), { status: 201 })),
-      http.delete(api("/api/elements/:id"), () => new HttpResponse(null, { status: 204 })),
+    // The server's list follows the copy and the delete: a change refetches the list 200 ms on, and a fixed list took
+    // the copy's tile away under the delete menu on a slow runner (public CI of 1.0.0).
+    const stored = [wireItem("b-logo", "logo", "Logo", { images: [image("a-1"), image("a-2", false)] })];
+    mount(stored, [
+      http.post(api("/api/elements"), () => {
+        const copy = wireItem("b-copy", "logo-copy", "Logo Copy", { images: [image("a-1")] });
+        stored.push(copy);
+        return HttpResponse.json(copy, { status: 201 });
+      }),
+      http.delete(api("/api/elements/:id"), ({ params }) => {
+        stored.splice(stored.findIndex((item) => item.id === params.id), 1);
+        return new HttpResponse(null, { status: 204 });
+      }),
     ]);
     await menuAction(user, "Logo", "element-duplicate");
     await tileOf("Logo Copy");

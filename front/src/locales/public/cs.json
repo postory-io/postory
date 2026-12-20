@@ -77,6 +77,7 @@
   "mcp.scope.import_needs_data": "Získávání dat kanálu vyžaduje také Čtení dat vašich kanálů, které tento agent nemá. Pro zapnutí odeberte Postory ve svém AI agentovi a přidejte ho znovu.",
   "mcp.scope.import_needs_data_consent": "Pro použití zaškrtněte Čtení dat vašich kanálů.",
   "connectors.conflict.title": "Kanál je už připojen",
+  "connectors.conflict.title_refused": "Tento kanál nelze připojit",
   "connectors.conflict.body_server": "Tento kanál je už připojen k Postory. Pokud jste to nebyli vy, nebo pokud používáte více účtů Postory a potřebujete stejný kanál připojit k více z nich, obraťte se na toho, kdo tento server Postory provozuje.",
   "connectors.conflict.owner_google": "Tento kanál je připojen k jinému účtu Postory, který se přihlašuje přes Google ({email}). Odhlaste se a přihlaste se k tomuto účtu, abyste ho mohli používat.",
   "connectors.conflict.owner_email": "Tento kanál je připojen k jinému účtu Postory, který se přihlašuje e-mailem ({email}). Odhlaste se a přihlaste se k tomuto účtu, abyste ho mohli používat.",

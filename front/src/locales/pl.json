@@ -2190,6 +2190,7 @@
   "connectors.disconnect.x_data_retention": "Zapisane posty i odpowiedzi z X zostaną usunięte. Aby je znów zobaczyć, połącz kanał ponownie i odśwież jego dane.",
   "connectors.disconnect.reconnect_required": "Aby znów używać tego kanału {platform}, trzeba będzie połączyć go ponownie i autoryzować dostęp. Odłączenie nie usuwa postów już opublikowanych na platformie.",
   "connectors.conflict.title": "Kanał jest już połączony",
+  "connectors.conflict.title_refused": "Nie można połączyć tego kanału",
   "connectors.conflict.body_server": "Ten kanał jest już połączony z Postory. Jeśli to nie Ty albo używasz wielu kont Postory i potrzebujesz tego samego kanału w więcej niż jednym, zwróć się do osoby, która prowadzi ten serwer Postory.",
   "connectors.conflict.owner_google": "Ten kanał jest połączony z innym kontem Postory, które loguje się przez Google ({email}). Wyloguj się, potem zaloguj na to konto, aby z niego korzystać.",
   "connectors.conflict.owner_email": "Ten kanał jest połączony z innym kontem Postory, które loguje się e-mailem ({email}). Wyloguj się, potem zaloguj na to konto, aby z niego korzystać.",

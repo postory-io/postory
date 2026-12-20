@@ -11,9 +11,12 @@ An answer that opens with the history's own fixed text (``history.HISTORY_OPENIN
 earlier round, written as text, no call made) is asked once more the same way,
 told to call the tool itself; a second such answer fails the turn as an empty one does.
 
-On the user's own Ollama server the failure is theirs to fix (a model too small to drive the agent's tools, final
-qa: qwen3:0.6b copied the history twice): it raises the subscription's NO_ANSWER line, which says to turn on a larger
-model, never the generic error.
+On the user's own Ollama server an empty answer is most often a call to a tool that is not in the list: the server
+drops it and sends nothing (: qwen3:14b called ``create``, the apply_actions kind, as a tool, twice
+alike). So its second ask carries ``UNLISTED_TOOL_NOTE``, which names the one tool that makes changes. A second empty
+answer there is theirs to fix (a model too small to drive the agent's tools, final qa: qwen3:0.6b copied the
+history twice): it raises the subscription's NO_ANSWER line, which says to turn on a larger model, never the generic
+error.
 """
 
 from __future__ import annotations
@@ -60,6 +63,22 @@ COPIED_HISTORY_NOTE = (
 )
 
 
+#: Said to a model on the user's Ollama server after an empty answer (module docstring).
+UNLISTED_TOOL_NOTE = (
+    "(Postory: your answer reached the user empty. A call to a tool that is not in your list is dropped: call only "
+    "the listed tools, by their exact names. New posts and every change go through apply_actions, e.g. "
+    '{"actions": [{"kind": "create", "brief": "..."}]}; otherwise reply to the user in plain words.)'
+)
+
+
+def _on_ollama(llm: "AnsweringLlm") -> bool:
+    """Whether this call runs on the user's own Ollama server."""
+    from app.services.llm import local_ai
+    from app.services.llm.local_ai_contracts import OLLAMA
+
+    return (llm.engine or local_ai.act_engine()) == OLLAMA
+
+
 def copies_history(responses: list[LlmResponse]) -> bool:
     """True when the answer's first text opens with the history's fixed text and it calls no tool."""
     parts = [p for r in responses for p in ((r.content.parts if r.content else None) or [])]
@@ -75,6 +94,7 @@ class AnsweringLlm(RetryingLiteLlm):
     async def generate_content_async(
         self, llm_request: LlmRequest, stream: bool = False
     ) -> AsyncGenerator[LlmResponse, None]:
+        ollama = None
         for attempt in range(1, ANSWER_ATTEMPTS + 1):
             responses: list[LlmResponse] = []
             async for response in super().generate_content_async(llm_request, stream):
@@ -91,13 +111,19 @@ class AnsweringLlm(RetryingLiteLlm):
                 return
             last = responses[-1] if responses else None
             usage = getattr(last, "usage_metadata", None)
+            if ollama is None:
+                ollama = _on_ollama(self)
             logger.warning("[CHAT_AGENT] model=%s answered nothing (attempt %d of %d) finish=%s out_tokens=%s "
-                           "thoughts=%s", self.model, attempt, ANSWER_ATTEMPTS, getattr(last, "finish_reason", None),
-                           getattr(usage, "candidates_token_count", None), getattr(usage, "thoughts_token_count", None))
+                           "thoughts=%s", "ollama" if ollama else self.model, attempt, ANSWER_ATTEMPTS,
+                           getattr(last, "finish_reason", None), getattr(usage, "candidates_token_count", None),
+                           getattr(usage, "thoughts_token_count", None))
+            if ollama:
+                llm_request.contents = [*(llm_request.contents or []), types.Content(
+                    role="user", parts=[types.Part(text=UNLISTED_TOOL_NOTE)])]
         # On the user's Ollama server it is their model that could not drive the agent: say so, and what helps.
-        from app.services.llm import local_ai
-        from app.services.llm.local_ai_contracts import OLLAMA
-        if (self.engine or local_ai.act_engine()) == OLLAMA:
+        if ollama:
+            from app.services.llm import local_ai
+            from app.services.llm.local_ai_contracts import OLLAMA
             from app.services.llm.local_ai_errors import NO_ANSWER, SubscriptionError
             raise local_ai.failed(SubscriptionError(OLLAMA, NO_ANSWER))
         raise EmptyModelAnswer(f"{self.model} answered nothing {ANSWER_ATTEMPTS} times")

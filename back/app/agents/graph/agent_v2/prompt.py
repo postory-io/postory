@@ -792,6 +792,31 @@ def connectors_block(state: Any) -> str:
     return "\n".join(lines) + "\n\n"
 
 
+def _video_fit_line(state: Any, left: int) -> str:
+    """In a video turn or chat (the Video Director taken, or a video card before), what ``left`` credits make, by code:
+    the Credits rule asks for a planned video's price, which the agent cannot know unread (
+    a 10 s Seedance 2.5 Draft plan, 155 credits, to a user with 15, no price said; the rule of alone did not
+    hold, and's line comes only under a card). "" in any other turn."""
+    from app.agents.graph.agent_v2.video_series import video_chat
+    from app.agents.shared.turn_skills import active_skills
+    from app.services.videos.catalog.registry import GENERATORS
+    from app.services.videos.models import fits_within, price_credits
+
+    if not (active_skills(state, ("video",)) or video_chat(state)):
+        return ""
+    draft = next((m for m in GENERATORS.values() if "draft" in m.roles), None)
+    anchor = ""
+    if draft is not None:
+        aspect = "16:9" if "16:9" in draft.aspects else draft.aspects[0]
+        ten = price_credits(draft, resolution=draft.default_resolution, aspect=aspect, seconds=10, sound=True)
+        anchor = f" (a 10 s {draft.label} take is {ten})"
+    fits = fits_within(left)
+    if not fits:
+        return f"They pay for no AI video now{anchor}: say so before any video plan or model pick. "
+    return (f"An AI video they pay for now: {fits}; any other model, length or resolution costs more{anchor} and is "
+            "refused at Generate. ")
+
+
 def credits_block(state: Any) -> str:
     """What the user can spend after this message (``TURN_CREDITS_LEFT_KEY``), so a video or picture planned past it
     says so before asking for a model or a confirm (three plans of a
@@ -821,7 +846,8 @@ def credits_block(state: Any) -> str:
         )
     return (
         "## Credits\n"
-        f"The user has {left} credits after this message. {posts_line(state, left)}Only when an AI video or picture you plan, recommend or "
+        f"The user has {left} credits after this message. {posts_line(state, left)}{_video_fit_line(state, left)}"
+        "Only when an AI video or picture you plan, recommend or "
         "offer costs more than that: say in the reply, before asking them to pick a model or confirm, what it costs, "
         f"that they have {left}, and what fits them now (a shorter or cheaper take, if any does), with "
         f"[Buy credits]({BUY_CREDITS_PATH}) as written. Otherwise say nothing of credits.\n\n"

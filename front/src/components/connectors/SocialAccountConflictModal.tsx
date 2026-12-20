@@ -15,7 +15,7 @@ import { SUPPORT_EMAIL } from "@/edition/site";
 import { parseSignInHint } from "@/lib/signInHint";
 import type { SignInHint, SocialAccountConflictDetail } from "@/services/api";
 
-function useConflictCopy(hint: SignInHint | null): string {
+function useConflictCopy(hint: SignInHint | null, reason?: string): string {
   const intl = useIntl();
   const email = hint?.email_masked;
   if (hint?.method === "google" && email) {
@@ -58,7 +58,7 @@ function useConflictCopy(hint: SignInHint | null): string {
       { email },
     );
   }
-  return conflictBody(intl);
+  return conflictBody(intl, reason);
 }
 
 /**
@@ -79,7 +79,7 @@ export function SocialAccountConflictModal({
   // Only a hint the copy can name (a masked address) offers the switch.
   const hint = parseSignInHint(conflict?.owner_hint);
   const knownOwner = Boolean(hint?.email_masked);
-  const copy = useConflictCopy(knownOwner ? hint : null);
+  const copy = useConflictCopy(knownOwner ? hint : null, conflict?.reason);
 
   return (
     <ResponsiveModal
@@ -91,10 +91,15 @@ export function SocialAccountConflictModal({
       <ResponsiveModalContent data-testid="social-account-conflict-modal">
         <ResponsiveModalHeader>
           <ResponsiveModalTitle>
-            {intl.formatMessage({
-              id: "connectors.conflict.title",
-              defaultMessage: "Channel already connected",
-            })}
+            {conflict?.reason
+              ? intl.formatMessage({
+                  id: "connectors.conflict.title_refused",
+                  defaultMessage: "Can't connect this channel",
+                })
+              : intl.formatMessage({
+                  id: "connectors.conflict.title",
+                  defaultMessage: "Channel already connected",
+                })}
           </ResponsiveModalTitle>
           <ResponsiveModalDescription className="text-sm text-muted-foreground">
             {copy}

@@ -216,7 +216,7 @@ def test_an_id_outside_the_board_and_the_list_is_refused(db, chat):
 
 def test_the_horizon_refuses_by_code(db, chat):
     user, connection = chat
-    at = _local(1)
+    at = _local(2)  # 1 to 2 minutes ahead: _local(1) is already past when the turn crosses a minute
     state = _state(connection, "post it then", posts=[_board_post(connection)])
 
     results, _saved = run_plan(str(user.id), state, _plan(

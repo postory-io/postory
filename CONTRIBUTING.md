@@ -2,6 +2,14 @@
 
 Thank you for helping. Bug reports, fixes, translations, network guides and new features are all welcome.
 
+## Where to start
+
+- Tasks labelled [good first issue](https://github.com/postory-io/postory/labels/good%20first%20issue) are small and well scoped;
+  [help wanted](https://github.com/postory-io/postory/labels/help%20wanted) ones need more hands or a test on your setup. Comment on
+  the issue to take it, so two people do not do the same work.
+- Not sure yet? Talk it through in [Discussions → Contributing](https://github.com/postory-io/postory/discussions/categories/contributing).
+- Questions about running Postory go to [Discussions → Q&A](https://github.com/postory-io/postory/discussions/categories/q-a), not to an issue.
+
 ## Before you start
 
 - **A bug:** open an issue with the bug form: what you did, what you expected, what happened, and the logs
@@ -19,13 +27,16 @@ is reviewed and discussed here, on GitHub, as usual, but it is not merged with G
 2. The next sync publishes them here, and GitHub marks your pull request as **merged**, with your commits in the
    history.
 
+On your first pull request GitHub holds the **CI** run until a maintainer approves it; that wait is normal, not a failure.
 It can take a few days between approval and the sync. Please do not rebase or force-push after approval: the import
 pins the exact commit that was reviewed.
 
 ## The Contributor License Agreement
 
-Your first pull request asks you to sign the [Contributor License Agreement](CLA.md) by leaving a comment; a bot
-checks it. You keep the copyright of your work. The agreement lets Postory use your contribution in the open edition
+Your first pull request asks you to sign the [Contributor License Agreement](CLA.md) by leaving a comment: post exactly the
+sentence the bot gives (`I have read the CLA Document and I hereby sign the CLA`). If the **CLA** check stays red afterwards,
+comment `recheck`. Every author of a commit in the pull request signs once, with the GitHub account the commits are linked to.
+A bot checks it. You keep the copyright of your work. The agreement lets Postory use your contribution in the open edition
 under the AGPL and also in other products under other terms, including the hosted Postory Cloud. A pull request
 cannot be imported until it is signed.
 

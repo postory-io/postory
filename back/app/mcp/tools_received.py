@@ -30,7 +30,7 @@ from typing import Annotated, Optional
 import anyio.to_thread
 from pydantic import Field
 
-from app.mcp import auto_refresh, content_selection, post_refs, received_ops, reply_prep_ops
+from app.mcp import auto_refresh, confirm_store, content_selection, post_refs, received_ops, reply_prep_ops
 from app.mcp.auth import resolve_caller
 from app.mcp.common import (
     clamp,
@@ -262,5 +262,7 @@ async def get_replies_to_answer(
     )
     auto_refresh.annotate(loaded.get("freshness"), refreshed)
     return await anyio.to_thread.run_sync(
-        functools.partial(reply_prep_ops.build_reply_prep, loaded, per_reply=per)
+        functools.partial(
+            reply_prep_ops.build_reply_prep, loaded, per_reply=per, api_key=confirm_store.by_api_key(caller),
+        )
     )

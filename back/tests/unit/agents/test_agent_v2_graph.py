@@ -397,6 +397,25 @@ async def test_two_empty_answers_on_the_users_ollama_say_their_model_could_not_r
     assert "larger one" in raised.value.user_message
 
 
+async def test_an_empty_answer_on_the_users_ollama_is_asked_again_told_the_listed_tools(monkeypatch):
+    """qwen3:14b called ``create`` (an apply_actions kind) as a tool; Ollama dropped the call and
+    sent an empty answer, and the same request asked again got the same. Its second ask names apply_actions."""
+    from app.agents.graph.agent_v2.model import UNLISTED_TOOL_NOTE
+    from app.services.llm import local_ai
+
+    monkeypatch.setattr(local_ai, "act_engine", lambda *a, **k: "ollama")
+    call = _reply(types.Part(function_call=types.FunctionCall(name="apply_actions", args={})))
+    out, calls = await _ask(monkeypatch, _reply(), call)
+    assert out == [call] and len(calls) == 2
+    assert calls[1].contents[-1].parts[0].text == UNLISTED_TOOL_NOTE and "apply_actions" in UNLISTED_TOOL_NOTE
+
+
+async def test_an_empty_answer_off_ollama_is_asked_again_unchanged(monkeypatch):
+    good = _reply(types.Part(text="Hi!"))
+    out, calls = await _ask(monkeypatch, _reply(), good)
+    assert out == [good] and not calls[1].contents
+
+
 # --- a failed turn (B1 qa round 1) ------------------------------------------------------------ #
 def _event(author, text="", invocation="i1", scope=None, thought=False):
     parts = [types.Part(text=text, thought=thought)] if text else []

@@ -77,6 +77,7 @@
   "mcp.scope.import_needs_data": "Kanaldaten abzurufen braucht auch „Deine Kanaldaten lesen“, was dieser Agent nicht hat. Um es zu aktivieren, entferne Postory in deinem KI-Agent und füge es erneut hinzu.",
   "mcp.scope.import_needs_data_consent": "Setze das Häkchen bei „Deine Kanaldaten lesen“, um das zu nutzen.",
   "connectors.conflict.title": "Kanal bereits verbunden",
+  "connectors.conflict.title_refused": "Dieser Kanal kann nicht verbunden werden",
   "connectors.conflict.body_server": "Dieser Kanal ist bereits mit Postory verbunden. Wenn du das nicht warst oder wenn du mehrere Postory-Accounts nutzt und denselben Kanal mit mehr als einem verbinden musst, wende dich an die Person, die diesen Postory-Server betreibt.",
   "connectors.conflict.owner_google": "Dieser Kanal ist mit einem anderen Postory-Account verbunden, der sich mit Google anmeldet ({email}). Melde dich ab und dann bei diesem Account an, um ihn zu nutzen.",
   "connectors.conflict.owner_email": "Dieser Kanal ist mit einem anderen Postory-Account verbunden, der sich mit E-Mail anmeldet ({email}). Melde dich ab und dann bei diesem Account an, um ihn zu nutzen.",

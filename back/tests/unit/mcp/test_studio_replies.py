@@ -457,8 +457,8 @@ def test_a_send_rereads_the_draft_under_the_post_lock(db, fake_redis, solo, disp
     made, _refused, offers = _offer(db, user, ("5001", "thanks!"))
     real_reconfirm = send_ops._reconfirm
 
-    def reconfirm_then_chat_a_cancels(session, u, post, target, entry):
-        pf = real_reconfirm(session, u, post, target, entry)
+    def reconfirm_then_chat_a_cancels(session, caller, u, post, target, entry):
+        pf = real_reconfirm(session, caller, u, post, target, entry)
         session.execute(text("DELETE FROM posts WHERE id = :p AND user_id = :u"), {"p": post.id, "u": u.id})
         return pf
 

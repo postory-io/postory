@@ -2190,6 +2190,7 @@
   "connectors.disconnect.x_data_retention": "已保存的 X 帖子和回复将被删除。要再次查看，请重新连接该频道并刷新其数据。",
   "connectors.disconnect.reconnect_required": "要再次使用此 {platform} 频道，你需要重新连接并授权访问。断开连接不会删除已在平台上发布的帖子。",
   "connectors.conflict.title": "频道已连接",
+  "connectors.conflict.title_refused": "无法连接此频道",
   "connectors.conflict.body_server": "此频道已连接到 Postory。如果这不是你本人操作，或者你有多个 Postory 账号且需要将同一频道连接到多个账号，请联系这台 Postory 服务器的管理员。",
   "connectors.conflict.owner_google": "此频道已连接到另一个使用 Google 登录的 Postory 账号（{email}）。请退出登录，然后登录该账号来使用它。",
   "connectors.conflict.owner_email": "此频道已连接到另一个使用邮箱登录的 Postory 账号（{email}）。请退出登录，然后登录该账号来使用它。",

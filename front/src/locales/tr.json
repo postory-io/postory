@@ -2190,6 +2190,7 @@
   "connectors.disconnect.x_data_retention": "Kaydedilmiş X gönderileri ve yanıtları kaldırılacak. Yeniden görmek için kanalı yeniden bağlayıp verilerini yenileyin.",
   "connectors.disconnect.reconnect_required": "Bu {platform} kanalını yeniden kullanmak için yeniden bağlanıp erişime izin vermeniz gerekir. Bağlantıyı kesmek, platformda zaten yayınlanmış gönderileri silmez.",
   "connectors.conflict.title": "Kanal zaten bağlı",
+  "connectors.conflict.title_refused": "Bu kanal bağlanamıyor",
   "connectors.conflict.body_server": "Bu kanal zaten Postory’ye bağlı. Bunu siz yapmadıysanız ya da birden fazla Postory hesabınız olup aynı kanalı birden fazlasına bağlamanız gerekiyorsa bu Postory sunucusunu yöneten kişiye başvurun.",
   "connectors.conflict.owner_google": "Bu kanal, Google ile giriş yapan başka bir Postory hesabına bağlı ({email}). Kullanmak için çıkış yapın, sonra o hesaba giriş yapın.",
   "connectors.conflict.owner_email": "Bu kanal, e-postayla giriş yapan başka bir Postory hesabına bağlı ({email}). Kullanmak için çıkış yapın, sonra o hesaba giriş yapın.",

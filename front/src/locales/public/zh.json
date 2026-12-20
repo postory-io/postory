@@ -77,6 +77,7 @@
   "mcp.scope.import_needs_data": "获取频道数据还需要“读取你的频道数据”权限，而此智能体没有。要开启它，请在你的 AI 智能体中移除 Postory，然后重新添加。",
   "mcp.scope.import_needs_data_consent": "请勾选“读取你的频道数据”才能使用。",
   "connectors.conflict.title": "频道已连接",
+  "connectors.conflict.title_refused": "无法连接此频道",
   "connectors.conflict.body_server": "此频道已连接到 Postory。如果这不是你本人操作，或者你有多个 Postory 账号且需要将同一频道连接到多个账号，请联系这台 Postory 服务器的管理员。",
   "connectors.conflict.owner_google": "此频道已连接到另一个使用 Google 登录的 Postory 账号（{email}）。请退出登录，然后登录该账号来使用它。",
   "connectors.conflict.owner_email": "此频道已连接到另一个使用邮箱登录的 Postory 账号（{email}）。请退出登录，然后登录该账号来使用它。",

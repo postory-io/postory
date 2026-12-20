@@ -316,6 +316,11 @@ class FreshVolume(unittest.TestCase):
         finally:
             shutil.rmtree(root)
 
+    def test_the_image_does_not_run_as_root(self):
+        dockerfile = read(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Dockerfile"))
+        users = [line.split()[1] for line in dockerfile.splitlines() if line.startswith("USER ")]
+        self.assertEqual(users[-1:], ["node"])  # uid 1000: the compose files' ai-bridge-init chowns /auth to it
+
     def test_the_image_sets_every_declared_login_home(self):
         dockerfile = read(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Dockerfile"))
         for module in common.registry().values():

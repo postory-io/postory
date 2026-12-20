@@ -1,7 +1,7 @@
 import type { IntlShape } from "react-intl";
 
 /** The conflict modal's words when no other account's sign-in can be named: who to ask: whoever runs this server. */
-export function conflictBody(intl: IntlShape): string {
+export function conflictBody(intl: IntlShape, ...[]: [reason?: string]): string {
   return intl.formatMessage({
     id: "connectors.conflict.body_server",
     defaultMessage:

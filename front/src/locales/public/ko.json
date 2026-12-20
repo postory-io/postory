@@ -77,6 +77,7 @@
   "mcp.scope.import_needs_data": "채널 데이터를 가져오려면 이 에이전트에 없는 ‘채널 데이터 읽기’ 권한도 필요해요. 켜려면 AI 에이전트에서 Postory를 삭제한 뒤 다시 추가하세요.",
   "mcp.scope.import_needs_data_consent": "이 기능을 쓰려면 ‘채널 데이터 읽기’를 선택하세요.",
   "connectors.conflict.title": "이미 연결된 채널이에요",
+  "connectors.conflict.title_refused": "이 채널은 연결할 수 없어요",
   "connectors.conflict.body_server": "이 채널은 이미 Postory에 연결돼 있어요. 본인이 한 일이 아니거나 Postory 계정을 여러 개 써서 같은 채널을 둘 이상 연결해야 한다면 이 Postory 서버를 운영하는 사람에게 문의하세요.",
   "connectors.conflict.owner_google": "이 채널은 Google로 로그인하는 다른 Postory 계정({email})에 연결돼 있어요. 로그아웃한 뒤 그 계정으로 로그인해 사용하세요.",
   "connectors.conflict.owner_email": "이 채널은 이메일로 로그인하는 다른 Postory 계정({email})에 연결돼 있어요. 로그아웃한 뒤 그 계정으로 로그인해 사용하세요.",

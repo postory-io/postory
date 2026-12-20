@@ -156,7 +156,10 @@ it("refuses the selected card's Recreate when another tab archived it: no turn, 
   const fresh = wireSession({ posts: [wirePost("p2", { post: "Kept post" })] });
   const select = selectRecorder(true, fresh);
   const sends = sendRecorder(fresh);
-  server.use(...sessionHandlers({ session: [stale, fresh] }).handlers, select.handler, sends.handler);
+  // The read drops p1 only once this tab has asked to select it: a refetch before the click (a loaded suite)
+  // took the card away with its menu.
+  const read = http.get(api(`/api/sessions/${SESSION_ID}`), () => HttpResponse.json(select.bodies.length ? fresh : stale));
+  server.use(read, ...sessionHandlers({ session: stale }).handlers, select.handler, sends.handler);
   const user = userEvent.setup();
   renderChatPage(<PostDetailPage />);
 

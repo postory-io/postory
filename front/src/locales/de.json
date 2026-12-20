@@ -2190,6 +2190,7 @@
   "connectors.disconnect.x_data_retention": "Gespeicherte X-Beiträge und -Antworten werden entfernt. Um sie wieder zu sehen, verbinde den Kanal neu und aktualisiere seine Daten.",
   "connectors.disconnect.reconnect_required": "Um diesen {platform}-Kanal wieder zu nutzen, musst du ihn neu verbinden und den Zugriff autorisieren. Das Trennen löscht keine Beiträge, die bereits auf der Plattform veröffentlicht sind.",
   "connectors.conflict.title": "Kanal bereits verbunden",
+  "connectors.conflict.title_refused": "Dieser Kanal kann nicht verbunden werden",
   "connectors.conflict.body_server": "Dieser Kanal ist bereits mit Postory verbunden. Wenn du das nicht warst oder wenn du mehrere Postory-Accounts nutzt und denselben Kanal mit mehr als einem verbinden musst, wende dich an die Person, die diesen Postory-Server betreibt.",
   "connectors.conflict.owner_google": "Dieser Kanal ist mit einem anderen Postory-Account verbunden, der sich mit Google anmeldet ({email}). Melde dich ab und dann bei diesem Account an, um ihn zu nutzen.",
   "connectors.conflict.owner_email": "Dieser Kanal ist mit einem anderen Postory-Account verbunden, der sich mit E-Mail anmeldet ({email}). Melde dich ab und dann bei diesem Account an, um ihn zu nutzen.",

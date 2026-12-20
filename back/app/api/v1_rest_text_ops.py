@@ -190,11 +190,12 @@ OPERATION_TEXT: dict[str, dict[str, str]] = {
         "times inside that window.",
     },
     "replies_to_answer": {
-        "note": f"Draft one answer per reply, in the style of that reply's examples. Then call {_REPLIES} with "
-        "items of {reply_to, text} (reply_to = the item's id) and no token: it sends nothing and returns the "
-        "price. Show the user the exact answers and cost.credits_total; only their yes after that preview lets "
-        f"you call {_REPLIES} again with the confirmation_token. A refused item has a reply_url to post it by "
-        "hand; one with no reply_url is answered in the user's notifications.",
+        # Every REST caller is a key, and the key is the consent.
+        "note": f"Draft one answer per reply, in the style of that reply's examples. To send them, call {_REPLIES} "
+        "with items of {reply_to, text} (reply_to = the item's id) and no token: it sends nothing and returns the "
+        f"price. Then call {_REPLIES} again with its confirmation_token: an API key needs no approval and no yes. "
+        "A refused item has a reply_url to post it by hand; one with no reply_url is answered in the user's "
+        "notifications.",
     },
     "generation_media": {
         "hint": "Each `media` item is a public https:// link to the file itself or a media library id "

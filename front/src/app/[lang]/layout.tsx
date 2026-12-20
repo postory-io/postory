@@ -23,6 +23,7 @@ import { ReconnectHost } from "@/components/connectors/ReconnectHost";
 import { BootScript } from "@/components/BootScript";
 import { XSignInReturnRedirect } from "@/components/auth/XSignInReturnRedirect";
 import { PlanCheckoutCancelWatch } from "@/components/billing/plans/PlanCheckoutCancelWatch";
+import { OpenSourceAnnouncement } from "@/components/promo/OpenSourceAnnouncement";
 import { CAPTURE_BOOT_SCRIPT } from "@/components/start/capture/captureStash";
 import { TRANSLATED_DOM_GUARD_SCRIPT } from "@/lib/translatedDomGuard";
 import { preload } from "react-dom";
@@ -165,6 +166,8 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
                         <XSignInReturnRedirect />
                         {/* Back from a plan's checkout page unpaid (`?checkout=cancel`), on any page. */}
                         <PlanCheckoutCancelWatch />
+                        {/* "Postory is now open source", 10 s after landing, until closed once (cloud only). */}
+                        <OpenSourceAnnouncement />
                       </TooltipProvider>
                     </ThemeProvider>
                   </ProcessingSessionProvider>

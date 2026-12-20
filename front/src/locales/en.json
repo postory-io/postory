@@ -2435,6 +2435,7 @@
   "connectors.disconnect.x_data_retention": "Saved X posts and replies will be removed. To see them again, reconnect the channel and refresh its data.",
   "connectors.disconnect.reconnect_required": "To use this {platform} channel again, you will need to reconnect and authorize access. Disconnecting does not delete posts already published on the platform.",
   "connectors.conflict.title": "Channel already connected",
+  "connectors.conflict.title_refused": "Can't connect this channel",
   "connectors.conflict.body_server": "This channel is already connected to Postory. If this wasn't you, or if you use multiple Postory accounts and need the same channel connected to more than one, ask whoever runs this Postory server.",
   "connectors.conflict.owner_google": "This channel is connected to another Postory account that signs in with Google ({email}). Sign out, then sign in to that account to use it.",
   "connectors.conflict.owner_email": "This channel is connected to another Postory account that signs in with email ({email}). Sign out, then sign in to that account to use it.",

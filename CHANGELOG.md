@@ -19,6 +19,26 @@ how to update: [docs/updating.md](docs/updating.md). A step you must take by han
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-20
+
+### Added
+- The sources and build scripts of the GPL and LGPL components in each published image come with it, as
+  `postory-back:<version>-sources` and `postory-front:<version>-sources` (see THIRD_PARTY_NOTICES.md).
+
+### Changed
+- Reading the replies to answer through an API key (MCP and REST) no longer tells the AI app to wait for a yes before
+  sending: the key is the consent. A signed-in AI app is asked as before.
+
+### Fixed
+- With a local Ollama model the chat no longer fails with "turn on a larger model" when the model answers empty: the
+  retry now tells it that only the listed tools run and that posts go through `apply_actions`.
+
+### Security
+- The subscription bridge (`ai-bridge`) and the command-line apps in it run as an unprivileged user, not root. Your
+  logins are kept: rebuild it (`docker compose build ai-bridge`) and `docker compose up -d`. If you go back to 1.0.0,
+  give the logins back to root first, before `git checkout`: `docker compose stop ai-bridge`, then
+  `docker compose run --rm --no-deps --entrypoint chown ai-bridge-init -R 0:0 /auth`.
+
 ## [1.0.0] — first public release
 
 The open edition of Postory, to run on your own server with your own keys.

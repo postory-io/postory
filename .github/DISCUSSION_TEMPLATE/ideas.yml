@@ -1,0 +1,18 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Say the problem first, then the idea. Every capability works by hand, in the Postory Agent chat, over MCP and the REST API.
+        Team and agency features (roles, client workspaces, approvals, white label, SSO) are part of Postory Cloud, not this repository.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do, and what gets in the way
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like
+    validations:
+      required: true

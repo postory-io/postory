@@ -77,6 +77,7 @@
   "mcp.scope.import_needs_data": "Lấy dữ liệu kênh cũng cần Đọc dữ liệu kênh của bạn, mà agent này không có. Để bật, hãy gỡ Postory khỏi AI agent của bạn và thêm lại.",
   "mcp.scope.import_needs_data_consent": "Hãy chọn Đọc dữ liệu kênh của bạn để dùng việc này.",
   "connectors.conflict.title": "Kênh đã được kết nối",
+  "connectors.conflict.title_refused": "Không thể kết nối kênh này",
   "connectors.conflict.body_server": "Kênh này đã được kết nối với Postory. Nếu không phải bạn, hoặc nếu bạn dùng nhiều tài khoản Postory và cần kết nối cùng một kênh với nhiều hơn một tài khoản, hãy hỏi người quản lý máy chủ Postory này.",
   "connectors.conflict.owner_google": "Kênh này được kết nối với một tài khoản Postory khác đăng nhập bằng Google ({email}). Hãy đăng xuất, rồi đăng nhập tài khoản đó để dùng.",
   "connectors.conflict.owner_email": "Kênh này được kết nối với một tài khoản Postory khác đăng nhập bằng email ({email}). Hãy đăng xuất, rồi đăng nhập tài khoản đó để dùng.",

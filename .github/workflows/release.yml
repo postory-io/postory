@@ -7,6 +7,9 @@
 # Antigravity command-line tools, whose licences let each person install them but not us hand them out inside an
 # image. Every server builds it itself, from those makers' own downloads.
 #
+# Beside each image goes postory-back:1.2.3-sources and postory-front:1.2.3-sources: the sources and build scripts of
+# the third-party GPL and LGPL work inside it, at the exact versions it holds (.github/sources/collect.py).
+#
 # Each architecture builds on its own kind of runner (emulating arm64 would take the front's build hours), by
 # digest; the last job joins the two into one tag.
 name: release
@@ -115,3 +118,30 @@ jobs:
         run: |
           docker buildx imagetools create $(printf -- '-t %s ' $TAGS) $(printf "$IMAGE@sha256:%s " *)
       - run: docker buildx imagetools inspect "${{ env.REGISTRY }}/postory-${{ matrix.image }}:${{ steps.meta.outputs.version }}"
+
+  sources:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [back, front]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - env:
+          IMAGE: ${{ env.REGISTRY }}/postory-${{ matrix.image }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          python3 .github/sources/collect.py "$IMAGE:$version" "$RUNNER_TEMP/sources"
+          printf 'FROM scratch\nLABEL org.opencontainers.image.source=https://github.com/%s\nCOPY . /\n' "$GITHUB_REPOSITORY" \
+            > "$RUNNER_TEMP/Dockerfile"
+          docker build --provenance=false -f "$RUNNER_TEMP/Dockerfile" -t "$IMAGE:$version-sources" "$RUNNER_TEMP/sources"
+          docker push "$IMAGE:$version-sources"

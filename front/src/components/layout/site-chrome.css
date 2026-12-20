@@ -188,10 +188,8 @@
 .pf-foot .grid > div { padding: 40px 22px 36px; }
 .pf-foot .grid > div:first-child { padding-left: var(--gut, 34px); }
 .pf-foot .grid > div:last-child { padding-right: var(--gut, 34px); }
-/* A longer language's line leaves no room beside it: the X link goes under it, never squeezed. */
 .pf-foot .by {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px;
-  color: var(--faint); font-family: var(--body); font-size: 13px;
+  display: flex; gap: 10px; margin-top: 16px;
 }
 .pf-foot .by a {
   flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 999px;

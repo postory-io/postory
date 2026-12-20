@@ -298,8 +298,24 @@ services:
 
   # Your own Claude, ChatGPT, Grok or Gemini subscription instead of an API key, for the owner alone.
   # Started only with COMPOSE_PROFILES=subscriptions in .env.
+  # Gives the login volume to the bridge's user before it starts: logins an earlier release wrote belong to root.
+  ai-bridge-init:
+    image: valkey/valkey:9-alpine
+    profiles: [subscriptions]
+    user: "0:0"
+    entrypoint: ["chown", "-R", "1000:1000", "/auth"]
+    network_mode: none
+    volumes:
+      - ai-auth:/auth
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH]
+    security_opt: ["no-new-privileges:true"]
+
   ai-bridge:
     build: ./local_ai
+    depends_on:
+      ai-bridge-init: {condition: service_completed_successfully}
     profiles: [subscriptions]
     restart: unless-stopped
     mem_limit: 2g

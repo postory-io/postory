@@ -64,6 +64,17 @@ GPL and LGPL components are used unmodified, as separate libraries and programs,
 
 ### Where to get their source
 
+Every release publishes, beside each image and in the same registry, the sources and build scripts of the GPL and
+LGPL components at the exact versions that image holds: `ghcr.io/postory-io/postory-back:<version>-sources` and
+`ghcr.io/postory-io/postory-front:<version>-sources`. To copy them out:
+
+```sh
+docker create --name postory-sources ghcr.io/postory-io/postory-back:<version>-sources none
+docker cp postory-sources:/. ./postory-sources && docker rm postory-sources
+```
+
+Version 1.0.0 has no such image; its sources are upstream, at the places below, and under the written offer.
+
 - Debian packages: the exact versions are listed by `dpkg -l` inside the image; their source is at
   https://sources.debian.org and, for any past version, https://snapshot.debian.org.
 - PyAV and its FFmpeg build: https://github.com/PyAV-Org/PyAV and https://github.com/PyAV-Org/pyav-ffmpeg, at the tag of

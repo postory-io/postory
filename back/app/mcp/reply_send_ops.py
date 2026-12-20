@@ -78,16 +78,22 @@ _DRAFT_CHANGED = (
     "preview, and confirm with its confirmation_token after the user's yes. "
     "Do not use preflight_publish or publish_draft for replies."
 )
+#: An API key is the consent: nothing is waited for.
+_DRAFT_CHANGED_KEY = _DRAFT_CHANGED.replace(
+    "show that preview, and confirm with its confirmation_token after the user's yes. ",
+    "and confirm with its confirmation_token. ",
+)
 
 
-def _reconfirm(db, user, post, target, entry: dict):
+def _reconfirm(db, caller, user, post, target, entry: dict):
     """``reconfirm`` with the batch remedy for a changed reply; code kept."""
     try:
         return reconfirm(db, user, post, target, entry)
     except McpFailure as exc:
         if exc.code != "draft_changed":
             raise
-        raise McpFailure(_DRAFT_CHANGED, code="draft_changed", message_id="reply_draft_changed") from exc
+        text = _DRAFT_CHANGED_KEY if confirm_store.by_api_key(caller) else _DRAFT_CHANGED
+        raise McpFailure(text, code="draft_changed", message_id="reply_draft_changed") from exc
 
 
 def _changed_note(results: list, rest: bool = False) -> Optional[str]:
@@ -253,7 +259,7 @@ def _send_now(db, caller, user, record: dict, entry: dict, *, at, key) -> dict:
         db, caller, user, UUID(entry["post_id"]), UUID(entry["connection_id"])
     )
     publish_guards.require_publishable(db, post, target, allow_republish=False)
-    pf = _reconfirm(db, user, post, target, entry)
+    pf = _reconfirm(db, caller, user, post, target, entry)
     # Account lock FIRST, then the post's (`services/publish/locks.py`). Both
     # live until the commit `dispatch_direct_publish` makes, so the pace check
     # below is still held when the row lands.
@@ -331,7 +337,7 @@ def _queue(db, caller, user, record: dict, entry: dict, *, at, key) -> dict:
             "scheduled_at": iso(existing.scheduled_at), "already_scheduled": True,
             "_slot": existing.scheduled_at,
         }
-    pf = _reconfirm(db, user, post, target, entry)
+    pf = _reconfirm(db, caller, user, post, target, entry)
     # Held until `schedule_post`'s one commit after its insert: the `with` marks
     # the region, the transaction is what actually holds the advisory lock.
     with account_pace_lock(db, user.id, target.id):

@@ -12,7 +12,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.mcp import confirm_store, key_catalog, multi_publish
+from app.api.v1_rest_text import REST_TEXT
+from app.api.v1_rest_text_ops import OPERATION_TEXT
+from app.mcp import confirm_store, key_catalog, multi_publish, reply_prep_ops, reply_send_ops
 from app.mcp.registry import TOOL_MANIFEST
 
 pytestmark = pytest.mark.unit
@@ -54,3 +56,15 @@ def test_several_accounts_ask_a_key_for_nothing_and_an_app_for_a_yes():
     assert "yes" not in multi_publish._summary([entry, entry])["note"]
     chat = {**entry, "approval_status": confirm_store.NEEDS_CHAT_YES}
     assert "next message says yes" in multi_publish._summary([chat, chat])["note"]
+
+
+def test_the_replies_read_tells_a_key_to_wait_for_no_yes():
+    """The note rides in the body, past the middleware that rewords the tool texts: REST and /mcp each have theirs."""
+    for note in (reply_prep_ops.KEY_NOTE, OPERATION_TEXT["replies_to_answer"]["note"]):
+        assert "needs no approval and no yes" in note, note
+        for ask in ("only a yes", "only their yes", "consent to send", "Show the user the exact"):
+            assert ask not in note, (ask, note)
+    assert "only a yes given after that preview" in reply_prep_ops.NOTE
+    for text in (reply_send_ops._DRAFT_CHANGED_KEY, REST_TEXT["reply_draft_changed"]["message"]):
+        assert "yes" not in text and "confirm with its confirmation_token" in text, text
+    assert "Close by asking" not in reply_prep_ops.KEY_FORMAT and "Close by asking" in reply_prep_ops.REPLY_FORMAT

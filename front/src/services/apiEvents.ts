@@ -255,6 +255,8 @@ export interface SocialAccountConflictDetail {
   message?: string;
   /** Present when the owner is known (the caller just proved control via OAuth). */
   owner_hint?: SignInHint | null;
+  /** Why, when it is not a channel connected elsewhere now (an edition's own case). */
+  reason?: string;
 }
 
 export function isSocialAccountConflictDetail(

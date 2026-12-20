@@ -77,6 +77,7 @@
   "mcp.scope.import_needs_data": "チャンネルデータの取得には「チャンネルデータを読み取る」も必要ですが、このエージェントにはありません。オンにするには、AIエージェントでPostoryを削除して、もう一度追加してください。",
   "mcp.scope.import_needs_data_consent": "これを使うには、「チャンネルデータを読み取る」にチェックを入れてください。",
   "connectors.conflict.title": "チャンネルはすでに連携されています",
+  "connectors.conflict.title_refused": "このチャンネルは連携できません",
   "connectors.conflict.body_server": "このチャンネルはすでにPostoryに連携されています。心当たりがない場合や、複数のPostoryアカウントで同じチャンネルを連携する必要がある場合は、このPostoryサーバーの管理者にお問い合わせください。",
   "connectors.conflict.owner_google": "このチャンネルは、Googleでログインする別のPostoryアカウント（{email}）に連携されています。ログアウトして、そのアカウントでログインして使ってください。",
   "connectors.conflict.owner_email": "このチャンネルは、メールでログインする別のPostoryアカウント（{email}）に連携されています。ログアウトして、そのアカウントでログインして使ってください。",

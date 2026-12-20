@@ -52,7 +52,7 @@ DRAFTS_PER_REPLY = 1
 #: from the key beside it, and the tool's docstring says so.
 _EXAMPLE_DROP = ("posted_at", "permalink")
 
-NOTE = (
+_DRAFTING = (
     # Written for DRAFTS_PER_REPLY == 1; the grammar is
     # singular, so a change of the number rewrites this sentence too.
     "Draft one answer per reply in chat, using that reply's examples (the user's "
@@ -60,26 +60,47 @@ NOTE = (
     "follow writer_instructions, when not empty, over both — their style (tone, case, "
     "emoji, words to avoid), never a post-only line (a sign-off, closing, CTA, hashtags) "
     "unless it says it is for replies; "
-    "more options only if the user asks. The user picks or edits the answers; "
-    "that is not yet consent to send. Then: "
-    # `create_draft(reply_to=...)` / `preflight_publish` / `publish_draft` was
-    # this note's route until 2026-09-20; `reply_to` left the draft tools that
-    # day and `answer_replies` became the only one that sends a reply. The note
-    # rides in the response body, so an agent reads it on every call — it named
-    # a parameter that no longer exists (found by P8b, beside the same defect in
-    # `tools_reply`'s docstring).
-    # The old "then answer_replies again after the user approves"
-    # read as if the user's yes to the drafts were the yes to send; a real
-    # batch went out with the 24-credit price seen only by the model.
+    "more options only if the user asks. "
+)
+# `create_draft(reply_to=...)` / `preflight_publish` / `publish_draft` was this
+# note's route until 2026-09-20; `reply_to` left the draft tools that day and
+# `answer_replies` became the only one that sends a reply. The note rides in the
+# response body, so an agent reads it on every call — it named a parameter that
+# no longer exists (found by P8b, beside the same defect in `tools_reply`'s
+# docstring).
+_PREVIEW = (
     "call answer_replies with items of {reply_to, text}, reply_to set to that "
     "item's id (do not start it with @author), and no token: it sends nothing "
-    "and returns the price. Show the user the exact answers, cost.credits_total "
-    "and the pacing; only a yes given after that preview "
-    "lets you call answer_replies again with the confirmation_token. If a reply "
-    "is refused, give them "
+    "and returns the price. "
+)
+_FALLBACK = (
+    "If a reply is refused, give them "
     "the item's reply_url to post it themselves. An item with NO reply_url "
     "is one Postory cannot link to: the user answers that one in their "
     "notifications."
+)
+# The old "then answer_replies again after the user approves" read as
+# if the user's yes to the drafts were the yes to send; a real batch went out
+# with the 24-credit price seen only by the model.
+NOTE = (
+    _DRAFTING
+    + "The user picks or edits the answers; that is not yet consent to send. Then: "
+    + _PREVIEW
+    + "Show the user the exact answers, cost.credits_total "
+    "and the pacing; only a yes given after that preview "
+    "lets you call answer_replies again with the confirmation_token. "
+    + _FALLBACK
+)
+#: A ``pst_`` key's note: the key is the consent, so a
+#: pipeline is never told to wait for a yes nobody will give.
+KEY_NOTE = (
+    _DRAFTING
+    + "To send them, "
+    + _PREVIEW
+    + "Then call answer_replies again with its confirmation_token: this API key "
+    "needs no approval and no yes. Asked to send, do not stop to show drafts first; "
+    "asked only for drafts, show them and send nothing. "
+    + _FALLBACK
 )
 #: A page over several accounts: whose rules an answer follows, and that a batch
 #: is one account's (``answer_replies`` / ``POST /replies`` take one ``connection_id``).
@@ -103,7 +124,7 @@ MERGED_ANSWERS = (
 #: else's thread is named without a handle because the item has none: ``root``
 #: is ``{id, is_mine}``, and the thread's author reaches an item only inside
 #: ``thread``, which this tool never requests (``full_context=False``).
-REPLY_FORMAT = (
+_LAYOUT = (
     'Layout. First line: total and which are shown, e.g. "43 unanswered, newest 5 '
     'below". Then one block per item, in item order, numbered 1..N, continuing '
     "across pages. Block: N. @username (display name), short date; their reply "
@@ -115,10 +136,15 @@ REPLY_FORMAT = (
     '"<short quote of in_reply_to.text>"\'. Then the item\'s permalink. Then '
     "one draft, not starting with an @handle; only when the user asks for more "
     "options, give them as N.1, N.2, N.3. "
-    'A bare reaction (emoji, "nice") still gets a draft, a one-liner. Close '
-    'by asking which answers to keep or edit (e.g. "Pick or edit the answers; '
+    'A bare reaction (emoji, "nice") still gets a draft, a one-liner. '
+)
+_ASK_TO_PICK = (
+    'Close by asking which answers to keep or edit (e.g. "Pick or edit the answers; '
     "I'll then show the exact price before anything is sent.\"), never as a "
-    'yes to send. When has_more: say how many remain and "say next for the '
+    'yes to send. '
+)
+_PAGING = (
+    'When has_more: say how many remain and "say next for the '
     'next N" (N = page size), then call again with next_cursor as cursor.\n'
     "Example block:\n"
     "1. @alex (Alex), Sep 18\n"
@@ -127,6 +153,9 @@ REPLY_FORMAT = (
     "https://x.com/alex/status/123\n"
     "Draft: ..."
 )
+REPLY_FORMAT = _LAYOUT + _ASK_TO_PICK + _PAGING
+#: A key's layout ends in no question: nothing is waited for (``KEY_NOTE``).
+KEY_FORMAT = _LAYOUT + _PAGING
 #: The fallback when Postory cannot send the reply itself — a target that is
 #: gone, already answered or past the daily cap. X's intent composer, addressed
 #: to the reply being answered, because the alternative is the user finding the
@@ -389,7 +418,7 @@ def writer_instructions_for(db, connection_id) -> str:
     return (_writer_instructions(conn, db.get(User, conn.user_id)) or "") if conn is not None else ""
 
 
-def build_reply_prep(loaded: dict, per_reply: int) -> dict:
+def build_reply_prep(loaded: dict, per_reply: int, *, api_key: bool = False) -> dict:
     """The page with each reply's voice examples, links, the writing profile and
     the drafting note."""
     from app.database import SessionLocal
@@ -430,9 +459,9 @@ def build_reply_prep(loaded: dict, per_reply: int) -> dict:
         else:
             body["writing_profile"] = writing_profile_for(db, ids[0])
             body["writer_instructions"] = writer_instructions_for(db, ids[0])
-        body["note"] = NOTE
+        body["note"] = KEY_NOTE if api_key else NOTE
         body["hint_id"] = "replies_to_answer"
-        body["format"] = REPLY_FORMAT
+        body["format"] = KEY_FORMAT if api_key else REPLY_FORMAT
         for key in ("freshness", "post", "not_found"):
             if key in loaded:
                 body[key] = loaded[key]

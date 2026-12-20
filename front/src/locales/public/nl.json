@@ -77,6 +77,7 @@
   "mcp.scope.import_needs_data": "Voor het ophalen van kanaalgegevens is ook Je kanaalgegevens lezen nodig, dat deze agent niet heeft. Om het aan te zetten, verwijder je Postory in je AI-agent en voeg je het opnieuw toe.",
   "mcp.scope.import_needs_data_consent": "Vink Je kanaalgegevens lezen aan om dit te gebruiken.",
   "connectors.conflict.title": "Kanaal al gekoppeld",
+  "connectors.conflict.title_refused": "Dit kanaal kan niet worden gekoppeld",
   "connectors.conflict.body_server": "Dit kanaal is al aan Postory gekoppeld. Als jij dit niet was, of als je meerdere Postory-accounts hebt en hetzelfde kanaal aan meer dan één wilt koppelen, vraag het dan aan wie deze Postory-server beheert.",
   "connectors.conflict.owner_google": "Dit kanaal is gekoppeld aan een ander Postory-account dat inlogt met Google ({email}). Log uit en log in op dat account om het te gebruiken.",
   "connectors.conflict.owner_email": "Dit kanaal is gekoppeld aan een ander Postory-account dat inlogt met e-mail ({email}). Log uit en log in op dat account om het te gebruiken.",

@@ -2190,6 +2190,7 @@
   "connectors.disconnect.x_data_retention": "ستُزال منشورات X وردودها المحفوظة. لعرضها مجددًا، أعد ربط القناة وحدّث بياناتها.",
   "connectors.disconnect.reconnect_required": "لاستخدام قناة {platform} هذه مرة أخرى، ستحتاج إلى إعادة الربط وتفويض الوصول. لا يحذف الفصل المنشورات المنشورة بالفعل على المنصة.",
   "connectors.conflict.title": "القناة متصلة بالفعل",
+  "connectors.conflict.title_refused": "لا يمكن ربط هذه القناة",
   "connectors.conflict.body_server": "هذه القناة متصلة بالفعل مع Postory. إن لم تكن أنت من فعل ذلك، أو إن كنت تستخدم عدة حسابات في Postory وتحتاج إلى ربط القناة نفسها بأكثر من حساب، تواصل مع من يدير خادم Postory هذا.",
   "connectors.conflict.owner_google": "هذه القناة متصلة بحساب Postory آخر يسجّل الدخول عبر Google ({email}). سجّل الخروج، ثم سجّل الدخول إلى ذلك الحساب لاستخدامها.",
   "connectors.conflict.owner_email": "هذه القناة متصلة بحساب Postory آخر يسجّل الدخول بالبريد الإلكتروني ({email}). سجّل الخروج، ثم سجّل الدخول إلى ذلك الحساب لاستخدامها.",

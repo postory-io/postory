@@ -1,0 +1,12 @@
+version: 2
+
+# Only GitHub Actions are listed on purpose: every workflow step is pinned to a commit, and a pin rots silently
+# without something to bump it. pip and npm get Dependabot's security updates (one pull request per advisory), not
+# version updates, so a solo-maintained repository is not flooded.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "chore(ci)"

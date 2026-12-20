@@ -2190,6 +2190,7 @@
   "connectors.disconnect.x_data_retention": "Uložené příspěvky a odpovědi z X budou odebrány. Chcete-li je znovu vidět, připojte kanál znovu a obnovte jeho data.",
   "connectors.disconnect.reconnect_required": "Pro opětovné použití tohoto kanálu {platform} ho budete muset znovu připojit a povolit přístup. Odpojením se nesmažou příspěvky, které už byly na platformě zveřejněny.",
   "connectors.conflict.title": "Kanál je už připojen",
+  "connectors.conflict.title_refused": "Tento kanál nelze připojit",
   "connectors.conflict.body_server": "Tento kanál je už připojen k Postory. Pokud jste to nebyli vy, nebo pokud používáte více účtů Postory a potřebujete stejný kanál připojit k více z nich, obraťte se na toho, kdo tento server Postory provozuje.",
   "connectors.conflict.owner_google": "Tento kanál je připojen k jinému účtu Postory, který se přihlašuje přes Google ({email}). Odhlaste se a přihlaste se k tomuto účtu, abyste ho mohli používat.",
   "connectors.conflict.owner_email": "Tento kanál je připojen k jinému účtu Postory, který se přihlašuje e-mailem ({email}). Odhlaste se a přihlaste se k tomuto účtu, abyste ho mohli používat.",

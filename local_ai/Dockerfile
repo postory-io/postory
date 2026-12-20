@@ -21,6 +21,10 @@ RUN python3 -m venv /opt/ai-bridge/venv \
 
 COPY bridge /opt/ai-bridge/bridge
 
+# The bridge and its CLIs run as the image's `node` user (1000), never root. An empty volume takes /auth's owner from
+# here; one an earlier image wrote as root is given to it by the compose file's ai-bridge-init.
+RUN install -d -o node -g node -m 700 /auth
+
 # Logins live in the mounted /auth volume; HOME and each call's throwaway directory live in /tmp.
 ENV PATH="/opt/ai-bridge/venv/bin:$PATH" \
     LOCAL_AI_HOST=0.0.0.0 \
@@ -35,6 +39,7 @@ ENV PATH="/opt/ai-bridge/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1
 
 WORKDIR /opt/ai-bridge
+USER node
 EXPOSE 8765
 ENTRYPOINT ["tini", "--"]
 CMD ["python3", "-m", "bridge.server"]

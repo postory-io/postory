@@ -77,6 +77,7 @@
   "mcp.scope.import_needs_data": "Pobieranie danych kanału wymaga też uprawnienia „Czytaj dane Twojego kanału”, którego ten agent nie ma. Aby je włączyć, usuń Postory w swoim agencie AI i dodaj je ponownie.",
   "mcp.scope.import_needs_data_consent": "Zaznacz „Czytaj dane Twojego kanału”, aby tego użyć.",
   "connectors.conflict.title": "Kanał jest już połączony",
+  "connectors.conflict.title_refused": "Nie można połączyć tego kanału",
   "connectors.conflict.body_server": "Ten kanał jest już połączony z Postory. Jeśli to nie Ty albo używasz wielu kont Postory i potrzebujesz tego samego kanału w więcej niż jednym, zwróć się do osoby, która prowadzi ten serwer Postory.",
   "connectors.conflict.owner_google": "Ten kanał jest połączony z innym kontem Postory, które loguje się przez Google ({email}). Wyloguj się, potem zaloguj na to konto, aby z niego korzystać.",
   "connectors.conflict.owner_email": "Ten kanał jest połączony z innym kontem Postory, które loguje się e-mailem ({email}). Wyloguj się, potem zaloguj na to konto, aby z niego korzystać.",

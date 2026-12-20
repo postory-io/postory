@@ -388,8 +388,8 @@ REST_TEXT: dict[str, dict[str, str]] = {
     },
     "reply_draft_changed": {
         "message": "This reply's text changed after this preview (a newer preview rewrites the same draft), so "
-        f"it was not sent and not charged. Call {_REPLIES} again with the replies still to send, show that "
-        "preview, and confirm with its confirmation_token after the user's yes. Draft publish routes do not "
+        f"it was not sent and not charged. Call {_REPLIES} again with the replies still to send "
+        "and confirm with its confirmation_token. Draft publish routes do not "
         "send replies.",
     },
     "reply_browser_required": {

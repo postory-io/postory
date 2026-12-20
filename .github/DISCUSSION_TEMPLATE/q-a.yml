@@ -1,0 +1,40 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ask about installing, updating or configuring Postory. Remove keys, tokens and other people's data from anything you paste.
+        A bug goes in the [bug form](https://github.com/postory-io/postory/issues/new/choose); a security problem goes privately (SECURITY.md).
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happens instead
+      description: The error text, or what you see.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "`docker compose exec back printenv APP_VERSION`"
+  - type: dropdown
+    id: how
+    attributes:
+      label: How you run it
+      options:
+        - docker compose on my own server
+        - Coolify or Dokploy
+        - Another host or proxy
+        - On my computer
+        - Linked to Postory Cloud
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "`docker compose logs --tail 200 back worker agent-worker`"
+      render: text

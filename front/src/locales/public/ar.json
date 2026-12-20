@@ -77,6 +77,7 @@
   "mcp.scope.import_needs_data": "يحتاج الحصول على بيانات القناة أيضًا إلى «قراءة بيانات قنواتك»، وليست لدى هذا الوكيل. لتفعيله، أزل Postory في وكيل الذكاء الاصطناعي وأضفه من جديد.",
   "mcp.scope.import_needs_data_consent": "حدّد «قراءة بيانات قنواتك» لاستخدام هذا.",
   "connectors.conflict.title": "القناة متصلة بالفعل",
+  "connectors.conflict.title_refused": "لا يمكن ربط هذه القناة",
   "connectors.conflict.body_server": "هذه القناة متصلة بالفعل مع Postory. إن لم تكن أنت من فعل ذلك، أو إن كنت تستخدم عدة حسابات في Postory وتحتاج إلى ربط القناة نفسها بأكثر من حساب، تواصل مع من يدير خادم Postory هذا.",
   "connectors.conflict.owner_google": "هذه القناة متصلة بحساب Postory آخر يسجّل الدخول عبر Google ({email}). سجّل الخروج، ثم سجّل الدخول إلى ذلك الحساب لاستخدامها.",
   "connectors.conflict.owner_email": "هذه القناة متصلة بحساب Postory آخر يسجّل الدخول بالبريد الإلكتروني ({email}). سجّل الخروج، ثم سجّل الدخول إلى ذلك الحساب لاستخدامها.",

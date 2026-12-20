@@ -3,9 +3,6 @@ contact_links:
   - name: A question, an idea or help with your setup
     url: https://github.com/postory-io/postory/discussions
     about: Ask in Discussions; issues are for bugs and networks that stopped working.
-  - name: Report a security vulnerability
-    url: https://github.com/postory-io/postory/security/advisories/new
-    about: Privately, never in a public issue (SECURITY.md).
   - name: Postory Cloud account or billing
     url: https://postory.io
     about: Questions about a Postory Cloud account go to its support, not to this repository.

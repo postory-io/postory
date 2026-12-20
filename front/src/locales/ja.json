@@ -2190,6 +2190,7 @@
   "connectors.disconnect.x_data_retention": "保存されたXの投稿と返信は削除されます。もう一度見るには、チャンネルを再連携してデータを更新してください。",
   "connectors.disconnect.reconnect_required": "この{platform}チャンネルをもう一度使うには、再連携してアクセスを承認する必要があります。連携を解除しても、プラットフォームにすでに公開された投稿は削除されません。",
   "connectors.conflict.title": "チャンネルはすでに連携されています",
+  "connectors.conflict.title_refused": "このチャンネルは連携できません",
   "connectors.conflict.body_server": "このチャンネルはすでにPostoryに連携されています。心当たりがない場合や、複数のPostoryアカウントで同じチャンネルを連携する必要がある場合は、このPostoryサーバーの管理者にお問い合わせください。",
   "connectors.conflict.owner_google": "このチャンネルは、Googleでログインする別のPostoryアカウント（{email}）に連携されています。ログアウトして、そのアカウントでログインして使ってください。",
   "connectors.conflict.owner_email": "このチャンネルは、メールでログインする別のPostoryアカウント（{email}）に連携されています。ログアウトして、そのアカウントでログインして使ってください。",

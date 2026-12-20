@@ -77,6 +77,7 @@
   "mcp.scope.import_needs_data": "Obtener datos del canal también necesita Leer los datos de tus canales, que este agente no tiene. Para activarlo, quita Postory en tu agente de IA y vuelve a añadirlo.",
   "mcp.scope.import_needs_data_consent": "Marca Leer los datos de tus canales para usar esto.",
   "connectors.conflict.title": "Canal ya conectado",
+  "connectors.conflict.title_refused": "No se puede conectar este canal",
   "connectors.conflict.body_server": "Este canal ya está conectado a Postory. Si no fuiste tú, o si usas varias cuentas de Postory y necesitas el mismo canal conectado en más de una, pregunta a quien administra este servidor de Postory.",
   "connectors.conflict.owner_google": "Este canal está conectado a otra cuenta de Postory que inicia sesión con Google ({email}). Cierra sesión e inicia sesión en esa cuenta para usarlo.",
   "connectors.conflict.owner_email": "Este canal está conectado a otra cuenta de Postory que inicia sesión con correo ({email}). Cierra sesión e inicia sesión en esa cuenta para usarlo.",

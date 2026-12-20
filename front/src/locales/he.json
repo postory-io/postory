@@ -2190,6 +2190,7 @@
   "connectors.disconnect.x_data_retention": "פוסטים ותשובות מ-X ששמרנו יוסרו. כדי לראות אותם שוב, חברו את הערוץ מחדש ורעננו את הנתונים שלו.",
   "connectors.disconnect.reconnect_required": "כדי להשתמש שוב בערוץ {platform} הזה, תצטרכו לחבר מחדש ולאשר גישה. ניתוק לא מוחק פוסטים שכבר פורסמו ברשת.",
   "connectors.conflict.title": "הערוץ כבר מחובר",
+  "connectors.conflict.title_refused": "אי אפשר לחבר את הערוץ הזה",
   "connectors.conflict.body_server": "הערוץ הזה כבר מחובר ל-Postory. אם לא אתם עשיתם את זה, או אם יש לכם כמה חשבונות Postory ואתם צריכים את אותו ערוץ מחובר ליותר מאחד, פנו למי שמפעיל את שרת Postory הזה.",
   "connectors.conflict.owner_google": "הערוץ הזה מחובר לחשבון Postory אחר שמתחבר עם Google ({email}). התנתקו, ואז התחברו לחשבון ההוא כדי להשתמש בו.",
   "connectors.conflict.owner_email": "הערוץ הזה מחובר לחשבון Postory אחר שמתחבר עם אימייל ({email}). התנתקו, ואז התחברו לחשבון ההוא כדי להשתמש בו.",

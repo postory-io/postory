@@ -14,6 +14,13 @@
   <strong><a href="#quick-start">Self-host for free</a> &nbsp; · &nbsp; <a href="https://postory.io">Try Postory Cloud</a></strong>
 </p>
 
+<p align="center">
+  <a href="https://github.com/postory-io/postory/actions/workflows/ci.yml"><img src="https://github.com/postory-io/postory/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/postory-io/postory/releases/latest"><img src="https://img.shields.io/github/v/release/postory-io/postory?label=release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="AGPL-3.0"></a>
+  <a href="https://github.com/postory-io/postory/discussions"><img src="https://img.shields.io/github/discussions/postory-io/postory" alt="Discussions"></a>
+</p>
+
 ![ChatGPT, Claude and the Postory Agent schedule travel posts on the same calendar](docs/images/scheduler-agentic.webp)
 
 ## Bring your own AI
@@ -60,6 +67,10 @@ Press Enter to skip the optional Cloud key. Open [localhost:3000/register](http:
 [Self-hosting guide](SELF_HOSTING.md) · [Connect channels](docs/networks/README.md) · [Coolify](docs/deploy/coolify.md) · [Dokploy](docs/deploy/dokploy.md) · [Back up](SELF_HOSTING.md#back-up) · [Update](docs/updating.md)
 
 **Install count.** Postory sends a [weekly install report](SELF_HOSTING.md#install-count). Set `POSTORY_TELEMETRY=off` in `.env` to opt out.
+
+## Help and contributing
+
+Stuck on an install? Ask in [Discussions → Q&A](https://github.com/postory-io/postory/discussions/categories/q-a). Found a bug? Use the [bug form](https://github.com/postory-io/postory/issues/new/choose). Want to build something? Start with a [good first issue](https://github.com/postory-io/postory/labels/good%20first%20issue) or a [help wanted](https://github.com/postory-io/postory/labels/help%20wanted) task, and read [CONTRIBUTING.md](CONTRIBUTING.md). Translations, network guides and deploy guides are welcome. If Postory is useful to you, a star helps others find it.
 
 ---
 

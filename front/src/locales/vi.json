@@ -2190,6 +2190,7 @@
   "connectors.disconnect.x_data_retention": "Các bài đăng và phản hồi X đã lưu sẽ bị xóa. Để xem lại, hãy kết nối lại kênh và làm mới dữ liệu.",
   "connectors.disconnect.reconnect_required": "Để dùng lại kênh {platform} này, bạn cần kết nối lại và cấp quyền truy cập. Ngắt kết nối không xóa các bài đã đăng trên nền tảng.",
   "connectors.conflict.title": "Kênh đã được kết nối",
+  "connectors.conflict.title_refused": "Không thể kết nối kênh này",
   "connectors.conflict.body_server": "Kênh này đã được kết nối với Postory. Nếu không phải bạn, hoặc nếu bạn dùng nhiều tài khoản Postory và cần kết nối cùng một kênh với nhiều hơn một tài khoản, hãy hỏi người quản lý máy chủ Postory này.",
   "connectors.conflict.owner_google": "Kênh này được kết nối với một tài khoản Postory khác đăng nhập bằng Google ({email}). Hãy đăng xuất, rồi đăng nhập tài khoản đó để dùng.",
   "connectors.conflict.owner_email": "Kênh này được kết nối với một tài khoản Postory khác đăng nhập bằng email ({email}). Hãy đăng xuất, rồi đăng nhập tài khoản đó để dùng.",

@@ -77,6 +77,7 @@
   "mcp.scope.import_needs_data": "Mengambil data kanal juga butuh Baca data kanal Anda, yang tidak dimiliki agen ini. Untuk mengaktifkannya, hapus Postory di agen AI Anda lalu tambahkan lagi.",
   "mcp.scope.import_needs_data_consent": "Centang Baca data kanal Anda untuk memakai ini.",
   "connectors.conflict.title": "Kanal sudah terhubung",
+  "connectors.conflict.title_refused": "Kanal ini tidak bisa dihubungkan",
   "connectors.conflict.body_server": "Kanal ini sudah terhubung ke Postory. Jika ini bukan Anda, atau jika Anda memakai beberapa akun Postory dan perlu kanal yang sama terhubung ke lebih dari satu, tanyakan kepada pengelola server Postory ini.",
   "connectors.conflict.owner_google": "Kanal ini terhubung ke akun Postory lain yang masuk dengan Google ({email}). Keluar, lalu masuk ke akun itu untuk memakainya.",
   "connectors.conflict.owner_email": "Kanal ini terhubung ke akun Postory lain yang masuk dengan email ({email}). Keluar, lalu masuk ke akun itu untuk memakainya.",
