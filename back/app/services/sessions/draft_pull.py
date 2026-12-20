@@ -160,9 +160,10 @@ def _pulled(post: dict, fields: Mapping, now: str) -> dict:
 
 
 def _hand_versions(before: Mapping, post: dict) -> dict:
-    """``post`` pulled over ``before`` (a board not behind: only the composer wrote the draft),
-    each account whose own text the pull changed marked the user's own: a later
-    edit of the shared text never re-adapts a version typed in the Calendar composer."""
+    """``post`` pulled over ``before``, each account whose own text the pull changed marked the user's own:
+    a later edit of the shared text never re-adapts a version typed in the Calendar composer.
+    A board that was behind too: a text there the chat wrote and the draft never got may be marked with it,
+    and a version marked by mistake is only left as it is."""
     from app.services.post_variants import has_own_version
     from app.services.sessions.post_updates import OWN_VERSIONS_KEY, marked_own, own_text
 
@@ -227,7 +228,7 @@ def pull_drafts(state: Mapping, drafts: Mapping[str, Mapping],
             moved = isinstance(last, Mapping) and last.get("id") == seen["id"] and last.get("digest") != seen["digest"]
             if moved and differs(state, post, fields):
                 archived.append(_history_entry(post, now))
-                post = {**_pulled(post, fields, now), DRAFT_SEEN_KEY: seen}
+                post = {**_hand_versions(post, _pulled(post, fields, now)), DRAFT_SEEN_KEY: seen}
                 pulled.append(str(post.get("id")))
         posts.append(post)
     return posts, archived, pulled

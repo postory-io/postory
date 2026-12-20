@@ -128,7 +128,7 @@ async def test_get_post_setup_reads_one_board_posts_card(monkeypatch):
                  "issues": [{"account_id": X, "code": "too_long", "kind": "blocker", "field": "text"}]}]
 
     monkeypatch.setattr("app.services.sessions.card_issues.load_card_facts", fake_facts)
-    ctx = _ctx(posts=[{"id": "a", "post": "one"}, {"id": "b", "post": "two", "db_post_id": "d"}])
+    ctx = _ctx(posts=[{"id": "a", "post": "one"}, {"id": "b", "post": "two", "saved_draft_id": "d"}])
     out = await tools.get_post_setup(ctx, 2)
     assert seen["posts"] == ["b"]
     assert out["accounts"] == [{"account": "X @me", "id": X, "network": "x", "main": True, "text": "shared",

@@ -438,6 +438,10 @@ class SendMessageRequest(BaseModel):
     # the confirm. Apart from ``attachment_ids``: a document is material, never a post's media. With documents
     # ``message`` may be empty; a button turn takes none.
     document_ids: Optional[list[uuid.UUID]] = Field(default=None, max_length=5)
+    # The user's saved posts (draft or scheduled) this turn brings: each is put on the board linked to its post, so
+    # what the chat changes is changed there (``services/sessions/attached_posts.py``). Never with a button, whose
+    # card is ``post_ids``.
+    draft_ids: Optional[list[uuid.UUID]] = Field(default=None, max_length=5)
     # The client's own id for this turn, echoed on its user message
     # (``ChatMessage.client_turn_id``) so the page can swap its optimistic bubble.
     client_turn_id: Optional[str] = Field(default=None, max_length=64)
@@ -453,6 +457,8 @@ class SendMessageRequest(BaseModel):
             raise ValueError("Photos cannot be sent with a button action.")
         if self.document_ids and self.intent:
             raise ValueError("Documents cannot be sent with a button action.")
+        if self.draft_ids and self.intent:
+            raise ValueError("Posts cannot be sent with a button action.")
         if (self.intent == "generate_image") != (self.image is not None):
             raise ValueError("An image turn needs its image, and only an image turn takes one.")
         if (self.intent == "generate_video") != (self.video is not None):
@@ -1413,6 +1419,17 @@ class ElementUsedRef(BaseModel):
     name: str
 
 
+class AttachedPostRef(BaseModel):
+    """A saved post a user message brought, as it was at that send."""
+
+    id: str
+    # Its card on the chat's board.
+    board_post_id: str
+    text: str = ""
+    media_url: Optional[str] = None
+    media_type: Optional[str] = None
+
+
 class ChatMessage(BaseModel):
     """Schema for a chat message in the conversation."""
 
@@ -1453,6 +1470,8 @@ class ChatMessage(BaseModel):
     attachments: Optional[list[ChatPhotoRef]] = None
     # A user message's documents, bound like ``attachments`` from the chat's document registry.
     documents: Optional[list[ChatDocumentRef]] = None
+    # The saved posts a user message brought (``draft_ids``, or links in its text).
+    attached_posts: Optional[list[AttachedPostRef]] = None
     # The ``client_turn_id`` the send carried, on its user message.
     client_turn_id: Optional[str] = None
     # A user message an image turn sent: shown as an image request, never as typed words

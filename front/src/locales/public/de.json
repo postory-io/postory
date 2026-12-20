@@ -37,6 +37,7 @@
   "publish_failures.code.client_error": "Die Plattform hat diesen Beitrag abgelehnt. Prüfe Text und Medien und versuch es dann erneut.",
   "publish_failures.code.rate_limited": "Das Posting-Limit der Plattform wurde erreicht. Warte eine Weile und versuch es dann erneut.",
   "publish_failures.code.retries_exhausted": "Die Plattform hat nach mehreren Versuchen nicht geantwortet. Versuch es in ein paar Minuten erneut.",
+  "publish_failures.code.outcome_unconfirmed": "Die Plattform hat nicht bestätigt, ob der Post veröffentlicht wurde. Prüfe den Account, bevor du ihn erneut veröffentlichst.",
   "publish_failures.code.internal_error": "Das Veröffentlichen wurde auf unserer Seite gestoppt. Versuch es gleich noch einmal.",
   "publish_failures.code.ai_app": "Der KI-Agent, der diesen Beitrag gesendet hat, darf möglicherweise nicht mehr veröffentlichen. Gib ihn in Postory erneut frei und versuch es dann erneut.",
   "publish_failures.code.reply_paced": "Diese Antwort wurde zurückgehalten, damit Antworten zeitlich versetzt erscheinen. Versuch es später erneut.",

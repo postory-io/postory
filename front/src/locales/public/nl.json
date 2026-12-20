@@ -37,6 +37,7 @@
   "publish_failures.code.client_error": "Het platform heeft deze post geweigerd. Controleer tekst en media en probeer het opnieuw.",
   "publish_failures.code.rate_limited": "De postlimiet van het platform is bereikt. Wacht even en probeer het opnieuw.",
   "publish_failures.code.retries_exhausted": "Het platform reageerde niet na meerdere pogingen. Probeer het over een paar minuten opnieuw.",
+  "publish_failures.code.outcome_unconfirmed": "Het platform heeft niet bevestigd of de post is geplaatst. Controleer het account voordat je hem opnieuw publiceert.",
   "publish_failures.code.internal_error": "Het publiceren is aan onze kant gestopt. Probeer het zo opnieuw.",
   "publish_failures.code.ai_app": "De AI-agent die deze post stuurde mag misschien niet meer publiceren. Keur hem opnieuw goed in Postory en probeer het dan opnieuw.",
   "publish_failures.code.reply_paced": "Deze reactie is vastgehouden om reacties gespreid te houden. Probeer het later opnieuw.",

@@ -13,14 +13,13 @@ import { networkCapability } from "@/lib/networkLimits";
 import { getPlatformDeletions, isEditable, type PlatformDelivery } from "@/services/platformDeletions";
 import { deliveryIdOf, draftTargetIds } from "@/lib/calendarTimelineItems";
 import { PUBLISH_BATCH_FINISHED_EVENT } from "@/components/post/publishing/publishingContext";
-import { PlatformAvatar } from "@/components/ui/platform-avatar";
 import { rowsOf } from "@/lib/calendarGroups";
 import { atHandle, platformCanDeletePublished, platformHasStats, platformName } from "@/lib/platformNames";
 import { cn } from "@/lib/utils";
 import { useOptionalCalendarGate } from "@/contexts/CalendarGateContext";
 import { useNetworks } from "@/contexts/NetworksContext";
 import { CardLabelsPanel } from "./CardLabelsPanel";
-import { CardStatusBadge } from "./CardStatusBadge";
+import { CardMenuAccounts, CardPostLinks } from "./CardMenuParts";
 import { PostStatsPanel } from "./PostStatsPanel";
 import { useDuplicatePost } from "./useDuplicatePost";
 import { isApprovedRearm } from "../move/dropTime";
@@ -283,25 +282,7 @@ export function CardActionsMenu({
         >
           {view === "main" && (
             <div className="flex flex-col">
-              {group && (
-                <ul data-testid="card-menu-accounts" className="mb-1 flex flex-col gap-1 border-b border-line2 px-2 pb-1.5 pt-0.5">
-                  {rows.map((r) => (
-                    <li key={r.id} className="flex min-w-0 items-center gap-1.5 text-xs text-dim">
-                      <PlatformAvatar
-                        platform={r.socialConnectionPlatform}
-                        avatarUrl={r.socialConnectionAvatarUrl}
-                        username={r.socialConnectionUsername}
-                        displayName={r.socialConnectionDisplayName}
-                        size={16}
-                      />
-                      <span className="min-w-0 flex-1 truncate">
-                        {atHandle(r.socialConnectionUsername, r.socialConnectionPlatform, r.socialConnectionDisplayName)}
-                      </span>
-                      <CardStatusBadge item={r} isDraft={false} overdue={false} className="shrink-0" />
-                    </li>
-                  ))}
-                </ul>
-              )}
+              {group && <CardMenuAccounts rows={rows} />}
               {row(<Pencil className="size-3.5" />, intl.formatMessage({ id: "calendar.card_menu.open", defaultMessage: "Open" }), () => {
                 setOpen(false);
                 onOpen();
@@ -336,6 +317,7 @@ export function CardActionsMenu({
                   { testId: "card-menu-skip" },
                 )}
               {row(<Copy className="size-3.5" />, intl.formatMessage({ id: "calendar.card_menu.duplicate", defaultMessage: "Duplicate" }), () => { void duplicate(); }, { testId: "card-menu-duplicate" })}
+              <CardPostLinks item={item} source="calendar_menu" onDone={() => setOpen(false)} />
               {(canReschedule || isDraft) &&
                 row(
                   <CalendarClock className="size-3.5" />,

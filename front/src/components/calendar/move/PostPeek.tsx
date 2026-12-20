@@ -27,6 +27,7 @@ import type { ScheduledPost } from "@/types/scheduled-post";
 import { CardSourceHeader } from "../cards/CardSource";
 import { CardStatusIcon } from "../cards/CardStatusIcon";
 import { cardStatusKind, cardStatusTitle, cardStatusWord } from "../cards/cardStatus";
+import { CardPostLinks } from "../cards/CardMenuParts";
 import { CardStatusBadge } from "../cards/CardStatusBadge";
 import { isOverdue } from "../cards/usePostCardState";
 import { formatClock } from "../timeFormat";
@@ -356,6 +357,7 @@ export function PostPeek({
           <Copy />
           {intl.formatMessage({ id: "calendar.card_menu.duplicate", defaultMessage: "Duplicate" })}
         </button>
+        <CardPostLinks item={item} source="calendar_peek" rowClassName={action} testIdPrefix="post-peek" />
         {/* An archived post goes out nowhere: no preview to share; it goes Back to Draft. */}
         {archived ? (
           del.restore && (

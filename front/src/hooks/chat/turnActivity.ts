@@ -1,3 +1,4 @@
+import type { PostPreview } from "@/types/attachedPost";
 import type { ChatMessage, ChatPhoto, SendMessageRequest, SessionDetail } from "@/types/session";
 
 /** A turn the page sent: its text and its own id, which the server echoes on its user message. */
@@ -34,13 +35,16 @@ export function turnHasActivity(messages: SessionDetail["messages"], turn: SentT
   return false;
 }
 
-/** What a turn's request adds for its photos, its documents (`documentIds`, never `attachmentIds`) and its id. */
-export function turnPhotoFields(turn: SentTurn, photos: ChatPhoto[] | undefined): Pick<SendMessageRequest, "attachmentIds" | "documentIds" | "clientTurnId"> {
+/** What a turn's request adds for its photos, its documents (`documentIds`, never `attachmentIds`), its saved posts and its id. */
+export function turnPhotoFields(
+  turn: SentTurn, photos: ChatPhoto[] | undefined, posts?: readonly PostPreview[],
+): Pick<SendMessageRequest, "attachmentIds" | "documentIds" | "draftIds" | "clientTurnId"> {
   const media = photos?.filter(photo => !photo.document) ?? [];
   const documents = photos?.filter(photo => photo.document) ?? [];
   return {
     ...(media.length ? { attachmentIds: media.map(photo => photo.id) } : {}),
     ...(documents.length ? { documentIds: documents.map(photo => photo.id) } : {}),
+    ...(posts?.length ? { draftIds: posts.map(post => post.id) } : {}),
     ...(turn.clientTurnId ? { clientTurnId: turn.clientTurnId } : {}),
   };
 }

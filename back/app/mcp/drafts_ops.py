@@ -526,16 +526,18 @@ def update(caller, params: dict) -> dict:
         db.close()
 
 
-def get_one(caller, post_id: UUID) -> dict:
+def get_one(caller, ref) -> dict:
+    """``ref``: an id, or a link to the post (``id_kinds.post_ref``)."""
     from fastapi import HTTPException
 
     from app.database import SessionLocal
-    from app.mcp.id_kinds import raise_post_not_found
+    from app.mcp.id_kinds import post_id_of, raise_post_not_found
     from app.services import posts as posts_service
 
     db = SessionLocal()
     try:
         user = caller_user(db, caller)
+        post_id = post_id_of(db, user.id, ref)
         try:
             post, connection = posts_service.get_post(db, user, post_id)
         except HTTPException as exc:  # a delivery id? say so (id_kinds)

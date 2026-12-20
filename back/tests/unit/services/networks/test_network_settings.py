@@ -335,8 +335,8 @@ def test_a_reply_root_gets_no_threadgate_but_keeps_its_postgate():
 
 def test_apply_writes_body_shares_one_rkey():
     record = {"$type": "app.bsky.feed.post", "text": "hi", "createdAt": "2026-11-14T00:00:00Z"}
-    assert apply_writes_body("did:plc:a", record, {"reply_gate": "everyone"}, is_root=True) is None
-    body = apply_writes_body("did:plc:a", record, {"reply_gate": "nobody", "allow_quotes": False}, is_root=True)
+    assert apply_writes_body("did:plc:a", record, {"reply_gate": "everyone"}, is_root=True, rkey="3abc") is None
+    body = apply_writes_body("did:plc:a", record, {"reply_gate": "nobody", "allow_quotes": False}, is_root=True, rkey=new_tid())
     writes = body["writes"]
     assert body["repo"] == "did:plc:a"
     assert [w["collection"] for w in writes] == ["app.bsky.feed.post", THREADGATE, POSTGATE]

@@ -18,7 +18,7 @@ from app.utils.youtube_url import youtube_video_id
 
 KEPT_SOURCES_KEY = "_kept_sources"
 MAX_KEPT = 5
-_NOT_PAGES = (SELECTION_SOURCE_TYPE, "feed_item", None)
+_NOT_PAGES = (SELECTION_SOURCE_TYPE, "feed_item", "postory_post", None)
 
 
 def source_key(url: str) -> str:

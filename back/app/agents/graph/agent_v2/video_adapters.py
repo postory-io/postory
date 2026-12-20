@@ -1305,11 +1305,9 @@ def _link_shadow(state: Any, card: dict, shadow: str | None) -> None:
 
 PERSON_STILL_HINT = (
     "{where} is a still of Video {video} and {who} is in this clip: Seedance refuses a still that shows a person (it "
-    "takes a made-up person only from their Element, the Seedream drawing). To carry Video {video} on from its end "
-    "(the next part of one video): continue_video {video}, no frame, the prompt only what happens next with the same "
-    "person, place, look and voice lines. A new shot in the same place instead: {make} that draws the place with no "
-    "one in it, then this video with reference_images [that image action] and {who} in the prompt, no start or end "
-    "frame. Do it in this call, no question.")
+    "takes a made-up person only from their Element, the Seedream drawing). For the next part of one video, or a new "
+    "shot in the same place: {make} that draws the place with no one in it, then this video with reference_images "
+    "[that image action] and {who} in the prompt, no start or end frame. Do it in this call, no question.")
 
 
 FRAME_DROPS_ELEMENT_HINT = (

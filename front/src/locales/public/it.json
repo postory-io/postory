@@ -37,6 +37,7 @@
   "publish_failures.code.client_error": "La piattaforma ha rifiutato questo post. Controlla testo e media, poi riprova.",
   "publish_failures.code.rate_limited": "È stato raggiunto il limite di pubblicazione della piattaforma. Aspetta un po’, poi riprova.",
   "publish_failures.code.retries_exhausted": "La piattaforma non ha risposto dopo diversi tentativi. Riprova tra qualche minuto.",
+  "publish_failures.code.outcome_unconfirmed": "La piattaforma non ha confermato se il post è uscito. Controlla l’account prima di pubblicarlo di nuovo.",
   "publish_failures.code.internal_error": "La pubblicazione si è fermata da parte nostra. Riprova tra un attimo.",
   "publish_failures.code.ai_app": "L’agente AI che ha inviato questo post potrebbe non poter più pubblicare. Approvalo di nuovo in Postory, poi riprova.",
   "publish_failures.code.reply_paced": "Questa risposta è stata trattenuta per mantenere il ritmo delle risposte. Riprova più tardi.",

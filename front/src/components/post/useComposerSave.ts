@@ -40,6 +40,8 @@ export function useComposerSave(ctx: ComposerValidationStage) {
   // version, of a first comment) is against it — a version an earlier save
   // wrote, before a later step failed, is still cleared.
   const persistedRef = useRef<Post | null>(null)
+  /** The saved post this opening wrote (never a Studio card's shadow): `useComposerLiveSync` tells the rest once it closes. */
+  const wroteRef = useRef<string | null>(null)
   useEffect(() => { persistedRef.current = null }, [initialPost])
   const persistedSettings = () => persistedRef.current?.perConnectionSettings ?? initialPost?.perConnectionSettings
   // The copy this opening edits: the last save's answer,
@@ -331,6 +333,7 @@ export function useComposerSave(ctx: ComposerValidationStage) {
     const written = await writeContent(useScheduleAsEventDate)
     // The text is on the server now, whatever a later step does.
     setSavedPost(written)
+    if (!sessionId) wroteRef.current = written.id
     const saved = await finishMediaEdits(written)
     // An emptied caption on an Instagram or Facebook tab of a plain media post
     // is that account's own blank caption (`blankRootAllowed`), not the shared text.
@@ -515,5 +518,6 @@ export function useComposerSave(ctx: ComposerValidationStage) {
   return {
     buildSubmitParts, xLinkViolation, xLinkViolationForIds, xLinkPrice, writeContentToServer, handleSavePost,
     handleSaveDraft, handleAddToDrafts, handleApplyChanges, ensureDeliveryMediaReady, showSaveError,
+    editedFromVersion, wroteRef,
   }
 }

@@ -116,7 +116,7 @@ def _as_chat_photos(db: Session, user, state: Any, references) -> tuple[list[dic
             by_key[photo_key(uuid.UUID(photo_id))] = photo_id
         except ValueError:
             continue
-    by_media = {str(e["source_media_id"]): str(e["id"]) for e in live if e.get("source_media_id")}
+    copied: dict[str, str] = {}  # the media this call copied: one named twice is one photo
     by_asset = {asset: photo_id for photo_id, asset in versions.photo_assets(db, user.id, live).items()}
     out: list[dict] = []
     made: list[tuple[ChatAttachment, str]] = []
@@ -135,7 +135,8 @@ def _as_chat_photos(db: Session, user, state: Any, references) -> tuple[list[dic
             continue
         if media is None or media.status != "uploaded" or media.media_type != "image":
             continue
-        photo_id = by_key.get(file_photo_key(media.file_name) or "") or by_media.get(ref_id) \
+        made_of = next((str(e["id"]) for e in reversed(live) if registry.same_media(e, media.id, media.asset_id)), None)
+        photo_id = by_key.get(file_photo_key(media.file_name) or "") or copied.get(ref_id) or made_of \
             or by_asset.get(str(media.asset_id))
         if photo_id is None:
             try:
@@ -145,7 +146,7 @@ def _as_chat_photos(db: Session, user, state: Any, references) -> tuple[list[dic
                 db.rollback()
                 continue
             made.append((photo, ref_id))
-            photo_id = by_media[ref_id] = str(photo.id)
+            photo_id = copied[ref_id] = str(photo.id)
         out[-1] = {"kind": "chat_photo", "id": photo_id, **role}
     return out, made
 

@@ -10,6 +10,7 @@ import { type ChatInputOptions } from "@/components/chat/ChatInput";
 import { ChatInputArea } from "@/components/chat/ChatInputArea";
 import { selectionNumbers } from "@/components/chat/boardSelection";
 import { useChatAttachments } from "@/components/chat/attachments/useChatAttachments";
+import { askOver, usePostHandoff } from "@/components/chat/attachments/usePostHandoff";
 import { ComposerChatFilesContext, chatFilesOf } from "@/components/chat/composer/composerChatFiles";
 import type { ComposerImageSettings } from "@/components/chat/imageMode/useComposerImageSettings";
 import { MessageList, type MessageListProps, type PendingMessage } from "@/components/chat/MessageList";
@@ -28,12 +29,16 @@ import { OthersChatBack, OthersChatBar, OthersChatSubtitle } from "@/edition/for
 import { useAuth } from "@/hooks/useAuth";
 import { useReferenceData } from "@/hooks/useReferenceData";
 import { useToolConnections } from "@/hooks/useToolConnections";
-import { unsentKey } from "@/lib/unsentDraft";
+import { readUnsent, unsentKey } from "@/lib/unsentDraft";
 import type { ChatInputStateResult } from "@/hooks/useChatInputState";
 import type { ConnectorResponse } from "@/types/connector";
 import type { SessionDetail, SessionPost } from "@/types/session";
 
 const NO_SELECTION: readonly string[] = [];
+
+function focusComposer(): void {
+  window.requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>("[data-testid=chat-composer]")?.focus());
+}
 
 export interface ChatSessionViewProps {
   session: SessionDetail;
@@ -168,16 +173,24 @@ export function ChatSessionView({
 
   // The composer's photos live here so the failed bubble's Edit can put its photos
   // back with its words (a failed send leaves both in the bubble, never in the composer).
-  const attachments = useChatAttachments({ enabled: true, videos: true, documents: true });
-  const { restore: restorePhotos } = attachments;
+  const attachments = useChatAttachments({ enabled: true, videos: true, documents: true, posts: true });
+  const { restore: restorePhotos, posts: attachedPosts } = attachments;
+  const { restore: restorePosts } = attachedPosts;
   const editFailedTurn = useCallback(() => {
     const failed = onDiscardFailed?.();
     if (!failed) return;
     // Words typed meanwhile stay, under the bubble's.
     setChatMessage(chatMessage.trim() ? `${failed.content}\n${chatMessage}` : failed.content);
     if (failed.photos?.length) restorePhotos(failed.photos);
-    window.requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>("[data-testid=chat-composer]")?.focus());
-  }, [onDiscardFailed, chatMessage, setChatMessage, restorePhotos]);
+    if (failed.attachedPosts?.length) restorePosts(failed.attachedPosts);
+    focusComposer();
+  }, [onDiscardFailed, chatMessage, setChatMessage, restorePhotos, restorePosts]);
+  // A saved post's Open in chat: the post in the strip and its ask, if any, over what was typed here.
+  usePostHandoff(isReadOnly ? null : session.id, attachedPosts, (ask) => {
+    const typed = chatMessage || (unsent.key && readUnsent(unsent.key)) || "";
+    setChatMessage(askOver(ask, typed));
+    focusComposer();
+  });
 
   // Build model names map for MessageList tool call labels
   const { data: refs } = useReferenceData();
@@ -314,7 +327,7 @@ export function ChatSessionView({
                 onUseMessage={() => {
                   setChatMessage(session.unsentMessage ?? "");
                   setSourcePutBack(true);
-                  window.requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>("[data-testid=chat-composer]")?.focus());
+                  focusComposer();
                 }}
               />
             )}
@@ -349,7 +362,7 @@ export function ChatSessionView({
                 isReadOnly={isReadOnly}
                 onUseMessage={() => {
                   setChatMessage(session.unsentMessage ?? "");
-                  window.requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>("[data-testid=chat-composer]")?.focus());
+                  focusComposer();
                 }}
               />
             )}

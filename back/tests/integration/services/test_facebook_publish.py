@@ -440,6 +440,31 @@ async def test_a_lost_answer_is_looked_up_not_sent_again(owner, db, mock_http, f
     assert _journal_keys(fake_redis) == []
 
 
+@pytest.mark.parametrize("ended, sends", [
+    ({"status": "failed", "failure_code": "retries_exhausted"}, 1),  # may have gone out: looked up
+    ({"status": "failed", "failure_code": "outcome_unconfirmed"}, 2),  # a person checked the account
+    ({"status": "published"}, 2),  # a deliberate second post
+])
+async def test_a_new_delivery_after_a_failed_one_looks_its_send_up(owner, db, mock_http, ended, sends):
+    """An agent publishes a failed post again: a NEW delivery row."""
+    user, conn = owner
+    first = _in_flight(db, user, conn)
+    feed = _route(mock_http, "POST", f"{V}/{PAGE}/feed",
+                  side_effect=[httpx.ReadTimeout("lost"), httpx.Response(200, json={"id": f"{PAGE}_9"})])
+    with pytest.raises(httpx.ReadTimeout):
+        await publish_to_facebook(db, user.id, "Only once", conn.id, post_id=first.post_id)
+    for name, value in ended.items():
+        setattr(first, name, value)
+    _in_flight(db, user, conn, post=first.post)
+    _permalink(mock_http, f"{PAGE}_9")
+    _route(mock_http, "GET", f"{V}/{PAGE}/published_posts", {"data": [
+        {"id": f"{PAGE}_5", "message": "Only once", "created_time": _now(), "permalink_url": "https://fb/p5"}]})
+
+    result = await publish_to_facebook(db, user.id, "Only once", conn.id, post_id=first.post_id)
+
+    assert feed.call_count == sends and result["post_id"] == f"{PAGE}_{5 if sends == 1 else 9}"
+
+
 async def test_a_lost_link_post_is_found_though_facebook_dropped_its_url(owner, db, mock_http):  # noqa: F811
     user, conn = owner
     text = "See this https://postory.io"

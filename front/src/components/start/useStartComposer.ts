@@ -6,8 +6,9 @@ import analytics from "@/lib/analytics";
 
 import { SESSION_BASE } from "@/components/studio/agentRoutes";
 import { useStudioRail } from "@/components/studio/StudioRailContext";
+import { askOver, usePostHandoff } from "@/components/chat/attachments/usePostHandoff";
 import { useAuth } from "@/hooks/useAuth";
-import { clearUnsent, unsentKey } from "@/lib/unsentDraft";
+import { clearUnsent, readUnsent, unsentKey } from "@/lib/unsentDraft";
 import { setOnboardingFlag } from "@/services/onboarding";
 import { isTryStep, triedFlag } from "./band/trySteps";
 
@@ -89,6 +90,7 @@ export function useStartComposer() {
 
   const chat = useStartChat({
     imageSource: "composer_start",
+    takesPosts: true,
     sharedSource: () => {
       const source = captureRef.current?.capture;
       return source ? { kind: source.kind, url: source.url, title: source.title, text: source.text } : undefined;
@@ -151,6 +153,12 @@ export function useStartComposer() {
   useAttentionFillListener(applyAttentionFill);
 
   const message = chatInputState.state.message;
+
+  // A saved post's Open in chat: the post in the strip and its ask, if any, in the field — the user's words, so kept.
+  usePostHandoff(hasUser ? "home" : null, attachments.posts, (ask) => {
+    const typed = message || (homeKey && readUnsent(homeKey)) || "";
+    seedComposer(askOver(ask, typed), null, true);
+  });
   // The network of the account "Write for" has picked: a gallery prompt names it.
   const pickedNetwork = chat.connectors?.find((c) => c.id === chatInputState.state.selectedConnectionId)?.platform ?? null;
   // The gallery example behind the seed, while it is one: its prompt follows the picked network.

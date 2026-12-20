@@ -3107,12 +3107,11 @@
         "type": "object"
       },
       "AssistantChannel": {
-        "description": "A channel the post goes to, as the composer counts it: its network's label and\nthe characters it is written for (None when the network sets no limit).",
+        "description": "A channel the post goes to, as the composer counts it: its network's label and\nthe characters it is written for (None when the network sets no limit). The network\nsets the number (Facebook 63,206, a Mastodon server its own), so it has no upper bound.",
         "properties": {
           "char_limit": {
             "anyOf": [
               {
-                "maximum": 25000.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -3317,7 +3316,6 @@
           "target_char_limit": {
             "anyOf": [
               {
-                "maximum": 25000.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -3336,6 +3334,11 @@
       },
       "AssistantEditResponse": {
         "properties": {
+          "needs_chat": {
+            "default": false,
+            "title": "Needs Chat",
+            "type": "boolean"
+          },
           "new_parts": {
             "anyOf": [
               {
@@ -3476,6 +3479,110 @@
           "asset_id"
         ],
         "title": "AttachFromLibraryRequest",
+        "type": "object"
+      },
+      "AttachedPost": {
+        "description": "A post as the chat composer's tile shows it.",
+        "properties": {
+          "attachable": {
+            "title": "Attachable",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "media_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "image",
+                  "gif",
+                  "video",
+                  "audio"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Type"
+          },
+          "media_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Url"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "text",
+          "attachable"
+        ],
+        "title": "AttachedPost",
+        "type": "object"
+      },
+      "AttachedPostRef": {
+        "description": "A saved post a user message brought, as it was at that send.",
+        "properties": {
+          "board_post_id": {
+            "title": "Board Post Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "media_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Type"
+          },
+          "media_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Url"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "board_post_id"
+        ],
+        "title": "AttachedPostRef",
         "type": "object"
       },
       "AudioEditAnswer": {
@@ -6010,6 +6117,20 @@
               }
             ],
             "title": "Account Sources"
+          },
+          "attached_posts": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AttachedPostRef"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attached Posts"
           },
           "attachments": {
             "anyOf": [
@@ -25926,6 +26047,46 @@
         "title": "PostBody",
         "type": "object"
       },
+      "PostChatItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "updated_at"
+        ],
+        "title": "PostChatItem",
+        "type": "object"
+      },
+      "PostChats": {
+        "properties": {
+          "chats": {
+            "items": {
+              "$ref": "#/components/schemas/PostChatItem"
+            },
+            "title": "Chats",
+            "type": "array"
+          }
+        },
+        "required": [
+          "chats"
+        ],
+        "title": "PostChats",
+        "type": "object"
+      },
       "PostLabelListResponse": {
         "description": "The user's labels by name, and the palette a label may take: every\ntoken (``LABEL_COLORS``, in picker order) and the one a new label gets.",
         "properties": {
@@ -32036,6 +32197,22 @@
               }
             ],
             "title": "Document Ids"
+          },
+          "draft_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 5,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Ids"
           },
           "image": {
             "anyOf": [
@@ -55989,6 +56166,55 @@
         ]
       }
     },
+    "/api/posts/resolve-link": {
+      "get": {
+        "description": "The caller's own post a Postory link names; 404 ``post_link_not_found`` for any other address.",
+        "operationId": "resolve_post_link_api_posts_resolve_link_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "url",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "title": "Url",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachedPost"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Resolve Post Link",
+        "tags": [
+          "Posts"
+        ]
+      }
+    },
     "/api/posts/session-shadow": {
       "post": {
         "description": "Create a shadow DB post for a session post to enable media uploads.",
@@ -56338,6 +56564,55 @@
         ]
       }
     },
+    "/api/posts/{post_id}/attached": {
+      "get": {
+        "description": "A post as the composer's tile shows it.",
+        "operationId": "attached_post_api_posts__post_id__attached_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Post Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachedPost"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Attached Post",
+        "tags": [
+          "Posts"
+        ]
+      }
+    },
     "/api/posts/{post_id}/auto-plug": {
       "put": {
         "description": "Change or remove the Auto-plug of a post that already went out, while\none of its deliveries still watches its likes (409 ``auto_plug_settled``\nonce each has fired or ended). Only the plug changes.",
@@ -56392,6 +56667,55 @@
           }
         ],
         "summary": "Update Auto Plug",
+        "tags": [
+          "Posts"
+        ]
+      }
+    },
+    "/api/posts/{post_id}/chats": {
+      "get": {
+        "description": "The caller's chats whose board holds the post, the last used first.",
+        "operationId": "post_chats_api_posts__post_id__chats_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Post Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostChats"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Post Chats",
         "tags": [
           "Posts"
         ]
@@ -65261,7 +65585,7 @@
     },
     "/api/v1/drafts": {
       "get": {
-        "description": "Drafts (default; newest made first), scheduled or archived posts (newest\n`event_date` first); page with `cursor`. `tag`: only posts with that label.",
+        "description": "Drafts (default; newest made first), scheduled or archived posts (newest\n`event_date` first); page with `cursor`. `tag`: only posts with that label;\n`link`: the one post a Postory link opens.",
         "operationId": "get_drafts_api_v1_drafts_get",
         "parameters": [
           {
@@ -65482,6 +65806,25 @@
               ],
               "description": "Only posts with this label (its name).",
               "title": "Tag"
+            }
+          },
+          {
+            "description": "A link to one of your posts, copied in Postory or its preview link: answers that post alone, whatever its status (the other filters are not applied), or no items when it names none.",
+            "in": "query",
+            "name": "link",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A link to one of your posts, copied in Postory or its preview link: answers that post alone, whatever its status (the other filters are not applied), or no items when it names none.",
+              "title": "Link"
             }
           }
         ],

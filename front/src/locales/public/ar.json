@@ -37,6 +37,7 @@
   "publish_failures.code.client_error": "رفضت المنصة هذا المنشور. تحقق من نصه ووسائطه ثم أعد المحاولة.",
   "publish_failures.code.rate_limited": "تم بلوغ حد النشر في المنصة. انتظر قليلًا ثم أعد المحاولة.",
   "publish_failures.code.retries_exhausted": "لم تستجب المنصة بعد عدة محاولات. أعد المحاولة بعد بضع دقائق.",
+  "publish_failures.code.outcome_unconfirmed": "لم تؤكد المنصة ما إذا كان المنشور قد نُشر. تحقق من الحساب قبل أن تنشره مرة أخرى.",
   "publish_failures.code.internal_error": "توقف النشر من جانبنا. أعد المحاولة بعد قليل.",
   "publish_failures.code.ai_app": "قد لا يملك وكيل الذكاء الاصطناعي الذي أرسل هذا المنشور حق النشر بعد الآن. وافق عليه مرة أخرى في Postory ثم أعد المحاولة.",
   "publish_failures.code.reply_paced": "حُجب هذا الرد للحفاظ على تباعد الردود. أعد المحاولة لاحقًا.",

@@ -76,6 +76,7 @@ const BRAND_TOKENS = [
   "Twitter",
   "Threads",
   "Bluesky",
+  "Discord",
   "Instagram",
   "Facebook",
   "LinkedIn",

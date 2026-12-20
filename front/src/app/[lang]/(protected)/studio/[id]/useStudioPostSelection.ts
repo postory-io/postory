@@ -135,7 +135,7 @@ export function useStudioPostSelection({ sessionId, session, setSession, isProce
   // An empty Send sends nothing (the composer holds it). While a turn runs, the hook
   // refuses or queues the send, so no select is tried then. False: nothing was sent.
   const handleSendMessage = useCallback(
-    async (options: Pick<ChatInputOptions, "message" | "model" | "modelOnce" | "readyText" | "intent" | "translateLanguages" | "photos" | "imageDefaults" | "videoDefaults" | "skills" | "elementItems" | "imageTurn" | "recreateTurn">): Promise<boolean> => {
+    async (options: Pick<ChatInputOptions, "message" | "model" | "modelOnce" | "readyText" | "intent" | "translateLanguages" | "photos" | "attachedPosts" | "imageDefaults" | "videoDefaults" | "skills" | "elementItems" | "imageTurn" | "recreateTurn">): Promise<boolean> => {
       if (options.imageTurn) {
         await selectionSettled();
         // A credit refusal is the limit dialog's (as the card's own press was); any other is the composer's to say.

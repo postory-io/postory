@@ -21,7 +21,7 @@ const CODES = [
   "connection_missing", "client_error", "rate_limited", "retries_exhausted",
   "internal_error", "reaped", "dispatch_failed", "ai_app_not_authorized",
   "ai_app_revoked", "reply_paced", "credits_exhausted", "channel_paused", "unsupported_platform",
-  "media_unavailable",
+  "media_unavailable", "outcome_unconfirmed",
   "cloud_unreachable", "cloud_key_stopped", "cloud_plan_needed", "cloud_too_late", "cloud_refused",
 ]
 

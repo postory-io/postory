@@ -95,6 +95,16 @@ SYSTEM_PROMPT = (
     "only: never wrap it in quotes or code fences. " + EDITOR_EM_DASH_RULE
 )
 
+# Said beside SYSTEM_PROMPT by the composer's assistant, which edits words alone.
+CHAT_RULE = (
+    "You only change the words of this post. You cannot make, add, change or look at images or videos, "
+    "search the web, read links, schedule or publish, pick channels, or see or change other posts. Asked for "
+    "any of that, do the part that is an edit of the words, if there is one, set needs_chat to true, and "
+    "say in the reply in one sentence that it can be done in the Postory chat, with this post open there. "
+    "Never claim it is done. needs_chat is false for every request you can fulfil yourself, a question you can "
+    "answer from the post too."
+)
+
 # The reply's language is the model's read of the instruction, and the length it states
 # is code's count (assistant_reply).
 RESPONSE_SCHEMA = assistant_reply.with_reply_fields({
@@ -102,8 +112,9 @@ RESPONSE_SCHEMA = assistant_reply.with_reply_fields({
     "properties": {
         "reply": {"type": "string"},
         "new_post_text": {"type": ["string", "null"]},
+        "needs_chat": parts_mode.NEEDS_CHAT,
     },
-    "required": ["reply", "new_post_text"],
+    "required": ["reply", "new_post_text", "needs_chat"],
     "additionalProperties": False,
 }, length=True)
 PARTS_SCHEMA = assistant_reply.with_reply_fields(parts_mode.PARTS_SCHEMA)

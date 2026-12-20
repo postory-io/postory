@@ -332,6 +332,15 @@
     false,
     "Get a draft"
   ],
+  "get_draft_media": [
+    "postory:read",
+    "READ",
+    "READ",
+    true,
+    false,
+    false,
+    "See a draft's media"
+  ],
   "get_feed": [
     "postory:read",
     "READ",

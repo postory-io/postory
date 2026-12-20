@@ -14,7 +14,7 @@ from google.adk.events import Event
 
 from app.agents.graph.pipeline.edit_first import create_planner_line
 from app.agents.graph.pipeline.chat_source import keep_stored_text, needs_reread, reread_chat_source
-from app.agents.graph.pipeline import kept_sources, priced_links
+from app.agents.graph.pipeline import kept_sources, priced_links, saved_post_link
 from app.agents.graph.pipeline.last_created import last_created_block
 from app.agents.graph.pipeline import post_media
 from app.agents.graph.pipeline.photo_notes import photos_planner_block
@@ -109,12 +109,13 @@ def readable_enough(source_type: Optional[str], content: str) -> bool:
     return len(content) >= MIN_LINK_CONTENT_CHARS
 
 
-def _store_feed_item(state, url: str, text: str) -> None:
-    """The feed item's own words as this turn's source (``feed_item_source``)."""
+def _store_text(state, url: str, text: str, source_type: str = "feed_item") -> None:
+    """Words we hold as this turn's source: a feed item's own (``feed_item_source``), a saved post's
+    (``saved_post_link``)."""
     state["_parsed_content"] = text
     state["_parsed_url"] = url
     state[PARSED_META_KEY] = {
-        "v": SOURCE_READER_VERSION, "source_type": "feed_item",
+        "v": SOURCE_READER_VERSION, "source_type": source_type,
         "original_length": len(text), "cleaned_length": len(text), "condensed": False,
     }
     state["_parsed_fresh"] = True
@@ -201,6 +202,14 @@ async def read_turn_link(ctx: Context, url: str) -> Optional[str]:
     if failed.get("url") == url:
         logger.info(f"[GRAPH] link_context: {url} already failed this turn ({failed.get('reason')})")
         return failed.get("error") or "Could not extract content from the link."
+    if saved_post_link.is_ours(url):  # read each time: the post changes
+        text, before = await saved_post_link.read(state, url), kept_sources.current_source(state)
+        if text is None:
+            state[LINK_READ_FAILED_KEY] = {"url": url, "reason": "no_such_post", "error": saved_post_link.NOT_FOUND}
+            return saved_post_link.NOT_FOUND
+        _store_text(state, url, text, saved_post_link.SOURCE_TYPE)
+        kept_sources.remember(state, before)
+        return None
     if _already_read(state, url) or kept_sources.restore(state, url):
         logger.info(f"[GRAPH] link_context: {url} already extracted, skipping")
         _took_in(state)
@@ -261,7 +270,7 @@ async def read_turn_link(ctx: Context, url: str) -> Optional[str]:
         # A feed item's article that cannot be read: its own title and summary
         # are the source, the link stays in the brief (the SSRF guard unchanged).
         logger.warning(f"[GRAPH] link_context: {url} unreadable ({reason}); writing from the feed item")
-        _store_feed_item(state, url, feed_text)
+        _store_text(state, url, feed_text)
         return None
     if old_video_text is not None:
         # The text an earlier reader took from this very video serves the turn; no new read, no link charge.

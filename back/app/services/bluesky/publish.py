@@ -18,12 +18,13 @@ from app.services.bluesky.core import (
     _pds_req,
     _session_user,
     grapheme_len,
-    post_url,
 )
 from app.services.bluesky.reply_parent import reply_parent
+from app.services.bluesky.send import earlier_post, write_post
 from app.services.media_image_size import TooLargeToSend
 from app.services.networks.base import size_label
 from app.services.networks.bluesky import PROVIDER as BLUESKY
+from app.services.send_note import SendNote
 
 logger = logging.getLogger(__name__)
 
@@ -272,6 +273,8 @@ async def publish_to_bluesky(
     ``gates`` (``BlueskySettings`` fields) asks for a threadgate / postgate:
     the post and its gates then go in one ``applyWrites`` under one rkey
     (``networks/bluesky_gates``). The provider passes it on the first part only.
+
+    A post whose answer was lost is never written twice (``bluesky/send``).
     """
     if not text or not text.strip():
         raise HTTPException(status_code=400, detail="Text cannot be empty")
@@ -329,6 +332,11 @@ async def publish_to_bluesky(
     boundary = {"finish_prepare": finish_prepare} if finish_prepare else {}
     if finish_prepare is not None:
         finish_prepare()
+
+    note = SendNote("bluesky", connection_id, text, reply_to, [str(m.id) for m in media_items])
+    earlier = await earlier_post(connection, db, handle, note, boundary)
+    if earlier is not None:
+        return earlier
 
     if media_items:
         import httpx
@@ -462,28 +470,6 @@ async def publish_to_bluesky(
             "parent": {"uri": parent_uri, "cid": parent_cid},
         }
 
-    from app.services.networks.bluesky_gates import apply_writes_body
-
-    batch = apply_writes_body(did, record, gates, is_root=not reply_to)
-    if batch is not None:
-        written = await _pds_req(
-            connection, db, "POST", "/xrpc/com.atproto.repo.applyWrites", body=batch, **boundary,
-        )
-        result = ((written or {}).get("results") or [{}])[0]
-    else:
-        result = await _pds_req(
-            connection, db, "POST", "/xrpc/com.atproto.repo.createRecord",
-            body={"repo": did, "collection": "app.bsky.feed.post", "record": record},
-            **boundary,
-        )
-    db.commit()
-    uri = result.get("uri") or ""
-    permalink = post_url(handle, uri) if uri else None
-    return {
-        "id": uri,
-        "uri": uri,
-        "cid": result.get("cid"),
-        "permalink": permalink,
-        "thread_id": uri,
-        "tweet_id": uri,
-    }
+    return await write_post(
+        connection, db, handle, record, gates, is_root=not reply_to, note=note, boundary=boundary,
+    )

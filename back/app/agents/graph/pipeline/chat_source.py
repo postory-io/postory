@@ -42,6 +42,7 @@ _SOURCE_KINDS = {
     "reddit": "a Reddit post",
     "linkedin": "a LinkedIn post",
     "facebook": "a Facebook post",
+    "postory_post": "the user's own saved post in Postory, by its link",
     "feed_item": "a feed item's title and summary (its article could not be opened)",
     "browser_selection": "a passage the user selected on a web page and shared from the browser",
 }

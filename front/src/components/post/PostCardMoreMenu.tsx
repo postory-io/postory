@@ -43,6 +43,8 @@ export interface PostCardMenuItem {
   checked?: boolean
   /** Why it is off: the row stays, greyed, and says so. */
   disabledReason?: string | null
+  /** What it does, on hover. */
+  hint?: string
   /** Its icon as a top button, where it differs from its row's (the list's Archive is a trash can there). */
   topIcon?: ReactNode
 }
@@ -198,7 +200,7 @@ export function PostCardMoreMenu({
     icon: ReactNode,
     text: string,
     onClick: () => void,
-    opts?: { danger?: boolean; testId?: string; checked?: boolean; disabledReason?: string | null },
+    opts?: { danger?: boolean; testId?: string; checked?: boolean; disabledReason?: string | null; hint?: string },
   ) => {
     const button = (
       <button
@@ -219,7 +221,8 @@ export function PostCardMoreMenu({
         {opts?.checked && <Check className="size-3.5 shrink-0 text-spot-text" aria-hidden />}
       </button>
     )
-    return opts?.disabledReason ? <Hint key={key} content={opts.disabledReason}>{button}</Hint> : button
+    const said = opts?.disabledReason ?? opts?.hint
+    return said ? <Hint key={key} content={said} side="left">{button}</Hint> : button
   }
 
   const itemRow = (key: PostCardMenuAction) => {
@@ -229,7 +232,7 @@ export function PostCardMoreMenu({
       // A setting stays open to show its tick; a move closes the menu.
       if (item.checked === undefined) setOpen(false)
       item.onClick()
-    }, { danger: item.danger, checked: item.checked, disabledReason: item.disabledReason })
+    }, { danger: item.danger, checked: item.checked, disabledReason: item.disabledReason, hint: item.hint })
   }
 
   const mainRows = order.main.flatMap((key) => (key === "published" ? [] : [itemRow(key)])).filter(Boolean)

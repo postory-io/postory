@@ -157,6 +157,29 @@ async def test_republishing_to_the_same_account_is_refused_without_burning_the_t
     assert again["status"] == "pending"
 
 
+@pytest.mark.parametrize("failure", [
+    {"failure_code": "outcome_unconfirmed"},
+    {"failure_code": "client_error", "media_reason": "youtube_upload_unconfirmed"},
+])
+async def test_a_delivery_the_network_never_confirmed_is_not_sent_again_unasked(
+    db, fake_redis, pair, dispatched, failure
+):
+    user, alpha, _beta = pair
+    post = make_post(db, user, content="maybe out", social_connection_id=alpha.id)
+    make_publish_task(db, user, post=post, connection=alpha, status="failed", **failure)
+    db.commit()
+
+    preflight = await _preflight(post, alpha)
+    assert [w["code"] for w in preflight["warnings"]] == ["outcome_unconfirmed"]
+    with pytest.raises(ToolError) as raised:
+        await _publish(post, alpha, preflight["confirmation_token"])
+    assert _error(raised)["code"] == "outcome_unconfirmed"
+    assert dispatched == []
+
+    again = await _publish(post, alpha, preflight["confirmation_token"], allow_republish=True)
+    assert again["status"] == "pending"
+
+
 # --------------------------------------------------------------------------- #
 # scheduled for one account
 # --------------------------------------------------------------------------- #

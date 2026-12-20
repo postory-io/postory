@@ -527,7 +527,8 @@ async def get_post_setup(tool_context: ToolContext, post: int) -> dict[str, Any]
                for o in facts[0].get("over") or []]
     media, library = await _media(state, str(board_post.get("id")))
     return {
-        "success": True, "post": int(post), **words, "saved_as_draft": bool(board_post.get("db_post_id")),
+        "success": True, "post": int(post), **words, 
+        "saved_as_draft": bool(board_post.get("saved_draft_id")),
         "is_thread": len(board_post.get("parts") or []) > 1, "accounts": accounts,
         "issues": issues or "none — it can go out",
         "media": media or "none", "library": library[:SETUP_LIBRARY_FILES] or "empty",

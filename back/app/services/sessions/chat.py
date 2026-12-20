@@ -718,7 +718,11 @@ async def dispatch_turn(
             await run_off_loop(element_photos.attach, db, current_user, element_planned)
             if element_planned.photos else element_planned
         )
-        wanted = [*(data.attachment_ids or ()), *(UUID(i) for _, i in element_photo.photos)]
+        brought = await _attach_posts(db, current_user, session_id, data, state_delta,
+                                      sent if elements and not mcp_run else None)
+        state_delta.update(brought.delta)
+        wanted = [*(data.attachment_ids or ()), *(UUID(i) for _, i in element_photo.photos),
+                  *(row.id for row, _ in brought.files)]
         document_ids = list(dict.fromkeys(data.document_ids or ()))
         bound = (
             {row.id: row for row in await run_off_loop(
@@ -729,10 +733,12 @@ async def dispatch_turn(
         sent_documents = [bound[i] for i in document_ids]
         state_delta.update(await _adopt_late_images(db, current_user.id, session_id, session.state))
         state_delta.update(turn_photos_delta(
-            {**session.state, **state_delta}, photos, data.client_turn_id, bases,
+            {**session.state, **state_delta}, photos, data.client_turn_id,
+            [*bases, *((bound[row.id], media_id) for row, media_id in brought.files)],
             [(bound[UUID(i)], image.mark()) for image, i in element_photo.photos],
             [image.mark() for image in element_photo.missing],
         ))
+        state_delta[PENDING_TURN_META_KEY] = {**(state_delta.get(PENDING_TURN_META_KEY) or {}), **brought.meta}
         if photos:
             state_delta[TURN_RECORD_KEY]["photos"] = [str(p.id) for p in photos]
         if sent_documents:
@@ -905,6 +911,30 @@ async def _keep_first_turn_skills(user_id, session_id: str, session, state_writt
         await update_session_state(user_id, session_id, delta, with_events=False)
     except Exception:
         logger.error("[ROUTE] first-turn skills not kept session=%s", session_id, exc_info=True)
+
+
+async def _attach_posts(db, current_user: User, session_id: str, data: SendMessageRequest, state_delta: dict,
+                        typed: str | None):
+    """The saved posts this message brings (``attached_posts.attach``); a button's turn brings none. The board is
+    read again under the turn's slot: a turn that ended, or a card edited, since this send loaded the chat stays."""
+    from app.services.adk_session import get_session
+    from app.services.posts import post_link
+    from app.services.sessions import attached_posts
+    from app.services.sessions.account_set import SET_VERSION_KEY, pin_delta
+
+    if data.intent or not (data.draft_ids or (typed and post_link.links_in(typed))):
+        return attached_posts.Attached()
+    fresh = await get_session(current_user.id, session_id, with_events=False)
+    state = {**state_delta, **dict((fresh.state if fresh else None) or {})}
+    if "posts" in state_delta:  # this send pinned the board's accounts: so is the one read now
+        state.update(pin_delta({**state, SET_VERSION_KEY: None, "_user_id": str(current_user.id)}))
+    brought = await run_off_loop(attached_posts.attach, db, current_user, state, data.draft_ids or [], typed)
+    analytics_capture(distinct_id=current_user.id, event="chat_post_attached", properties={
+        "session_id": session_id, "posts": len(brought.meta.get(attached_posts.META_KEY) or []),
+        "links_not_opened": len(brought.meta.get(attached_posts.LINKS_META_KEY) or []),
+        "from": "attachment" if data.draft_ids else "link", "files": len(brought.files),
+    })
+    return brought
 
 
 async def _adopt_late_images(db, user_id, session_id: str, state: dict) -> dict:

@@ -4,6 +4,7 @@ import { usePathname } from "@/lib/i18n/usePathname";
 
 import { AppDocumentTitle } from "@/components/layout/AppDocumentTitle";
 import { AppShell } from "@/components/layout/AppShell";
+import { OpenInChatHost } from "@/components/post/open-in-chat/OpenInChatHost";
 import { useCaptureIntake } from "@/components/start/capture/useCaptureIntake";
 import { isAgentRoute, isStudioSessionRoute } from "@/components/studio/agentRoutes";
 import { ChatPanel } from "@/components/studio/panel/ChatPanel";
@@ -42,6 +43,7 @@ export function ProtectedLayoutClient({ children }: ProtectedLayoutClientProps) 
     // A chat session's own header row is the card's top from md: no shell bar above it.
     <AppShell fullBleed={agent} groundGrid={groundGrid} topBarPhoneOnly={isStudioSessionRoute(pathname)}>
       {title}
+      <OpenInChatHost />
       {heldForVerification ? null : agent ? <ChatPanel>{children}</ChatPanel> : children}
     </AppShell>
   );

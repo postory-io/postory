@@ -34,6 +34,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.routing import APIRoute
+from fastmcp.tools import ToolResult
 
 from app.api.v1_rest_text import rest_text
 from app.config import settings
@@ -151,7 +152,7 @@ STATUS_BY_CODE: dict[str, int] = {
     ), 404),
     # The state does not allow it now; the client reads `code` and acts.
     **dict.fromkeys((
-        "conflict", "already_finished", "already_published", "already_publishing",
+        "conflict", "already_finished", "already_published", "outcome_unconfirmed", "already_publishing",
         "already_running", "already_scheduled", "idempotency_conflict", "draft_changed",
         "delivery_changed", "quote_changed", "confirmation_expired", "confirmation_mismatch",
         "import_active", "account_choice_required", "reconnect_required",
@@ -518,7 +519,10 @@ async def invoke(op: str, caller: McpCaller, /, *, status_code: int = 200, **kwa
 
 
 def json_answer(result: Any, status_code: int = 200) -> Response:
-    """A success answer; a note naming an MCP tool in REST words (``v1_rest_text``)."""
+    """A success answer; a note naming an MCP tool in REST words (``v1_rest_text``). A tool that also shows an AI
+    app a picture (``ToolResult``) answers its structured part alone."""
+    if isinstance(result, ToolResult):
+        result = result.structured_content
     return ApiJSONResponse(rest_text(jsonable_encoder(result)), status_code=status_code)
 
 

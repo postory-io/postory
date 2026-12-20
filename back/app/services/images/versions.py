@@ -145,7 +145,7 @@ def copies(db, user_id: Any, post_ids: list[UUID], entries: Iterable[dict],
         photo = str(entry["id"])
         by_key[photo.replace("-", "")[:12]] = photo
         if entry.get("source_media_id"):
-            by_media.setdefault(str(entry["source_media_id"]), []).append(photo)
+            by_media.setdefault(str(entry["source_media_id"]), []).append(entry)
         if asset := (assets.get(photo) or entry.get("source_asset_id")):
             by_asset.setdefault(str(asset), []).append(photo)
     rows = db.query(PostMedia.id, PostMedia.post_id, PostMedia.segment_id, PostMedia.position, PostMedia.file_name,
@@ -162,7 +162,7 @@ def copies(db, user_id: Any, post_ids: list[UUID], entries: Iterable[dict],
         if row.segment_id is not None and row.segment_id not in positions:
             continue
         own = by_key.get(file_photo_key(row.file_name) or "")
-        photos = [*([own] if own else []), *by_media.get(str(row.id), []),
+        photos = [*([own] if own else []), *(str(e["id"]) for e in by_media.get(str(row.id), []) if registry.same_media(e, row.id, row.asset_id)),
                   *(by_asset.get(str(row.asset_id), []) if row.asset_id else [])]
         out.setdefault(row.post_id, []).append({
             "id": str(row.id), "part": 1 + (positions[row.segment_id] if row.segment_id is not None else 0),

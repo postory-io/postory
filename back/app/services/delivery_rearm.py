@@ -35,6 +35,7 @@ from app.models.social_connection import SocialConnection
 from app.models.user import User
 from app.services import notifications
 from app.services.delivery_supersede import is_superseded, live_failure_clause
+from app.services.publish_failure_codes import may_be_live
 from app.services.posts.provenance import COPY_SOURCE, is_agent_write
 from app.services.coded_http_error import (
     APPROVED_COPY_REVIEW,
@@ -351,9 +352,10 @@ def rearm_connection_failures(
     ``now + 60s`` rather than fired instantly, so the user can still cancel and
     so the scheduler picks them up on its normal tick.
 
-    Two kinds of row are deliberately left behind: an ``auto`` row whose (post,
-    account) is already claimed by a live ``publish_tasks`` delivery, and a
-    failure a later delivery to the account superseded (``delivery_supersede``). Returns only the rows
+    Three kinds of row are deliberately left behind: an ``auto`` row whose (post,
+    account) is already claimed by a live ``publish_tasks`` delivery, a failure a
+    later delivery to the account superseded (``delivery_supersede``), and one the
+    network never confirmed (``may_be_live``: it may be out already). Returns only the rows
     actually re-armed, so the caller's response lists exactly those.
     """
     from app.services.posts.locking import lock_post
@@ -403,6 +405,7 @@ def rearm_connection_failures(
         .order_by(ScheduledPost.scheduled_at.asc())
         .all()
     )
+    rows = [row for row in rows if not may_be_live(row.failure_code, row.media_reason)]
     if not rows:
         # The advisory locks and this read's row locks are transaction-scoped:
         # end the transaction rather than carrying them out of the decision.

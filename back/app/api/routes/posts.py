@@ -70,10 +70,11 @@ from app.services.posts import (
 
 logger = logging.getLogger(__name__)
 
-from app.api.routes import posts_tiktok, tiktok_media
+from app.api.routes import post_chat_links, posts_tiktok, tiktok_media
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
 router.include_router(posts_tiktok.router)
+router.include_router(post_chat_links.router)
 router.include_router(tiktok_media.router)
 CurrentUser = Annotated[User, Depends(get_current_active_user)]
 DbSession = Annotated[Session, Depends(get_db)]

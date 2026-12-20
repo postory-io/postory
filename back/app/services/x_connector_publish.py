@@ -13,8 +13,10 @@ from app.models.social_connection import SocialConnection
 from app.services.networks.x import PROVIDER as X
 from app.services import publish_failure_codes as failure_codes
 from app.services.publish_failure_codes import with_failure_code
-from app.services.x_connector_auth import X_API_BASE, require_x_oauth2
+from app.services.send_note import SendNote
+from app.services.x_connector_auth import require_x_oauth2
 from app.services.x_connector_media import _set_x_alt_text, _upload_image_to_x, _upload_video_to_x
+from app.services.x_connector_send import earlier_post, find_landed, post_once
 
 logger = logging.getLogger(__name__)
 
@@ -104,6 +106,9 @@ async def publish_to_x(
     subscribers | verified``, https://docs.x.com/x-api/posts/create-post) is
     sent as given; None leaves X's default, everyone. The provider passes it
     on the root tweet only.
+
+    A post whose answer from X was lost is looked up before it is sent again
+    (``x_connector_send``).
     """
     text = text or ""
     if len(text) > X.text.premium_limit:
@@ -158,6 +163,7 @@ async def publish_to_x(
 
     access_token = connection.access_token
     username = connection.platform_username or ""
+    account_id = connection.platform_user_id
 
     from app.services.publish.media_selection import load_publish_media
 
@@ -180,6 +186,24 @@ async def publish_to_x(
     # single-use row lock has already finished in ensure_x_token_fresh.
     if finish_prepare is not None:
         finish_prepare()
+
+    note = SendNote("x", connection_id, text, reply_to, community_id, [str(m.id) for m in media_items])
+
+    async def landed() -> str | None:
+        found = await find_landed(
+            db, connection_id=connection_id, account_id=account_id, token=access_token,
+            since=note.sent_at, text=text, reply_to=reply_to, has_media=bool(media_items),
+        )
+        if finish_prepare is not None:
+            finish_prepare()  # the lookup read our delivery rows
+        return found
+
+    def live(tweet_id: str | None) -> dict:
+        return {"tweet_id": tweet_id, "permalink": f"https://x.com/{username}/status/{tweet_id}" if tweet_id else None}
+
+    earlier = await earlier_post(note, landed)
+    if earlier is not None:
+        return live(earlier)
 
     # Upload media to X
     media_ids: list[str] = []
@@ -233,14 +257,10 @@ async def publish_to_x(
             # Authorization reads may open another transaction after upload.
             if finish_prepare is not None:
                 finish_prepare()
-        resp = await client.post(
-            f"{X_API_BASE}/tweets",
-            json=tweet_body,
-            headers={
-                "Authorization": f"Bearer {access_token}",
-                "Content-Type": "application/json",
-            },
-        )
+        resp = await post_once(client, tweet_body, access_token, note=note, landed=landed)
+        if isinstance(resp, str):
+            logger.info("X: the send whose answer was lost landed as %s", resp)
+            return live(resp)
         if resp.status_code == 401:
             # Only a 401 means the user token itself is dead (revoked). 403 is
             # app-level (duplicate content, caps, permissions) — flagging on it
@@ -299,10 +319,7 @@ async def publish_to_x(
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY, detail="Failed to publish tweet to X",
             )
-        tweet_data = resp.json().get("data", {})
-        tweet_id = tweet_data.get("id")
-        permalink = f"https://x.com/{username}/status/{tweet_id}" if tweet_id else None
-        return {"tweet_id": tweet_id, "permalink": permalink}
+        return live(resp.json().get("data", {}).get("id"))
 
 
 def _mark_token_expired(db: Session, user_id: UUID, connection_id: UUID) -> None:

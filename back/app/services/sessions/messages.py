@@ -19,6 +19,7 @@ from typing import Optional
 
 from app.agents.shared.constants import TURN_IMAGE_KEY, TURN_RECORD_KEY
 from app.schemas.session import (
+    AttachedPostRef,
     ElementUsedRef,
     ChatMessage,
     GeneratedSessionPostResponse,
@@ -137,6 +138,16 @@ def _element_refs(raw) -> Optional[list[ElementUsedRef]]:
     return refs or None
 
 
+def _attached_posts(raw) -> Optional[list[AttachedPostRef]]:
+    refs = []
+    for item in raw if isinstance(raw, list) else []:
+        try:
+            refs.append(AttachedPostRef.model_validate({**item, "board_post_id": item.get("board_id")}))
+        except (AttributeError, TypeError, ValueError):
+            continue
+    return refs or None
+
+
 def _user_message(evt, content: str, ts: datetime) -> ChatMessage:
     """A user bubble: its shown text, its photos (ids; ``detail`` resolves them), turn id
     and, for an image turn, its image request (``detail`` adds its input photos)."""
@@ -152,6 +163,7 @@ def _user_message(evt, content: str, ts: datetime) -> ChatMessage:
     if isinstance(capture, dict):
         message.capture = _shown_capture(capture)
     message.elements_used = _element_refs(meta.get(ELEMENT_META_KEY))
+    message.attached_posts = _attached_posts(meta.get("posts"))
     message._photo_ids = photo_registry.meta_shown_ids(meta) or None
     message._document_ids = doc_registry.meta_ids(meta) or None
     turn_id = meta.get(TURN_ID_META_KEY)

@@ -19,6 +19,31 @@ how to update: [docs/updating.md](docs/updating.md). A step you must take by han
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-20
+
+### Added
+- The chat works on a post you already saved: attach a draft or scheduled post to a message (or paste its Postory
+  link) and the assistant reads all of it and edits that same post. Every post menu and the post window have Copy link
+  and Open in chat, and an open post window shows a change the chat made at once. The window's assistant offers to go
+  on in the chat when an ask is beyond the post.
+- An AI app (MCP 4.23.0) and the API can open a draft by its pasted link (`get_draft`, `GET /api/v1/drafts?link=`), and
+  an AI app can look at a draft's photos and video frames (`get_draft_media`).
+
+### Changed
+- A post whose network answer was lost is never sent twice. X, Threads, Bluesky and LinkedIn are asked first whether
+  the post is already there; Facebook, Instagram, Pinterest, Mastodon and Google Business recognise the first send.
+  Telegram, Discord and TikTok cannot be asked, so such a failure now says "check the account before you publish it
+  again", and the chat, MCP and API refuse to send it again unless you say so (`allow_republish`). A reconnect and the
+  chat no longer re-send a failed post by themselves; the calendar's own Retry still does.
+- A video made in parts keeps the same room at the joins: each later part starts from a still of part 1 (MCP 4.24.0).
+- The GitHub button in the open-source dialog reads "Check it out on GitHub".
+
+### Fixed
+- The post window's assistant answers again when a Facebook channel is ticked; it used to say "Sorry, I couldn't do
+  that just now".
+- Archiving a post in the chat now moves its unscheduled draft to the Archive too.
+- A chat opened while its first turn runs tells the calendar and other tabs what that turn changed.
+
 ## [1.3.0] — 2026-12-20
 
 ### Added

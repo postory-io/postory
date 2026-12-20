@@ -31,6 +31,7 @@ from app.services.social_account_ownership import (
 )
 from app.services import publish_failure_codes as failure_codes
 from app.services.publish_failure_codes import with_failure_code
+from app.services.send_note import SendNote
 
 logger = logging.getLogger(__name__)
 
@@ -248,6 +249,19 @@ def linkedin_post_content(media: list[tuple[str, str | None]]) -> dict | None:
     return {"multiImage": {"images": [entry(urn, alt) for urn, alt in media]}}
 
 
+def _is_duplicate(response: httpx.Response) -> bool:
+    """Whether LinkedIn refused a post it already has: a 422 whose
+    ``errorDetails.inputErrors[].code`` is ``DUPLICATE_POST`` (seen live 12-20).
+    The URN its message names is no post of the member: it changes on each call."""
+    if response.status_code != 422:
+        return False
+    try:
+        errors = response.json()["errorDetails"]["inputErrors"]
+        return any(error.get("code") == "DUPLICATE_POST" for error in errors)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
 async def publish_to_linkedin(
     db: Session,
     user_id: UUID,
@@ -266,6 +280,12 @@ async def publish_to_linkedin(
     (``publish_media_preflight`` refuses more than 20 images, a second video
     or a mix before a send gets here). ``alt_texts`` is a confirmed delivery's
     frozen alt (``PartRequest.alt_texts``); None sends each image's live alt.
+
+    **No duplicate on retry.** The app may not read the member's posts, but
+    LinkedIn refuses an equal one. So a send is noted with its uploaded assets
+    (``send_note``), and after a lost answer the same body goes again: either it
+    is posted now, or the refusal says the first call posted it. LinkedIn does
+    not give that post's address, so it is recorded without a link.
     """
     if not text or not text.strip():
         raise HTTPException(
@@ -328,8 +348,10 @@ async def publish_to_linkedin(
         finish_prepare()
 
     # Upload each attachment to LinkedIn, in order: (asset URN, alt text or None).
-    uploaded: list[tuple[str, str | None]] = []
-    if media_items:
+    note = SendNote("linkedin", connection_id, text, [str(m.id) for m in media_items])
+    lost_before = note.sent_at is not None
+    uploaded: list[tuple[str, str | None]] = [(urn, alt) for urn, alt in note.data.get("assets") or []]
+    if media_items and not uploaded:
         # Deferred: linkedin_media imports this module's URLs and headers.
         from app.services.linkedin_media import (
             _upload_image_to_linkedin,
@@ -384,12 +406,23 @@ async def publish_to_linkedin(
         post_body["content"] = content
 
     # Post to LinkedIn
+    note.write(assets=uploaded)
     async with httpx.AsyncClient(timeout=30.0) as client:
-        resp = await client.post(
-            LINKEDIN_POSTS_URL,
-            headers=_linkedin_headers(access_token),
-            json=post_body,
-        )
+        try:
+            resp = await client.post(
+                LINKEDIN_POSTS_URL,
+                headers=_linkedin_headers(access_token),
+                json=post_body,
+            )
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
+            if not lost_before:
+                note.clear()  # never reached LinkedIn
+            raise
+        if resp.status_code < 500:
+            note.clear()  # answered for certain; after a 5xx the post may be there
+        if lost_before and _is_duplicate(resp):
+            logger.info("LinkedIn: the earlier send landed; not sending again")
+            return {"post_id": "", "permalink": None}
 
         if resp.status_code in (401, 403):
             logger.error("LinkedIn publish auth failed: %s", resp.text)

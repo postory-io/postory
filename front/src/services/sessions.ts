@@ -6,6 +6,7 @@ import { videoDefaults } from "@/lib/aiVideoMemory";
 import type { ArchiveOffer, CreateSessionOptions, ReadOnlyPostMedia, SessionDetail, SessionPost, SessionPostPlacement, SendMessageRequest, SharedSource } from "@/types/session";
 import type { StudioSurface } from "@/types/studio";
 import type { PartInput } from "@/types/post";
+import type { SentPost } from "@/types/attachedPost";
 import type { ModelOption } from "@/types/reference";
 import type { PublishTaskStatus } from "./publish-tasks";
 import type { PostMediaResponse } from "./media";
@@ -36,6 +37,7 @@ interface BackendChatMessage {
   cards?: BackendActionCard[] | null;
   attachments?: BackendChatPhotoRef[] | null;
   documents?: BackendChatDocumentRef[] | null;
+  attached_posts?: SentPost[] | null;
   client_turn_id?: string | null;
   image_request?: { generation_id: string; references?: BackendActionCard["references"] } | null;
   skills_used?: { id: string; slug: string; name: string; auto?: boolean }[] | null;
@@ -329,6 +331,7 @@ export function transformSessionDetail(d: BackendSessionDetail): SessionDetail {
       cards: transformActionCards(m.cards),
       ...(m.attachments?.length ? { attachments: transformChatPhotos(m.attachments) } : {}),
       ...(m.documents?.length ? { documents: transformChatDocuments(m.documents) } : {}),
+      ...(m.attached_posts?.length ? { attachedPosts: m.attached_posts } : {}),
       ...(m.client_turn_id ? { clientTurnId: m.client_turn_id } : {}),
       ...(m.image_request
         ? { imageRequest: { generationId: m.image_request.generation_id, references: cardReferences(m.image_request.references) } }
@@ -440,6 +443,7 @@ export async function sendMessage(id: string, data: SendMessageRequest): Promise
   if (data.translateLanguages) body.translate_languages = data.translateLanguages;
   if (data.attachmentIds?.length) body.attachment_ids = data.attachmentIds;
   if (data.documentIds?.length) body.document_ids = data.documentIds;
+  if (data.draftIds?.length) body.draft_ids = data.draftIds;
   if (data.clientTurnId) body.client_turn_id = data.clientTurnId;
   // Sent when given, `[]` too: omitted, a new chat's first turn takes its creation skills.
   if (data.skillIds !== undefined) body.skill_ids = data.skillIds;

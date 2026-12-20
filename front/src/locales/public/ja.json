@@ -37,6 +37,7 @@
   "publish_failures.code.client_error": "プラットフォームがこの投稿を拒否しました。テキストとメディアを確認して、再試行してください。",
   "publish_failures.code.rate_limited": "プラットフォームの投稿上限に達しました。しばらく待ってから再試行してください。",
   "publish_failures.code.retries_exhausted": "プラットフォームが何度か試行しても応答しませんでした。数分後に再試行してください。",
+  "publish_failures.code.outcome_unconfirmed": "投稿が公開されたかどうか、プラットフォームから確認が得られませんでした。もう一度公開する前に、アカウントを確認してください。",
   "publish_failures.code.internal_error": "Postory側で公開が停止しました。少し待ってから再試行してください。",
   "publish_failures.code.ai_app": "この投稿を送信したAIエージェントは、もう公開できない可能性があります。Postoryでもう一度承認してから、再試行してください。",
   "publish_failures.code.reply_paced": "返信の間隔を保つため、この返信は保留されました。後で再試行してください。",

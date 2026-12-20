@@ -37,6 +37,7 @@
   "publish_failures.code.client_error": "A plataforma rejeitou este post. Confira o texto e as mídias e tente de novo.",
   "publish_failures.code.rate_limited": "O limite de posts da plataforma foi atingido. Espere um pouco e tente de novo.",
   "publish_failures.code.retries_exhausted": "A plataforma não respondeu depois de várias tentativas. Tente de novo em alguns minutos.",
+  "publish_failures.code.outcome_unconfirmed": "A plataforma não confirmou se o post foi publicado. Confira a conta antes de publicar de novo.",
   "publish_failures.code.internal_error": "A publicação parou do nosso lado. Tente de novo em instantes.",
   "publish_failures.code.ai_app": "O agente de IA que enviou este post pode não ter mais permissão para publicar. Aprove de novo na Postory e tente outra vez.",
   "publish_failures.code.reply_paced": "Esta resposta foi retida para manter o ritmo das respostas. Tente mais tarde.",

@@ -1,6 +1,6 @@
 "use client"
 
-import { Eye, FileText, PenLine, X } from "lucide-react"
+import { Eye, FileText, Link2, MessageSquare, PenLine, X } from "lucide-react"
 import { useIntl } from "react-intl"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { DialogTitle } from "@/components/ui/dialog"
@@ -10,13 +10,16 @@ import type { ClientReviewSummary } from "@/services/postReview"
 import { TITLE_CLASS } from "@/components/layout/topbar/AppTopBar"
 import { BAR_CONTROL_CLASS } from "@/components/layout/topbar/controlSize"
 import { cn } from "@/lib/utils"
+import { Hint } from "@/components/ui/tooltip"
+import { useCopyPostLink } from "@/components/post/open-in-chat/useCopyPostLink"
+import type { ComposerOpenInChat } from "@/components/post/useComposerOpenInChat"
 import type { ComposerView } from "@/components/post/composerContext"
 import { StartFromSet } from "@/components/sets/ComposerSets"
 
 /**
  * The composer's header, in the app's top bar look (64px, its title type, its
  * control size): the title on the left; on the right a phone's Preview
- * toggle, Share preview and Request approval (labelled) once the post exists, Start from a set (a new
+ * toggle, Share preview and Request approval (labelled) once the post exists, Open in chat, Copy link, Start from a set (a new
  * post, when the user has Sets), Pick existing (from the calendar), and close. Move to archive lives in the footer's split menu:
  * two bare icons beside close read as one cluster of unknowns.
  */
@@ -24,11 +27,13 @@ export function ComposerHeader({
   c,
   clientReview,
   onClientReviewChange,
+  openInChat,
 }: {
   c: ComposerView
   /** The post's client review as the composer knows it. */
   clientReview?: ClientReviewSummary | null
   onClientReviewChange?: (summary: ClientReviewSummary | null) => void
+  openInChat: ComposerOpenInChat
 }) {
   const intl = useIntl()
   const {
@@ -39,6 +44,9 @@ export function ComposerHeader({
   // (post_review/requests.py _REVIEWABLE_STATUSES): a published or archived one
   // would only get a 409.
   const reviewable = initialPost?.status === "draft" || initialPost?.status === "scheduled"
+  const link = useCopyPostLink()
+  // A chat works on a post that can still change; a Set is no post.
+  const canChat = !setMode && (!isEditMode || !!sessionId || reviewable)
   const previewing = phoneView === "preview"
   return (
     <header
@@ -77,7 +85,7 @@ export function ComposerHeader({
             postId={draftPostId}
             unsaved={hasPendingEdits}
             withLabel
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5 max-sm:size-11 max-sm:px-0")}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5 max-sm:size-11 max-sm:px-0 sm:h-9")}
           />
         )}
         {/* The same saved post goes to a client for approval: their answer and
@@ -89,8 +97,39 @@ export function ComposerHeader({
             onChange={onClientReviewChange}
             unsaved={hasPendingEdits}
             withLabel
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5 max-sm:size-11 max-sm:px-0")}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5 max-sm:size-11 max-sm:px-0 sm:h-9")}
           />
+        )}
+        {canChat && (
+          <Hint content={openInChat.blockedReason}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 max-sm:size-11 max-sm:px-0"
+              data-testid="composer-open-in-chat"
+              disabled={isBusy || !!openInChat.blockedReason}
+              onClick={() => { void openInChat.start("post_window") }}
+            >
+              <MessageSquare className="size-4" aria-hidden="true" />
+              <span className="max-sm:sr-only">
+                {intl.formatMessage({ id: "posts.open_in_chat.title", defaultMessage: "Open in chat" })}
+              </span>
+            </Button>
+          </Hint>
+        )}
+        {isEditMode && draftPostId && !sessionId && !setMode && initialPost?.status !== "archived" && (
+          <Hint content={link.hint}>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              className="max-sm:size-11"
+              data-testid="composer-copy-link"
+              aria-label={link.label}
+              onClick={() => { void link.copy(draftPostId) }}
+            >
+              <Link2 className="size-4" />
+            </Button>
+          </Hint>
         )}
         <StartFromSet c={c} />
         {!isEditMode && onPickExistingPost ? (

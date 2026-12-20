@@ -474,11 +474,7 @@ export function usePostCardActions({
     )
   }
 
-  const handleCustomize = () => {
-    setCustomizePrompt("")
-    setIsCustomizeDrawerOpen(true)
-  }
-  // Recreate on a list card: the post's "Customize in chat" with the ask written, ready to send.
+  // Recreate on a list card: the chat drawer over the post with the ask written, ready to send.
   const handleRecreate = () => {
     setCustomizePrompt(formatMessage({
       id: "posts.card.recreate_prompt",
@@ -520,7 +516,6 @@ export function usePostCardActions({
     handlePostToAccount,
     handleAccountChange,
     handleAccountClear,
-    handleCustomize,
     handleRecreate,
     customizePrompt,
     /** A post sent to a client for approval asks once first (`useClientReviewConfirm`). */

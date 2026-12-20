@@ -10,11 +10,12 @@ import { PostAssistantPanel } from "@/components/post/PostAssistantPanel"
 import { AssistantPartPicker } from "@/components/post/AssistantPartPicker"
 import { AssistantSuggestionChips } from "@/components/post/AssistantSuggestionChips"
 import type { ComposerView } from "@/components/post/composerContext"
+import type { ComposerOpenInChat } from "@/components/post/useComposerOpenInChat"
 import { Hint } from "@/components/ui/tooltip"
 
 const AssistantSourceSelect = dynamic(() => import("./AssistantSourceSelect").then((m) => m.AssistantSourceSelect))
 
-export function ComposerAssistantSurface({ c }: { c: ComposerView }) {
+export function ComposerAssistantSurface({ c, openInChat }: { c: ComposerView; openInChat: ComposerOpenInChat }) {
   const {
     referenceData, isMobile, assistantOpen, setAssistantOpen, assistantMessages,
     assistantInput, setAssistantInput, assistantBusy, assistantSelection, assistantDrawer,
@@ -94,6 +95,7 @@ export function ComposerAssistantSurface({ c }: { c: ComposerView }) {
             focusSignal={assistantFocusSignal}
             onStop={stopAssistant}
             onRetry={(message) => { void retryFailedAssistant(message) }}
+            onContinueInChat={(ask) => { void openInChat.start("assistant", ask) }}
           />
         </div>
       )}
@@ -155,6 +157,7 @@ export function ComposerAssistantSurface({ c }: { c: ComposerView }) {
               focusSignal={assistantFocusSignal}
               onStop={stopAssistant}
               onRetry={(message) => { void retryFailedAssistant(message) }}
+            onContinueInChat={(ask) => { void openInChat.start("assistant", ask) }}
             />
           </div>
         </DrawerContent>

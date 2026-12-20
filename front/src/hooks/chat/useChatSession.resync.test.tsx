@@ -32,7 +32,7 @@ const user = (content: string) =>
 const agent = (content: string) =>
   ({ id: `a-${content}`, type: "agent", content, timestamp: "2026-11-20T10:00:01Z" }) as Message;
 const session = (messages: Message[]) =>
-  ({ id: SID, surface: "assistant", messages, unsentMessage: null }) as unknown as SessionDetail;
+  ({ id: SID, surface: "assistant", messages, posts: [], unsentMessage: null }) as unknown as SessionDetail;
 const status = (over: Partial<TaskStatus>): TaskStatus =>
   ({ status: "none", taskId: null, error: null, rescuePending: false, rescued: false, ...over });
 

@@ -52,7 +52,8 @@ def test_a_still_of_a_clip_as_the_start_of_a_seedance_clip_with_a_character_is_r
     [err] = _errors(_state(), [_video(model=SEEDANCE, start_photo=3)])
     assert err["code"] == "person_still" and err["field"] == "start_photo" and err["action"] == 1
     assert "from_photos [3]" in err["hint"] and "reference_images" in err["hint"] and "@anna" in err["hint"]
-    assert "Video 2" in err["hint"] and "continue_video 2" in err["hint"]
+    # A part is never carried on from the clip itself when its hero has an Element: the empty room is.
+    assert "Video 2" in err["hint"] and "continue_video" not in err["hint"]
 
 
 def test_a_still_the_same_call_takes_is_refused_and_named_by_its_action(elements):

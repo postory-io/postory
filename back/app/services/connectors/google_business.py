@@ -439,7 +439,7 @@ async def publish_local_post(db: Session, req: Any, options: Any) -> dict:
     """Publish ``req`` (part 1; there are no others) as one local post:
     ``{"post_id": <post name>, "permalink": <searchUrl>}``."""
     from app.services.connection_token_preflight import require_fresh_connection_token
-    from app.services.connectors.instagram_publish import part_in_flight, recall, remember
+    from app.services.connectors.instagram_publish import content_digest, part_in_flight, recall, remember
     from app.services.networks.google_business import PROVIDER
     from app.services.publish.media_selection import load_publish_media
     from app.services.r2_storage import generate_presigned_get_url
@@ -467,6 +467,8 @@ async def publish_local_post(db: Session, req: Any, options: Any) -> dict:
     photo_url = generate_presigned_get_url(media[0].r2_key) if media else None
     token, parent = connection.access_token, location_path(connection)
     part, _earlier = part_in_flight(db, connection.id, post_id=req.post_id)
+    if part is not None:
+        part = f"{part}:{content_digest(text=text, options=options, media=[m.id for m in media])}"
     if req.finish_prepare is not None:
         req.finish_prepare()
     else:

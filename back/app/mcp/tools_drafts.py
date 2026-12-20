@@ -61,7 +61,7 @@ from app.mcp.common import (
 from app.mcp import set_ops
 from app.mcp.errors import refuse_retired
 from app.mcp.set_ops import SetRef
-from app.mcp.id_kinds import parse_id
+from app.mcp.id_kinds import PostRef, post_ref
 from app.mcp.draft_inputs import (
     MAX_DRAFT_ACCOUNTS,
     AccountId,
@@ -195,13 +195,14 @@ def _draft_result_summary(result) -> dict:
 
 def _post_target(kwargs: dict, result) -> dict:
     """``target_post_id`` for the audit row — the argument, or what was created."""
-    raw = kwargs.get("post_id")
-    if raw is None and isinstance(result, dict):
-        raw = (result.get("draft") or {}).get("id")
-    try:
-        return {"target_post_id": UUID(str(raw))} if raw else {}
-    except ValueError:
-        return {}
+    made = (result.get("draft") or {}).get("id") if isinstance(result, dict) else None
+    for raw in (kwargs.get("post_id"), made):  # a ``post_id`` may be a link: then the post it opened
+        try:
+            if raw:
+                return {"target_post_id": UUID(str(raw))}
+        except ValueError:
+            continue
+    return {}
 
 
 def _cursor_post_id(cursor: Optional[str]) -> Optional[str]:
@@ -521,16 +522,14 @@ async def list_drafts(
     scope=SCOPE_READ, tool_class=ToolClass.READ, extract_targets=_post_target,
     title="Get a draft",
 )
-async def get_draft(post_id: PostId) -> dict:
+async def get_draft(post_id: PostRef) -> dict:
     """Read one saved post in full: every part, its media, and its validation.
-    `post_id` is the Postory draft id from `list_drafts`, not a platform's post
-    id. `platform` is the primary account's; 2+ accounts: `accounts`, each one's
+    `post_id`: an id from `list_drafts` or a pasted Postory link to the post,
+    not a platform's post id. `get_draft_media` shows its media. `platform` is the primary account's; 2+ accounts: `accounts`, each one's
     own fit and `issues`.
 
-    The shape round-trips: hand `parts` back to `update_draft` (keeping each
-    part's `id`) and nothing is lost. Part 1 has `id: null` (the post itself),
-    parts 2..N have ids. Keep part 1 first with null or no id; `media_ids` is
-    what `update_draft` takes; `media[].alt_text`, `first_comment` and a part's
+    Hand `parts` back to `update_draft` with each part's `id` and nothing is
+    lost; part 1 stays first, its `id` null. `media_ids` is what `update_draft` takes; `media[].alt_text`, `first_comment` and a part's
     `delay_seconds` absent = none. `reply_to` is present only when the draft
     answers a received reply, `repeat` and `auto_plug` only when set
     (`set_repeat`, `set_auto_plug`); `schedules` lists its deliveries, each with a
@@ -544,5 +543,5 @@ async def get_draft(post_id: PostId) -> dict:
     """
     caller = resolve_caller()
     return await anyio.to_thread.run_sync(
-        drafts_ops.get_one, caller, parse_id(post_id, "post_id")
+        drafts_ops.get_one, caller, post_ref(post_id)
     )

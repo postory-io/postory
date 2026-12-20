@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { ArrowUp, Loader2, RotateCw, Square, Undo2, X } from "lucide-react"
+import { ArrowUp, Loader2, MessageSquare, RotateCw, Square, Undo2, X } from "lucide-react"
 import Markdown from "react-markdown"
 import { useIntl } from "react-intl"
 import { NextStepLabel } from "@/components/billing/plans/NextStepLabel"
@@ -49,6 +49,8 @@ export type AssistantChatMessage = AssistantMessage & {
     | { adaptEach: ConnectorResponse[]; aiSource?: AiSource; request?: undefined }
   /** A call refused for credits: how many are short, for its Buy credits. */
   neededCredits?: number
+  /** The assistant could not do it here: the ask its Continue in chat takes along. */
+  continueAsk?: string
 }
 
 /** One applied edit's request, as Try again sends it again. */
@@ -144,6 +146,8 @@ interface PostAssistantPanelProps {
   onStop?: () => void
   /** A failed or stopped call's bubble offers Retry. */
   onRetry?: (msg: AssistantChatMessage) => void
+  /** The bubble of an ask only the chat can do offers Continue in chat. */
+  onContinueInChat?: (ask: string) => void
 }
 
 
@@ -179,6 +183,7 @@ export function PostAssistantPanel({
   focusSignal = 0,
   onStop,
   onRetry,
+  onContinueInChat,
 }: PostAssistantPanelProps) {
   const intl = useIntl()
   const { formatMessage } = intl
@@ -288,6 +293,19 @@ export function PostAssistantPanel({
                   onClick={() => openBuyCredits({ neededCredits: m.neededCredits, returnPath })}
                 >
                   <NextStepLabel />
+                </Button>
+              )}
+              {m.continueAsk && onContinueInChat && i === messages.length - 1 && !busy && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="my-1 gap-1.5"
+                  data-testid="assistant-continue-in-chat"
+                  onClick={() => onContinueInChat(m.continueAsk!)}
+                >
+                  <MessageSquare className="size-4" aria-hidden="true" />
+                  {formatMessage({ id: "composer.assistant.continue_in_chat", defaultMessage: "Continue in chat" })}
                 </Button>
               )}
               {m.failed && onRetry && i === messages.length - 1 && !busy && (

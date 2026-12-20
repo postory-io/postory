@@ -37,6 +37,7 @@
   "publish_failures.code.client_error": "Nền tảng đã từ chối bài đăng này. Hãy kiểm tra nội dung và media của bài, rồi thử lại.",
   "publish_failures.code.rate_limited": "Đã đạt giới hạn đăng bài của nền tảng. Hãy chờ một lúc, rồi thử lại.",
   "publish_failures.code.retries_exhausted": "Nền tảng không phản hồi sau nhiều lần thử. Hãy thử lại sau vài phút.",
+  "publish_failures.code.outcome_unconfirmed": "Nền tảng không xác nhận bài viết đã được đăng hay chưa. Hãy kiểm tra tài khoản trước khi đăng lại.",
   "publish_failures.code.internal_error": "Việc đăng bài dừng lại ở phía chúng tôi. Hãy thử lại sau giây lát.",
   "publish_failures.code.ai_app": "AI agent đã gửi bài này có thể không còn đăng được nữa. Hãy phê duyệt lại trong Postory, rồi thử lại.",
   "publish_failures.code.reply_paced": "Phản hồi này bị giữ lại để các phản hồi cách nhau đều đặn. Hãy thử lại sau.",

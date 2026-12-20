@@ -16,6 +16,7 @@ from app.schemas.assistant import AssistantEditRequest
 from app.services import assistant_edit as edit_service
 from app.services import assistant_parts as parts_mode
 from app.services.assistant_action_reply import action_reply
+from app.services.networks.registry import get_provider, platforms
 from app.services.post_length import post_length
 from tests.factories import make_user, make_x_connection
 from tests.factories.connections import make_bluesky_connection
@@ -63,11 +64,11 @@ def test_make_a_thread_answers_in_parts_in_one_billed_call(db, user, as_user, cl
         "reply": "Split into 2 parts — the wording is unchanged.",
         "new_post_text": None, "new_parts": ["One idea.", "Another idea."],
         "part_sources": [1, None],
-        "part_limit": 280, "parts_over_limit": [],
+        "part_limit": 280, "parts_over_limit": [], "needs_chat": False,
     }
     assert llm.call_count == 1
     call = llm.calls[0]
-    assert call.schema["required"] == ["instruction_language", "reply", "reply_language", "parts"]
+    assert call.schema["required"] == ["instruction_language", "reply", "reply_language", "parts", "needs_chat"]
     assert parts_mode.PARTS_SYSTEM in call.system
     assert "Action: Make a thread." in call.prompt
     assert "Every part must fit in 280 characters." in call.prompt
@@ -146,7 +147,7 @@ def test_shorten_in_parts_uses_the_parts_schema_and_names_a_part_still_over(
     )
 
     body = response.json()
-    assert llm.calls[0].schema["required"] == ["instruction_language", "reply", "reply_language", "parts"]
+    assert llm.calls[0].schema["required"] == ["instruction_language", "reply", "reply_language", "parts", "needs_chat"]
     assert body["new_parts"] == ["a" * 90, "b" * 80]
     assert body["parts_over_limit"] == [] and body["part_limit"] == 100
 
@@ -446,6 +447,21 @@ def test_the_composer_channels_and_their_limits_reach_the_prompt(db, user, as_us
         "The post is published to: X (280 characters), Threads (500 characters)."
         in llm.calls[0].prompt
     )
+
+
+@pytest.mark.parametrize("platform", platforms())
+def test_every_network_limit_the_composer_counts_is_accepted(platform):
+    """Facebook's 63,206 was past a 25,000 bound: every edit of a post with a Facebook
+    channel ticked was refused (422) before it reached the model."""
+    text = get_provider(platform).text
+    limit = max(text.limit, getattr(text, "premium_limit", None) or 0)
+
+    req = AssistantEditRequest(
+        post_text="", instruction="Write a caption",
+        channels=[{"label": platform, "char_limit": limit}], target_char_limit=limit,
+    )
+
+    assert (req.channels[0].char_limit, req.target_char_limit) == (limit, limit)
 
 
 def test_make_a_thread_left_unchanged_on_a_long_post_never_blames_its_length():

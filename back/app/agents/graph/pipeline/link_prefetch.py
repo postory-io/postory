@@ -25,7 +25,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from app.agents.graph.pipeline import kept_sources, priced_links
+from app.agents.graph.pipeline import kept_sources, priced_links, saved_post_link
 from app.agents.graph.pipeline.source_request import turn_url
 from app.agents.shared.constants import TURN_INTENT_KEY
 from app.agents.tools.link_tools.shared import unfinished_link
@@ -68,6 +68,8 @@ def start_link_prefetch(ctx: Any) -> None:
     message = state.get("_turn_message", "") or ""
     url = turn_url(state, message)
     if not url or unfinished_link(url) or kept_sources.find(state, url) is not None:
+        return
+    if saved_post_link.is_ours(url):  # read from the database, never as a page
         return
     key = _turn_key(ctx)
     if key in _PENDING:

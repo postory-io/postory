@@ -170,7 +170,7 @@ async def test_code_24_first_attempt_logs_no_warning(conn, db, mock_http, caplog
         httpx.Response(200, json={"id": "th-1"}),
     ])
 
-    logger_name = "app.services.connectors.threads_publish"
+    logger_name = "app.services.connectors.threads_send"
     with caplog.at_level(logging.INFO, logger=logger_name):
         result = await publish_to_threads(db, conn.user_id, "hi", conn.id)
 

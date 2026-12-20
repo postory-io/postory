@@ -28,7 +28,11 @@ export type PostCardMenuAction =
   | "open"
   /** The chat card's Save as draft, while it is no draft yet. */
   | "save"
+  /** The post in the Postory Agent's chat, while it can still change. */
+  | "open_in_chat"
   | "duplicate"
+  /** The post's address in the app, its owner's only. */
+  | "copy_link"
   | "ghost"
   /** The rows only a post that went out has: Stats, Edit on X, Delete from X (read when the menu opens). */
   | "published"
@@ -77,12 +81,12 @@ const SURFACE: Record<PostCardSurface, { buttons: boolean; actions: ReadonlySet<
   chat: { buttons: true, actions: new Set(["open", "save", "published", "delete"]) },
   list: {
     buttons: true,
-    actions: new Set(["open", "duplicate", "ghost", "published", "to_drafts", "restore", "archive", "delete_permanently"]),
+    actions: new Set(["open", "open_in_chat", "duplicate", "copy_link", "ghost", "published", "to_drafts", "restore", "archive", "delete_permanently"]),
   },
   // The Compact row: no buttons, every move in its "⋯", none it would edit in place (Ghost).
   compact: {
     buttons: false,
-    actions: new Set(["open", "duplicate", "published", "to_drafts", "restore", "archive", "delete_permanently"]),
+    actions: new Set(["open", "open_in_chat", "duplicate", "copy_link", "published", "to_drafts", "restore", "archive", "delete_permanently"]),
   },
 }
 
@@ -119,8 +123,10 @@ export function postCardActions({
   const all = {
     main: offered([
       open && "open",
+      editable && "open_in_chat",
       // A copy as a new draft: only of a post that is saved somewhere.
       canDuplicate && "duplicate",
+      !archived && "copy_link",
       canGhost && editable && "ghost",
       wentOut && "published",
     ]),

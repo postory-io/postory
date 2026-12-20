@@ -6,6 +6,7 @@ import { format, isSameDay } from "date-fns";
 import { cn } from "@/lib/utils";
 import { AddFab } from "@/components/calendar/AddFab";
 import { PUBLISH_BATCH_FINISHED_EVENT } from "@/components/PublishTaskProvider";
+import { onPostChanged } from "@/lib/postChanged";
 import { CalendarViews } from "@/components/calendar/CalendarViews";
 import { CalendarFilterEmpty } from "@/components/calendar/CalendarFilterEmpty";
 import type { StatusCounts } from "@/components/calendar/statusFilter";
@@ -106,6 +107,8 @@ export function CalendarBoard({ state, modeToggle }: CalendarBoardProps) {
     window.addEventListener(PUBLISH_BATCH_FINISHED_EVENT, handleBatchFinished);
     return () => window.removeEventListener(PUBLISH_BATCH_FINISHED_EVENT, handleBatchFinished);
   }, [bumpUpcoming]);
+  // A post changed in a chat, another tab or the post window.
+  useEffect(() => onPostChanged(() => bumpUpcoming()), [bumpUpcoming]);
 
   const {
     connectModalOpen,

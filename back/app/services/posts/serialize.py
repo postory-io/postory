@@ -281,8 +281,11 @@ def _iso(value) -> str | None:
 
 def _media_item(m) -> dict:
     """One attachment as an agent reads it: ``alt_text`` only when set, so a
-    model can read back the alt it set or the one taken from the library."""
+    model can read back the alt it set or the one taken from the library;
+    ``asset_id`` (its library file, what ``read_video`` takes) only when it has one."""
     item = {"id": str(m.id), "type": m.media_type, "url": m.public_url}
+    if asset_id := getattr(m, "asset_id", None):
+        item["asset_id"] = str(asset_id)
     alt = getattr(m, "alt_text", None)  # test stand-ins may predate the column
     if alt:
         item["alt_text"] = alt

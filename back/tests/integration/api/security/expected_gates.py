@@ -501,6 +501,10 @@ EXPECTED_GATES: dict[tuple[str, str], Gate] = {
     # --- platform_deletions.py --- (the web's delete-from-platform
     # dialog; login session only, so an API key or MCP token never reaches it)
     ("GET", "/api/posts/{post_id}/platform-deletions"): "active",
+    # post_chat_links.py: the caller's own post by a Postory link or id, and their chats that hold it (404 otherwise).
+    ("GET", "/api/posts/resolve-link"): "active",
+    ("GET", "/api/posts/{post_id}/attached"): "active",
+    ("GET", "/api/posts/{post_id}/chats"): "active",
     ("POST", "/api/posts/{post_id}/delete-from-platform"): "active",
     # and the live post's text edited there (edit_published)
     ("POST", "/api/posts/{post_id}/edit-on-platform"): "active",

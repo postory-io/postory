@@ -388,7 +388,9 @@ MAX_PARAM_DESCRIPTION_CHARS = 745
 #: Measured 147,799. Raised to 147,800.
 #: 2026-12-20, `upload_media` and `confirm_media_upload`: a file on the agent's disk, with no card.
 #: Measured 149,520. Raised to 149,550.
-MAX_CATALOG_CHARS = 149_550
+#: 2026-12-20, `get_draft_media`: a draft's photos and video frames shown to the model; `get_draft` takes a pasted link,
+#: its own text cut for it. Measured 150,133. Raised to 150,150.
+MAX_CATALOG_CHARS = 150_150
 
 #: Ceiling on ONE tool's descriptor ``_meta``, compact JSON. Wire bytes, not
 #: model context — but every host downloads it on every ``tools/list``, and a

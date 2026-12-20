@@ -99,6 +99,10 @@ UNSUPPORTED_PLATFORM = "unsupported_platform"
 #: post the text alone. Ours, not the platform's: nothing reached it.
 #: Re-attaching the media fixes it.
 MEDIA_UNAVAILABLE = "media_unavailable"
+#: The network took the send and never said whether it made the post, and gives
+#: no way to look it up (Telegram, Discord, TikTok). It may be live, so nothing
+#: sends it again but a person who checked the account.
+OUTCOME_UNCONFIRMED = "outcome_unconfirmed"
 
 # ── Postory Cloud, which sends for one's own copy linked to it ─────────────
 #: It did not answer until well after the post's time (``cloud_link/deliveries.give_up``).
@@ -117,7 +121,7 @@ FAILURE_CODES = frozenset({
     CONNECTION_MISSING, CLIENT_ERROR, RATE_LIMITED, RETRIES_EXHAUSTED,
     INTERNAL_ERROR, REAPED, DISPATCH_FAILED, AI_APP_NOT_AUTHORIZED,
     AI_APP_REVOKED, REPLY_PACED, CREDITS_EXHAUSTED, UNSUPPORTED_PLATFORM,
-    MEDIA_UNAVAILABLE, CANCELLED, PLAN_NEEDED, CHANNEL_PAUSED,
+    MEDIA_UNAVAILABLE, OUTCOME_UNCONFIRMED, CANCELLED, PLAN_NEEDED, CHANNEL_PAUSED,
     CLOUD_UNREACHABLE, CLOUD_KEY_STOPPED, CLOUD_PLAN_NEEDED, CLOUD_TOO_LATE, CLOUD_REFUSED,
 })
 
@@ -325,6 +329,12 @@ MEDIA_REASON_TEXT = {
         "Turn off Trial reel in the post's Instagram settings, then try again."
     ),
 }
+
+
+def may_be_live(failure_code: str | None, media_reason: str | None) -> bool:
+    """Whether a failed delivery may have gone out: the network never confirmed it."""
+    return failure_code == OUTCOME_UNCONFIRMED or (
+        failure_code == CLIENT_ERROR and media_reason == YOUTUBE_UPLOAD_UNCONFIRMED)
 
 
 def with_media_reason(exc: HTTPException, reason: str | None) -> HTTPException:

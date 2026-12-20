@@ -617,6 +617,7 @@
     "{} allows at most {} links per post ({})",
     "{} can't call tools, so it can't run the Postory Agent.",
     "{} cannot answer a received reply. Send this one from the account that received it.",
+    "{} did not say whether the earlier send landed. Postory checks again before sending it twice.",
     "{} does not let Postory read this account's posts, so there is nothing to refresh.",
     "{} has too long a name. Copy it under a shorter one (ollama cp) and turn that on.",
     "{} is connected on Postory Cloud: {}.",

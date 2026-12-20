@@ -150,11 +150,31 @@ def delivered_accounts(db, post_ids, connection_ids) -> dict[str, str]:
     return out
 
 
+def unconfirmed_accounts(db, post_ids, connection_ids) -> list[str]:
+    """Which of ``connection_ids`` may already show one of ``post_ids``: a failed
+    delivery, either table, the network never confirmed
+    (``publish_failure_codes.may_be_live``)."""
+    from app.services.publish_failure_codes import may_be_live
+
+    posts, accounts = _uuids(post_ids), _uuids(connection_ids)
+    if not posts or not accounts:
+        return []
+    return sorted({
+        str(cid)
+        for model in (PublishTask, ScheduledPost)
+        for cid, code, reason in db.query(model.social_connection_id, model.failure_code, model.media_reason).filter(
+            model.post_id.in_(posts), model.social_connection_id.in_(accounts), model.status == "failed",
+        )
+        if may_be_live(code, reason)
+    })
+
+
 def refusal_for_copy(db, post_ids, connection_ids) -> Optional[tuple[str, list[str]]]:
     """``(code, accounts)`` refusing a NEW copy of ``post_ids`` for
     ``connection_ids``, or None: ``already_publishing`` while a direct publish is
     still out (a thread waiting on part 2 too), ``already_published`` once it went
-    out, ``partial_delivery`` when a thread reached the account only partly."""
+    out, ``partial_delivery`` when a thread reached the account only partly,
+    ``outcome_unconfirmed`` when the network never said whether it went out."""
     sending = publishing_accounts(db, post_ids, connection_ids)
     if sending:
         return "already_publishing", sending
@@ -163,7 +183,8 @@ def refusal_for_copy(db, post_ids, connection_ids) -> Optional[tuple[str, list[s
         hit = sorted(cid for cid, value in out.items() if value == kind)
         if hit:
             return code, hit
-    return None
+    unsure = unconfirmed_accounts(db, post_ids, connection_ids)
+    return ("outcome_unconfirmed", unsure) if unsure else None
 
 
 def _uuids(values) -> list[UUID]:
@@ -216,4 +237,5 @@ __all__ = [
     "live_schedule_claim",
     "publishing_accounts",
     "refusal_for_copy",
+    "unconfirmed_accounts",
 ]

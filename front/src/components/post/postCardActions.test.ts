@@ -68,9 +68,9 @@ describe("postCardActions (one card, every surface)", () => {
     expect(postCardActions({ surface: "chat", phase: "draft", canDuplicate: false }).menu).toEqual({ main: [], end: [] })
     expect(postCardActions({ surface: "chat", phase: "draft" }).menu).toEqual({ main: [], end: [] })
     expect(postCardActions({ surface: "chat", phase: "published", canDuplicate: false }).menu).toEqual({ main: ["published"], end: [] })
-    expect(postCardActions({ surface: "list", phase: "scheduled" }).menu).toEqual({ main: ["duplicate"], end: ["to_drafts"] })
+    expect(postCardActions({ surface: "list", phase: "scheduled" }).menu).toEqual({ main: ["open_in_chat", "duplicate", "copy_link"], end: ["to_drafts"] })
     expect(postCardActions({ surface: "list", phase: "draft", archived: true }).menu).toEqual({ main: ["duplicate"], end: ["restore"] })
-    expect(postCardActions({ surface: "list", phase: "published" }).menu).toEqual({ main: ["duplicate", "published"], end: [] })
+    expect(postCardActions({ surface: "list", phase: "published" }).menu).toEqual({ main: ["duplicate", "copy_link", "published"], end: [] })
   })
 
   // Each surface declares its moves — no Duplicate on the chat card, the list keeps it.
@@ -90,7 +90,7 @@ describe("postCardActions (one card, every surface)", () => {
     expect(compact.quick).toEqual([])
     expect(compact.primary).toBeNull()
     expect(compact.top).toEqual([])
-    expect(compact.menu).toEqual({ main: ["open", "duplicate"], end: ["to_drafts", "archive"] })
+    expect(compact.menu).toEqual({ main: ["open", "open_in_chat", "duplicate", "copy_link"], end: ["to_drafts", "archive"] })
   })
 
   it("reads a phase from the list's status and the chat's placement", () => {

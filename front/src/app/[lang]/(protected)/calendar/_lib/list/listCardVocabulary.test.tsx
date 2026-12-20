@@ -187,7 +187,7 @@ describe("the list card is a preview, with the chat card's actions", () => {
   })
 
   // Open in editor and the remove are icons at the card's top; the "⋯" only for the rest.
-  test("a draft: Open in editor and Move to Archive as top icons, Duplicate alone in its menu", async () => {
+  test("a draft: Open in editor and Move to Archive as top icons, Open in chat, Duplicate and Copy link in its menu", async () => {
     const user = userEvent.setup()
     const post = makePost({ id: "p1", status: "draft", socialConnectionId: alice.id, socialConnectionPlatform: "x", content: "Hello" })
     renderWithProviders(<Card post={post} tab="draft" />)
@@ -195,7 +195,7 @@ describe("the list card is a preview, with the chat card's actions", () => {
     expect(screen.getByTestId("post-card-top-archive")).toHaveAccessibleName("Move to Archive")
     await user.click(screen.getByTestId("post-card-menu"))
     const rows = [...screen.getByTestId("post-card-menu-content").querySelectorAll("[data-testid^=post-card-menu-]")].map((el) => el.getAttribute("data-testid"))
-    expect(rows).toEqual(["post-card-menu-duplicate"])
+    expect(rows).toEqual(["post-card-menu-open_in_chat", "post-card-menu-duplicate", "post-card-menu-copy_link"])
     // Copy and Customize are quick buttons now, Ghost only on Threads.
     expect(screen.queryByTestId("post-card-menu-ghost")).toBeNull()
   })

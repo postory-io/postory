@@ -18788,7 +18788,7 @@
     },
     "/api/v1/drafts": {
       "get": {
-        "description": "Drafts (default; newest made first), scheduled or archived posts (newest\n`event_date` first); page with `cursor`. `tag`: only posts with that label.",
+        "description": "Drafts (default; newest made first), scheduled or archived posts (newest\n`event_date` first); page with `cursor`. `tag`: only posts with that label;\n`link`: the one post a Postory link opens.",
         "operationId": "get_drafts_api_v1_drafts_get",
         "parameters": [
           {
@@ -19009,6 +19009,25 @@
               ],
               "description": "Only posts with this label (its name).",
               "title": "Tag"
+            }
+          },
+          {
+            "description": "A link to one of your posts, copied in Postory or its preview link: answers that post alone, whatever its status (the other filters are not applied), or no items when it names none.",
+            "in": "query",
+            "name": "link",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A link to one of your posts, copied in Postory or its preview link: answers that post alone, whatever its status (the other filters are not applied), or no items when it names none.",
+              "title": "Link"
             }
           }
         ],

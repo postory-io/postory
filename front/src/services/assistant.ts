@@ -85,6 +85,8 @@ export interface AssistantEditResponse {
   part_limit?: number | null;
   /** The 1-based parts still over `part_limit`. */
   parts_over_limit?: number[];
+  /** The ask needs the Agent's chat (an image, another post, scheduling): `reply` says so in a line. */
+  needs_chat?: boolean;
 }
 
 /**

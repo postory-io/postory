@@ -37,6 +37,7 @@
   "publish_failures.code.client_error": "แพลตฟอร์มปฏิเสธโพสต์นี้ ตรวจสอบข้อความและสื่อ แล้วลองอีกครั้ง",
   "publish_failures.code.rate_limited": "ถึงขีดจำกัดการโพสต์ของแพลตฟอร์มแล้ว รอสักครู่ แล้วลองอีกครั้ง",
   "publish_failures.code.retries_exhausted": "แพลตฟอร์มไม่ตอบกลับหลังลองหลายครั้ง ลองอีกครั้งในอีกไม่กี่นาที",
+  "publish_failures.code.outcome_unconfirmed": "แพลตฟอร์มไม่ยืนยันว่าโพสต์เผยแพร่แล้วหรือไม่ ตรวจสอบบัญชีก่อนเผยแพร่อีกครั้ง",
   "publish_failures.code.internal_error": "การเผยแพร่หยุดที่ฝั่งเรา ลองอีกครั้งในอีกสักครู่",
   "publish_failures.code.ai_app": "เอเจนต์ AI ที่ส่งโพสต์นี้อาจเผยแพร่ไม่ได้อีกแล้ว อนุมัติอีกครั้งใน Postory แล้วลองอีกครั้ง",
   "publish_failures.code.reply_paced": "การตอบกลับนี้ถูกพักไว้เพื่อคุมจังหวะการตอบกลับ ลองใหม่ภายหลัง",

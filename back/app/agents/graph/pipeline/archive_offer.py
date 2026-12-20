@@ -7,7 +7,7 @@ as the session's ``archive_offer``, ``sessions/detail.py``). Only the click arch
 ``intent="archive_posts"`` with the offer's id, checked against the previous reply's
 offer (moved aside at the turn start, ``PREV_ARCHIVE_OFFER_KEY``) and never one the
 user cancelled (``dismissed``, the dismiss route). It archives exactly the offered posts
-that can still go — a board post by the board's own path (its queued publishes cancelled,
+that can still go — a board post by the board's own path (its saved draft archived, its queued publishes cancelled,
 ``manage_archive.cancel_deliveries``, then ``archive_posts_core``), a calendar post by
 ``studio_archive.archive_with_shadow`` — and names one publishing right now, which stays.
 
@@ -209,7 +209,7 @@ async def _archive_board(state: Any, entries: list[dict]) -> list[dict]:
             continue
         archivable.append(entry)
         gone = ((cancelled or {}).get("params") or {}).get("cancelled") or []
-        # Its draft went to the archive only when a publish was queued (``cancel_deliveries``); else the card alone.
+        # An unsaved card has no post in the Archive: the card alone went.
         results.append(_result(entry, "archived", True, params={"cancelled": gone},
                                **({} if cancelled else {"post_id": None})))
     if archivable:

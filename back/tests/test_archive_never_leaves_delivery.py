@@ -270,3 +270,83 @@ def test_a_web_restore_that_rearmed_reads_scheduled(client, db, fake_adk, user, 
     restored = next(p for p in body["posts"] if p["id"] == card["id"])
     assert restored["placement"]["state"] == "scheduled"
     assert body["restore"] == {"rearmed": [str(x.id)], "passed": [], "refused": []}
+
+
+# --- a saved post with nothing queued ------------------------------------------------
+
+def _click_archive(user, card):
+    from app.agents.graph.pipeline.archive_offer import archive_confirmed_node, board_entry
+    from app.agents.shared.constants import PREV_ARCHIVE_OFFER_KEY, TURN_OFFER_ID_KEY
+
+    state = {"posts": [card], "archived_posts": [], "_session_id": "s", "_user_id": str(user.id),
+             "mode": {"name": "Auto", "slug": "auto"}, "selected_post_id": None, TURN_OFFER_ID_KEY: "o1"}
+    state[PREV_ARCHIVE_OFFER_KEY] = {"offer_id": "o1", "kind": "manage", "posts": [board_entry(state, card)]}
+    asyncio.run(archive_confirmed_node(FakeCtx(state), None))
+    return state
+
+
+@pytest.mark.parametrize("row_status", [None, "cancelled"])
+def test_the_archive_button_takes_an_unscheduled_posts_draft_to_the_archive_and_undo_brings_it_back(
+        db, user, fake_redis, row_status):
+    """The reply said "Moved to your Archive" while the draft stayed on its Calendar day."""
+    from app.agents.graph.pipeline.manage import manage_apply_node
+    from app.agents.graph.pipeline.manage_schemas import ManageOperation, ManagePlan
+    from app.agents.graph.pipeline.schedule_ops import TURN_ACTIONS_KEY
+
+    card, draft, _row, _x = _card(db, user, link="saved_draft_id", post_status="draft", row_status=row_status)
+    draft_id = draft.id
+
+    state = _click_archive(user, card)
+
+    [result] = state[TURN_ACTIONS_KEY]
+    assert (result["code"], result["post_id"], result["params"]["cancelled"]) == ("archived", str(draft_id), [])
+    assert state["posts"] == [] and state["archived_posts"][0]["cancelled_delivery_post_ids"] == [str(draft_id)]
+    db.expire_all()
+    assert db.get(Post, draft_id).status == "archived"
+
+    asyncio.run(manage_apply_node(FakeCtx(state), ManagePlan(operations=[ManageOperation(action="restore_last")])))
+
+    assert [p["id"] for p in state["posts"]] == [card["id"]]
+    db.expire_all()
+    assert db.get(Post, draft_id).status == "draft"
+
+
+def test_the_archive_button_takes_both_the_draft_and_a_queued_shadow_and_a_restore_brings_both(db, user, fake_redis):
+    from app.agents.graph.pipeline.manage_archive import restore_saved
+
+    card, shadow, row, x = _card(db, user, link="db_post_id")
+    draft = make_post(db, user, content="hello", status="draft", social_connection_id=x.id)
+    db.commit()
+    card["saved_draft_id"] = str(draft.id)
+    ids = (draft.id, shadow.id, row.id)
+
+    state = _click_archive(user, card)
+
+    db.expire_all()
+    assert [db.get(Post, i).status for i in ids[:2]] == ["archived", "archived"]
+    assert db.get(ScheduledPost, ids[2]).status == "cancelled"
+    state["posts"], state["archived_posts"] = state["archived_posts"], []
+    asyncio.run(restore_saved(state, [card["id"]]))
+    db.expire_all()
+    assert [db.get(Post, i).status for i in ids[:2]] == ["draft", "scheduled"]
+    assert db.get(ScheduledPost, ids[2]).status == "pending"
+
+
+def test_the_archive_button_leaves_a_post_that_went_out_as_it_is(db, user, fake_redis):
+    card, post, _row, _x = _card(db, user, link="saved_draft_id", post_status="archived", row_status="published")
+    post_id = post.id
+
+    state = _click_archive(user, card)
+
+    assert state["posts"] == [] and "cancelled_delivery_ids" not in state["archived_posts"][0]
+    db.expire_all()
+    assert db.get(Post, post_id).status == "archived"
+
+
+def test_the_cards_own_remove_keeps_an_unscheduled_draft(client, db, fake_adk, user, as_user, fake_redis):
+    card, draft, _row, _x = _card(db, user, link="saved_draft_id", post_status="draft", row_status=None)
+    draft_id = draft.id
+    sid = _seed(fake_adk, user, card)
+    assert client.delete(f"/api/sessions/{sid}/posts/{card['id']}", headers=as_user).status_code == 200
+    db.expire_all()
+    assert db.get(Post, draft_id).status == "draft"

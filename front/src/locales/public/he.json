@@ -37,6 +37,7 @@
   "publish_failures.code.client_error": "הרשת דחתה את הפוסט הזה. בדקו את הטקסט והמדיה שלו ונסו שוב.",
   "publish_failures.code.rate_limited": "הגעתם למגבלת הפרסום של הרשת. המתינו קצת ונסו שוב.",
   "publish_failures.code.retries_exhausted": "הרשת לא הגיבה אחרי כמה ניסיונות. נסו שוב בעוד כמה דקות.",
+  "publish_failures.code.outcome_unconfirmed": "הרשת לא אישרה אם הפוסט פורסם. בדקו את החשבון לפני שתפרסמו אותו שוב.",
   "publish_failures.code.internal_error": "הפרסום נעצר מצידנו. נסו שוב עוד רגע.",
   "publish_failures.code.ai_app": "ייתכן שסוכן ה-AI ששלח את הפוסט הזה כבר לא יכול לפרסם. אשרו אותו שוב ב-Postory ונסו שוב.",
   "publish_failures.code.reply_paced": "התשובה הזו נעצרה כדי לשמור על קצב תשובות סביר. נסו שוב מאוחר יותר.",

@@ -1,10 +1,11 @@
-"""MANAGE's archive of a board post that is queued in the calendar.
+"""MANAGE's archive of a board post that is saved in the calendar.
 
 "Delete post 2" routed MANAGE only moved the card to the chat's archive: its saved
 draft and the delivery queued for it stayed, and the post went out anyway. A board
 post whose draft or shadow has a queued delivery is archived in the calendar too
 (``studio_actions.archive_post``: every account's delivery cancelled), then on the board;
-the reply says which publishes were cancelled.
+the reply says which publishes were cancelled. One saved and not queued goes to the Archive
+too: its draft stayed on the Calendar under "Moved to your Archive".
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 def _archive_saved(user_id: str, post: dict) -> Optional[dict]:
-    """The calendar half (worker thread): None when neither post the card owns has anything queued."""
+    """The calendar half (worker thread): None when the card has no saved draft to archive and nothing queued."""
     from app.database import SessionLocal
     from app.models.user import User
     from app.services.studio_archive import archive_card
@@ -26,7 +27,7 @@ def _archive_saved(user_id: str, post: dict) -> Optional[dict]:
     db = SessionLocal()
     try:
         user = db.get(User, uuid.UUID(str(user_id)))
-        result = archive_card(db, user, post) if user else None
+        result = archive_card(db, user, post, draft_too=True) if user else None
         return result.as_dict() if result else None
     finally:
         db.close()
@@ -37,11 +38,11 @@ def _post(state: Any, post_id: str) -> Optional[dict]:
 
 
 async def cancel_deliveries(state: Any, post_id: str) -> Optional[dict]:
-    """The calendar half of archiving a board post: each post it owns (its saved draft, its shadow:
-    ``studio_archive.archive_card``) with a publish queued is archived there, its deliveries cancelled
-    and named on the card (``cancelled_delivery_ids`` on ``cancelled_delivery_post_ids``: a restore
-    re-arms them). None when nothing is queued; ``{"success": False, "error"}`` when refused (mid-publish);
-    ``{"success": True, "params"}`` when cancelled. The board half is the caller's."""
+    """The calendar half of archiving a board post: its saved draft, and its shadow with a publish
+    queued (``studio_archive.archive_card``), are archived there, their deliveries cancelled and named on
+    the card (``cancelled_delivery_ids`` on ``cancelled_delivery_post_ids``: a restore brings those posts
+    back and re-arms them). None when nothing there was archived; ``{"success": False, "error"}`` when refused (mid-publish);
+    ``{"success": True, "params"}`` when archived. The board half is the caller's."""
     post = _post(state, post_id)
     user_id = state.get("_user_id")
     if not post or not (post.get("saved_draft_id") or post.get("db_post_id")) or not user_id:
@@ -73,8 +74,8 @@ def cancelled_note(state: Any, params: dict) -> Optional[str]:
 
 
 async def archive_with_deliveries(state: Any, post_id: str) -> Optional[dict]:
-    """Archive a queued board post in the calendar and on the board (``archive_post_core``'s
-    result, its ``note`` naming what was cancelled); None when it has nothing queued."""
+    """Archive a saved board post in the calendar and on the board (``archive_post_core``'s
+    result, its ``note`` naming what was cancelled); None when it has nothing there."""
     from app.agents.tools.post_core import archive_post_core
 
     cancelled = await cancel_deliveries(state, post_id)

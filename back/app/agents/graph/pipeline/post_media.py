@@ -130,17 +130,18 @@ def read(user_id: str, state: dict) -> dict[str, list[dict]]:
         from app.services.images.versions import photo_assets
 
         drawn = photo_assets(db, user.id, [e for e in live if e.get("generation_id")])
-        by_media: dict[str, list[str]] = {}
+        by_media: dict[str, list[dict]] = {}
         by_asset: dict[str, list[str]] = {}
         for e in live:
             if e.get("source_media_id"):
-                by_media.setdefault(str(e["source_media_id"]), []).append(str(e["id"]))
+                by_media.setdefault(str(e["source_media_id"]), []).append(e)
             if asset := e.get("source_asset_id") or drawn.get(str(e["id"])):
                 by_asset.setdefault(str(asset), []).append(str(e["id"]))
         out: dict[str, list[dict]] = {pid: [] for pid in cards.values()}
         for row in rows:
             key = file_photo_key(row.file_name)
-            same = [*([by_key[key]] if key and key in by_key else []), *reversed(by_media.get(str(row.id), [])),
+            copied = [str(e["id"]) for e in by_media.get(str(row.id), []) if registry.same_media(e, row.id, row.asset_id)]
+            same = [*([by_key[key]] if key and key in by_key else []), *reversed(copied),
                     *reversed(by_asset.get(str(row.asset_id), []) if row.asset_id else [])]
             chat_ids = list(dict.fromkeys(same))
             out[cards[row.post_id]].append({

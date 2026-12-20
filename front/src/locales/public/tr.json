@@ -37,6 +37,7 @@
   "publish_failures.code.client_error": "Platform bu gönderiyi reddetti. Metnini ve medyasını kontrol edin, sonra tekrar deneyin.",
   "publish_failures.code.rate_limited": "Platformun paylaşım sınırına ulaşıldı. Bir süre bekleyin, sonra tekrar deneyin.",
   "publish_failures.code.retries_exhausted": "Platform birkaç denemeden sonra yanıt vermedi. Birkaç dakika sonra tekrar deneyin.",
+  "publish_failures.code.outcome_unconfirmed": "Platform, gönderinin yayınlanıp yayınlanmadığını onaylamadı. Yeniden yayınlamadan önce hesabı kontrol edin.",
   "publish_failures.code.internal_error": "Yayın bizim tarafımızda durdu. Biraz sonra tekrar deneyin.",
   "publish_failures.code.ai_app": "Bu gönderiyi gönderen yapay zeka ajanı artık yayın yapamıyor olabilir. Postory’de yeniden onaylayın, sonra tekrar deneyin.",
   "publish_failures.code.reply_paced": "Bu yanıt, yanıtlar aralıklı gitsin diye bekletildi. Daha sonra tekrar deneyin.",

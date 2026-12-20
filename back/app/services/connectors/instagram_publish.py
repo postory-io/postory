@@ -37,7 +37,7 @@ import json
 import logging
 import time
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 import httpx
@@ -81,12 +81,40 @@ POLL_SECONDS = 3
 # --------------------------------------------------------------------------- #
 
 
-def _in_flight(db: Session, connection_id, *, post_id=None, root_id=None) -> tuple[str, int, frozenset[str]] | None:
+def _first_try(db: Session, connection_id, post_id, key: str) -> str:
+    """The key the sends of this post to this account are remembered under.
+
+    A delivery that failed with nothing recorded may still have gone out, and a
+    person or an agent publishes the post again as a NEW row: that row takes the
+    key of the first one that failed, so what it sent is looked up, not sent
+    twice. Not when another delivery of the day ended otherwise: after a success
+    the new one is a deliberate second post, a partial thread resumes its own
+    row, and ``outcome_unconfirmed`` goes again only once a person checked."""
+    from app.models.publish_task import PublishTask
+    from app.models.scheduled_post import ScheduledPost
+
+    since = datetime.now(timezone.utc) - timedelta(seconds=MEMORY_TTL_SECONDS)
+    failed = []
+    for prefix, model, sent in (("sp", ScheduledPost, "published"), ("pt", PublishTask, "success")):
+        for row in db.query(
+            model.id, model.status, model.failure_code, model.published_part_count, model.updated_at,
+        ).filter(
+            model.social_connection_id == connection_id, model.post_id == post_id,
+            model.status.in_((sent, "failed")), model.updated_at >= since,
+        ):
+            if row.status == sent or row.published_part_count or row.failure_code == failure_codes.OUTCOME_UNCONFIRMED:
+                return key
+            failed.append((row.updated_at, f"{prefix}:{row.id}"))
+    return min(failed)[1] if failed else key
+
+
+def _in_flight(db: Session, connection_id, *, post_id=None, root_id=None, own: bool = False) -> tuple[str, int, frozenset[str]] | None:
     """The delivery row in flight for this account, its next part's index
     (``published_part_count``: a part is recorded only after it went out) and
     the platform ids of the parts it recorded (``platform_post_ids``).
     Part 1 finds its row by post; a later part by the root it comments under
-    (part 1's id, ``platform_post_id``)."""
+    (part 1's id, ``platform_post_id``). ``own``: the row's own key, never the
+    failed one's it repeats (:func:`_first_try`)."""
     from app.models.publish_task import PublishTask
     from app.models.scheduled_post import ScheduledPost
 
@@ -108,21 +136,29 @@ def _in_flight(db: Session, connection_id, *, post_id=None, root_id=None) -> tup
             query = query.filter(model.platform_post_id == str(root_id))
         row = query.first()
         if row is not None:
-            return f"{prefix}:{row[0]}", int(row[1] or 0), frozenset(str(i) for i in (row[2] or []) if i)
+            key, part = f"{prefix}:{row[0]}", int(row[1] or 0)
+            if post_uuid is not None and part == 0 and not own:
+                key = _first_try(db, conn_uuid, post_uuid, key)
+            return key, part, frozenset(str(i) for i in (row[2] or []) if i)
     return None
 
 
-def delivery_key(db: Session, post_id, connection_id) -> str | None:
-    """The delivery row in flight for (post, account): ``sp:<id>`` / ``pt:<id>``."""
+def delivery_key(db: Session, post_id, connection_id, digest: str | None = None) -> str | None:
+    """The delivery row in flight for (post, account): ``sp:<id>`` / ``pt:<id>`` —
+    or the failed one it repeats (:func:`_first_try`), when that one sent the
+    same content (``digest``)."""
     if post_id is None:
         return None
     found = _in_flight(db, connection_id, post_id=post_id)
+    if found and digest is not None and recall(found[0]).get("digest", digest) != digest:
+        found = _in_flight(db, connection_id, post_id=post_id, own=True)
     return found[0] if found else None
 
 
 def part_in_flight(db: Session, connection_id, *, post_id=None, root_id=None) -> tuple[str | None, frozenset[str]]:
     """The part in flight, ``sp:<id>#<n>`` (a deliberate second publish is a
-    new row, a later part a new index), and the ids its delivery's earlier
+    new row — one after a failed delivery keeps that one's, :func:`_first_try`
+    — a later part a new index), and the ids its delivery's earlier
     parts went out as — a lookup never takes one of them for this part."""
     found = _in_flight(db, connection_id, post_id=post_id, root_id=root_id)
     return (f"{found[0]}#{found[1]}", found[2]) if found else (None, frozenset())
@@ -494,11 +530,11 @@ async def _publish_to_instagram(
     if kind == "story":
         collaborators = []  # Meta takes none on a story
     dims = _known_sizes(db, [m.id for m in media if m.media_type != "video"])
-    key = delivery_key(db, post_id, connection_id)
     digest = content_digest(
         text=text, media=[str(m.id) for m in media], kind=kind, collaborators=collaborators,
         share_to_feed=share_to_feed, alt=[m.alt_text for m in media], trial_reel=trial_reel,
     )
+    key = delivery_key(db, post_id, connection_id, digest)
     if finish_prepare is not None:
         finish_prepare()
 

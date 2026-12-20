@@ -18,13 +18,14 @@ from app.models.social_connection import SocialConnection
 from app.services.networks.threads import PROVIDER as THREADS
 from app.services.connectors.errors import (
     THREADS_API_BASE,
-    _is_transient_threads_publish_error,
     _raise_threads_api_error,
     _raise_threads_write_error,
     _threads_oauth_error_code,
 )
 from app.services import publish_failure_codes as failure_codes
+from app.services.connectors.threads_send import earlier_send, publish_container
 from app.services.publish_failure_codes import with_failure_code, with_media_reason
+from app.services.send_note import SendNote
 
 logger = logging.getLogger(__name__)
 
@@ -219,6 +220,8 @@ async def _publish_to_threads(
     https://developers.facebook.com/docs/threads/reply-management) goes on the
     post's container; None leaves Meta's default, everyone. The provider
     passes it on the thread's root only.
+
+    A post whose answer was lost is never published twice (``threads_send``).
     """
     if not text or not text.strip():
         raise HTTPException(
@@ -309,8 +312,20 @@ async def _publish_to_threads(
         ) if value
     }
 
+    note = SendNote("threads", connection_id, text, reply_to_id, is_ghost, [str(m.id) for m in media_items])
+
     async with httpx.AsyncClient(timeout=60.0) as client:
-        if not media_items:
+        earlier = await earlier_send(
+            client, db, note, connection_id=connection_id, access_token=access_token,
+            text=text, reply_to=reply_to_id,
+        )
+        if isinstance(earlier, dict):
+            return earlier
+        if earlier is not None:
+            # A lost answer, but not published: the same container goes out.
+            creation_id = earlier
+
+        elif not media_items:
             # Text-only post
             container_data = {
                 "media_type": "TEXT",
@@ -480,30 +495,10 @@ async def _publish_to_threads(
                     if s == "ERROR":
                         raise _threads_container_error(body, creation_id, carousel=True)
 
-        # Publish the container. Retry transient failures (code 24 "media
-        # not found" right after container creation) with backoff before
-        # treating them as real errors.
-        for attempt in range(4):
-            if attempt:
-                await asyncio.sleep(2 * attempt)  # 2s, 4s, 6s
-            publish_response = await client.post(
-                f"{THREADS_API_BASE}/{threads_user_id}/threads_publish",
-                data={
-                    "creation_id": creation_id,
-                    "access_token": access_token,
-                },
-            )
-            if publish_response.status_code == 200:
-                break
-            if not _is_transient_threads_publish_error(publish_response):
-                break
-            # INFO, not WARNING: code 24 on attempt 1 is Meta's norm (the
-            # container is not yet visible) and the retry handles it; a real
-            # failure raises below as "Failed to publish Threads post".
-            logger.info(
-                "Threads publish transient error (attempt %d/4): %s",
-                attempt + 1, publish_response.text,
-            )
+        publish_response = await publish_container(
+            client, threads_user_id=threads_user_id, access_token=access_token,
+            creation_id=creation_id, note=note,
+        )
         if publish_response.status_code != 200 and _threads_oauth_error_code(publish_response) == 24:
             # Code 24 through all four attempts is still the container not yet
             # visible: the 502 below is retried by the publisher, and the next
@@ -519,6 +514,7 @@ async def _publish_to_threads(
                 handle=handle,
             )
         thread_id = publish_response.json().get("id")
+        note.clear()
 
         # Fetch permalink
         permalink = None

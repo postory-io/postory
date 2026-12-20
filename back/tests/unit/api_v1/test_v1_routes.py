@@ -56,6 +56,10 @@ def test_routes_match_the_golden_operation_table(fastapi_app):
     )
 
 
+#: A parameter answered by an operation of its own, not the route's: ``link`` reads one post.
+OWN_OPERATION = {("/api/v1/drafts", "link"): "find_draft_by_link"}
+
+
 def test_every_route_parameter_is_its_operations_parameter(fastapi_app):
     """A route's query and path names are the tool's own parameter names, and a
     choice list is the tool's own — so a renamed tool parameter cannot be
@@ -65,6 +69,9 @@ def test_every_route_parameter_is_its_operations_parameter(fastapi_app):
         body = inspect.signature(spec.body).parameters
         hints = typing.get_type_hints(spec.body, include_extras=True)
         for param in (*route.dependant.query_params, *route.dependant.path_params):
+            if own := OWN_OPERATION.get((route.path, param.name)):
+                assert param.name in inspect.signature(operation_spec(own).body).parameters
+                continue
             assert param.name in body, f"{route.path}: {param.name!r} is not a {spec.name} parameter"
             want = _choices(hints.get(param.name))
             if want:

@@ -37,6 +37,7 @@
   "publish_failures.code.client_error": "Platforma tento příspěvek odmítla. Zkontrolujte jeho text a média a zkuste to znovu.",
   "publish_failures.code.rate_limited": "Byl dosažen limit zveřejňování platformy. Chvíli počkejte a zkuste to znovu.",
   "publish_failures.code.retries_exhausted": "Platforma po několika pokusech neodpověděla. Zkuste to znovu za pár minut.",
+  "publish_failures.code.outcome_unconfirmed": "Platforma nepotvrdila, jestli příspěvek vyšel. Než ho zveřejníte znovu, zkontrolujte účet.",
   "publish_failures.code.internal_error": "Zveřejňování se zastavilo na naší straně. Zkuste to znovu za okamžik.",
   "publish_failures.code.ai_app": "AI agent, který tento příspěvek odeslal, už možná nesmí zveřejňovat. Schvalte ho v Postory znovu a zkuste to znovu.",
   "publish_failures.code.reply_paced": "Tato odpověď byla zadržena, aby se zachoval odstup odpovědí. Zkuste to později.",

@@ -51,13 +51,19 @@ PARTS_SYSTEM = (
     "the user only asks a question or no edit is needed, return an empty `parts` list."
 )
 
+NEEDS_CHAT = {
+    "type": "boolean",
+    "description": "The user asked for something beyond editing this post's words, so it goes on in the chat.",
+}
+
 PARTS_SCHEMA = {
     "type": "object",
     "properties": {
         "reply": {"type": "string"},
         "parts": {"type": "array", "items": {"type": "string"}},
+        "needs_chat": NEEDS_CHAT,
     },
-    "required": ["reply", "parts"],
+    "required": ["reply", "parts", "needs_chat"],
     "additionalProperties": False,
 }
 

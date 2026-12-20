@@ -34,6 +34,8 @@ import { LuGhost } from "@/components/ui/reactIconsSubset"
 import type { Post, PostStatus } from "@/types/post"
 import type { ConnectorResponse } from "@/types/connector"
 import { accountLabel } from "@/lib/platformNames"
+import { openPostInChat } from "@/lib/openPostInChat"
+import { useCopyPostLink } from "@/components/post/open-in-chat/useCopyPostLink"
 import { useState } from "react"
 import { FeatureOnSiteDialog, useShowcaseCurator } from "@/components/showcase/FeatureOnSite"
 
@@ -80,10 +82,10 @@ export function PostCardOverflowMenu({
           />
         )}
         {canCustomize && (
-          <ResponsiveDropdownItem onClick={actions.handleCustomize}>
+          <ResponsiveDropdownItem onClick={() => openPostInChat({ postId: post.id, source: "list_menu" })}>
             <span className="flex items-center gap-2">
               <MessageSquare className="size-4" />
-              {intl.formatMessage({ id: "posts.card.customize_in_chat", defaultMessage: "Customize in chat" })}
+              {intl.formatMessage({ id: "posts.open_in_chat.title", defaultMessage: "Open in chat" })}
             </span>
           </ResponsiveDropdownItem>
         )}
@@ -318,7 +320,7 @@ export function PostCardHeaderActions({
       )}
 
       {/* The Published tab's cards (publishedAt is set only there): duplicate, stats, delete from the platforms. */}
-      {wentOut && <PostCardListMenu post={post} order={{ main: ["duplicate", "published"], end: [] }} actions={actions} triggerClassName="size-6" />}
+      {wentOut && <PostCardListMenu post={post} order={{ main: ["duplicate", "copy_link", "published"], end: [] }} actions={actions} triggerClassName="size-6" />}
     </>
   )
 }
@@ -352,6 +354,7 @@ export function PostCardListMenu({
 }) {
   const intl = useIntl()
   const { duplicate } = useDuplicatePost(post.id)
+  const link = useCopyPostLink()
   // A curator of the site's examples: its posts can be featured on the site.
   const curator = useShowcaseCurator()
   const [featuring, setFeaturing] = useState(false)
@@ -366,6 +369,17 @@ export function PostCardListMenu({
       icon: <Pencil className="size-3.5" />,
       label: intl.formatMessage({ id: "posts.card.open_in_editor", defaultMessage: "Open in editor" }),
       onClick: () => actions.setIsScheduleOpen(true),
+    },
+    open_in_chat: {
+      icon: <MessageSquare className="size-3.5" />,
+      label: intl.formatMessage({ id: "posts.open_in_chat.title", defaultMessage: "Open in chat" }),
+      onClick: () => openPostInChat({ postId: post.id, source: "list_menu" }),
+    },
+    copy_link: {
+      icon: <Link2 className="size-3.5" />,
+      label: link.label,
+      hint: link.hint,
+      onClick: () => void link.copy(post.id),
     },
     duplicate: {
       icon: <Copy className="size-3.5" />,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal, Optional
 
+import anyio.to_thread
 from fastapi import Path, Query, Response
 
 from app.api.api_key_auth import ApiCaller
@@ -15,7 +16,10 @@ from app.api.routes.v1._common import (
     op,
     public_router,
 )
-from app.api.v1_invoke import invoke
+from app.api.v1_invoke import api_operation, invoke
+from app.mcp.auth import resolve_caller
+from app.mcp.drafts_list_ops import page_by_link
+from app.mcp.registry import SCOPE_READ, ToolClass
 from app.mcp.tools_drafts import LIST_CAP, LIST_DEFAULT
 from app.models.post_label import MAX_LABEL_NAME_CHARS
 
@@ -30,6 +34,11 @@ class DraftsAnswer(Answer):
 
 class DraftAnswer(Answer):
     post_id: Optional[str] = None
+
+
+@api_operation(scope=SCOPE_READ, tool_class=ToolClass.READ, title="Find a draft by its link")
+async def find_draft_by_link(link: str) -> dict:
+    return await anyio.to_thread.run_sync(page_by_link, resolve_caller(), link)
 
 
 @router.get("/drafts", response_model=DraftsAnswer, openapi_extra=op("list_drafts", errors=ACCOUNT_ERRORS))
@@ -68,9 +77,16 @@ async def get_drafts(
     tag: Annotated[Optional[str], Query(
         max_length=MAX_LABEL_NAME_CHARS, description="Only posts with this label (its name).",
     )] = None,
+    link: Annotated[Optional[str], Query(
+        max_length=300, description="A link to one of your posts, copied in Postory or its preview link: answers that "
+        "post alone, whatever its status (the other filters are not applied), or no items when it names none.",
+    )] = None,
 ) -> Response:
     """Drafts (default; newest made first), scheduled or archived posts (newest
-    `event_date` first); page with `cursor`. `tag`: only posts with that label."""
+    `event_date` first); page with `cursor`. `tag`: only posts with that label;
+    `link`: the one post a Postory link opens."""
+    if link is not None:
+        return await invoke("find_draft_by_link", caller, link=link)
     return await invoke(
         "list_drafts", caller, status=status, connection_id=connection_id, q=q,
         date_from=date_from, date_to=date_to, has_media=has_media, created_via=created_via,

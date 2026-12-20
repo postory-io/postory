@@ -6,6 +6,7 @@ import type { DropdownOption, ModelOption } from "@/types/reference"
 import type { Skill } from "@/types/skill"
 import type { Element } from "@/types/elements"
 import type { ConnectorResponse } from "@/types/connector"
+import type { PostPreview } from "@/types/attachedPost"
 import type { ChatPhoto, ImageDefaults, ImageTurnRequest, TurnIntent, VideoDefaults } from "@/types/session"
 import type { StudioFormatValue } from "@/components/studio/workspace/types"
 import type { ChatAttachmentsController } from "./attachments/useChatAttachments"
@@ -33,6 +34,8 @@ export interface ChatInputOptions {
   readyText?: boolean
   /** The confirmed photos this turn sends (a composer with `photos` on); a failed send puts them back. */
   photos?: ChatPhoto[]
+  /** The saved posts it brings, sent as `draft_ids`; a failed send puts them back. */
+  attachedPosts?: PostPreview[]
   /** The composer's image settings: an image the message asks for is drawn with them. */
   imageDefaults?: ImageDefaults
   /** The composer's video settings, set only by a post video's Edit: the post and video the new clip replaces. */

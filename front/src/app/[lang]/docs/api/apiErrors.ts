@@ -55,6 +55,7 @@ const HELP = defineMessages({
   already_published: { id: "docs_api.error.already_published", defaultMessage: "The post is already published. There is nothing to do." },
   draft_archived: { id: "docs_api.error.draft_archived", defaultMessage: "The draft is archived. Restore it with the draft’s POST …/restore route (or in the Postory Archive), then schedule it." },
   slots_off: { id: "docs_api.error.slots_off", defaultMessage: "Posting slots are off for an account (accounts names it), so it has no next free slot. Nothing was queued: send scheduled_at as a time, or use mode schedule." },
+  outcome_unconfirmed: { id: "docs_api.error.outcome_unconfirmed", defaultMessage: "An earlier delivery of this post to that account was never confirmed by the network: it may already be live. Check the account; send it again with allow_republish=true only if it is not there." },
   already_publishing: { id: "docs_api.error.already_publishing", defaultMessage: "This post is being published now. Wait, then read its delivery." },
   already_running: { id: "docs_api.error.already_running", defaultMessage: "The same run is already in progress. Wait for it and read its result." },
   already_scheduled: { id: "docs_api.error.already_scheduled", defaultMessage: "This post already has a delivery queued for that account. Reschedule that delivery instead." },

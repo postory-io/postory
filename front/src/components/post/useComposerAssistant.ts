@@ -383,6 +383,7 @@ export function useComposerAssistant(ctx: ComposerLifecycleStage) {
         const changed = !!res.new_parts?.length || res.new_post_text != null
         const note = [overLimitNote(res, cutLimit), changed && copyTarget === "shared" ? ownVersionNote() : ""]
           .filter(Boolean).join("\n\n")
+        const toChat = res.needs_chat ? { continueAsk: trimmed } : {}
         const withNote = (text: string) => (note ? `${text}\n\n${note}` : text)
         if (res.new_parts?.length && uploadingRef.current) {
           setAssistantMessages((m) => [...m, { role: "assistant", content: waitUploadsLine() }])
@@ -398,6 +399,7 @@ export function useComposerAssistant(ctx: ComposerLifecycleStage) {
             previousHadOverride,
             partsSnapshot,
             request,
+            ...toChat,
           }])
         } else if (cutLimit && !inParts) {
           const working = res.new_post_text ?? postBefore
@@ -431,11 +433,12 @@ export function useComposerAssistant(ctx: ComposerLifecycleStage) {
             copyTarget,
             previousHadOverride,
             request,
+            ...toChat,
           }])
           setCopyContent(copyTarget, applied)
           setAssistantSelection("")
         } else {
-          setAssistantMessages((m) => [...m, { role: "assistant", content: withNote(res.reply) }])
+          setAssistantMessages((m) => [...m, { role: "assistant", content: withNote(res.reply), ...toChat }])
         }
       } catch (e) {
         if (assistantSessionRef.current !== session) return

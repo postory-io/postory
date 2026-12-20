@@ -54,6 +54,8 @@ export interface CreatePostModalProps {
   sessionId?: string
   /** Opened from a chat: the board post it edits, so "From this chat" is in its media menus. Nowhere else. */
   chatPostId?: string
+  /** Opened from a chat's card: the saved draft it is, for Open in chat (the card's own post is hidden). */
+  savedDraftId?: string | null
   /** Identifies the modal source for edit QA; omitted callers use other. */
   assistantCaller?: AssistantEditRequest["caller"]
   /**

@@ -146,6 +146,7 @@ def retry_delivery(db: Session, user: User, scheduled_post_id, at: datetime) -> 
     from app.schemas.scheduled_post import UpdateScheduledPostRequest
     from app.services.delivery_rearm import connection_needs_reconnect
     from app.services.plan_limits import LimitExceeded
+    from app.services.publish_failure_codes import may_be_live
     from app.services.scheduled_posts_write import _update_scheduled_post
 
     base = {"scheduled_post_ids": [str(scheduled_post_id)]}
@@ -156,6 +157,9 @@ def retry_delivery(db: Session, user: User, scheduled_post_id, at: datetime) -> 
     if sp.status != "failed":
         refused = _not_movable(sp)
         return ActionResult(op="retry", ok=False, code=refused or "not_failed", at=_iso(sp.scheduled_at), **base)
+    if may_be_live(sp.failure_code, sp.media_reason):
+        # It may already be on the account: only the person who looked there sends it again, by the post's own buttons.
+        return ActionResult(op="retry", ok=False, code="outcome_unconfirmed", **base)
     if connection_needs_reconnect(sp.social_connection):
         return ActionResult(op="retry", ok=False, code="retry_needs_reconnect", **base)
     code = horizon_code(at)

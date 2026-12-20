@@ -64,6 +64,10 @@ _TEXT_BY_CODE = {
         "An image or video on this post was removed before it went out, so "
         "nothing was posted. Re-attach it in Postory before retrying."
     ),
+    codes.OUTCOME_UNCONFIRMED: (
+        "The platform did not confirm whether the post went out. Check the account "
+        "before publishing it again."
+    ),
     codes.CANCELLED: "The delivery was cancelled before its upload started, so nothing was posted.",
     **codes.CLOUD_TEXT,
 }

@@ -10,7 +10,9 @@
   post, made a cover or drawn from is never read. One case always needs the look: photos sent with no
   words (a video of up to 3 minutes too), read here (``read_wordless_photos``) by ``look_at_photo``'s
   and ``watch_video``'s own read and charge; none of
-  them covered by the credits, their price is the turn's answer and the agent does not run. It
+  them covered by the credits, their price is the turn's answer and the agent does not run. And a saved post the
+  message brings (``sessions/attached_posts``): its photos are read here too (``attached_photos``), its videos only
+  by the agent, when the request is about them. It
   hands the agent no input: ``chat_agent`` is a chat-mode agent and reads the chat itself (``workflow``).
 * ``agent_done`` — the silent end after the agent's reply.
 
@@ -190,7 +192,35 @@ async def agent_source_node(ctx: Context, node_input: Any):
             yield Event(message=await localize_reply(state, unpaid_line(state)))
             return
         yield scoped(progress_event(CHAT_AGENT_PROGRESS))
+    if brought := attached_photos(state) if typed else []:
+        yield scoped(progress_event("read_photos"))
+        await read_wordless_photos(state, brought, _turn_id(ctx))
+        yield scoped(progress_event(CHAT_AGENT_PROGRESS))
     yield Event(output=None, route=AGENT_ROUTE)
+
+
+def attached_photos(state: Any) -> list[dict]:
+    """The photos of the saved posts this message brought that have no note yet (the turn's ``post_media`` read
+    names them), at most ``READ_BUDGET``; the rest stay for the agent's own look."""
+    from app.agents.graph.pipeline import photo_notes, post_media
+    from app.agents.graph.pipeline.chat_photos import MAX_TRIES, READ_BUDGET
+    from app.services.chat_attachments import registry
+    from app.services.sessions.attached_posts import of_turn
+
+    media = post_media.stashed(state)
+    theirs = {str(i) for post in of_turn(state) for item in media.get(str(post["board_id"])) or []
+              for i in item.get("chat_ids") or []}
+    if not theirs:
+        return []
+    known = photo_notes.notes(state)
+
+    def unread(entry: dict) -> bool:
+        note = known.get(str(entry["id"])) or {}
+        return not photo_notes.readable(note) and int(note.get("tries") or 0) < MAX_TRIES
+
+    return [e for e in photo_notes.live_entries(state)
+            if str(e["id"]) in theirs and registry.is_photo(e) and not e.get("generated")
+            and not registry.expired(e) and unread(e)][:READ_BUDGET]
 
 
 def wordless_photos(state: Any) -> list[dict]:
@@ -216,7 +246,7 @@ def wordless_photos(state: Any) -> list[dict]:
 
 
 async def read_wordless_photos(state: Any, entries: list[dict], turn_id: str) -> None:
-    """Look at ``entries`` (``wordless_photos``) as ``look_at_photo`` does (``chat_photos.look``: its note, its
+    """Look at ``entries`` (``wordless_photos``, ``attached_photos``) as ``look_at_photo`` does (``chat_photos.look``: its note, its
     charge); the turn's photo status says which failed or the credits did not cover (``photo_notes._turn_rules``)."""
     import asyncio
 
@@ -242,17 +272,18 @@ async def read_wordless_photos(state: Any, entries: list[dict], turn_id: str) ->
         else:
             status["read" if note is not None else "failed"].append(entry["n"])
     state[photo_notes.TURN_STATUS_KEY] = status
-    logger.info("[GRAPH:v2] wordless photos: read=%s failed=%s unpaid=%s",
+    logger.info("[GRAPH:v2] photos read before the agent: read=%s failed=%s unpaid=%s",
                 status["read"], status["failed"], status["unpaid"])
 
 
 async def read_post_media(state: Any) -> bool:
-    """Read the board's media (``post_media.load``) when the chat has a live photo or video and the board a post;
-    whether it was read (its failure is ``post_media.READ_FAILED_KEY``)."""
+    """Read the board's media (``post_media.load``) when the chat has a live photo or video and the board a post,
+    or the message brought a saved post; whether it was read (its failure is ``post_media.READ_FAILED_KEY``)."""
     from app.agents.graph.pipeline import post_media
     from app.agents.graph.pipeline.photo_notes import live_entries
+    from app.services.sessions.attached_posts import of_turn
 
-    if not live_entries(state) or not any(isinstance(p, dict) and p.get("id") for p in state.get("posts") or []):
+    if not (live_entries(state) or of_turn(state)) or not any(isinstance(p, dict) and p.get("id") for p in state.get("posts") or []):
         return False
     await post_media.load(state)
     return True

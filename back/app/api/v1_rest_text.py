@@ -372,6 +372,10 @@ REST_TEXT: dict[str, dict[str, str]] = {
         "message": f"This post has already been published to that account. {_PUBLISH} refuses it unless "
         "allow_republish=true is passed.",
     },
+    "republish_warning.unconfirmed": {
+        "message": "An earlier delivery of this post to that account was never confirmed by the platform: it may "
+        f"already be live. {_PUBLISH} refuses it unless allow_republish=true is passed.",
+    },
     "publish_token_mismatch": {
         "message": f"That confirmation was issued for a different publish. Call {_PREFLIGHT} for this one.",
     },

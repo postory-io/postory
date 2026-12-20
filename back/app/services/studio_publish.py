@@ -135,6 +135,7 @@ def offer(
     that passes its preflight, or None when none does (module docstring)."""
     from app.mcp import confirm_store, publish_ops
     from app.mcp.publish_preview import _credits
+    from app.services.publish.claims import unconfirmed_accounts
 
     base = {"post_id": str(post.id), "session_post_id": session_post_id}
     ids = list(dict.fromkeys(str(c) for c in connection_ids if c))
@@ -145,7 +146,11 @@ def offer(
     targets: list[dict] = []
     warnings: list[dict] = []
     versions: list[tuple[str, str, str, list[dict]]] = []
-    for cid in ids:
+    # It may already be there: no card offers it again (``outcome_unconfirmed``).
+    unsure = unconfirmed_accounts(db, [post.id], ids)
+    if unsure:
+        results.append(ActionResult(op=OP, ok=False, code="outcome_unconfirmed", connection_ids=unsure, **base))
+    for cid in (c for c in ids if c not in unsure):
         try:
             _post, target = publish_ops.post_and_target(db, principal, user, post.id, UUID(cid))
             queued = _queued(db, user, post, target)

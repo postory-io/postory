@@ -35,6 +35,8 @@ export interface ChatPostsValue {
   placedMedia: (photoId: string) => ReadonlySet<string>
   /** The chat photos that are versions of `photo`, its own id among them. */
   versionsOf: (photoId: string) => string[]
+  /** The post's card brought into view and flashed; `open`: the posts panel opened first. */
+  showPost?: (postId: string, open: boolean) => void
 }
 
 /** A chat photo's key in the file name of its copy on a post (`chat-photo-<n>-<key>.<ext>`, written by the server's attach). */
@@ -300,8 +302,8 @@ export function ChatPostsProvider({ enabled, sessionId, posts, messages, busy, o
   )
 
   const value = React.useMemo(
-    () => ({ posts, photos, busy, attach, attachInWindow, replace, replacesOn, placedMedia, versionsOf }),
-    [posts, photos, busy, attach, attachInWindow, replace, replacesOn, placedMedia, versionsOf],
+    () => ({ posts, photos, busy, attach, attachInWindow, replace, replacesOn, placedMedia, versionsOf, showPost: onShowPost }),
+    [posts, photos, busy, attach, attachInWindow, replace, replacesOn, placedMedia, versionsOf, onShowPost],
   )
   return <ChatPostsContext.Provider value={enabled ? value : null}>{children}</ChatPostsContext.Provider>
 }

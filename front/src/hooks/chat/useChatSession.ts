@@ -23,6 +23,7 @@ import { CLOSING_ONLY, useInitialChatSession } from "./useInitialChatSession";
 import { isTurnMessage, newClientTurnId, turnHasActivity, turnPhotoFields, type SentTurn } from "./turnActivity";
 import { useTurnBroadcast } from "./useTurnBroadcast";
 import { useChatResync } from "./useChatResync";
+import { useBoardPostSync } from "./useBoardPostSync";
 import { useConnectOffer } from "./useConnectOffer";
 import { startWaitingPoll, type WaitingPoll } from "./waitingPoll";
 import {
@@ -55,7 +56,7 @@ export const DRAWING_REFRESH_WINDOW_MS = 6 * 60 * 1000;
 /**
  * The session state machine of the post studio chat: load, send, poll, cancel, retry, and the error/limit/auth handling around
  * those. Anything post-specific (the posts panel, publish, drafts, history) stays in
- * the page — this hook never reads `session.posts`.
+ * the page; `session.posts` is read only to keep the saved posts in step (`useBoardPostSync`).
  *
  * A turn is over only when the backend says so: its task is no longer running AND
  * no rescue is still writing its closing line (`rescuePending`). A Stop or a dead
@@ -500,14 +501,17 @@ export function useChatSession(
   const busyRef = useRef(false);
   useEffect(() => { busyRef.current = isProcessing; }, [isProcessing]);
   const resyncingRef = useRef(false);
-  const resync = useCallback(async () => {
+  const resync = useCallback(async (onRead?: (data: SessionDetail) => void) => {
     const busy = () => busyRef.current || queuedSendRef.current || pollLoopRef.current !== null;
     if (!sessionId || resyncingRef.current || busy() || reconnectGateRef.current) return;
     resyncingRef.current = true;
     try {
       const [taskStatus, data] = await Promise.all([othersRef.current ? null : getTaskStatus(sessionId), fetchSession()]);
       if (busy()) return;
-      if (data) setSession(data);
+      if (data) {
+        onRead?.(data);
+        setSession(data);
+      }
       if (!taskStatus) return;
       if (taskStatus.status === "processing" && taskStatus.taskId) {
         startTaskPolling(taskStatus.taskId);
@@ -522,6 +526,7 @@ export function useChatSession(
     }
   }, [sessionId, fetchSession, startTaskPolling, reconnectGateRef]);
   useChatResync(sessionId, activeTaskId !== null, resync);
+  useBoardPostSync(session, isProcessing, resync);
 
   const send = useCallback(async (options: ChatSendOptions) => {
     if (!sessionId) return;
@@ -551,7 +556,7 @@ export function useChatSession(
     setIsSending(true);
     const turn: SentTurn = { content: messageContent, clientTurnId: newClientTurnId() };
     setPendingMessage({
-      content: messageContent, timestamp: new Date().toISOString(), clientTurnId: turn.clientTurnId, photos,
+      content: messageContent, timestamp: new Date().toISOString(), clientTurnId: turn.clientTurnId, photos, attachedPosts: options.attachedPosts,
       ...(options.elementItems?.length ? { elementPhotos: elementPreviews(options.elementItems, photos) } : {}),
       ...(options.image ? { imageRequest: PENDING_IMAGE_REQUEST } : {}),
       ...bubbleSlugs(options.slugs ?? {
@@ -567,7 +572,7 @@ export function useChatSession(
     const failure = await dispatchSend(turn, {
       message: messageContent,
       ...config,
-      ...turnPhotoFields(turn, photos),
+      ...turnPhotoFields(turn, photos, options.attachedPosts),
       ...(options.model ? { model: options.model } : {}),
       ...(options.model && options.modelOnce ? { modelOnce: true } : {}),
       intent: options.intent, ...(options.readyText ? { readyText: true } : {}),

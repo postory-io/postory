@@ -132,6 +132,14 @@ def already_delivered_to(db, post, target) -> Optional[str]:
     return None
 
 
+def may_be_live_on(db, post, target) -> bool:
+    """Whether a failed delivery of this post to THIS account may have gone out:
+    the network never confirmed it (``publish_failure_codes.may_be_live``)."""
+    from app.services.publish.claims import unconfirmed_accounts
+
+    return bool(unconfirmed_accounts(db, [post.id], [target.id]))
+
+
 def _require_no_conflict(db, post, target) -> None:
     """The refusals no flag overrides: wrong status, queued or in flight here."""
     if post.status not in PUBLISHABLE_STATUSES:
@@ -183,6 +191,13 @@ def _refusal_of(kind: str, permalink: Optional[str]) -> McpFailure:
             hint="restore_draft makes one that never went out a draft again; duplicate_draft copies any post.",
             hint_id="restore_or_copy",
         )
+    if kind == "unconfirmed":
+        return McpFailure(
+            "An earlier delivery of this post to that account was never confirmed by the platform: "
+            "it may already be live.",
+            code="outcome_unconfirmed",
+            hint="Ask the user to check the account. Pass allow_republish=true only once they say it is not there.",
+        )
     return McpFailure(
         "This post has already been published to that account.",
         code="already_published",
@@ -200,12 +215,15 @@ def _archived_never_sent(db, post) -> bool:
 
 def _republish_kind(db, post, target) -> Optional[tuple[str, Optional[str]]]:
     """``("archived", None)`` for a draft put away that never went out,
-    ``("published", permalink)`` for one delivered to THIS account, else None."""
+    ``("published", permalink)`` for one delivered to THIS account,
+    ``("unconfirmed", None)`` for one that may have been, else None."""
     if _archived_never_sent(db, post):
         return "archived", None
     permalink = already_delivered_to(db, post, target)
     if permalink is not None:
         return "published", permalink
+    if may_be_live_on(db, post, target):
+        return "unconfirmed", None
     return None
 
 
@@ -332,12 +350,15 @@ def require_schedulable(db, post, target, *, allow_republish: bool = False) -> N
             "again, or create a new draft.",
             hint_id="schedule_republish",
         )
+    if may_be_live_on(db, post, target):
+        raise _refusal_of("unconfirmed", None)
 
 
 __all__ = [
     "PUBLISHABLE_STATUSES",
     "already_delivered_to",
     "draft_archived_refusal",
+    "may_be_live_on",
     "preflight_publish_warnings",
     "require_publishable",
     "require_schedulable",

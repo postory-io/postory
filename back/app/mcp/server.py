@@ -43,6 +43,7 @@ from app.mcp import (  # noqa: F401
     tools_examples,
     tools_bulk,
     tools_content,
+    tools_draft_media,
     tools_drafts,
     tools_feeds,
     tools_format,

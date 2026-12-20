@@ -555,6 +555,45 @@ def own_post_link_facts(state: Any) -> str:
     return facts(own) if own else ""
 
 
+def attached_posts_facts(state: Any) -> str:
+    """The saved posts this message brought, by board number with their media, and its links that opened none
+    (``sessions/attached_posts``); '' with neither."""
+    from app.agents.graph.pipeline import post_media
+    from app.services.sessions.attached_posts import links_of_turn, of_turn
+    from app.utils.prompt_data import wrap_user_data
+
+    board = [str(p.get("id")) for p in state.get("posts") or [] if isinstance(p, dict)]
+    lines = []
+    for post in of_turn(state):
+        if str(post["board_id"]) not in board:
+            continue
+        media = "; ".join(label for _item, label in post_media.labelled(state, post["board_id"]))
+        lines.append(f"- [{board.index(str(post['board_id'])) + 1}], media: {media or 'none'}")
+    out = ""
+    if lines:
+        out = (
+            "## Saved posts they attached to this message\n" + wrap_user_data("\n".join(lines), tag="attached_posts")
+            + "\nThe request is about them. Each is the post itself, not a copy: what you change on the board is "
+            "changed in their drafts and calendar at once, a scheduled one keeps its time. Their pictures are already "
+            "read (the photo notes). A video is not: watch it only when the answer depends on what it shows or says.\n\n"
+        )
+    links = []
+    for fact in links_of_turn(state):
+        if fact.get("post_id"):
+            links.append(f"- {fact.get('url') or 'a post they attached'}: their {fact.get('status')} post "
+                         f"cal:{fact['post_id']}: {fact.get('text') or '(no text)'}")
+        else:
+            links.append(f"- {fact.get('url') or 'a post they attached'}: no post of theirs (deleted, or another "
+                         "account's)")
+    if links:
+        out += (
+            "## Posts they named that are not open here\n" + wrap_user_data("\n".join(links), tag="post_links")
+            + "\nOne with a cal: id can be read and acted on by it, not edited; of the others say there is no such "
+            "post, and never guess what it said.\n\n"
+        )
+    return out
+
+
 def creator_block(state: Any) -> str:
     """The date and the creator: bio and niches (once when they are the same text), languages when set. Of a bio
     the agent sees none: it says so, never guesses one."""
@@ -865,7 +904,7 @@ def chat_agent_instruction(context: Any) -> str:
     from app.agents.graph.agent_v2.video_series import video_block
 
     state = context.state
-    link = redraft_facts(state) + own_post_link_facts(state)
+    link = redraft_facts(state) + own_post_link_facts(state) + attached_posts_facts(state)
     facts = source_facts(context)
     source = f"{facts}\n\n" if facts else ""
     digest = build_posts_check_digest(state)

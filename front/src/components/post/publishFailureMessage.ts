@@ -60,6 +60,8 @@ function causeMessage(code: string | null | undefined, formatMessage: FormatMess
       return formatMessage({ id: "publish_failures.code.rate_limited", defaultMessage: "The platform's posting limit was reached. Wait a while, then retry." })
     case "retries_exhausted":
       return formatMessage({ id: "publish_failures.code.retries_exhausted", defaultMessage: "The platform didn't respond after several tries. Retry in a few minutes." })
+    case "outcome_unconfirmed":
+      return formatMessage({ id: "publish_failures.code.outcome_unconfirmed", defaultMessage: "The platform didn't confirm whether the post went out. Check the account before you publish it again." })
     case "internal_error":
     case "reaped":
     case "dispatch_failed":

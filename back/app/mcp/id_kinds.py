@@ -21,8 +21,10 @@ Our own sentences only; nothing a user supplied is echoed (``errors``).
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Annotated, Any, Optional
 from uuid import UUID
+
+from pydantic import Field
 
 from app.mcp.common import publish_platforms, invalid_argument, parse_uuid
 from app.mcp.errors import McpFailure
@@ -69,6 +71,33 @@ def parse_id(value: Optional[str], name: str) -> Optional[UUID]:
         failure.fields["hint_id"] = f"x_post_id.{name}"
         raise failure
     return parse_uuid(value, name)
+
+
+#: A ``post_id`` that also takes a link to the post.
+PostRef = Annotated[str, Field(max_length=300)]
+
+
+def post_ref(value: str) -> Any:
+    """``value`` as a post's id, or the ``PostLink`` of a pasted link to one (:func:`post_id_of` reads it)."""
+    from app.services.posts import post_link
+
+    link = post_link.parse(value)
+    if link is None:
+        return parse_id(value, "post_id")
+    return link.post_id or link
+
+
+def post_id_of(db, user_id, ref: Any) -> UUID:
+    """The id :func:`post_ref` named. A preview link of a post that is not the caller's, or is gone, is one
+    ``not_found``: the answer never says which."""
+    if isinstance(ref, UUID):
+        return ref
+    from app.services.posts import post_link
+
+    post = post_link.resolve(db, user_id, ref)
+    if post is None:
+        raise McpFailure("Draft not found.", code="not_found")
+    return post.id
 
 
 def _found_kind(db, user_id, value: UUID, kinds) -> Optional[str]:
@@ -141,4 +170,4 @@ def raise_post_not_found(db, user_id, post_id: UUID, exc: Exception) -> None:
     raise McpFailure("Draft not found.", code="not_found", **fields) from exc
 
 
-__all__ = ["parse_id", "raise_post_not_found", "wrong_kind_fields"]
+__all__ = ["PostRef", "parse_id", "post_id_of", "post_ref", "raise_post_not_found", "wrong_kind_fields"]

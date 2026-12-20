@@ -32,7 +32,7 @@ function renderHeader(status: PostStatus) {
   } as unknown as ComposerView
   return render(
     <Dialog open>
-      <ComposerHeader c={c} />
+      <ComposerHeader c={c} openInChat={{ start: vi.fn(), blockedReason: null }} />
     </Dialog>,
   )
 }

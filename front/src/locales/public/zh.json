@@ -37,6 +37,7 @@
   "publish_failures.code.client_error": "平台拒绝了此帖子。请检查文字和媒体，然后重试。",
   "publish_failures.code.rate_limited": "已达到平台的发布限制。请稍等一会儿再重试。",
   "publish_failures.code.retries_exhausted": "平台多次尝试后仍未响应。请几分钟后重试。",
+  "publish_failures.code.outcome_unconfirmed": "平台没有确认帖子是否已发布。再次发布前，请先检查该账号。",
   "publish_failures.code.internal_error": "发布在我们这边中断了。请稍后重试。",
   "publish_failures.code.ai_app": "发送此帖子的 AI 智能体可能已无法发布。请在 Postory 中重新批准，然后重试。",
   "publish_failures.code.reply_paced": "为保持回复的节奏，此回复被暂缓。请稍后重试。",

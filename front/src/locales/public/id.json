@@ -37,6 +37,7 @@
   "publish_failures.code.client_error": "Platform menolak postingan ini. Periksa teks dan medianya, lalu coba lagi.",
   "publish_failures.code.rate_limited": "Batas posting platform tercapai. Tunggu sebentar, lalu coba lagi.",
   "publish_failures.code.retries_exhausted": "Platform tidak merespons setelah beberapa kali percobaan. Coba lagi dalam beberapa menit.",
+  "publish_failures.code.outcome_unconfirmed": "Platform tidak mengonfirmasi apakah postingan sudah terbit. Periksa akunnya sebelum Anda memublikasikannya lagi.",
   "publish_failures.code.internal_error": "Publikasi terhenti di sisi kami. Coba lagi sebentar lagi.",
   "publish_failures.code.ai_app": "Agen AI yang mengirim postingan ini mungkin tidak bisa lagi memublikasikan. Setujui lagi di Postory, lalu coba lagi.",
   "publish_failures.code.reply_paced": "Balasan ini ditahan agar balasan tetap berjarak. Coba lagi nanti.",

@@ -37,6 +37,7 @@
   "publish_failures.code.client_error": "Platforma odrzuciła ten post. Sprawdź jego tekst i media, potem spróbuj ponownie.",
   "publish_failures.code.rate_limited": "Osiągnięto limit publikowania na platformie. Poczekaj chwilę, potem spróbuj ponownie.",
   "publish_failures.code.retries_exhausted": "Platforma nie odpowiedziała po kilku próbach. Spróbuj ponownie za kilka minut.",
+  "publish_failures.code.outcome_unconfirmed": "Platforma nie potwierdziła, czy post został opublikowany. Sprawdź konto, zanim opublikujesz go ponownie.",
   "publish_failures.code.internal_error": "Publikowanie zatrzymało się po naszej stronie. Spróbuj ponownie za chwilę.",
   "publish_failures.code.ai_app": "Agent AI, który wysłał ten post, może już nie publikować. Zatwierdź go ponownie w Postory, potem spróbuj jeszcze raz.",
   "publish_failures.code.reply_paced": "Ta odpowiedź została wstrzymana, aby zachować odstępy między odpowiedziami. Spróbuj ponownie później.",

@@ -139,6 +139,7 @@ export function SessionPostCardDialogs({
           initialPost={schedule.schedulePost}
           sessionId={sessionId}
           chatPostId={post.id}
+          savedDraftId={post.savedDraftId}
           assistantCaller="studio_modal"
           initialScheduleMode={true}
           initialScheduleAll={schedule.scheduleAll}

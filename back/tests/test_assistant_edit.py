@@ -88,7 +88,7 @@ def test_edit_returns_the_rewrite_and_meters_it_separately_from_chat(db, user, a
     response = client.post(URL, json=_body(), headers=as_user)
 
     assert response.status_code == 200
-    assert response.json() == {"reply": "Fixed", "new_post_text": "clean", "new_parts": None, "part_sources": [], "part_limit": None, "parts_over_limit": []}
+    assert response.json() == {"reply": "Fixed", "new_post_text": "clean", "new_parts": None, "part_sources": [], "part_limit": None, "parts_over_limit": [], "needs_chat": False}
 
     rows = _assistant_rows(db, user)
     assert len(rows) == 1
@@ -194,7 +194,7 @@ def test_cut_to_n_is_one_call_and_picks_the_longest_version_that_fits(db, user, 
     response = client.post(URL, json=_body(target_char_limit=100), headers=as_user)
 
     assert response.status_code == 200
-    assert response.json() == {"reply": "Cut", "new_post_text": "B" * 95, "new_parts": None, "part_sources": [], "part_limit": None, "parts_over_limit": []}
+    assert response.json() == {"reply": "Cut", "new_post_text": "B" * 95, "new_parts": None, "part_sources": [], "part_limit": None, "parts_over_limit": [], "needs_chat": False}
     assert llm.call_count == 1
     assert llm.calls[0].schema["required"] == ["reply", "candidates"]
     rows = _assistant_rows(db, user)
@@ -252,7 +252,7 @@ def test_without_a_target_limit_an_over_long_result_is_never_cut(db, user, as_us
     assert response.status_code == 200
     assert response.json()["new_post_text"] == "A" * 5000
     assert llm.call_count == 1
-    assert llm.calls[0].schema["required"] == ["instruction_language", "reply", "reply_language", "reply_length", "reply_limit", "new_post_text"]
+    assert llm.calls[0].schema["required"] == ["instruction_language", "reply", "reply_language", "reply_length", "reply_limit", "new_post_text", "needs_chat"]
 
 
 # --------------------------------------------------------------------------- #
@@ -288,6 +288,19 @@ async def test_a_no_op_edit_returns_null_and_logs_unchanged(db, user, monkeypatc
     assert (log.outcome, log.post_after) == ("unchanged", None)
     # A typed instruction's reply is what was asked for: charged.
     assert [r.status for r in _assistant_rows(db, user)] == ["success"]
+
+
+async def test_a_request_for_the_chat_is_flagged_and_free(db, user, monkeypatch):
+    """The model's ``needs_chat`` on a typed request: the composer offers the chat, nothing is charged for it."""
+    response, log = await _edit_and_settle(
+        db, user, monkeypatch,
+        {"reply": "The chat can make that video.", "new_post_text": None, "needs_chat": True},
+        post_text="Our spring sale", instruction="make a video for this", instruction_typed=True,
+    )
+
+    assert response.needs_chat and response.new_post_text is None
+    assert log.outcome == "needs_chat"
+    assert [r.status for r in _assistant_rows(db, user)] == ["free"]
 
 
 async def test_a_cut_whose_picked_version_is_the_post_returns_null(db, user, monkeypatch):

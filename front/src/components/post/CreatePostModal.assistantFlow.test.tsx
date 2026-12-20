@@ -15,6 +15,7 @@ vi.mock("sonner", async () => (await import("@/test/fakes/toast")).sonnerMock())
 
 import { http, HttpResponse } from "msw"
 import { CreatePostModal } from "@/components/post/CreatePostModal"
+import { onOpenPostInChat, type OpenInChatRequest } from "@/lib/openPostInChat"
 import { makeBlueskyConnector, makeThreadsConnector, makeXConnector } from "@/test/factories/connectors"
 import { makePost } from "@/test/factories/posts"
 import { api } from "@/test/msw/base"
@@ -203,3 +204,24 @@ describe("the assistant's suggestions", () => {
   })
 })
 
+
+describe("an ask only the chat can do", () => {
+  it("offers Continue in chat, which takes the post and the ask along", async () => {
+    answering({ reply: "I can't draw images here.", needs_chat: true })
+    const asked = vi.fn<(request: OpenInChatRequest) => void>()
+    const off = onOpenPostInChat(asked)
+    const user = userEvent.setup({ delay: null })
+    const post = makePost({ content: "Hello", socialConnectionId: x.id })
+    openModal([x], post)
+    await planRead()
+    await user.click(screen.getByRole("button", { name: /AI assistant/ }))
+    const column = await screen.findByTestId("composer-assistant")
+    await user.type(within(column).getByPlaceholderText("Ask the assistant…"), "draw me a cat{Enter}")
+    await user.click(await within(column).findByTestId("assistant-continue-in-chat"))
+    await waitFor(() => expect(asked).toHaveBeenCalledWith(expect.objectContaining({
+      postId: post.id, source: "assistant", ask: "draw me a cat",
+    })))
+    expect(singleEditor()?.value ?? "").not.toContain("cat")
+    off()
+  })
+})

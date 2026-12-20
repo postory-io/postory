@@ -19,11 +19,15 @@ Hidden from Claude's connector (``claude_catalog.HIDDEN``). The DB work is
 
 from __future__ import annotations
 
+import base64
+import json
 import time
 from typing import Annotated, Literal, Optional
 
 import anyio
 import anyio.to_thread
+from fastmcp.tools import ToolResult
+from mcp.types import ImageContent, TextContent
 from pydantic import Field, WithJsonSchema
 
 from app.mcp import audio_ops, frame_ops, live_start, video_ops
@@ -366,16 +370,20 @@ async def save_video_frame(
     video_id: Annotated[str, Field(max_length=36)],
     at_seconds: Annotated[float, Field(ge=0, le=36000)],
     folder: Folder = None,
-) -> dict:
+) -> ToolResult:
     """Save the still of a video at `at_seconds` to the media library as an
     image (PNG), e.g. the start frame of the next video. `video_id`:
     library `asset_id`, draft `media_id` or chat video id. Free. Lands in
     `folder`, else beside the library video. Returns `asset`, `duplicate`
-    and `at_seconds` (the frame's time). `frame_time_out_of_range` past the
-    end.
+    and `at_seconds`; you see the picture too. `frame_time_out_of_range`
+    past the end.
     """
     caller = resolve_caller()
-    return await anyio.to_thread.run_sync(frame_ops.save, caller, video_id, at_seconds, folder)
+    info, shown = await anyio.to_thread.run_sync(frame_ops.save, caller, video_id, at_seconds, folder)
+    content: list = [TextContent(type="text", text=json.dumps(info))]
+    if shown:
+        content.append(ImageContent(type="image", mimeType="image/jpeg", data=base64.b64encode(shown).decode("ascii")))
+    return ToolResult(structured_content=info, content=content)
 
 
 class AudioPart(InputModel):

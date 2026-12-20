@@ -9,6 +9,7 @@ import { ALLOWED_AUDIO_TYPES, ALLOWED_VIDEO_TYPES, CHAT_DOCUMENT_TYPES, chatDocu
 import { referenceAudioSeconds } from "@/components/media/aiVideoText"
 import type { MediaAsset } from "@/services/mediaLibrary"
 import type { ChatPhoto } from "@/types/session"
+import { NO_ATTACHED_POSTS, useAttachedPosts, type AttachedPostsController } from "./useAttachedPosts"
 import { MAX_CHAT_DOCUMENTS, MAX_CHAT_PHOTOS, isRetryableUpload, localDocumentRefusal, localRefusal, photoRefusalMessage } from "./chatPhotoRefusal"
 
 /** One photo in the composer's strip. */
@@ -83,6 +84,8 @@ export interface ChatAttachmentsController {
   takeForSend: () => ChatPhoto[]
   /** A failed send's photos, back at the start of the strip (`editPhotoId`: the one still the edit). */
   restore: (photos: ChatPhoto[], editPhotoId?: string | null) => void
+  /** The saved posts this message brings (a chat's composer, Home's). */
+  posts: AttachedPostsController
 }
 
 /** A composer without photos (the Formatter): nothing to add, nothing to send. */
@@ -104,6 +107,7 @@ export const NO_ATTACHMENTS: ChatAttachmentsController = {
   retry: () => {},
   takeForSend: () => [],
   restore: () => {},
+  posts: NO_ATTACHED_POSTS,
 }
 
 /** What a library pick needs: the asset, its name and its picture. */
@@ -135,12 +139,15 @@ async function prepared(file: File): Promise<File> {
  * photos are never deleted on unmount: a page handing its first turn to a new
  * chat unmounts its composer; the server sweeps what is never sent.
  */
-export function useChatAttachments({ enabled, videos = false, documents = false }: {
+export function useChatAttachments({ enabled, videos = false, documents = false, posts: takesPosts = false }: {
   enabled: boolean
   videos?: boolean
   /** The chat's own composer: PDF, DOCX, TXT or Markdown documents too, at most 5 a message. */
   documents?: boolean
+  /** The user's saved posts too, at most 5 a message. */
+  posts?: boolean
 }): ChatAttachmentsController {
+  const posts = useAttachedPosts(enabled && takesPosts)
   const { formatMessage } = useIntl()
   const { planFirst } = useAccessState()
   const [items, setItems] = useState<AttachmentItem[]>([])
@@ -406,5 +413,6 @@ export function useChatAttachments({ enabled, videos = false, documents = false 
     retry,
     takeForSend,
     restore,
-  }), [enabled, items, notice, addFiles, addFromLibrary, addExisting, sourceRequest, requestSource, remove, retry, takeForSend, restore])
+    posts,
+  }), [enabled, items, notice, addFiles, addFromLibrary, addExisting, sourceRequest, requestSource, remove, retry, takeForSend, restore, posts])
 }

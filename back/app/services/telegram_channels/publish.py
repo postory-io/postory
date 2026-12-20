@@ -209,7 +209,7 @@ def _unknown() -> HTTPException:
         409,
         detail="Telegram did not confirm whether the message went out. Check the chat before publishing it again.",
         code="telegram_outcome_unknown",
-    ), failure_codes.CLIENT_ERROR)
+    ), failure_codes.OUTCOME_UNCONFIRMED)
 
 
 def _unreachable() -> HTTPException:

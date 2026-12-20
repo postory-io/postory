@@ -114,7 +114,7 @@ export function useInitialChatSession(options: InitialChatSessionOptions) {
           const photos = pending.photos.length ? pending.photos : undefined;
           const turn: SentTurn = { content: pending.content ?? "", clientTurnId: newClientTurnId() };
           latest.current.setPendingMessage({
-            content: turn.content, timestamp: new Date().toISOString(), clientTurnId: turn.clientTurnId, photos,
+            content: turn.content, timestamp: new Date().toISOString(), clientTurnId: turn.clientTurnId, photos, attachedPosts: pending.posts,
             ...(pending.capture ? { capture: pending.capture } : {}),
             ...bubbleSlugs(pending.slugs),
           });
@@ -122,11 +122,11 @@ export function useInitialChatSession(options: InitialChatSessionOptions) {
           const image = pending.imageTurn ? { intent: "generate_image" as const, image: pending.imageTurn } : {};
           // Its video inputs: the photos' roles and the message's reference videos and audio.
           const video = pending.videoDefaults ? { videoDefaults: pending.videoDefaults } : {};
-          latest.current.lastSendOptionsRef.current = { message: turn.content, model: null, photos, ...(defaults ? { imageDefaults: defaults } : {}),
+          latest.current.lastSendOptionsRef.current = { message: turn.content, model: null, photos, attachedPosts: pending.posts, ...(defaults ? { imageDefaults: defaults } : {}),
             ...(pending.slugs ? { slugs: pending.slugs } : {}), ...image, ...video };
           latest.current.setIsSending(true);
           setIsLoading(false);
-          await latest.current.dispatchSend(turn, { message: turn.content, ...turnPhotoFields(turn, photos), imageDefaults: defaults, ...image, ...video }, true);
+          await latest.current.dispatchSend(turn, { message: turn.content, ...turnPhotoFields(turn, photos, pending.posts), imageDefaults: defaults, ...image, ...video }, true);
           return;
         }
 

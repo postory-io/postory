@@ -129,6 +129,21 @@ async def test_a_delivery_still_in_flight_answers_not_confirmed(
     assert db.query(PublishTask).one().status == "pending"
 
 
+def test_an_unconfirmed_outcome_is_never_told_as_not_published():
+    """Telegram, Discord, TikTok: the post may be live, so a model that hears
+    "NOT published" would publish it twice."""
+    from app.mcp.publish_outcome import outcome_body
+
+    dispatch = {"task_id": str(uuid.uuid4()), "status": "pending", "post_id": str(uuid.uuid4())}
+    body = outcome_body(dispatch, {
+        "status": "failed", "platform": "telegram", "failure_code": "outcome_unconfirmed",
+        "media_reason": None, "last_error": "x", "needs_reconnect": False,
+    })
+
+    assert body["status"] == "failed" and "NOT published" not in body["note"]
+    assert "may already be live" in body["note"] and "Do not publish it again unless" in body["note"]
+
+
 def test_a_partial_thread_hands_over_the_recovery_url():
     """A partial thread is ``failed`` with live parts — there is no ``partial``
     status. It must not read as "retry": a new delivery repeats the live parts."""

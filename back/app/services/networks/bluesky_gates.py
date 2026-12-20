@@ -74,10 +74,9 @@ def gate_records(
 
 
 def apply_writes_body(
-    did: str, post_record: dict, settings: Mapping[str, Any] | None, *, is_root: bool,
+    did: str, post_record: dict, settings: Mapping[str, Any] | None, *, is_root: bool, rkey: str,
 ) -> dict | None:
-    """The ``applyWrites`` input for the post plus its gates, or None when no gate applies."""
-    rkey = new_tid()
+    """The ``applyWrites`` input for the post (under ``rkey``) plus its gates, or None when no gate applies."""
     post_uri = f"at://{did}/{POST}/{rkey}"
     gates = gate_records(settings, post_uri=post_uri, created_at=post_record["createdAt"], is_root=is_root)
     if not gates:

@@ -6,6 +6,7 @@ import type { components } from "./api.generated";
 import type { DropdownOption, ModelOption } from "./reference";
 import type { StudioSource, StudioSurface } from "./studio";
 import type { SkillUsedRef } from "./skill";
+import type { SentPost } from "./attachedPost";
 import type { PublishTaskStatus } from "@/services/publish-tasks";
 import type { PostMediaResponse } from "@/services/media";
 import type { ConnectorResponse } from "./connector";
@@ -57,6 +58,8 @@ export interface ChatMessage {
   attachments?: ChatPhoto[];
   /** A user message's documents: what it read of each opens under the bubble. */
   documents?: ChatDocument[];
+  /** The saved posts a user message brought, each with its board card. */
+  attachedPosts?: SentPost[];
   /** The id the page gave this turn on send: its optimistic bubble is swapped by it, never by text. */
   clientTurnId?: string;
   /** A user message an image turn sent (the dialog, a card's Generate or Regenerate): an image
@@ -957,6 +960,8 @@ export interface SendMessageRequest {
   attachmentIds?: string[];
   /** Confirmed chat documents this turn sends (at most 5), never in `attachmentIds`; never with an `intent`. */
   documentIds?: string[];
+  /** The user's saved posts this turn brings (at most 5); never with an `intent`. */
+  draftIds?: string[];
   /** The page's own id for this turn, echoed on its user message. */
   clientTurnId?: string;
   /** With `intent: "generate_image"`: the image a card's press makes (Regenerate, Try again, an offer's Generate). */

@@ -94,7 +94,7 @@ export function ChatInputArea({
   const { formatMessage } = useIntl()
   const numbers = selectionNumbers(posts, selectedPostIds)
   // Every Studio chat takes photos (ChatInput disables them for a read-only account).
-  const ownAttachments = useChatAttachments({ enabled: !attachmentsFromPage, videos: true, documents: true })
+  const ownAttachments = useChatAttachments({ enabled: !attachmentsFromPage, videos: true, documents: true, posts: true })
   const attachments = attachmentsFromPage ?? ownAttachments
   // The chip's × takes the chip away: focus goes to the box the next message is typed in.
   const inputRowRef = React.useRef<HTMLDivElement>(null)

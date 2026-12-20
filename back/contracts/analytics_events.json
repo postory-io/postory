@@ -13,6 +13,7 @@
   "ai_image_generated",
   "ai_video_failed",
   "ai_video_generated",
+  "chat_post_attached",
   "connection_analysis_completed",
   "connection_analysis_failed",
   "connection_analysis_reaped",

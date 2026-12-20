@@ -228,3 +228,28 @@ def list_page(caller, params: dict) -> dict:
         ), user)
     finally:
         db.close()
+
+
+def page_by_link(caller, link: str) -> dict:
+    """``GET /api/v1/drafts?link=``: the caller's own post a link names, whatever its status, as a page of one; a link
+    that names none of their posts is an empty page."""
+    from app.database import SessionLocal
+    from app.services import posts as posts_service
+    from app.services.media import get_post_media
+    from app.services.posts import post_link
+
+    with SessionLocal() as db:
+        user = caller_user(db, caller)
+        found = post_link.resolve(db, user.id, link)
+        if found is None:
+            return page_envelope([], has_more=False, next_cursor=None)
+        post, connection = posts_service.get_post(db, user, found.id)
+        platform = connection.platform if connection else None
+        if not platform_in_scope(platform) and not paused_owned(platform, user.id, db):
+            return page_envelope([], has_more=False, next_cursor=None)
+        accounts = draft_accounts.by_id(db, user.id) if draft_accounts.is_multi(post) else {}
+        item = _summary(
+            post, connection, get_post_media(db, post.id), _earliest_queued(db, [post.id]).get(post.id),
+            draft_accounts.list_targets(post, accounts) if accounts else None,
+        )
+        return localize(page_envelope([item], has_more=False, next_cursor=None), user)

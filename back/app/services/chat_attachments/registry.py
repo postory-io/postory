@@ -48,6 +48,14 @@ def registry(state: Optional[dict]) -> list[dict]:
     return [e for e in entries if isinstance(e, dict) and e.get("id")] if isinstance(entries, list) else []
 
 
+def same_media(entry: dict, media_id: Any, asset_id: Any) -> bool:
+    """Whether a chat file was copied from this post media (``source_media_id``) and is still its file: a sync can
+    put another file under the same media id (``sync/writing``), known by its library file."""
+    if str(entry.get("source_media_id") or "") != str(media_id):
+        return False
+    return not (entry.get("source_asset_id") and asset_id) or str(entry["source_asset_id"]) == str(asset_id)
+
+
 def removed_ids(state: Optional[dict]) -> set[str]:
     ids = (state or {}).get(REMOVED_KEY)
     return {str(i) for i in ids} if isinstance(ids, list) else set()

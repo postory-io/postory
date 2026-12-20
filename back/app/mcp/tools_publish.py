@@ -245,7 +245,7 @@ async def publish_draft(
     Postory: preflight again.
 
     Waits for the outcome. `success`: live at `permalink`; a card shows
-    the user the post. `failed`: NOT published, and why (`last_error`; `reconnect_url` and `hint` if the account must be
+    the user the post. `failed`: tell them `note` and why (`last_error`; `reconnect_url` and `hint` if the account must be
     reconnected). `pending`/`publishing`: not confirmed yet,
     `get_publish_status` tells. Only `success` means it is live; a publish in progress
     is not started again.

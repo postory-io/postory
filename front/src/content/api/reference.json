@@ -257,6 +257,10 @@
       "status": 409
     },
     {
+      "code": "outcome_unconfirmed",
+      "status": 409
+    },
+    {
       "code": "partial_delivery",
       "status": 409
     },

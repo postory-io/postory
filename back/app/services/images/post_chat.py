@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import datetime, timedelta, timezone
+from dataclasses import dataclass
 from typing import Any, Optional
 
 from sqlalchemy import text
@@ -34,27 +35,51 @@ def is_outside(row: ImageGeneration) -> bool:
     return row.chat_attachment_id is not None and not row.session_id
 
 
-def chat_of_post(db: Session, user_id: Any, post_id: Any) -> Optional[tuple[str, dict]]:
-    """``(session id, state)`` of the user's chat whose board holds this post (``image_offers.board_posts``: the
-    post its card's media lives on; an archived card is none), the last used of several; else None.
+@dataclass(frozen=True)
+class PostChat:
+    """A chat whose board holds a post: ``card`` its board post there."""
+
+    id: str
+    name: str
+    updated_at: Any
+    state: dict
+    card: dict
+
+
+def chats_of_post(db: Session, user_id: Any, post_id: Any, *, limit: Optional[int] = None) -> list[PostChat]:
+    """The user's chats whose board holds this post (``image_offers.board_posts``: the post its card's media lives
+    on; an archived card is none), the last used first.
 
     The ADK owns the ``sessions`` table (no migration makes it): a database that never served a chat has none."""
     from app.services.adk_session import APP_NAME
     from app.services.sessions.image_offers import board_posts
 
     if post_id is None or not db.execute(text("SELECT to_regclass('public.sessions')")).scalar():
-        return None
+        return []
     rows = db.execute(
         text(
-            "SELECT id, state FROM sessions WHERE app_name = :app AND user_id = :uid "
+            "SELECT id, state, update_time FROM sessions WHERE app_name = :app AND user_id = :uid "
             "AND (state -> 'posts')::text LIKE :held ORDER BY update_time DESC"
         ),
         {"app": APP_NAME, "uid": str(user_id), "held": f"%{post_id}%"},
     ).all()
-    for session_id, state in rows:
-        if isinstance(state, dict) and post_id in board_posts(state):
-            return str(session_id), state
-    return None
+    out: list[PostChat] = []
+    for session_id, state, updated_at in rows:
+        held = board_posts(state).get(post_id) if isinstance(state, dict) else None
+        if held is None:
+            continue
+        if updated_at.tzinfo is None:  # ADK's column holds UTC with no zone
+            updated_at = updated_at.replace(tzinfo=timezone.utc)
+        out.append(PostChat(str(session_id), str(state.get("session_name") or ""), updated_at, state, held[2]))
+        if limit is not None and len(out) == limit:
+            break
+    return out
+
+
+def chat_of_post(db: Session, user_id: Any, post_id: Any) -> Optional[tuple[str, dict]]:
+    """``(session id, state)`` of the last used of :func:`chats_of_post`; None with none."""
+    found = chats_of_post(db, user_id, post_id, limit=1)
+    return (found[0].id, found[0].state) if found else None
 
 
 def link(db: Session, row: ImageGeneration) -> Optional[uuid.UUID]:
@@ -107,7 +132,7 @@ def replaced_photo(db: Session, user_id: Any, media: Any) -> Optional[str]:
                 return None
             session_id, state = found
             made = next((e for e in reversed(registry.registry(state))
-                         if str(e.get("source_media_id") or "") == str(media.id)), None)
+                         if registry.same_media(e, media.id, media.asset_id)), None)
             if made is not None:
                 return photo_key(uuid.UUID(str(made["id"])))
             photo_id = db.query(ChatAttachment.id).filter(
@@ -128,4 +153,4 @@ def of_media(db: Session, user_id: Any, media_id: Any) -> Any:
     ).first()
 
 
-__all__ = ["chat_of_post", "is_outside", "link", "of_media", "replaced_photo"]
+__all__ = ["PostChat", "chat_of_post", "chats_of_post", "is_outside", "link", "of_media", "replaced_photo"]

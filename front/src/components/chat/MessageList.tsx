@@ -2,6 +2,7 @@
 
 import Markdown from "react-markdown"
 import { cn } from "@/lib/utils"
+import type { PostPreview } from "@/types/attachedPost"
 import type { ChatDocument, ChatMessage, ChatPhoto, ImageRequest, SharedSource } from "@/types/session"
 import { ProcessingIndicator } from "./ProcessingIndicator"
 import { toolChipVisible } from "./ToolCallBubble"
@@ -32,6 +33,7 @@ import type { LimitErrorDetail } from "@/services/api"
 import { EXTRACT_TOOLS, WEB_SEARCH_TOOLS } from "./toolInfo"
 import { formatClockTime } from "@/components/ui/time-ago"
 import { MessagePhotos } from "./attachments/MessagePhotos"
+import { MessagePosts } from "./attachments/MessagePosts"
 import { MessageDocuments } from "./attachments/MessageDocuments"
 import { pendingChatDocuments, type ChatDocumentText } from "@/services/chatAttachments"
 import { Hint } from "@/components/ui/tooltip"
@@ -43,6 +45,8 @@ export interface PendingMessage {
   clientTurnId?: string
   /** The photos the turn sends, shown while it goes out. */
   photos?: ChatPhoto[]
+  /** The saved posts it brings. */
+  attachedPosts?: PostPreview[]
   /** The pictures of the elements it names, until the server's message has them as photos. */
   elementPhotos?: ChatPhoto[]
   /** An image turn's request (its input photos come with the server's message). */
@@ -135,6 +139,7 @@ const UserMessageBubble = memo(function UserMessageBubble({
   content,
   timestamp,
   photos,
+  posts,
   documents,
   onLoadDocumentText,
   onDeletePhoto,
@@ -151,6 +156,8 @@ const UserMessageBubble = memo(function UserMessageBubble({
   content: string
   timestamp: string
   photos?: ChatPhoto[]
+  /** The saved posts it brought: a tile each, opening its board card. */
+  posts?: readonly PostPreview[]
   /** Its documents: a row each, opening to the text read from it. */
   documents?: ChatDocument[]
   onLoadDocumentText?: (id: string) => Promise<ChatDocumentText>
@@ -195,16 +202,17 @@ const UserMessageBubble = memo(function UserMessageBubble({
     <div className={cn("flex w-full justify-end")}>
       <div className="group w-full max-w-[88%]">
         {media}
+        {posts && posts.length > 0 && <div className={cn((photos?.length ?? 0) > 0 && "mb-2")}><MessagePosts posts={posts} /></div>}
         {/* Its photos first, small and frameless, right-aligned above the block (ChatGPT-like). */}
         {photos && photos.length > 0 && <MessagePhotos photos={photos} onDeletePhoto={onDeletePhoto} deleteBlocked={photosBusy} />}
         {imageRequest && <MessagePhotos photos={requestPhotos(imageRequest, photos)} />}
-        {documents && documents.length > 0 && <div className={cn((photos?.length ?? 0) > 0 && "mt-2")}><MessageDocuments documents={documents} load={onLoadDocumentText} /></div>}
+        {documents && documents.length > 0 && <div className={cn(((photos?.length ?? 0) > 0 || (posts?.length ?? 0) > 0) && "mt-2")}><MessageDocuments documents={documents} load={onLoadDocumentText} /></div>}
         {/* The user's turn: a soft rounded block on the panel, marked by a
             `you ›` label rather than a coloured bubble. Photos alone: their time under them, no empty block. */}
         {!content && !imageRequest ? (
           <p suppressHydrationWarning className="mt-1 text-right text-[11px] tabular-nums tracking-[0.08em] text-faint">{formatClockTime(timestamp, intl)}</p>
         ) : (
-        <div className={cn("rounded-2xl rounded-tr-md bg-mass px-4 py-3 text-ink", (!!media || (photos?.length ?? 0) > 0 || (documents?.length ?? 0) > 0 || (imageRequest?.references.length ?? 0) > 0) && "mt-2")}>
+        <div className={cn("rounded-2xl rounded-tr-md bg-mass px-4 py-3 text-ink", (!!media || (posts?.length ?? 0) > 0 || (photos?.length ?? 0) > 0 || (documents?.length ?? 0) > 0 || (imageRequest?.references.length ?? 0) > 0) && "mt-2")}>
           <div className={cn("mb-1.5 flex items-center justify-between gap-2 text-[11px] leading-none", shared ? "text-dim" : "text-faint")}>
             <span className={shared ? "sr-only" : "text-spot-text"}>
               {shared ? intl?.formatMessage({ id: "chat.message.author_label", defaultMessage: "Author:" }) : youLabel}
@@ -484,6 +492,7 @@ function MessageListInner({
                 content={message.content}
                 timestamp={message.timestamp}
                 photos={message.attachments}
+                posts={message.attachedPosts}
                 documents={message.documents}
                 onLoadDocumentText={onLoadDocumentText}
                 onDeletePhoto={onDeletePhoto}
@@ -604,6 +613,7 @@ function MessageListInner({
             content={pendingMessage.content}
             timestamp={pendingMessage.timestamp}
             photos={pendingPhotos(pendingMessage)}
+            posts={pendingMessage.attachedPosts}
             documents={pendingChatDocuments(pendingMessage.photos)}
             imageRequest={pendingMessage.imageRequest}
             skillSlugs={pendingMessage.skillSlugs}

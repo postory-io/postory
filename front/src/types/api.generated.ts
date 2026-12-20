@@ -3473,6 +3473,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/posts/resolve-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolve Post Link
+         * @description The caller's own post a Postory link names; 404 ``post_link_not_found`` for any other address.
+         */
+        get: operations["resolve_post_link_api_posts_resolve_link_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/posts/session-shadow": {
         parameters: {
             query?: never;
@@ -3552,6 +3572,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/posts/{post_id}/attached": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Attached Post
+         * @description A post as the composer's tile shows it.
+         */
+        get: operations["attached_post_api_posts__post_id__attached_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/posts/{post_id}/auto-plug": {
         parameters: {
             query?: never;
@@ -3567,6 +3607,26 @@ export interface paths {
          *     once each has fired or ended). Only the plug changes.
          */
         put: operations["update_auto_plug_api_posts__post_id__auto_plug_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/posts/{post_id}/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Post Chats
+         * @description The caller's chats whose board holds the post, the last used first.
+         */
+        get: operations["post_chats_api_posts__post_id__chats_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -5728,7 +5788,8 @@ export interface paths {
         /**
          * Get Drafts
          * @description Drafts (default; newest made first), scheduled or archived posts (newest
-         *     `event_date` first); page with `cursor`. `tag`: only posts with that label.
+         *     `event_date` first); page with `cursor`. `tag`: only posts with that label;
+         *     `link`: the one post a Postory link opens.
          */
         get: operations["get_drafts_api_v1_drafts_get"];
         put?: never;
@@ -9702,7 +9763,8 @@ export interface components {
         /**
          * AssistantChannel
          * @description A channel the post goes to, as the composer counts it: its network's label and
-         *     the characters it is written for (None when the network sets no limit).
+         *     the characters it is written for (None when the network sets no limit). The network
+         *     sets the number (Facebook 63,206, a Mastodon server its own), so it has no upper bound.
          */
         AssistantChannel: {
             /** Char Limit */
@@ -9766,6 +9828,11 @@ export interface components {
         };
         /** AssistantEditResponse */
         AssistantEditResponse: {
+            /**
+             * Needs Chat
+             * @default false
+             */
+            needs_chat: boolean;
             /** New Parts */
             new_parts?: string[] | null;
             /** New Post Text */
@@ -9813,6 +9880,46 @@ export interface components {
              * @default false
              */
             unplaced: boolean;
+        };
+        /**
+         * AttachedPost
+         * @description A post as the chat composer's tile shows it.
+         */
+        AttachedPost: {
+            /** Attachable */
+            attachable: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Media Type */
+            media_type?: ("image" | "gif" | "video" | "audio") | null;
+            /** Media Url */
+            media_url?: string | null;
+            /** Status */
+            status: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * AttachedPostRef
+         * @description A saved post a user message brought, as it was at that send.
+         */
+        AttachedPostRef: {
+            /** Board Post Id */
+            board_post_id: string;
+            /** Id */
+            id: string;
+            /** Media Type */
+            media_type?: string | null;
+            /** Media Url */
+            media_url?: string | null;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
         };
         /** AudioEditAnswer */
         AudioEditAnswer: {
@@ -10853,6 +10960,8 @@ export interface components {
         ChatMessage: {
             /** Account Sources */
             account_sources?: components["schemas"]["AccountSourceRef"][] | null;
+            /** Attached Posts */
+            attached_posts?: components["schemas"]["AttachedPostRef"][] | null;
             /** Attachments */
             attachments?: components["schemas"]["ChatPhotoRef"][] | null;
             capture?: components["schemas"]["SessionCapture"] | null;
@@ -18041,6 +18150,23 @@ export interface components {
              */
             versions?: components["schemas"]["NewVersion"][] | null;
         };
+        /** PostChatItem */
+        PostChatItem: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** PostChats */
+        PostChats: {
+            /** Chats */
+            chats: components["schemas"]["PostChatItem"][];
+        };
         /**
          * PostLabelListResponse
          * @description The user's labels by name, and the palette a label may take: every
@@ -20397,6 +20523,8 @@ export interface components {
             connector_decision?: ("approve" | "deny" | "approve_always") | null;
             /** Document Ids */
             document_ids?: string[] | null;
+            /** Draft Ids */
+            draft_ids?: string[] | null;
             image?: components["schemas"]["ImageTurnRequest"] | null;
             image_defaults?: components["schemas"]["ImageDefaults"] | null;
             /** Intent */
@@ -31719,6 +31847,37 @@ export interface operations {
             };
         };
     };
+    resolve_post_link_api_posts_resolve_link_get: {
+        parameters: {
+            query: {
+                url: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachedPost"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_session_shadow_api_posts_session_shadow_post: {
         parameters: {
             query?: never;
@@ -31920,6 +32079,37 @@ export interface operations {
             };
         };
     };
+    attached_post_api_posts__post_id__attached_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachedPost"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_auto_plug_api_posts__post_id__auto_plug_put: {
         parameters: {
             query?: never;
@@ -31942,6 +32132,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PostResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_chats_api_posts__post_id__chats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostChats"];
                 };
             };
             /** @description Validation Error */
@@ -36965,6 +37186,8 @@ export interface operations {
                 include_replies?: boolean | null;
                 /** @description Only posts with this label (its name). */
                 tag?: string | null;
+                /** @description A link to one of your posts, copied in Postory or its preview link: answers that post alone, whatever its status (the other filters are not applied), or no items when it names none. */
+                link?: string | null;
             };
             header?: never;
             path?: never;

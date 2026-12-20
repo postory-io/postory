@@ -249,6 +249,10 @@ MCP_ONLY: dict[str, str] = {
         "Files pasted into an AI chat, through the host's file params and Postory's upload card; a REST client "
         "uploads its own file with POST /api/v1/media then POST /api/v1/media/{media_id}/attach."
     ),
+    "get_draft_media": (
+        "Pictures put before the model itself (ImageContent); a REST client, the n8n node too, gets each file's "
+        "address from GET /api/v1/drafts/{post_id} and opens it."
+    ),
 }
 
 #: A permanent delete is only by the user's own hand (
@@ -464,6 +468,8 @@ CHAT = {
         search_replies_by_parent={"get_my_replies"},
         # A saved post's image, looked at as a chat photo is (its post_id).
         get_post_media={"look_at_photo"},
+        # A draft's photos; a video's words and frames.
+        get_draft_media={"look_at_photo", "watch_video"},
         get_replies_to_answer={"get_replies_to_answer"},
         get_performance_summary={"get_my_performance"},
         get_post_stats={"get_post_stats"},

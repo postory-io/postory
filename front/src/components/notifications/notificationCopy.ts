@@ -98,6 +98,8 @@ function publishFailureReason(code: string | null, platform: string, intl: IntlS
       return intl.formatMessage({ id: "notifications.copy.post_failed.reason.rate_limited", defaultMessage: "{platform}'s posting limit was reached. Wait a while before republishing." }, { platform });
     case "retries_exhausted":
       return intl.formatMessage({ id: "notifications.copy.post_failed.reason.retries_exhausted", defaultMessage: "{platform} didn't respond after several tries." }, { platform });
+    case "outcome_unconfirmed":
+      return intl.formatMessage({ id: "notifications.copy.post_failed.reason.outcome_unconfirmed", defaultMessage: "{platform} didn't confirm whether the post went out. Check the account before you publish it again." }, { platform });
     case "internal_error":
     case "reaped":
     case "dispatch_failed":

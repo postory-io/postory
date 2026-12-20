@@ -30,10 +30,11 @@ class AssistantMessage(BaseModel):
 
 class AssistantChannel(BaseModel):
     """A channel the post goes to, as the composer counts it: its network's label and
-    the characters it is written for (None when the network sets no limit)."""
+    the characters it is written for (None when the network sets no limit). The network
+    sets the number (Facebook 63,206, a Mastodon server its own), so it has no upper bound."""
 
     label: str = Field(min_length=1, max_length=40)
-    char_limit: Optional[int] = Field(default=None, ge=1, le=25000)
+    char_limit: Optional[int] = Field(default=None, ge=1)
 
 
 class AssistantEditRequest(BaseModel):
@@ -61,8 +62,9 @@ class AssistantEditRequest(BaseModel):
     social_connection_id: Optional[uuid.UUID] = None
     # Set by the "Cut to N" action. When present, ONE model call writes three
     # versions of shrinking length and the server returns the longest that fits
-    # (else the shortest) — one call, one billed post-assistant request.
-    target_char_limit: Optional[int] = Field(default=None, ge=1, le=25000)
+    # (else the shortest) — one call, one billed post-assistant request. Also the
+    # network's own limit, so no upper bound here either.
+    target_char_limit: Optional[int] = Field(default=None, ge=1)
     # The caller's UI language as an English name ("Ukrainian"); None is English. The
     # chat `reply` speaks the instruction's language, this one when the instruction has
     # no words, or is in English and not typed (one-tap commands send English):
@@ -123,3 +125,6 @@ class AssistantEditResponse(BaseModel):
     # when no cap was known, and the 1-based parts still over it.
     part_limit: Optional[int] = None
     parts_over_limit: list[int] = Field(default_factory=list)
+    # The typed request is (partly) something the assistant can't do, as the model judged: the
+    # composer offers to go on with it in the chat, this post open there.
+    needs_chat: bool = False

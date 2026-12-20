@@ -52,6 +52,8 @@ export interface StartedChat {
 interface StartChatHooks<P> {
   /** Where the composer's image settings are, for `ai_image_opened` (`useComposerImageSettings`). */
   imageSource: AiImageSource;
+  /** The composer takes the user's saved posts (Home's; not the image and video windows). */
+  takesPosts?: boolean;
   /** The source the first turn reads (a page, a selection, the user's post), read at the start. */
   sharedSource?: () => SharedSource | undefined;
   /** `post_session_created`'s host fields (`entry_from`, `starter_used`…), read at the start. */
@@ -71,7 +73,7 @@ interface StartChatHooks<P> {
  * accounts not yet answered, the chats running at once), the chat, its first turn handed over in
  * `pending_message_<id>`, and the inline error with the words and photos back when it stops.
  */
-export function useStartChat<P = void>({ imageSource, sharedSource, analytics, prepare, onStarted, onFailed }: StartChatHooks<P>) {
+export function useStartChat<P = void>({ imageSource, takesPosts = false, sharedSource, analytics, prepare, onStarted, onFailed }: StartChatHooks<P>) {
   const intl = useIntl();
   const { formatMessage } = intl;
   const { user, refreshUser } = useAuth();
@@ -87,7 +89,7 @@ export function useStartChat<P = void>({ imageSource, sharedSource, analytics, p
   const { setMessage } = chatInputState.actions;
   // The composer's photos: handed to the new chat with its first message. A read-only
   // account sees the attach tile disabled (ChatInput), as in a chat — never no attach tile.
-  const attachments = useChatAttachments({ enabled: true, videos: true, documents: true });
+  const attachments = useChatAttachments({ enabled: true, videos: true, documents: true, posts: takesPosts });
   // /api/accounts, /api/images/models and /api/sessions/active-task need a verified
   // email: an unverified user would only get a 401.
   const isVerified = user?.is_email_verified === true;
@@ -147,6 +149,7 @@ export function useStartChat<P = void>({ imageSource, sharedSource, analytics, p
     setIsCreating(false);
     setMessage(options.message);
     attachments.restore(options.photos ?? []);
+    attachments.posts.restore(options.attachedPosts ?? []);
     onFailed?.(prepared);
   };
 
@@ -272,6 +275,7 @@ export function useStartChat<P = void>({ imageSource, sharedSource, analytics, p
         studio_mode: "agent",
         photo_count: photos.filter((photo) => !photo.document).length,
         document_count: photos.filter((photo) => photo.document).length,
+        post_count: options.attachedPosts?.length ?? 0,
         skill_count: options.skills?.length ?? 0,
         element_count: options.elementItems?.length ?? 0,
         capture_kind: source?.kind ?? null,
@@ -281,7 +285,7 @@ export function useStartChat<P = void>({ imageSource, sharedSource, analytics, p
       setPendingTurn(id, text, photos, options.imageDefaults, source, {
         skills: options.skills?.map((s) => s.slug) ?? [],
         elements: options.elementItems?.map((item) => item.slug) ?? [],
-      }, options.imageTurn, options.videoDefaults);
+      }, options.imageTurn, options.videoDefaults, options.attachedPosts);
       // Stays latched: the host navigates away, and a second click must not race the route change.
       onStarted({ id, options, text }, prepared);
     } catch (err) {

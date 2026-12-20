@@ -454,7 +454,7 @@ export function PostCard({
     appendMedia, deleteMedia: handleDeleteMedia, addFiles,
   })
   // A preview's quick buttons: Copy copies; the rest open where the work is done —
-  // Recreate the post's "Customize in chat" with the ask written, media and a part the composer.
+  // Recreate the chat drawer over the post with the ask written, media and a part the composer.
   const cardLive = liveMedia(media)
   const mediaCount = cardLive.length
   // An audio file goes alone where the network takes one: Mastodon "1/1", not "1/4".

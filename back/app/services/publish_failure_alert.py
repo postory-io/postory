@@ -143,6 +143,8 @@ def alert_reason(
             "An image or video on this post was removed before it went out. "
             "Re-attach it and publish again."
         )
+    elif failure_code == codes.OUTCOME_UNCONFIRMED:
+        reason = f"{label} didn't confirm whether the post went out. Check the account before you publish it again."
     elif failure_code == codes.CANCELLED:
         reason = "You cancelled this post before its upload started, so nothing was posted."
     elif failure_code in codes.CLOUD_TEXT:

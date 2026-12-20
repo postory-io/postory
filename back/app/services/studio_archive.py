@@ -88,17 +88,35 @@ def card_links(card: dict) -> list:
     return list(dict.fromkeys(links))
 
 
-def archive_card(db: Session, user: User, card: dict) -> Optional[ActionResult]:
+def _archive_waiting_draft(db: Session, user: User, card: dict) -> Optional[ActionResult]:
+    """:func:`archive_post` on the card's saved draft with nothing queued; None when it has none, it is in
+    the archive already or any of it went out (a restore could not bring that back)."""
+    from app.services.post_status import was_ever_delivered
+    from app.services.studio_actions import _owned_post
+
+    draft_id = card.get("saved_draft_id")
+    post = _owned_post(db, user, draft_id) if draft_id else None
+    if post is None or post.status not in ("draft", "scheduled") or was_ever_delivered(db, post.id, user.id):
+        return None
+    return archive_post(db, user, post.id, session_post_id=str(card.get("id")))
+
+
+def archive_card(db: Session, user: User, card: dict, *, draft_too: bool = False) -> Optional[ActionResult]:
     """:func:`archive_if_queued` on every post the card owns (:func:`card_links`): None when neither
     has a publish queued; a refusal when one is mid-publish (checked on all before any is archived);
     else the archive, ``params.cancelled`` naming every delivery cancelled and
-    ``params.cancelled_post_ids`` the posts they were on, so a restore re-arms the same ones."""
+    ``params.cancelled_post_ids`` the posts archived, so a restore brings back the same ones.
+    ``draft_too``: its saved draft whatever is queued — the chat's archive offer, which says the post goes
+    to the Archive (an unscheduled post's draft stayed on the Calendar)."""
     links = card_links(card)
     session_post_id = str(card.get("id"))
     for link in links:  # one mid-publish refuses the whole remove, before anything is cancelled
         if (refusal := _in_flight(db, user, link, session_post_id)) is not None:
             return refusal
     done = [r for r in (archive_if_queued(db, user, link, session_post_id=session_post_id) for link in links) if r]
+    if draft_too and not any(r.post_id == str(card.get("saved_draft_id")) for r in done):
+        if (draft := _archive_waiting_draft(db, user, card)) is not None:
+            done.insert(0, draft)
     if not done:
         return None
     if refused := next((r for r in done if not r.ok), None):
@@ -106,7 +124,7 @@ def archive_card(db: Session, user: User, card: dict) -> Optional[ActionResult]:
     cancelled = sorted((q for r in done for q in (r.params or {}).get("cancelled") or []), key=lambda q: q["at"] or "")
     first = done[0]
     first.params = {**(first.params or {}), "cancelled": cancelled,
-                    "cancelled_post_ids": [r.post_id for r in done if (r.params or {}).get("cancelled")]}
+                    "cancelled_post_ids": [r.post_id for r in done if not (r.params or {}).get("already")]}
     return first
 
 

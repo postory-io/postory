@@ -19,6 +19,7 @@ from app.services.connectors import tiktok
 from app.services.networks.settings_models import TikTokSettings
 from app.services.publish import async_delivery
 from app.services.publish import tiktok_consent as consent
+from app.services.publish_failure_codes import OUTCOME_UNCONFIRMED, with_failure_code
 
 PLATFORM = "tiktok"
 
@@ -87,7 +88,10 @@ async def publish_part(db, req):
             # A concurrent worker may still be receiving the init response.
             return async_delivery.pending()
         # TikTok has no idempotency key or lookup for a lost init response.
-        raise HTTPException(409, "The TikTok transfer could already exist. Check TikTok before starting another.")
+        raise with_failure_code(
+            HTTPException(409, "The TikTok transfer could already exist. Check TikTok before starting another."),
+            OUTCOME_UNCONFIRMED,
+        )
     from app.services.connection_token_preflight import require_fresh_connection_token
 
     await require_fresh_connection_token(db, conn, action="TikTok delivery")

@@ -43,6 +43,7 @@ import anyio
 import anyio.to_thread
 
 from app.mcp.errors import McpFailure
+from app.services.publish_failure_codes import may_be_live
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +72,12 @@ FAILED_NOTE = (
     "NOT published: the delivery failed. Tell the user it failed and why "
     "(last_error). Never say it was posted or is on its way. No credits were "
     "charged."
+)
+#: The network never said whether it made the post (``may_be_live``).
+UNCONFIRMED_NOTE = (
+    "NOT confirmed: {platform} never said whether the post went out, so it may "
+    "already be live. Tell the user exactly that and ask them to check the "
+    "account. Do not publish it again unless they say it is not there."
 )
 #: A replay (same idempotency key) of a failure that a later delivery of
 #: this post to that account replaced (``mcp/superseded``): it went out there.
@@ -173,7 +180,8 @@ def outcome_body(dispatch: dict, status: Optional[dict]) -> dict:
         body["hint_id"] = "publish_superseded"
         return body
     body["needs_reconnect"] = bool(status.get("needs_reconnect"))
-    note = FAILED_NOTE
+    unconfirmed = may_be_live(status.get("failure_code"), status.get("media_reason"))
+    note = UNCONFIRMED_NOTE.format(platform=name) if unconfirmed else FAILED_NOTE
     done = int(status.get("published_part_count") or 0)
     if body["needs_reconnect"]:
         body["reconnect_url"] = status.get("reconnect_url")
@@ -183,7 +191,8 @@ def outcome_body(dispatch: dict, status: Optional[dict]) -> dict:
         note += RECONNECT_NOTE.format(platform=name)
         # The one assembled note that names a tool: /api/v1 words it as routes
         # (``api/v1_rest_text.py``), by this id, never by the words.
-        body["hint_id"] = "publish_failed_reconnect_partial" if done > 0 else "publish_failed_reconnect"
+        if not unconfirmed:
+            body["hint_id"] = "publish_failed_reconnect_partial" if done > 0 else "publish_failed_reconnect"
     if done > 0:
         from app.mcp.links import draft_url
 

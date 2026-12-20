@@ -461,6 +461,11 @@ def refusal_line(state: Any, r: dict, uk: bool) -> str:
     if code == "already_published":
         return ("Цей пост уже опубліковано в цьому акаунті." if uk
                 else "That post is already published on that account.")
+    if code == "outcome_unconfirmed":
+        return ("Мережа не підтвердила, чи цей пост вийшов, тож він може вже бути в акаунті. Перевірте акаунт; "
+                "якщо його там немає, опублікуйте його з редактора." if uk
+                else "The platform never confirmed whether that post went out, so it may already be live. Check the "
+                "account; if it isn't there, publish it from the composer.")
     if code == "partial_delivery":
         return ("Частина цього треду вже вийшла в цьому акаунті — натисніть «Надіслати решту» на його картці." if uk
                 else "Part of this thread already went out on that account — press Retry the rest on its card.")

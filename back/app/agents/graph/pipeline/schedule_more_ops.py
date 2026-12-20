@@ -25,8 +25,8 @@ CHAT_ARCHIVE_LISTED = 10
 
 def chat_archive_items(db, user, state: Any) -> list[dict]:
     """This chat's archived board cards no post of the user's Archive stands for: a card
-    archived from the board with no publish queued is in the chat's archive alone — its draft, if saved,
-    is still a draft — so the calendar search never finds it as archived. Each as a planner-list line
+    never saved, or removed by its own button with no publish queued, is in the chat's archive alone — its
+    draft, if saved, is still a draft — so the calendar search never finds it as archived. Each as a planner-list line
     (``kind="archived"``, :data:`CHAT_ARCHIVED`); a card whose saved draft or cancelled-delivery post is
     archived is that post's line already (``op_restore``'s ``_chat_archive_card``), an edit's history
     snapshot (``original_post_id``) is no post."""
@@ -568,13 +568,14 @@ class MoreOps:
         the board post, or None with ``not_found`` added. The ``open`` op's, and a setup op's on a calendar post
         (``SetupOps.setup_board``)."""
         from app.services import studio_actions
+        from app.services.sessions.attached_posts import linked_card
         from app.services.studio_actions import _owned_post
 
         post = _owned_post(self.db, self.user, entry.get("post_id"))
         if post is None or post.status not in ("draft", "scheduled"):
             self.add(_ops()._result("open", "not_found", post_id=entry.get("post_id")))
             return None
-        board = self.add_board_post(studio_actions.board_post(post))
+        board = self.add_board_post(linked_card(self.db, self.user.id, post))
         self.add(studio_actions.ActionResult(
             op="open", ok=True, code="opened", post_id=str(post.id), session_post_id=board["id"],
             connection_ids=entry.get("connection_ids") or ([entry["connection_id"]] if entry.get("connection_id") else []),

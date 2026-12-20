@@ -41,6 +41,9 @@ import { useComposerChannels } from "@/components/post/useComposerChannels"
 import { useComposerFooter } from "@/components/post/useComposerFooter"
 import { useFreshConnectors } from "@/components/post/useFreshConnectors"
 import { ComposerHeader } from "@/components/post/ComposerHeader"
+import { ComposerChangedBanner } from "@/components/post/ComposerChangedBanner"
+import { useComposerLivePost, useComposerLiveSync, type LivePost } from "@/components/post/useComposerLivePost"
+import { useComposerOpenInChat } from "@/components/post/useComposerOpenInChat"
 import { useSaveAsSet } from "@/components/sets/ComposerSets"
 import { ComposerEditorPane } from "@/components/post/ComposerEditorPane"
 import { ComposerPreviewPane } from "@/components/post/ComposerPreviewPane"
@@ -62,7 +65,14 @@ import { getReviewRequest, type ClientReviewSummary } from "@/services/postRevie
 /** ⌘/Ctrl + B, I, U: the toolbar's styles in the text box the user is in. */
 const STYLE_KEYS = { b: "bold", i: "italic", u: "underline" } as const
 
-export function CreatePostModal({
+/** The post window. A post changed elsewhere refreshes it in place, or on the banner's Reload starts it over (`useComposerLivePost`). */
+export function CreatePostModal(props: CreatePostModalProps) {
+  const live = useComposerLivePost(props.initialPost)
+  return <PostWindow key={live.revision} {...props} initialPost={live.post} live={live} />
+}
+
+function PostWindow({
+  live,
   open,
   onOpenChange,
   connectors: givenConnectors,
@@ -72,6 +82,7 @@ export function CreatePostModal({
   initialPost,
   sessionId,
   chatPostId,
+  savedDraftId,
   assistantCaller = sessionId ? "studio_modal" : "drafts_modal",
   assistantRefId,
   initialActiveConnectionId,
@@ -91,7 +102,7 @@ export function CreatePostModal({
   addToDraftsMode = false,
   suppressScheduleToast = false,
   onApplyContent,
-}: CreatePostModalProps) {
+}: CreatePostModalProps & { live: LivePost }) {
   const { user } = useAuth()
   const { planFirst } = useAccessState()
   const { data: referenceData } = useReferenceData()
@@ -108,7 +119,7 @@ export function CreatePostModal({
 
   const base = {
     open, onOpenChange, connectors, filterConnectionId, onPostCreated, initialContent, initialPost, sessionId,
-    chatPostId, assistantCaller, assistantRefId,
+    chatPostId, savedDraftId, assistantCaller, assistantRefId,
     initialActiveConnectionId, initialCopyConnectionId, initialScheduleMode, initialScheduleAll, initialPublishNow, initialScheduledPosts,
     initialScheduledAt, initialConnectionIds, initialLibraryAssets, initialStep, onScheduledChange, onPickExistingPost, onOpenPost, setMode, addToDraftsMode, suppressScheduleToast, onApplyContent,
     user, referenceData, isMobile, isEditMode, takeInitialStep,
@@ -142,6 +153,8 @@ export function CreatePostModal({
     saveDraftReason, mediaActionStatus, phoneView, draftPostId, ensureDraftPost, existingRows,
     selectedScheduleAccounts, repeatChoice, setRepeatChoice, assistantBusy,
   } = c
+  const openInChat = useComposerOpenInChat(c)
+  const { changedElsewhere, reload } = useComposerLiveSync(c, live)
   // A post sent to a client for approval: scheduling or
   // publishing it while the client has not approved it, or approved an earlier
   // version, asks once with the reason; Continue goes ahead as before.
@@ -318,7 +331,8 @@ export function CreatePostModal({
               ? intl.formatMessage({ id: "composer.header.description_edit", defaultMessage: "Edit post" })
               : intl.formatMessage({ id: "composer.header.description_new", defaultMessage: "Write a new post" })}
           </DialogDescription>
-          <ComposerHeader c={c} clientReview={clientReview} onClientReviewChange={setClientReview} />
+          <ComposerHeader c={c} clientReview={clientReview} onClientReviewChange={setClientReview} openInChat={openInChat} />
+          {changedElsewhere && <ComposerChangedBanner onReload={reload} disabled={isBusy} />}
           {/* Almost the whole window: 24px at the
               sides, 44px above, 24px below. Editor left (~62%, capped so its
               lines stay readable on a wide screen), the preview right, taking
@@ -345,7 +359,7 @@ export function CreatePostModal({
             </div>
             {assistantMiddle && (
               <div className="flex min-h-0 w-[32%] min-w-[400px] shrink-0 flex-col border-l border-line2 p-4">
-                <ComposerAssistantSurface c={c} />
+                <ComposerAssistantSurface c={c} openInChat={openInChat} />
               </div>
             )}
             <div
@@ -359,7 +373,7 @@ export function CreatePostModal({
               )}
             >
               <div className="mx-auto flex min-h-0 w-full max-w-[540px] flex-1 flex-col">
-                {!assistantMiddle && <ComposerAssistantSurface c={c} />}
+                {!assistantMiddle && <ComposerAssistantSurface c={c} openInChat={openInChat} />}
                 <ComposerPreviewPane c={c} />
               </div>
             </div>

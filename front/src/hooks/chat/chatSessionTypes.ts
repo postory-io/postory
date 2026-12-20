@@ -6,7 +6,7 @@ import type { StudioSurface } from "@/types/studio";
 import type { TurnSlugs } from "./pendingTurn";
 
 /** One send: the composer's text, photos and model, and what a button asked the turn for. */
-export type ChatSendOptions = Pick<ChatInputOptions, "message" | "model" | "photos" | "skills" | "elementItems" | "modelOnce" | "readyText"> & {
+export type ChatSendOptions = Pick<ChatInputOptions, "message" | "model" | "photos" | "attachedPosts" | "skills" | "elementItems" | "modelOnce" | "readyText"> & {
   intent?: TurnIntent;
   /** A first turn handed over by its page: the slugs its text names (`pendingTurn`), for its bubble alone. */
   slugs?: TurnSlugs;

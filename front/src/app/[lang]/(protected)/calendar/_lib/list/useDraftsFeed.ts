@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { startOfDay, endOfDay, parseISO } from "date-fns";
-import { listPosts } from "@/services/posts";
+import { getPost, listPosts } from "@/services/posts";
 import { getScheduledCounts, listRowsForPosts } from "@/services/scheduled-posts";
 import { PUBLISH_BATCH_FINISHED_EVENT } from "@/components/post/publishing/publishingContext";
+import { isComposerOpen } from "@/components/post/composerChannels";
+import { onPostChanged } from "@/lib/postChanged";
 import { useClientReviewChanged, type ClientReviewChange } from "@/lib/calendarFeedEvents"
 import { hasInFlightDelivery, isInFlightRow } from "@/components/post/scheduleRowInsight";
 import type { Post } from "@/types/post";
@@ -216,6 +218,27 @@ export function useDraftsFeed({ statusParam, filterConnectionId, labelIds, query
     window.addEventListener(PUBLISH_BATCH_FINISHED_EVENT, handleBatchFinished)
     return () => window.removeEventListener(PUBLISH_BATCH_FINISHED_EVENT, handleBatchFinished)
   }, [loadCurrentView])
+
+  // A post changed in a chat, another tab or the post window: its card repaints in place, the pages scrolled to kept.
+  // One that moved to another status, or is not here, reloads the list — never under an open composer (a card holds
+  // it: dropping the card would lose its unsaved edits), nor when it would throw away later pages.
+  const postsRef = useRef(posts)
+  useEffect(() => { postsRef.current = posts }, [posts])
+  useEffect(() => onPostChanged(({ postId }) => {
+    const shown = postsRef.current.find((p) => p.id === postId)
+    const reload = () => { if (!isComposerOpen()) void loadPosts() }
+    if (!shown) {
+      if (postsRef.current.length <= DEFAULT_PAGE_SIZE) reload()
+      return
+    }
+    getPost(postId).then((post) => {
+      if (post.status !== shown.status) reload()
+      else {
+        setPosts((curr) => curr.map((p) => (p.id === postId ? { ...p, ...post } : p)))
+        void refreshRowsForPosts([postId])
+      }
+    }, reload)
+  }), [loadPosts, refreshRowsForPosts])
 
   useEffect(() => { void Promise.resolve().then(refreshScheduledCounts) }, [refreshScheduledCounts]);
 

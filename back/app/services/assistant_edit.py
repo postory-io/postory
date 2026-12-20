@@ -65,7 +65,7 @@ def _settle_success_after_response(
 
 
 def _costs_nothing(
-    req: AssistantEditRequest, new_post_text: str | None, new_parts: list[str] | None,
+    req: AssistantEditRequest, new_post_text: str | None, new_parts: list[str] | None, needs_chat: bool = False,
 ) -> bool:
     """An answer that brought no edit and is not the reply someone asked for.
 
@@ -74,11 +74,11 @@ def _costs_nothing(
     Translate, Make a thread…) that comes back unchanged gave nothing either.
     A typed instruction answered without an edit stays charged: the reply is
     what was asked for. ``instruction_typed`` is the caller's fact, never read from
-    the words.
+    the words. A request sent on to the chat (``needs_chat``) gave nothing here.
     """
     if new_post_text is not None or new_parts is not None:
         return False
-    return not req.instruction_typed or not any(p.strip() for p in parts_mode.input_parts(req))
+    return needs_chat or not req.instruction_typed or not any(p.strip() for p in parts_mode.input_parts(req))
 
 
 class _Stopped(Exception):
@@ -194,6 +194,8 @@ async def _assistant_edit(
             f"{post_format.SYSTEM_PROMPT} {parts_mode.PARTS_SYSTEM}" if in_parts
             else post_format.SYSTEM_PROMPT
         )
+        if req.instruction_typed:
+            system = f"{system} {post_format.CHAT_RULE}"
         if req.edit_part is not None:
             system = f"{system} {part_scope.SCOPE_SYSTEM}"
 
@@ -305,17 +307,21 @@ async def _assistant_edit(
             else "changed" if new_post_text is not None or new_parts is not None else "unchanged"
         )
 
+        # The model's own flag, for a request the user typed: a one-tap action is always an edit.
+        needs_chat = req.instruction_typed and isinstance(result, dict) and result.get("needs_chat") is True
+        if needs_chat and outcome == "unchanged":
+            outcome = "needs_chat"
         # The whole copy goes back; the edit log keeps the part the edit was about.
         copy = new_parts
         if new_parts is not None:
             copy, over, sources = part_scope.whole_copy(req, new_parts, over, sources)
         response = AssistantEditResponse(
             reply=reply, new_post_text=new_post_text, new_parts=copy, part_sources=sources,
-            part_limit=cap, parts_over_limit=over,
+            part_limit=cap, parts_over_limit=over, needs_chat=needs_chat,
         )
         if _gone(disconnect):
             raise _Stopped
-        if _costs_nothing(req, new_post_text, new_parts):
+        if _costs_nothing(req, new_post_text, new_parts, needs_chat):
             await assistant_credit.settle(db, reservation_id, user=current_user, status=FREE_STATUS)
             settled = queued = True  # its log runs after the response, once
             background.add_task(

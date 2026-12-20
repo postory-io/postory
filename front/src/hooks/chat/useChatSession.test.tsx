@@ -32,7 +32,7 @@ vi.mock("@/services/sessions", () => ({
 const SID = "s-1";
 
 function session(messages: SessionDetail["messages"]): SessionDetail {
-  return { id: SID, surface: "assistant", messages, unsentMessage: null } as unknown as SessionDetail;
+  return { id: SID, surface: "assistant", messages, posts: [], unsentMessage: null } as unknown as SessionDetail;
 }
 
 type Message = SessionDetail["messages"][number];

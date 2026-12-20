@@ -225,3 +225,50 @@ def test_rearm_skips_the_claimed_row_and_queues_the_rest(db, funded):
     assert db.get(type(claimed), claimed.id).status == "failed"
     assert db.get(type(free), free.id).status == "pending"
     assert db.get(type(reminder), reminder.id).status == "pending"
+
+
+# ─── a failure the network never confirmed (it may be live) ──────────────────
+
+
+@pytest.fixture()
+def unsure(db, funded):
+    user, connection = funded
+    post = make_post(db, user, status="scheduled")
+    row = make_scheduled_post(db, user, post, connection, status="failed", mode="auto")
+    row.failure_code = "outcome_unconfirmed"
+    db.commit()
+    return user, connection, post, row
+
+
+def test_a_reconnect_never_sends_an_unconfirmed_post_again(db, unsure):
+    user, connection, _post, row = unsure
+
+    assert delivery_rearm.rearm_connection_failures(db, user, connection.id) == []
+    db.expire_all()
+    assert (row.status, row.failure_code) == ("failed", "outcome_unconfirmed")
+
+
+def test_the_chat_never_retries_copies_or_offers_an_unconfirmed_post(db, unsure):
+    from app.services import studio_publish
+    from app.services.publish.claims import refusal_for_copy
+    from app.services.studio_post_ops import retry_delivery
+
+    user, connection, post, row = unsure
+    account = str(connection.id)
+
+    assert retry_delivery(db, user, row.id, _soon()).code == "outcome_unconfirmed"
+    assert row.status == "failed"
+    assert refusal_for_copy(db, [post.id], [connection.id]) == ("outcome_unconfirmed", [account])
+    results, offer = studio_publish.offer(db, user, post, [connection.id])
+    assert offer is None
+    assert [(r.code, r.connection_ids) for r in results] == [("outcome_unconfirmed", [account])]
+
+
+def test_the_calendars_own_retry_still_sends_it(db, unsure):
+    """The person who checked the account decides: the row's own retry is theirs."""
+    user, _connection, _post, row = unsure
+
+    _update_scheduled_post(row.id, UpdateScheduledPostRequest(scheduled_at=_soon()), user, db)
+
+    db.refresh(row)
+    assert (row.status, row.failure_code) == ("pending", None)

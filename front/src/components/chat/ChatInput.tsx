@@ -35,9 +35,11 @@ import { ChatInputSkeleton } from "./ChatInputSkeleton"
 import { useChatQuickActions } from "./useChatQuickActions"
 import { useChatTextareaAutosize } from "./useChatTextareaAutosize"
 import { AttachButton } from "./attachments/AttachButton"
+import { AttachedPostStrip } from "./attachments/AttachedPostTile"
 import { AttachmentStrip } from "./attachments/AttachmentStrip"
 import { useChatPosts } from "./attachments/ChatPostsContext"
 import { useAttachmentDrop } from "./attachments/useAttachmentDrop"
+import { usePastedPostLink } from "./attachments/usePastedPostLink"
 import { NO_ATTACHMENTS } from "./attachments/useChatAttachments"
 import { GLASS_BOX } from "./composer/glass"
 import { composerTurnFor, type ComposerTurn, type VideoReplace } from "./imageMode/useComposerImageSettings"
@@ -73,6 +75,9 @@ const PLACEHOLDERS_BY_MODE: Record<string, { mobile: Message; desktop: Message }
     desktop: { id: "chat.input.placeholder_assistant_desktop", defaultMessage: "Describe what's happening with your account…" },
   },
 }
+
+/** What a send took from the strip, put back when it fails. */
+type SentFiles = Pick<ChatInputOptions, "photos" | "attachedPosts">
 
 /** No composer named, or a read-only one: nothing kept, nothing put back. */
 const NO_UNSENT: UnsentComposer = { key: null }
@@ -236,7 +241,11 @@ export function ChatInput({
 
   // Photos. A message of photos alone is a message; Send waits while one uploads.
   const photosOn = attachments.enabled
-  const drop = useAttachmentDrop(attachments.addFiles, photosOn)
+  // A pasted link to the user's own post becomes its tile; a message with posts waits for words saying what to do.
+  const posts = attachments.posts
+  const withPosts = posts.items.length > 0
+  const onPastedText = usePastedPostLink(posts, message, setMessage, chatFiles ? "chat" : "home")
+  const drop = useAttachmentDrop(attachments.addFiles, photosOn, onPastedText)
   // The video settings a message carries: where the image pill is, a Video pill beside it.
   // Off with the image's (an unverified user, whom the video models refuse too).
   const ownVideoSettings = useComposerVideoSettings(!hostVideoSettings && attachments.enabled && !!imageSettings && imageSettings.enabled !== false)
@@ -244,7 +253,7 @@ export function ChatInput({
   // A video model picked: the + says what files do for it, the box says to name them by number.
   const videoModel = videoSettings.value ? videoSettings.model : null
   const attachHint = React.useMemo(() => {
-    if (!videoModel) return undefined
+    if (!videoModel || withPosts) return undefined
     const parts = [
       intl.formatMessage({ id: "chat.video_attach_hint.start", defaultMessage: "a start frame" }),
       ...(takesEndFrame(videoModel) ? [intl.formatMessage({ id: "chat.video_attach_hint.end", defaultMessage: "an end frame" })] : []),
@@ -256,7 +265,7 @@ export function ChatInput({
       { id: "chat.video_attach_hint", defaultMessage: "For {model}: {parts}. Say in your words which file is which." },
       { model: videoModel.label, parts: intl.formatList(parts, { type: "disjunction" }) },
     )
-  }, [videoModel, intl])
+  }, [videoModel, withPosts, intl])
   const hasContent = !!message.trim() || attachments.hasPhotos || attachments.hasDocuments
   // Only failed tiles and no words: the user meant to send photos, so Send waits
   // (no empty Studio Recreate) until a photo is ready, a tile removed or words typed.
@@ -281,14 +290,18 @@ export function ChatInput({
   // An agent turn's limit; a host with its own footer (the Formatter) sends elsewhere, with its own.
   const messageLimited = !footer
   const tooLong = messageLimited && isChatMessageTooLong(message)
+  const postsNeedWords = withPosts && !message.trim()
+  const postsNotice = postsNeedWords ? intl.formatMessage({ id: "chat.attach.post_needs_words", defaultMessage: "Say what to do with the post" }) : null
   const tooLongNotice = tooLong ? chatMessageTooLongText(intl.formatMessage) : null
-  const sendHeld = attachments.isUploading || (failedOnly && !translateOn) || hostHeld || tooLong || !!heldNotice
+  const sendHeld = attachments.isUploading || (failedOnly && !translateOn) || hostHeld || tooLong || postsNeedWords || !!heldNotice
   // An empty Send sends nothing: a Recreate is its own button, which says so in the box first.
   const nothingToSend = !hasContent && !translateOn
   const effectiveCanSubmit = (requireMessage ? canSubmit && hasContent : canSubmit) && !sendHeld
   // An image put here to edit (a result's Edit, a post card's Edit with AI): the words are the change.
   const imagePlaceholder = attachments.items.some((item) => item.edit)
     ? intl.formatMessage({ id: "chat.image_mode.placeholder_edit", defaultMessage: "What should change?" })
+    : withPosts
+    ? intl.formatMessage({ id: "chat.attach.post_placeholder", defaultMessage: "Say what to do with this post: rewrite it, make an image, schedule it…" })
     : videoSettings.changer
     ? intl.formatMessage({ id: "chat.video_mode.placeholder_change", defaultMessage: "Say what to change in the video — e.g. “make the flowers sunflowers”" })
     : videoSettings.upscaler
@@ -300,15 +313,25 @@ export function ChatInput({
 
 
   /** The photos for this send, the strip emptied; null when the send must wait or cannot carry them. */
-  const takePhotos = (intent: ChatInputOptions["intent"]): Pick<ChatInputOptions, "photos"> | null => {
+  const takePhotos = (intent: ChatInputOptions["intent"]): SentFiles | null => {
     if (attachments.isUploading || (failedOnly && !intent)) return null
+    if (intent && withPosts) {
+      toast(intl.formatMessage({ id: "chat.attach.post_not_with_translate", defaultMessage: "A post can't be sent with Translate. Ask for the language in your words." }))
+      return null
+    }
     if (intent && (attachments.hasPhotos || attachments.hasDocuments)) {
       // A button's request takes no photos nor documents (the server refuses the pair).
       toast(intl.formatMessage({ id: "chat.attach.not_with_translate", defaultMessage: "Files can't be sent with Translate. Send them on their own." }))
       return null
     }
     const photos = attachments.takeForSend()
-    return photos.length ? { photos } : {}
+    const attachedPosts = posts.takeForSend()
+    return { ...(photos.length ? { photos } : {}), ...(attachedPosts.length ? { attachedPosts } : {}) }
+  }
+  /** A send that did not go out: its photos and posts in the strip again. */
+  const putBack = (files: SentFiles, editPhotoId: string | null) => {
+    attachments.restore(files.photos ?? [], editPhotoId)
+    posts.restore(files.attachedPosts ?? [])
   }
 
   // A post video's Edit: its post and video, which the new clip replaces — kept while the box
@@ -383,17 +406,17 @@ export function ChatInput({
     model && defaults.imageDefaults ? { imageDefaults: { ...defaults.imageDefaults, ...model } } : defaults
 
   /** A send the parent refused before sending (its own toast said why): the box as it was, no skill marked used. */
-  const keepUnsent = (savedMessage: string, photos: Pick<ChatInputOptions, "photos">, editPhotoId: string | null, back: () => void) => {
+  const keepUnsent = (savedMessage: string, photos: SentFiles, editPhotoId: string | null, back: () => void) => {
     setMessage(savedMessage)
-    attachments.restore(photos.photos ?? [], editPhotoId)
+    putBack(photos, editPhotoId)
     back()
   }
 
   /** A send the chat already shows as "Not sent." (Try again, Edit): nothing comes back here, nothing is toasted. */
-  const sendFailed = (err: unknown, savedMessage: string, photos: Pick<ChatInputOptions, "photos">, editPhotoId: string | null, held: ReturnType<typeof takeTurn>) => {
+  const sendFailed = (err: unknown, savedMessage: string, photos: SentFiles, editPhotoId: string | null, held: ReturnType<typeof takeTurn>) => {
     if (isShownInChat(err)) return
     setMessage(savedMessage)
-    attachments.restore(photos.photos ?? [], editPhotoId)
+    putBack(photos, editPhotoId)
     held.back()
     // A card's image turn is refused by the image's own codes (a photo gone, too many for the model).
     const line = held.send.imageTurn ? imageTurnRefusalText(err, intl, held.send.imageTurn.model, subscriptionNameOf(held.send.imageTurn.model)) : chatSendErrorMessage(err, intl.formatMessage)
@@ -403,7 +426,7 @@ export function ChatInput({
   const handleSubmit = async () => {
     if (!onSubmit) return
     // Guarded here as well as on the button because Enter never touches the button's disabled state.
-    if (hostHeld || tooLong || heldNotice) return
+    if (hostHeld || tooLong || postsNeedWords || heldNotice) return
     if (simple && nothingToSend) return
     if (planFirst()) return
     if (skills.refuseOverflow()) return
@@ -423,7 +446,7 @@ export function ChatInput({
       const savedMessage = message
       const turn = skills.take()
       const named = elements.chosen
-      const held = takeTurn(savedMessage, photos, Boolean(translate.intent || turn.skills?.length))
+      const held = takeTurn(savedMessage, photos, Boolean(translate.intent || turn.skills?.length || photos.attachedPosts))
       resetMessage()
       try {
         const sent = await onSubmit({
@@ -458,7 +481,7 @@ export function ChatInput({
       const savedMessage = message
       const turn = skills.take()
       const named = elements.chosen
-      const held = takeTurn(savedMessage, photos, Boolean(translate.intent || turn.skills?.length))
+      const held = takeTurn(savedMessage, photos, Boolean(translate.intent || turn.skills?.length || photos.attachedPosts))
       resetMessage()
       try {
         const sent = await onSubmit({
@@ -657,7 +680,8 @@ export function ChatInput({
   // The Create window names one kind: the other kind's pill would read as a second, competing setting.
   const attachedVideoId = attachments.items.find((item) => (item.video || item.photo?.video) && item.status === "ready")?.photo?.id ?? null
   const photoCount = attachments.items.filter((item) => !item.video && !item.photo?.video && !item.photo?.audio && !item.document && item.status !== "error").length
-  const imageControls = imagePill && videoSettings.catalogue && media !== "image" ? (
+  // With a post attached the agent makes its image or video right on that post: no pill of a place or a kind of its own.
+  const imageControls = withPosts ? null : imagePill && videoSettings.catalogue && media !== "image" ? (
     <>
       {media !== "video" && imagePill}
       <ComposerVideoControls
@@ -682,7 +706,7 @@ export function ChatInput({
   }
   // The attach tile and what is attached, one row of same-size tiles; with nothing attached the tile stands
   // beside the text, no taller than the two lines of a docked composer or a phone's.
-  const attached = attachments.enabled && (stripItems.length > 0 || !!attachments.notice)
+  const attached = attachments.enabled && (stripItems.length > 0 || !!attachments.notice || withPosts || !!posts.notice)
   const attach = attachments.enabled ? (
     <div data-attach-row className={cn("flex min-w-0 flex-wrap gap-2", attached && "basis-full")}>
       <AttachButton
@@ -694,6 +718,7 @@ export function ChatInput({
         disabled={!photosOn}
         className={cn(!attached && (simple ? "size-12" : "size-12 sm:size-16"))}
       />
+      <AttachedPostStrip posts={posts} />
       <AttachmentStrip items={stripItems} notice={attachments.notice} remove={removeStripTile} retry={attachments.retry} nextN={nextN} />
     </div>
   ) : null
@@ -776,7 +801,7 @@ export function ChatInput({
             imageControls={imageControls}
             attached={attached}
             sendBlocked={sendHeld || nothingToSend}
-            sendTitle={(hostHeld ? sendBlockedReason : null) ?? tooLongNotice ?? heldNotice ?? undefined}
+            sendTitle={(hostHeld ? sendBlockedReason : null) ?? tooLongNotice ?? postsNotice ?? heldNotice ?? undefined}
             limited={messageLimited}
             tooLongNotice={tooLongNotice}
           />
@@ -808,7 +833,7 @@ export function ChatInput({
             attach={attach}
             imageControls={imageControls}
             attached={attached}
-            sendTitle={(hostHeld ? sendBlockedReason : null) ?? tooLongNotice ?? heldNotice ?? undefined}
+            sendTitle={(hostHeld ? sendBlockedReason : null) ?? tooLongNotice ?? postsNotice ?? heldNotice ?? undefined}
             sendLabel={sendLabel}
             limited={messageLimited}
             tooLongNotice={tooLongNotice}
