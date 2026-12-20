@@ -7,7 +7,7 @@
  *   node scripts/i18n.mjs todo <area> es > home.es.txt                     the site's lines (areas: cloud/locales/site/areas.mjs)
  *   node scripts/i18n.mjs put <app|area> es done.txt --todo home.es.txt    lines "12|translation" into the JSON
  *   node scripts/i18n.mjs public                                           locales/public: what a public page loads, the app's lines and the site's
- *   node scripts/i18n.mjs check                                            placeholders, tags, plurals; what is missing
+ *   node scripts/i18n.mjs check                                            key names, placeholders, tags, plurals; what is missing
  *
  * A todo line is `12|English` (the app's: `12|key|English`); a done line is `12|translation`.
  * A line break inside a text is written \n. A number is its todo file's, so put takes that file.
@@ -49,6 +49,10 @@ const CODE_KEYS = new Set([
 
 /** App text that stays English: the API reference. */
 const ENGLISH_KEYS = /^docs_api\./;
+
+/** `area.name_in_snake_case`; the seven keys older than the convention stay as they are, and get no company. */
+const KEY_NAME = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
+const OLD_KEYS = new Set(["confirmDeleteAll", "deleteAll", "deleteSelected", "markAllRead", "seeAll", "selectAll", "selectedCount"].map((name) => `notifications.${name}`));
 
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const writeJson = (path, data) => writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
@@ -242,6 +246,7 @@ function check() {
     console.log(`✗ ${text}`);
   };
   const en = readJson(join(LOCALES, "en.json"));
+  for (const key of Object.keys(en)) if (!KEY_NAME.test(key) && !OLD_KEYS.has(key)) fail(`en.json ${key}: a key is area.name_in_snake_case`);
   for (const lang of LANGS) {
     const forms = pluralForms(lang);
     const own = readOr(join(LOCALES, `${lang}.json`), {});

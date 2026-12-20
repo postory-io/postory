@@ -1,7 +1,7 @@
 /**
  * The English message catalogue's own invariants — what must hold in `en.json`
- * before a single component renders. (That es.json and de.json carry the same keys
- * and placeholders is `node scripts/i18n.mjs check`'s.)
+ * before a single component renders. (That the other languages carry the same
+ * keys and placeholders, and how a key is named, is `node scripts/i18n.mjs check`'s.)
  *
  * `components/IntlProvider.tsx` swallows MISSING_TRANSLATION and **rethrows
  * everything else**, so a malformed ICU string or a translation that invented a
@@ -104,30 +104,5 @@ describe("post status labels", () => {
 
   it("defines the composer-only draft status that has no ScheduledPost row", () => {
     expect(en.messages["post_status.draft"]).toBeTruthy();
-  });
-});
-
-describe("key naming", () => {
-  /**
-   * The convention is `area.name_in_snake_case`. These seven predate it;
-   * renaming a key is a source change in another file, so they are listed rather
-   * than silently tolerated — the list must shrink, never grow.
-   */
-  const LEGACY_CAMEL_CASE = [
-    "notifications.confirmDeleteAll",
-    "notifications.deleteAll",
-    "notifications.deleteSelected",
-    "notifications.markAllRead",
-    "notifications.seeAll",
-    "notifications.selectAll",
-    "notifications.selectedCount",
-  ];
-
-  it("follows area.name_in_snake_case apart from the known legacy keys", () => {
-    const offenders = Object.keys(en.messages)
-      .filter((key) => !/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(key))
-      .sort();
-
-    expect(offenders).toEqual(LEGACY_CAMEL_CASE);
   });
 });

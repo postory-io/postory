@@ -19,6 +19,12 @@ how to update: [docs/updating.md](docs/updating.md). A step you must take by han
 
 ## [Unreleased]
 
+## [1.1.1] — 2026-12-20
+
+### Changed
+- The README and the subscriptions guide warn that using an AI subscription outside the provider's own apps may go
+  against its terms; the README says how to get each network's keys and links the Discord server.
+
 ## [1.1.0] — 2026-12-20
 
 ### Added

@@ -2,7 +2,10 @@
 
 The chat, posts, pictures and video can run on your own Claude, ChatGPT, Grok or Gemini subscription instead of an API
 key. A small container holds the providers' official command-line apps; only this server's back end can call it, with a
-secret `setup.sh` made. Each provider's own terms say what its subscription may be used for.
+secret `setup.sh` made.
+
+> [!WARNING]
+> Using a subscription outside the provider's own apps may go against its terms, and your account could be suspended or banned. Check your provider's current rules first. If in doubt, use an API key or a local model.
 
 | subscription | what it needs | chat and posts | web search | pictures | video |
 |---|---|---|---|---|---|
