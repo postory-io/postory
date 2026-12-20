@@ -262,6 +262,35 @@ async def test_a_choice_postory_does_not_offer_is_refused_with_the_allowed(db, s
     assert (await _generate(connection_ids=[str(stack.x.id)], idempotency_key="k1"))["status"] == "succeeded"
 
 
+async def test_the_models_named_write_the_next_post_too_until_changed(db, stack):
+    """A model the user names is theirs until they change it; ``model_once`` is for this post only."""
+    from app.models.reference import AIModel
+    from app.models.user import User
+    from app.services import model_choice
+    from app.services.images.models import IMAGE_MODELS
+
+    for order, slug in enumerate(("probe-a", "probe-b")):
+        db.add(AIModel(slug=slug, name=slug.title(), provider="openrouter", api_name=f"x/{slug}", order=900 + order))
+    db.commit()
+    reference._cache.clear()
+    x, image = [str(stack.x.id)], next(m for m in IMAGE_MODELS.values() if m.label.startswith("GPT"))
+
+    def kept():
+        db.expire_all()
+        return model_choice.stored(db.get(User, stack.user.id).agent_preferences)
+
+    def wrote(body):
+        return stack.sessions[body["generation_id"]].state["models"]["slug"]
+
+    named = await _generate(connection_ids=x, model="Probe-A", image={"model": image.id})
+    assert named["new_default_models"] == {"text": "Probe-A", "image": image.label}
+    assert kept() == {"text": "probe-a", "image": image.id}
+    unnamed = await _generate(connection_ids=x, request="A post about coffee")
+    assert wrote(unnamed) == "probe-a" and "new_default_models" not in unnamed
+    once = await _generate(connection_ids=x, request="A post about juice", model="probe-b", model_once=True)
+    assert "new_default_models" not in once and kept()["text"] == "probe-a"
+
+
 async def test_a_disabled_model_is_refused(db, stack):
     from app.models.reference import AIModel
 

@@ -13,10 +13,10 @@ the card popover's verdict), never from words:
   (``split_quote``, their words this turn) on a network that takes threads, it is split instead with the card's
   own no-model Fit (``post_fit.split_request``) through the card's write path.
 * ``setting_required`` for a title (or tags, a topic: ``schedule_settings.generatable``) → written by S3's
-  generate path (``fill_generated``) and set through ``set_settings``; a Pinterest board when the account has
-  exactly one → that board.
+  generate path (``fill_generated``) and set through ``set_settings``; a Pinterest board or a Discord channel
+  when the account has exactly one → that one.
 * everything only the user may decide — a D6 declaration (YouTube privacy, made for kids, paid placement, Instagram
-  collaborators), a Pinterest board of several, media to add, a reconnect, no channel, any other issue → ONE
+  collaborators), a Pinterest board or a Discord channel of several, media to add, a reconnect, no channel, any other issue → ONE
   question (``fix_needs_you``) with the schema's options or the Channels page. A D6 field is never filled and no
   image is drawn. Asked of the card as the fixes left it (:func:`_asks_left`).
 
@@ -96,11 +96,11 @@ def _read(user_id: Any, state: Any, entry: Mapping, named: Optional[list[str]], 
 
 def plan_fixes(state: Any, issues: list[dict], accounts: Mapping[str, Mapping], split: bool) -> dict:
     """What code does with each issue, from its code and field alone (module docstring):
-    ``{"shorten": [ids], "split": [ids], "generate": [(id, key)], "board": [ids], "ask": [items]}``."""
+    ``{"shorten": [ids], "split": [ids], "generate": [(id, key)], "choice": [(id, key)], "ask": [items]}``."""
     from app.agents.graph.pipeline import schedule_settings as specs
     from app.agents.shared.networks import can_thread
 
-    out: dict[str, list] = {"shorten": [], "split": [], "generate": [], "board": [], "ask": []}
+    out: dict[str, list] = {"shorten": [], "split": [], "generate": [], "choice": [], "ask": []}
     for issue in issues:
         cid, code, kind = issue.get("account_id"), str(issue.get("code") or ""), issue.get("kind")
         field = str(issue.get("field") or "")
@@ -116,13 +116,13 @@ def plan_fixes(state: Any, issues: list[dict], accounts: Mapping[str, Mapping], 
                 if (cid, key) not in out["generate"]:
                     out["generate"].append((cid, key))
                 continue
-            if key == "board_id":
-                boards = specs.boards_of(state, cid)
-                if boards and len(boards) == 1:
-                    out["board"].append(cid)
+            if key == specs.choice_key(platform):  # a Pinterest board, a Discord channel
+                choices = specs.choices_of(state, cid)
+                if choices and len(choices) == 1:
+                    out["choice"].append((cid, key))
                     continue
-                out["ask"].append({"account_id": cid, "kind": "board", "key": key, "platform": platform,
-                                   "options": [str(b.get("label")) for b in boards or []]})
+                out["ask"].append({"account_id": cid, "kind": "account_choice", "key": key, "platform": platform,
+                                   "options": [str(c.get("label")) for c in choices or []]})
                 continue
             out["ask"].append({"account_id": cid, "kind": "choice", "key": key, "platform": platform,
                                "options": specs.allowed_text(platform, key)})
@@ -333,7 +333,7 @@ async def _fix(ctx: Any, op: Any) -> list[dict]:
     if fixes["shorten"]:
         results += await _shorten(ctx, op, post_id, fixes["shorten"], read["accounts"])
     changes = [SettingChange(key=key, generate=True, connection_ids=[cid]) for cid, key in fixes["generate"]]
-    changes += [SettingChange(key="board_id", connection_ids=[cid]) for cid in fixes["board"]]
+    changes += [SettingChange(key=key, connection_ids=[cid]) for cid, key in fixes["choice"]]
     settings_op = None
     if changes:
         settings_op = ScheduleOp(action="set_settings", list="board", post_id=post_id, settings=changes)
@@ -418,9 +418,9 @@ def _ask_line(state: Any, item: Mapping, many: bool = False) -> str:
         return f"- {who}: reconnect it on the Channels page."
     if kind == "media":
         return f"- {who}: {str(item.get('message') or 'it needs media').rstrip('.')} — add it on the card (I won't make one unless you ask)."
-    if kind == "board":
-        boards = ", ".join(item.get("options") or [])
-        return f"- {who}: which board? {boards}." if boards else f"- {who}: pick its board on the card."
+    if kind == "account_choice":
+        listed, word = ", ".join(item.get("options") or []), specs.label(platform, key)
+        return f"- {who}: which {word}? {listed}." if listed else f"- {who}: pick its {word} on the card."
     if kind == "choice":
         return f"- {who}: {specs.label(platform, key)} — {item.get('options') or 'set it on the card'}?"
     return f"- {who}: {str(item.get('message') or 'fix it on the card').rstrip('.')}."

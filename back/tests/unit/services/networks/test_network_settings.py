@@ -39,11 +39,14 @@ EXPECTED_FIELDS = {
                         "offer_coupon_code", "offer_redeem_url", "offer_terms"},
     "mastodon": {"visibility", "spoiler_text"},
     "telegram": {"silent", "disable_link_preview", "protect_content"},
+    "discord": {"channel_id", "silent", "disable_link_preview"},
     "youtube": {"title", "privacy_status", "made_for_kids", "has_paid_product_placement", "tags", "category_id",
                 "notify_subscribers", "thumbnail_media_id"},
 }
 #: Networks whose settings every part of a thread carries (the rest: the first part only).
-EVERY_PART = {"mastodon", "telegram"}
+EVERY_PART = {"mastodon", "telegram", "discord"}
+#: The one field of such a network the first part alone carries: a Discord thread stays in one channel.
+FIRST_PART_ONLY = {("discord", "channel_id")}
 
 
 @pytest.mark.parametrize("platform", sorted(EXPECTED_FIELDS))
@@ -54,7 +57,8 @@ def test_every_provider_exports_its_settings_schema(platform):
     props = schema.get("properties", {})
     assert set(props) == EXPECTED_FIELDS[platform]
     for name, prop in props.items():
-        assert prop["x-postory-applies-to"] == ("every_part" if platform in EVERY_PART else "first_part"), name
+        assert prop["x-postory-applies-to"] == (
+            "every_part" if platform in EVERY_PART and (platform, name) not in FIRST_PART_ONLY else "first_part"), name
     assert describe(platform)["settings_schema"] == schema
 
 

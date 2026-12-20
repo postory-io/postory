@@ -49,8 +49,9 @@ RARE: dict[str, str] = {
 RARE = {kind: said for kind, said in RARE.items() if kind not in NOT_OFFERED}
 #: ``manage``'s ops on posts, listed always; every other op but these waits for its fields.
 MANAGE = "manage"
-MANAGE_OPEN_OPS = frozenset({"save_draft", "archive", "restore", "open", "undo", "delete_forever", "disconnect"})
-_MANAGE_OPEN_FIELDS = ("kind", "op", "targets")
+MANAGE_OPEN_OPS = frozenset({"save_draft", "archive", "restore", "open", "undo", "delete_forever", "disconnect",
+                              "set_default_model"})
+_MANAGE_OPEN_FIELDS = ("kind", "op", "targets", "model_kind", "model")
 _MANAGE_MORE = (" disconnect: only the user disconnects an account: the code answers with the link. The other ops "
                 "change their own settings: send the op alone first, its fields come back for your next call.")
 _NOTE = ("Kinds whose fields are not listed yet. Send the kind alone: nothing runs, its fields come back, then call "

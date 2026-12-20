@@ -15,7 +15,7 @@ from app.services import analytics
 # graph modules import app.services.* helpers, and this module is imported
 # eagerly from app/services/__init__, so a top-level import would be circular.
 from app.agents.model_config import refresh_model_configs
-from app.agents.shared.constants import MODEL_BEFORE_ONE_OFF_KEY
+from app.agents.shared.constants import MODEL_BEFORE_ONE_OFF_KEY, MODEL_NEXT_KEY
 from app.agents.shared.selection import (
     SELECTED_ID_KEY, SELECTED_IDS_KEY, growth_reset_delta, selection_delta, stored_ids,
 )
@@ -614,6 +614,9 @@ async def _run_agent(
             if before:
                 combined_delta["models"] = before
                 combined_delta[MODEL_BEFORE_ONE_OFF_KEY] = None
+            # The text model this turn's words made the user's own is the chat's from here on.
+            if upcoming := final_state.get(MODEL_NEXT_KEY):
+                combined_delta["models"], combined_delta[MODEL_NEXT_KEY] = upcoming, None
 
             if turn_outcome is not None:
                 from app.services.turn_recovery import TURN_OUTCOME_KEY

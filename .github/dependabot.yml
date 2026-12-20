@@ -8,5 +8,10 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # One pull request with every bump: the maintainers take the pins into their own workflow files and close it
+    # (a bot cannot sign the CLA, so nothing of its is merged).
+    groups:
+      actions:
+        patterns: ["*"]
     commit-message:
       prefix: "chore(ci)"

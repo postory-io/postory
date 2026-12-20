@@ -53,6 +53,7 @@ from app.agents.shared.constants import (
     TURN_TRANSLATE_LANGUAGES_KEY,
     TURN_VIDEO_DEFAULTS_KEY,
     MODEL_BEFORE_ONE_OFF_KEY,
+    MODEL_NEXT_KEY,
     UI_LOCALE_KEY,
     UNSENT_MESSAGE_KEY,
     UNSENT_PLAN_LIMIT,
@@ -70,7 +71,7 @@ from app.services.chat_attachments import element_photos
 from app.services.chat_attachments import doc_registry
 from app.services.chat_attachments.binding import bind as bind_photos, turn_photos_delta
 from app.services.chat_attachments.registry import PENDING_TURN_META_KEY
-from app.services import element_text, post_generations
+from app.services import element_text, model_choice, post_generations
 from app.services.loop_safe_locks import run_off_loop, run_soon_off_loop
 from app.services.post_generations import Claim
 from app.services.post_formats import format_option
@@ -406,7 +407,12 @@ def build_turn_state_delta(
     video_pill = (
         data.video_defaults.model_dump(mode="json", exclude_defaults=True) if data.video_defaults is not None else None
     )
-    state_delta[TURN_VIDEO_DEFAULTS_KEY] = video_pill_state(video_pill)
+    pill = video_pill_state(video_pill)
+    if not any((pill or {}).get(key) for key in ("model", "upscaler", "changer")) \
+            and (saved := model_choice.video(current_user.agent_preferences)):
+        pill = {**(pill or {}), "model": saved}  # nothing picked there: the video model they chose as theirs
+    state_delta[TURN_VIDEO_DEFAULTS_KEY] = pill
+    state_delta[MODEL_NEXT_KEY] = None
 
     state_delta.update(skills_delta)
 

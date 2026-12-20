@@ -12,6 +12,7 @@ Each network can be set either way: your own app where you have one, Postory Clo
 | Bluesky | no | no on `http://localhost`; any other address needs https | [bluesky.md](bluesky.md) |
 | Mastodon | no (registered on each server by itself) | no | [mastodon.md](mastodon.md) |
 | Telegram | a bot from @BotFather | yes | [telegram.md](telegram.md) |
+| Discord | a bot from Discord's developer portal | no | [discord.md](discord.md) |
 | X | yes | no | [x.md](x.md) |
 | LinkedIn (personal profile) | yes | no | [linkedin.md](linkedin.md) |
 | Threads | yes (Meta) | yes | [threads.md](threads.md) |

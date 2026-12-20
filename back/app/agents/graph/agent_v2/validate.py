@@ -175,6 +175,9 @@ HINTS = {
     "needs_run_id": "cancel_refresh: give the run_id get_account_data listed for the running refresh.",
     "needs_link": "attach_url: give the link to the file the user sent.",
     "needs_account_or_none": "set_default_account: name the account by its id, or \"none\" to clear it.",
+    "needs_model": "set_default_model: give model_kind and the model's name, or \"default\".",
+    "unknown_default_model": "Not a model of that kind here (available). Change nothing: tell the user, name the "
+                             "available ones and ask.",
     "needs_change": "Send what changes: times to add or remove, clear, defaults, on, or a finisher field.",
     "bad_time": "A time is 'HH:MM', 24-hour.",
     "needs_plug_change": "Send what changes: min_likes (0 removes it), within_hours, reply or repost.",
@@ -708,6 +711,10 @@ def check_manage(state: Any, n: int, action: ManageAction, actions: list) -> lis
     if action.op in ("set_instructions", "set_voice", "save_skill", "delete_skill", "save_element",
                      "delete_element", "set_default_account"):
         return check_settings(state, n, action)
+    if action.op == "set_default_model":
+        from app.agents.graph.agent_v2.saved_models import check_default_model
+
+        return check_default_model(n, action)
     if action.op in ("delete_forever", "disconnect"):
         # whichever post or account: the answer is where the user does it (manage_finalize's forever line, the
         # Channels link)

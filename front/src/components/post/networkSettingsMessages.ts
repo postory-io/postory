@@ -217,6 +217,16 @@ export const NETWORK_SETTING_WORDS: Record<string, SettingWords> = {
     label: { id: "posts.platform_settings.protect_content", defaultMessage: "Protect content" },
     help: { id: "posts.platform_settings.protect_content_help", defaultMessage: "No forwarding or saving." },
   },
+  "discord.channel_id": {
+    label: { id: "posts.platform_settings.discord_channel", defaultMessage: "Channel" },
+  },
+  "discord.silent": {
+    label: { id: "posts.platform_settings.silent", defaultMessage: "Send silently" },
+    help: { id: "posts.platform_settings.silent_help", defaultMessage: "Members get it with no sound." },
+  },
+  "discord.disable_link_preview": {
+    label: { id: "posts.platform_settings.disable_link_preview", defaultMessage: "No link preview" },
+  },
   "youtube.title": {
     label: { id: "posts.platform_settings.video_title", defaultMessage: "Title" },
   },
@@ -291,6 +301,7 @@ export const PANEL_WORDS = {
   google_business: { id: "posts.platform_settings.google_business", defaultMessage: "Google Business Profile settings" },
   mastodon: { id: "posts.platform_settings.mastodon", defaultMessage: "Mastodon settings" },
   telegram: { id: "posts.platform_settings.telegram", defaultMessage: "Telegram settings" },
+  discord: { id: "posts.platform_settings.discord", defaultMessage: "Discord settings" },
   youtube: { id: "posts.platform_settings.youtube", defaultMessage: "YouTube settings" },
   generic: { id: "posts.platform_settings.generic", defaultMessage: "Publishing settings" },
 } satisfies Record<string, MessageDescriptor>

@@ -36,6 +36,11 @@ export function rememberPick(model: string | null, aspect: string | null, resolu
   }))
 }
 
+/** The model the account keeps as the user's (`lib/savedModels`); null: none, the shape and tier stay. */
+export function setLastModel(model: string | null): void {
+  safeLocalStorage.setItem(LAST_PICK_KEY, JSON.stringify({ ...readLastPick(), model }))
+}
+
 /** A message's `image_defaults`: the remembered pick, or none before the first one. A remembered shape is the user's pick. */
 export function imageDefaults(): { model?: string; aspect?: string; aspectPicked?: boolean; resolution?: string } | undefined {
   const { model, aspect, resolution } = readLastPick()

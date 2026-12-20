@@ -49,10 +49,11 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from fastapi import HTTPException
 
-from app.mcp import confirm_store, live_start
+from app.mcp import confirm_store, live_start, model_defaults
 from app.mcp.errors import McpFailure, Unavailable
 from app.mcp.gates import require_writer
 from app.mcp.image_ops import _NO_FOLDER, _balance, _credits, _folder_of, _sent_folder
+from app.services import model_choice
 from app.services.plan_limits import plan_features, trial_caps
 from app.services.videos.catalog import registry as _video_registry
 from app.services.videos.models import expected_seconds
@@ -260,9 +261,10 @@ def _clip_kind(db, user_id, clip_id: UUID) -> Optional[str]:
     return None
 
 
-def _continuation(db, user_id, request: dict) -> tuple[Optional[dict], Optional[str]]:
+def _continuation(db, user_id, request: dict, preferred: Optional[str] = None) -> tuple[Optional[dict], Optional[str]]:
     """``continue_video``: ``(the clip {kind, id}, how its model continues it)``, the request filled in
-    as ``jobs.resolve_request`` fills it — no model named: the clip's own; its shape; on Seedance the clip first among
+    as ``jobs.resolve_request`` fills it — no model named: the clip's own, else ``preferred`` (the user's
+    chosen one) when it continues videos; its shape; on Seedance the clip first among
     ``reference_videos`` (priced by its length). ``(None, None)`` when none is asked. Refusals as the request's."""
     from app.services.videos import jobs, references
     from app.services.videos.models import (
@@ -284,7 +286,9 @@ def _continuation(db, user_id, request: dict) -> tuple[Optional[dict], Optional[
         clip = references.validate(db, user_id, references.parse([ref]))[0]
     except HTTPException as exc:
         raise _refuse(_coded(exc) or "reference_unavailable") from exc
-    request["model"] = request.get("model") or jobs._made_with(db, user_id, clip) or DEFAULT_MODEL
+    if preferred and continues_by(get_model(preferred)) is None:
+        preferred = None
+    request["model"] = request.get("model") or jobs._made_with(db, user_id, clip) or preferred or DEFAULT_MODEL
     model = get_model(request["model"])
     how = continues_by(model) if model is not None else None
     if model is not None and how is None:
@@ -420,6 +424,15 @@ def _choice(request: dict, frames: tuple[bool, bool], clips: Optional[list] = No
         "price": price_credits(model, resolution=resolution, aspect=aspect, seconds=int(duration), sound=sound,
                                photos=len(roles), reference_seconds=reference_billed_seconds(seconds)),
     }
+
+
+def _makes(request: dict, frames: tuple[bool, bool], model: str) -> bool:
+    """Whether ``model``, the user's chosen one nobody named now, makes the clip as asked: else the default does."""
+    try:
+        _choice({**request, "model": model}, frames)
+    except McpFailure:
+        return False
+    return True
 
 
 def _destination(db, user, request: dict, choice: dict) -> dict:
@@ -569,9 +582,13 @@ def quote(caller, request: dict) -> dict:
         user = require_writer(db, caller)
         if request.get("skill"):
             ensure_seeded(db, user.id)  # it commits: before the quote's rows are read
-        continued, how = _continuation(db, user.id, request)
+        keep_model = model_defaults.keeps(caller, request)
+        preferred = model_choice.video(user.agent_preferences)
+        continued, how = _continuation(db, user.id, request, preferred)
         # A model that continues by frame starts on the clip's last frame: priced and checked as a start frame.
         frames_given = (bool(request.get("start_image")) or how == "frame", bool(request.get("end_image")))
+        if not request.get("model") and preferred and _makes(request, frames_given, preferred):
+            request["model"] = preferred
         model = _choice(request, frames_given)["model"]
         given, own_clips = _clips(db, user.id, request, model, tail=how == "reference")
         own_audios = _audios(db, user.id, request)
@@ -608,6 +625,8 @@ def quote(caller, request: dict) -> dict:
             "prompt": choice["prompt"],
             "prompt_as_is": bool(request.get("prompt_as_is")),
             "model": model.id,
+            # A model the user named is theirs from the start on (``services/model_choice``).
+            "keep_model": keep_model,
             "aspect_ratio": choice["aspect_ratio"],
             "duration": choice["duration"],
             "resolution": choice["resolution"],
@@ -805,9 +824,12 @@ def start(caller, token: str, request: dict) -> dict:
         if payload is None:
             raise _expired()
         row = _request(db, user, caller, payload, dest, key)
-        return _with_variants(db, user.id, read_row(db, row), key, payload.get("variants"))
+        answer = _with_variants(db, user.id, read_row(db, row), key, payload.get("variants"))
     finally:
         db.close()
+    if payload.get("keep_model"):
+        answer.update(model_defaults.keep(caller.user_id, video=payload["model"]))
+    return answer
 
 
 def _with_variants(db, user_id, body: dict, key: UUID, variants) -> dict:

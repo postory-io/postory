@@ -206,6 +206,9 @@ UNSENT_MESSAGE_KEY = "_unsent_message"
 # ``SendMessageRequest.model_once``): the turn's end puts it back, and the chat
 # reports it meanwhile (the chip stayed on Grok).
 MODEL_BEFORE_ONE_OFF_KEY = "_models_before_one_off"
+# The text model this turn's words made the user's own (``agent_v2/saved_models``): the turn's end makes it the
+# chat's ``models``; cleared by each send.
+MODEL_NEXT_KEY = "_models_next"
 # The chat v2 executor's switches for today's apply nodes, each off when unset
 # (today's turn): RUN_SCOPE_KEY, a non-empty string, prefixes every model child run's id
 # (`scoped_run_id`) so two actions of one turn never share one; NO_REPLAN_KEY skips every

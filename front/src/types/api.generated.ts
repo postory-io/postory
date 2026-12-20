@@ -130,6 +130,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/discord/auth-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Auth Url */
+        get: operations["auth_url_api_accounts_discord_auth_url_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/discord/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Callback */
+        post: operations["callback_api_accounts_discord_callback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/discord/{connection_id}/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Channels */
+        get: operations["list_channels_api_accounts_discord__connection_id__channels_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts/facebook/auth-url": {
         parameters: {
             query?: never;
@@ -5885,7 +5936,7 @@ export interface paths {
         head?: never;
         /**
          * Patch Media Alt
-         * @description Set or clear one attachment's alt text (sent on X, Threads, Bluesky, LinkedIn, Instagram, Pinterest or Mastodon).
+         * @description Set or clear one attachment's alt text (sent on X, Threads, Bluesky, LinkedIn, Instagram, Pinterest, Mastodon or Discord).
          */
         patch: operations["patch_media_alt_api_v1_drafts__post_id__media__media_id__patch"];
         trace?: never;
@@ -6274,6 +6325,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/generation-options/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Patch Default Models
+         * @description Choose the AI models your account uses when a request names none: in Postory, the
+         *     API and every AI app, until you change them. `default` gives one back to Postory's
+         *     own; an empty body only reads them. A model named in one request never changes them.
+         *     A wrong one is `422 invalid_argument` with `allowed`.
+         */
+        patch: operations["patch_default_models_api_v1_generation_options_defaults_patch"];
+        trace?: never;
+    };
     "/api/v1/generations": {
         parameters: {
             query?: never;
@@ -6285,7 +6359,7 @@ export interface paths {
         put?: never;
         /**
          * Post Generation
-         * @description Postory's AI writes X, Threads, Bluesky, LinkedIn, Instagram, Facebook, YouTube, Pinterest, Mastodon or Telegram posts, as its chat does, and saves them
+         * @description Postory's AI writes X, Threads, Bluesky, LinkedIn, Instagram, Facebook, YouTube, Pinterest, Mastodon, Telegram or Discord posts, as its chat does, and saves them
          *     as drafts: for a script or an automation with no AI of its own. A text you
          *     already have needs none of it: `POST /posts` saves it. Nothing is published now.
          *     A field wins over the request's words. Waits up to
@@ -7326,7 +7400,7 @@ export interface paths {
          * Post Edit On Network
          * @description Replace part 1's text of a post that went out, on its network, then
          *     Postory's copy. The live public post changes at once. Free. Networks that
-         *     take it: Facebook or Telegram. `409 not_editable`: no delivery
+         *     take it: Facebook, Telegram or Discord. `409 not_editable`: no delivery
          *     takes one now, each says why (`reason`).
          */
         post: operations["post_edit_on_network_api_v1_posts__post_id__edit_on_network_post"];
@@ -9062,6 +9136,7 @@ export interface components {
         };
         /** AgentPreferences */
         AgentPreferences: {
+            ai_models?: components["schemas"]["AiModels"];
             /**
              * @default {
              *       "content": "",
@@ -9080,6 +9155,7 @@ export interface components {
         };
         /** AgentPreferencesUpdate */
         AgentPreferencesUpdate: {
+            ai_models?: components["schemas"]["AiModelsUpdate"];
             /**
              * @default {
              *       "content": "",
@@ -9095,6 +9171,30 @@ export interface components {
              *     }
              */
             writer_preferences: components["schemas"]["SectionPreferencesUpdate"];
+        };
+        /**
+         * AiModels
+         * @description The AI models the user chose, one per kind (``services/model_choice``); null: Postory's default.
+         */
+        AiModels: {
+            /** Image */
+            image?: string | null;
+            /** Text */
+            text?: string | null;
+            /** Video */
+            video?: string | null;
+        };
+        /**
+         * AiModelsUpdate
+         * @description Only the kinds sent change; null gives one back to Postory's default.
+         */
+        AiModelsUpdate: {
+            /** Image */
+            image?: string | null;
+            /** Text */
+            text?: string | null;
+            /** Video */
+            video?: string | null;
         };
         /**
          * AllReferencesResponse
@@ -11174,6 +11274,8 @@ export interface components {
             call_to_action_url?: string | null;
             /** Category Id */
             category_id?: ("1" | "2" | "10" | "15" | "17" | "19" | "20" | "22" | "23" | "24" | "25" | "26" | "27" | "28" | "29") | null;
+            /** Channel Id */
+            channel_id?: string | null;
             /** Collaborators */
             collaborators?: string[] | null;
             /** Community Id */
@@ -11596,7 +11698,7 @@ export interface components {
             event_date?: string | null;
             /**
              * First Comment
-             * @description A reply to part 1 sent after the last part, by the post's X, Threads, Bluesky, Instagram, Facebook, Mastodon or Telegram accounts only (`draft.first_comment_note` names the others); refused when no account of the post takes one. Checked against each account's own text limit (`422 first_comment_too_long`).
+             * @description A reply to part 1 sent after the last part, by the post's X, Threads, Bluesky, Instagram, Facebook, Mastodon, Telegram or Discord accounts only (`draft.first_comment_note` names the others); refused when no account of the post takes one. Checked against each account's own text limit (`422 first_comment_too_long`).
              */
             first_comment?: string | null;
             /**
@@ -12203,6 +12305,55 @@ export interface components {
             } | null;
         } & {
             [key: string]: unknown;
+        };
+        /** DefaultModel */
+        DefaultModel: {
+            /**
+             * Chosen
+             * @description False: Postory's own default, not your choice.
+             */
+            chosen: boolean;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** DefaultModels */
+        DefaultModels: {
+            image?: components["schemas"]["DefaultModel"] | null;
+            text: components["schemas"]["DefaultModel"];
+            video?: components["schemas"]["DefaultModel"] | null;
+        };
+        /** DefaultModelsAnswer */
+        DefaultModelsAnswer: {
+            /** Acting As */
+            acting_as?: {
+                [key: string]: unknown;
+            } | null;
+            default_models?: components["schemas"]["DefaultModels"] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * DefaultModelsBody
+         * @description Only the kinds sent change.
+         */
+        DefaultModelsBody: {
+            /**
+             * Image
+             * @description The image model: its id or name, or `default`.
+             */
+            image?: string | null;
+            /**
+             * Text
+             * @description The text model posts are written with: its slug or name, or `default`.
+             */
+            text?: string | null;
+            /**
+             * Video
+             * @description The video model: its id or name, or `default`.
+             */
+            video?: string | null;
         };
         /** DeleteBody */
         DeleteBody: {
@@ -13493,7 +13644,7 @@ export interface components {
         FromLibraryBody: {
             /**
              * Alt Text
-             * @description Alt text for screen readers, up to 1000 characters; sent with the post on X, Threads, Bluesky, LinkedIn, Instagram, Pinterest or Mastodon. Omitted: the library file's own alt.
+             * @description Alt text for screen readers, up to 1000 characters; sent with the post on X, Threads, Bluesky, LinkedIn, Instagram, Pinterest, Mastodon or Discord. Omitted: the library file's own alt.
              */
             alt_text?: string | null;
             /**
@@ -13516,7 +13667,7 @@ export interface components {
         FromUrlBody: {
             /**
              * Alt Text
-             * @description Alt text for screen readers, up to 1000 characters; sent with the post on X, Threads, Bluesky, LinkedIn, Instagram, Pinterest or Mastodon.
+             * @description Alt text for screen readers, up to 1000 characters; sent with the post on X, Threads, Bluesky, LinkedIn, Instagram, Pinterest, Mastodon or Discord.
              */
             alt_text?: string | null;
             /**
@@ -13933,7 +14084,7 @@ export interface components {
             } | null;
             /**
              * Default Model
-             * @description The `slug` of the model that writes when none is named.
+             * @description The `slug` of the model that writes when none is named: yours, else Postory's.
              */
             default_model?: string | null;
             image?: components["schemas"]["GenerationImageOptions"] | null;
@@ -13945,6 +14096,7 @@ export interface components {
             /** Post Types */
             post_types: components["schemas"]["Choice"][];
             text_credits: components["schemas"]["TextCredits"];
+            video?: components["schemas"]["GenerationVideoOptions"] | null;
         } & {
             [key: string]: unknown;
         };
@@ -13983,6 +14135,14 @@ export interface components {
             post_type?: string | null;
         } & {
             [key: string]: unknown;
+        };
+        /** GenerationVideoOptions */
+        GenerationVideoOptions: {
+            /**
+             * Default Model
+             * @description The model a clip is made with when none is named; `POST /videos/quote` lists them all.
+             */
+            default_model: string;
         };
         /**
          * GenerationWarning
@@ -14667,7 +14827,7 @@ export interface components {
             images?: string[] | null;
             /**
              * Model
-             * @description The image model (default Seedream 5.5); `models` in the quote lists each.
+             * @description The image model (default: yours, `PATCH /generation-options/defaults`, else Nano Banana 3); `models` in the quote lists each.
              */
             model?: ("google/gemini-nano-banana-3" | "openai/gpt-image-2.6-flare" | "x-ai/grok-imagine-image-2.0" | "bytedance-seed/seedream-5-5" | "black-forest-labs/flux-3-1-image") | null;
             /**
@@ -17808,7 +17968,7 @@ export interface components {
             event_date?: string | null;
             /**
              * First Comment
-             * @description A reply to part 1 sent after the last part, by the post's X, Threads, Bluesky, Instagram, Facebook, Mastodon or Telegram accounts only (`draft.first_comment_note` names the others); refused when no account of the post takes one. Checked against each account's own text limit (`422 first_comment_too_long`).
+             * @description A reply to part 1 sent after the last part, by the post's X, Threads, Bluesky, Instagram, Facebook, Mastodon, Telegram or Discord accounts only (`draft.first_comment_note` names the others); refused when no account of the post takes one. Checked against each account's own text limit (`422 first_comment_too_long`).
              */
             first_comment?: string | null;
             /**
@@ -18363,7 +18523,7 @@ export interface components {
         PresignBody: {
             /**
              * Alt Text
-             * @description Alt text for screen readers, up to 1000 characters; sent with the post on X, Threads, Bluesky, LinkedIn, Instagram, Pinterest or Mastodon.
+             * @description Alt text for screen readers, up to 1000 characters; sent with the post on X, Threads, Bluesky, LinkedIn, Instagram, Pinterest, Mastodon or Discord.
              */
             alt_text?: string | null;
             /**
@@ -22599,7 +22759,7 @@ export interface components {
             event_date?: string | null;
             /**
              * First Comment
-             * @description A reply to part 1 sent after the last part, by the post's X, Threads, Bluesky, Instagram, Facebook, Mastodon or Telegram accounts only (`draft.first_comment_note` names the others); refused when no account of the post takes one. Checked against each account's own text limit (`422 first_comment_too_long`). `""` removes it.
+             * @description A reply to part 1 sent after the last part, by the post's X, Threads, Bluesky, Instagram, Facebook, Mastodon, Telegram or Discord accounts only (`draft.first_comment_note` names the others); refused when no account of the post takes one. Checked against each account's own text limit (`422 first_comment_too_long`). `""` removes it.
              */
             first_comment?: string | null;
             /**
@@ -23633,6 +23793,7 @@ export interface components {
              * @default active
              */
             access_state: string;
+            ai_models?: components["schemas"]["AiModels"];
             /**
              * Avatar Uploaded
              * @default false
@@ -24544,7 +24705,7 @@ export interface components {
             folder?: string | null;
             /**
              * Model
-             * @description The video model (default HappyWan); the quote's `models` lists each with its options.
+             * @description The video model (default: yours, `PATCH /generation-options/defaults`, else HappyWan); the quote's `models` lists each with its options.
              */
             model?: ("bytedance/seedance-2.5" | "bytedance/seedance-2.5-draft" | "alibaba/happywan" | "x-ai/grok-imagine-video-1.5-lite") | null;
             /**
@@ -25864,6 +26025,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    auth_url_api_accounts_discord_auth_url_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetaAuthUrlResponse"];
+                };
+            };
+        };
+    };
+    callback_api_accounts_discord_callback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetaCallbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_channels_api_accounts_discord__connection_id__channels_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountChoices"];
                 };
             };
             /** @description Validation Error */
@@ -39630,6 +39875,70 @@ export interface operations {
             };
         };
     };
+    patch_default_models_api_v1_generation_options_defaults_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultModelsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultModelsAnswer"];
+                };
+            };
+            /** @description No API key, or an invalid or revoked one */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description The key lacks the scope, or access is paused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description A request parameter is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Rate limit spent; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     post_generation_api_v1_generations_post: {
         parameters: {
             query?: never;
@@ -42986,7 +43295,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                network: "x" | "threads" | "bluesky" | "linkedin" | "instagram" | "facebook" | "youtube" | "pinterest" | "mastodon" | "telegram";
+                network: "x" | "threads" | "bluesky" | "linkedin" | "instagram" | "facebook" | "youtube" | "pinterest" | "mastodon" | "telegram" | "discord";
             };
             cookie?: never;
         };

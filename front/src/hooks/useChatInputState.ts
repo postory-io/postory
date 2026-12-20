@@ -5,6 +5,7 @@ import { useReferenceData } from "@/hooks/useReferenceData"
 import type { DropdownOption, ModelOption } from "@/types/reference"
 import type { SessionDetail } from "@/types/session"
 import { clearPreferences, loadPreferences, savePreferences } from "@/hooks/chatInputPreferences"
+import { onSavedModels, savedTextModel, saveModel } from "@/lib/savedModels"
 import type { StudioSurface } from "@/types/studio"
 import { listedPostType } from "@/utils/postTypeLabel"
 import { isSubscriptionModel, isUnreadySubscriptionModel } from "@/hooks/useModelMenu"
@@ -56,6 +57,9 @@ function validateOption(
   if ("description" in found && found.description) result.description = found.description
   return result
 }
+
+/** A model known by its slug alone, for {@link validateOption} to name. */
+const heldModel = (slug: string | null): DropdownOption | null => (slug ? { slug, name: slug } : null)
 
 // Validate an array of options against reference data
 function validateOptions(
@@ -186,13 +190,28 @@ export function useChatInputState(
   const pickModel = React.useCallback((model: ModelOption | null) => {
     if (model?.picked === true && isUnreadySubscriptionModel(model.slug, referenceDataRef.current)) return
     setSelectedModel(model)
+    // Theirs from now on, in every chat and AI app.
+    if (model?.picked === true) void saveModel("text", model.slug)
   }, [])
+
+  // The account's text model changed (an AI app, another chat): a new chat's composer follows; a chat keeps its own
+  // (its turn's answer says when its words changed it).
+  const fromSessionRef = React.useRef(false)
+  React.useEffect(() => onSavedModels(() => {
+    const refs = referenceDataRef.current
+    if (!refs || fromSessionRef.current) return
+    const own = validateOption(heldModel(savedTextModel()), refs.aiModels)
+    const next: ModelOption | null = own ? { ...own, picked: true } : pickDefaultModelForMode(refs.aiModels, null, refs.defaultModelSlug)
+    if (next) setSelectedModel((prev) => (prev?.slug === next.slug ? prev : next))
+  }), [])
 
   // Load from localStorage and set defaults when reference data loads
   React.useEffect(() => {
     if (!referenceData || hasInitialized) return
 
     const stored = loadPreferences(scope)
+    // The model the account keeps comes before this browser's.
+    const own = validateOption(heldModel(savedTextModel()), referenceData.aiModels)
     let hasValidStoredData = false
     let hasStoredPick = false
     let resolvedModeSlug: string | null = null
@@ -228,7 +247,7 @@ export function useChatInputState(
           } else if (stored.noAccountChosen === true) {
             setNoAccountChosen(true)
           }
-          if (validModel) {
+          if (validModel && !own) {
             setSelectedModel(validModel)
             hasStoredPick = true
           }
@@ -248,8 +267,9 @@ export function useChatInputState(
       }
     }
 
+    if (own) setSelectedModel({ ...own, picked: true })
     // The default model unless a pick of the user's was restored.
-    if (!hasStoredPick) {
+    if (!own && !hasStoredPick) {
       const defaultModel = pickDefaultModelForMode(referenceData.aiModels, resolvedModeSlug, referenceData.defaultModelSlug)
       if (defaultModel) setSelectedModel(defaultModel)
     }
@@ -444,6 +464,7 @@ export function useChatInputState(
   // Sets skipPersistRef so session-specific data doesn't pollute localStorage
   const syncFromSession = React.useCallback((session: SessionDetail) => {
     skipPersistRef.current = true
+    fromSessionRef.current = true
     // The session is now the source of truth for this composer, so close the
     // localStorage init effect: it and the session GET are in flight together,
     // and when the session wins the race the effect would otherwise overwrite

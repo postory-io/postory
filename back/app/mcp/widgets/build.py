@@ -181,6 +181,7 @@ NETWORK_COLOURS = {
     "net-pinterest": "#e60023",
     "net-google-business": "#1a73e8",
     "net-telegram": "#26a5e4",
+    "net-discord": "#5865f2",
     "net-youtube": "#ff0033",
     # Instagram's radial gradient stops.
     "net-ig-1": "#fdf497",

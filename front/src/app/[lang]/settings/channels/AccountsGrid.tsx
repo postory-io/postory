@@ -32,6 +32,7 @@ const GRID_PLATFORMS: readonly PlatformId[] = [
   "google_business",
   "mastodon",
   "telegram",
+  "discord",
 ];
 
 /** Every connect key the grid's networks may offer (a card's name is its network's first key). */
@@ -49,6 +50,7 @@ const GRID_KEYS: readonly ConnectKey[] = [
   "google_business",
   "mastodon",
   "telegram",
+  "discord",
 ];
 
 interface AccountsGridProps {

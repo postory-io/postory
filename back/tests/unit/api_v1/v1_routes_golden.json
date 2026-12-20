@@ -413,6 +413,12 @@
     "class": "WRITE",
     "rate": "WRITE"
   },
+  "PATCH /api/v1/generation-options/defaults": {
+    "operation": "set_default_models",
+    "scope": "postory:drafts",
+    "class": "WRITE",
+    "rate": "WRITE"
+  },
   "PATCH /api/v1/imports/settings": {
     "operation": "update_import_settings",
     "scope": "postory:import",

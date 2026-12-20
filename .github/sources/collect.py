@@ -18,6 +18,7 @@ import re
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 import urllib.parse
 import urllib.request
@@ -28,9 +29,23 @@ from pathlib import Path
 # psycopg2_binary (itself LGPL), pillow (permissive libraries only).
 BUNDLES_KNOWN = {"av", "numpy", "pillow", "psycopg2_binary"}
 AGENT = {"User-Agent": "postory-sources (https://github.com/postory-io/postory)"}
+# The same files, byte for byte, at a second address, for a site GitHub's runners cannot always reach.
+MIRRORS = {"https://cairographics.org/releases/pixman-": "https://www.x.org/releases/individual/lib/pixman-",
+           "https://cairographics.org/releases/cairo-": "https://distfiles.macports.org/cairo/cairo-"}
 
 
 def fetch(url: str, tries: int = 4) -> bytes:
+    for site, mirror in MIRRORS.items():
+        if url.startswith(site):
+            try:
+                return download(url, tries=1)
+            except RuntimeError as error:
+                print(f"{error}; from its mirror instead", flush=True)
+                return download(mirror + url[len(site):], tries)
+    return download(url, tries)
+
+
+def download(url: str, tries: int) -> bytes:
     for attempt in range(tries):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=300) as answer:
@@ -197,22 +212,40 @@ def sharp_libvips(out: Path, version: str) -> list:
     return jobs
 
 
+def aports(folder: Path, origin: str, commit: str) -> None:
+    """The package's folder of Alpine's aports at that commit, from its official GitHub mirror (the same commits):
+    gitlab.alpinelinux.org answers GitHub's runners 418. Only that commit and that folder's files are downloaded."""
+    folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as clone:
+        def git(*words: str) -> str:
+            for attempt in range(4):
+                ran = subprocess.run(["git", "-C", clone, *words], capture_output=True, text=True)
+                if not ran.returncode:
+                    return ran.stdout
+                time.sleep(5 * (attempt + 1))
+            raise RuntimeError(f"aports {commit}: git {words[0]}: {ran.stderr.strip()[-300:]}")
+
+        git("init", "-q")
+        git("remote", "add", "origin", "https://github.com/alpinelinux/aports")
+        git("config", "remote.origin.promisor", "true")
+        git("config", "remote.origin.partialclonefilter", "blob:none")
+        git("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", commit)
+        for repository in ("main", "community"):
+            if git("ls-tree", "--name-only", commit, f"{repository}/{origin}/APKBUILD").strip():
+                git("archive", "--format=tar.gz", f"--prefix=aports-{commit}/",
+                    "-o", str((folder / "aports.tar.gz").resolve()), commit, f"{repository}/{origin}")
+                return
+    raise RuntimeError(f"alpine {origin}: no APKBUILD at {commit}")
+
+
 def alpine(out: Path, release: str, origin: str, version: str, commit: str) -> None:
     """One Alpine package: its aports folder at the commit it was built from, and the sources its APKBUILD names."""
     folder = out / "alpine" / f"{origin}-{version}"
-    for repository in ("main", "community"):
-        url = (f"https://gitlab.alpinelinux.org/alpine/aports/-/archive/{commit}/aports-{commit}.tar.gz"
-               f"?path={repository}/{origin}")
-        save(folder, url, "aports.tar.gz")
-        with tarfile.open(folder / "aports.tar.gz") as archive:
-            recipe = [m for m in archive.getmembers() if m.name.endswith(f"/{repository}/{origin}/APKBUILD")]
-            if recipe:
-                text = archive.extractfile(recipe[0]).read().decode()
-                local = {m.name.rsplit("/", 1)[-1] for m in archive.getmembers()}
-                break
-        (folder / "aports.tar.gz").unlink()
-    else:
-        raise RuntimeError(f"alpine {origin}: no APKBUILD at {commit}")
+    aports(folder, origin, commit)
+    with tarfile.open(folder / "aports.tar.gz") as archive:
+        recipe = next(m for m in archive.getmembers() if m.name.endswith(f"/{origin}/APKBUILD"))
+        text = archive.extractfile(recipe).read().decode()
+        local = {m.name.rsplit("/", 1)[-1] for m in archive.getmembers()}
     # sha512sums lists every source by the name it is saved under; what is not in the folder is on distfiles.
     sums = re.search(r'sha512sums="(.*?)"', text, re.S)
     for digest, name in re.findall(r"^([0-9a-f]{128})\s+(\S+)$", sums[1] if sums else "", re.M):

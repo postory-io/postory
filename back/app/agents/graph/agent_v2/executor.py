@@ -56,7 +56,7 @@ from app.agents.graph.agent_v2.set_adapters import run_set
 from app.agents.graph.agent_v2.user_settings_adapters import run_label, run_notifications
 from app.agents.graph.agent_v2.media_data_adapters import run_data, run_media
 from app.agents.graph.agent_v2.post_link_adapters import run_published, run_share
-from app.agents.graph.agent_v2 import click_gate, edition_adapters
+from app.agents.graph.agent_v2 import click_gate, edition_adapters, saved_models
 from app.agents.graph.agent_v2.video_adapters import run_video
 from app.agents.graph.agent_v2.apply_tool import BATCH_KEY, turn_id
 from app.agents.graph.agent_v2.nodes import scoped
@@ -554,6 +554,7 @@ async def _run_batch(ctx: Context, state: Any, turn: str, kept: dict, actions: l
         yield Event(message=str(kept["message"]))
     offers: list[dict] = []
     offer_kind: Optional[str] = None
+    picks: list[tuple[str, str]] = []  # the models their words named, theirs from now on (``saved_models``)
     created: list[str] = []
     held = {int(n) for n in kept.get("held") or []}
     # What waits for the user's click (click_gate): held whole, or a create's own placing held after it runs.
@@ -606,6 +607,8 @@ async def _run_batch(ctx: Context, state: Any, turn: str, kept: dict, actions: l
                                           if t)
                 left = [r for r in _refs(raw[n - 1]) if r not in (kept_refs or [])]
                 result.refused = list(dict.fromkeys([*result.refused, *left]))
+            if result.ok:
+                picks += saved_models.named(state, action)
             barrier(state)
             posts, kind = _offer_posts(state)
             offers += [p for p in posts if p not in offers]
@@ -648,6 +651,8 @@ async def _run_batch(ctx: Context, state: Any, turn: str, kept: dict, actions: l
             lines.append(text)
     if blockers := await batch_line(state, [e.get("line") for e in entries]):
         lines.append(await localize_reply(state, blockers))
+    if chosen := await saved_models.keep(state, picks):
+        lines.append(chosen)
     if lines:
         yield Event(message=note_reply(state, "\n\n".join(lines)))
 

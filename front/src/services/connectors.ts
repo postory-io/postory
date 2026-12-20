@@ -190,7 +190,11 @@ export function consumeOAuthConnectWay(): string | undefined {
   return value;
 }
 
-/** Window event: an account was (re)connected in this tab; a list held open (the composer's) reads them again. */
+/**
+ * Window event: an account was connected, reconnected or disconnected in this tab; every list held open (the
+ * composer's, the header's "needs attention" chip) reads them again. Each service call that does one sends it
+ * itself, so no screen has to remember to.
+ */
 export const CONNECTORS_CHANGED_EVENT = "postory:connectors-changed"
 
 export function notifyConnectorsChanged(): void {
@@ -224,16 +228,19 @@ export async function connectThreads(
   state?: string | null,
   entryPoint?: string
 ): Promise<ConnectorResponse> {
-  return apiRequest<ConnectorResponse>("/api/accounts/threads/callback", {
+  const connected = await apiRequest<ConnectorResponse>("/api/accounts/threads/callback", {
     method: "POST",
     body: { code, state: state || undefined, entry_point: entryPoint },
   });
+  notifyConnectorsChanged();
+  return connected;
 }
 
 export async function disconnectConnection(connectionId: string): Promise<void> {
   await apiRequest<void>(`/api/accounts/${connectionId}`, {
     method: "DELETE",
   });
+  notifyConnectorsChanged();
 }
 
 export async function retryAnalysis(connectionId: string): Promise<ConnectorResponse> {
@@ -263,7 +270,7 @@ export async function connectX(
   state: string,
   entryPoint?: string
 ): Promise<ConnectorResponse> {
-  return apiRequest<ConnectorResponse>("/api/accounts/x/callback", {
+  const connected = await apiRequest<ConnectorResponse>("/api/accounts/x/callback", {
     method: "POST",
     body: {
       code,
@@ -271,6 +278,8 @@ export async function connectX(
       entry_point: entryPoint,
     },
   });
+  notifyConnectorsChanged();
+  return connected;
 }
 
 export async function retryXAnalysis(
@@ -340,10 +349,12 @@ export async function connectLinkedIn(
   state: string,
   entryPoint?: string
 ): Promise<ConnectorResponse> {
-  return apiRequest<ConnectorResponse>("/api/accounts/linkedin/callback", {
+  const connected = await apiRequest<ConnectorResponse>("/api/accounts/linkedin/callback", {
     method: "POST",
     body: { code, state, entry_point: entryPoint },
   });
+  notifyConnectorsChanged();
+  return connected;
 }
 
 export interface BlueskyAuthUrlResponse {
@@ -366,10 +377,12 @@ export async function connectBluesky(
   iss?: string,
   entryPoint?: string
 ): Promise<ConnectorResponse> {
-  return apiRequest<ConnectorResponse>("/api/accounts/bluesky/callback", {
+  const connected = await apiRequest<ConnectorResponse>("/api/accounts/bluesky/callback", {
     method: "POST",
     body: { code, state, iss, entry_point: entryPoint },
   });
+  notifyConnectorsChanged();
+  return connected;
 }
 
 export async function retryBlueskyAnalysis(

@@ -6,7 +6,7 @@ import { isFetchNetworkError, reportClientError } from "@/lib/reportClientError"
 import { createSkill, deleteSkill, listSkills, updateSkill } from "@/services/skills"
 import type { CreateSkillRequest, Skill, UpdateSkillRequest } from "@/types/skill"
 
-/** A skill was saved, changed or deleted outside this hook (a chat's settings card). */
+/** A skill was saved, changed or deleted (a chat's settings card, the gallery, Settings): every other list reads again. */
 export const SKILLS_CHANGED_EVENT = "postory:skills-changed"
 
 /** Tell every mounted skills list to read the skills again. */
@@ -90,18 +90,21 @@ export function useSkills({ enabled = true }: { enabled?: boolean } = {}) {
   const create = useCallback(async (data: CreateSkillRequest): Promise<Skill> => {
     const skill = await createSkill(data)
     setSkills((prev) => [...prev, skill])
+    announceSkillsChanged()
     return skill
   }, [])
 
   const update = useCallback(async (id: string, data: UpdateSkillRequest): Promise<Skill> => {
     const updated = await updateSkill(id, data)
     setSkills((prev) => prev.map((s) => (s.id === id ? updated : s)))
+    announceSkillsChanged()
     return updated
   }, [])
 
   const remove = useCallback(async (id: string): Promise<void> => {
     await deleteSkill(id)
     setSkills((prev) => prev.filter((s) => s.id !== id))
+    announceSkillsChanged()
   }, [])
 
   /** Skills just sent: first in the `/` menu now, as the server records them. */

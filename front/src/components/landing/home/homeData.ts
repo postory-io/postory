@@ -6,8 +6,8 @@ import type { BrandKey } from "@/components/mcp/aiClientBrands";
  *
  * NETWORKS is what Postory publishes to today: every public network, none the
  * main one; LinkedIn is back;
- * Mastodon and Telegram need no platform review, so they show from release;
- * YouTube since Google verified its scopes,
+ * Mastodon, Telegram and Discord need no platform review, so they show from release
+ * (Discord 12-20); YouTube since Google verified its scopes,
  * Pinterest since its Standard access,
  * Instagram and Facebook since Meta's App Review;
  * preview networks join on approval.
@@ -28,6 +28,7 @@ export interface Network {
     | "linkedin"
     | "youtube"
     | "telegram"
+    | "discord"
     | "mastodon";
   label: string;
   /** The name on the network's pill when it differs from `label` (prose keeps `label`). */
@@ -46,6 +47,7 @@ export const NETWORKS: readonly Network[] = [
   { key: "pinterest", label: "Pinterest" },
   { key: "mastodon", label: "Mastodon" },
   { key: "telegram", label: "Telegram" },
+  { key: "discord", label: "Discord" },
 ];
 
 /**
@@ -55,7 +57,7 @@ export const NETWORKS: readonly Network[] = [
  */
 export const SOON_NETWORKS: readonly Network[] = [{ key: "tiktok", label: "TikTok" }];
 
-/** "X, Threads, Bluesky, LinkedIn, Instagram, Facebook, YouTube, Pinterest, Mastodon and Telegram" — the networks in prose, from the same list. */
+/** "X, Threads, Bluesky, LinkedIn, Instagram, Facebook, YouTube, Pinterest, Mastodon, Telegram and Discord" — the networks in prose, from the same list. */
 export function networkNames(networks: readonly Network[] = NETWORKS, locale = "en"): string {
   const labels = networks.map((n) => n.label);
   if (locale !== "en") return new Intl.ListFormat(locale).format(labels);

@@ -64,6 +64,7 @@ def test_media_rules_equal_the_preflight_and_card():
         "pinterest": "Pinterest: 1–5 images or one video per Pin, not mixed.",
         "mastodon": "Mastodon: up to 4 images, or one video, GIF or audio file, per part.",
         "telegram": "Telegram: up to 10 photos and videos per post, or one GIF or one MP3 or M4A audio file alone.",
+        "discord": "Discord: up to 10 images, GIFs and videos per message, 20 MB each and 24 MB together.",
     }
 
 

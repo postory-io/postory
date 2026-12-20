@@ -72,6 +72,9 @@ OUR_FAULT_CODES = frozenset({
     "telegram_unreachable",
     "telegram_not_configured",   # the server has no bot token
     "telegram_outcome_unknown",  # Telegram did not confirm the send
+    "discord_not_configured",
+    "discord_unavailable",       # Discord 5xx / unreachable
+    "discord_outcome_unknown",   # Discord did not confirm the send
     "tiktok_not_configured",
     "pinterest_not_configured",
     "pinterest_unavailable",     # Pinterest 5xx

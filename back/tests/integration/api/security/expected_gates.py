@@ -189,6 +189,9 @@ EXPECTED_GATES: dict[tuple[str, str], Gate] = {
     ("POST", "/api/accounts/pinterest/callback"): "active",
     ("GET", "/api/accounts/pinterest/{connection_id}/boards"): "active",
     ("POST", "/api/accounts/pinterest/{connection_id}/boards"): "active",
+    ("GET", "/api/accounts/discord/auth-url"): "active",
+    ("POST", "/api/accounts/discord/callback"): "active",
+    ("GET", "/api/accounts/discord/{connection_id}/channels"): "active",
     ("POST", "/api/accounts/meta/callback"): "active",
     ("POST", "/api/accounts/meta/select"): "active",
     ("GET", "/api/accounts/threads/auth-url"): "active",
@@ -438,6 +441,7 @@ EXPECTED_GATES: dict[tuple[str, str], Gate] = {
     ("PATCH", "/api/v1/imports/settings"): "api_key",
     # AI post generation: its options, a run, its answer.
     ("GET", "/api/v1/generation-options"): "api_key",
+    ("PATCH", "/api/v1/generation-options/defaults"): "api_key",
     ("POST", "/api/v1/generations"): "api_key",
     ("GET", "/api/v1/generations/{generation_id}"): "api_key",
     # The label tools: the user's own post labels (list_labels, save_label, delete_label).
@@ -627,6 +631,8 @@ EXPECTED_GATES: dict[tuple[str, str], Gate] = {
     # See PUBLIC_ALLOWLIST.
     ("POST", "/internal/tool-connectors/call"): "public",
     ("POST", "/internal/tool-connectors/approve"): "public",
+    # --- agent_network_internal.py --- the chat's network calls, signed and unreachable the same way.
+    ("POST", "/internal/agent-network"): "public",
     # posts_plan.py: what the saved post sends to an account (owner only, 404 otherwise)
     ("GET", "/api/posts/{post_id}/delivery-plan"): "active",
     # --- post_share_links.py + public_share.py ---
@@ -804,6 +810,7 @@ PUBLIC_ALLOWLIST: frozenset[str] = frozenset(
         # body, each verified in the DB (the chat is the user's, a turn of it is
         # running, the connection is active in it); a call_id runs once; nginx answers
         # 404 for /internal/ on postory.io and api.postory.io; out of the OpenAPI.
+        "/internal/agent-network",
         "/internal/tool-connectors/approve",
         "/internal/tool-connectors/call",
         "/api/v1/openapi.json",

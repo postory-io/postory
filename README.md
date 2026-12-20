@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="docs/networks/README.md"><img src="docs/images/networks.svg" width="600" alt="Postory supports Instagram, YouTube, X, LinkedIn, Bluesky, Threads, Facebook Pages, Pinterest, Telegram and Mastodon"></a>
+  <a href="docs/networks/README.md"><img src="docs/images/networks.svg" width="654" alt="Postory supports Instagram, YouTube, X, LinkedIn, Bluesky, Threads, Facebook Pages, Pinterest, Telegram, Mastodon and Discord"></a>
 </p>
 
 <h1 align="center">Run your social media with AI</h1>
@@ -82,6 +82,7 @@ To publish through your own apps, create a developer app on each network, copy i
 - **YouTube.** Create an OAuth client in [Google Cloud](https://console.cloud.google.com). You can connect without verification, past an "unverified app" warning.
 - **Pinterest.** Create an [app](https://developers.pinterest.com/apps). Until Pinterest grants Standard access, only you can see the Pins it makes.
 - **Telegram.** Create a bot with [@BotFather](https://t.me/BotFather). It needs a public https address.
+- **Discord.** Create an [app with a bot](https://discord.com/developers/applications). There is no review.
 - **Bluesky and Mastodon.** No keys needed.
 
 You need app review only to let other people connect their accounts. The [network guides](docs/networks/README.md) have every step, or [link Postory Cloud](SELF_HOSTING.md#linked-to-postory-cloud) and skip the keys.

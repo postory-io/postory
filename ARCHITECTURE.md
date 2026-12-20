@@ -45,7 +45,7 @@ A map of where things are, for finding your way in. The code's own docstrings ca
   - `tool_connectors/` — outside MCP servers a person connects for the agent (Notion, Canva…).
   - `cloud_link/` — linking this server to a Postory Cloud account: sync of posts, media and records, publishing
     through the cloud's channels, AI on the cloud's credits.
-  - `x_data/`, `bluesky/`, `mastodon/`, `telegram_channels/` — per-network reading and connect flows.
+  - `x_data/`, `bluesky/`, `mastodon/`, `telegram_channels/`, `discord_servers/` — per-network reading and connect flows.
 - `agents/` — the **Postory Agent**. `agents/graph/` holds the turn's pipeline: routing a message
   (`intent_router.py`), writing posts (`pipeline/`), formatting for each network (`format_post.py`), planning and
   placing posts on the calendar (`schedule_*`), images and video. `agents/tools/` — what the agent can read and do.

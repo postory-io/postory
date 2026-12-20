@@ -38,20 +38,29 @@ def test_the_per_turn_instruction_carries_the_block_with_an_empty_board(monkeypa
 
 
 class _Ops:
-    _board_named = SettingsOps._board_named
+    _choice_named = SettingsOps._choice_named
 
-    def _boards(self, cid):
+    def _choices(self, cid):
         return [{"value": "111", "label": "Recipes"}, {"value": "222", "label": "Travel  Ideas"},
                 {"value": "333", "label": "Same"}, {"value": "444", "label": "same"}]
 
 
-def test_a_pinterest_board_named_by_its_name_is_its_id():
+def test_a_pinterest_choice_named_by_its_name_is_its_id():
     ops = _Ops()
-    assert ops._board_named("c", "222") == "222"
-    assert ops._board_named("c", "recipes") == "111"
-    assert ops._board_named("c", "Travel Ideas") == "222"
-    assert ops._board_named("c", "Same") == "Same"  # two boards of that name: left for the board check
-    assert ops._board_named("c", "Nope") == "Nope"
+    assert ops._choice_named("c", "222") == "222"
+    assert ops._choice_named("c", "recipes") == "111"
+    assert ops._choice_named("c", "Travel Ideas") == "222"
+    assert ops._choice_named("c", "Same") == "Same"  # two boards of that name: left for the board check
+    assert ops._choice_named("c", "Nope") == "Nope"
+
+
+def test_a_discord_channel_is_picked_by_its_name_with_or_without_the_hash():
+    class _Server(_Ops):
+        def _choices(self, cid):
+            return [{"value": "11", "label": "#general"}, {"value": "12", "label": "#news"}]
+
+    ops = _Server()
+    assert [ops._choice_named("c", v) for v in ("12", "news", "#General")] == ["12", "12", "11"]
 
 
 async def test_the_create_line_says_nothing_in_a_batch_of_several_actions_its_end_does():

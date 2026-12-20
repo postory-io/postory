@@ -108,7 +108,7 @@ async def _wait(caller, body: dict, seconds: float) -> dict:
     deadline = time.monotonic() + max(0.0, seconds)
     generation_id = parse_uuid(body["generation_id"], "generation_id")
     kept = {**({"replayed": True} if body.get("replayed") is True else {}),
-            **({"variant_ids": body["variant_ids"]} if body.get("variant_ids") else {})}  # a start's takes too
+            **{k: body[k] for k in ("variant_ids", "new_default_models") if body.get(k)}}  # a start's takes and the user's new model too
     while body.get("status") == "pending" and time.monotonic() < deadline:
         await anyio.sleep(POLL_S)
         body = await anyio.to_thread.run_sync(video_ops.read, caller, generation_id)
@@ -144,6 +144,7 @@ async def generate_video(
     prompt: Prompt = None,
     prompt_as_is: Optional[bool] = None,
     model: Optional[VideoModelId] = None,
+    model_once: Optional[bool] = None,
     aspect_ratio: Optional[Aspect] = None,
     duration: Seconds = None,
     resolution: Optional[Resolution] = None,
@@ -162,16 +163,17 @@ async def generate_video(
     confirmation_token: ConfirmationToken = None,
 ) -> dict:
     """Make an AI video clip, into the media library or onto a draft.[$ Paid, in| In$] two
-    calls: a [$free price|quote$], then the start; it takes 1-10 minutes. A person in it (UGC, an ad, an avatar), several
-    shots or parts: `list_skills` `skill` video-director has the steps to follow first.
+    calls: a [$free price|quote$], then the start (1-10 minutes). A person in it (UGC, an ad, an avatar), several
+    shots or parts: `list_skills` `skill` video-director has the steps.
 
     **1. [$Price|Quote$]** (no token): `prompt` (what happens; optional with
-    `start_image`; `prompt_as_is`: verbatim; `@slug`: an element, `list_elements`); optional `model` (default [[default]]),
+    `start_image`; `prompt_as_is`: verbatim; `@slug`: an element, `list_elements`); optional `model` (default: the user's own,
+    else [[default]]; one sent becomes it; `model_once` true: not (your pick, or now only)),
     `aspect_ratio`, `duration` (s), `resolution`, `sound` (false: silent),
-    `start_image` / `end_image` (first / last frame: an `asset_id` or a
-    draft's `media_id`), `reference_videos` (it follows them; [[videos]][$, priced
-    by length$]), `reference_images` (shown in it, e.g. a logo; [[photos]]),
-    `reference_audio` (MP3/WAV ids: a voice to speak in, said in the prompt, or music;
+    `start_image` / `end_image` (first / last frame: `asset_id` or a
+    draft's `media_id`), `reference_videos` ([[videos]][$, priced
+    by length$]), `reference_images` (shown in it; [[photos]]),
+    `reference_audio` (ids: a voice or music, said in the prompt;
     [[audio]]), `continue_video` (video id it carries
     on from its end: the next part, its model and shape; prompt: only what's next),
     `skill` (id or slug), `post_id` (+ `part`), else the library
@@ -180,7 +182,7 @@ async def generate_video(
     prices$]), `element_map`, `left_out_notes` (for the user) and a `confirmation_token`.[$ Nothing is charged.$]
 
     **2. Start**: the `confirmation_token` alone, for a [$price|quote$] the user has agreed to
-    (single-use, 10 minutes). Answers `generation_id`, `status`
+    (once, 10 minutes). Answers `generation_id`, `status`
     (`pending`, `succeeded`, `failed`), [$`credits_charged`, $]on success `video`
     {`asset_id`, `url`}. `pending`: `get_video_generation`.
 
@@ -195,7 +197,7 @@ async def generate_video(
     caller = resolve_caller()
     request = {
         "prompt": prompt, "prompt_as_is": bool(prompt_as_is), "model": model,
-        "aspect_ratio": aspect_ratio,
+        "model_once": True if model and model_once else None, "aspect_ratio": aspect_ratio,
         "duration": duration, "resolution": resolution, "sound": sound,
         "start_image": start_image.strip() if start_image and start_image.strip() else None,
         "end_image": end_image.strip() if end_image and end_image.strip() else None,

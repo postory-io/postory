@@ -25,6 +25,7 @@ export const PLATFORMS = {
   pinterest: { name: "Pinterest" },
   google_business: { name: "Google Business Profile" },
   mastodon: { name: "Mastodon" },
+  discord: { name: "Discord" },
 } as const satisfies Record<string, PlatformEntry>;
 
 export type PlatformId = keyof typeof PLATFORMS;

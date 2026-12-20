@@ -41,7 +41,7 @@ class _Body(BaseModel):
 
 class ImageQuoteBody(_Body):
     prompt: str = Field(..., min_length=1, max_length=PROMPT_MAX, description="What the image shows. `@slug` of an element (`GET /elements`) puts its text in and draws from its images" + sold("; the price counts them") + ".")
-    model: Optional[ImageModelId] = Field(None, description="The image model (default Seedream 5.5); `models` in the quote lists each" + sold(" with its prices") + ".")
+    model: Optional[ImageModelId] = Field(None, description="The image model (default: yours, `PATCH /generation-options/defaults`, else Nano Banana 3); `models` in the quote lists each" + sold(" with its prices") + ".")
     aspect_ratio: Optional[Aspect] = Field(None, description="Default 4:5, or the shape `skill` draws in (Create character: 16:9).")
     resolution: Optional[Resolution] = Field(None, description="Default the model's own; not every model draws every tier.")
     post_id: Optional[str] = Field(None, max_length=36, description="Put the image on this draft (`part`, default 1). Omitted: the media library.")

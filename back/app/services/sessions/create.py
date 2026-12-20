@@ -15,7 +15,7 @@ from app.agents.shared.browser_capture import capture_state
 from app.agents.shared.constants import UNSENT_MESSAGE_KEY
 from app.models.user import User
 from app.schemas.session import CreateSessionRequest
-from app.services import plan_limits
+from app.services import model_choice, plan_limits
 from app.services.calendar_timezone import saved_tz
 from app.services.adk_session import (
     create_session,
@@ -80,6 +80,9 @@ def build_initial_state(
     state["post_type"] = format_option(data.post_type)
     if data.model:
         state["models"] = _resolve_model_state(db, data.model)
+    else:
+        # The model the user chose as theirs (``services/model_choice``); none, the app's default writes.
+        state["models"] = model_choice.text_option(db, current_user.agent_preferences)
     if data.char_limit is not None:
         state["char_limit"] = data.char_limit
     if data.languages:

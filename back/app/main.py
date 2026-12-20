@@ -567,6 +567,9 @@ app.include_router(tool_connectors_router, prefix="/api")
 # the schema; the public proxy never forwards /internal/ to the API).
 from app.api.routes.tool_connectors_internal import router as tool_connectors_internal_router  # noqa: E402
 app.include_router(tool_connectors_internal_router)
+# The chat's calls to a user's network, for the keyless agent-worker (same signature, same /internal).
+from app.api.routes.agent_network_internal import router as agent_network_internal_router  # noqa: E402
+app.include_router(agent_network_internal_router)
 app.include_router(references_router, prefix="/api")
 # Development only (404 elsewhere): the app's sign-in to the local AI subscriptions.
 from app.api.routes.local_ai import router as local_ai_router  # noqa: E402

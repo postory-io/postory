@@ -19,6 +19,7 @@ import { PINTEREST_CONNECT_CONFIG } from "@/components/connectors/pinterestConne
 import { GOOGLE_BUSINESS_CONNECT_CONFIG } from "@/components/connectors/googleBusinessConnectConfig";
 import { MASTODON_CONNECT_CONFIG } from "@/components/connectors/mastodonConnectConfig";
 import { TELEGRAM_CONNECT_CONFIG } from "@/components/connectors/telegramConnectConfig";
+import { DISCORD_CONNECT_CONFIG } from "@/components/connectors/discordConnectConfig";
 import { YOUTUBE_CONNECT_CONFIG } from "@/components/connectors/youtubeConnectConfig";
 
 export type { ConnectKey, PlatformId };
@@ -358,6 +359,7 @@ export const PLATFORM_CONNECT_CONFIG: Record<ConnectKey, PlatformConnectConfig> 
   ...GOOGLE_BUSINESS_CONNECT_CONFIG,
   ...MASTODON_CONNECT_CONFIG,
   ...TELEGRAM_CONNECT_CONFIG,
+  ...DISCORD_CONNECT_CONFIG,
   ...YOUTUBE_CONNECT_CONFIG,
 };
 

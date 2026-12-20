@@ -39,9 +39,10 @@ import math
 from typing import Optional
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from app.mcp import confirm_store
+from app.mcp import confirm_store, model_defaults
 from app.mcp.errors import McpFailure, Unavailable
 from app.mcp.gates import require_writer
+from app.services import model_choice
 from app.services.plan_limits import trial_caps
 from app.edition_text import sold
 
@@ -159,11 +160,12 @@ def _destination(db, user, request: dict, tier) -> dict:
     return {"post": post, "segment_id": segment_id, "folder": None}
 
 
-def _model_and_price(request: dict, references: int = 0, within: Optional[float] = None):
+def _model_and_price(request: dict, references: int = 0, within: Optional[float] = None,
+                     preferred: Optional[str] = None):
     """``(model, tier, price)`` for the request drawn from ``references`` images; ``model``
     and ``aspect_ratio`` default to the app's (``DEFAULT_MODEL``, ``DEFAULT_ASPECT``; a tier the
     default model does not draw: the first model that draws it; ``within``, a trial's price an
-    image: one that fits it)."""
+    image: one that fits it; ``preferred``, the model the user chose, before the default)."""
     from app.services.images.models import ASPECTS, DEFAULT_ASPECT, PROMPT_MAX, default_model_for, get_model
 
     text = (request.get("prompt") or "").strip()
@@ -175,7 +177,7 @@ def _model_and_price(request: dict, references: int = 0, within: Optional[float]
     from app.services.llm.local_ai import validate_model
     validate_model(request.get("model"))
     model = get_model(request["model"]) if request.get("model") else default_model_for(
-        request.get("resolution"), references, within)
+        request.get("resolution"), references, within, preferred)
     if model is None:
         raise McpFailure("Unknown image model.", code="invalid_argument")
     if (request.get("aspect_ratio") or DEFAULT_ASPECT) not in ASPECTS:
@@ -264,7 +266,8 @@ def quote(caller, request: dict) -> dict:
         found = _with_elements(db, user.id, request)
         images = len(found.references)
         model, tier, each = _model_and_price(
-            {**request, "prompt": found.prompt}, images, trial_caps.image_cap(user))
+            {**request, "prompt": found.prompt}, images, trial_caps.image_cap(user),
+            model_choice.image(user.agent_preferences))
         variants = int(request.get("variants") or 1)
         price = each * variants  # every take at the same price ("Variants")
         dest = _destination(db, user, request, tier)
@@ -290,6 +293,8 @@ def quote(caller, request: dict) -> dict:
             "model": model.id,
             "aspect_ratio": aspect,
             "request_aspect_ratio": request.get("aspect_ratio") or aspect,
+            # A model the user named is theirs from the start on (``services/model_choice``).
+            "keep_model": model_defaults.keeps(caller, request),
             "resolution": tier.id,
             "post_id": str(dest["post"].id) if dest["post"] is not None else None,
             "part": part if dest["post"] is not None else None,
@@ -472,9 +477,12 @@ def start(caller, token: str, request: dict) -> dict:
         if payload is None:
             raise _expired()
         row = _request(db, user, payload, dest, key, model, tier, guidance, source=caller.created_via)
-        return _with_variants(db, user.id, read_row(db, row), key, payload.get("variants"))
+        answer = _with_variants(db, user.id, read_row(db, row), key, payload.get("variants"))
     finally:
         db.close()
+    if payload.get("keep_model"):
+        answer.update(model_defaults.keep(caller.user_id, image=payload["model"]))
+    return answer
 
 
 def _checked(db, user, payload: dict):

@@ -2320,6 +2320,130 @@
         "type": "object"
       },
       "thread_mode": "thread"
+    },
+    {
+      "auto_post_types": [
+        {
+          "min_items": 0,
+          "post_type": "post"
+        }
+      ],
+      "capabilities": {
+        "alt_text": "available",
+        "analytics": "unsupported",
+        "archive": "unsupported",
+        "auto_plug_reply": "unsupported",
+        "auto_plug_repost": "unsupported",
+        "community": "unsupported",
+        "delete": "available",
+        "edit_published": "available",
+        "finisher": "available",
+        "first_comment": "available",
+        "ghost": "unsupported",
+        "mention_search": "unsupported",
+        "part_delay": "available",
+        "repeat": "available",
+        "replies": "unsupported",
+        "reply_control": "unsupported",
+        "thread": "available",
+        "topic_tag": "unsupported"
+      },
+      "caption_optional_with_media": true,
+      "comment_media": null,
+      "connect_page": null,
+      "counting": "code_points",
+      "first_comment": true,
+      "formatting": "unicode",
+      "handle_prefix": "",
+      "label": "Discord",
+      "limits": {
+        "base": 2000,
+        "hashtags": null,
+        "links": null,
+        "premium": null
+      },
+      "media": {
+        "alt_text_max": 1024,
+        "audio_mimes": null,
+        "image_mimes": null,
+        "max_audio_bytes": null,
+        "max_audios": 0,
+        "max_gif_bytes": 8388608,
+        "max_gifs": 10,
+        "max_image_bytes": 8388608,
+        "max_images": 10,
+        "max_items_per_part": 10,
+        "max_video_bytes": 20971520,
+        "max_video_seconds": null,
+        "max_videos": 10,
+        "mix_images_and_video": true
+      },
+      "name": "Discord",
+      "order": 105,
+      "paused": false,
+      "platform": "discord",
+      "post_types": [
+        {
+          "caption": true,
+          "comments": true,
+          "frame": "auto",
+          "id": "post",
+          "image_aspect": null,
+          "label": "Post",
+          "max_items": 10,
+          "max_video_bytes": null,
+          "max_video_seconds": null,
+          "media_kinds": [
+            "image",
+            "gif",
+            "video"
+          ],
+          "media_required": false,
+          "min_items": 0,
+          "required_kind": null,
+          "title_field": null
+        }
+      ],
+      "preview_layout": "feed_text",
+      "release": "public",
+      "settings_schema": {
+        "additionalProperties": false,
+        "description": "The channel a post goes to (the user's to pick, no default: saved empty on a\ndraft, refused at schedule and publish until set; its choices are the server's\nown), and how each message goes out (message flags ``SUPPRESS_NOTIFICATIONS``\nand ``SUPPRESS_EMBEDS``). A thread's later part replies in the same channel.",
+        "properties": {
+          "channel_id": {
+            "anyOf": [
+              {
+                "pattern": "^\\d+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Channel Id",
+            "x-postory-applies-to": "first_part",
+            "x-postory-no-default": true,
+            "x-postory-options": "/api/accounts/discord/{connection_id}/channels",
+            "x-postory-widget": "account_choice"
+          },
+          "disable_link_preview": {
+            "default": false,
+            "title": "Disable Link Preview",
+            "type": "boolean",
+            "x-postory-applies-to": "every_part"
+          },
+          "silent": {
+            "default": false,
+            "title": "Silent",
+            "type": "boolean",
+            "x-postory-applies-to": "every_part"
+          }
+        },
+        "title": "DiscordSettings",
+        "type": "object"
+      },
+      "thread_mode": "thread"
     }
   ],
   "writing_only_limits": {}

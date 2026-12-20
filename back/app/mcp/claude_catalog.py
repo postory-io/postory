@@ -23,7 +23,8 @@ redirect host or client name decides it, and nothing reads an account.
 * ``tools/list`` leaves the hidden tools out and serves the descriptions that
   point at them without the pointer (:data:`NO_IMAGE_GENERATION`, rewritten
   like ``card_host.NO_CARD``; ``card_host.CardHostMiddleware``), and
-  ``generate_post`` without its ``image`` argument (:data:`NO_IMAGE_FIELDS`; one sent is refused);
+  ``generate_post`` and ``set_default_models`` without their image and video arguments
+  (:data:`NO_IMAGE_FIELDS`; one sent is refused);
 * ``resources/list`` and ``resources/templates/list`` leave out the generation card, which only the hidden tools
   draw (:func:`hidden_card`; a read of its URI still answers);
 * a call by name (a hidden tool is still callable) is refused before the body,
@@ -82,14 +83,20 @@ NO_IMAGE_GENERATION: dict[str, tuple[tuple[str, str], ...]] = {
         "tools take.", ": each `attached` has its `asset_id`.",
     ),),
     "list_generation_options": ((
-        sold_doc("; `image`: `models` (`resolutions`[$, `credits` by resolution$]), `default_model`, `aspects`, `default_aspect`."),
+        sold_doc("; `image`: `models` (`resolutions`[$, `credits` by resolution$]), `default_model`, `aspects`, `default_aspect`. `video`: `default_model`."),
         ".",
     ),),
+    # Only the text model is chosen there: the others make what this connector is not served.
+    "set_default_models": (
+        ("Switch the AI models Postory uses for this user when none is named: `text` (writes posts), `image`, `video`,",
+         "Switch the AI model Postory writes posts with for this user when none is named (`text`),"),
+        ('"use GPT Image for my pictures", "switch my video model to HappyWan"', '"write my posts with Claude Opus"'),
+    ),
 }
 
 #: tool → the arguments Claude's connector is not served (still refused by name in the call:
-#: ``tools_generation.generate_post``).
-NO_IMAGE_FIELDS: dict[str, tuple[str, ...]] = {"generate_post": ("image",)}
+#: ``tools_generation.generate_post``, ``model_defaults.run_set``).
+NO_IMAGE_FIELDS: dict[str, tuple[str, ...]] = {"generate_post": ("image",), "set_default_models": ("image", "video")}
 
 REFUSAL_CODE = "not_offered_in_claude"
 

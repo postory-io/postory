@@ -357,7 +357,7 @@ def chosen_defaults(state: Any) -> dict:
     from app.agents.action_settings import action_image
     from app.agents.generation_turn import field_image
     from app.agents.shared.constants import TURN_IMAGE_DEFAULTS_KEY
-    from app.services.images.models import ASPECTS as SHAPES, IMAGE_MODELS, MATCH, RESOLUTIONS, default_model_for, default_model_id
+    from app.services.images.models import ASPECTS as SHAPES, IMAGE_MODELS, MATCH, RESOLUTIONS, default_model_for
 
     chosen = (state or {}).get(TURN_IMAGE_DEFAULTS_KEY) if state is not None else None
     chosen = chosen if isinstance(chosen, dict) else {}
@@ -381,8 +381,8 @@ def chosen_defaults(state: Any) -> dict:
     if named.get("resolution") in RESOLUTIONS:
         out["resolution"] = named["resolution"]
     if field.get("resolution") in RESOLUTIONS and not (field.get("model") or action_image(state).get("model")) \
-            and IMAGE_MODELS[out.get("model") or default_model_id()].resolution(field["resolution"]) is None:
-        out["model"] = default_model_for(field["resolution"]).id
+            and IMAGE_MODELS[out.get("model") or unpicked_model(state, 0)].resolution(field["resolution"]) is None:
+        out["model"] = default_model_for(field["resolution"], preferred=saved_image(state)).id
     target = chosen.get("target") if isinstance(chosen.get("target"), dict) else {}
     if target.get("kind") == "chat":
         out["target"] = {"kind": "chat"}
@@ -396,16 +396,24 @@ def chosen_defaults(state: Any) -> dict:
     return out
 
 
+def saved_image(state: Any) -> Optional[str]:
+    """The image model the user chose as theirs (``services/model_choice``), as the turn's preferences hold it."""
+    from app.services import model_choice
+
+    return model_choice.image((state or {}).get("_agent_preferences"))
+
+
 def unpicked_model(state: Any, photos: int, resolution: Optional[str] = None) -> str:
-    """The model of an image nobody picked one for: the default, and on the free trial one whose price with these
+    """The model of an image nobody picked one for: the user's own (:func:`saved_image`), else the default, and on the free trial one whose price with these
     photos the trial makes (the default drawn from a photo costs more than it allows, and was refused)."""
     from app.agents.shared.constants import TURN_TRIAL_LEFT_KEY
     from app.plans import TRIAL_IMAGE_MAX_CREDITS
-    from app.services.images.models import default_model_for, default_model_id
+    from app.services.images.models import default_model_for
 
+    saved = saved_image(state)
     if not isinstance((state or {}).get(TURN_TRIAL_LEFT_KEY), dict):
-        return default_model_id()
-    return default_model_for(resolution, photos, TRIAL_IMAGE_MAX_CREDITS).id
+        return default_model_for(None, photos, preferred=saved).id
+    return default_model_for(resolution, photos, TRIAL_IMAGE_MAX_CREDITS, saved).id
 
 
 def undrawn_tier_line(state: Any) -> str:
@@ -414,7 +422,7 @@ def undrawn_tier_line(state: Any) -> str:
     drawn — no other model or size takes its place unasked; '' otherwise."""
     from app.agents.action_settings import action_image
     from app.agents.generation_turn import field_image
-    from app.services.images.models import IMAGE_MODELS, default_model_id
+    from app.services.images.models import IMAGE_MODELS
 
     from app.services.llm.local_ai import SourceValidationError
 
@@ -423,7 +431,7 @@ def undrawn_tier_line(state: Any) -> str:
     except SourceValidationError as exc:  # a held subscription model whose provider is off: said, never a bare failure
         return f"I didn't make the image: {exc}"
     asked = field_image(state).get("resolution") or action_image(state).get("resolution")
-    model = IMAGE_MODELS[chosen or default_model_id()]
+    model = IMAGE_MODELS[chosen or unpicked_model(state, 0)]
     if not asked or model.resolution(asked) is not None:
         return ""
     others = [m.label for m in IMAGE_MODELS.values() if m.resolution(asked) is not None]
@@ -546,6 +554,6 @@ __all__ = [
     "CHARACTER_MODEL", "EXAMPLE", "MAX_REFERENCES", "OFFER_PROMPT_CHARS", "as_examples", "base_on_post", "bases", "board", "build_card",
     "capped", "card_shape", "is_example", "ordered",
     "character_model_over", "character_sheet", "chat_photo_refs", "chosen_defaults", "edit_photo",
-    "default_post", "last_created_post", "post_media_refs", "replace_place", "room_on", "target_post", "undrawn_tier_line", "unpicked_model",
+    "default_post", "last_created_post", "post_media_refs", "replace_place", "room_on", "target_post", "saved_image", "undrawn_tier_line", "unpicked_model",
     "with_replaced_base", "without_copies",
 ]

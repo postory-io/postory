@@ -382,7 +382,11 @@ MAX_PARAM_DESCRIPTION_CHARS = 745
 #: 146,320.
 #: 2026-12-18, `get_me`'s `plan` names `access` and `trial_available`. Measured 146,348. Raised to
 #: 146,350.
-MAX_CATALOG_CHARS = 146_350
+#: 2026-12-20, `set_default_models`, and `model_once` on the three generate tools: a model the user names stays theirs.
+#: Measured 147,607. Raised to 147,610.
+#: 2026-12-20, Discord is public: its name in the tools' network lists, its channel among the required settings.
+#: Measured 147,799. Raised to 147,800.
+MAX_CATALOG_CHARS = 147_800
 
 #: Ceiling on ONE tool's descriptor ``_meta``, compact JSON. Wire bytes, not
 #: model context — but every host downloads it on every ``tools/list``, and a
@@ -419,7 +423,7 @@ DESTRUCTIVE_TOOLS = frozenset(
         "cancel_import",  # cancels a stateful refresh
         "archive_draft",  # removes from the active draft set, even with restore
         "update_media_alt", "save_media_to_library",  # overwrite alt or folder
-        "set_default_account",  # overwrite/clear preference
+        "set_default_account", "set_default_models",  # overwrite/clear preference
         "update_webhook", "rotate_webhook_secret",  # replace config/revoke secret
         "remove_media",
         "bulk_drafts",  # an archive batch is `archive_draft` x 10

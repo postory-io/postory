@@ -35,8 +35,8 @@ def test_a_reviewer_or_admin_reads_the_preview_networks_as_publishing(viewer):
     assert facts == product_facts.PREVIEW_PRODUCT_FACTS
     assert networks in facts
     assert ("Publishing and connected accounts: X (Twitter), Threads, Bluesky, LinkedIn, "
-            "Instagram, Facebook, TikTok, YouTube, Pinterest, Google Business Profile, Mastodon "
-            "and Telegram.") in networks
+            "Instagram, Facebook, TikTok, YouTube, Pinterest, Google Business Profile, Mastodon, "
+            "Telegram and Discord.") in networks
     for provider in PREVIEW:
         line = next(l for l in networks.splitlines() if l.startswith(f"- {provider.network_name}: "))
         assert line.startswith(
@@ -54,7 +54,7 @@ def test_a_plain_users_facts_are_the_sheet_every_static_prompt_holds():
     assert product_facts.turn_product_facts() is product_facts.POSTORY_PRODUCT_FACTS
     facts = product_facts.POSTORY_PRODUCT_FACTS
     assert ("Publishing and connected accounts: X (Twitter), Threads, Bluesky, LinkedIn, "
-            "Instagram, Facebook, YouTube, Pinterest, Mastodon and Telegram.") in facts
+            "Instagram, Facebook, YouTube, Pinterest, Mastodon, Telegram and Discord.") in facts
     assert "- YouTube: one post up to 5,000 characters; one video" in facts
     assert "- Pinterest: one post up to 500 characters; 1–5 images or one video per Pin" in facts
     assert "- Google Business Profile: " not in facts

@@ -75,4 +75,4 @@ def test_both_transports_serve_it():
 
     assert {"list_generation_options", "generate_post", "get_generation"} <= set(TOOL_MANIFEST)
     assert [r.path for r in generations.build_router().routes] == [
-        "/generation-options", "/generations", "/generations/{generation_id}"]
+        "/generation-options", "/generation-options/defaults", "/generations", "/generations/{generation_id}"]

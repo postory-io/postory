@@ -7,7 +7,8 @@ creator to choose them on its own preview screen.
 
 * :func:`settings_block` — the planner's NETWORK SETTINGS lines, one per network of the user's accounts (any of
   them may be named; a post goes to some of them), in a fixed order so the block is the same turn after turn;
-  each Pinterest account on a board post lists its boards (``connectors.pinterest.list_boards``, read only then).
+  each account on a board post whose network has a choice of the account's own (a Pinterest board, a Discord
+  channel: :func:`choice_key`) lists them (``NetworkProvider.account_choices``, read only then).
 * :func:`fill_generated` — a value the user asked the agent to WRITE (``generate=true``: a title, tags, a Threads
   topic) is written by the fast model and fitted to the network (``network_titles.fit_title`` / ``fit_tags``)
   before the ops run; what the planner put in ``value`` is never used for it.
@@ -34,24 +35,25 @@ logger = logging.getLogger(__name__)
 CREATOR_PREVIEW = "x-postory-creator-preview"
 REQUIRES = "x-postory-requires"
 WIDGET = "x-postory-widget"
-#: Settings only the user may declare: set only from their own words this turn. A Pinterest board
-#: is one too when the account has more than one (``schedule_settings_ops``).
+#: Settings only the user may declare: set only from their own words this turn. An account's
+#: own choice (a Pinterest board, a Discord channel) is one too when it has more than one (``schedule_settings_ops``).
 DECLARATIONS = {"youtube": {"privacy_status", "made_for_kids", "has_paid_product_placement"},
                 "instagram": {"collaborators"}}
-#: Widgets whose value belongs to one account (an X community is membership per account, a Pinterest board is
-#: the account's): a network named alone with several accounts asks which.
+#: Widgets whose value belongs to one account (an X community is membership per account, a Pinterest board and a
+#: Discord channel are the account's): a network named alone with several accounts asks which.
 ACCOUNT_BOUND_WIDGETS = ("community_id", "account_choice")
-#: ``{connection id: [{"value", "label"}]}`` of the Pinterest accounts read this turn.
-BOARDS_KEY = "_turn_pinterest_boards"
-#: A board list longer than this is cut in the planner's block (the op still checks every board).
-BOARDS_LISTED = 30
+#: ``{connection id: [{"value", "label"}]}`` of the accounts whose choices were read this turn.
+ACCOUNT_CHOICES_KEY = "_turn_account_choices"
+#: A list of choices longer than this is cut in the planner's block (the op still checks every one).
+CHOICES_LISTED = 30
 GENERATE_MODEL = "claude-haiku-5-5"
 GENERATE_TIMEOUT_S = 15.0
 TOPIC_MAX = 50
 #: Field names said in a reply (the schema's own title otherwise).
 _LABELS = {"is_ghost": "ghost post", "topic_tag": "topic", "community_id": "community", "reply_settings": "who can "
            "reply", "reply_control": "who can reply", "reply_gate": "who can reply", "reply_allow": "who may reply",
-           "share_with_followers": "share with followers", "board_id": "board", "privacy_status": "privacy",
+           "share_with_followers": "share with followers", "board_id": "board",
+           "channel_id": "Discord channel", "privacy_status": "privacy",
            "made_for_kids": "made for kids", "has_paid_product_placement": "paid product placement",
            "category_id": "category", "notify_subscribers": "notify subscribers", "allow_quotes": "quotes",
            "thumbnail_media_id": "cover"}
@@ -103,6 +105,9 @@ _CARD_WORDS: dict[str, tuple[str, dict[str, str]]] = {
     "telegram.silent": ("Send silently", {}),
     "telegram.disable_link_preview": ("No link preview", {}),
     "telegram.protect_content": ("Protect content", {}),
+    "discord.channel_id": ("Channel", {}),
+    "discord.silent": ("Send silently", {}),
+    "discord.disable_link_preview": ("No link preview", {}),
     "youtube.title": ("Title", {}),
     "youtube.privacy_status": ("Visibility", {"public": "Public", "unlisted": "Unlisted", "private": "Private"}),
     "youtube.made_for_kids": ("Made for kids", {"true": "Yes", "false": "No"}),
@@ -193,6 +198,12 @@ def is_declaration(platform: Any, key: str) -> bool:
 
 def account_bound(platform: Any, key: str) -> bool:
     return (field_specs(platform).get(key) or {}).get(WIDGET) in ACCOUNT_BOUND_WIDGETS
+
+
+def choice_key(platform: Any) -> Optional[str]:
+    """The network's setting whose choices are the account's own (``board_id``, ``channel_id``), else None."""
+    p = provider(platform)
+    return next(iter(p.account_choice_fields()), None) if p is not None else None
 
 
 def generatable(platform: Any, key: str) -> bool:
@@ -299,14 +310,19 @@ def network_line(platform: str) -> str:
     return line
 
 
-def _board_lines(state: Any, names: Mapping[str, str]) -> list[str]:
+def _choice_lines(state: Any, names: Mapping[str, str]) -> list[str]:
+    from app.agents.shared.connected_accounts import connected_accounts
+
+    net_of = {str(a["id"]): a.get("platform") for a in connected_accounts(state)}
     lines = []
-    for cid, boards in (state.get(BOARDS_KEY) or {}).items():
-        if boards is None:
-            lines.append(f"- {names.get(cid, cid).split(' (')[0]} boards: not readable now")
+    for cid, choices in (state.get(ACCOUNT_CHOICES_KEY) or {}).items():
+        key = choice_key(net_of.get(cid)) or "id"
+        whose = f"- {names.get(cid, cid).split(' (')[0]} {label(net_of.get(cid), key)}s"
+        if choices is None:
+            lines.append(f"{whose}: not readable now")
             continue
-        listed = ", ".join(f'{b.get("value")} "{b.get("label")}"' for b in boards[:BOARDS_LISTED]) or "none"
-        lines.append(f"- {names.get(cid, cid).split(' (')[0]} boards (board_id: name): {listed}")
+        listed = ", ".join(f'{c.get("value")} "{c.get("label")}"' for c in choices[:CHOICES_LISTED]) or "none"
+        lines.append(f"{whose} ({key}: name): {listed}")
     return lines
 
 
@@ -326,38 +342,48 @@ def settings_block(state: Any, names: Mapping[str, str]) -> str:
         return ""
     return ("NETWORK SETTINGS (set_settings keys of each network the user has; type, allowed values with the "
             "card's label in quotes — an option means what its label says; default; \"requires\" names what must "
-            "hold for it to apply):\n" + "\n".join(lines + _board_lines(state, names))
+            "hold for it to apply):\n" + "\n".join(lines + _choice_lines(state, names))
             + "\n\n")
 
 
-# -- Pinterest boards ---------------------------------------------------------------------------
-def pinterest_on_board(state: Any) -> list[str]:
-    """The Pinterest accounts a board post goes to (its card's accounts)."""
+# -- an account's own choices: Pinterest boards, Discord channels ----------------------------------
+def choosing_accounts(state: Any) -> list[str]:
+    """The accounts a board post goes to whose network has a choice of their own (:func:`choice_key`)."""
     from app.agents.shared.connected_accounts import connected_accounts
     from app.agents.tools.post_limits import card_account_ids
 
-    pins = {str(a["id"]) for a in connected_accounts(state) if canonical_platform(a.get("platform")) == "pinterest"}
+    choosing = {str(a["id"]) for a in connected_accounts(state) if choice_key(a.get("platform"))}
     found = [c for p in state.get("posts") or [] if isinstance(p, dict) for c in card_account_ids(state, p)]
-    return [c for c in dict.fromkeys(found) if c in pins]
+    return [c for c in dict.fromkeys(found) if c in choosing]
 
 
-async def read_boards(user_id: Any, connection_ids: Iterable[str]) -> dict[str, Optional[list[dict]]]:
-    """``{connection id: boards}`` (None where the read failed: logged, never the turn).
+async def read_account_choices(user_id: Any, connection_ids: Iterable[str]) -> dict[str, Optional[list[dict]]]:
+    """``{connection id: its choices}`` (None where the read failed: logged, never the turn).
 
-    In a thread on its own loop: the session it holds spans the Pinterest call (a token
+    In a thread on its own loop: the session it holds spans the network's call (a token
     refresh commits on it), never the turn's loop."""
     from app.services.loop_safe_locks import run_coroutine_blocking, run_off_loop
 
-    return await run_off_loop(run_coroutine_blocking, _read_boards_here, user_id, list(connection_ids))
+    return await run_off_loop(run_coroutine_blocking, _read_choices_here, user_id, list(connection_ids))
 
 
-async def _read_boards_here(user_id: Any, connection_ids: Iterable[str]) -> dict[str, Optional[list[dict]]]:
-    """:func:`read_boards` on the loop it is awaited on — only a worker thread's own."""
+async def _read_choices_here(user_id: Any, connection_ids: Iterable[str]) -> dict[str, Optional[list[dict]]]:
+    """:func:`read_account_choices` on the loop it is awaited on — only a worker thread's own. The keyless
+    agent-worker asks ``back`` (``services/agent_network_ops``)."""
     import uuid as uuid_mod
+
+    from app.services import agent_network_ops
+
+    if agent_network_ops.keyless():
+        ids = [str(c) for c in connection_ids]
+        try:
+            return agent_network_ops.ask(agent_network_ops.READ_CHOICES, user_id, {"connection_ids": ids})
+        except Exception:  # noqa: BLE001 — as below
+            logger.warning("[GRAPH:settings] choices of %s unread", ids, exc_info=True)
+            return dict.fromkeys(ids)
 
     from app.database import SessionLocal
     from app.models.social_connection import SocialConnection
-    from app.services.connectors import pinterest
 
     out: dict[str, Optional[list[dict]]] = {}
     db = SessionLocal()
@@ -366,31 +392,32 @@ async def _read_boards_here(user_id: Any, connection_ids: Iterable[str]) -> dict
             try:
                 conn = db.query(SocialConnection).filter(SocialConnection.id == uuid_mod.UUID(str(cid)),
                                                          SocialConnection.user_id == uuid_mod.UUID(str(user_id))).first()
-                out[str(cid)] = await pinterest.list_boards(db, conn) if conn is not None else None
-            except Exception:  # noqa: BLE001 — a board list is a planner fact, never a failed turn
-                logger.warning("[GRAPH:settings] boards of %s unread", cid, exc_info=True)
+                key = choice_key(conn.platform) if conn is not None else None
+                out[str(cid)] = await provider(conn.platform).account_choices(db, conn, key) if key else None
+            except Exception:  # noqa: BLE001 — a list of choices is a planner fact, never a failed turn
+                logger.warning("[GRAPH:settings] choices of %s unread", cid, exc_info=True)
                 out[str(cid)] = None
     finally:
         db.close()
     return out
 
 
-async def load_boards(state: Any) -> None:
-    """The boards of each Pinterest account on a board post, kept for the turn (:data:`BOARDS_KEY`)."""
-    pins = pinterest_on_board(state)
-    known = dict(state.get(BOARDS_KEY) or {})
-    missing = [c for c in pins if c not in known]
+async def load_account_choices(state: Any) -> None:
+    """The choices of each account on a board post that has its own, kept for the turn (:data:`ACCOUNT_CHOICES_KEY`)."""
+    accounts = choosing_accounts(state)
+    known = dict(state.get(ACCOUNT_CHOICES_KEY) or {})
+    missing = [c for c in accounts if c not in known]
     if missing and state.get("_user_id"):
-        known.update(await read_boards(state.get("_user_id"), missing))
-    state[BOARDS_KEY] = known
+        known.update(await read_account_choices(state.get("_user_id"), missing))
+    state[ACCOUNT_CHOICES_KEY] = known
 
 
-def boards_of(state: Any, connection_id: str) -> Optional[list[dict]]:
-    """The account's boards: this turn's read, else read now (worker thread: its own event loop)."""
-    known = dict(state.get(BOARDS_KEY) or {})
+def choices_of(state: Any, connection_id: str) -> Optional[list[dict]]:
+    """The account's own choices: this turn's read, else read now (worker thread: its own event loop)."""
+    known = dict(state.get(ACCOUNT_CHOICES_KEY) or {})
     if connection_id not in known:
-        known.update(asyncio.run(_read_boards_here(state.get("_user_id"), [connection_id])))
-        state[BOARDS_KEY] = known
+        known.update(asyncio.run(_read_choices_here(state.get("_user_id"), [connection_id])))
+        state[ACCOUNT_CHOICES_KEY] = known
     return known.get(connection_id)
 
 
@@ -631,7 +658,8 @@ async def settings_retry(state: Any, plan: Any, retry: Mapping) -> tuple[list[di
 
 
 __all__ = [
-    "BOARDS_KEY", "DECLARATIONS", "REPLANNED", "account_bound", "allowed_text", "boards_of", "creator_preview",
-    "default", "field_specs", "fill_generated", "generatable", "is_declaration", "label", "load_boards",
+    "ACCOUNT_CHOICES_KEY", "DECLARATIONS", "REPLANNED", "account_bound", "allowed_text", "choice_key", "choices_of",
+    "creator_preview",
+    "default", "field_specs", "fill_generated", "generatable", "is_declaration", "label", "load_account_choices",
     "RETRY_KEY", "ask_replan", "replan_line", "settings_block", "settings_retry", "take_retry", "type_text",
 ]

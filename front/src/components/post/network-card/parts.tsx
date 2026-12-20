@@ -89,6 +89,7 @@ const ENTITY_TONE: Record<CardPlatform, string> = {
   google_business: "text-[#1a73e8] dark:text-[#8ab4f8]",
   mastodon: "text-[#6364ff] dark:text-[#8c8dff]",
   telegram: "text-[#3390ec] dark:text-[#6ab2f2]",
+  discord: "text-[#006ce7] dark:text-[#00a8fc]",
   youtube: "text-[#065fd4] dark:text-[#3ea6ff]",
 }
 

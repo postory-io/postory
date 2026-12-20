@@ -65,8 +65,8 @@ async def _wait(caller, body: dict, seconds: float) -> dict:
     """Read the generation until it is done or ``seconds`` pass."""
     deadline = time.monotonic() + max(0.0, seconds)
     generation_id = parse_uuid(body["generation_id"], "generation_id")
-    # The start's takes, and the mark that it only repeated an earlier one, outlive the reads.
-    kept = {k: body[k] for k in ("variant_ids", "replayed") if body.get(k)}
+    # The start's takes, the model it made the user's, and the mark that it only repeated an earlier one, outlive the reads.
+    kept = {k: body[k] for k in ("variant_ids", "replayed", "new_default_models") if body.get(k)}
     while body.get("status") == "pending" and time.monotonic() < deadline:
         await anyio.sleep(POLL_S)
         body = await anyio.to_thread.run_sync(image_ops.read, caller, generation_id)
@@ -84,6 +84,7 @@ async def _wait(caller, body: dict, seconds: float) -> dict:
 async def generate_image(
     prompt: Prompt = None,
     model: Optional[ImageModelId] = None,
+    model_once: Optional[bool] = None,
     aspect_ratio: Optional[Aspect] = None,
     resolution: Optional[Resolution] = None,
     post_id: OptionalPostId = None,
@@ -99,8 +100,9 @@ async def generate_image(
     """Make an AI image and put it on a draft or in the media library.[$ Paid, in| In$] two
     calls: a [$free price|quote$], then the start.
 
-    **1. [$Price|Quote$]** (no token): `prompt`; optional `model` (default Seedream 5.5),
-    `aspect_ratio` (default 4:5; a character or place sheet keeps its own), `resolution`. `post_id` (+ `part`) puts it on
+    **1. [$Price|Quote$]** (no token): `prompt`; optional `model` (default: the
+    user's own, else Nano Banana 3; one sent becomes their default; `model_once` true:
+    not (your pick, or for now only)), `aspect_ratio` (default 4:5; a character or place sheet keeps its own), `resolution`. `post_id` (+ `part`) puts it on
     that draft part; else the library, in `folder` (id or name). `@slug` in
     `prompt` (`list_elements`) puts the item's text and images in. `skill` (id
     or slug, `list_skills`): a general or image skill the image follows; an avatar or
@@ -128,7 +130,8 @@ async def generate_image(
     """
     caller = resolve_caller()
     request = {
-        "prompt": prompt, "model": model, "aspect_ratio": aspect_ratio,
+        "prompt": prompt, "model": model, "model_once": True if model and model_once else None,
+        "aspect_ratio": aspect_ratio,
         "resolution": resolution, "post_id": parse_uuid(post_id, "post_id") if post_id else None,
         "part": part, "folder": folder, "skill": media_ref(skill),
         "write_prompt": True if write_prompt else None,

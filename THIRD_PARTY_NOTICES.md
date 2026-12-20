@@ -38,7 +38,7 @@ itself: MIT). Each icon stays under the licence of the set it comes from.
 | Lucide | `Lu…` | ISC ([LICENSES/icons.txt](LICENSES/icons.txt)) | Copyright Lucide Icons and Contributors. |
 | Themify Icons | `Tfi…` | SIL Open Font License 1.1, as its upstream licenses the icon font (its code: MIT; react-icons lists the set as MIT) ([LICENSES/icons.txt](LICENSES/icons.txt), [LICENSES/OFL-1.1.txt](LICENSES/OFL-1.1.txt)) | [themify.me](https://themify.me/themify-icons). |
 
-The brand icons (X, Instagram, Facebook, LinkedIn, Threads, TikTok, Pinterest, Bluesky, Mastodon, Telegram, YouTube,
+The brand icons (X, Instagram, Facebook, LinkedIn, Threads, TikTok, Pinterest, Bluesky, Mastodon, Telegram, Discord, YouTube,
 OpenAI, Claude, Grok, Gemini, Notion and the others) depict marks that belong to their owners. They are used only to
 name the service a feature connects to, never to suggest that its owner endorses Postory.
 

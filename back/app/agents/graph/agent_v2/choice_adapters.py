@@ -6,7 +6,7 @@
   user's own chat (``account_data.run_op``). Every network fact is the provider's (``account_choice_fields``,
   ``creatable_choice``): nothing here names a network.
 * What it made is this turn's (:data:`CHOICES_KEY`, by the action's number) and joins the turn's list of the
-  account's choices (``schedule_settings.BOARDS_KEY``), so a later ``schedule`` set_settings of the same batch
+  account's choices (``schedule_settings.ACCOUNT_CHOICES_KEY``), so a later ``schedule`` set_settings of the same batch
   whose value is ``"$N"`` (:func:`choice_ref`) sets it (:func:`with_made_choices`), as the board list then holds it.
 * Undo: the settings card's Undo puts a post's earlier setting back; the choice itself stays on the network (no
   provider deletes one here), and its reply line says so.
@@ -112,10 +112,10 @@ def _word(platform: Any, key: str) -> str:
 
 
 def _remember(state: Any, connection_id: str, choice: dict, known_read: Optional[list]) -> None:
-    """The made (or found) choice in the turn's list of the account's choices (``BOARDS_KEY``)."""
-    from app.agents.graph.pipeline.schedule_settings import BOARDS_KEY
+    """The made (or found) choice in the turn's list of the account's choices (``ACCOUNT_CHOICES_KEY``)."""
+    from app.agents.graph.pipeline.schedule_settings import ACCOUNT_CHOICES_KEY
 
-    known = dict(state.get(BOARDS_KEY) or {})
+    known = dict(state.get(ACCOUNT_CHOICES_KEY) or {})
     listed = known.get(connection_id)
     if listed is None:
         listed = known_read
@@ -124,7 +124,7 @@ def _remember(state: Any, connection_id: str, choice: dict, known_read: Optional
     if entry["value"] not in {str(b.get("value")) for b in listed}:
         listed.append(entry)
     known[connection_id] = listed
-    state[BOARDS_KEY] = known
+    state[ACCOUNT_CHOICES_KEY] = known
 
 
 def _action_number(state: Any) -> Optional[str]:
@@ -193,12 +193,12 @@ def failure_line(code: str, message: str, who: str, word: str, name: str) -> str
 
 
 async def _read_choices(state: Any, connection_id: str) -> Optional[list]:
-    from app.agents.graph.pipeline.schedule_settings import BOARDS_KEY, read_boards
+    from app.agents.graph.pipeline.schedule_settings import ACCOUNT_CHOICES_KEY, read_account_choices
 
-    known = state.get(BOARDS_KEY) or {}
+    known = state.get(ACCOUNT_CHOICES_KEY) or {}
     if connection_id in known:
         return None
-    return (await read_boards(state.get("_user_id"), [connection_id])).get(connection_id)
+    return (await read_account_choices(state.get("_user_id"), [connection_id])).get(connection_id)
 
 
 async def run_choice(ctx: Any, action: ChoiceAction, made: dict) -> AsyncIterator[Union[Event, ActionResult]]:

@@ -36,6 +36,7 @@ import {
 import { analyticsPerson, applyRecordingPolicy } from "@/lib/analyticsSessionRecording";
 import { identifyWhenReady, resetWhenReady } from "@/lib/analyticsReady";
 import analytics from "@/lib/analytics";
+import { refreshSavedModels, syncSavedModels } from "@/lib/savedModels";
 import { dropUnsentExcept } from "@/lib/unsentDraft";
 import { markAccountDeleted, withAccountDeletedFlag } from "@/lib/accountDeletedFlag";
 
@@ -107,6 +108,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
         setUser(null);
       } else {
         setUserStatus(null);
+        // Before the app draws its pickers: they read what this puts in the browser's memory.
+        syncSavedModels(userData.id, userData.ai_models);
         setUser(userData);
 
         // Mirror this account into the stored-accounts list so it shows up in
@@ -139,6 +142,19 @@ export function AuthProvider({ children }: AuthProviderProps) {
     },
     [refreshStoredAccounts]
   );
+
+  // A model named in Claude, ChatGPT or another tab shows here when the user comes back to this one.
+  const signedIn = user !== null;
+  useEffect(() => {
+    if (!signedIn) return;
+    const look = () => { if (document.visibilityState === "visible") void refreshSavedModels({ soon: true }); };
+    document.addEventListener("visibilitychange", look);
+    window.addEventListener("focus", look);
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+      window.removeEventListener("focus", look);
+    };
+  }, [signedIn]);
 
   const refreshUser = useCallback(async () => {
     try {

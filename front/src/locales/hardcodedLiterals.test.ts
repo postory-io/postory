@@ -87,6 +87,7 @@ const BRAND_TOKENS = [
   "Stripe",
   "PayPal",
   "Telegram",
+  "Discord",
   "GitHub",
   "PostHog",
   "Buffer",

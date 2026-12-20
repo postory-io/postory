@@ -3,6 +3,7 @@
 import type { ComponentType, ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { BlueskyCard } from "./BlueskyCard"
+import { DiscordCard } from "./DiscordCard"
 import { FacebookCard } from "./FacebookCard"
 import { GoogleBusinessCard } from "./GoogleBusinessCard"
 import { InstagramCard } from "./InstagramCard"
@@ -34,6 +35,7 @@ export const NETWORK_CARDS: Record<CardPlatform, ComponentType<NetworkCardProps>
   google_business: GoogleBusinessCard,
   mastodon: MastodonCard,
   telegram: TelegramCard,
+  discord: DiscordCard,
   youtube: YouTubeCard,
 }
 

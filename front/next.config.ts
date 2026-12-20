@@ -272,6 +272,8 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "**.tiktokcdn-eu.com" },
       // Pinterest avatars and Pin images.
       { protocol: "https", hostname: "i.pinimg.com" },
+      // Discord server icons.
+      { protocol: "https", hostname: "cdn.discordapp.com" },
       // X — avatars (pbs/abs).
       { protocol: "https", hostname: "**.twimg.com" },
       // Bluesky avatars and post images; a video post's poster is on its

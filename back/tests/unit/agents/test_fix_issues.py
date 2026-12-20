@@ -46,7 +46,7 @@ def _issue(cid, code, field="connection_id", kind="text", message="") -> dict:
 def test_each_issue_code_plans_its_fix_or_one_question(monkeypatch):
     from app.agents.graph.pipeline import schedule_settings
 
-    monkeypatch.setattr(schedule_settings, "boards_of", lambda state, cid: [{"value": "b1", "label": "Ideas"}]
+    monkeypatch.setattr(schedule_settings, "choices_of", lambda state, cid: [{"value": "b1", "label": "Ideas"}]
                         if cid == PIN else None)
     issues = [_issue(X, "text_too_long", "parts[0].text"),
               _issue(YT, "setting_required", "settings.title", "settings"),
@@ -59,7 +59,7 @@ def test_each_issue_code_plans_its_fix_or_one_question(monkeypatch):
     planned = fix.plan_fixes(_state(), issues, ACCOUNTS, split=False)
     assert planned["shorten"] == [X] and planned["split"] == []
     assert planned["generate"] == [(YT, "title")]
-    assert planned["board"] == [PIN]  # one board: that board
+    assert planned["choice"] == [(PIN, "board_id")]  # one board: that board
     asked = [(i["account_id"], i["kind"], i.get("key")) for i in planned["ask"]]
     # D6: privacy and made-for-kids are asked with their options, never written or filled.
     assert asked == [(YT, "choice", "privacy_status"), (YT, "choice", "made_for_kids"), (YT, "media", None),
@@ -70,13 +70,13 @@ def test_each_issue_code_plans_its_fix_or_one_question(monkeypatch):
 def test_a_board_of_several_is_asked_and_a_thread_ask_splits_only_where_threads_go(monkeypatch):
     from app.agents.graph.pipeline import schedule_settings
 
-    monkeypatch.setattr(schedule_settings, "boards_of", lambda state, cid: [
+    monkeypatch.setattr(schedule_settings, "choices_of", lambda state, cid: [
         {"value": "b1", "label": "Ideas"}, {"value": "b2", "label": "Work"}])
     issues = [_issue(PIN, "setting_required", "settings.board_id", "settings"),
               _issue(X, "text_too_long", "parts[0].text"), _issue(LI, "text_too_long", "parts[0].text")]
     planned = fix.plan_fixes(_state(), issues, ACCOUNTS, split=True)
     assert planned["split"] == [X] and planned["shorten"] == [LI]  # LinkedIn takes no threads: shortened
-    assert planned["ask"] == [{"account_id": PIN, "kind": "board", "key": "board_id", "platform": "pinterest",
+    assert planned["ask"] == [{"account_id": PIN, "kind": "account_choice", "key": "board_id", "platform": "pinterest",
                                "options": ["Ideas", "Work"]}]
 
 
@@ -100,7 +100,7 @@ MEDIA = {"account_id": YT, "kind": "media", "code": "media_required", "message":
 RECONNECT = {"account_id": TH, "kind": "reconnect", "code": "reconnect_required", "message": ""}
 CHOICE = {"account_id": YT, "kind": "choice", "key": "privacy_status", "platform": "youtube",
           "options": "private, public"}
-BOARD = {"account_id": PIN, "kind": "board", "key": "board_id", "platform": "pinterest", "options": ["Ideas"]}
+BOARD = {"account_id": PIN, "kind": "account_choice", "key": "board_id", "platform": "pinterest", "options": ["Ideas"]}
 OTHER = {"account_id": X, "kind": "other", "code": "too_many_links", "message": "Too many links."}
 NO_CHANNEL_ITEM = {"account_id": None, "kind": "no_channel"}
 TAIL = "Tell me and I'll set them."

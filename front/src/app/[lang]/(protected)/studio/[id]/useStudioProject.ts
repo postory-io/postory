@@ -6,6 +6,7 @@ import { useIntl } from "react-intl";
 import { CONNECTORS_CHANGED_EVENT, listConnectors } from "@/services/connectors";
 import { ensureNetworksLoaded, useNetworks } from "@/contexts/NetworksContext";
 import { isAvailableNetwork } from "@/lib/networkLimits";
+import { refreshSavedModels } from "@/lib/savedModels";
 import { useAuth } from "@/hooks/useAuth";
 import { useChatInputState } from "@/hooks/useChatInputState";
 import { useChatMessage } from "@/hooks/chat/useChatMessage";
@@ -75,8 +76,22 @@ export function useStudioProject() {
   // default from a moment earlier (the chip stayed "Sonnet 5.5").
   const selectedModel = chatInputState.state.selectedModel;
   const { setSelectedModel } = chatInputState.actions;
+  // The chat's model as the server last had it, and the one the last message was sent with: an answer on neither is one
+  // the message's words chose ("from now on write with Opus").
+  const serverModelRef = useRef<string | null>(null);
+  const sentModelRef = useRef<string | null>(null);
   const followTurnModel = useCallback((fresh: SessionDetail) => {
+    // The words may have named an image or video model too: the pills show it (`savedModels`).
+    const refreshed = refreshSavedModels();
     const answered = fresh.model;
+    const before = serverModelRef.current;
+    serverModelRef.current = answered?.slug ?? before;
+    if (answered?.picked && answered.slug !== before && answered.slug !== sentModelRef.current
+      && selectedModel?.slug === sentModelRef.current) {
+      // Once the account's models are read: the pick is already theirs there, with nothing to save again.
+      void refreshed.then(() => setSelectedModel({ slug: answered.slug, name: answered.name, picked: true }));
+      return;
+    }
     if (!answered || answered.picked || selectedModel?.picked) return;
     if (selectedModel?.slug === answered.slug) return;
     setSelectedModel({ slug: answered.slug, name: answered.name });
@@ -88,6 +103,7 @@ export function useStudioProject() {
   // the agent keeps the old setting.
   const formatsLoaded = chatInputState.referenceData !== null;
   const buildSendConfig = useCallback(() => {
+    sentModelRef.current = chatInputState.state.selectedModel?.slug ?? null;
     return {
       model: chatInputState.state.selectedModel || undefined,
       languages: chatInputState.state.selectedLanguages,
@@ -152,6 +168,9 @@ export function useStudioProject() {
     const now = session.socialConnectionIds ?? [];
     if (syncedRef.current !== session.id) {
       syncedRef.current = session.id;
+      serverModelRef.current = session.model?.slug ?? null;
+      // A chat begun on Home: its first message went with the model the chat was made with.
+      sentModelRef.current ??= serverModelRef.current;
       serverAccountsRef.current = now;
       chatInputState.actions.syncFromSession(session);
     } else if (serverAccounts && serverAccountsRef.current && serverAccountsRef.current.join(",") !== serverAccounts) {

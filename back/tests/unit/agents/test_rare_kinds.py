@@ -59,7 +59,8 @@ def test_the_common_kinds_are_as_they_were_and_manage_keeps_its_post_ops():
     lean, whole = _options(schema_for()), _options(batch_schema())
     assert {k: v for k, v in lean.items() if k != MANAGE} == {
         k: v for k, v in whole.items() if k not in RARE and k != MANAGE}
-    assert set(lean[MANAGE]["properties"]) == {"kind", "op", "targets"}
+    assert set(lean[MANAGE]["properties"]) == {
+        "kind", "op", "targets", "model_kind", "model"}  # 12-20: a model switch is asked for often, never after a load
     assert lean[MANAGE]["properties"]["op"] == whole[MANAGE]["properties"]["op"]
     assert MANAGE_OPEN_OPS < set(whole[MANAGE]["properties"]["op"]["enum"])
     assert all(op in whole[MANAGE]["description"] for op in whole[MANAGE]["properties"]["op"]["enum"])

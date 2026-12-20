@@ -300,7 +300,7 @@ async def create_draft(
     `share_preview`: a no-login `draft.preview_url`.
 
     `over_advice` (X): too long unless the user has Premium. `validation.issues`
-    block publishing, not saving. A card shows the user the whole post; the reply need not repeat it.
+    block publishing, not saving. A card shows the user the whole post: do not repeat it.
     """
     refuse_retired("create_draft", reply_to=reply_to)
     caller = resolve_caller()

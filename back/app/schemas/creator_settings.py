@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
@@ -34,7 +34,29 @@ LocalSubscriptions = create_model("LocalSubscriptions", **_FLAGS)
 LocalSubscriptionsUpdate = create_model("LocalSubscriptionsUpdate", __config__=ConfigDict(extra="forbid"), **_FLAGS)
 
 
+class AiModels(BaseModel):
+    """The AI models the user chose, one per kind (``services/model_choice``); null: Postory's default."""
+
+    text: Optional[str] = None
+    image: Optional[str] = None
+    video: Optional[str] = None
+
+
+ModelId = Annotated[str, Field(min_length=1, max_length=100)]
+
+
+class AiModelsUpdate(BaseModel):
+    """Only the kinds sent change; null gives one back to Postory's default."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: Optional[ModelId] = None
+    image: Optional[ModelId] = None
+    video: Optional[ModelId] = None
+
+
 class AgentPreferences(BaseModel):
+    ai_models: AiModels = Field(default_factory=AiModels)
     local_subscriptions: LocalSubscriptions = Field(default_factory=LocalSubscriptions)
     assistant_preferences: SectionPreferences = SectionPreferences()
     writer_preferences: SectionPreferences = SectionPreferences()
@@ -45,6 +67,7 @@ class SectionPreferencesUpdate(SectionPreferences):
 
 
 class AgentPreferencesUpdate(BaseModel):
+    ai_models: AiModelsUpdate = Field(default_factory=AiModelsUpdate)
     local_subscriptions: LocalSubscriptionsUpdate = Field(default_factory=LocalSubscriptionsUpdate)
     assistant_preferences: SectionPreferencesUpdate = SectionPreferencesUpdate()
     writer_preferences: SectionPreferencesUpdate = SectionPreferencesUpdate()

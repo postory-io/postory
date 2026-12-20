@@ -58,7 +58,7 @@ class _Body(BaseModel):
 class VideoQuoteBody(_Body):
     prompt: Optional[str] = Field(None, max_length=longest_prompt(), description="What happens in the clip, at most the model's `prompt_max` (the quote's `models`). Optional with a `start_image`.")
     prompt_as_is: Optional[bool] = Field(None, description="Send `prompt` to the model verbatim: no rewrite, no skills applied (a `skill` is still recorded). Needs a `prompt`.")
-    model: Optional[VideoModelId] = Field(None, description="The video model (default " + model_facts.default_label() + "); the quote's `models` lists each with its options" + sold(" and price") + ".")
+    model: Optional[VideoModelId] = Field(None, description="The video model (default: yours, `PATCH /generation-options/defaults`, else " + model_facts.default_label() + "); the quote's `models` lists each with its options" + sold(" and price") + ".")
     aspect_ratio: Optional[Aspect] = Field(None, description="Default 9:16; the model's `aspects` lists what it takes.")
     duration: Optional[int] = Field(None, ge=1, le=MAX_DURATION, description="Seconds; any length the model takes (`models[].durations`). Default the model's.")
     resolution: Optional[Resolution] = Field(None, description="Default the model's own.")

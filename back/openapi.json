@@ -1522,6 +1522,9 @@
       },
       "AgentPreferences": {
         "properties": {
+          "ai_models": {
+            "$ref": "#/components/schemas/AiModels"
+          },
           "assistant_preferences": {
             "$ref": "#/components/schemas/SectionPreferences",
             "default": {
@@ -1545,6 +1548,9 @@
       },
       "AgentPreferencesUpdate": {
         "properties": {
+          "ai_models": {
+            "$ref": "#/components/schemas/AiModelsUpdate"
+          },
           "assistant_preferences": {
             "$ref": "#/components/schemas/SectionPreferencesUpdate",
             "default": {
@@ -1564,6 +1570,93 @@
           }
         },
         "title": "AgentPreferencesUpdate",
+        "type": "object"
+      },
+      "AiModels": {
+        "description": "The AI models the user chose, one per kind (``services/model_choice``); null: Postory's default.",
+        "properties": {
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "video": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video"
+          }
+        },
+        "title": "AiModels",
+        "type": "object"
+      },
+      "AiModelsUpdate": {
+        "additionalProperties": false,
+        "description": "Only the kinds sent change; null gives one back to Postory's default.",
+        "properties": {
+          "image": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "video": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video"
+          }
+        },
+        "title": "AiModelsUpdate",
         "type": "object"
       },
       "AllReferencesResponse": {
@@ -7203,6 +7296,17 @@
             ],
             "title": "Category Id"
           },
+          "channel_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Id"
+          },
           "collaborators": {
             "anyOf": [
               {
@@ -8748,7 +8852,7 @@
                 "type": "null"
               }
             ],
-            "description": "A reply to part 1 sent after the last part, by the post's X, Threads, Bluesky, Instagram, Facebook, Mastodon or Telegram accounts only (`draft.first_comment_note` names the others); refused when no account of the post takes one. Checked against each account's own text limit (`422 first_comment_too_long`).",
+            "description": "A reply to part 1 sent after the last part, by the post's X, Threads, Bluesky, Instagram, Facebook, Mastodon, Telegram or Discord accounts only (`draft.first_comment_note` names the others); refused when no account of the post takes one. Checked against each account's own text limit (`422 first_comment_too_long`).",
             "title": "First Comment"
           },
           "first_comment_delay_seconds": {
@@ -10550,6 +10654,138 @@
           }
         },
         "title": "DefaultAccountAnswer",
+        "type": "object"
+      },
+      "DefaultModel": {
+        "properties": {
+          "chosen": {
+            "description": "False: Postory's own default, not your choice.",
+            "title": "Chosen",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "chosen"
+        ],
+        "title": "DefaultModel",
+        "type": "object"
+      },
+      "DefaultModels": {
+        "properties": {
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DefaultModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "$ref": "#/components/schemas/DefaultModel"
+          },
+          "video": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DefaultModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "DefaultModels",
+        "type": "object"
+      },
+      "DefaultModelsAnswer": {
+        "additionalProperties": true,
+        "properties": {
+          "acting_as": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acting As"
+          },
+          "default_models": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DefaultModels"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "DefaultModelsAnswer",
+        "type": "object"
+      },
+      "DefaultModelsBody": {
+        "additionalProperties": false,
+        "description": "Only the kinds sent change.",
+        "properties": {
+          "image": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The image model: its id or name, or `default`.",
+            "title": "Image"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The text model posts are written with: its slug or name, or `default`.",
+            "title": "Text"
+          },
+          "video": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The video model: its id or name, or `default`.",
+            "title": "Video"
+          }
+        },
+        "title": "DefaultModelsBody",
         "type": "object"
       },
       "DeleteBody": {
@@ -14099,7 +14335,7 @@
                 "type": "null"
               }
             ],
-            "description": "Alt text for screen readers, up to 1000 characters; sent with the post on X, Threads, Bluesky, LinkedIn, Instagram, Pinterest or Mastodon. Omitted: the library file's own alt.",
+            "description": "Alt text for screen readers, up to 1000 characters; sent with the post on X, Threads, Bluesky, LinkedIn, Instagram, Pinterest, Mastodon or Discord. Omitted: the library file's own alt.",
             "title": "Alt Text"
           },
           "asset_id": {
@@ -14155,7 +14391,7 @@
                 "type": "null"
               }
             ],
-            "description": "Alt text for screen readers, up to 1000 characters; sent with the post on X, Threads, Bluesky, LinkedIn, Instagram, Pinterest or Mastodon.",
+            "description": "Alt text for screen readers, up to 1000 characters; sent with the post on X, Threads, Bluesky, LinkedIn, Instagram, Pinterest, Mastodon or Discord.",
             "title": "Alt Text"
           },
           "file_name": {
@@ -15412,7 +15648,7 @@
                 "type": "null"
               }
             ],
-            "description": "The `slug` of the model that writes when none is named.",
+            "description": "The `slug` of the model that writes when none is named: yours, else Postory's.",
             "title": "Default Model"
           },
           "image": {
@@ -15451,6 +15687,16 @@
           },
           "text_credits": {
             "$ref": "#/components/schemas/TextCredits"
+          },
+          "video": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerationVideoOptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -15556,6 +15802,20 @@
           }
         },
         "title": "GenerationUsed",
+        "type": "object"
+      },
+      "GenerationVideoOptions": {
+        "properties": {
+          "default_model": {
+            "description": "The model a clip is made with when none is named; `POST /videos/quote` lists them all.",
+            "title": "Default Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "default_model"
+        ],
+        "title": "GenerationVideoOptions",
         "type": "object"
       },
       "GenerationWarning": {
@@ -17219,7 +17479,7 @@
                 "type": "null"
               }
             ],
-            "description": "The image model (default Seedream 5.5); `models` in the quote lists each.",
+            "description": "The image model (default: yours, `PATCH /generation-options/defaults`, else Nano Banana 3); `models` in the quote lists each.",
             "title": "Model"
           },
           "part": {
@@ -25465,7 +25725,7 @@
                 "type": "null"
               }
             ],
-            "description": "A reply to part 1 sent after the last part, by the post's X, Threads, Bluesky, Instagram, Facebook, Mastodon or Telegram accounts only (`draft.first_comment_note` names the others); refused when no account of the post takes one. Checked against each account's own text limit (`422 first_comment_too_long`).",
+            "description": "A reply to part 1 sent after the last part, by the post's X, Threads, Bluesky, Instagram, Facebook, Mastodon, Telegram or Discord accounts only (`draft.first_comment_note` names the others); refused when no account of the post takes one. Checked against each account's own text limit (`422 first_comment_too_long`).",
             "title": "First Comment"
           },
           "first_comment_delay_seconds": {
@@ -26899,7 +27159,7 @@
                 "type": "null"
               }
             ],
-            "description": "Alt text for screen readers, up to 1000 characters; sent with the post on X, Threads, Bluesky, LinkedIn, Instagram, Pinterest or Mastodon.",
+            "description": "Alt text for screen readers, up to 1000 characters; sent with the post on X, Threads, Bluesky, LinkedIn, Instagram, Pinterest, Mastodon or Discord.",
             "title": "Alt Text"
           },
           "file_name": {
@@ -37951,7 +38211,7 @@
                 "type": "null"
               }
             ],
-            "description": "A reply to part 1 sent after the last part, by the post's X, Threads, Bluesky, Instagram, Facebook, Mastodon or Telegram accounts only (`draft.first_comment_note` names the others); refused when no account of the post takes one. Checked against each account's own text limit (`422 first_comment_too_long`). `\"\"` removes it.",
+            "description": "A reply to part 1 sent after the last part, by the post's X, Threads, Bluesky, Instagram, Facebook, Mastodon, Telegram or Discord accounts only (`draft.first_comment_note` names the others); refused when no account of the post takes one. Checked against each account's own text limit (`422 first_comment_too_long`). `\"\"` removes it.",
             "title": "First Comment"
           },
           "first_comment_delay_seconds": {
@@ -41172,6 +41432,9 @@
             "title": "Access State",
             "type": "string"
           },
+          "ai_models": {
+            "$ref": "#/components/schemas/AiModels"
+          },
           "avatar_uploaded": {
             "default": false,
             "title": "Avatar Uploaded",
@@ -43518,7 +43781,7 @@
                 "type": "null"
               }
             ],
-            "description": "The video model (default HappyWan); the quote's `models` lists each with its options.",
+            "description": "The video model (default: yours, `PATCH /generation-options/defaults`, else HappyWan); the quote's `models` lists each with its options.",
             "title": "Model"
           },
           "part": {
@@ -46643,6 +46906,126 @@
           }
         ],
         "summary": "Bluesky Retry Analysis",
+        "tags": [
+          "Connectors"
+        ]
+      }
+    },
+    "/api/accounts/discord/auth-url": {
+      "get": {
+        "operationId": "auth_url_api_accounts_discord_auth_url_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetaAuthUrlResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Auth Url",
+        "tags": [
+          "Connectors"
+        ]
+      }
+    },
+    "/api/accounts/discord/callback": {
+      "post": {
+        "operationId": "callback_api_accounts_discord_callback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MetaCallbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Callback",
+        "tags": [
+          "Connectors"
+        ]
+      }
+    },
+    "/api/accounts/discord/{connection_id}/channels": {
+      "get": {
+        "operationId": "list_channels_api_accounts_discord__connection_id__channels_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountChoices"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Channels",
         "tags": [
           "Connectors"
         ]
@@ -66387,7 +66770,7 @@
         "x-postory-operation": "remove_media"
       },
       "patch": {
-        "description": "Set or clear one attachment's alt text (sent on X, Threads, Bluesky, LinkedIn, Instagram, Pinterest or Mastodon).",
+        "description": "Set or clear one attachment's alt text (sent on X, Threads, Bluesky, LinkedIn, Instagram, Pinterest, Mastodon or Discord).",
         "operationId": "patch_media_alt_api_v1_drafts__post_id__media__media_id__patch",
         "parameters": [
           {
@@ -68812,9 +69195,86 @@
         "x-postory-operation": "list_generation_options"
       }
     },
+    "/api/v1/generation-options/defaults": {
+      "patch": {
+        "description": "Choose the AI models your account uses when a request names none: in Postory, the\nAPI and every AI app, until you change them. `default` gives one back to Postory's\nown; an empty body only reads them. A model named in one request never changes them.\nA wrong one is `422 invalid_argument` with `allowed`.",
+        "operationId": "patch_default_models_api_v1_generation_options_defaults_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefaultModelsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefaultModelsAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "No API key, or an invalid or revoked one"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The key lacks the scope, or access is paused"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "A request parameter is not valid"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rate limit spent; see Retry-After"
+          }
+        },
+        "summary": "Patch Default Models",
+        "tags": [
+          "Generation"
+        ],
+        "x-postory-operation": "set_default_models"
+      }
+    },
     "/api/v1/generations": {
       "post": {
-        "description": "Postory's AI writes X, Threads, Bluesky, LinkedIn, Instagram, Facebook, YouTube, Pinterest, Mastodon or Telegram posts, as its chat does, and saves them\nas drafts: for a script or an automation with no AI of its own. A text you\nalready have needs none of it: `POST /posts` saves it. Nothing is published now.\nA field wins over the request's words. Waits up to\n20 s: a run still going is `queued` or `running` with `generation_id`, read with\n`GET /generations/{generation_id}`. A wrong model, post type, language or image\noption is `422 invalid_argument` with `allowed`; several accounts and no default\n`409 account_choice_required`; the same `idempotency_key` with another request\n`409 idempotency_conflict`.",
+        "description": "Postory's AI writes X, Threads, Bluesky, LinkedIn, Instagram, Facebook, YouTube, Pinterest, Mastodon, Telegram or Discord posts, as its chat does, and saves them\nas drafts: for a script or an automation with no AI of its own. A text you\nalready have needs none of it: `POST /posts` saves it. Nothing is published now.\nA field wins over the request's words. Waits up to\n20 s: a run still going is `queued` or `running` with `generation_id`, read with\n`GET /generations/{generation_id}`. A wrong model, post type, language or image\noption is `422 invalid_argument` with `allowed`; several accounts and no default\n`409 account_choice_required`; the same `idempotency_key` with another request\n`409 idempotency_conflict`.",
         "operationId": "post_generation_api_v1_generations_post",
         "requestBody": {
           "content": {
@@ -73497,7 +73957,8 @@
                 "youtube",
                 "pinterest",
                 "mastodon",
-                "telegram"
+                "telegram",
+                "discord"
               ],
               "title": "Network",
               "type": "string"
@@ -74182,7 +74643,7 @@
     },
     "/api/v1/posts/{post_id}/edit-on-network": {
       "post": {
-        "description": "Replace part 1's text of a post that went out, on its network, then\nPostory's copy. The live public post changes at once. Free. Networks that\ntake it: Facebook or Telegram. `409 not_editable`: no delivery\ntakes one now, each says why (`reason`).",
+        "description": "Replace part 1's text of a post that went out, on its network, then\nPostory's copy. The live public post changes at once. Free. Networks that\ntake it: Facebook, Telegram or Discord. `409 not_editable`: no delivery\ntakes one now, each says why (`reason`).",
         "operationId": "post_edit_on_network_api_v1_posts__post_id__edit_on_network_post",
         "parameters": [
           {

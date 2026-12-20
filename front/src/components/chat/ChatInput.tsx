@@ -293,7 +293,8 @@ export function ChatInput({
     ? intl.formatMessage({ id: "chat.video_mode.placeholder_change", defaultMessage: "Say what to change in the video — e.g. “make the flowers sunflowers”" })
     : videoSettings.upscaler
     ? intl.formatMessage({ id: "chat.video_mode.placeholder_upscale", defaultMessage: "Attach a video and ask to upscale it" })
-    : videoModel
+    // The video model kept as theirs (`lib/savedModels`) is there for every message, a post's too.
+    : videoModel && (videoSettings.pickedHere || videoSettings.held)
     ? intl.formatMessage({ id: "chat.video_mode.placeholder", defaultMessage: "Describe the video — name each file's part, e.g. “start on Photo 1, music from Audio 2”" })
     : null
 

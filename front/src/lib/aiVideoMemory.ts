@@ -72,6 +72,14 @@ export function rememberComposerVideo(pick: AiVideoPick): void {
   safeLocalStorage.setItem(COMPOSER_KEY, JSON.stringify({ model, aspect, duration, resolution, sound }))
 }
 
+/** The model the account keeps as the user's (`lib/savedModels`), for the composer and the Generate window; null: none
+ * (the pill back to "AI Video"). The other settings stay: each model takes its nearest. */
+export function setVideoModel(model: string | null): void {
+  rememberVideoPick({ ...readVideoPick(), model })
+  if (model) rememberComposerVideo({ ...readComposerVideo(), model })
+  else forgetComposerVideo()
+}
+
 /**
  * A chat message's `video_defaults`: the composer's video settings, what a
  * video the user asks for in words is made with (words that name one win). Undefined when

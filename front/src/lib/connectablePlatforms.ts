@@ -25,6 +25,7 @@ const TILES = [
   { key: "google_business", flow: "callback" },
   { key: "mastodon", flow: "drawer" },
   { key: "telegram", flow: "drawer" },
+  { key: "discord", flow: "drawer" },
 ] as const satisfies readonly {
   key: string;
   flow: "direct" | "drawer" | "callback";

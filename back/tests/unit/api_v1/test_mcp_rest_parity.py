@@ -113,6 +113,8 @@ PARITY = _rows(
     bulk_drafts=({"bulk_drafts"}, {"POST /drafts/bulk"}),
     # AI post generation: what it takes and costs, a run, its result.
     list_generation_options=({"list_generation_options"}, {"GET /generation-options"}),
+    # The models everything is made with when none is named.
+    set_default_models=({"set_default_models"}, {"PATCH /generation-options/defaults"}),
     generate_post=({"generate_post"}, {"POST /generations"}),
     get_generation=({"get_generation"}, {"GET /generations/{generation_id}"}),
     # Post labels, the app's tags; `{label}` is the tools' `label`.
@@ -330,6 +332,8 @@ CHAT = {
         list_accounts={"turn:creator_block", "turn:chat_accounts_line"},
         # The default AI apps and the API use, read by get_my_settings and set by a manage op.
         set_default_account={"manage.set_default_account"},
+        # A model named in an action becomes the user's too (agent_v2/saved_models).
+        set_default_models={"manage.set_default_model"},
         get_posting_slots={"get_free_slots"},
         # An account's saved weekly times, their switch and finisher: read by part "posting_times", changed by the
         # posting_times action through update_publish_settings' own body, its card's Undo.

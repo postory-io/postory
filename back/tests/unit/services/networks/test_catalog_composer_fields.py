@@ -33,6 +33,7 @@ def test_each_provider_says_its_order_parts_first_comment_and_formatting():
         "google_business": (80, "none", False, "plain"),
         "mastodon": (90, "thread", True, "unicode"),
         "telegram": (100, "thread", True, "unicode"),
+        "discord": (105, "thread", True, "unicode"),
     }
 
 
@@ -44,18 +45,20 @@ def test_each_provider_says_what_goes_before_its_handle():
         "mastodon": "@",
         "youtube": "@",
         "telegram": "@",
+        "discord": "",
     }
 
 
 def test_the_catalog_lists_the_networks_in_their_order():
     # No user: the public networks; TikTok and Google Business Profile are in preview.
-    # Mastodon is public from the start (no app review), Telegram too;
+    # Mastodon is public from the start (no app review), Telegram and Discord too;
     # YouTube since Google verified its scopes; Instagram and Facebook since Meta's approval.
     assert [n["platform"] for n in networks_catalog()["networks"]] == [
         "x", "threads", "bluesky", "linkedin", "instagram", "facebook",
         "youtube", "pinterest",
         "mastodon",
         "telegram",
+        "discord",
     ]
     admin = type("Admin", (), {"is_admin": True})()
     assert [n["platform"] for n in networks_catalog(admin)["networks"]] == [
@@ -63,6 +66,7 @@ def test_the_catalog_lists_the_networks_in_their_order():
         "pinterest", "google_business",
         "mastodon",
         "telegram",
+        "discord",
     ]
 
 
@@ -113,7 +117,7 @@ def test_each_network_says_its_preview_layout():
     assert layouts == {"x": "feed_text", "threads": "feed_text", "bluesky": "feed_text",
                        "linkedin": "feed_text", "instagram": "media_first", "facebook": "feed_text", "tiktok": "media_first",
                        "pinterest": "media_first", "google_business": "feed_text",
-                       "mastodon": "feed_text", "telegram": "feed_text", "youtube": "media_first"}
+                       "mastodon": "feed_text", "telegram": "feed_text", "discord": "feed_text", "youtube": "media_first"}
     assert NetworkProvider.preview_layout == "feed_text"
 
 
@@ -198,6 +202,7 @@ def test_a_required_setting_with_no_default_is_marked_and_the_descriptor_validat
         "youtube", "pinterest",
         "mastodon",
         "telegram",
+        "discord",
     ]
 
 

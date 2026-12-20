@@ -21,6 +21,7 @@ const TILE_NOTES: Partial<Record<ConnectKey, MessageDescriptor>> = {
   linkedin: { id: "accounts.add.note.linkedin", defaultMessage: "Personal profile" },
   mastodon: { id: "accounts.add.note.mastodon", defaultMessage: "Any server" },
   telegram: { id: "accounts.add.note.telegram", defaultMessage: "Channels and groups" },
+  discord: { id: "accounts.add.note.discord", defaultMessage: "A server you manage" },
   google_business: { id: "accounts.add.note.google_business", defaultMessage: "Verified profile" },
 };
 

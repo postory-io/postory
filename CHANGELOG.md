@@ -19,6 +19,27 @@ how to update: [docs/updating.md](docs/updating.md). A step you must take by han
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-20
+
+### Added
+- A model you name or pick (text, image or video) stays your choice on every surface: the web app, the chat, MCP
+  (`set_default_models`) and the API (`PATCH /generation-options/defaults`); a model named once in an AI app is
+  remembered unless you say it is for that call only. Images now start on Nano Banana 3.
+- Discord is a channel: connect a server through your own Discord app and bot, pick a text or announcement channel for
+  each post; text, up to 10 images and videos, threads, a first comment, edit and delete. Self-host guide:
+  docs/networks/discord.md; settings `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN` and
+  `DISCORD_REDIRECT_URI`.
+
+### Fixed
+- The chat can read a Pinterest account's boards, make one, and edit a sent post again: the chat's worker holds no
+  encryption key, so these calls failed there; they now go through the back end.
+- Disconnecting or connecting a channel (X, Threads, LinkedIn, Bluesky) and saving a skill in Settings now update the
+  lists already open at once, with no wait for the tab to regain focus.
+- The `-sources` images of a release are built reliably: Alpine's build recipes and the cairo and pixman sources have
+  a second address when the first does not answer.
+- The repository's CLA check no longer fails on Dependabot's pull requests or when a pull request is closed; the
+  workflows move to current action versions, and Dependabot's monthly updates come as one pull request.
+
 ## [1.1.1] — 2026-12-20
 
 ### Changed

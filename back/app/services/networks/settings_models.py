@@ -366,6 +366,23 @@ class TelegramSettings(NetworkSettings):
     protect_content: bool = Field(False, json_schema_extra={"x-postory-applies-to": "every_part"})
 
 
+#: Where the composer reads a Discord server's channels (``api/routes/connectors_discord.py``).
+DISCORD_CHANNELS_PATH = "/api/accounts/discord/{connection_id}/channels"
+
+
+class DiscordSettings(NetworkSettings):
+    """The channel a post goes to (the user's to pick, no default: saved empty on a
+    draft, refused at schedule and publish until set; its choices are the server's
+    own), and how each message goes out (message flags ``SUPPRESS_NOTIFICATIONS``
+    and ``SUPPRESS_EMBEDS``). A thread's later part replies in the same channel."""
+
+    channel_id: str | None = Field(None, pattern=r"^\d+$", json_schema_extra={
+        **_extra(widget="account_choice"), NO_DEFAULT: True, OPTIONS: DISCORD_CHANNELS_PATH,
+    })
+    silent: bool = Field(False, json_schema_extra={"x-postory-applies-to": "every_part"})
+    disable_link_preview: bool = Field(False, json_schema_extra={"x-postory-applies-to": "every_part"})
+
+
 class NetworkSettingsInvalid(ValueError):
     """A settings save the provider model refused.
 

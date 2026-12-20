@@ -668,6 +668,10 @@ from app.api.routes.connectors_telegram import router as _telegram_router  # noq
 
 router.include_router(_telegram_router)
 
+from app.api.routes.connectors_discord import router as _discord_router  # noqa: E402
+
+router.include_router(_discord_router)
+
 from app.api.routes.connectors_youtube import router as _youtube_router  # noqa: E402
 
 router.include_router(_youtube_router)

@@ -37,6 +37,7 @@ Ref = str
 QUOTE = "exactly as the user gives it"
 FROM_SKILL = "A skill sets the shape, the user didn't."
 MODEL_WORDS = "The model as they wrote it."
+MODEL_ONCE = "They want it for this one only."
 DAY_ONLY = "at holds a day they named with no hour or part of the day: code asks the hour."
 AT_ZONE = "A zone the user names ('15:00 UTC'): IANA name or offset; at is then as they said it, not converted."
 
@@ -61,6 +62,7 @@ class ImageAsk(BaseModel):
     aspect_from_skill: bool = Field(default=False, description=FROM_SKILL)
     model: str = ""
     model_words: str = Field(default="", description=MODEL_WORDS)
+    model_once: bool = Field(default=False, description=MODEL_ONCE)
     resolution: str = ""
     from_photos: list[int] = Field(default_factory=list, description="Chat photo numbers the picture is made from.")
 
@@ -95,6 +97,7 @@ class CreateAction(_Action):
     brief: str = Field(description="The writer's self-contained instruction, never the post itself; no style or "
                        "story that needs personal facts the user did not give.")
     model: str = ""
+    model_once: bool = Field(default=False, description=MODEL_ONCE)
     post_type: str = ""
     count: int = Field(default=1, description="Posts to write, 1-10.")
     source: Literal["topic", "my_text", "link", "format"] = Field(
@@ -183,6 +186,7 @@ class EditAction(_Action):
     instruction: str = Field(default="", description="What to change in the text, self-contained; empty for a "
                              "media change alone.")
     model: str = ""
+    model_once: bool = Field(default=False, description=MODEL_ONCE)
     from_source: bool = Field(default=False, description="It adds facts from the chat's link or video.")
     photos: list[int] = Field(default_factory=list, description="Chat photo numbers (drawn ones too) to put on "
                               "the post.")
@@ -246,6 +250,7 @@ class ThreadAction(_Action):
                           "reordering: their words are kept.")
     every_part: bool = Field(default=False, description="The change is for the whole thread, no part named.")
     model: str = ""
+    model_once: bool = Field(default=False, description=MODEL_ONCE)
     from_source: bool = Field(default=False, description="It adds facts from the chat's link or video.")
     char_limit: Optional[int] = Field(default=None, description="Most characters per part the user named.")
     networks: list[str] = Field(default_factory=list, description="Networks the user names for a new thread; "
@@ -258,8 +263,8 @@ class Setting(BaseModel):
                      "(community_id, reply_settings, privacy_status, ...).")
     value: str = Field(description="JSON: true, 3, \"following\", \"https://x.com/i/communities/123\"; a YouTube "
                        "cover (thumbnail_media_id): a library file_id or the post's own media_id from get_post_setup "
-                       "as a JSON string; a Pinterest board: its board_id, on a post this call makes its name; null "
-                       "clears it.")
+                       "as a JSON string; a Pinterest board/Discord channel: its id, or name on a post made here; "
+                       "null clears.")
     photo: int = Field(default=0, description="A YouTube cover from a chat photo: its number (value then empty). "
                        "The cover is never put on the post's media.")
     shortened: bool = Field(default=False, description="value is the user's own title cut to the network's limit.")
@@ -319,7 +324,8 @@ MANAGE_POSTS = (
     "save_draft: into their drafts; archive: on a card they confirm; restore: an archived post (cal: ref) back; "
     "open: a calendar post (cal: ref) onto the board as it is; undo: the chat's last change, with targets those "
     "posts' last change; delete_forever: only the user deletes forever, in their Archive: the code answers with "
-    "the link, your message does not say it (no targets).")
+    "the link, your message does not say it (no targets). set_default_model: the model their texts, images or videos "
+    "are made with from now on, when they switch it and ask for nothing to make (model_kind, model).")
 _MANAGE_SETTINGS = (
     " Their own settings: set_instructions: a section's WHOLE text after the change; set_voice: writing in their "
     "style on an account; save_skill (new or changed, its cover too); delete_skill; save_element (new or changed), "
@@ -335,8 +341,10 @@ class ManageAction(_Action):
     kind: Literal["manage"]
     op: Literal["save_draft", "archive", "restore", "open", "undo", "delete_forever", "set_instructions",
                 "set_voice", "save_skill", "delete_skill", "save_element", "delete_element",
-                "set_default_account", "disconnect"]
+                "set_default_account", "set_default_model", "disconnect"]
     targets: list[Ref] = Field(default_factory=list)
+    model_kind: Literal["", "text", "image", "video"] = ""
+    model: str = Field(default="", description="set_default_model: a model of that kind; \"default\": Postory's own.")
     section: Literal["", "writer", "assistant", "account", "bio", "writing_profile", "posting_language"] = Field(
         default="", description="set_instructions: writer (how posts are written), assistant (how you answer), "
         "account (one account's own instructions); one account's bio, writing_profile or posting_language "
@@ -404,6 +412,7 @@ class ImageAction(_Action):
                                    "takes.")
     model: str = ""
     model_words: str = Field(default="", description=MODEL_WORDS)
+    model_once: bool = Field(default=False, description=MODEL_ONCE)
     resolution: str = ""
     part: int = Field(default=0, description="A thread's part it goes on, from 1; 0: part 1.")
     replace: int = Field(default=0, description="One target, an image that is no chat photo: its place among that part's "
@@ -465,6 +474,7 @@ class VideoAction(_Action):
                                "sent word for word.")
     model: str = Field(default="", description="Only one named: " + ", ".join(_VIDEO_NAMES) + ".")
     model_words: str = Field(default="", description=MODEL_WORDS)
+    model_once: bool = Field(default=False, description=MODEL_ONCE)
     aspect: Optional[Literal["9:16", "1:1", "16:9"]] = None
     aspect_from_skill: bool = Field(default=False, description=FROM_SKILL)
     seconds: int = 0

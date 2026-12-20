@@ -1,3 +1,4 @@
+import type { AiModels } from "./creator-settings";
 /**
  * TypeScript types for authentication matching backend Pydantic schemas
  */
@@ -46,6 +47,8 @@ export interface UserResponse {
   local_ai_providers?: LocalAiProvider[];
   /** Which providers the user turned on, by provider key. */
   local_subscriptions?: Partial<Record<string, boolean>>;
+  /** The AI models they chose (`lib/savedModels`). Absent on older servers. */
+  ai_models?: AiModels;
   id: string;
   email: string;
   name: string | null;

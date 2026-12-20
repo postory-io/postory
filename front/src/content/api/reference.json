@@ -1226,6 +1226,10 @@
       "rate_class": "WRITE",
       "scope": "postory:drafts"
     },
+    "set_default_models": {
+      "rate_class": "WRITE",
+      "scope": "postory:drafts"
+    },
     "set_repeat": {
       "rate_class": "WRITE",
       "scope": "postory:publish"

@@ -33,7 +33,7 @@ from uuid import UUID
 
 import anyio.to_thread
 
-from app.mcp import generation_media
+from app.mcp import generation_media, model_defaults
 from app.mcp.errors import McpFailure
 from app.edition_text import sold
 from app.models.post_generation import (
@@ -85,6 +85,8 @@ class _Run:
     attachment_ids: list[UUID] = field(default_factory=list)
     #: Its documents, as chat documents.
     document_ids: list[UUID] = field(default_factory=list)
+    #: The models the request named that became the user's own (``model_defaults.keep``'s answer).
+    new_defaults: dict[str, Any] = field(default_factory=dict)
 
 
 def _session():
@@ -206,6 +208,7 @@ def _read_fields(db, caller, user, params: dict, run: _Run) -> None:
     """The caller's fields, each a value Postory offers, as the turn takes them (``generation_turn``)."""
     from app.mcp import generation_options as options
     from app.mcp.draft_accounts import resolve_targets
+    from app.services import model_choice
 
     fields = run.fields
     catalogue = options.catalogue(db) if any(params.get(k) for k in ("model", "post_type", "language")) else {}
@@ -219,7 +222,7 @@ def _read_fields(db, caller, user, params: dict, run: _Run) -> None:
         if params.get(key) is not None:
             fields[key] = params[key]
     if params.get("image") is not None:
-        fields["image"] = options.checked_image(params["image"]) or {}
+        fields["image"] = options.checked_image(params["image"], model_choice.image(user.agent_preferences)) or {}
     if params.get("skills"):
         run.skill_ids = list(dict.fromkeys(_skill(db, user.id, ref).id for ref in params["skills"]))
         fields["skills"] = [str(i) for i in run.skill_ids]
@@ -331,7 +334,7 @@ async def generate(caller, params: dict) -> dict:
     body = await read(caller, generation_id, WAIT_S, replayed=not started)
     if started and body["status"] == FAILED:
         await anyio.to_thread.run_sync(_raise_undone, caller, generation_id)
-    return body
+    return {**body, **run.new_defaults}
 
 
 def _raise_undone(caller, generation_id: UUID) -> None:
@@ -379,7 +382,8 @@ async def _start(caller, params: dict, claim, run: _Run, made: list[str]) -> boo
     this call made, for :func:`_refused`."""
     from app.agents.generation_turn import GenerationInput
     from app.models.user import User
-    from app.schemas.session import CreateSessionRequest, SendMessageRequest
+    from app.schemas.session import CreateSessionRequest, ModelOption, SendMessageRequest
+    from app.services import model_choice
     from app.services.adk_session import get_session
     from app.services.post_generations import NotDispatchable
     from app.services.sessions.chat import dispatch_turn
@@ -408,6 +412,9 @@ async def _start(caller, params: dict, claim, run: _Run, made: list[str]) -> boo
             )
             session = await get_session(user.id, run.session_id, with_events=False)
         sent: dict[str, Any] = {"message": params["request"]}
+        # The model the user chose as theirs writes what names none, in an older chat too.
+        if not run.fields.get("model") and (mine := model_choice.text_option(db, user.agent_preferences)):
+            sent["model"] = ModelOption(**mine)
         if run.skill_ids:
             sent["skill_ids"] = run.skill_ids
         if run.attachment_ids:
@@ -429,9 +436,14 @@ async def _start(caller, params: dict, claim, run: _Run, made: list[str]) -> boo
         except (ChatLimitReached, ChatAlreadyGenerating, EditSaveInProgress) as exc:
             raise _busy() from exc
         db.commit()
-        return True
     finally:
         db.close()
+    if not params.get("model_once") and caller.created_via != "api":
+        run.new_defaults = await anyio.to_thread.run_sync(partial(
+            model_defaults.keep, caller.user_id, text=run.fields.get("model"),
+            image=(run.fields.get("image") or {}).get("model"),
+        ))
+    return True
 
 
 def _chat_state(caller) -> dict[str, Any]:

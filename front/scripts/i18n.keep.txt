@@ -79,3 +79,6 @@ AGPL-3.0
 Python
 TypeScript
 curl -fsSL https://raw.githubusercontent.com/postory-io/postory/main/install.sh | sh
+View Channels
+Send Messages, Embed Links, Attach Files
+Read Message History

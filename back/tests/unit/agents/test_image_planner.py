@@ -243,13 +243,13 @@ def test_the_card_has_the_s3_shape_and_validates_as_an_action_card():
 
 
 @pytest.mark.parametrize("chosen, model, tier", [
-    (None, DEFAULT_MODEL, "2K"),  # no settings: the default model's default tier
+    (None, DEFAULT_MODEL, "1K"),  # no settings: the default model's default tier
     ({"model": "google/gemini-nano-banana-3", "resolution": "4K"}, "google/gemini-nano-banana-3", "4K"),
     ({"model": "x-ai/grok-imagine-image-2.0", "resolution": "2K"}, "x-ai/grok-imagine-image-2.0", "2K"),
     # A tier the model lacks: its default (Seedream draws only 2K, GPT Image 2.6 only 1K).
     ({"model": "bytedance-seed/seedream-5-5", "resolution": "1K"}, "bytedance-seed/seedream-5-5", "2K"),
     ({"model": "openai/gpt-image-2.6-flare", "resolution": "4K"}, "openai/gpt-image-2.6-flare", "1K"),
-    ({"resolution": "16K"}, DEFAULT_MODEL, "2K"),  # unknown: dropped
+    ({"resolution": "16K"}, DEFAULT_MODEL, "1K"),  # unknown: dropped
 ])
 def test_a_card_takes_the_users_tier_when_its_model_has_it(chosen, model, tier):
     from app.agents.shared.constants import TURN_IMAGE_DEFAULTS_KEY

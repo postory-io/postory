@@ -246,3 +246,25 @@ def test_me_lists_the_registry_providers_only_where_local_ai_is_available(client
          "capabilities": list(spec.capabilities), "transport": spec.transport}
         for key, spec in PROVIDERS.items() if on[spec.transport]
     ]
+
+
+def test_the_ai_models_are_kept_one_kind_at_a_time(client, db, user):
+    """A pick in the app is the user's everywhere; null gives a kind back; sign-in's user carries them."""
+    from app.services.images.models import IMAGE_MODELS
+    from app.services.videos.models import VIDEO_MODELS
+
+    hdr, image, video = auth_headers(user), list(IMAGE_MODELS)[-1], list(VIDEO_MODELS)[-1]
+
+    def put(**models):
+        return client.put("/api/creator-settings", json=_full_payload(ai_models=models), headers=hdr)
+
+    assert_status(put(image=image), 200)
+    assert put(video=video).json()["agent_preferences"]["ai_models"] == {"text": None, "image": image, "video": video}
+    assert client.get("/api/auth/me", headers=hdr).json()["ai_models"] == {"text": None, "image": image, "video": video}
+    assert put(image=None).json()["agent_preferences"]["ai_models"] == {"text": None, "image": None, "video": video}
+    # A save of the instructions alone leaves them; a model that isn't there is refused whole.
+    assert_status(client.put("/api/creator-settings", json=_full_payload(), headers=hdr), 200)
+    assert_status(put(image="nope", video=None), 422)
+    assert_status(put(music="x"), 422)
+    db.expire_all()
+    assert user.agent_preferences["ai_models"] == {"video": video}

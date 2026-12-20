@@ -899,6 +899,15 @@
     false,
     "Set the default account"
   ],
+  "set_default_models": [
+    "postory:drafts",
+    "WRITE",
+    "WRITE",
+    false,
+    true,
+    false,
+    "Set the default AI models"
+  ],
   "set_repeat": [
     "postory:drafts postory:publish",
     "PUBLISH",

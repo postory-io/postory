@@ -4,7 +4,8 @@
 The catalogue is the app's own: the text models, post types and languages of ``/api/references``
 (:func:`catalogue`), the lengths a chat takes (``schemas.session``), the image settings and prices the
 composer's (``services/images/models``), the text prices the chat's (``plans.credit_costs``) and the
-default text model the composer's (``reference.references_with_default``). ``generate_post`` checks its
+default text model the composer's (``reference.references_with_default``); each default is the user's own choice
+where they made one (``mcp/model_defaults``). ``generate_post`` checks its
 fields against the same catalogue (:func:`pick`, :func:`checked_image`).
 
 Claude's own connector gets no ``image``: AI images are not offered there (``claude_catalog``).
@@ -105,10 +106,10 @@ def pick(choices: list[dict], value: str, field: str) -> dict:
     )
 
 
-def _offered(given: dict) -> bool:
+def _offered(given: dict, preferred: Optional[str] = None) -> bool:
     """Only what the composer's image icon offers (``GET /api/images/models``): a model of the catalogue
     (a subscription model only while this user enabled its provider), one of its shapes, and a tier that
-    model draws (with no model: the default model's)."""
+    model draws (with no model: ``preferred``'s, the user's chosen one, or the default model's)."""
     from app.services.images.models import ASPECTS, DEFAULT_MODEL, IMAGE_MODELS
     from app.services.llm.local_ai import validate_model
 
@@ -120,18 +121,21 @@ def _offered(given: dict) -> bool:
         return False
     if given.get("aspect") is not None and given["aspect"] not in ASPECTS:
         return False
-    model = IMAGE_MODELS.get(given.get("model") or DEFAULT_MODEL)
     resolution = given.get("resolution")
-    return resolution is None or (model is not None and model.resolution(resolution) is not None)
+    if resolution is None:
+        return True
+    names = [given["model"]] if given.get("model") else [preferred, DEFAULT_MODEL]
+    models = [IMAGE_MODELS[name] for name in names if name in IMAGE_MODELS]
+    return any(model.resolution(resolution) is not None for model in models)
 
 
-def checked_image(value) -> Optional[dict]:
+def checked_image(value, preferred: Optional[str] = None) -> Optional[dict]:
     """The image settings asked for, unset fields left out (None: none); a value the composer does not
     offer is ``invalid_argument`` listing what it offers."""
     given = value.model_dump(exclude_none=True) if hasattr(value, "model_dump") else dict(value or {})
     if not given:
         return None
-    if not _offered(given):
+    if not _offered(given, preferred):
         options = image_options()
         raise McpFailure(
             f"image is not one Postory offers: model one of {named([m['id'] for m in options['models']])}; "
@@ -173,20 +177,23 @@ def _image(options: dict) -> dict:
 def run_list(caller) -> dict:
     """``list_generation_options``. Worker thread."""
     from app.database import SessionLocal
+    from app.mcp import model_defaults
+    from app.models.user import User
     from app.plans import credit_costs
-    from app.services.reference import references_with_default
 
     db = SessionLocal()
     try:
         options = catalogue_options(db)
-        default_model = references_with_default(db)["default_model_slug"]
+        row = db.query(User.agent_preferences).filter(User.id == caller.user_id).one_or_none()
+        mine = model_defaults.current(db, row[0] if row else None)
     finally:
         db.close()
     image = options.pop("image")
     costs = credit_costs()
-    out = {**options, "default_model": default_model, "text_credits": {k: costs[k] for k in TEXT_PRICE_LINES}}
+    out = {**options, "default_model": mine["text"]["id"], "text_credits": {k: costs[k] for k in TEXT_PRICE_LINES}}
     if not getattr(caller, "claude_host", False):
-        out["image"] = _image(image)
+        out["image"] = {**_image(image), "default_model": mine["image"]["id"]}
+        out["video"] = {"default_model": mine["video"]["id"]}
     return out
 
 

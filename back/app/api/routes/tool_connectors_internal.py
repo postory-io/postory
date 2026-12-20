@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from typing import Any
+from typing import Any, TypeVar
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
@@ -54,11 +54,15 @@ class BrokerApproveRequest(_Ids):
     decision: str = Field(pattern="^(approve|deny)$")
 
 
+SignedModel = TypeVar("SignedModel", bound=BaseModel)
+
+
 def _refuse(status: int, code: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={"outcome": "refused", "code": code})
 
 
-async def _verified(request: Request, model: type[_Ids]) -> _Ids | JSONResponse:
+async def signed_request(request: Request, model: type[SignedModel]) -> SignedModel | JSONResponse:
+    """The request's body as ``model`` (it carries ``call_id``) once its signature holds, else the refusal."""
     secret = settings.tool_broker_secret
     if not secret:
         return _refuse(503, "broker_unavailable")
@@ -87,7 +91,7 @@ async def _verified(request: Request, model: type[_Ids]) -> _Ids | JSONResponse:
 @router.post("/call")
 async def broker_call(request: Request) -> JSONResponse:
     """One model tool call through a user's connection."""
-    parsed = await _verified(request, BrokerCallRequest)
+    parsed = await signed_request(request, BrokerCallRequest)
     if isinstance(parsed, JSONResponse):
         return parsed
     outcome = await broker.call_tool(
@@ -101,7 +105,7 @@ async def broker_call(request: Request) -> JSONResponse:
 @router.post("/approve")
 async def broker_approve(request: Request) -> JSONResponse:
     """The user's Approve or Deny of a pending call, from the card-button turn."""
-    parsed = await _verified(request, BrokerApproveRequest)
+    parsed = await signed_request(request, BrokerApproveRequest)
     if isinstance(parsed, JSONResponse):
         return parsed
     outcome = await broker_approval.approve_pending(

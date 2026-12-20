@@ -237,6 +237,7 @@ NOT_AN_OPERATION: dict[str, str] = {
         "POST /api/accounts/x/callback", "POST /api/accounts/threads/callback",
         "POST /api/accounts/bluesky/auth-url", "POST /api/accounts/bluesky/callback",
         "POST /api/accounts/linkedin/callback", "POST /api/accounts/pinterest/callback",
+        "POST /api/accounts/discord/callback",
         "/api/accounts/google_business", "/api/accounts/mastodon", "/api/accounts/meta",
         "/api/accounts/telegram", "/api/accounts/tiktok", "/api/accounts/youtube",
     ),
@@ -271,6 +272,10 @@ NOT_AN_OPERATION: dict[str, str] = {
     "/internal/tool-connectors": (
         "OUTSIDE_BOTH: the agent-worker's own HMAC-signed call to back's broker, no user's "
         "act; a user's connector is never callable through Postory's MCP or API (confused deputy)."
+    ),
+    "/internal/agent-network": (
+        "The agent-worker's own HMAC-signed call to back, which holds the network keys the worker does not. What it "
+        "does for the chat (read a channel's choices, make a board, edit a sent post) MCP and the API do themselves."
     ),
     "/api/unsubscribe": "An email's unsubscribe link, token-authorised.",
     "/api/public": "The public review page a client opens by its token (no user).",

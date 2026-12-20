@@ -26,8 +26,8 @@ from tests.unit.mcp._media_support import encoded, error, store  # noqa: F401  (
 
 pytestmark = pytest.mark.db
 
+#: What an image is made with when the call names no model and the user chose none.
 NANO = IMAGE_MODELS["google/gemini-nano-banana-3"]
-SEEDREAM = IMAGE_MODELS["bytedance-seed/seedream-5-5"]
 
 
 @pytest.fixture()

@@ -179,7 +179,7 @@ async def test_get_post_setup_lists_a_pinterest_accounts_boards_and_reads_them_o
         reads.append(list(ids))
         return {i: [{"value": "b1", "label": "Recipes"}, {"value": "b2", "label": "Travel"}] for i in ids}
 
-    monkeypatch.setattr(schedule_settings, "read_boards", fake_read)
+    monkeypatch.setattr(schedule_settings, "read_account_choices", fake_read)
     monkeypatch.setattr("app.services.sessions.card_issues.load_card_facts",
                         lambda user_id, state: [{"accounts": [{"id": pin, "primary": True}, {"id": X}], "issues": []}])
     ctx = _ctx(posts=[{"id": "a", "post": "one"}])
@@ -189,6 +189,23 @@ async def test_get_post_setup_lists_a_pinterest_accounts_boards_and_reads_them_o
     assert "boards" not in out["accounts"][1]                                   # X has none
     await tools.get_post_setup(ctx, 1)
     assert reads == [[pin]]                                                     # the settings action reuses it
+
+
+async def test_get_post_setup_lists_a_discord_servers_channels(monkeypatch):
+    from app.agents.graph.pipeline import schedule_settings
+
+    server = str(uuid.uuid4())
+
+    async def fake_read(user_id, ids):
+        return {i: [{"value": "11", "label": "#general"}] for i in ids}
+
+    monkeypatch.setattr(schedule_settings, "read_account_choices", fake_read)
+    monkeypatch.setattr("app.services.sessions.card_issues.load_card_facts",
+                        lambda user_id, state: [{"accounts": [{"id": server, "primary": True}], "issues": []}])
+    ctx = _ctx(posts=[{"id": "a", "post": "one"}])
+    ctx.state[CONNECTED_ACCOUNTS_KEY] = [{"id": server, "platform": "discord", "username": None}]
+    out = await tools.get_post_setup(ctx, 1)
+    assert out["accounts"][0]["discord_channels"] == [{"channel_id": "11", "name": "#general"}]
 
 
 async def test_get_post_setup_lists_the_posts_media_and_library_by_the_ids_an_edit_takes(monkeypatch):

@@ -67,13 +67,13 @@ def ops(monkeypatch):
     async def said(state, text, *a, **k):
         return text
 
-    async def read_boards(user_id, cids):
+    async def read_account_choices(user_id, cids):
         reads.append(list(cids))
         return {c: [OLD, NEW] for c in cids}
 
     monkeypatch.setattr(account_data, "run_op", fake)
     monkeypatch.setattr("app.agents.graph.reply_language.localize_reply", said)
-    monkeypatch.setattr(specs, "read_boards", read_boards)
+    monkeypatch.setattr(specs, "read_account_choices", read_account_choices)
     return SimpleNamespace(calls=calls, answer=answer, reads=reads)
 
 
@@ -194,13 +194,13 @@ def test_the_name_kept_is_the_users_own_characters():
 # --- the adapter -------------------------------------------------------------------------------- #
 async def test_a_new_choice_is_made_by_the_operation_and_joins_the_turns_list(ops):
     ops.answer["create_account_choice"] = {"choice": NEW, "already_exists": False}
-    ctx = _ctx(**{specs.BOARDS_KEY: {PIN: [OLD]}})
+    ctx = _ctx(**{specs.ACCOUNT_CHOICES_KEY: {PIN: [OLD]}})
     out = await _all(ca.run_choice(ctx, _choice(), {}))
     assert ops.calls == [("create_account_choice", {"connection_id": PIN, "field": "board_id",
                                                     "name": "Postory test 11-29"})]
     assert out[-1].ok and 'Made the board "Postory test 11-29" on Pinterest @pins' in out[-1].text
     assert "Undo won't remove it" in out[-1].text and "delete the board on Pinterest" in out[-1].text
-    assert ctx.state[specs.BOARDS_KEY][PIN] == [OLD, NEW]
+    assert ctx.state[specs.ACCOUNT_CHOICES_KEY][PIN] == [OLD, NEW]
     assert ops.reads == []  # the turn's list was known: no second read
     assert ca.made_choice(ctx, 1) == {"connection_id": PIN, "key": "board_id", "value": "222",
                                       "label": "Postory test 11-29"}
@@ -210,16 +210,16 @@ async def test_an_unread_account_reads_its_list_once_after_the_make(ops):
     ops.answer["create_account_choice"] = {"choice": NEW, "already_exists": False}
     ctx = _ctx()
     await _all(ca.run_choice(ctx, _choice(), {}))
-    assert ops.reads == [[PIN]] and ctx.state[specs.BOARDS_KEY][PIN] == [OLD, NEW]
+    assert ops.reads == [[PIN]] and ctx.state[specs.ACCOUNT_CHOICES_KEY][PIN] == [OLD, NEW]
 
 
 async def test_a_same_name_choice_is_used_and_said_so(ops):
     ops.answer["create_account_choice"] = {"choice": NEW, "already_exists": True}
-    ctx = _ctx(**{specs.BOARDS_KEY: {PIN: [OLD, NEW]}})
+    ctx = _ctx(**{specs.ACCOUNT_CHOICES_KEY: {PIN: [OLD, NEW]}})
     out = await _all(ca.run_choice(ctx, _choice(), {}))
     assert out[-1].ok and "already has a board called \"Postory test 11-29\"" in out[-1].text
     assert "no second one" in out[-1].text
-    assert ctx.state[specs.BOARDS_KEY][PIN] == [OLD, NEW]
+    assert ctx.state[specs.ACCOUNT_CHOICES_KEY][PIN] == [OLD, NEW]
     assert ca.made_choice(ctx, 1)["value"] == "222"
 
 
@@ -233,10 +233,10 @@ async def test_a_same_name_choice_is_used_and_said_so(ops):
 ])
 async def test_a_failure_is_told_with_what_to_do_never_a_success(ops, raised, words):
     ops.answer["create_account_choice"] = raised
-    ctx = _ctx(**{specs.BOARDS_KEY: {PIN: [OLD]}})
+    ctx = _ctx(**{specs.ACCOUNT_CHOICES_KEY: {PIN: [OLD]}})
     out = await _all(ca.run_choice(ctx, _choice(), {}))
     assert not out[-1].ok and words in out[-1].text and "Made" not in out[-1].text
-    assert ctx.state[specs.BOARDS_KEY][PIN] == [OLD] and ca.made_choice(ctx, 1) is None
+    assert ctx.state[specs.ACCOUNT_CHOICES_KEY][PIN] == [OLD] and ca.made_choice(ctx, 1) is None
 
 
 async def test_no_account_that_takes_it_runs_nothing(ops):
@@ -248,15 +248,15 @@ async def test_no_account_that_takes_it_runs_nothing(ops):
 # --- set in the same batch -------------------------------------------------------------------- #
 async def test_a_later_setting_of_dollar_n_sets_what_it_made(ops, monkeypatch):
     ops.answer["create_account_choice"] = {"choice": NEW, "already_exists": False}
-    ctx = _ctx(**{specs.BOARDS_KEY: {PIN: [OLD]}})
+    ctx = _ctx(**{specs.ACCOUNT_CHOICES_KEY: {PIN: [OLD]}})
     await _all(ca.run_choice(ctx, _choice(), {}))
     ctx.state[RUN_SCOPE_KEY] = "a2"
     action = ca.with_made_choices(ctx, _set())
     change = action.settings[0]
     assert json.loads(change.value) == "222" and change.accounts == [PIN]
     # The settings op's board check reads the turn's list: the new board is in it, no read.
-    monkeypatch.setattr(specs, "read_boards", None)
-    assert "222" in {b["value"] for b in specs.boards_of(ctx.state, PIN)}
+    monkeypatch.setattr(specs, "read_account_choices", None)
+    assert "222" in {b["value"] for b in specs.choices_of(ctx.state, PIN)}
 
 
 async def test_a_dollar_n_that_made_nothing_stays_as_given(ops):

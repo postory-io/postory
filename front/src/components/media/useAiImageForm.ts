@@ -10,6 +10,7 @@ import { isFileOf } from "@/components/elements/elementReferences"
 import { elementTokens } from "@/components/elements/elementTokens"
 import type { ElementFile } from "@/types/elements"
 
+import { saveModel } from "@/lib/savedModels"
 import { useChatAttachments, type AttachmentItem } from "@/components/chat/attachments/useChatAttachments"
 import { MATCH_ASPECT, type AiImageModel, type AiImageModels, type AiImageReference, type AiImageResolution } from "@/services/aiImages"
 
@@ -103,6 +104,12 @@ export function useAiImageForm(models: AiImageModels | null, prefill: AiImagePre
   const elementImages = useElementImages(prompt, elements)
   const elementBlocked = elementImages.checking || elementImages.unknown || (elementTokens(prompt).length > 0 && !elements.loaded)
   const [model, setModel] = useState<string | null>(prefill?.model ?? null)
+  /** The user chose the model here: it is theirs from the Generate on; one an image was drawn with, or the default, is not. */
+  const [modelPicked, setModelPicked] = useState(false)
+  const pickModel = useCallback((id: string) => {
+    setModel(id)
+    setModelPicked(true)
+  }, [])
   const [aspect, setAspect] = useState<string | null>(prefill?.aspect ?? null)
   const [picked, setPicked] = useState<AiImagePickedPhoto[]>(prefill?.photos ?? [])
   // The order the photos were added in, stored and uploaded alike (`pickedKey`, `uploadKey`):
@@ -124,6 +131,7 @@ export function useAiImageForm(models: AiImageModels | null, prefill: AiImagePre
     takeForSend()
     setPrompt(next.prompt ?? "")
     setModel(next.model ?? null)
+    setModelPicked(false)
     setAspect(next.aspect ?? null)
     setPicked(next.photos ?? [])
     setOrder((next.photos ?? []).map((photo) => pickedKey(photo.ref.id)))
@@ -185,14 +193,15 @@ export function useAiImageForm(models: AiImageModels | null, prefill: AiImagePre
     setOrder((prev) => prev.filter((key) => key !== pickedKey(id)))
   }, [])
 
-  /** What a Generate used is what the next dialog starts with. */
+  /** The shape a Generate used, and the model when the user chose it, are what the next dialog starts with. */
   const remember = useCallback((usedModel: string, usedAspect: string) => {
-    rememberPick(usedModel, usedAspect)
-    setLastPick({ model: usedModel, aspect: usedAspect })
-  }, [])
+    rememberPick(modelPicked ? usedModel : null, usedAspect)
+    if (modelPicked) void saveModel("image", usedModel)
+    setLastPick(readLastPick())
+  }, [modelPicked])
 
   return {
-    prompt, setPrompt, elements, elementImages, elementBlocked, extraElementImages, ownPhotos, modelId, setModel, pickedModel, shape, setAspect, picked, photos, pick, unpick, uploads,
+    prompt, setPrompt, elements, elementImages, elementBlocked, extraElementImages, ownPhotos, modelId, setModel: pickModel, pickedModel, shape, setAspect, picked, photos, pick, unpick, uploads,
     photoCount, room, maxPhotos, references, editing, load, remember,
     /** The media on the post the new image takes the place of (an Edit). */
     replaceMediaId,

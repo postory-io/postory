@@ -9,6 +9,7 @@ import { readLastPick, rememberPick, type AiImagePick } from "@/components/media
 import { useAiImageModels } from "@/components/media/useAiImageModels"
 import { DEFAULT_ASPECT, resolutionFor } from "@/components/media/useAiImageForm"
 import type { AiVideoComposerValue } from "@/components/media/useAiVideoForm"
+import { onSavedModels, saveModel } from "@/lib/savedModels"
 import { MATCH_ASPECT } from "@/services/aiImages"
 import type { ModelOption } from "@/types/reference"
 import type { ChatPhoto, ImageDefaults, ImageTurnRequest, ImageTurnTarget, SessionPost } from "@/types/session"
@@ -153,6 +154,11 @@ export function useComposerImageSettings({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-time read of the browser's storage
     setLastPick(readLastPick())
   }, [])
+  // The account's model changed (an AI app, this chat's words): it is the pick, but under an example's hold.
+  useEffect(() => onSavedModels(() => {
+    setLastPick(readLastPick())
+    if (exampleScope === null) setModelChoice(null)
+  }), [exampleScope])
   const models = useAiImageModels(enabled)
   const defaultModel = useImageDefault(models)
   const base = lastPick
@@ -186,6 +192,7 @@ export function useComposerImageSettings({
   const setModel = useCallback((id: string) => {
     setModelChoice(id)
     rememberPick(id, null)
+    void saveModel("image", id)
   }, [])
   const setAspect = useCallback((aspect: string) => {
     setAspectChoice(aspect)

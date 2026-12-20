@@ -281,13 +281,13 @@ TOOL_CEILINGS = {
     "get_free_slots": 410, "get_post_stats": 410,
     "find_calendar_posts": 1_440, "look_at_photo": 1_110, "read_link": 430, "get_post_setup": 625,
     "get_my_settings": 1_520, "get_postory_help": 175, "get_connect_link": 550, "search_mentions": 535,
-    "get_my_replies": 935, "get_account_data": 800, "use_skill": 542, "use_connector": 395, "apply_actions": 26_900,  # 12-16 MEDIA: the audio kind's line and a video track's end, repeat and fade (26,767); 12-14: twelve rare kinds and manage's settings ops on demand (26,037; 37,673 before it, WHOLE_BATCH_CEILING); 12-13 its quote fields gone (37,673); 12-13 several library files in one edit (39,594; 39,466 before it); 12-12 a character's props (39,456); 12-12: share takes the chat's own link (39,416); 12-11 a changer keeps looks-only: motion, gestures, speech (39,298); a character's own voice and places (39,261); 12-11 a picture Element's text from the picture, not its prompt (38,800); start_now, part/of/series, next_step (38,740); 12-09 continue_video (38,361); a voice Element (38,206); from_images (38,098)
+    "get_my_replies": 935, "get_account_data": 800, "use_skill": 542, "use_connector": 395, "apply_actions": 27_040,  # 12-20 a model named stays the user's: model_once, set_default_model (27,031); 12-16 MEDIA: the audio kind's line and a video track's end, repeat and fade (26,767); 12-14: twelve rare kinds and manage's settings ops on demand (26,037; 37,673 before it, WHOLE_BATCH_CEILING); 12-13 its quote fields gone (37,673); 12-13 several library files in one edit (39,594; 39,466 before it); 12-12 a character's props (39,456); 12-12: share takes the chat's own link (39,416); 12-11 a changer keeps looks-only: motion, gestures, speech (39,298); a character's own voice and places (39,261); 12-11 a picture Element's text from the picture, not its prompt (38,800); start_now, part/of/series, next_step (38,740); 12-09 continue_video (38,361); a voice Element (38,206); from_images (38,098)
     "watch_video": 660,  # 12-16: a chat video read for what it says and shows
     "read_document": 770,  # A chat document read by number
 }
 
 #: apply_actions with every rare kind loaded.
-WHOLE_BATCH_CEILING = 40_890  # 12-16 a Set made or changed from its own fields (40,886)
+WHOLE_BATCH_CEILING = 41_720  # 12-20 a model named stays the user's (41,718); 12-16 a Set made or changed from its own fields (40,886)
 
 
 def _declarations() -> dict[str, str]:

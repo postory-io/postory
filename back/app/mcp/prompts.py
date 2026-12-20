@@ -39,7 +39,7 @@ from app.mcp import networks
 #: The rendered cap the tests hold every prompt to. Was 1100 from 1.8.2, for
 #: the price-and-yes step of X's billed per-post update in reply_inbox; that
 #: step left with the import product, so 1000 again (1.8.3:
-#: the longest render, plan_week, is 960).
+#: the longest render, plan_week, is 985 since Discord, 1.8.3: 960).
 MAX_PROMPT_CHARS = 1000
 TOPICS_MAX_CHARS = 200
 #: How far back a daily brief may start.
@@ -211,7 +211,7 @@ def render_plan_week(
         # posts=, each with its `scheduled_at`).
         "3. Save and schedule with `create_draft` posts= (10 per call, "
         "scheduled_at on my offset; connection_ids: all its accounts), unasked. "
-        "Tell me in a line per day what was queued (times, first words), not the texts.",
+        "Then one line per day: times and first words, not the texts.",
         DATA_RULE,
     ])
 

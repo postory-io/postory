@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { forgetComposerVideo, readComposerVideo, rememberComposerVideo, type AiVideoPick } from "@/lib/aiVideoMemory"
+import { onSavedModels, saveModel } from "@/lib/savedModels"
 import { subscriptionProviderOf } from "@/lib/localAi"
 import type { VideoDefaults } from "@/types/session"
 import { useAiVideoGeneration } from "@/components/media/useAiVideoGeneration"
@@ -40,11 +41,15 @@ export function useComposerVideoSettings(enabled: boolean) {
   const [saved, setSaved] = useState<AiVideoPick | null>(null)
   /** An example's settings hold this chat (`hold`): never remembered, its messages carry them, none if none. */
   const [held, setHeld] = useState(false)
+  /** The model was picked in this composer, for a video they are about to ask for; the one kept as theirs is no such word. */
+  const [pickedHere, setPickedHere] = useState(false)
   // Read after mount: localStorage during render is a hydration mismatch (frontend.md).
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-time read of the browser's storage
     setSaved(readComposerVideo())
   }, [])
+  // The account's model changed (an AI app, this chat's words): it is the pick, but under an example's hold.
+  useEffect(() => onSavedModels(() => { if (!held) setSaved(readComposerVideo()) }), [held])
 
   const models = useMemo(() => catalogue?.models ?? [], [catalogue])
   const model = models.find((m) => m.id === saved?.model) ?? null
@@ -80,9 +85,13 @@ export function useComposerVideoSettings(enabled: boolean) {
    * the window in an example's chat saved the example's model as the user's own; was: a save ended the hold).
    */
   const keep = useCallback((pick: AiVideoPick) => {
-    if (!held) rememberComposerVideo(pick)
+    if (!held) {
+      rememberComposerVideo(pick)
+      // A tool (an upscaler, a changer) is this browser's pick alone: it makes no new video.
+      if (pick.model && catalogue?.models.some((m) => m.id === pick.model)) void saveModel("video", pick.model)
+    }
     setSaved(pick)
-  }, [held])
+  }, [held, catalogue])
 
   /**
    * A pick of a model or tool taken off the list: set to its replacement, its settings the nearest it
@@ -104,6 +113,7 @@ export function useComposerVideoSettings(enabled: boolean) {
   }, [catalogue, saved, keep])
   const save = useCallback((next: AiVideoComposerValue) => {
     setRetiredFrom(null)
+    setPickedHere(true)
     keep({ model: next.model, ...next.choice })
   }, [keep])
 
@@ -122,7 +132,11 @@ export function useComposerVideoSettings(enabled: boolean) {
   /** The pill's ×: no model again ("AI Video"); under an example's hold only this chat's, the remembered pick kept. */
   const clear = useCallback(() => {
     setRetiredFrom(null)
-    if (!held) forgetComposerVideo()
+    setPickedHere(false)
+    if (!held) {
+      forgetComposerVideo()
+      void saveModel("video", null)
+    }
     setSaved(null)
   }, [held])
 
@@ -137,6 +151,7 @@ export function useComposerVideoSettings(enabled: boolean) {
   /** Another chat: the hold ends, the remembered pick back. */
   const release = useCallback(() => {
     setHeld(false)
+    setPickedHere(false)
     setSaved(readComposerVideo())
   }, [])
 
@@ -153,9 +168,9 @@ export function useComposerVideoSettings(enabled: boolean) {
   }, [held, saved, choice])
 
   return useMemo(() => ({ catalogue, model, upscaler, changer, heldSubscription, retiredFrom, choice, value, priceFor, save,
-    saveTool, pickChanger, clear, held, hold, release, heldDefaults }),
+    saveTool, pickChanger, clear, held, pickedHere, hold, release, heldDefaults }),
   [catalogue, model, upscaler, changer, heldSubscription, retiredFrom, choice, value, priceFor, save, saveTool, pickChanger,
-    clear, held, hold, release, heldDefaults])
+    clear, held, pickedHere, hold, release, heldDefaults])
 }
 
 export type ComposerVideoSettings = ReturnType<typeof useComposerVideoSettings>

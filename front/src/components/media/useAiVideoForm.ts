@@ -7,6 +7,7 @@ import type { AiVideoFrameRef, AiVideoModel, AiVideoModels, AiVideoReferenceRef 
 import type { components } from "@/types/api.generated"
 
 import { readVideoPick, rememberVideoPick, type AiVideoPick } from "@/lib/aiVideoMemory"
+import { saveModel } from "@/lib/savedModels"
 import { subscriptionProviderOf } from "@/lib/localAi"
 
 import { currentVideoModel } from "./aiVideoText"
@@ -367,7 +368,12 @@ export function useAiVideoForm(catalogue: AiVideoModels | null, prefill: AiVideo
     ? aiVideoPrice(pickedModel, choice, !!startRef || continuesBy === "frame", referenceSeconds(usedReferences))
     : null
 
-  const setModel = useCallback((id: string) => setModelPick(id), [])
+  /** The user chose the model here: it is theirs from the Generate on; one a video was made with, or the default, is not. */
+  const [modelPicked, setModelPicked] = useState(false)
+  const setModel = useCallback((id: string) => {
+    setModelPick(id)
+    setModelPicked(!!id)
+  }, [])
 
   /** No model picked (a click on the chosen one clears it). */
   const clearModel = useCallback(() => setModelPick(""), [])
@@ -397,6 +403,7 @@ export function useAiVideoForm(catalogue: AiVideoModels | null, prefill: AiVideo
   const load = useCallback((next: AiVideoPrefill) => {
     setPrompt(next.prompt ?? "")
     setModelPick(next.model ?? null)
+    setModelPicked(false)
     setWanted({
       ...(next.aspect ? { aspect: next.aspect } : {}),
       ...(next.duration ? { duration: next.duration } : {}),
@@ -412,12 +419,13 @@ export function useAiVideoForm(catalogue: AiVideoModels | null, prefill: AiVideo
     setContinueVideo(next.continueVideo ?? null)
   }, [start, end, setReferences, resetReferencePhotos, setReferenceAudios])
 
-  /** What a Generate used is what the next dialog starts with. */
+  /** The settings a Generate used, and the model when the user chose it, are what the next dialog starts with. */
   const remember = useCallback((usedModel: string, used: AiVideoChoice) => {
-    const pick = { model: usedModel, ...used }
+    const pick = { model: modelPicked ? usedModel : readVideoPick().model, ...used }
     rememberVideoPick(pick)
+    if (modelPicked) void saveModel("video", usedModel)
     setLastPick(pick)
-  }, [])
+  }, [modelPicked])
 
   const trimmed = prompt.trim()
   /**

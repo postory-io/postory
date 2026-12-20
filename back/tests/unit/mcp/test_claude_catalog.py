@@ -2,7 +2,7 @@
 Claude's Software Directory Policy 4.B; the video tools).
 
 * the address decides: ``/mcp/claude``, the listing's URL,
-  serves any client 109 tools, no image or video tool and no description
+  serves any client 111 tools, no image or video tool and no description
   pointing at one, and refuses a hidden tool called by name in plain words;
   ``/mcp`` serves every client the full catalog, Claude's custom connector too;
 * the instructions, prompts and the media card's resource text name no image

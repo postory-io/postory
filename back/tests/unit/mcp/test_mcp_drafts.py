@@ -578,8 +578,8 @@ async def test_a_threads_account_drafts_and_an_instagram_one_is_a_fact(db, fake_
     body = await create_draft(parts=[{"text": "one"}], connection_id=str(instagram.id))
     assert body["code"] == "unsupported_platform"
     assert body["message"] == (
-        "create_draft works with X, Threads, Bluesky, LinkedIn, Instagram, Facebook, YouTube, Pinterest, Mastodon "
-        "and Telegram "
+        "create_draft works with X, Threads, Bluesky, LinkedIn, Instagram, Facebook, YouTube, Pinterest, Mastodon, "
+        "Telegram and Discord "
         "accounts; this connection is a Myspace account."
     )
 

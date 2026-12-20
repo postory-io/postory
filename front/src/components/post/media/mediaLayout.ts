@@ -13,7 +13,7 @@ import type { MediaKind } from "@/types/post"
 
 export type MediaPresetId =
   | "x" | "bluesky" | "threads" | "linkedin" | "facebook" | "instagram" | "tiktok"
-  | "pinterest" | "google_business" | "mastodon" | "telegram" | "youtube"
+  | "pinterest" | "google_business" | "mastodon" | "telegram" | "discord" | "youtube"
 /** card: a list's cap; full: the network's own size (a preview); editor: small enough to sit whole beside the text being written. */
 export type MediaDensity = "card" | "full" | "editor"
 
@@ -117,6 +117,11 @@ export const MEDIA_PRESETS: Record<MediaPresetId, MediaPreset> = {
   telegram: {
     id: "telegram", single: { min: 3 / 5, max: 2, maxHeight: 520 }, radius: 12, gap: 2,
     multi: "mosaic", maxTiles: 4, mosaic: [4 / 3, 1, 1], strip: STRIP,
+  },
+  // Discord's media grid: one at its shape, several as a tight mosaic.
+  discord: {
+    id: "discord", single: { min: 1 / 2, max: 2.4, maxHeight: 350 }, radius: 8, gap: 4,
+    multi: "mosaic", maxTiles: 4, mosaic: [16 / 9, 16 / 9, 1], strip: STRIP,
   },
   // YouTube's player: a 16:9 frame, a vertical video whole in it on black (a Short draws its own 9:16 frame).
   youtube: {

@@ -77,7 +77,7 @@ _TOOL_MODULES = (
     "app.mcp.tools_media_library", "app.mcp.tools_publish_settings", "app.mcp.tools_instructions",
     "app.mcp.tools_platform", "app.mcp.tools_examples", "app.mcp.tools_feeds", "app.mcp.tools_voice", "app.mcp.tools_labels",
     "app.mcp.tools_notifications", "app.mcp.tools_elements", "app.mcp.tools_support",
-    "app.mcp.tools_renewals", "app.mcp.tools_sets",
+    "app.mcp.tools_renewals", "app.mcp.tools_sets", "app.mcp.tools_generation",
 )
 
 
@@ -155,8 +155,14 @@ async def run_op(name: str, caller, /, **kwargs: Any) -> dict:
     from app.mcp.registry import TOOL_MANIFEST
     from app.services.coded_http_error import CodedHTTPException
     from app.services.plan_limits import LimitExceeded
+    from app.services import agent_network_ops
     from app.services.turn_credits import limit_line
 
+    if name == agent_network_ops.CREATE_CHOICE and agent_network_ops.keyless():
+        try:
+            return await asyncio.to_thread(agent_network_ops.ask, name, caller.user_id, kwargs)
+        except agent_network_ops.Refused as exc:
+            raise AccountDataError(exc.code, exc.message, exc.fields) from exc
     for module in _TOOL_MODULES:
         import_module(module)
     spec = TOOL_MANIFEST[name]

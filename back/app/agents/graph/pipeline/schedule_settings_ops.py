@@ -6,7 +6,7 @@ holds, ``_setup_set_settings``). Code is the authorization:
 
 * **accounts** (D7): an account named (``nameable_accounts``); a network named alone takes the post's accounts on
   it — every one for an account-neutral setting (the reply names them), one for an account-bound value (an X
-  community, a Pinterest board: several there and no "both" or handle → ``needs_account``); a network the post
+  community, a Pinterest board, a Discord channel: several there and no "both" or handle → ``needs_account``); a network the post
   does not go to adds the user's one account there to the post first, in the same all-or-nothing write
   (several → ``needs_account``; none connected → how to connect). No account and no network: the post's
   accounts whose network has that key.
@@ -14,7 +14,7 @@ holds, ``_setup_set_settings``). Code is the authorization:
   ``creator_preview``); its ``x-postory-requires`` must hold on the post as the change leaves it
   (``requires_unmet``: ghost on a thread or with media is the Threads gate's own refusal).
 * **the value**: the user's words this turn (``value_quote``, ``turn_quotes.quoted_this_turn``) — a declaration
-  (``schedule_settings.DECLARATIONS``, a Pinterest board with several) from this turn's words or an answer only,
+  (``schedule_settings.DECLARATIONS``, an account's own choice — a Pinterest board, a Discord channel — with several) from this turn's words or an answer only,
   never inferred (D6); a value the agent wrote (``generate=true``, ``schedule_settings.fill_generated``) only
   for a title, tags or a Threads topic. An X community id is read from the link's path or a bare id (URL
   structure): a name alone asks for the link. It passes ``merge_platform_settings`` (the network's model) here,
@@ -200,9 +200,9 @@ class SettingsOps:
 
         for cid in cids:
             p = net_of.get(cid) or ""
-            if key == "board_id" and value is not None:
-                value = self._board_named(cid, value)
-                if bad := self._board_check(cid, value, change):
+            if key == specs.choice_key(p) and value is not None:
+                value = self._choice_named(cid, value)
+                if bad := self._choice_check(cid, p, key, value):
                     return bad
             try:
                 own = {**_companions(op, change, p), key: _typed(p, key, value, change.value)}
@@ -298,7 +298,8 @@ class SettingsOps:
         from app.agents.shared.turn_quotes import quoted_this_turn
 
         key = change.key
-        declaration = specs.is_declaration(platform, key) or (key == "board_id" and self._several_boards(cids))
+        declaration = specs.is_declaration(platform, key) or (
+            key == specs.choice_key(platform) and self._several_choices(cids))
         parsed = parsed_value(change.value)
         cover = settings_cover.is_cover(platform, key)
         base = {"key": key, "network": platform}
@@ -309,7 +310,7 @@ class SettingsOps:
                 return {"ok": False, "code": "not_generated", "params": base}
             return parsed
         if parsed is _MISSING:
-            if key == "board_id" and (one := self._only_board(cids)):
+            if key == specs.choice_key(platform) and (one := self._only_choice(cids)):
                 return one
             if cover:
                 return {"ok": False, "code": "cover_needs_file", "params": base}
@@ -330,40 +331,41 @@ class SettingsOps:
             return found
         return parsed
 
-    # -- Pinterest boards ------------------------------------------------------------------------
-    def _boards(self, cid: str) -> Optional[list[dict]]:
+    # -- an account's own choices: Pinterest boards, Discord channels -----------------------------
+    def _choices(self, cid: str) -> Optional[list[dict]]:
         try:
-            return specs.boards_of(self.state, cid)
+            return specs.choices_of(self.state, cid)
         except Exception:  # noqa: BLE001
-            logger.warning("[GRAPH:settings] boards of %s unread", cid, exc_info=True)
+            logger.warning("[GRAPH:settings] choices of %s unread", cid, exc_info=True)
             return None
 
-    def _several_boards(self, cids: list[str]) -> bool:
-        return any(len(self._boards(c) or []) > 1 for c in cids)
+    def _several_choices(self, cids: list[str]) -> bool:
+        return any(len(self._choices(c) or []) > 1 for c in cids)
 
-    def _only_board(self, cids: list[str]) -> Optional[str]:
-        boards = [self._boards(c) or [] for c in cids]
-        return str(boards[0][0]["value"]) if boards and all(len(b) == 1 for b in boards) else None
+    def _only_choice(self, cids: list[str]) -> Optional[str]:
+        choices = [self._choices(c) or [] for c in cids]
+        return str(choices[0][0]["value"]) if choices and all(len(c) == 1 for c in choices) else None
 
-    def _board_named(self, cid: str, value: Any) -> Any:
-        """A board given by its name (a post made in the same call has no boards read for the agent yet) is the
-        account's one board of that name, matched against the boards Pinterest lists; else ``value`` as given."""
-        boards = self._boards(cid) or []
-        if str(value) in {str(b.get("value")) for b in boards}:
+    def _choice_named(self, cid: str, value: Any) -> Any:
+        """A choice given by its name (a post made in the same call has none read for the agent yet) is the
+        account's one choice of that name, matched against those its network lists, a Discord channel's "#"
+        aside; else ``value`` as given."""
+        def plain(name: Any) -> str:
+            return " ".join(str(name or "").split()).casefold().removeprefix("#")
+
+        choices = self._choices(cid) or []
+        if str(value) in {str(c.get("value")) for c in choices}:
             return value
-        name = " ".join(str(value).split()).casefold()
-        named = [b for b in boards if " ".join(str(b.get("label") or "").split()).casefold() == name]
+        named = [c for c in choices if plain(c.get("label")) == plain(value)]
         return str(named[0]["value"]) if len(named) == 1 else value
 
-    def _board_check(self, cid: str, value: Any, change) -> Optional[dict]:
-        boards = self._boards(cid)
-        if boards is None:
-            return {"ok": False, "code": "boards_unread", "connection_ids": [cid],
-                    "params": {"key": "board_id", "network": "pinterest"}}
-        if str(value) not in {str(b.get("value")) for b in boards}:
-            return {"ok": False, "code": "unknown_board", "connection_ids": [cid],
-                    "params": {"key": "board_id", "network": "pinterest",
-                               "boards": [str(b.get("label")) for b in boards]}}
+    def _choice_check(self, cid: str, platform: str, key: str, value: Any) -> Optional[dict]:
+        choices, params = self._choices(cid), {"key": key, "network": platform}
+        if choices is None:
+            return {"ok": False, "code": "choices_unread", "connection_ids": [cid], "params": params}
+        if str(value) not in {str(c.get("value")) for c in choices}:
+            return {"ok": False, "code": "unknown_choice", "connection_ids": [cid],
+                    "params": {**params, "choices": [str(c.get("label")) for c in choices]}}
         return None
 
     # -- requires --------------------------------------------------------------------------------
@@ -522,17 +524,17 @@ def settings_line(state: Any, r: dict, uk: bool) -> Optional[str]:
     whom = ", ".join(who(c) for c in ids) or net
     shown = specs.card_label(platform, key) if key else "That setting"
     def value(cid: Any) -> str:
-        """The stored value in the card's words: a Pinterest board by its name, never its id; a
-        cover by the file it is."""
+        """The stored value in the card's words: a Pinterest board or a Discord channel by its name, never
+        its id; a cover by the file it is."""
         if params.get("cover"):
             return str(params["cover"])
-        if key == "board_id":
-            boards = (state.get(specs.BOARDS_KEY) or {}).get(str(cid)) or []
-            named = next((b.get("label") for b in boards if str(b.get("value")) == str(params.get("value"))), None)
+        if key == specs.choice_key(platform):
+            choices = (state.get(specs.ACCOUNT_CHOICES_KEY) or {}).get(str(cid)) or []
+            named = next((c.get("label") for c in choices if str(c.get("value")) == str(params.get("value"))), None)
             if named:
                 from app.agents.graph.reply_language import quoted
 
-                return quoted(named)  # the board's own name, never translated with the line
+                return quoted(named)  # its own name, never translated with the line
         return specs.value_label(platform, key, params.get("value"))
 
     def cut(cid: Any) -> str:
@@ -591,10 +593,12 @@ def settings_line(state: Any, r: dict, uk: bool) -> Optional[str]:
         return f"I can write titles, tags and topics — tell me the {name} you want for {whom}."
     if code == "not_generated":
         return f"I couldn't write the {name} just now — tell me one, or ask me again."
-    if code == "unknown_board":
-        return f"That isn't one of {whom}'s boards — its boards are {', '.join(params.get('boards') or [])}."
-    if code == "boards_unread":
-        return f"I couldn't read {whom}'s boards just now — reconnect it on the Channels page or pick the board on the card."
+    if code == "unknown_choice":
+        listed = ", ".join(params.get("choices") or [])
+        return f"That isn't one of {whom}'s {name}s — " + (f"its {name}s are {listed}." if listed else "it has none.")
+    if code == "choices_unread":
+        return (f"I couldn't read {whom}'s {name}s just now — reconnect it on the Channels page or pick the {name} "
+                "on the card.")
     if code == "settings_unnamed":
         return f"Which setting should I change on {lower}?"
     if code == "unknown_account":

@@ -1,4 +1,5 @@
-"""AI post generation: ``GET /api/v1/generation-options``, ``POST /api/v1/generations`` and
+"""AI post generation: ``GET /api/v1/generation-options``, ``PATCH /api/v1/generation-options/defaults`` (the user's
+own AI models, MCP's ``set_default_models``), ``POST /api/v1/generations`` and
 ``GET /api/v1/generations/{id}``, the MCP tools ``list_generation_options``, ``generate_post`` and
 ``get_generation`` (``mcp/tools_generation.py``).
 """
@@ -70,14 +71,45 @@ class GenerationImageOptions(BaseModel):
     default_aspect: str
 
 
+class GenerationVideoOptions(BaseModel):
+    default_model: str = Field(description="The model a clip is made with when none is named; `POST /videos/quote` lists them all.")
+
+
 class GenerationOptionsAnswer(Answer):
     models: list[Choice]
-    default_model: Optional[str] = Field(default=None, description="The `slug` of the model that writes when none is named.")
+    default_model: Optional[str] = Field(default=None, description="The `slug` of the model that writes when none is named: yours, else Postory's.")
     post_types: list[Choice]
     languages: list[Choice]
     max_chars: CharsRange
     text_credits: TextCredits
     image: Optional[GenerationImageOptions] = None
+    video: Optional[GenerationVideoOptions] = None
+
+
+class DefaultModelsBody(BaseModel):
+    """Only the kinds sent change."""
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    text: tools_generation.Choice = Field(None, description="The text model posts are written with: its slug or name, or `default`.")
+    image: tools_generation.Choice = Field(None, description="The image model: its id or name, or `default`.")
+    video: tools_generation.Choice = Field(None, description="The video model: its id or name, or `default`.")
+
+
+class DefaultModel(BaseModel):
+    id: str
+    name: str
+    chosen: bool = Field(description="False: Postory's own default, not your choice.")
+
+
+class DefaultModels(BaseModel):
+    text: DefaultModel
+    image: Optional[DefaultModel] = None
+    video: Optional[DefaultModel] = None
+
+
+class DefaultModelsAnswer(Answer):
+    default_models: Optional[DefaultModels] = None
 
 
 #: ``max_credits`` and what it left: only an edition that sells has them (``mcp.errors.SOLD_PARAMS``);
@@ -229,6 +261,16 @@ def build_router() -> APIRouter:
         (`text_credits`) $]and the `image` models with their resolutions[$, shapes and prices.
         Prices are in credits. Free.| and shapes.$]"""
         return await invoke("list_generation_options", caller)
+
+    @router.patch(
+        "/generation-options/defaults", response_model=DefaultModelsAnswer, openapi_extra=op("set_default_models"),
+    )
+    async def patch_default_models(caller: ApiCaller, body: DefaultModelsBody) -> Response:
+        """Choose the AI models your account uses when a request names none: in Postory, the
+        API and every AI app, until you change them. `default` gives one back to Postory's
+        own; an empty body only reads them. A model named in one request never changes them.
+        A wrong one is `422 invalid_argument` with `allowed`."""
+        return await invoke("set_default_models", caller, **body.model_dump(exclude_none=True))
 
     @router.post(
         "/generations", response_model=GenerationAnswer, openapi_extra=op("generate_post", errors=(402, 404, 409)),

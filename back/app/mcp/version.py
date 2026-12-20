@@ -8,7 +8,7 @@ variables and the server checkout cannot change which image answered.
 import re
 from pathlib import Path
 
-MCP_VERSION = "4.19.4"
+MCP_VERSION = "4.21.0"
 BUILD_REVISION_FILE = Path(__file__).resolve().parents[2] / ".postory-build-revision"
 
 

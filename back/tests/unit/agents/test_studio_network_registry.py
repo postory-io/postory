@@ -227,9 +227,9 @@ def test_product_facts_say_what_linkedin_cannot_do():
     for noun in ("thread parts", "a first comment", "answering replies", "reading your posts back", "post stats"):
         assert noun in line
     facts = product_facts.POSTORY_PRODUCT_FACTS
-    assert ("adds follow-up comments as thread parts on X, Threads, Bluesky, Instagram, Facebook, Mastodon "
-            "and Telegram") in facts
-    assert "1–120 minutes after the previous part on X, Threads, Bluesky, Mastodon and Telegram" in facts
+    assert ("adds follow-up comments as thread parts on X, Threads, Bluesky, Instagram, Facebook, Mastodon, "
+            "Telegram and Discord") in facts
+    assert "1–120 minutes after the previous part on X, Threads, Bluesky, Mastodon, Telegram and Discord" in facts
     assert "channel data for X, Threads, Bluesky, Instagram, Facebook and Pinterest" in facts
     assert "answer received\n  replies on X, Threads, Bluesky, Instagram and Facebook" in facts
     assert "LinkedIn is personal profiles only (no company pages)." in facts

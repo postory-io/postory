@@ -88,7 +88,7 @@ _KEY = "mcp:card_host:{}"
 #: its words (a docstring wraps it); ``test_card_host.py`` holds every one to
 #: be there exactly once.
 NO_CARD: dict[str, tuple[tuple[str, str], ...]] = {
-    "create_draft": (("A card shows the user the whole post; the reply need not repeat it.",
+    "create_draft": (("A card shows the user the whole post: do not repeat it.",
                       "Tell the user what was saved: its accounts, parts and first words."),
                      ("(`attach_media_from_chat` opens an upload card)", "(`attach_media_from_chat`)")),
     # No card draws, so no upload card: the file goes on the draft's own page.
@@ -107,7 +107,7 @@ NO_CARD: dict[str, tuple[tuple[str, str], ...]] = {
                    "Show its text when the user wants to see the post."),),
     "list_drafts": (("The user sees a card: sum it up, never relist the posts.",
                      "List the drafts briefly: first words, accounts, date."),),
-    "generate_post": (("A card shows the user the posts; the reply need not repeat them.",
+    "generate_post": (("A card shows the posts: never repeat them.",
                      "List the drafts saved: first words, accounts, time."),),
     "schedule_draft": (("A card shows the user the whole post and its time; the reply need not repeat them.",
                         "Tell the user what was queued: the post's first words, each account and the time."),),

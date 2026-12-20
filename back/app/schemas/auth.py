@@ -9,7 +9,7 @@ from pydantic import AliasChoices, Base64Bytes, BaseModel, ConfigDict, EmailStr,
 
 from app.config import settings
 from app.locales import InterfaceLocale
-from app.schemas.creator_settings import LocalSubscriptions
+from app.schemas.creator_settings import AiModels, LocalSubscriptions
 
 
 # bcrypt hashes at most the first 72 BYTES of a password and ignores the rest.
@@ -181,6 +181,8 @@ class UserResponse(BaseModel):
 
     local_ai_available: bool = False
     local_subscriptions: LocalSubscriptions = Field(default_factory=LocalSubscriptions)
+    #: The AI models they chose, for the app's pickers (``services/model_choice``).
+    ai_models: AiModels = Field(default_factory=AiModels)
     #: The providers General settings offers, in order; empty unless ``local_ai_available``.
     local_ai_providers: list[LocalAiProvider] = Field(default_factory=list)
     id: uuid.UUID
@@ -269,6 +271,8 @@ class UserResponse(BaseModel):
             from app.services.llm.local_ai_contracts import PROVIDERS
             result.local_ai_available = open_to(data)
             result.local_subscriptions = LocalSubscriptions(**preferences(data.agent_preferences))
+            from app.services import model_choice
+            result.ai_models = AiModels(**model_choice.stored(data.agent_preferences))
             from app.services.llm.local_ai_access import provider_available
             result.local_ai_providers = [
                 LocalAiProvider(key=key, name=spec.name, description=spec.description,

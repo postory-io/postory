@@ -216,6 +216,8 @@ class ConnectionPlatformSettingsInput(BaseModel):
     silent: Optional[bool] = None
     disable_link_preview: Optional[bool] = None
     protect_content: Optional[bool] = None
+    # Discord (``DiscordSettings``; ``silent`` and ``disable_link_preview`` above): the server's channel.
+    channel_id: Optional[str] = None
     # YouTube (``YouTubeSettings``; its title is ``title`` above): who sees the
     # video, its audience and paid-promotion declarations, tags, category, and
     # whether subscribers are notified, and its cover (a library file's id).

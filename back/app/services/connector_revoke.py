@@ -58,6 +58,8 @@ Per-provider support (verified against each provider's own docs, 2026-07):
 - **Telegram** — no token: the bot leaves the chat (``leaveChat``) once no row
   names it, and the chat's stored photo is dropped
   (``telegram_channels/connect.leave_if_last``).
+- **Discord** — no user token kept: the bot leaves the server once no row names it
+  (``discord_servers/connect.leave_if_last``).
 - **LinkedIn** — SKIPPED. LinkedIn's 3-legged OAuth documentation defines no
   revocation endpoint for a member token; it lapses at its 60 days, and the user
   removes Postory in LinkedIn → Settings → Data privacy → Permitted services.
@@ -199,11 +201,15 @@ def revoke_or_raise(target: RevokeTarget) -> None:
         from app.services.telegram_channels.connect import leave_if_last
 
         leave_if_last(target.platform_user_id, target.platform_auth_meta, REVOKE_TIMEOUT_SECONDS)
+    elif target.platform == "discord":
+        from app.services.discord_servers.connect import leave_if_last as leave_server
+
+        leave_server(target.platform_user_id, REVOKE_TIMEOUT_SECONDS)
     # threads / linkedin / anything else: no provider endpoint — see module docstring.
 
 
 #: Their own revoke reads whether a live row still needs the grant (a consent's rows, a chat's).
-_CHECKS_LIVE_ROWS = frozenset({"google_business", "youtube", "telegram"})
+_CHECKS_LIVE_ROWS = frozenset({"google_business", "youtube", "telegram", "discord"})
 
 
 def reconnected(target: RevokeTarget) -> bool:

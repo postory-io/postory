@@ -32,6 +32,7 @@ from app.services.networks import pinterest
 from app.services.networks import mastodon
 from app.services.networks import google_business
 from app.services.networks import telegram
+from app.services.networks import discord
 from app.services.networks import youtube
 from app.services.networks.base import NetworkProvider, UnsupportedPlatform
 
@@ -44,6 +45,7 @@ PROVIDERS: dict[str, NetworkProvider] = {
         mastodon.PROVIDER,
         google_business.PROVIDER,
         telegram.PROVIDER,
+        discord.PROVIDER,
         youtube.PROVIDER,
     )
 }

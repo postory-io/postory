@@ -647,7 +647,7 @@ def test_a_board_set_on_a_pinterest_post_is_named_by_its_title():
     from app.agents.shared.connected_accounts import CONNECTED_ACCOUNTS_KEY
 
     state = {CONNECTED_ACCOUNTS_KEY: [{"id": "p1", "platform": "pinterest", "username": "pins"}],
-             specs.BOARDS_KEY: {"p1": [{"value": "9876543210", "label": "Recipes"}]}}
+             specs.ACCOUNT_CHOICES_KEY: {"p1": [{"value": "9876543210", "label": "Recipes"}]}}
     result = {"op": "set_settings", "code": "setting_set", "board_n": 1, "connection_ids": ["p1"],
               "params": {"key": "board_id", "network": "pinterest", "value": "9876543210"}}
     from app.agents.graph.reply_language import quoted

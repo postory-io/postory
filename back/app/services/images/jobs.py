@@ -216,10 +216,12 @@ def require_shown_price(db: Session, user: User, model_id: Optional[str], resolu
                         references: int = 0) -> None:
     """Raise ``ImageCreditShortfall``, naming the image's price, when the balance does not cover one image at these
     settings (an unknown model or tier: the default's, as the draw takes them). Starts and holds nothing."""
+    from app.services import model_choice
     from app.services.images.models import default_model_for, get_model
     from app.services.plan_limits import trial_caps
 
-    model = get_model(model_id or "") or default_model_for(resolution_id, references, trial_caps.image_cap(user))
+    model = get_model(model_id or "") or default_model_for(
+        resolution_id, references, trial_caps.image_cap(user), model_choice.image(user.agent_preferences))
     tier = model.resolution_or_default(resolution_id)
     _require_credits(db, user, Decimal(model.tier_price(tier, references)), model, references, tier.id)
 

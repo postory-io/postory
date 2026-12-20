@@ -15,7 +15,7 @@ _DEFAULT_JWT_SECRET = "change-this-in-production-to-a-secure-random-string"
 #: The page each provider sends the user back to, registered in that provider's app.
 _CALLBACKS = {
     **{f"{network}_redirect_uri": f"/accounts/{network}/callback" for network in (
-        "google_business", "youtube", "tiktok", "pinterest", "threads", "x", "bluesky", "linkedin")},
+        "google_business", "youtube", "tiktok", "pinterest", "discord", "threads", "x", "bluesky", "linkedin")},
     "meta_redirect_uri_facebook": "/accounts/facebook/callback",
     "meta_redirect_uri_instagram": "/accounts/instagram/callback",
     "x_auth_redirect_uri": "/auth/x/callback",
@@ -120,6 +120,12 @@ class Settings(EditionSettings):
     pinterest_client_secret: Optional[str] = None
     pinterest_redirect_uri: str = ""
     pinterest_api_base: str = "https://api.pinterest.com/v5"
+    # Discord (services/discord_servers): the app's OAuth2 client and its bot's token. Empty =
+    # connecting is off (503 discord_not_configured).
+    discord_client_id: Optional[str] = None
+    discord_client_secret: Optional[str] = None
+    discord_bot_token: Optional[str] = None
+    discord_redirect_uri: str = ""
 
     threads_app_id: Optional[str] = None
     threads_app_secret: Optional[str] = None

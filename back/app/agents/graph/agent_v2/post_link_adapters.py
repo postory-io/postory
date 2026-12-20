@@ -325,9 +325,9 @@ def _edit(caller, post_id: str, account: str, text: str, their_words: bool) -> d
     """``edit_published_post``'s body for the delivery on ``account`` (or the one that takes an edit), on one
     worker thread (module docstring)."""
     from app.database import SessionLocal
-    from app.mcp import published_post_ops
     from app.mcp.gates import publisher_for
     from app.mcp.published_post_ops import _deliveries
+    from app.services import agent_network_ops
 
     pid, delivery_id = uuid.UUID(post_id), None
     db = SessionLocal()
@@ -343,7 +343,25 @@ def _edit(caller, post_id: str, account: str, text: str, their_words: bool) -> d
     finally:
         db.rollback()
         db.close()
-    return published_post_ops.edit(caller, pid, delivery_id, text)
+    chosen = str(delivery_id) if delivery_id else None
+    if agent_network_ops.keyless():  # this role holds no network key: ``back`` runs :func:`edit_here`
+        try:
+            return agent_network_ops.ask(agent_network_ops.EDIT_POST, caller.user_id,
+                                         {"post_id": post_id, "delivery_id": chosen, "text": text})
+        except agent_network_ops.Refused as exc:
+            raise _Refused(exc.code, exc.message, exc.fields) from exc
+    return edit_here(caller, post_id, chosen, text)
+
+
+def edit_here(caller, post_id: str, delivery_id: Optional[str], text: str) -> dict:
+    """Worker thread: the edit itself, in the process that holds the networks' keys; a refusal is :class:`_Refused`."""
+    from app.mcp import published_post_ops
+
+    return _call(published_post_ops.edit, caller, uuid.UUID(post_id), uuid.UUID(delivery_id) if delivery_id else None, text)
+
+
+#: :func:`edit_here`'s refusal, for the endpoint that runs it.
+EditRefused = _Refused
 
 
 def edit_refusal_line(exc: _Refused, where: str) -> tuple[str, dict]:

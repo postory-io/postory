@@ -79,7 +79,9 @@ def settings_block(state: Any) -> str:
     """The per-turn list of what a message may name, and how a choice differs from a subject; '' where words choose
     nothing (an AI app's turn)."""
     from app.agents.graph.agent_v2.video_adapters import model_names as video_model_names
+    from app.agents.graph.pipeline.image_offer_card import chosen_defaults, unpicked_model
     from app.agents.slug_compat import turn_model_slug
+    from app.services.images.models import model_label
     from app.services.post_formats import POST_FORMATS
 
     if not by_words(state):
@@ -89,6 +91,7 @@ def settings_block(state: Any) -> str:
     if (own := turn_model_slug(state)) in models:
         texts += f" (this chat writes with {own})"
     images = "; ".join(f"{key} = {m.label} ({', '.join(t.id for t in m.resolutions)})" for key, m in image_models().items())
+    own_image = model_label(chosen_defaults(state).get("model") or unpicked_model(state, 0))
     types = ", ".join(card.slug for card in POST_FORMATS)
     videos = f"{', '.join(video_model_names())}{_video_pill(state)}"
     return (
@@ -97,9 +100,11 @@ def settings_block(state: Any) -> str:
         "on the actions they ask it for, over the buttons; named earlier for the same thing they now ask to make, it "
         "still holds, never for another. What they did not name stays empty: the buttons and the defaults fill it. A "
         "name they write about or compare (\"a post about Grok\", \"Grok vs Claude\") sets nothing, nor does a skill. A "
-        "model or version not listed (\"Grok 3\"): as they wrote it, never a listed one instead.\n"
+        "model or version not listed (\"Grok 3\"): as they wrote it, never a listed one instead. A model they name "
+        "becomes theirs for what comes next, in every chat and AI app; model_once true when they want it this once. "
+        "A switch with nothing to make (\"from now on draw with Grok\"): manage set_default_model.\n"
         f"model of create, edit, thread: {texts}\n"
-        f"model and resolution of an image (a carousel's: its create's image): {images}\n"
+        f"model and resolution of an image (a carousel's: its create's image): {images} (theirs now: {own_image})\n"
         f"model, seconds, aspect, resolution ({', '.join(video_resolutions())}) and sound of a video: "
         f"{videos}\n"
         f"post_type of create: {types}, {NO_POST_TYPE}\n\n"
@@ -321,7 +326,7 @@ def _image(state: Any, ask: ImageAsk | ImageAction, slides: bool = False) -> dic
     """``{model, resolution, aspect}`` the words name. A resolution with no model named nor picked takes the model
     that draws it, as MCP and the API do (``images.models.default_model_for``); never for slides, which keep their
     model's own (``carousel_draw.slide_tier_line``)."""
-    from app.agents.graph.pipeline.image_offer_card import chosen_defaults
+    from app.agents.graph.pipeline.image_offer_card import chosen_defaults, saved_image
     from app.services.images.models import RESOLUTIONS, default_model_for
 
     if not by_words(state):
@@ -329,7 +334,7 @@ def _image(state: Any, ask: ImageAsk | ImageAction, slides: bool = False) -> dic
     key = image_model(ask.model) if ask.model.strip() else None
     model = _own_plan(image_model_ids().get(key) if key else None, f"{ask.model} {ask.model_words}")
     if model is None and not slides and ask.resolution in RESOLUTIONS and not chosen_defaults(state).get("model"):
-        model = default_model_for(ask.resolution).id
+        model = default_model_for(ask.resolution, preferred=saved_image(state)).id
     named = {"model": model, "resolution": ask.resolution, "aspect": ask.aspect if shape_said(state, ask) else None}
     return {k: v for k, v in named.items() if v}
 

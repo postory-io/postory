@@ -238,9 +238,9 @@ async def schedule_context_node(ctx: Context, node_input: Any):
     facts = await asyncio.to_thread(load_card_facts, user_id, state) if user_id and state.get("posts") else None
     account_lines = "\n".join(f"- {cid}: {name}" for cid, name in names.items()) or "- (none)"
     from app.agents.graph.pipeline.image_first import planner_line
-    from app.agents.graph.pipeline.schedule_settings import load_boards, replan_line, settings_block
+    from app.agents.graph.pipeline.schedule_settings import load_account_choices, replan_line, settings_block
 
-    await load_boards(state)
+    await load_account_choices(state)
     from app.agents.graph.pipeline.settings_cover import cover_block
 
     covers = await cover_block(state, facts)

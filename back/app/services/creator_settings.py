@@ -2,6 +2,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.models.user import User
+from app.services import model_choice
 from app.services.llm.local_ai_access import may_opt_in
 
 
@@ -30,10 +31,22 @@ def update_agent_preferences(db: Session, user: User, preferences: dict) -> dict
             status_code=status.HTTP_403_FORBIDDEN,
             detail="These subscriptions belong to the owner of this installation.",
         )
+    preferences = dict(preferences)
+    models = None
+    if picked := preferences.pop(model_choice.KEY, None):
+        try:
+            models = {**model_choice.stored(user.agent_preferences), **model_choice.checked(db, picked)}
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="This model isn't available now. Choose another.",
+            ) from exc
     merged = dict(user.agent_preferences or {})
     merged.pop("writer_preferences_list", None)
     for key, value in preferences.items():
         merged[key] = {**(merged.get(key) or {}), **value} if isinstance(value, dict) else value
+    if models is not None:
+        merged[model_choice.KEY] = {kind: model for kind, model in models.items() if model}
     user.agent_preferences = merged
     db.commit()
     db.refresh(user)

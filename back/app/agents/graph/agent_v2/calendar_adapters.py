@@ -76,7 +76,7 @@ def _listing(user_id: str, state: dict, calendar_ids: list[str]) -> tuple[list[d
 
 async def _list(state: Any, calendar_ids: list[str], settings: bool) -> None:
     from app.agents.graph.pipeline.schedule_ops import SCHEDULE_ACCOUNTS_KEY, SCHEDULE_FOUND_KEY, SCHEDULE_LIST_KEY
-    from app.agents.graph.pipeline.schedule_settings import load_boards
+    from app.agents.graph.pipeline.schedule_settings import load_account_choices
 
     user_id = state.get("_user_id")
     snapshot = state.to_dict() if hasattr(state, "to_dict") else dict(state)
@@ -85,7 +85,7 @@ async def _list(state: Any, calendar_ids: list[str], settings: bool) -> None:
     state[SCHEDULE_ACCOUNTS_KEY] = {cid: name.split(" ")[0] for cid, name in names.items()}
     state[SCHEDULE_FOUND_KEY] = None
     if settings:
-        await load_boards(state)  # a Pinterest board is a setting (schedule_context's read)
+        await load_account_choices(state)  # a Pinterest board, a Discord channel is a setting (schedule_context's read)
 
 
 def _where(targets: Targets) -> list[dict]:
@@ -241,6 +241,12 @@ async def run_manage(ctx: Any, action: ManageAction, made: dict) -> AsyncIterato
         from app.agents.graph.agent_v2.media_data_adapters import run_default_account
 
         async for item in run_default_account(ctx, action):
+            yield item
+        return
+    if action.op == "set_default_model":
+        from app.agents.graph.agent_v2.saved_models import run_default_model
+
+        async for item in run_default_model(ctx, action):
             yield item
         return
     if action.op == "set_instructions" and action.section in PAGE_SECTIONS:

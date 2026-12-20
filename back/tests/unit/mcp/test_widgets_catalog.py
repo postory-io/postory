@@ -54,7 +54,7 @@ IMAGE_ORIGINS = [
     "https://pbs.twimg.com", "https://*.cdninstagram.com", "https://cdn.bsky.app",
     "https://video.cdn.bsky.app", "https://media.licdn.com", "https://*.fbcdn.net",
     "https://*.tiktokcdn.com", "https://*.tiktokcdn-us.com", "https://*.tiktokcdn-eu.com",
-    "https://i.pinimg.com", "https://files.mastodon.social",
+    "https://i.pinimg.com", "https://files.mastodon.social", "https://cdn.discordapp.com",
 ]
 
 

@@ -164,13 +164,13 @@ async def test_a_board_list_holds_its_session_in_a_thread_across_the_pinterest_c
         return [{"value": "b1", "label": "Ideas"}]
 
     monkeypatch.setattr(pinterest, "list_boards", list_boards)
-    boards = await schedule_settings.read_boards(user.id, [str(pin.id), "00000000-0000-4000-8000-000000000000"])
+    boards = await schedule_settings.read_account_choices(user.id, [str(pin.id), "00000000-0000-4000-8000-000000000000"])
 
     assert boards == {str(pin.id): [{"value": "b1", "label": "Ideas"}],
                       "00000000-0000-4000-8000-000000000000": None}
     assert seen and seen[0] != threading.main_thread().ident
     # The sync caller (a worker thread) still reads it on a loop of its own.
-    assert await asyncio.to_thread(schedule_settings.boards_of, {"_user_id": str(user.id)}, str(pin.id)) == [
+    assert await asyncio.to_thread(schedule_settings.choices_of, {"_user_id": str(user.id)}, str(pin.id)) == [
         {"value": "b1", "label": "Ideas"}]
 
 

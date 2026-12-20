@@ -418,8 +418,8 @@ class _Catalogue(Mapping):
 #: Every model a user can pick now: the API models, and each subscription picture model its provider enabled.
 IMAGE_MODELS: Mapping[str, ImageModel] = _Catalogue()
 
-#: What an image is drawn with when nobody picked: the model and shape.
-DEFAULT_MODEL = "bytedance-seed/seedream-5-5"
+#: What an image is drawn with when nobody picked: the model and shape (was Seedream 5.5).
+DEFAULT_MODEL = "google/gemini-nano-banana-3"
 DEFAULT_ASPECT = "4:5"
 
 
@@ -449,8 +449,10 @@ def default_model_id() -> str:
     return DEFAULT_MODEL
 
 
-def default_model_for(resolution_id: Optional[str], photos: int = 0, within: Optional[float] = None) -> ImageModel:
-    """The default model; for a tier it does not draw, the first API model that draws it. ``within``: the most an
+def default_model_for(resolution_id: Optional[str], photos: int = 0, within: Optional[float] = None,
+                      preferred: Optional[str] = None) -> ImageModel:
+    """The model of an image nobody named one for: ``preferred``, the one the user chose (``services/model_choice``), when
+    it draws this image; else the default; for a tier it does not draw, the first API model that draws it. ``within``: the most an
     image may cost (the free trial's, ``trial_caps.image_cap``): when the default drawn from ``photos`` costs more,
     the first API model that fits."""
     default = IMAGE_MODELS[default_model_id()]
@@ -461,6 +463,9 @@ def default_model_for(resolution_id: Optional[str], photos: int = 0, within: Opt
         return within is None or (photos <= model.max_references and model.tier_price(
             model.resolution_or_default(resolution_id), photos) <= within)
 
+    chosen = IMAGE_MODELS.get(preferred or "")
+    if chosen is not None and photos <= chosen.max_references and takes(chosen):
+        return chosen
     if takes(default):
         return default
     found = next((m for m in API_IMAGE_MODELS.values() if takes(m)), None)
