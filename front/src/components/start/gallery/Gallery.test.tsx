@@ -21,11 +21,9 @@ const ids = () => items().map((li) => li.getAttribute("data-id"));
 const PREVIEW: GalleryPlatform[] = ["instagram", "facebook", "tiktok"];
 const ROUND_2 = ["g29", "g30", "g02", "g01", "g03", "g17", "g04", "g05", "g09", "g06", "g07", "g13", "g08", "g18", "g12", "g10", "g14", "g11", "g16", "g15"];
 
-/** The catalog `GET /api/networks` serves an admin or app reviewer: the preview networks too (`only`: just these of them). */
-function asAdmin(only: GalleryPlatform[] = PREVIEW) {
+/** The catalog with, of the networks released after round 2, only these. */
+function withReleased(only: GalleryPlatform[]) {
   const catalog = networksCatalog();
-  const instagram = catalog.networks.find((n) => n.platform === "instagram")!;
-  catalog.networks.push({ ...structuredClone(instagram), platform: "tiktok", label: "TikTok", name: "TikTok", order: 55 });
   catalog.networks = catalog.networks.filter((n) => !PREVIEW.includes(n.platform as GalleryPlatform) || only.includes(n.platform as GalleryPlatform));
   setNetworksCatalog(catalog);
 }
@@ -50,16 +48,8 @@ describe("Gallery", () => {
     expect(tab("Media posts")).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("a user sees every released network's posts, Instagram and Facebook among them; TikTok waits", () => {
-    renderWithProviders(<Gallery />);
-    const shown = GALLERY_POSTS.filter((p) => p.platform !== "tiktok").map((p) => p.id);
-    expect(ids().filter((id) => id!.startsWith("g"))).toEqual(shown);
-    expect(screen.getByTestId("start-gallery").textContent ?? "").not.toMatch(/TikTok/i);
-    mixed(visiblePosts(true));
-  });
-
   it("a user without the preview networks sees round 2's gallery: X, Threads, Bluesky and LinkedIn, mixed", () => {
-    setNetworksCatalog(networksCatalogWithout("instagram", "facebook"));
+    setNetworksCatalog(networksCatalogWithout("instagram", "facebook", "tiktok"));
     renderWithProviders(<Gallery />);
     expect(screen.getByTestId("start-gallery").textContent ?? "").not.toMatch(/TikTok|Instagram|Facebook/i);
     expect(ids().filter((id) => id!.startsWith("g"))).toEqual(ROUND_2);
@@ -68,8 +58,7 @@ describe("Gallery", () => {
     mixed(visiblePosts(true));
   });
 
-  it("an admin or app reviewer sees Instagram, TikTok and Facebook mixed in — as everyone will the day a network is released", () => {
-    asAdmin();
+  it("a user sees every network's posts, Instagram, Facebook and TikTok mixed in (public since 2026-12-22)", () => {
     renderWithProviders(<Gallery />);
     expect(ids().filter((id) => id!.startsWith("g"))).toEqual(GALLERY_POSTS.map((p) => p.id));
     const count = (platform: GalleryPlatform) => GALLERY_POSTS.filter((p) => p.platform === platform).length;
@@ -82,7 +71,7 @@ describe("Gallery", () => {
     expect(ids().indexOf("a6")).toBeGreaterThan(18);
     // One network released alone, or two: still no two of one network side by side.
     for (const only of [["instagram"], ["tiktok"], ["facebook"], ["instagram", "tiktok"], ["instagram", "facebook"], ["tiktok", "facebook"]] as GalleryPlatform[][]) {
-      asAdmin(only);
+      withReleased(only);
       const shown = visiblePosts(true);
       expect(new Set(shown.map((p) => p.platform)), only.join()).toEqual(new Set(["x", "threads", "bluesky", "linkedin", ...only]));
       mixed(shown);
@@ -94,7 +83,6 @@ describe("Gallery", () => {
   });
 
   it("hands a TikTok or Instagram caption prompt over with the picker, for the creator's own video or photo", () => {
-    asAdmin();
     const onUsePrompt = vi.fn();
     renderWithProviders(<Gallery onUsePrompt={onUsePrompt} />);
     const noodles = item("g23");
@@ -186,7 +174,6 @@ describe("Gallery", () => {
   });
 
   it("a tap on a carousel's or strip's slides toggles Recreate too; a tap on the open Recreate's row keeps it", () => {
-    asAdmin();
     const onUsePrompt = vi.fn();
     renderWithProviders(<Gallery onUsePrompt={onUsePrompt} />);
     const tapOn = (el: Element) => {
@@ -229,7 +216,6 @@ describe("Gallery", () => {
   });
 
   it("draws each post with its author's picture and names its network in the footer, not the header", () => {
-    asAdmin();
     renderWithProviders(<Gallery />);
     for (const post of GALLERY_POSTS) {
       const card = item(post.id);
@@ -262,7 +248,6 @@ describe("Gallery", () => {
   });
 
   it("draws a carousel as each network shows it: Instagram turns slide by slide, Threads scrolls a row, X shows four in a grid", () => {
-    asAdmin();
     const onUsePrompt = vi.fn();
     renderWithProviders(<Gallery onUsePrompt={onUsePrompt} />);
     const ig = item("g28");

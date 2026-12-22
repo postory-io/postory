@@ -6,7 +6,7 @@ import { usePlanGate } from "@/components/billing/plans/usePlanGate";
 import { FOCUS } from "@/components/cards/cardStyles";
 import { AccountIdentity } from "@/components/ui/platform-avatar";
 import { cn } from "@/lib/utils";
-import { ANALYTICS_DAYS, type AnalyticsDays } from "@/services/analytics";
+import { ANALYTICS_PERIODS, type AnalyticsPeriod } from "@/services/analytics";
 import type { ConnectorResponse } from "@/types/connector";
 
 function Identity({ account, size }: { account: ConnectorResponse; size: number }) {
@@ -37,40 +37,45 @@ export function ShownAccount({ accounts, value }: { accounts: ConnectorResponse[
   );
 }
 
-/** 7 / 30 / 90 days, 1 / 2 years, as one segmented control. */
-export function PeriodToggle({ value, onChange }: { value: AnalyticsDays; onChange: (d: AnalyticsDays) => void }) {
+/** Today, yesterday, 7 / 30 / 90 days or a year, as one segmented control; it scrolls where a phone is too narrow for it. */
+export function PeriodToggle({ value, onChange }: { value: AnalyticsPeriod; onChange: (period: AnalyticsPeriod) => void }) {
   const intl = useIntl();
+  const label = (period: AnalyticsPeriod) => {
+    if (period === "today") return intl.formatMessage({ id: "analytics.filters.today", defaultMessage: "Today" });
+    if (period === "yesterday") return intl.formatMessage({ id: "analytics.filters.yesterday", defaultMessage: "Yesterday" });
+    if (period < 365) return intl.formatMessage({ id: "analytics.filters.days", defaultMessage: "{days} days" }, { days: period });
+    return intl.formatMessage(
+      { id: "analytics.filters.years", defaultMessage: "{years, plural, one {# year} other {# years}}" },
+      { years: period / 365 },
+    );
+  };
   const { openUpgrade } = usePlanGate();
   return (
     <div
       role="radiogroup"
       aria-label={intl.formatMessage({ id: "analytics.filters.period", defaultMessage: "Period" })}
-      className="inline-flex h-8 shrink-0 gap-0.5 rounded-full p-0.5 inset-ring inset-ring-line2"
+      className="scrollbar-hide inline-flex h-8 max-w-full gap-0 overflow-x-auto rounded-full p-0.5 inset-ring inset-ring-line2 sm:gap-0.5"
     >
-      {ANALYTICS_DAYS.map((days) => {
-        const on = days === value;
+      {ANALYTICS_PERIODS.map((period) => {
+        const on = period === value;
         return (
           <button
-            key={days}
+            key={period}
             type="button"
             role="radio"
             aria-checked={on}
             onClick={() => {
-              if (!openUpgrade(`analytics_days:${days}`)) onChange(days);
+              // One day is on every plan; a longer period is as far back as the plan reads.
+              if (typeof period === "string" || !openUpgrade(`analytics_days:${period}`)) onChange(period);
             }}
-            data-testid={`analytics-period-${days}`}
+            data-testid={`analytics-period-${period}`}
             className={cn(
-              "rounded-full px-3 text-xs transition-colors",
+              "shrink-0 whitespace-nowrap rounded-full px-2 text-xs transition-colors sm:px-3",
               FOCUS,
               on ? "bg-primary text-primary-foreground" : "text-foreground hover:text-spot-text",
             )}
           >
-            {days < 365
-              ? intl.formatMessage({ id: "analytics.filters.days", defaultMessage: "{days} days" }, { days })
-              : intl.formatMessage(
-                  { id: "analytics.filters.years", defaultMessage: "{years, plural, one {# year} other {# years}}" },
-                  { years: days / 365 },
-                )}
+            {label(period)}
           </button>
         );
       })}

@@ -16,7 +16,7 @@ from app.services.videos import generate
 from app.services.videos.generate import JobStatus, VideoFailure, download, request_body, status, submit
 from app.services.videos.models import VIDEO_MODELS
 
-SEEDANCE = VIDEO_MODELS["bytedance/seedance-2.5"]
+SEEDANCE = VIDEO_MODELS["bytedance/seedance-2.6"]
 GROK = VIDEO_MODELS["x-ai/grok-imagine-video-1.5-lite"]
 BASE = "https://openrouter.test/api/v1"
 FRAME = "data:image/jpeg;base64,AAAA"
@@ -41,7 +41,7 @@ def test_request_body_seedance():
     body = request_body(SEEDANCE, prompt="A cup steams", aspect="9:16", seconds=5, resolution="720p", sound=True,
                         frames=[("first_frame", FRAME), ("last_frame", FRAME + "B")])
     assert body == {
-        "model": "bytedance/seedance-2.5", "prompt": "A cup steams", "duration": 5,
+        "model": "bytedance/seedance-2.6", "prompt": "A cup steams", "duration": 5,
         "resolution": "720p", "aspect_ratio": "9:16", "generate_audio": True,
         "frame_images": [
             {"type": "image_url", "image_url": {"url": FRAME}, "frame_type": "first_frame"},

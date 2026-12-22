@@ -11,7 +11,7 @@ providers' limits, media rules and capabilities, worded by ``capability_copy``),
 so a new network needs only its registry entry.
 
 The networks follow whom the turn acts for (``registry.acting_user``): a network in
-preview (TikTok, Google Business Profile) is a publishing
+preview (Google Business Profile) is a publishing
 network for an admin or app reviewer and writing-only for everyone else. So the sheet
 has two variants, never one per user (the prompt cache): ``POSTORY_PRODUCT_FACTS``
 (no preview access, what a static prompt holds) and ``PREVIEW_PRODUCT_FACTS``;
@@ -170,6 +170,9 @@ below only as the question needs. AI Post Studio is the agent's writing and plan
 {network_facts()}
 LinkedIn is personal profiles only (no company pages). Facebook is Pages only (no personal profiles).
 Instagram is professional accounts only (Business or Creator).
+TikTok asks the account's owner to confirm every post: Postory prepares it, the user opens its TikTok
+preview, picks who can see it, comments, duet, stitch and any paid-content label, and posts or schedules it
+there (or sends it to their TikTok inbox to finish in the app). So nothing goes to TikTok without that click.
 
 It can:
 - Write posts from an idea, notes, an article or YouTube link; edit, translate,
@@ -214,7 +217,7 @@ It can:
   tags and account-specific network settings, including X Communities.
 - Share a read-only post preview without a login through the Calendar post menu.
   Filter Calendar posts by tags. Analytics (/analytics) shows each channel's saved data:
-  top posts, best posting hours, formats and follower changes over 7 days to 2 years{sold(", as far back as the plan reads")};
+  top posts, best posting hours, formats and follower changes today, yesterday or over 7 days to 1 year{sold(", as far back as the plan reads")};
   available metrics depend on the platform, not guaranteed views.
 - Keep channel data for {archive}: connecting a channel saves, free and once, its posts
   from the last 90 days (up to 200) with their counts, the comments under the last

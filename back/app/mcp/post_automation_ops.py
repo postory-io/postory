@@ -211,6 +211,12 @@ def _not_scheduled_refusal(db, caller, user, post) -> McpFailure:
             publish_guards.require_no_partial_delivery(db, post, target)
         except McpFailure as refusal:
             return _for(target, refusal)
+    # Scheduling it, or a copy of it, there would only refuse the repeat.
+    for target in targets if direct == DIRECT_SENT or choice is None else ():
+        if not repeat.takes_repeat(target.platform):
+            refusal = capability_refusal(target, "repeat")
+            return McpFailure(f"{refusal.detail}: this post goes there.", code=refusal.code,
+                              post_id=str(post.id), **refusal.fields)
     if direct == DIRECT_SENT:
         gated = _account_gate_refusal(db, user, post, targets) if choice is None else None
         if gated is not None:
@@ -238,10 +244,6 @@ def _not_scheduled_refusal(db, caller, user, post) -> McpFailure:
             )
         return choice
     for target in targets:
-        if not repeat.takes_repeat(target.platform):  # scheduling it there would only refuse the repeat
-            refusal = capability_refusal(target, "repeat")
-            return McpFailure(f"{refusal.detail}: this post goes there.", code=refusal.code,
-                              post_id=str(post.id), **refusal.fields)
         try:
             publish_guards.require_schedulable(db, post, target)
         except McpFailure as refusal:

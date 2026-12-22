@@ -7,20 +7,26 @@ those keys out, so the page reads null — never a 0 that looks like a count.
 at ``history_since`` (null before the first reading).
 """
 
-from enum import IntEnum
+from enum import Enum, IntEnum
 from typing import Optional
 
 from pydantic import BaseModel
 
 
 class AnalyticsDays(IntEnum):
-    """The periods the page offers (``analytics_overview.OVERVIEW_DAYS``)."""
+    """The periods the page offers back from today (``analytics_overview.OVERVIEW_DAYS``)."""
 
     week = 7
     month = 30
     quarter = 90
     year = 365
-    two_years = 730
+
+
+class AnalyticsDay(str, Enum):
+    """The single days the page offers, on the user's calendar."""
+
+    today = "today"
+    yesterday = "yesterday"
 
 
 class AnalyticsPeriod(BaseModel):
@@ -154,7 +160,9 @@ class AnalyticsOverview(BaseModel):
     connection_id: str
     platform: str
     views_available: bool
+    #: How many days the period holds: 1 for ``day``.
     days: int
+    day: Optional[AnalyticsDay] = None
     period: AnalyticsPeriod
     history_since: Optional[str] = None
     history_incomplete: bool

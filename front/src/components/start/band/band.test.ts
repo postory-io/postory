@@ -651,8 +651,8 @@ describe("the band's flags and helpers", () => {
   it("names in the connect step only the networks this server offers, every one until its catalog loads", () => {
     const intl = { formatList: (list: readonly string[]) => list.join("|") };
     const line = STEP_TEXT.connect.line;
-    expect(offeredNetworks(null).map((n) => n.key)).toHaveLength(11);
-    setNetworksCatalog(networksCatalogWithout("instagram", "facebook", "youtube", "pinterest", "mastodon", "telegram", "discord", "linkedin"));
+    expect(offeredNetworks(null).map((n) => n.key)).toHaveLength(12);
+    setNetworksCatalog(networksCatalogWithout("instagram", "facebook", "tiktok", "youtube", "pinterest", "mastodon", "telegram", "discord", "linkedin"));
     expect(offeredNetworks().map((n) => n.key)).toEqual(["x", "threads", "bluesky"]);
     expect(bandValues(intl, line)).toEqual({ networks: "X|Threads|Bluesky" });
   });

@@ -3,9 +3,8 @@ import type { MessageDescriptor } from "react-intl";
 /**
  * A network an example post can be drawn for. A post shows only to a user whose
  * network catalog (`GET /api/networks`, the "Write for" picker's) lists its network:
- * TikTok is in preview (back/app/services/networks/registry.py, admins and app
- * reviewers) and shows to everyone the day it is released; Instagram and Facebook
- * show to everyone since Meta's App Review.
+ * a network in preview (back/app/services/networks/registry.py) shows only to admins
+ * and app reviewers until the day it is released.
  */
 export type GalleryPlatform = "x" | "threads" | "bluesky" | "linkedin" | "instagram" | "facebook" | "tiktok";
 

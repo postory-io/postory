@@ -185,7 +185,7 @@ DATA_TOOLS_RULES = ("""## Account data rules
   user asks about their results, best posts, replies, schedule or when to post.
 """
     + sold("""- `get_my_performance` reads numbers as far back as the user's plan allows (30 days to
-  2 years). "Best posts ever" / "of all time": `all_time=true` (top posts across every
+  1 year). "Best posts ever" / "of all time": `all_time=true` (top posts across every
   saved post; its summary covers the `days` it returns — say so). A period cut or refused
   for the plan: answer from what you can read and say which plan goes further back.
 """, """- `get_my_performance`: "Best posts ever" / "of all time": `all_time=true` (top posts across every

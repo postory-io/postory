@@ -24,7 +24,7 @@ connection the call resolves, so a link never reaches another account's rows.
 ``link_platform`` lets a call with no ``connection_id`` resolve the account on
 the platform the link names (``accounts._one_account``, narrowed to it);
 ``named_platform`` answers the same for links and AT-URIs that decode on their
-own (an x.com status link, a DID bsky.app link).
+own (an x.com status, TikTok or Pin link, a DID bsky.app link).
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-from app.mcp.common import invalid_argument, parse_tweet_id
+from app.mcp.common import PINTEREST_URL_RE, TIKTOK_URL_RE, invalid_argument, parse_tweet_id
 from app.mcp.errors import McpFailure
 
 #: A Threads post link: ``threads.com/@user/post/<code>``, ``threads.net``
@@ -53,7 +53,7 @@ _X_STATUS_URL_RE = re.compile(r"(?:^|[/.])(?:x|twitter)\.com/(?:[^/?#]+/)*status
 _SHAPES = (
     "a post id (X, Threads or Instagram digits, a Facebook <page>_<post> id, "
     "a Bluesky at:// URI) or a link to the post "
-    "(x.com …/status/…, threads.com …/post/…, bsky.app …/post/…)"
+    "(x.com …/status/…, threads.com …/post/…, bsky.app …/post/…, tiktok.com …/video/…, pinterest.com/pin/…)"
 )
 
 
@@ -110,6 +110,10 @@ def named_platform(value: Optional[str]) -> Optional[str]:
         return linked
     if _X_STATUS_URL_RE.search(raw) and _decoded(raw, "post_id") is not None:
         return "x"
+    if TIKTOK_URL_RE.search(raw):
+        return "tiktok"
+    if PINTEREST_URL_RE.search(raw):
+        return "pinterest"
     decoded = _decoded(raw, "post_id")
     if decoded is not None and decoded.startswith("at://"):
         return "bluesky"

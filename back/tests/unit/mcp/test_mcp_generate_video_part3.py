@@ -30,9 +30,9 @@ from tests.unit.mcp._media_support import error
 
 pytestmark = pytest.mark.db
 
-SEEDANCE = VIDEO_MODELS["bytedance/seedance-2.5"]
+SEEDANCE = VIDEO_MODELS["bytedance/seedance-2.6"]
 ASK = dict(prompt="a cat surfs, the logo on the board", model=SEEDANCE.id, aspect_ratio="9:16", duration=4,
-           resolution="480p")
+           resolution="720p")
 
 
 @pytest.fixture()
@@ -49,7 +49,7 @@ def provider(monkeypatch):
 @pytest.fixture()
 def writer(db, monkeypatch, fake_redis):
     user = make_user(db)
-    make_credit_purchase(db, user, credits=200)
+    make_credit_purchase(db, user, credits=1000)
     as_caller(monkeypatch, db, user)
     return user
 
@@ -97,7 +97,7 @@ async def test_a_slug_items_videos_beside_a_frame_are_left_out_and_said(db, writ
     assert quote["left_out_notes"] == ["It starts on a photo, so @cup's videos are left out: a video that starts or "
                                       "ends on a photo uses no references."]
     # Priced on the frame alone: the dropped reference's seconds are no part of it.
-    assert quote["price_credits"] == price_credits(SEEDANCE, resolution="480p", aspect="9:16", seconds=4, sound=True,
+    assert quote["price_credits"] == price_credits(SEEDANCE, resolution="720p", aspect="9:16", seconds=4, sound=True,
                                                    photos=1)
     started = await tools_videos.generate_video(confirmation_token=quote["confirmation_token"])
     row = db.get(VideoGeneration, uuid.UUID(started["generation_id"]))
@@ -111,7 +111,7 @@ async def test_a_slug_items_videos_beside_a_frame_are_left_out_and_said(db, writ
 
 async def test_rest_quote_refuses_a_frame_with_references(fastapi_app, db, fake_redis, provider, r2):
     user = make_user(db)
-    make_credit_purchase(db, user, credits=200)
+    make_credit_purchase(db, user, credits=1000)
     start, logo = _file(db, r2, user), _file(db, r2, user)
     _, key = api_keys.create_key(db, user, name="k004", scopes=[])
     headers = {"Authorization": f"Bearer {key}"}

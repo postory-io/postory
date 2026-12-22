@@ -49,8 +49,8 @@ def test_networks_serves_every_provider_with_its_rules_and_schema(client, db):
     assert list(by_platform) == [p for p in platforms() if PROVIDERS[p].release == "public"]
     assert by_platform["linkedin"]["paused"] is False  # LinkedIn Personal
     assert [p for p, n in by_platform.items() if not n["paused"]] == [
-        "x", "threads", "bluesky", "linkedin", "instagram", "facebook", "youtube", "pinterest", "mastodon", "telegram",
-        "discord",
+        "x", "threads", "bluesky", "linkedin", "instagram", "facebook", "tiktok", "youtube", "pinterest", "mastodon",
+        "telegram", "discord",
     ]
     x = by_platform["x"]
     assert x["counting"] == "x_weighted"

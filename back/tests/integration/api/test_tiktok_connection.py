@@ -12,9 +12,8 @@ from tests.factories import auth_headers, make_user
 from tests.test_x_data_refresh import no_enqueue  # noqa: F401
 
 
-def test_reviewer_connect_refresh_reconnect_and_role_loss(client, db, mock_http, monkeypatch):
+def test_connect_refresh_and_reconnect(client, db, mock_http, monkeypatch):
     reviewer = make_user(db, plan="free")
-    reviewer.is_app_reviewer = True
     db.commit()
     headers = auth_headers(reviewer)
     base = "/api/accounts/tiktok"
@@ -74,20 +73,15 @@ def test_reviewer_connect_refresh_reconnect_and_role_loss(client, db, mock_http,
     assert "follower_count" not in profiles.calls.last.request.url.params["fields"]
     assert client.get(detail_url, headers=headers).json()["profile_insights"]["followers_count"] is None
     assert client.get(f"{base}/{connection_id}/creator-info", headers=headers).status_code == 403
-    reviewer.is_app_reviewer = False
-    db.commit()
-    assert client.get(detail_url, headers=headers).status_code == 403
-    assert not client.get("/api/accounts", headers=headers).json()["connectors"]
 
 
-def test_display_api_refresh_reaches_the_reviewers_archive(client, db, mock_http):
+def test_display_api_refresh_reaches_the_users_archive(client, db, mock_http):
     import asyncio
     from datetime import timedelta
     from app.services.connectors.meta_connect import upsert_connection
     from app.services.x_data.connect import run_connect_ingestion
 
     owner = make_user(db, plan="free")
-    owner.is_app_reviewer = True
     db.commit()
     conn = upsert_connection(db, owner.id, "tiktok", platform_user_id="display",
         username=None, display_name="Reviewer", avatar_url=None, followers_count=None,

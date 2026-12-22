@@ -37,7 +37,7 @@ from tests.support.fakes.r2 import r2  # noqa: F401  (fixture import)
 pytestmark = pytest.mark.integration
 
 GROK = VIDEO_MODELS["x-ai/grok-imagine-video-1.5-lite"]
-SEEDANCE = VIDEO_MODELS["bytedance/seedance-2.5"]
+SEEDANCE = VIDEO_MODELS["bytedance/seedance-2.5-draft"]  # the Seedance that makes 480p
 
 
 @pytest.fixture()

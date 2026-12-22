@@ -103,8 +103,8 @@ async def get_my_performance(
     numbers, results, what works best or their top posts.
 
     Args:
-      days: days back from today, 7 to [$the plan's most|730$] (default 30).
-      date_from: or a span: its first local day, YYYY-MM-DD.
+      days: days back from today, 1 (today) to [$the plan's most|365$] (default 30).
+      date_from: or a span (yesterday: both its date): its first local day, YYYY-MM-DD.
       date_to: its last day.
       all_time: "ever", "of all time": `top_posts` ranks every saved post; `summary` covers its `days`.
 

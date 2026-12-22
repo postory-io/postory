@@ -612,7 +612,7 @@ def build(p: _Plan, facts: dict) -> dict:
     for key in ("studio", "outcome"):
         if isinstance(p.facts.get(key), str):
             payload[key] = p.facts[key]
-    if isinstance(p.facts.get("credits"), float):
+    if isinstance(p.facts.get("credits"), float) and p.facts["credits"] > 0:  # a free publish names no price
         payload["credits"] = p.facts["credits"]
     parts = p.facts.get("parts")
     if isinstance(parts, list) and all(isinstance(n, int) for n in parts):

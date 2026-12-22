@@ -11,7 +11,7 @@ const catalogue = {
   default_model: "grok-imagine-lite",
   models: [
     { id: "grok-imagine-lite", takes_reference_video: false, max_reference_seconds: 0 },
-    { id: "seedance-2.5", takes_reference_video: true, max_reference_videos: 3, max_reference_seconds: 15 },
+    { id: "seedance-2.6", takes_reference_video: true, max_reference_videos: 3, max_reference_seconds: 15 },
   ],
 } as unknown as AiVideoModels
 

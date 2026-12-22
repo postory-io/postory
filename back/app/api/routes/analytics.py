@@ -1,4 +1,4 @@
-"""The ``/analytics`` page's API: one account's overview over 7 to 730 days.
+"""The ``/analytics`` page's API: one account's overview over today, yesterday or 7 to 365 days.
 
 Thin: the numbers are ``services/analytics_overview.overview`` (over
 ``x_data/performance`` and the daily metric history). The caller's own X,
@@ -7,7 +7,7 @@ Threads or Bluesky account only; a foreign id answers 404 like a missing one.
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -17,7 +17,7 @@ from app.api.deps import get_current_active_user
 from app.database import get_db
 from app.models.social_connection import SocialConnection
 from app.models.user import User
-from app.schemas.analytics import AnalyticsDays, AnalyticsOverview
+from app.schemas.analytics import AnalyticsDay, AnalyticsDays, AnalyticsOverview
 from app.services import analytics_overview
 from app.services.networks.registry import require_network_available
 from app.services.plan_limits import paused_connection_ids, plan_features
@@ -34,9 +34,10 @@ def get_analytics_overview(
     current_user: CurrentUser,
     db: DbSession,
     connection_id: Annotated[UUID, Query(description="The account to show.")],
-    days: Annotated[AnalyticsDays, Query(description="The period: 7, 30, 90, 365 or 730 days, as far back as the plan reads.")] = (
+    days: Annotated[AnalyticsDays, Query(description="The period: 7, 30, 90 or 365 days, as far back as the plan reads.")] = (
         AnalyticsDays.month
     ),
+    day: Annotated[Optional[AnalyticsDay], Query(description="One day instead of `days`: today so far, or yesterday.")] = None,
 ) -> AnalyticsOverview:
     connection = (
         db.query(SocialConnection)
@@ -53,7 +54,8 @@ def get_analytics_overview(
             detail=f"Analytics is available for {archive_network_names(current_user)} accounts only",
         )
     require_network_available(current_user, connection.platform)
-    plan_features.require_up_to(current_user, "analytics_days", int(days))
+    if day is None:
+        plan_features.require_up_to(current_user, "analytics_days", int(days))
     return AnalyticsOverview.model_validate(
-        analytics_overview.overview(db, connection, current_user, int(days))
+        analytics_overview.overview(db, connection, current_user, int(days), day=day.value if day else None)
     )

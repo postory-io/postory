@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="docs/networks/README.md"><img src="docs/images/networks.svg" width="654" alt="Postory supports Instagram, YouTube, X, LinkedIn, Bluesky, Threads, Facebook Pages, Pinterest, Telegram, Mastodon and Discord"></a>
+  <a href="docs/networks/README.md"><img src="docs/images/networks.svg" width="708" alt="Postory supports Instagram, TikTok, YouTube, X, LinkedIn, Bluesky, Threads, Facebook Pages, Pinterest, Telegram, Mastodon and Discord"></a>
 </p>
 
 <h1 align="center">Run your social media with AI</h1>
@@ -78,6 +78,7 @@ To publish through your own apps, create a developer app on each network, copy i
 
 - **X.** Create an app in the [developer console](https://console.x.com), copy its keys and start posting. There is no review, but X charges for API calls, so add credit first.
 - **Instagram, Threads and Facebook.** Create a [Meta app](https://developers.facebook.com/apps), leave it in development mode and add your accounts as testers. They need a public https address.
+- **TikTok.** Create an [app](https://developers.tiktok.com). Until TikTok reviews it, it works in a sandbox for up to 10 accounts you add, and posts stay private until a second audit. It needs a public https address.
 - **LinkedIn.** Create an [app](https://www.linkedin.com/developers/apps) and add its sign-in and sharing products. Both are granted at once.
 - **YouTube.** Create an OAuth client in [Google Cloud](https://console.cloud.google.com). You can connect without verification, past an "unverified app" warning.
 - **Pinterest.** Create an [app](https://developers.pinterest.com/apps). Until Pinterest grants Standard access, only you can see the Pins it makes.
@@ -85,7 +86,7 @@ To publish through your own apps, create a developer app on each network, copy i
 - **Discord.** Create an [app with a bot](https://discord.com/developers/applications). There is no review.
 - **Bluesky and Mastodon.** No keys needed.
 
-You need app review only to let other people connect their accounts. The [network guides](docs/networks/README.md) have every step, or [link Postory Cloud](SELF_HOSTING.md#linked-to-postory-cloud) and skip the keys.
+Apart from TikTok, you need app review only to let other people connect their accounts. The [network guides](docs/networks/README.md) have every step, or [link Postory Cloud](SELF_HOSTING.md#linked-to-postory-cloud) and skip the keys.
 
 ## Help and contributing
 

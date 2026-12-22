@@ -398,7 +398,6 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
     post_id: "<post_id>",
     connection_id: "<connection_id>",
     note: "Queued. Postory publishes it at that time and notifies the user; it shows on the Postory calendar. A cancel before then returns it to a draft. Revoking this API key cancels it. If AI access is still paused when it is due, it is skipped.",
-    credits: 0,
     acting_as: ACTING_AS,
     preview_url: null,
   },

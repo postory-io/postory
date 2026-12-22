@@ -114,7 +114,7 @@ describe("Create image / Create video window", () => {
 
   it("Create image holds no video model remembered from Home, and leaves Home's pick as it was", async () => {
     const lite = {
-      id: "bytedance/seedance-2.5", label: "Seedance 2.5", summary: "", badges: [], people_ok: true, confirm_first: true,
+      id: "bytedance/seedance-2.6", label: "Seedance 2.6", summary: "", badges: [], people_ok: true, confirm_first: true,
       prompt_max: 2000, takes_reference_video: false, max_reference_videos: 0, max_reference_seconds: 0, takes_reference_photos: false,
       max_reference_photos: 0, takes_reference_audio: false, max_reference_audios: 0, max_reference_audio_seconds: 0,
       frames: ["first_frame"], aspects: ["9:16"], durations: [4], ui_durations: [4], resolutions: ["480p"],

@@ -54,7 +54,7 @@ export function AccountsDataHandoff() {
           owned.length === 0
             ? intl.formatMessage({
                 id: "accounts.handoff.connect_x_first",
-                defaultMessage: "Connect an X, Threads, Bluesky, Instagram, Facebook or Pinterest channel first",
+                defaultMessage: "Connect an X, Threads, Bluesky, Instagram, Facebook, TikTok or Pinterest channel first",
               })
             : intl.formatMessage({
                 id: "accounts.handoff.no_longer_connected",

@@ -66,7 +66,7 @@ from app.api.v1_invoke import (
     run_operation,
 )
 from app.edition_text import sold
-from app.mcp import drafts_ops, set_ops
+from app.mcp import drafts_ops, networks, set_ops
 from app.mcp.auth import McpCaller
 from app.mcp.common import parse_datetime
 from app.mcp.errors import McpFailure
@@ -386,6 +386,7 @@ async def _now(caller: McpCaller, body: PostBody, base: dict, account: Optional[
 @router.post("/posts", status_code=201, response_model=PostAnswer, openapi_extra=op(
     "create_draft", errors=(400, 402, 404, 409, 422), idempotent=True, responses=_ACCEPTED,
 ))
+@networks.doc
 async def post_post(request: Request, caller: ApiCaller, body: PostBody) -> Response:
     """Create a post and, by `mode`, keep it as a draft, schedule it
     (`scheduled_at`), queue it in each account's next free posting slot
@@ -394,7 +395,10 @@ async def post_post(request: Request, caller: ApiCaller, body: PostBody) -> Resp
     first answer for 24 hours. A call that leaves its draft unfinished (a
     refused step, the preview) is remembered: the same post sent again
     within 24 hours continues on that draft (the same `post_id`) while it is
-    untouched, instead of saving a second one."""
+    untouched, instead of saving a second one. A {creator_confirmed} post is
+    saved and answered with the issue `tiktok_consent_required` and a `preview_url`:
+    the account's owner opens it, signed in to Postory, chooses who sees the post
+    and confirms, which schedules or publishes it."""
 
     async def answer(progress: IdempotencyProgress) -> Response:
         if body.mode == "schedule" and not body.scheduled_at:

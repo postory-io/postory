@@ -73,6 +73,7 @@ from app.services.videos.models import (
     VideoChoiceError,
     VideoModel,
     get_model,
+    known_model,
     price_credits,
     reference_billed_seconds,
     retired,
@@ -725,11 +726,12 @@ def _reference_clips(db: Session, user_id, model, explicit: list, *, tail: bool 
 
 
 def _made_with(db: Session, user_id, clip) -> Optional[str]:
-    """The model the user's clip was made with (its newest generation that stored it), or None (their own upload)."""
+    """The model the user's clip was made with (its newest generation that stored it; a retired one's stand-in), or
+    None (their own upload)."""
     made = _made_by(db, user_id, clip)
-    model = made.model if made is not None else None
-    row = get_model(model) if model else None
-    return model if row is not None and continues_by(row) is not None else None
+    found = known_model(made.model) if made is not None else None
+    row = get_model(found.id) if found is not None else None  # a subscription model whose provider is off: None
+    return row.id if row is not None and continues_by(row) is not None else None
 
 
 def _source_audios(db: Session, user_id, clip, model: VideoModel) -> list:
@@ -743,7 +745,7 @@ def _source_audios(db: Session, user_id, clip, model: VideoModel) -> list:
     if model.continue_task:
         return []
     made = _made_by(db, user_id, clip)
-    maker = get_model(made.model) if made is not None and made.model else None
+    maker = known_model(made.model) if made is not None else None
     if maker is None or not maker.takes_reference_audio:
         return []  # an upload, an edit (its audios are a laid-over track, music too) or a model with no voice
     kept = []

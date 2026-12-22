@@ -34,8 +34,8 @@ posts, show their results, and run the AI features you use. To keep it secure (o
 
 ## Who else receives it
 
-- **The social networks you connect** ([list them, e.g. X, Meta (Instagram, Facebook, Threads), LinkedIn, Google
-  (YouTube), Pinterest, Telegram]) receive the content you publish to them, under their own policies.
+- **The social networks you connect** ([list them, e.g. X, Meta (Instagram, Facebook, Threads), TikTok, LinkedIn,
+  Google (YouTube), Pinterest, Telegram]) receive the content you publish to them, under their own policies.
 - **AI providers** we configured ([e.g. OpenRouter, Google]) receive the text and images you send to the AI
   features, to produce the answer. [If this server is linked to Postory Cloud: Postory Cloud receives the posts, media
   and AI requests it publishes or runs for us.]

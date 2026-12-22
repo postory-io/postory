@@ -202,3 +202,40 @@ def test_every_period_the_page_offers_is_answered(client, db, days):
     res = client.get(URL, params={"connection_id": str(conn.id), "days": int(days)}, headers=auth_headers(user))
     assert res.status_code == 200, res.text
     assert res.json()["days"] == int(days)
+
+
+def test_one_day_is_today_so_far_or_the_whole_of_yesterday(client, db):
+    """``day=`` on every plan, over ``days``; today is compared with yesterday by the same hour."""
+    user = make_user(db)
+    conn = make_x_connection(db, user)
+    _archived(db, conn, "now", 0, likes=1, views=100)
+    for n in range(2):
+        _archived(db, conn, f"y{n}", 1, likes=5, views=200)
+    bodies = {}
+    for day in ("today", "yesterday"):
+        res = client.get(URL, params={"connection_id": str(conn.id), "day": day, "days": 365}, headers=auth_headers(user))
+        assert res.status_code == 200, res.text
+        bodies[day] = res.json()
+        assert (bodies[day]["days"], bodies[day]["day"]) == (1, day)
+    assert [bodies[d]["totals"]["items"] for d in ("today", "yesterday")] == [1, 2]
+    assert [bodies[d]["period"]["since"][:10] for d in ("today", "yesterday")] == [
+        TODAY.isoformat(), (TODAY - timedelta(days=1)).isoformat()]
+    assert client.get(URL, params={"connection_id": str(conn.id), "days": 730}, headers=auth_headers(user)).status_code == 422
+    assert client.get(URL, params={"connection_id": str(conn.id), "day": "monday"}, headers=auth_headers(user)).status_code == 422
+
+
+@pytest.mark.parametrize("hour", [0, 9, 23])
+def test_today_is_compared_with_yesterday_by_the_same_hour(hour):
+    from zoneinfo import ZoneInfo
+
+    from app.services.x_data import performance
+
+    zone = ZoneInfo("Europe/Warsaw")
+    now = datetime(2026, 12, 22, hour, 30, tzinfo=zone)
+    today = performance.resolve_period("Europe/Warsaw", zone, days=1, since=None, until=None, now=now)
+    assert (today.since, today.until) == (now.replace(hour=0, minute=0), now)
+    assert (today.previous.since, today.previous.until) == (
+        now.replace(day=21, hour=0, minute=0), now.replace(day=21))
+    whole = performance.resolve_period("Europe/Warsaw", zone, days=None, since="2026-12-21", until="2026-12-21", now=now)
+    assert (whole.previous.since, whole.previous.until) == (
+        now.replace(day=20, hour=0, minute=0), now.replace(day=21, hour=0, minute=0))

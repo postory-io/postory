@@ -29,9 +29,9 @@ from tests.unit.mcp._media_support import error
 pytestmark = pytest.mark.db
 
 GROK = VIDEO_MODELS["x-ai/grok-imagine-video-1.5-lite"]
-SEEDANCE = VIDEO_MODELS["bytedance/seedance-2.5"]
+SEEDANCE = VIDEO_MODELS["bytedance/seedance-2.6"]
 ASK = dict(prompt="a cat surfs, the logo on the board", model=SEEDANCE.id, aspect_ratio="9:16", duration=4,
-           resolution="480p")
+           resolution="720p")
 
 
 @pytest.fixture()
@@ -72,7 +72,7 @@ async def test_reference_images_are_priced_as_none_kept_and_stored(db, writer, p
     quote = await tools_videos.generate_video(**ASK, reference_images=[str(logo.id)])
 
     assert quote["reference_images"] == [str(logo.id)]
-    assert quote["price_credits"] == price_credits(SEEDANCE, resolution="480p", aspect="9:16", seconds=4, sound=True)
+    assert quote["price_credits"] == price_credits(SEEDANCE, resolution="720p", aspect="9:16", seconds=4, sound=True)
     offered = {m["id"]: m for m in quote["models"]}
     assert offered[SEEDANCE.id]["takes_reference_photos"] is True and offered[SEEDANCE.id]["max_reference_photos"] == 9
     # A model that can't put the photo into the clip can't make this one.
@@ -91,7 +91,7 @@ async def test_a_model_that_takes_none_refuses_naming_the_models_that_do(db, wri
                                           reference_images=[str(logo.id)])
     body = error(raised)
     assert body["code"] == "reference_photo_not_supported"
-    assert body["models"] == ["bytedance/seedance-2.5", "bytedance/seedance-2.5-draft", "alibaba/happywan"]
+    assert body["models"] == ["bytedance/seedance-2.6", "bytedance/seedance-2.5-draft", "alibaba/happywan"]
     assert db.query(VideoGeneration).count() == 0
 
 

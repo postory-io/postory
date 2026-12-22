@@ -117,18 +117,27 @@ _RECORD_ONLY_COST = ("credits_available",)
 
 
 def public_cost(cost: dict) -> dict:
-    """The approved price and pace, without the user's credit balance."""
-    return {k: v for k, v in cost.items() if k not in _RECORD_ONLY_COST}
+    """The approved price and pace, without the user's credit balance. The most a delivery
+    may cost is said only while the plan's X posts may run out (``x_posts_note``): beside a
+    free post it read as its price."""
+    hidden = _RECORD_ONLY_COST if cost.get("x_posts_note") else (*_RECORD_ONLY_COST, "max_credits_per_delivery")
+    return {k: v for k, v in cost.items() if k not in hidden}
 
 
 #: What a chat-approved preflight tells the agent, next to the token it spends.
 #: The quote carries the exact price; the token still binds that price.
-_CHAT_APPROVAL_NOTE = (
-    "No approval_url: show the user this preview (account, full text, media) "
-    "and, only when above 0, its price (cost.credits_per_delivery), then end "
+_CHAT_APPROVAL = (
+    "No approval_url: show the user this preview (account, full text, media{price}), then end "
     "your turn. Call publish_draft "
     "only after the user's next message says yes; never in this same turn."
 )
+
+
+def chat_approval_text(cost: dict) -> str:
+    """The note over ``cost``: it names the price only of a delivery that has one."""
+    priced = (_credits(cost.get("credits_per_delivery")) or 0) > 0
+    return _CHAT_APPROVAL.format(price=" and its price, cost.credits_per_delivery" if priced else "")
+
 
 #: The same for a ``pst_`` key: nothing to wait for.
 _KEY_APPROVAL_NOTE = (
@@ -138,11 +147,11 @@ _KEY_APPROVAL_NOTE = (
 
 
 __all__ = [
-    "_CHAT_APPROVAL_NOTE",
     "_KEY_APPROVAL_NOTE",
     "_RECORD_ONLY_COST",
     "_credits",
     "_display_cost",
     "_preview",
+    "chat_approval_text",
     "public_cost",
 ]

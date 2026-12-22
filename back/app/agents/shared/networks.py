@@ -3,8 +3,8 @@
 Every network fact an agent uses — which networks there are, their order and
 names, aliases, who threads — comes from ``services/networks`` through here, read
 at call time, so a new network needs only its registry entry. A network in
-preview (``release``, TikTok and Google Business Profile until
-their platforms approve them) is a provider only in a turn of an admin or app reviewer (the turn's
+preview (``release``, Google Business Profile until
+its platform approves it) is a provider only in a turn of an admin or app reviewer (the turn's
 ``registry.acting_user``, set by ``agent_runner.run_agent``); for anyone else, and
 outside a turn, it is writing-only — Studio writes for it
 (``catalog.WRITING_ONLY_LIMITS``) but finds no provider for it.

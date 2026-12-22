@@ -121,13 +121,16 @@ async def test_first_call_in_chat_mode_mints_and_sends_nothing(
     # "approved" before the user has seen this priced preview.
     assert body["approval_required"] is False
     assert body["approval_status"] == "needs_chat_yes" and "approved_via" not in body
-    assert body["note"].startswith("The user has NOT yet agreed to this priced batch")
-    assert "cost.credits_total" in body["note"] and "at least a minute" in body["note"]
+    assert body["note"].startswith("The user has NOT yet agreed to this batch")
+    from app.mcp import confirm_store
+    from app.services.publish_credits import publish_cost
+
+    # A price is named only where a post costs credits (the open edition's is 0).
+    assert ("cost.credits_total" in body["note"]) is (publish_cost(user) > 0)
+    assert "at least a minute" in body["note"]
     assert body["confirmation_token"] and "approval_url" not in body
     assert body["spacing_seconds"] == 60
     assert [line["offset_seconds"] for line in body["items"]] == [0, 60]
-    from app.mcp import confirm_store
-    from app.services.publish_credits import publish_cost
 
     approved = confirm_store.peek(body["confirmation_token"])["cost"]
     assert body["cost"]["credits_per_delivery"] == approved["credits_per_delivery"]

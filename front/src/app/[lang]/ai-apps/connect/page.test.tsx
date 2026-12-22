@@ -89,7 +89,7 @@ describe("MCP consent page permissions", () => {
     expect(box("postory:data")).toHaveAttribute("data-state", "checked");
     expect(box("postory:import")).toHaveAttribute("data-state", "checked");
     expect(screen.getByText(/first saves the post as a Postory draft/)).toBeInTheDocument();
-    expect(screen.getByText(/Your posts on X, Threads, Bluesky, Instagram, Facebook and Pinterest/)).toBeInTheDocument();
+    expect(screen.getByText(/Your posts on X, Threads, Bluesky, Instagram, Facebook, TikTok and Pinterest/)).toBeInTheDocument();
     expect(
       // Generic MCP tile even for "Claude": a self-declared name does not get
       // a vendor logo on the consent screen.

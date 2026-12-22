@@ -47,9 +47,9 @@ from app.services.publish import reply_pacing
 #: A real batch was sent on a yes the user gave to the drafts,
 #: before any price was shown — so the note leads with "not agreed yet".
 _CHAT_NOTE = (
-    "The user has NOT yet agreed to this priced batch; any earlier yes was "
+    "The user has NOT yet agreed to this batch; any earlier yes was "
     "before they saw it. Show them every reply below — who it answers and its "
-    "exact text — and cost.credits_total; say replies use the account queue and "
+    "exact text{price}; say replies use the account queue and "
     "are queued at least a minute apart (no exact finish time). Call "
     "answer_replies with this confirmation_token only after they explicitly "
     "say yes in this chat after seeing that."
@@ -443,7 +443,8 @@ def _mint(body: dict, db, caller, user, target, stored: list, gap: int) -> None:
             "confirmation_token": confirm_store.mint_chat_approved(record),
             "approval_required": False,
             "approval_status": confirm_store.NEEDS_CHAT_YES,
-            "note": _CHAT_NOTE,
+            "note": _CHAT_NOTE.format(
+                price=" — and cost.credits_total" if (body["cost"].get("credits_total") or 0) > 0 else ""),
             "hint_id": "reply_chat_approval",
         })
     body["expires_in"] = confirm_store.CONFIRM_TTL_SECONDS

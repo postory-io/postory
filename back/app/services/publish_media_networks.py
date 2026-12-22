@@ -186,7 +186,7 @@ def collect_tiktok_media_issues(items, *, field="media", post_type=None):
     if (post_type == "video" and images) or (post_type == "photo" and videos):
         issues.append(Issue(field, "post_type_media", f"TikTok {post_type} requires matching media.", fields={"platform": PROVIDER.platform}))
     if any(item.mime_type not in rules.image_mimes for item in images):
-        issues.append(Issue(field, "unsupported_image_type", "TikTok accepts JPEG and WebP photos.", fields={"platform": PROVIDER.platform}))
+        issues.append(Issue(field, "unsupported_image_type", "TikTok accepts JPEG, PNG and WebP photos.", fields={"platform": PROVIDER.platform}))
     spec = {code for item in videos for code in tiktok_video_spec_codes(item)}
     if "video_frame_rate" in spec:
         issues.append(Issue(field, "video_frame_rate",

@@ -118,15 +118,15 @@ export function mediaRejectionReason(reason: string | null | undefined, formatMe
     case "tiktok_private_account_required":
       return formatMessage({ id: "notifications.copy.post_failed.media.tiktok_private_account_required", defaultMessage: "Until TikTok audits your TikTok app, only private TikTok accounts can post through it. Make your TikTok account private to post for now; ask for the app's audit in TikTok's developer portal." })
     case "tiktok_media_format":
-      return formatMessage({ id: "notifications.copy.post_failed.media.tiktok_media_format", defaultMessage: "TikTok rejected the media. TikTok needs an MP4, MOV or WebM video at 23-60 fps and 360-4096 px, or JPEG or WebP photos up to 20 MB." })
+      return formatMessage({ id: "notifications.copy.post_failed.media.tiktok_media_format", defaultMessage: "TikTok rejected the media. TikTok needs an MP4, MOV or WebM video at 23-60 fps and 360-4096 px, or JPEG, PNG or WebP photos up to 20 MB." })
     case "tiktok_frame_rate":
       return formatMessage({ id: "notifications.copy.post_failed.media.tiktok_frame_rate", defaultMessage: "TikTok rejected the video's frame rate. TikTok needs 23–60 fps." })
     case "tiktok_duration":
       return formatMessage({ id: "notifications.copy.post_failed.media.tiktok_duration", defaultMessage: "TikTok rejected the video's length. TikTok allows videos up to 10 minutes, and your account's own limit may be lower." })
     case "tiktok_photo_size":
-      return formatMessage({ id: "notifications.copy.post_failed.media.tiktok_photo_size", defaultMessage: "TikTok rejected the photo's size. TikTok needs JPEG or WebP photos up to 20 MB and at most 1080p." })
+      return formatMessage({ id: "notifications.copy.post_failed.media.tiktok_photo_size", defaultMessage: "TikTok rejected the photo's size. TikTok needs JPEG, PNG or WebP photos up to 20 MB and at most 1080p." })
     case "tiktok_file_format":
-      return formatMessage({ id: "notifications.copy.post_failed.media.tiktok_file_format", defaultMessage: "TikTok rejected the file format. TikTok needs an MP4, MOV or WebM video, or JPEG or WebP photos." })
+      return formatMessage({ id: "notifications.copy.post_failed.media.tiktok_file_format", defaultMessage: "TikTok rejected the file format. TikTok needs an MP4, MOV or WebM video, or JPEG, PNG or WebP photos." })
     case "tiktok_media_download":
       return formatMessage({ id: "notifications.copy.post_failed.media.tiktok_media_download", defaultMessage: "TikTok could not download the media from Postory. Try publishing again." })
     case "tiktok_spam_text":

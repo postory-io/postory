@@ -1,4 +1,4 @@
-"""Reviewer-only Login Kit, Display API covers and per-destination media limits."""
+"""Login Kit and its preview gate, Display API covers and per-destination media limits."""
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -15,7 +15,7 @@ from app.api.routes.connectors_tiktok import router
 from app.config import settings
 from app.services import oauth_state
 from app.services.connectors import tiktok
-from app.services.networks.registry import describe, network_available
+from app.services.networks.registry import PROVIDERS, describe, network_available
 from app.services.publish_media_networks import collect_tiktok_post_issues, file_limit_issues
 from app.services.x_data import pages_tiktok, threads_media
 from app.services.x_data.platform_metrics import shape_item
@@ -26,6 +26,7 @@ def test_authentication_gate_and_user_bound_state(monkeypatch):
     app.include_router(router)
     user = SimpleNamespace(id=uuid4(), is_admin=False, is_app_reviewer=False)
     app.dependency_overrides[get_current_active_user] = lambda: user
+    monkeypatch.setattr(PROVIDERS["tiktok"], "release", "preview")  # the gate, should TikTok ever close again
     storage = {}
     state_store = SimpleNamespace(set=lambda k, v, **kwargs: storage.update({k: v}), getdel=lambda k: storage.pop(k, None))
     monkeypatch.setattr(oauth_state, "_redis", lambda: state_store)
@@ -37,7 +38,7 @@ def test_authentication_gate_and_user_bound_state(monkeypatch):
         assert client.get("/tiktok/auth-url").status_code == 403
         assert client.post("/tiktok/callback", json={"state": "bad", "code": "bad"}).status_code == 403
         assert client.get(f"/tiktok/{uuid4()}/creator-info").status_code == 403
-        user.is_app_reviewer = True
+        monkeypatch.setattr(PROVIDERS["tiktok"], "release", "public")  # open to every user since 2026-12-22
         response = client.get("/tiktok/auth-url")
         assert response.status_code == 200
         query = parse_qs(urlsplit(response.json()["auth_url"]).query)
@@ -95,7 +96,7 @@ def _cover_response(req, ids):
 
 def test_effective_tiktok_media_rules_on_multiple_destinations():
     desc = describe("tiktok")
-    assert not network_available(None, "tiktok")
+    assert network_available(None, "tiktok")
     assert desc["media"]["max_video_bytes"] == 4 * 1024**3
     assert desc["media"]["max_image_bytes"] == 8 * 1024**2
     p = SimpleNamespace(per_connection_settings={})
@@ -150,6 +151,20 @@ def test_tiktok_video_spec_reaches_the_draft_media_rules():
 
     assert [i.code for i in _issues_for("tiktok", [_video(frame_rate=15.0)], "")] == ["video_frame_rate"]
     assert not _issues_for("tiktok", [_video(frame_rate=30.0, width=1080, height=1920)], "")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("facts, kind", [({"duration": 0}, "CAROUSEL"), ({"duration": 8}, "VIDEO"), ({}, "VIDEO")])
+async def test_a_photo_post_is_no_video_in_the_archive(facts, kind):
+    def handler(request):
+        assert "duration" in request.url.params["fields"].split(",")
+        return httpx.Response(200, json={"error": {"code": "ok"}, "data": {"videos": [{
+            "id": "1", "create_time": 1, "view_count": 12, "like_count": 0, "comment_count": 0,
+            "share_count": 0, **facts}], "cursor": 0, "has_more": False}})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        page = await pages_tiktok.fetch_page(client, {"token": "t", "scopes": ["video.list"]}, "posts", None)
+    assert page.items[0]["media_type"] == kind
 
 
 @pytest.mark.asyncio

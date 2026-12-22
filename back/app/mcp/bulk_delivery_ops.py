@@ -56,12 +56,16 @@ from app.services.publish import pacing, reply_pacing
 
 ACTIONS = ("schedule", "cancel", "reschedule")
 
-#: One note per answer, not one per item.
-SCHEDULED_NOTE = (
-    "Each ok item is queued: Postory publishes it at its time and notifies the "
-    "user" + sold("; any credits it costs are charged when it publishes") + ". A cancel before then "
-    + sold("is free and ") + "returns the post to a draft."
-)
+_SCHEDULED = "Each ok item is queued: Postory publishes it at its time and notifies the user"
+_CANCELLED = "A cancel before then returns the post to a draft."
+
+
+def scheduled_note(lines: list) -> str:
+    """One note per answer, not one per item; it names credits only when a delivery
+    it queued costs some (``created_credits``)."""
+    charged = sold("; credits are charged when a post that costs them publishes") if created_credits(lines) else ""
+    return f"{_SCHEDULED}{charged}. {_CANCELLED}"
+
 
 #: A reply is never SCHEDULED in a batch: `answer_replies` sends replies (the
 #: user reads who they answer first). `reschedule` and `cancel` of an
@@ -321,7 +325,7 @@ def schedule_draft_accounts(db, caller, user, post, scheduled_at, idempotency_ke
     body = {"post_id": str(post.id), "deliveries": lines,
             "all_ok": all(line.get("ok") for line in lines)}
     if any(line.get("ok") for line in lines):
-        body["note"] = SCHEDULED_NOTE
+        body["note"] = scheduled_note(lines)
     credits = created_credits(lines)
     if credits:
         body["credits"] = credits
@@ -415,7 +419,7 @@ def run(caller, params: dict) -> dict:
         body = {"action": action, "results": lines, "applied": applied,
                 "refused": len(lines) - applied}
         if action == "schedule" and applied:
-            body["note"] = SCHEDULED_NOTE
+            body["note"] = scheduled_note(lines)
             credits = created_credits(lines)
             if credits:
                 body["credits"] = credits
@@ -426,6 +430,6 @@ def run(caller, params: dict) -> dict:
 
 
 __all__ = [
-    "ACTIONS", "SCHEDULED_NOTE", "created_credits", "require_batch_credits", "run",
+    "ACTIONS", "created_credits", "require_batch_credits", "run",
     "schedule_draft_accounts", "schedule_items",
 ]

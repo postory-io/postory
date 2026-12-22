@@ -1,5 +1,5 @@
 """HappyWan (``alibaba/happywan``, Alibaba): takes a real person's photo beside other photos and a voice —
-Seedance refuses one — runs to 45 s in one take and costs less than half of Seedance 2.5; slower (minutes a clip).
+Seedance refuses one — runs to 45 s in one take and costs less than half of Seedance 2.6; slower (minutes a clip).
 Made on OpenRouter (fal lists the same price and can do nothing more)."""
 
 from decimal import Decimal
@@ -22,7 +22,7 @@ CARD = VideoModel(
     family="HappyWan",
     roles=("ugc", "avatar"),
     pick="a UGC video, one person talking to the camera; a real person from their photo together with a product, a place or a voice; one take up to 45 s; a realistic "
-         "scene for less than half of Seedance 2.5, when a wait of several minutes is fine",
+         "scene for less than half of Seedance 2.6, when a wait of several minutes is fine",
     badges=("people", "end_frame", "sound", "long"),
     people_ok=True,
     frames=(FIRST_FRAME, LAST_FRAME),

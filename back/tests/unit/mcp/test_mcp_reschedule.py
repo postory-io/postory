@@ -34,6 +34,7 @@ from app.models.scheduled_post import ScheduledPost
 from tests.factories import (
     make_connection,
     make_post,
+    make_post_media,
     make_scheduled_post,
     make_user,
     make_x_connection,
@@ -307,3 +308,29 @@ async def test_browser_approval_does_not_hold_a_retime(db, fake_redis, solo):
     assert confirm_store.pending_proposal_ids(user.id) == []
     db.expire_all()
     assert db.get(ScheduledPost, row.id).scheduled_at.replace(tzinfo=timezone.utc) == target
+
+
+async def test_a_new_time_for_a_tiktok_delivery_goes_to_its_creator(db, fake_redis, solo):
+    """TikTok's creator confirmed the old time: moved in place, the delivery is refused
+    when due (``tiktok_preview_changed``) and never goes out. The answer is the preview
+    page's link for the new time, and the queued one stands until it is confirmed."""
+    user, _connection, _grant = solo
+    tiktok = make_connection(db, user, platform="tiktok", platform_user_id="tt-1",
+                             granted_scopes="video.publish video.upload")
+    video = {"media_type": "video", "mime_type": "video/mp4", "duration_seconds": 10}
+    post = make_post(db, user, content="clip", status="scheduled", social_connection_id=tiktok.id)
+    make_post_media(db, post, **video)
+    was = _at(120)
+    row = make_scheduled_post(db, user, post, tiktok, scheduled_at=was,
+                              confirmed_settings={"tiktok": {"when": was.isoformat()}})
+    db.commit()
+
+    out = await _move([{"scheduled_post_id": str(row.id), "scheduled_at": _at(300).isoformat()}])
+
+    assert (out["applied"], out["refused"]) == (0, 1)
+    error = out["results"][0]["error"]
+    assert error["code"] == "tiktok_consent_required", error
+    assert f"post={post.id}" in error["preview_url"] and "at=" in error["preview_url"]
+    assert "preview_url" in error["hint"] and "do not retry" in error["hint"]
+    db.expire_all()
+    assert db.get(ScheduledPost, row.id).scheduled_at.replace(tzinfo=timezone.utc) == was

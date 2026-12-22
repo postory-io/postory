@@ -191,6 +191,8 @@ STATUS_BY_CODE: dict[str, int] = {
         # A delivery the calendar's remove refuses: still queued, in flight or
         # delivered (`status`), or a failed thread whose first parts are live.
         "delivery_not_removable", "thread_part_live",
+        # A TikTok delivery its account's owner has not confirmed for this content and time: `preview_url`.
+        "tiktok_consent_required",
         # A client review asked for a post that is no draft or scheduled post, or
         # a draft with no account (`services/post_review` codes).
         "review_not_a_draft", "review_no_accounts",

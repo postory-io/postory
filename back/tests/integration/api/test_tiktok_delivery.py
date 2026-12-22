@@ -23,7 +23,6 @@ from tests.integration.api.test_chat_photo_turns import dispatched, _graph_dispa
 @pytest.fixture
 def setup(db):
     user = make_paid_user(db, plan="pro")
-    user.is_app_reviewer = True
     make_credit_purchase(db, user)
     conn = make_connection(db, user, platform="tiktok", granted_scopes="video.upload video.publish",
                            platform_auth_meta=json.dumps({"sandbox": settings.tiktok_use_sandbox}),
@@ -51,8 +50,8 @@ def test_only_creator_session_can_approve_current_draft(client, db, setup, mock_
     headers = auth_headers(user)
     lookup = creator(mock_http)
     assert client.get(route + "/preview").status_code == 401
-    ordinary = make_paid_user(db, plan="pro")
-    assert client.get(route + "/preview", headers=auth_headers(ordinary)).status_code == 403
+    another = make_paid_user(db, plan="pro")  # TikTok is open to them, this post is not theirs
+    assert client.get(route + "/preview", headers=auth_headers(another)).status_code == 404
     response = client.get(route + "/preview", headers=headers)
     assert response.status_code == 200, response.text
     preview = response.json()
@@ -194,3 +193,45 @@ def test_mutated_gallery_version_requires_fresh_creator_confirmation(client, db,
         "options": {"post_mode": "MEDIA_UPLOAD"}, "idempotency_key": str(uuid4()),
     })
     assert confirmed.status_code == 409 and confirmed.json()["code"] == "tiktok_preview_changed"
+
+
+@pytest.mark.parametrize("mime,side,sent,mime_sent", [
+    ("image/png", (600, 800), (600, 800), "image/jpeg"),       # TikTok takes no PNG
+    ("image/jpeg", (3024, 4032), (1080, 1440), "image/jpeg"),  # nor a photo past 1080p
+    ("image/webp", (1080, 1920), (1080, 1920), "image/webp"),  # as it is
+])
+def test_photos_reach_tiktok_in_a_form_it_takes(client, db, setup, mock_http, monkeypatch, mime, side, sent, mime_sent):
+    import io
+    from unittest.mock import Mock
+
+    from PIL import Image
+
+    from app.services.publish.tiktok_delivery import transfer_url
+
+    user, conn, post, video = setup
+    db.delete(video)
+    photo = make_post_media(db, post, mime_type=mime)
+    db.commit()
+    creator(mock_http)
+    monkeypatch.setattr(settings, "frontend_url", "https://postory.io")
+    route, headers = f"/api/posts/{post.id}/tiktok/{conn.id}", auth_headers(user)
+    version = client.get(route + "/preview", headers=headers).json()["version"]
+    confirmed = client.post(route + "/confirm", headers=headers, json={
+        "version": version, "caption": "a photo", "media_ids": [str(photo.id)], "music_consent": True,
+        "options": {"post_type": "photo", "privacy_level": "SELF_ONLY"}, "idempotency_key": str(uuid4())})
+    assert confirmed.status_code == 200, confirmed.text
+    row = db.get(ScheduledPost, UUID(confirmed.json()["delivery_id"]))
+    row.status = "publishing"
+    db.commit()
+    stored = io.BytesIO()
+    Image.new("RGB", side, "teal").save(stored, mime.split("/")[1].upper())
+    storage = Mock()
+    storage.get_object.side_effect = lambda **_: {"Body": io.BytesIO(stored.getvalue())}
+    monkeypatch.setattr("app.api.routes.tiktok_media.get_r2_client", lambda: storage)
+    url = urlsplit(transfer_url(row, photo))
+    got = client.get(url.path + "?" + url.query)
+    assert got.status_code == 200 and got.headers["content-type"] == mime_sent
+    with Image.open(io.BytesIO(got.content)) as image:
+        assert image.size == sent and image.format == mime_sent.split("/")[1].upper()
+    head = client.head(url.path + "?" + url.query)
+    assert head.status_code == 200 and head.headers["content-length"] == str(len(got.content))

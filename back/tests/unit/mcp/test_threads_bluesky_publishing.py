@@ -135,7 +135,7 @@ async def test_the_threads_topic_is_frozen_with_the_approved_delivery(
 @pytest.mark.db
 @pytest.mark.parametrize(("platform", "allowed"), [("threads", True), ("bluesky", True),
                                                    ("linkedin", True), ("instagram", True),
-                                                   ("tiktok", False)])  # Instagram public since 2026-12-11
+                                                   ("tiktok", True), ("google_business", False)])  # TikTok public since 2026-12-22
 def test_the_delivery_boundary_admits_threads_and_bluesky(db, solo, platform, allowed):
     """``mcp_authorization`` checked ``platform == "x"``: every approved Threads
     or Bluesky delivery would have been refused at the worker."""

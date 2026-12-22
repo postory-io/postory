@@ -52,7 +52,7 @@ describe("Accounts data handoff", () => {
   });
 
   it.each([
-    ["first", [], "Connect an X, Threads, Bluesky, Instagram, Facebook or Pinterest channel first"],
+    ["first", [], "Connect an X, Threads, Bluesky, Instagram, Facebook, TikTok or Pinterest channel first"],
     ["gone", [{ id: "x-1", platform: "x" }], "That channel is no longer connected"],
   ])("says why ?data=%s opened nothing", async (requested, connectors, message) => {
     mocks.list.mockResolvedValue({ connectors });

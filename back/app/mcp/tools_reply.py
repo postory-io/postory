@@ -266,7 +266,7 @@ async def answer_replies(
     - **`approval_url` returned**: the user approves the batch in Postory at that
       link, by hand; a yes in the chat does not count.
     - **no `approval_url`**: the user approves in the chat: they see every reply (who
-      it answers and the exact text)[$, `cost.credits_total`$] and that replies use the
+      it answers and the exact text)[$, any `cost.credits_total`$] and that replies use the
       account queue, at least a minute apart. The second call follows a yes given
       after they saw [$that price|them$], not one given before.
 

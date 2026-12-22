@@ -463,10 +463,10 @@ def _assert_no_repeat(response, connection):
         "capability_unsupported", "repeat", "youtube", str(connection.id), "YouTube doesn't allow repeating posts")
 
 
-def test_only_youtube_takes_no_repeat():
+def test_only_youtube_and_tiktok_take_no_repeat():
     from app.services.networks.registry import PROVIDERS
 
-    assert [p for p in PROVIDERS if not repeat.takes_repeat(p)] == ["youtube"]
+    assert [p for p in PROVIDERS if not repeat.takes_repeat(p)] == ["tiktok", "youtube"]
 
 
 @pytest.mark.parametrize("beside", [False, True])

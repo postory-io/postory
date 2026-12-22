@@ -14,14 +14,18 @@ from app.services.networks.settings_models import TikTokSettings
 from app.services.post_plan import effective_delivery_plan
 
 
-def preview_required(user, post_id, conn, when=None):
+def preview_required(user, post_id, conn, when=None, then=()):
+    """``then``: more ``(connection, when)`` of the same request that wait too, each
+    ``next=<account>[@<time>]`` in the link: the page offers them once this one is confirmed."""
     from app.services.networks.registry import require_network_available
 
     require_network_available(user, "tiktok")
     params = {"post": str(post_id), "account": str(conn.id)}
     if when:
         params["at"] = when.isoformat()
-    url = settings.frontend_url.rstrip("/") + "/calendar/tiktok?" + urlencode(params)
+    if then:
+        params["next"] = [f"{c.id}@{at.isoformat()}" if at else str(c.id) for c, at in then]
+    url = settings.frontend_url.rstrip("/") + "/calendar/tiktok?" + urlencode(params, doseq=True)
     return CodedHTTPException(409, code="tiktok_consent_required",
                               detail=f"Review and confirm this TikTok delivery in Postory: {url}",
                               fields={"preview_url": url})
@@ -34,15 +38,20 @@ def defer_mixed(user, post_id, items, tiktok_of, when_of=lambda item: None, *, o
     ``tiktok_of(item)`` is the TikTok connection an item needs that confirmation
     for, or None; ``others``: something besides ``items`` goes ahead anyway (a
     plan's removals). Returns ``(the items that go ahead, the preview URL)``, or
-    ``(items, None)`` when nothing waits or TikTok is all there is — the caller's
-    own ``tiktok_consent_required`` refusal then stands, as before.
+    ``(items, None)`` when nothing waits or one TikTok account is all there is — the
+    caller's own ``tiktok_consent_required`` refusal then stands. Several TikTok accounts
+    share one link, which leads through each of them; alone, it is refused with here.
     """
     waiting = [(item, conn) for item in items if (conn := tiktok_of(item)) is not None]
     rest = [item for item in items if tiktok_of(item) is None]
-    if not waiting or not (rest or others):
+    alone = not (rest or others)
+    if not waiting or (alone and len(waiting) == 1):
         return list(items), None
-    item, conn = waiting[0]
-    return rest, preview_required(user, post_id, conn, when_of(item)).fields["preview_url"]
+    (item, conn), *more = waiting
+    refusal = preview_required(user, post_id, conn, when_of(item), [(c, when_of(i)) for i, c in more])
+    if alone:
+        raise refusal
+    return rest, refusal.fields["preview_url"]
 
 
 def defer_mixed_plan(db, user, post_id, body):
@@ -52,6 +61,7 @@ def defer_mixed_plan(db, user, post_id, body):
     needs the confirmation under its locks."""
     from app.models.scheduled_post import ScheduledPost
     from app.models.social_connection import SocialConnection
+    from app.services.publish.schedule_when import is_next_slot, resolve_next_slot
 
     creates = [e.social_connection_id for e in body.create if e.mode == "auto"]
     tiktok = {c.id: c for c in db.query(SocialConnection).filter(
@@ -73,8 +83,14 @@ def defer_mixed_plan(db, user, post_id, body):
             return conn
         return None
 
+    def when_of(item):
+        kind, entry = item
+        if kind == "create" and is_next_slot(entry):  # starts at that slot, never at "post now"
+            return resolve_next_slot(db, tiktok[entry.social_connection_id])
+        return entry.scheduled_at
+
     items = [("create", e) for e in body.create] + [("update", e) for e in body.update]
-    kept, url = defer_mixed(user, post_id, items, tiktok_of, lambda item: item[1].scheduled_at,
+    kept, url = defer_mixed(user, post_id, items, tiktok_of, when_of,
                             others=bool(body.remove_ids))
     if url is None:
         return body, None
@@ -130,6 +146,8 @@ def draft(db: Session, post, conn):
 
 
 def validate(options: TikTokSettings, caption, media, creator, scopes):
+    from app.services.networks.tiktok import PROVIDER
+
     direct = options.post_mode == "DIRECT_POST"
     if ("video.publish" if direct else "video.upload") not in scopes:
         raise CodedHTTPException(403, code="tiktok_publish_scope_missing",
@@ -145,9 +163,9 @@ def validate(options: TikTokSettings, caption, media, creator, scopes):
                 raise HTTPException(422, "Select a cover frame within the video.")
     else:
         if not 1 <= len(media) <= 35 or any(
-            m.mime_type not in {"image/jpeg", "image/webp"} or m.file_size > 20 * 1024**2 for m in media
+            m.mime_type not in PROVIDER.media.image_mimes or m.file_size > 20 * 1024**2 for m in media
         ) or options.photo_cover_index >= len(media):
-            raise HTTPException(422, "Choose 1–35 JPEG or WebP photos and a cover from those photos.")
+            raise HTTPException(422, "Choose 1–35 JPEG, PNG or WebP photos and a cover from those photos.")
         if options.allow_duet or options.allow_stitch:
             raise HTTPException(422, "Duet and Stitch are available only for video.")
     if len(caption.encode("utf-16-le")) // 2 > 2200:

@@ -165,6 +165,18 @@ def _require_movable(sp) -> None:
         )
 
 
+def _require_creator_confirmation(user, sp, connection, at) -> None:
+    """TikTok's creator confirms each delivery for one account, content and TIME
+    (``publish/tiktok_consent``): moved in place, it would be refused when due
+    (``tiktok_preview_changed``) and never go out. So the new time is confirmed on
+    its preview page, as on the web (``scheduled_posts_write``); the queued one
+    stands until then."""
+    if connection.platform == "tiktok":
+        from app.services.publish.tiktok_consent import preview_required
+
+        raise preview_required(user, sp.post_id, connection, at)
+
+
 def _instant(sp, at, text: str) -> pacing.Instant:
     """This batch's own uncommitted re-time, on the lane ``sp.post`` is on.
 
@@ -211,6 +223,7 @@ def check(db, caller, user, item, batch, seen, account) -> dict:
         caller, db, connection, at, post=sp.post, texts=texts,
         exclude_post_id=sp.post_id, extra=batch[connection.id],
     )
+    _require_creator_confirmation(user, sp, connection, at)
     batch[connection.id].append(_instant(sp, at, pacing.normalize_text(texts)))
     claim_batch_account(account, connection)
     seen.add(sp.id)

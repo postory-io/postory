@@ -151,7 +151,7 @@ describe("a chat offer's Options… window", () => {
 });
 
 describe("the making line's model", () => {
-  const SEEDANCE = { ...CATALOGUE.models[0], id: "bytedance/seedance-2.5", label: "Seedance 2.5" };
+  const SEEDANCE = { ...CATALOGUE.models[0], id: "bytedance/seedance-2.6", label: "Seedance 2.6" };
   const catalogue = { ...CATALOGUE, models: [...CATALOGUE.models, SEEDANCE] } as never;
 
   it("names the model the press started, never the offer's first choice", () => {
@@ -159,6 +159,6 @@ describe("the making line's model", () => {
     const started = fromPoll({ ...made("gen-9", "x"), status: "queued", model: "x-ai/grok-imagine-video-1.5-lite" } as never);
     expect(videoMakingProps(offer, started, catalogue).model).toBe("Grok Imagine Lite");
     // A generation read from the session names none: the card's own model (the server's card says what was made).
-    expect(videoMakingProps(offer, { id: "gen-9", status: "running" }, catalogue).model).toBe("Seedance 2.5");
+    expect(videoMakingProps(offer, { id: "gen-9", status: "running" }, catalogue).model).toBe("Seedance 2.6");
   });
 });

@@ -19,6 +19,29 @@ how to update: [docs/updating.md](docs/updating.md). A step you must take by han
 
 ## [Unreleased]
 
+## [1.6.0] — 2026-12-22
+
+### Added
+- TikTok works for everyone who runs Postory, no longer as a preview network: connect it, publish one video or 1 to 35 photos, schedule, send a post to your TikTok inbox as a draft, and see analytics for public videos. It needs your own TikTok developer app and a public https address (see docs/networks/tiktok.md); a linked copy cannot use TikTok through Postory Cloud.
+- TikTok in the chat, an AI app, the API and n8n: you confirm every TikTok post on Postory's preview screen, as TikTok requires, and with several TikTok accounts the screens follow one another.
+- Seedance 2.6 video model: 720p and 1080p, 4 to 30 seconds, with the same frames, references and sound as before.
+- Analytics shows Today and Yesterday, in the app, the chat, MCP, the API and the n8n node.
+- The chat takes a video from your media library by its name, to continue, remake, cut, join, upscale or change it, with no attaching first.
+
+### Changed
+- Seedance 2.6 replaces Seedance 2.5: a request that still names `bytedance/seedance-2.5` is refused and told the new model. Seedance 2.5 Draft stays for 480p.
+- Analytics reaches back one year at most; the two-year period is gone.
+- Changing the time of a confirmed TikTok post, from an AI app, the API or the chat, asks for a new confirmation.
+- TikTok posts cannot be set to repeat, and a feed that publishes by itself leaves its TikTok posts for you to confirm.
+
+### Fixed
+- TikTok photos in PNG or larger than 1080p are turned into JPEG when TikTok fetches them, instead of failing.
+- With "Next free slot" and several accounts, the TikTok confirmation now starts at that slot, not at "Post now".
+- Connecting TikTok also works when you start inside another app's browser.
+- 1080p AI videos that arrive as 10-bit HEVC are saved as H.264, so X accepts them and every browser shows the picture.
+- Post stats and replies take a TikTok or Pinterest post link, not only its id.
+- A TikTok photo post shows as a carousel in Analytics, not as a video.
+
 ## [1.5.0] — 2026-12-22
 
 ### Changed

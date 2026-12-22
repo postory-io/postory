@@ -8,7 +8,7 @@ from app.services.connectors.tiktok import API, provider_error
 from .pages_platform import Fetched, FetchStop, TOKEN_EXPIRED
 
 COUNTS = {"views": "view_count", "likes": "like_count", "replies": "comment_count", "reposts": "share_count"}
-FIELDS = ",".join(("id", "create_time", "cover_image_url", "share_url", "video_description", *COUNTS.values()))
+FIELDS = ",".join(("id", "create_time", "cover_image_url", "share_url", "video_description", "duration", *COUNTS.values()))
 
 
 def cover_url(url):
@@ -77,7 +77,9 @@ async def fetch_page(client, context, stream, cursor):
         cover = cover_url(video.get("cover_image_url"))
         items.append({**counts, "id": str(video["id"]), "text": video.get("video_description"),
                       "timestamp": datetime.fromtimestamp(video["create_time"], timezone.utc).isoformat(),
-                      "media_type": "VIDEO", "media_urls": [cover] if cover else [],
+                      # The API names no type; a photo post is the one item with no length.
+                      "media_type": "CAROUSEL" if video.get("duration") == 0 else "VIDEO",
+                      "media_urls": [cover] if cover else [],
                       "permalink": video.get("share_url")})
     return Fetched(items, {str(video["id"]) for video in data["videos"]},
                    str(data["cursor"]) if data["has_more"] else None)

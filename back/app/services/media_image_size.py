@@ -162,6 +162,34 @@ def open_to_send(data: bytes, formats: Optional[list[str]] = None):
     raise TooLargeToSend()
 
 
+_JPEG_QUALITY = 92
+
+
+def to_jpeg(data: bytes, box: Optional[tuple[int, int]] = None) -> tuple[bytes, tuple[int, int]]:
+    """A JPEG of ``data`` (turned as its EXIF says, transparency on white) and its size.
+
+    ``box``: the most its ``(short side, long side)`` may measure; a larger one is
+    scaled down whole, never cropped. Raises what :func:`open_to_send` raises."""
+    from PIL import Image, ImageOps
+
+    with open_to_send(data) as img:
+        img = ImageOps.exif_transpose(img)
+        if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+            rgba = img.convert("RGBA")
+            flat = Image.new("RGB", rgba.size, (255, 255, 255))
+            flat.paste(rgba, mask=rgba.getchannel("A"))
+            img = flat
+        elif img.mode != "RGB":
+            img = img.convert("RGB")
+        if box is not None:
+            scale = min(1, box[0] / min(img.size), box[1] / max(img.size))
+            if scale < 1:
+                img = img.resize((max(1, round(img.width * scale)), max(1, round(img.height * scale))), Image.LANCZOS)
+        out = io.BytesIO()
+        img.save(out, format="JPEG", quality=_JPEG_QUALITY, optimize=True)
+        return out.getvalue(), img.size
+
+
 def size_of(head: bytes) -> Optional[tuple[int, int]]:
     """``(width, height)`` as the image shows, read from its first bytes."""
     found = _probe(head)

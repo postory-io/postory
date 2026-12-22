@@ -12,20 +12,20 @@
   screen (``creator_preview``); ``null`` passes.
 * A ``setting_required`` preflight issue says how to fill it.
 
-Pinterest and TikTok are in preview: the user is an admin. The provider's network
-calls are faked: no request leaves the test.
+The provider's network calls are faked: no request leaves the test.
 """
 
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastmcp.exceptions import ToolError
 
 from app.services.coded_http_error import CodedHTTPException
 from app.services.networks.registry import PROVIDERS
-from tests.factories import make_connection, make_user, make_x_connection
+from tests.factories import make_connection, make_post, make_post_media, make_user, make_x_connection
 from tests.support.fakes.redis import fake_redis  # noqa: F401  (fixture import)
 from tests.unit.mcp._caller import as_caller
 
@@ -320,6 +320,27 @@ def test_a_missing_choice_issue_says_where_its_ids_are():
     assert rows[0]["hint_id"] == "pick_account_choice" and "account_choices" in rows[0]["hint"]
     assert rows[0]["network"] == "pinterest" and rows[0]["setting"] == "board_id"
     assert rows[1]["hint_id"] == "fill_setting" and "network_settings" in rows[1]["hint"]
+
+
+async def test_a_tiktok_post_hands_its_user_the_page_that_confirms_it(db, fake_redis, accounts):
+    """``preflight_publish`` and ``schedule_draft`` both carry the link and say it is the
+    user's step: a model neither edits a sound draft nor calls again."""
+    from app.mcp.tools_publish import preflight_publish, schedule_draft
+
+    user, _pin, tik, _x = accounts
+    post = make_post(db, user, content="clip", social_connection_id=tik.id)
+    make_post_media(db, post, media_type="video", mime_type="video/mp4", duration_seconds=10)
+    db.commit()
+
+    checked = await preflight_publish(post_id=str(post.id), connection_id=str(tik.id))
+    at = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()
+    refused = await _refused(schedule_draft, post_id=str(post.id), connection_id=str(tik.id), scheduled_at=at)
+    [now], [later] = ([i for i in body["issues"] if i["code"] == "tiktok_consent_required"]
+                      for body in (checked, refused))
+    for body in (now, later):
+        assert f"/calendar/tiktok?post={post.id}" in body["preview_url"], body
+        assert "give the user preview_url" in body["hint"]
+    assert "at=" in later["preview_url"]
 
 
 async def test_a_preview_network_not_open_to_the_user_is_refused(db, fake_redis, monkeypatch, boards):

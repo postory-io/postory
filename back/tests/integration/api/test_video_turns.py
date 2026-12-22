@@ -84,11 +84,11 @@ def test_the_messages_photos_are_its_frames_in_order(client, db, user, as_user, 
     takes no end; more photos than frames refused."""
     sid = chat.seed()
     first, second, third = photo(db, user), photo(db, user), photo(db, user)
-    seedance = "bytedance/seedance-2.5"
+    seedance = "bytedance/seedance-2.6"
 
     no_end = send(client, sid, as_user, video=video(), attachment_ids=[first, second])  # Grok takes a start only
     assert no_end.status_code == 422 and code_of(no_end) == "frame_not_supported", no_end.text
-    three = send(client, sid, as_user, video=video(model=seedance, aspect="9:16", duration_s=4),
+    three = send(client, sid, as_user, video=video(model=seedance, aspect="9:16", duration_s=4, resolution="720p"),
                  attachment_ids=[first, second, third])
     assert three.status_code == 422 and code_of(three) == "too_many_frames", three.text
     stray = send(client, sid, as_user, video=video(start_frame={"kind": "chat_photo", "id": first}),
@@ -97,7 +97,7 @@ def test_the_messages_photos_are_its_frames_in_order(client, db, user, as_user, 
     assert rows(db, user) == []
 
     # Seedance takes both (was Veo, retired); it offers its card to check, nothing started.
-    both = video(model=seedance, aspect="9:16", duration_s=4, resolution="480p")
+    both = video(model=seedance, aspect="9:16", duration_s=4, resolution="720p")
     ok = send(client, sid, as_user, video=both, attachment_ids=[second, first])
     assert ok.status_code == 200, ok.text
     assert rows(db, user) == []
@@ -142,7 +142,7 @@ def no_skill_router(monkeypatch):
     monkeypatch.setattr(skills, "pick", lambda *a, **k: skills.Picked([], None))
 
 
-SEEDANCE = "bytedance/seedance-2.5"
+SEEDANCE = "bytedance/seedance-2.6"
 PILL = {"model": GROK.id, "aspect": "1:1", "duration_s": 1, "resolution": "480p"}
 WORDS = "create a 1 second video of a cup of coffee"
 
@@ -204,10 +204,10 @@ def test_the_words_beat_the_pill_and_the_pill_beats_the_model_s_defaults():
         made, _lines = build_card(prompt=a.prompt, **settings)
         return made["video"]
 
-    pill = {"model": SEEDANCE, "aspect": "9:16", "duration_s": 6, "resolution": "480p", "sound": True}
+    pill = {"model": SEEDANCE, "aspect": "9:16", "duration_s": 6, "resolution": "720p", "sound": True}
     # The pill alone.
     v = card(state("a video of coffee", pill))
-    assert (v["model"], v["aspect"], v["duration_s"], v["resolution"]) == (SEEDANCE, "9:16", 6, "480p")
+    assert (v["model"], v["aspect"], v["duration_s"], v["resolution"]) == (SEEDANCE, "9:16", 6, "720p")
     # A model the words name beats the pill's.
     v = card(state("a video of coffee with grok-imagine-lite", pill), model="grok-imagine-lite",
              model_words="grok-imagine-lite")
@@ -248,7 +248,7 @@ def test_a_second_photo_is_in_the_scene_never_an_end_frame_unless_the_words_name
     assert rows(db, user) == [] and chat.queue["submit"] == []
 
     # Seedance takes them all into the scene, the first too (a frame would drop them): its card to check.
-    seedance = {"model": SEEDANCE, "aspect": "9:16", "duration_s": 4, "resolution": "480p"}
+    seedance = {"model": SEEDANCE, "aspect": "9:16", "duration_s": 4, "resolution": "720p"}
     three = chat.seed()
     sent = [photo(db, user) for _ in range(3)]
     asked(client, three, as_user, photos=sent, pill=seedance)
@@ -403,7 +403,7 @@ def test_a_video_starts_on_or_shows_the_still_a_frame_action_of_the_batch_took(
     clear_task_keys(str(user.id), sid)
 
     # In the scene, on Seedance: its card to check, the still among its reference photos.
-    seedance = {"model": SEEDANCE, "aspect": "9:16", "duration_s": 4, "resolution": "480p"}
+    seedance = {"model": SEEDANCE, "aspect": "9:16", "duration_s": 4, "resolution": "720p"}
     other = chat.seed()
     asked(client, other, as_user, pill=seedance)
     state = turn_state(chat, other)
@@ -440,7 +440,7 @@ def test_the_pills_reference_video_goes_with_a_model_that_follows_one_and_is_sai
     monkeypatch.setattr(jobs, "request_generation", spy)
     seedance = chat.seed()
     asked(client, seedance, as_user, pill={"model": SEEDANCE, "aspect": "9:16", "duration_s": 4,
-                                           "resolution": "480p", "reference_videos": [ref]})
+                                           "resolution": "720p", "reference_videos": [ref]})
     state = turn_state(chat, seedance)
     assert run(state, prompt="coffee", quote="create a 1 second video").ok is True
     [card] = offers(state)
@@ -510,7 +510,7 @@ def test_a_part_is_offered_with_its_series_and_the_next_step_said_after_the_code
 ):
     sid = chat.seed()
     asked(client, sid, as_user, message=PARTS,
-          pill={"model": SEEDANCE, "aspect": "9:16", "duration_s": 4, "resolution": "480p"})
+          pill={"model": SEEDANCE, "aspect": "9:16", "duration_s": 4, "resolution": "720p"})
     state = turn_state(chat, sid, PARTS)
     result = run(state, prompt="a woman talks to camera", quote="make a 30 second ugc video",
                  part=1, of=2, series="  Morning   routine ", next_step=NEXT)
@@ -529,7 +529,7 @@ def test_start_now_on_their_words_starts_a_confirm_first_part_with_its_written_p
 ):
     sid = chat.seed()
     asked(client, sid, as_user, message=PARTS,
-          pill={"model": SEEDANCE, "aspect": "9:16", "duration_s": 4, "resolution": "480p"})
+          pill={"model": SEEDANCE, "aspect": "9:16", "duration_s": 4, "resolution": "720p"})
     state = turn_state(chat, sid, PARTS)
     result = run(state, prompt="a woman talks to camera", quote="make a 30 second ugc video",
                  start_now=True, start_now_quote="generate them all without confirmation",
@@ -562,7 +562,7 @@ def test_start_now_never_runs_on_an_ai_apps_turn(client, as_user, chat: Chat):
 def test_a_later_part_keeps_its_earlier_parts_settings_over_the_pill(client, db, user, as_user, chat: Chat, dispatched):
     sid = chat.seed()
     asked(client, sid, as_user, message=PARTS,
-          pill={"model": SEEDANCE, "aspect": "9:16", "duration_s": 4, "resolution": "480p"})
+          pill={"model": SEEDANCE, "aspect": "9:16", "duration_s": 4, "resolution": "720p"})
     state = turn_state(chat, sid, PARTS)
     run(state, prompt="part one", quote="make a 30 second ugc video", part=1, of=2, series="Morning routine")
     # "Make part 2" with no model named, the panel now on Grok 1:1: part 2 is made as part 1 was.
@@ -577,7 +577,7 @@ def test_a_later_part_keeps_its_earlier_parts_settings_over_the_pill(client, db,
     assert again["video"]["model"] == SEEDANCE and again["video"]["aspect"] == "9:16"
     assert {k: two["video"][k] for k in ("model", "duration_s", "aspect", "resolution")} == {
         k: one["video"][k] for k in ("model", "duration_s", "aspect", "resolution")} == {
-        "model": SEEDANCE, "duration_s": 4, "aspect": "9:16", "resolution": "480p"}
+        "model": SEEDANCE, "duration_s": 4, "aspect": "9:16", "resolution": "720p"}
     # A video on its own still takes the pill.
     alone = run(state, prompt="a cup", quote="Make part 2")
     assert alone.text.startswith("Making video") and offers(state)[-1]["video"]["model"] == GROK.id

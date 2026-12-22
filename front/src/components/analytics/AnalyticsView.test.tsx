@@ -100,12 +100,12 @@ function state(overview: AnalyticsOverview, over: Partial<AnalyticsState> = {}):
     accounts: [account(overview.platform)],
     accountsError: false,
     connectionId: ID,
-    days: 7,
+    period: 7,
     overview,
     loading: false,
     error: false,
     setConnectionId: vi.fn(),
-    setDays: vi.fn(),
+    setPeriod: vi.fn(),
     retry: vi.fn(),
     reload: vi.fn(),
     ...over,
@@ -139,13 +139,24 @@ describe("AnalyticsView", () => {
       account: { history_since: null, start: null, end: null, change: null, daily: [] },
     });
     const retry = vi.fn();
-    render(<AnalyticsView state={state(empty, { days: 90, error: true, retry })} />);
+    render(<AnalyticsView state={state(empty, { period: 90, error: true, retry })} />);
 
     const stale = screen.getByTestId("analytics-stale");
-    expect(stale).toHaveTextContent("Couldn't load the last 90 days; showing the last 7 days.");
+    expect(stale).toHaveTextContent("Couldn't load this period; showing the last one loaded.");
     expect(screen.getByTestId("analytics-empty")).toBeInTheDocument();
     within(stale).getByRole("button", { name: "Try again" }).click();
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers today, yesterday, 7, 30 and 90 days and a year, and draws no follower line for one day", () => {
+    render(<AnalyticsView state={state(xOverview({ days: 1, day: "today" }), { period: "today" })} />);
+
+    expect(screen.getAllByRole("radio").map((r) => r.textContent)).toEqual(
+      ["Today", "Yesterday", "7 days", "30 days", "90 days", "1 year"],
+    );
+    expect(screen.getByRole("radio", { name: "Today" })).toBeChecked();
+    expect(screen.getByTestId("analytics-tile-followers")).toBeInTheDocument();
+    expect(screen.queryByTestId("analytics-followers")).not.toBeInTheDocument();
   });
 
   it("leaves the Views tile out on Bluesky, which counts no views", () => {

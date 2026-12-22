@@ -25,7 +25,7 @@ from app.utils.security import create_access_token
 logger = logging.getLogger(__name__)
 
 BrowserHandoffSurface = Literal["welcome", "accounts"]
-BrowserHandoffPlatform = Literal["x", "threads", "bluesky", "linkedin", "instagram", "facebook", "youtube", "pinterest"]
+BrowserHandoffPlatform = Literal["x", "threads", "bluesky", "linkedin", "instagram", "facebook", "youtube", "pinterest", "tiktok"]
 
 BROWSER_HANDOFF_TTL_SECONDS = 600
 _PREFIX = "auth:browser-handoff:"

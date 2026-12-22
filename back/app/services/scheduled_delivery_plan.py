@@ -280,7 +280,10 @@ def apply_delivery_plan(
         if entry.mode == "auto" and connection.platform == "tiktok":
             from app.services.publish.tiktok_consent import preview_required
 
-            raise preview_required(user, post.id, connection, entry.scheduled_at)
+            raise preview_required(
+                user, post.id, connection,
+                resolve_next_slot(db, connection) if is_next_slot(entry) else entry.scheduled_at,
+            )
         if entry.mode == "auto":
             auto_connections[entry.social_connection_id] = connection
     for entry in body.update:

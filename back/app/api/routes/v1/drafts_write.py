@@ -472,13 +472,16 @@ async def duplicate_draft(
     "/drafts/{post_id}/preflight", response_model=PreflightAnswer,
     openapi_extra=op("preflight_publish", errors=(400, 402, 404, 409, 422)),
 )
+@networks.doc
 async def preflight_draft(
     caller: ApiCaller, post_id: PostId, body: Optional[PreflightBody] = None,
 ) -> Response:
     """Check[$ and price$] publishing NOW; an ok answer carries a single-use
     `confirmation_token` (10 minutes). A draft with several accounts
     answers `deliveries`, each account with its own token: publish once per
-    token. Nothing is published[$ or charged$]."""
+    token. Nothing is published[$ or charged$]. A {creator_confirmed} account answers no
+    token but the issue `tiktok_consent_required` with a `preview_url`: the account's owner opens it, signed in to
+    Postory, chooses who sees the post and confirms, which publishes it."""
     return await invoke(
         "preflight_publish", caller, post_id=post_id,
         **(body.model_dump(exclude_none=True) if body else {}),
@@ -505,11 +508,15 @@ async def publish_draft(
     "/drafts/{post_id}/schedule", status_code=201, response_model=ScheduleAnswer,
     openapi_extra=op("schedule_draft", errors=(400, 402, 404, 409, 422), idempotent=True),
 )
+@networks.doc
 async def schedule_draft(
     request: Request, caller: ApiCaller, post_id: PostId, body: ScheduleBody,
 ) -> Response:
     """Queue a draft for `scheduled_at` (2 minutes to 30 days away); no
-    confirmation. Several accounts and no `connection_id`: one delivery each."""
+    confirmation. Several accounts and no `connection_id`: one delivery each.
+    Only {creator_confirmed} asks for one: its delivery is refused with the issue `tiktok_consent_required` and a
+    `preview_url`, which the account's owner opens, signed in to Postory, to choose who sees the post and confirm;
+    that schedules it for the time you sent."""
 
     async def answer() -> Response:
         try:

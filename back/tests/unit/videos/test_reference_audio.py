@@ -14,8 +14,8 @@ from app.services.videos.models import (
     validate_reference_audio,
 )
 
-SEEDANCE = ("bytedance/seedance-2.5", "bytedance/seedance-2.5-draft")
-FAST = VIDEO_MODELS["bytedance/seedance-2.5"]
+SEEDANCE = ("bytedance/seedance-2.6", "bytedance/seedance-2.5-draft")
+FAST = VIDEO_MODELS["bytedance/seedance-2.6"]
 GROK = VIDEO_MODELS["x-ai/grok-imagine-video-1.5-lite"]
 
 
@@ -49,7 +49,7 @@ def test_the_limits_the_provider_refused_are_refused_first():
     assert _code(FAST, [1.0]) == "reference_audio_length"  # under the provider's 1.8 s
     assert _code(FAST, [16.0]) == "reference_audio_length"
     assert _code(FAST, [8.0, 8.0]) == "reference_audio_length"  # 16 s together
-    assert _code(FAST, [6.0]) is None  # Seedance 2.5 makes a clip from audio alone
+    assert _code(FAST, [6.0]) is None  # Seedance 2.6 makes a clip from audio alone
 
 
 def test_a_frame_with_audio_is_refused_the_provider_would_drop_it():

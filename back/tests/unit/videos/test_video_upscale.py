@@ -62,7 +62,7 @@ def test_request_bodies():
 
 def test_upscaler_rows_are_known_by_model_id():
     assert upscaler_of("fal-ai/bytedance-upscaler/standard").key == "bytedance_standard"
-    assert upscaler_of("bytedance/seedance-2.5") is None
+    assert upscaler_of("bytedance/seedance-2.6") is None
     assert model_label("black-forest-labs/flux-video-upscale") == "Flux Upscale"
     assert upscale.on_fal("fal-ai/bytedance-upscaler/standard") and not upscale.on_fal("black-forest-labs/flux-video-upscale")
 

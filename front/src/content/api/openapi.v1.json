@@ -1501,7 +1501,7 @@
                 "type": "null"
               }
             ],
-            "description": "The kind of post where a network has several (Instagram (post, carousel, reel, story) or Facebook (post, reel)): set on every account of the post whose network offers it, skipped on the others; refused (`422 invalid_argument`, `capability: post_type`) when no account offers it. Omitted: the post's media decide.",
+            "description": "The kind of post where a network has several (Instagram (post, carousel, reel, story), Facebook (post, reel) or TikTok (video, photo)): set on every account of the post whose network offers it, skipped on the others; refused (`422 invalid_argument`, `capability: post_type`) when no account offers it. Omitted: the post's media decide.",
             "title": "Post Type"
           },
           "posts": {
@@ -8125,7 +8125,7 @@
                 "type": "null"
               }
             ],
-            "description": "The kind of post where a network has several (Instagram (post, carousel, reel, story) or Facebook (post, reel)): set on every account of the post whose network offers it, skipped on the others; refused (`422 invalid_argument`, `capability: post_type`) when no account offers it. Omitted: the post's media decide.",
+            "description": "The kind of post where a network has several (Instagram (post, carousel, reel, story), Facebook (post, reel) or TikTok (video, photo)): set on every account of the post whose network offers it, skipped on the others; refused (`422 invalid_argument`, `capability: post_type`) when no account offers it. Omitted: the post's media decide.",
             "title": "Post Type"
           },
           "scheduled_at": {
@@ -11485,7 +11485,7 @@
                 "type": "null"
               }
             ],
-            "description": "The kind of post where a network has several (Instagram (post, carousel, reel, story) or Facebook (post, reel)): set on every account of the post whose network offers it, skipped on the others; refused (`422 invalid_argument`, `capability: post_type`) when no account offers it. `null` or `\"\"`: back to what the post's media make it.",
+            "description": "The kind of post where a network has several (Instagram (post, carousel, reel, story), Facebook (post, reel) or TikTok (video, photo)): set on every account of the post whose network offers it, skipped on the others; refused (`422 invalid_argument`, `capability: post_type`) when no account offers it. `null` or `\"\"`: back to what the post's media make it.",
             "title": "Post Type"
           },
           "share_with_followers": {
@@ -13623,7 +13623,7 @@
             "anyOf": [
               {
                 "enum": [
-                  "bytedance/seedance-2.5",
+                  "bytedance/seedance-2.6",
                   "bytedance/seedance-2.5-draft",
                   "alibaba/happywan",
                   "x-ai/grok-imagine-video-1.5-lite"
@@ -18613,7 +18613,7 @@
     },
     "/api/v1/deliveries/{scheduled_post_id}/reschedule": {
       "post": {
-        "description": "Move a queued delivery to `scheduled_at` (2 minutes to 30 days away),\nkeeping its text and media; the posting pace is checked.",
+        "description": "Move a queued delivery to `scheduled_at` (2 minutes to 30 days away),\nkeeping its text and media; the posting pace is checked. A TikTok\ndelivery was confirmed for its time, so a new one is `409 tiktok_consent_required` with a `preview_url`: the\naccount's owner confirms it there; until then the old time stands.",
         "operationId": "post_reschedule_api_v1_deliveries__scheduled_post_id__reschedule_post",
         "parameters": [
           {
@@ -20458,7 +20458,7 @@
     },
     "/api/v1/drafts/{post_id}/preflight": {
       "post": {
-        "description": "Check publishing NOW; an ok answer carries a single-use\n`confirmation_token` (10 minutes). A draft with several accounts\nanswers `deliveries`, each account with its own token: publish once per\ntoken. Nothing is published.",
+        "description": "Check publishing NOW; an ok answer carries a single-use\n`confirmation_token` (10 minutes). A draft with several accounts\nanswers `deliveries`, each account with its own token: publish once per\ntoken. Nothing is published. A TikTok account answers no\ntoken but the issue `tiktok_consent_required` with a `preview_url`: the account's owner opens it, signed in to\nPostory, chooses who sees the post and confirms, which publishes it.",
         "operationId": "preflight_draft_api_v1_drafts__post_id__preflight_post",
         "parameters": [
           {
@@ -21383,7 +21383,7 @@
     },
     "/api/v1/drafts/{post_id}/schedule": {
       "post": {
-        "description": "Queue a draft for `scheduled_at` (2 minutes to 30 days away); no\nconfirmation. Several accounts and no `connection_id`: one delivery each.",
+        "description": "Queue a draft for `scheduled_at` (2 minutes to 30 days away); no\nconfirmation. Several accounts and no `connection_id`: one delivery each.\nOnly TikTok asks for one: its delivery is refused with the issue `tiktok_consent_required` and a\n`preview_url`, which the account's owner opens, signed in to Postory, to choose who sees the post and confirm;\nthat schedules it for the time you sent.",
         "operationId": "schedule_draft_api_v1_drafts__post_id__schedule_post",
         "parameters": [
           {
@@ -22843,7 +22843,7 @@
     },
     "/api/v1/generations": {
       "post": {
-        "description": "Postory's AI writes X, Threads, Bluesky, LinkedIn, Instagram, Facebook, YouTube, Pinterest, Mastodon, Telegram or Discord posts, as its chat does, and saves them\nas drafts: for a script or an automation with no AI of its own. A text you\nalready have needs none of it: `POST /posts` saves it. Nothing is published now.\nA field wins over the request's words. Waits up to\n20 s: a run still going is `queued` or `running` with `generation_id`, read with\n`GET /generations/{generation_id}`. A wrong model, post type, language or image\noption is `422 invalid_argument` with `allowed`; several accounts and no default\n`409 account_choice_required`; the same `idempotency_key` with another request\n`409 idempotency_conflict`.",
+        "description": "Postory's AI writes X, Threads, Bluesky, LinkedIn, Instagram, Facebook, TikTok, YouTube, Pinterest, Mastodon, Telegram or Discord posts, as its chat does, and saves them\nas drafts: for a script or an automation with no AI of its own. A text you\nalready have needs none of it: `POST /posts` saves it. Nothing is published now.\nA field wins over the request's words. Waits up to\n20 s: a run still going is `queued` or `running` with `generation_id`, read with\n`GET /generations/{generation_id}`. A wrong model, post type, language or image\noption is `422 invalid_argument` with `allowed`; several accounts and no default\n`409 account_choice_required`; the same `idempotency_key` with another request\n`409 idempotency_conflict`.",
         "operationId": "post_generation_api_v1_generations_post",
         "requestBody": {
           "content": {
@@ -24054,7 +24054,7 @@
         "operationId": "get_performance_api_v1_insights_performance_get",
         "parameters": [
           {
-            "description": "The last `days` days (default 30): from 7 to 730. Give `days` or `since`/`until`, not both.",
+            "description": "The last `days` days (default 30): from 1 (today) to 365. Give `days` or `since`/`until` (one day: both the same), not both.",
             "in": "query",
             "name": "days",
             "required": false,
@@ -24067,7 +24067,7 @@
                   "type": "null"
                 }
               ],
-              "description": "The last `days` days (default 30): from 7 to 730. Give `days` or `since`/`until`, not both.",
+              "description": "The last `days` days (default 30): from 1 (today) to 365. Give `days` or `since`/`until` (one day: both the same), not both.",
               "title": "Days"
             }
           },
@@ -27508,7 +27508,7 @@
     },
     "/api/v1/networks/{network}/connect-link": {
       "get": {
-        "description": "A link that opens Postory's connect flow on `network` (`connect_url`,\nSettings \u2192 Channels): a new account, or a revoked or expired one\nreconnected (`reconnect` names it). The user opens it in a browser signed\nin to Postory and signs in to the network there. `GET /accounts` then\nlists the account. With every channel in use, `limit` and `note` say\nso: the link does not reach the network's sign-in until there is room.",
+        "description": "A link that opens Postory's connect flow on `network` (`connect_url`,\nSettings \u2192 Channels): a new account, or a revoked or expired one\nreconnected (`reconnect` names it). The user opens it in a browser signed\nin to Postory and signs in to the network there. `GET /accounts` then\nlists the account.",
         "operationId": "get_connect_link_api_v1_networks__network__connect_link_get",
         "parameters": [
           {
@@ -27523,6 +27523,7 @@
                 "linkedin",
                 "instagram",
                 "facebook",
+                "tiktok",
                 "youtube",
                 "pinterest",
                 "mastodon",
@@ -27736,7 +27737,7 @@
     },
     "/api/v1/posts": {
       "post": {
-        "description": "Create a post and, by `mode`, keep it as a draft, schedule it\n(`scheduled_at`), queue it in each account's next free posting slot\n(`queue`) or publish it now (`confirm: true`;\nwithout it you get the preview and token). `Idempotency-Key` replays the\nfirst answer for 24 hours. A call that leaves its draft unfinished (a\nrefused step, the preview) is remembered: the same post sent again\nwithin 24 hours continues on that draft (the same `post_id`) while it is\nuntouched, instead of saving a second one.",
+        "description": "Create a post and, by `mode`, keep it as a draft, schedule it\n(`scheduled_at`), queue it in each account's next free posting slot\n(`queue`) or publish it now (`confirm: true`;\nwithout it you get the preview and token). `Idempotency-Key` replays the\nfirst answer for 24 hours. A call that leaves its draft unfinished (a\nrefused step, the preview) is remembered: the same post sent again\nwithin 24 hours continues on that draft (the same `post_id`) while it is\nuntouched, instead of saving a second one. A TikTok post is\nsaved and answered with the issue `tiktok_consent_required` and a `preview_url`:\nthe account's owner opens it, signed in to Postory, chooses who sees the post\nand confirms, which schedules or publishes it.",
         "operationId": "post_post_api_v1_posts_post",
         "parameters": [
           {

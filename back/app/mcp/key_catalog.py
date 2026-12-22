@@ -35,7 +35,7 @@ REPLACEMENTS: dict[str, list[tuple[str, str]]] = {
         "- **`approval_url` returned**: the user signs into Postory at that link and\n"
         "  approves this exact delivery there, by hand; a yes in the chat does not count.\n"
         "- **no `approval_url`**: the user approves in the chat: they see the preview (each\n"
-        "  account, full text of every part, media[$, cost$]), and `publish_draft` follows\n"
+        "  account, full text of every part, media[$, any price$]), and `publish_draft` follows\n"
         "  a yes in their next message, not in this same turn.",
         "**No approval:** this connection uses the user's API key, so there is no\n"
         "yes to wait for: call `publish_draft` with the token.",
@@ -63,7 +63,7 @@ REPLACEMENTS: dict[str, list[tuple[str, str]]] = {
         "- **`approval_url` returned**: the user approves the batch in Postory at that\n"
         "  link, by hand; a yes in the chat does not count.\n"
         "- **no `approval_url`**: the user approves in the chat: they see every reply (who\n"
-        "  it answers and the exact text)[$, `cost.credits_total`$] and that replies use the\n"
+        "  it answers and the exact text)[$, any `cost.credits_total`$] and that replies use the\n"
         "  account queue, at least a minute apart. The second call follows a yes given\n"
         "  after they saw [$that price|them$], not one given before.",
         "This connection uses the user's API key: there is no yes to wait for.\n"

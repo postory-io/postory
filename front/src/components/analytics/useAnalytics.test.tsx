@@ -2,12 +2,12 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AnalyticsDays, AnalyticsOverview } from "@/services/analytics";
+import type { AnalyticsOverview, AnalyticsPeriod } from "@/services/analytics";
 import type { ConnectorResponse } from "@/types/connector";
 
 const svc = vi.hoisted(() => ({
   listConnectors: vi.fn<() => Promise<{ connectors: ConnectorResponse[] }>>(),
-  getAnalyticsOverview: vi.fn<(id: string, days: AnalyticsDays) => Promise<AnalyticsOverview>>(),
+  getAnalyticsOverview: vi.fn<(id: string, period: AnalyticsPeriod) => Promise<AnalyticsOverview>>(),
 }));
 vi.mock("@/services/connectors", () => ({ listConnectors: svc.listConnectors }));
 vi.mock("@/services/analytics", async (original) => ({
@@ -22,7 +22,7 @@ const BSKY = "00000000-0000-4000-8000-00000000000b";
 
 const account = (id: string, platform: string) => ({ id, platform }) as ConnectorResponse;
 /** The hook reads only `connection_id`; the rest of the payload is the view's. */
-const overview = (id: string, days: number) => ({ connection_id: id, days }) as AnalyticsOverview;
+const overview = (id: string, days: AnalyticsPeriod) => ({ connection_id: id, days: typeof days === "number" ? days : 1 }) as AnalyticsOverview;
 
 function deferred<T>() {
   let resolve!: (v: T) => void;
@@ -76,7 +76,7 @@ describe("useAnalytics", () => {
     const slow = deferred<AnalyticsOverview>();
     svc.getAnalyticsOverview.mockReturnValueOnce(slow.promise);
 
-    act(() => result.current.setDays(7));
+    act(() => result.current.setPeriod(7));
 
     expect(result.current.loading).toBe(true);
     expect(result.current.overview).toEqual(overview(X, 30));
@@ -90,9 +90,20 @@ describe("useAnalytics", () => {
 
     await waitFor(() => expect(result.current.overview?.connection_id).toBe(BSKY));
     expect(result.current.connectionId).toBe(BSKY);
-    expect(result.current.days).toBe(90);
+    expect(result.current.period).toBe(90);
     expect(svc.getAnalyticsOverview).toHaveBeenCalledWith(BSKY, 90);
     expect(svc.getAnalyticsOverview).not.toHaveBeenCalledWith(X, expect.anything());
+  });
+
+  it("opens on one day the URL names, and on 30 days for the 2 years the page no longer has", async () => {
+    window.history.replaceState(null, "", "/analytics?days=yesterday");
+    const { result, unmount } = await loadedOnX();
+    expect(result.current.period).toBe("yesterday");
+    expect(svc.getAnalyticsOverview).toHaveBeenCalledWith(X, "yesterday");
+    unmount();
+
+    window.history.replaceState(null, "", "/analytics?days=730");
+    expect((await loadedOnX()).result.current.period).toBe(30);
   });
 
   it("falls back to the first account and 30 days when the URL names a gone account and an unknown period", async () => {
@@ -100,7 +111,7 @@ describe("useAnalytics", () => {
     const { result } = await loadedOnX();
 
     expect(result.current.connectionId).toBe(X);
-    expect(result.current.days).toBe(30);
+    expect(result.current.period).toBe(30);
   });
 
   it("opens on a channel with no reconnect state that holds data", async () => {
@@ -171,7 +182,7 @@ describe("useAnalytics", () => {
 
     act(() => result.current.setConnectionId(BSKY));
     expect(window.location.search).toBe(`?account=${BSKY}&days=30`);
-    act(() => result.current.setDays(90));
+    act(() => result.current.setPeriod(90));
     expect(window.location.search).toBe(`?account=${BSKY}&days=90`);
     await waitFor(() => expect(result.current.overview).toEqual(overview(BSKY, 90)));
 
@@ -181,7 +192,7 @@ describe("useAnalytics", () => {
       await popped;
     });
     expect(window.location.search).toBe(`?account=${BSKY}&days=30`);
-    expect(result.current.days).toBe(30);
+    expect(result.current.period).toBe(30);
     expect(result.current.connectionId).toBe(BSKY);
   });
 });

@@ -19,7 +19,7 @@ import { StatusFrame } from "@/components/auth/StatusFrame";
 type HandoffStatus = "loading" | "in_app" | "switch" | "success" | "error" | "missing";
 type CopyState = "idle" | "copied" | "blocked";
 
-const SAFE_DESTINATION = /^\/(welcome|accounts)\?connect=(x|threads|bluesky|linkedin|instagram|facebook|youtube|pinterest)$/;
+const SAFE_DESTINATION = /^\/(welcome|accounts)\?connect=(x|threads|bluesky|linkedin|instagram|facebook|youtube|pinterest|tiktok)$/;
 
 // A link the server asked to confirm stays unspent while the card shows; the
 // address bar no longer holds it, so a reload would lose it. Kept for this tab

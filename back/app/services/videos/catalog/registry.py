@@ -9,13 +9,13 @@ from collections.abc import Iterator, Mapping
 from typing import Optional
 
 from app.services.videos.catalog import (
-    changers, grok_imagine_lite, grok_subscription, happywan, seedance_2_5, seedance_2_5_draft, upscalers,
+    changers, grok_imagine_lite, grok_subscription, happywan, seedance_2_5_draft, seedance_2_6, upscalers,
 )
 from app.services.videos.catalog.base import Changer, Upscaler, VideoModel
 
 #: The models on OpenRouter's video API, paid in credits, in the order the dialog lists them.
 GENERATORS: dict[str, VideoModel] = {
-    c.id: c for c in (seedance_2_5.CARD, seedance_2_5_draft.CARD, happywan.CARD, grok_imagine_lite.CARD)
+    c.id: c for c in (seedance_2_6.CARD, seedance_2_5_draft.CARD, happywan.CARD, grok_imagine_lite.CARD)
 }
 #: Every model a local run makes on the user's own subscription, by id.
 SUBSCRIPTION_MODELS: dict[str, VideoModel] = {c.id: c for c in (grok_subscription.CARD,)}
@@ -37,6 +37,7 @@ RETIRED: dict[str, tuple[str, str]] = {
     "google/veo-3.1-lite": ("Veo 3.1 Lite", grok_imagine_lite.CARD.id),
     "bytedance/seedance-2.0-fast": ("Seedance 2.0 Fast", happywan.CARD.id),
     "bytedance/seedance-2.5-flash": ("Seedance 2.5 Flash", happywan.CARD.id),
+    "bytedance/seedance-2.5": ("Seedance 2.5", seedance_2_6.CARD.id),
     "fal-ai/bytedance-upscaler/pro": ("ByteDance Pro", upscalers.FLUX.id),
     "bytedance_pro": ("ByteDance Pro", upscalers.FLUX.key),
 }
@@ -44,7 +45,7 @@ RETIRED: dict[str, tuple[str, str]] = {
 RETIRED_CHAT_KEYS: dict[str, str] = {
     "veo-3.1-fast": "google/veo-3.1-fast", "veo-fast": "google/veo-3.1-fast", "veo-3.1-lite": "google/veo-3.1-lite",
     "veo": "google/veo-3.1-lite", "seedance-2.0-fast": "bytedance/seedance-2.0-fast",
-    "seedance-2.5-flash": "bytedance/seedance-2.5-flash",
+    "seedance-2.5-flash": "bytedance/seedance-2.5-flash", "seedance-2.5": "bytedance/seedance-2.5",
 }
 
 

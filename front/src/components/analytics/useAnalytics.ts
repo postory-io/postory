@@ -7,9 +7,9 @@ import { hasAccountData } from "@/lib/accountDataPlatforms";
 import { connectorNeedsReconnect } from "@/lib/connectorStatus";
 import { listConnectors } from "@/services/connectors";
 import {
-  ANALYTICS_DAYS,
+  ANALYTICS_PERIODS,
   getAnalyticsOverview,
-  type AnalyticsDays,
+  type AnalyticsPeriod,
   type AnalyticsOverview,
 } from "@/services/analytics";
 import type { ConnectorResponse } from "@/types/connector";
@@ -19,13 +19,13 @@ export interface AnalyticsState {
   accounts: ConnectorResponse[] | null;
   accountsError: boolean;
   connectionId: string | null;
-  days: AnalyticsDays;
+  period: AnalyticsPeriod;
   /** The picked account's last overview — kept on screen while another period loads. */
   overview: AnalyticsOverview | null;
   loading: boolean;
   error: boolean;
   setConnectionId: (id: string) => void;
-  setDays: (days: AnalyticsDays) => void;
+  setPeriod: (period: AnalyticsPeriod) => void;
   retry: () => void;
   /** Re-read the accounts (each row's `data_summary.refreshed_at`) and the overview — after a refresh. */
   reload: () => void;
@@ -88,20 +88,19 @@ function subscribeQuery(onChange: () => void): () => void {
 const readQuery = () => window.location.search;
 const serverQuery = () => "";
 
-/** `?days=` as a period the page offers, or the fallback. */
-function parseDays(raw: string | null, fallback: AnalyticsDays): AnalyticsDays {
-  const n = Number(raw);
-  return (ANALYTICS_DAYS as readonly number[]).includes(n) ? (n as AnalyticsDays) : fallback;
+/** `?days=` (`today`, `yesterday` or a number of days) as a period the page offers, or the fallback. */
+function parsePeriod(raw: string | null, fallback: AnalyticsPeriod): AnalyticsPeriod {
+  return ANALYTICS_PERIODS.find((period) => String(period) === raw) ?? fallback;
 }
 
 /** A pick goes into the URL as a new history entry, so reload, Back and a bookmark keep it. */
-function writeQuery(account: string | null, days: AnalyticsDays) {
+function writeQuery(account: string | null, period: AnalyticsPeriod) {
   const params = new URLSearchParams(window.location.search);
   if (account) params.set("account", account);
   else params.delete("account");
   // The account now says which channel; a `platform=` left beside it would only mislead.
   params.delete("platform");
-  params.set("days", String(days));
+  params.set("days", String(period));
   const next = `?${params.toString()}`;
   if (next === window.location.search) return;
   window.history.pushState(null, "", `${window.location.pathname}${next}${window.location.hash}`);
@@ -128,14 +127,14 @@ function pinAccount(account: string) {
  * overview until the new one lands (no skeleton flash); an answer for a pair
  * no longer picked is dropped.
  */
-export function useAnalytics(initialDays: AnalyticsDays = 30): AnalyticsState {
+export function useAnalytics(initialPeriod: AnalyticsPeriod = 30): AnalyticsState {
   const [accounts, setAccounts] = useState<ConnectorResponse[] | null>(null);
   const [accountsError, setAccountsError] = useState(false);
   const [accountsToken, setAccountsToken] = useState(0);
   const query = new URLSearchParams(useSyncExternalStore(subscribeQuery, readQuery, serverQuery));
   const wanted = query.get("account");
   const wantedPlatform = query.get("platform");
-  const days = parseDays(query.get("days"), initialDays);
+  const period = parsePeriod(query.get("days"), initialPeriod);
   // Resolved only once the accounts are in, from the URL read in that same render:
   // no channel exists before it, so nothing (the open's refresh) runs on a transient default.
   const connectionId = accounts ? (resolveAnalyticsAccount(accounts, wanted, wantedPlatform)?.id ?? null) : null;
@@ -143,7 +142,7 @@ export function useAnalytics(initialDays: AnalyticsDays = 30): AnalyticsState {
   const [attempt, setAttempt] = useState(0);
   // The request the last answer was for; loading = the current one has none yet.
   const [settled, setSettled] = useState<{ key: string; error: boolean } | null>(null);
-  const key = connectionId ? `${connectionId}|${days}|${attempt}` : null;
+  const key = connectionId ? `${connectionId}|${period}|${attempt}` : null;
 
   useEffect(() => {
     let live = true;
@@ -177,7 +176,7 @@ export function useAnalytics(initialDays: AnalyticsDays = 30): AnalyticsState {
   useEffect(() => {
     if (!connectionId || !key) return;
     let live = true;
-    getAnalyticsOverview(connectionId, days)
+    getAnalyticsOverview(connectionId, period)
       .then((res) => {
         if (!live) return;
         setOverview(res);
@@ -191,7 +190,7 @@ export function useAnalytics(initialDays: AnalyticsDays = 30): AnalyticsState {
     return () => {
       live = false;
     };
-  }, [connectionId, days, key]);
+  }, [connectionId, period, key]);
 
   const loading = key !== null && settled?.key !== key;
   const error = settled !== null && settled.key === key && settled.error;
@@ -201,14 +200,14 @@ export function useAnalytics(initialDays: AnalyticsDays = 30): AnalyticsState {
     setAccountsToken((n) => n + 1);
     setAttempt((n) => n + 1);
   }, []);
-  const setConnectionId = useCallback((id: string) => writeQuery(id, days), [days]);
-  const setDays = useCallback((next: AnalyticsDays) => writeQuery(connectionId, next), [connectionId]);
+  const setConnectionId = useCallback((id: string) => writeQuery(id, period), [period]);
+  const setPeriod = useCallback((next: AnalyticsPeriod) => writeQuery(connectionId, next), [connectionId]);
 
   return {
     accounts,
     accountsError,
     connectionId,
-    days,
+    period,
     // Only the picked account's: after a period change the last one stays (dimmed)
     // until the new one lands; after an account switch another account's numbers
     // never show under its name — loading and error states do.
@@ -216,7 +215,7 @@ export function useAnalytics(initialDays: AnalyticsDays = 30): AnalyticsState {
     loading,
     error,
     setConnectionId,
-    setDays,
+    setPeriod,
     retry,
     reload,
   };

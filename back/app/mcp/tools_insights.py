@@ -72,9 +72,9 @@ async def get_performance_summary(
     Engagement = likes+replies+reposts+quotes; engagement rate = engagement /
     views over items with views; on {viewless_networks} (no views) it ranks by
     engagement and omits view numbers (`views_available: false`). Weekdays, hours and dates are the user's
-    timezone. `days`=N from 7 to [$what the plan keeps, 30 to |$]730
+    timezone. `days`=N from 1 (today) to [$what the plan keeps, 30 to |$]365
     (default 30): today and the N-1 days before; OR
-    `since`/`until` as inclusive dates.
+    `since`/`until` as inclusive dates (one day: both).
     `followers`: start/end/change over the period; `observed`: the days
     Postory read the counts and what each reading added (`history_since`).
     Counts are snapshots as of `metrics_as_of`; when `note` says they are low,

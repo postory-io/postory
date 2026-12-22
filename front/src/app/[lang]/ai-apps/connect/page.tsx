@@ -451,7 +451,7 @@ function McpConnectContent() {
               // A grant is per user, not per account: with several accounts
               // the app reaches every one, and any connected later. The handles
               // may be on any publishing network; drafts and publishing work
-              // on all, the archive reads on X, Threads, Bluesky, Instagram, Facebook and Pinterest.
+              // on all, the archive reads on X, Threads, Bluesky, Instagram, Facebook, TikTok and Pinterest.
               <p className="text-sm" data-testid="consent-reach">
                 {intl.formatMessage(
                   {

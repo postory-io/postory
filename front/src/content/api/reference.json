@@ -329,6 +329,10 @@
       "status": 409
     },
     {
+      "code": "tiktok_consent_required",
+      "status": 409
+    },
+    {
       "code": "unsupported_platform",
       "status": 409
     },

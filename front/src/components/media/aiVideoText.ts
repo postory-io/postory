@@ -41,7 +41,7 @@ const ownerName = (slug: string, intl: IntlShape) => (intl.locale === "en" ? `@$
  * `videos/catalog/`. One without a line here shows the server's own, which is English. */
 export function aiVideoToolSummary(kind: "model" | "upscaler" | "changer", tool: { key: string; summary: string }, intl: IntlShape): string {
   switch (`${kind}:${tool.key}`) {
-    case "model:seedance-2.5":
+    case "model:seedance-2.6":
       return intl.formatMessage({ id: "ai_video.model_summary_seedance", defaultMessage: "Best quality: ads, cinematic shots, complex motion, up to 30 s. No real people in photos." })
     case "model:seedance-2.5-draft":
       return intl.formatMessage({ id: "ai_video.model_summary_seedance_draft", defaultMessage: "Seedance 2.5 as a cheap 480p draft: keep the take you like, then recreate it in 1080p and save most of the price." })

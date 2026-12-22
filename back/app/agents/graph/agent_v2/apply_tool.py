@@ -31,6 +31,7 @@ from google.adk.tools.base_tool import BaseTool
 from google.genai import types
 from pydantic import ValidationError
 
+from app.agents.graph.agent_v2 import library_videos
 from app.agents.graph.agent_v2.actions import MAX_ACTIONS, MAX_MESSAGE_CHARS, Batch
 from app.agents.graph.agent_v2.click_gate import held_numbers
 from app.agents.graph.agent_v2.generation_rules import bind, commit, load_scope
@@ -145,6 +146,9 @@ async def apply_actions(tool_context: ToolContext, actions: Any = None, message:
     if not _alone(tool_context):
         return _refuse(state, turn, [{"action": 0, "field": "", "code": "call_alone", "hint": (
             "Call apply_actions alone, in its own step, after the reads you need (their results are below).")}])
+    actions, unknown = await library_videos.numbered(state, actions)  # a library video by its id: the chat's Video N
+    if unknown:
+        return _refuse(state, turn, unknown)
     try:
         batch = Batch.model_validate({"actions": actions if isinstance(actions, list) else []})
     except ValidationError as exc:

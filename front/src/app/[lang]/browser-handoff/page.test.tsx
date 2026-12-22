@@ -77,7 +77,7 @@ describe("browser handoff page", () => {
     expectNoTicketInEvents();
   });
 
-  it.each(["linkedin", "instagram", "facebook", "youtube", "pinterest"])("resumes a %s connection, too", async (platform) => {
+  it.each(["linkedin", "instagram", "facebook", "youtube", "pinterest", "tiktok"])("resumes a %s connection, too", async (platform) => {
     useUserAgent(SAFARI_IOS);
     const location = stubLocation(`http://localhost:3000/browser-handoff#token=${TICKET}`);
     exchangeServer(`/accounts?connect=${platform}`);

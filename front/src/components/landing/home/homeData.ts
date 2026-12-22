@@ -9,8 +9,9 @@ import type { BrandKey } from "@/components/mcp/aiClientBrands";
  * Mastodon, Telegram and Discord need no platform review, so they show from release
  * (Discord 12-20); YouTube since Google verified its scopes,
  * Pinterest since its Standard access,
- * Instagram and Facebook since Meta's App Review;
- * preview networks join on approval.
+ * Instagram and Facebook since Meta's App Review,
+ * TikTok since its App Review and Direct Post audit;
+ * a preview network joins on approval.
  * Marketing names it plain "LinkedIn" ("Personal" only where an
  * account is connected — the channel label, `lib/platformNames.ts`).
  * Adding a network is one line here (its key must be a `PlatformBadge`
@@ -43,6 +44,7 @@ export const NETWORKS: readonly Network[] = [
   { key: "linkedin", label: "LinkedIn" },
   { key: "instagram", label: "Instagram" },
   { key: "facebook", label: "Facebook" },
+  { key: "tiktok", label: "TikTok" },
   { key: "youtube", label: "YouTube" },
   { key: "pinterest", label: "Pinterest" },
   { key: "mastodon", label: "Mastodon" },
@@ -50,14 +52,7 @@ export const NETWORKS: readonly Network[] = [
   { key: "discord", label: "Discord" },
 ];
 
-/**
- * The networks in platform review (`release = "preview"` in back/app/services/networks/):
- * shown with a "Soon" badge, never as live, so no one signs up for one we cannot
- * post to yet. On release a network moves to `NETWORKS` — one line.
- */
-export const SOON_NETWORKS: readonly Network[] = [{ key: "tiktok", label: "TikTok" }];
-
-/** "X, Threads, Bluesky, LinkedIn, Instagram, Facebook, YouTube, Pinterest, Mastodon, Telegram and Discord" — the networks in prose, from the same list. */
+/** "X, Threads, Bluesky, LinkedIn, Instagram, Facebook, TikTok, YouTube, Pinterest, Mastodon, Telegram and Discord" — the networks in prose, from the same list. */
 export function networkNames(networks: readonly Network[] = NETWORKS, locale = "en"): string {
   const labels = networks.map((n) => n.label);
   if (locale !== "en") return new Intl.ListFormat(locale).format(labels);

@@ -138,10 +138,10 @@ async def attach_media_from_chat(
     `failed`, or `awaiting_upload` (card shown): the user adds the file in the card,
     which confirms it there; it is on the draft once `attached` or `get_draft` lists it. `duplicate`: already there.
 
-    A file your own shell can open (on disk, or one you made): `upload_media`, not this.
+    A file your own shell can open: `upload_media`, not this.
 
     {media_rules} Images JPEG, PNG, GIF or WEBP up to 8 MB; video MP4 or
-    MOV; audio MP3, M4A, WAV or OGG up to 50 MB; HEIC refused (convert to JPEG or PNG).
+    MOV; audio MP3, M4A, WAV or OGG up to 50 MB; HEIC refused (convert it).
 
     `part`: 1-based, must exist (`update_draft` adds parts). Drafts only.
     """

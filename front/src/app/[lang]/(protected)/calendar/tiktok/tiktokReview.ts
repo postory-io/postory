@@ -53,6 +53,21 @@ export function issueOf(error: unknown, fallback: Issue): Issue {
   return fallback;
 }
 
+/**
+ * The review of the post's next TikTok account, or null when none waits: the link
+ * names each as `next=<account>[@<time>]` (`tiktok_consent.preview_required`).
+ */
+export function nextReviewHref(params: URLSearchParams): string | null {
+  const post = params.get("post");
+  const [next, ...rest] = params.getAll("next");
+  if (!post || !next) return null;
+  const [account, at] = next.split("@");
+  const query = new URLSearchParams({ post, account });
+  if (at) query.set("at", at);
+  rest.forEach((item) => query.append("next", item));
+  return "/calendar/tiktok?" + query.toString();
+}
+
 /** `{ date: "yyyy-MM-dd", time: "HH:mm" }` in the browser's zone, or empty parts. */
 export function localParts(value: string | null): { date: string; time: string } {
   const at = value ? new Date(value) : null;

@@ -43,7 +43,7 @@ function Skeleton() {
 const ANALYTICS_PANEL_KEY = "postory-analytics-panel-pinned";
 
 /**
- * The `/analytics` page: one account over 7, 30 or 90 days (`useAnalytics`
+ * The `/analytics` page: one account over a day or a longer period (`useAnalytics`
  * holds the data). The account is picked in the Channels side panel (
  * as on Calendar), pinned open from lg until the user collapses
  * it; on phones its Sheet, from the bar's Channels button.
@@ -53,6 +53,8 @@ export function AnalyticsView({ state }: { state: AnalyticsState }) {
   const { accounts, connectionId } = state;
   // A switch keeps the last overview on screen, dimmed, until the new one lands.
   const current = state.overview;
+  // One day is one reading of the follower count: a line needs more.
+  const oneDay = !!current?.day;
   const panel = useSidePanelState(ANALYTICS_PANEL_KEY, { defaultPinned: true });
   const { title: channelsTitle, toggleLabels } = useChannelPanelText();
   // The shown channel's refresh: the last-updated time and the Refresh now button.
@@ -87,7 +89,7 @@ export function AnalyticsView({ state }: { state: AnalyticsState }) {
       >
         {/* The panel open beside the page shows the account; elsewhere this does. */}
         {!panel.pinnedOpen && <ShownAccount accounts={accounts} value={connectionId} />}
-        <PeriodToggle value={state.days} onChange={state.setDays} />
+        <PeriodToggle value={state.period} onChange={state.setPeriod} />
       </div>
     ) : null;
 
@@ -113,7 +115,7 @@ export function AnalyticsView({ state }: { state: AnalyticsState }) {
         title={intl.formatMessage({ id: "analytics.no_accounts.title", defaultMessage: "Connect a channel" })}
         description={intl.formatMessage({
           id: "analytics.no_accounts.description",
-          defaultMessage: "Analytics covers your X, Threads, Bluesky, Instagram, Facebook and Pinterest channels. Connect one to see how its posts do.",
+          defaultMessage: "Analytics covers your X, Threads, Bluesky, Instagram, Facebook, TikTok and Pinterest channels. Connect one to see how its posts do.",
         })}
         action={
           <Link href="/settings/channels" className={BTN_CLAY}>
@@ -144,14 +146,11 @@ export function AnalyticsView({ state }: { state: AnalyticsState }) {
     const stale = state.error ? (
       <div className="flex flex-wrap items-center gap-2 text-[13px] text-block" role="alert" data-testid="analytics-stale">
         <span>
-          {current.days !== state.days
-            ? intl.formatMessage(
-                {
-                  id: "analytics.error.stale_period",
-                  defaultMessage: "Couldn't load the last {days} days; showing the last {shown} days.",
-                },
-                { days: state.days, shown: current.days },
-              )
+          {(current.day ?? current.days) !== state.period
+            ? intl.formatMessage({
+                id: "analytics.error.stale_period",
+                defaultMessage: "Couldn't load this period; showing the last one loaded.",
+              })
             : intl.formatMessage({
                 id: "analytics.error.stale",
                 defaultMessage: "Couldn't refresh these numbers; showing the last ones loaded.",
@@ -180,10 +179,10 @@ export function AnalyticsView({ state }: { state: AnalyticsState }) {
           <AnalyticsEmpty publicOnly={publicOnly} />
         ) : (
           <>
-            <HistoryNote overview={current} />
+            {!oneDay && <HistoryNote overview={current} />}
             <MetricTiles overview={current} />
             <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-              <FollowersChart overview={current} />
+              {!oneDay && <FollowersChart overview={current} />}
               <TopPostsList overview={current} publicOnly={publicOnly} />
               <BestHoursChart overview={current} />
               <FormatsSplit overview={current} />
@@ -207,7 +206,7 @@ export function AnalyticsView({ state }: { state: AnalyticsState }) {
           onSelect={select}
           emptyLine={intl.formatMessage({
             id: "analytics.no_accounts.panel",
-            defaultMessage: "Analytics covers X, Threads, Bluesky, Instagram, Facebook and Pinterest.",
+            defaultMessage: "Analytics covers X, Threads, Bluesky, Instagram, Facebook, TikTok and Pinterest.",
           })}
           error={state.accountsError}
         />

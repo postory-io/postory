@@ -50,7 +50,7 @@ describe("the dialog's price", () => {
 
   it("prices a reference video by the clip's and the reference's whole seconds together", () => {
     const flash = {
-      ...grok, id: "bytedance/seedance-2.5", takes_reference_video: true, max_reference_videos: 3, max_reference_seconds: 15,
+      ...grok, id: "bytedance/seedance-2.6", takes_reference_video: true, max_reference_videos: 3, max_reference_seconds: 15,
       reference_prices: { "480p": { "9:16": { "8": 30, "9": 34 } } },
     } as AiVideoModel
     const choice = { aspect: "9:16", duration: 4, resolution: "480p", sound: true }
@@ -100,7 +100,7 @@ describe("generateState", () => {
 describe("peopleFallback", () => {
   it("makes the same request on People Model at its nearest shape and length, with its price", () => {
     const request = {
-      model: "bytedance/seedance-2.5", prompt: "",
+      model: "bytedance/seedance-2.6", prompt: "",
       choice: { aspect: "1:1", duration: 5, resolution: "480p", sound: true },
       startFrame: { kind: "library" as const, id: "a" }, endFrame: null, startPhoto: null, endPhoto: null, references: [], referencePhotos: [], replaceMediaId: null,
     }
@@ -115,7 +115,7 @@ describe("peopleFallback", () => {
   it("offers no people clip for a video with reference photos the people model can't put in", () => {
     const logo = { ref: { kind: "library" as const, id: "logo" }, url: null }
     const request = {
-      model: "bytedance/seedance-2.5", prompt: "a cat surfs, the logo on the board",
+      model: "bytedance/seedance-2.6", prompt: "a cat surfs, the logo on the board",
       choice: { aspect: "9:16", duration: 4, resolution: "480p", sound: true },
       startFrame: null, endFrame: null, startPhoto: null, endPhoto: null, references: [], referencePhotos: [logo], replaceMediaId: null,
     }

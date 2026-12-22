@@ -1,7 +1,7 @@
 """The product facts follow whom the turn acts for.
 
-A network in preview (TikTok, Google Business Profile; Instagram and Facebook until
-Meta approved them) is a publishing network for an admin or app reviewer and writing-only for
+A network in preview (Google Business Profile; Instagram and Facebook until Meta approved
+them, TikTok until its review) is a publishing network for an admin or app reviewer and writing-only for
 everyone else. A sheet built once with no user would tell a reviewer with a
 Facebook Page "Facebook is a writing destination only" and refuse their Page's
 comments. Two variants, never one per user (prompt cache).
@@ -28,7 +28,7 @@ def _media(provider) -> str:
 
 @pytest.mark.parametrize("viewer", [REVIEWER, ADMIN], ids=["reviewer", "admin"])
 def test_a_reviewer_or_admin_reads_the_preview_networks_as_publishing(viewer):
-    assert {p.platform for p in PREVIEW} == {"tiktok", "google_business"}
+    assert {p.platform for p in PREVIEW} == {"google_business"}
     with acting_for(viewer):
         networks = product_facts.network_facts()
         facts = product_facts.turn_product_facts()
@@ -54,7 +54,7 @@ def test_a_plain_users_facts_are_the_sheet_every_static_prompt_holds():
     assert product_facts.turn_product_facts() is product_facts.POSTORY_PRODUCT_FACTS
     facts = product_facts.POSTORY_PRODUCT_FACTS
     assert ("Publishing and connected accounts: X (Twitter), Threads, Bluesky, LinkedIn, "
-            "Instagram, Facebook, YouTube, Pinterest, Mastodon, Telegram and Discord.") in facts
+            "Instagram, Facebook, TikTok, YouTube, Pinterest, Mastodon, Telegram and Discord.") in facts
     assert "- YouTube: one post up to 5,000 characters; one video" in facts
     assert "- Pinterest: one post up to 500 characters; 1–5 images or one video per Pin" in facts
     assert "- Google Business Profile: " not in facts

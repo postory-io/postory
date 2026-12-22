@@ -2,12 +2,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { fireEvent, renderWithProviders as render, screen } from "@/test/render";
-import type { AnalyticsDays, AnalyticsOverview } from "@/services/analytics";
+import type { AnalyticsOverview, AnalyticsPeriod } from "@/services/analytics";
 import type { ConnectorResponse } from "@/types/connector";
 
 const svc = vi.hoisted(() => ({
   listConnectors: vi.fn<() => Promise<{ connectors: ConnectorResponse[] }>>(),
-  getAnalyticsOverview: vi.fn<(id: string, days: AnalyticsDays) => Promise<AnalyticsOverview>>(),
+  getAnalyticsOverview: vi.fn<(id: string, period: AnalyticsPeriod) => Promise<AnalyticsOverview>>(),
 }));
 vi.mock("@/services/connectors", async (original) => ({
   ...(await original<typeof import("@/services/connectors")>()),

@@ -88,7 +88,7 @@ def test_what_was_asked_is_the_agents_read_of_the_chat():
     they had asked for was refused — its words were not in that message. No action proves its words."""
     answer = "@bright-kitchen A bright kitchen with a white table by the window."
     video = Batch.model_validate({"actions": [{"kind": "video", "prompt": "She talks about Postory.", "seconds": 10}]})
-    state = {"_turn_message": answer, "posts": [], "_turn_video_defaults": {"model": "bytedance/seedance-2.5"}}
+    state = {"_turn_message": answer, "posts": [], "_turn_video_defaults": {"model": "bytedance/seedance-2.6"}}
     assert check_batch(state, video.actions, []) == []
     assert _check("так", _create(count=3, angles=["a", "b", "c"], language="English", char_limit=200,
                                  first_comment=True, keep_wording=True, single_post=True, per_network=True)) == []

@@ -30,9 +30,9 @@ from tests.unit.mcp._media_support import error
 pytestmark = pytest.mark.db
 
 GROK = VIDEO_MODELS["x-ai/grok-imagine-video-1.5-lite"]
-FAST = VIDEO_MODELS["bytedance/seedance-2.5"]
-ASK = dict(prompt="the cat dances to the beat", model=FAST.id, aspect_ratio="9:16", duration=4, resolution="480p")
-SEEDANCE = ["bytedance/seedance-2.5", "bytedance/seedance-2.5-draft"]
+FAST = VIDEO_MODELS["bytedance/seedance-2.6"]
+ASK = dict(prompt="the cat dances to the beat", model=FAST.id, aspect_ratio="9:16", duration=4, resolution="720p")
+SEEDANCE = ["bytedance/seedance-2.6", "bytedance/seedance-2.5-draft"]
 
 
 @pytest.fixture()
@@ -47,7 +47,7 @@ def provider(monkeypatch):
 @pytest.fixture()
 def writer(db, monkeypatch, fake_redis):
     user = make_user(db)
-    make_credit_purchase(db, user, credits=200)
+    make_credit_purchase(db, user, credits=1000)
     as_caller(monkeypatch, db, user)
     return user
 
@@ -71,7 +71,7 @@ async def test_reference_audio_is_priced_as_none_kept_and_stored(db, writer, pro
     quote = await tools_videos.generate_video(**ASK, reference_images=[str(cat.id)], reference_audio=[str(beat.id)])
 
     assert quote["reference_audio"] == [str(beat.id)]
-    assert quote["price_credits"] == price_credits(FAST, resolution="480p", aspect="9:16", seconds=4, sound=True)
+    assert quote["price_credits"] == price_credits(FAST, resolution="720p", aspect="9:16", seconds=4, sound=True)
     offered = {m["id"]: m for m in quote["models"]}
     assert offered[FAST.id]["takes_reference_audio"] is True and offered[FAST.id]["max_reference_audios"] == 3
     assert offered[GROK.id]["takes_reference_audio"] is False and offered[GROK.id]["price_credits"] is None
@@ -118,7 +118,7 @@ async def test_an_audio_deleted_after_the_quote_is_quote_changed(db, writer, pro
 
 async def test_rest_quote_takes_reference_audio(fastapi_app, db, fake_redis, provider, r2):
     user = make_user(db)
-    make_credit_purchase(db, user, credits=200)
+    make_credit_purchase(db, user, credits=1000)
     cat, beat = _file(db, r2, user), _file(db, r2, user, "audio")
     _, key = api_keys.create_key(db, user, name="d007", scopes=[])
     headers = {"Authorization": f"Bearer {key}"}
@@ -133,4 +133,4 @@ async def test_rest_quote_takes_reference_audio(fastapi_app, db, fake_redis, pro
     assert quote.status_code == 200, quote.text
     assert quote.json()["reference_audio"] == [str(beat.id)]
     assert refused.status_code == 422 and refused.json()["code"] == "reference_audio_not_supported"
-    assert alone.status_code == 200, alone.text  # Seedance 2.5 takes audio alone
+    assert alone.status_code == 200, alone.text  # Seedance 2.6 takes audio alone

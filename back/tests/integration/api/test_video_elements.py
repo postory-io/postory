@@ -23,8 +23,8 @@ from tests.integration.services.videos.test_video_skills_references import _vide
 
 pytestmark = pytest.mark.integration
 
-FAST = "bytedance/seedance-2.5"
-PILL = {"model": FAST, "aspect": "9:16", "duration_s": 4, "resolution": "480p"}
+FAST = "bytedance/seedance-2.6"
+PILL = {"model": FAST, "aspect": "9:16", "duration_s": 4, "resolution": "720p"}
 
 
 def _mascot(db, r2, user) -> tuple[Element, object]:
@@ -54,7 +54,7 @@ def test_the_confirm_card_carries_the_elements_photo_and_its_generate_sends_that
     # Its Generate: the card's prompt as it is, with the card's set — the row takes exactly it.
     pressed = client.post("/api/videos/generate", headers=as_user, json={
         "model": FAST, "prompt": video["sent_prompt"], "prompt_as_is": True, "aspect": "9:16", "duration_s": 4,
-        "resolution": "480p", "target": "chat", "session_id": sid, "offer_id": card["offer_id"],
+        "resolution": "720p", "target": "chat", "session_id": sid, "offer_id": card["offer_id"],
         "reference_photos": [{"kind": r["kind"], "id": r["id"]} for r in video["reference_photos"]],
     })
     assert pressed.status_code == 202, pressed.text
@@ -83,7 +83,7 @@ def test_the_card_names_the_turns_element_when_the_agents_words_carry_no_slug(
 def test_the_window_quote_shows_the_set_and_the_generate_sends_it_as_it_is(client, db, user, as_user, r2, provider):
     make_credit_purchase(db, user, credits=200)
     _item, picture = _mascot(db, r2, user)
-    body = {"model": FAST, "prompt": "@mo waves", "aspect": "9:16", "duration_s": 4, "resolution": "480p"}
+    body = {"model": FAST, "prompt": "@mo waves", "aspect": "9:16", "duration_s": 4, "resolution": "720p"}
     quoted = client.post("/api/videos/quote", headers=as_user, json=body)
     assert quoted.status_code == 200, quoted.text
     answer = quoted.json()
@@ -129,7 +129,7 @@ def test_a_voice_named_beside_its_character_goes_as_the_clips_reference_audio(
     _item, picture = _mascot(db, r2, user)
     _voice_item, sample = _voice(db, user)
     words = "@mo says hi in the voice of @mo-voice"
-    body = {"model": FAST, "prompt": words, "aspect": "9:16", "duration_s": 4, "resolution": "480p"}
+    body = {"model": FAST, "prompt": words, "aspect": "9:16", "duration_s": 4, "resolution": "720p"}
     quoted = client.post("/api/videos/quote", headers=as_user, json=body)
     assert quoted.status_code == 200, quoted.text
     answer = quoted.json()

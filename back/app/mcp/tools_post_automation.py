@@ -44,7 +44,7 @@ async def set_repeat(
     interval: RepeatInterval,
     until: Annotated[Optional[str], Field(max_length=40)] = None,
 ) -> dict:
-    """Repeat a post from its scheduled delivery (queued or sent; no Publish-now one): each copy is a new post on the same accounts, made up to 24 h ahead[$ and charged when published$]. `interval` from its delivery time: `1d`, `3d`, `1w`, `2w`, `1m` (calendar month); `off` stops it (made copies stay). `until`: the last time a copy may fall (ISO 8601 at the user's offset; a bare date: their whole day); none: no end.
+    """Repeat a post from its scheduled delivery (queued or sent; no Publish-now one): each copy is a new post on the same accounts, made up to 24 h ahead. `interval` from its delivery time: `1d`, `3d`, `1w`, `2w`, `1m` (calendar month); `off` stops it (made copies stay). `until`: the last time a copy may fall (ISO 8601 at the user's offset; a bare date: their whole day); none: no end.
 
     A copy that cannot be scheduled stays a draft and pauses the series. Revoking this caller stops it and its queued copies. Refused (`conflict`, a `hint`): not scheduled (or what schedule_draft would refuse), a reply, a series copy (`source_post_id`); a network with none: `capability_unsupported`; `until` past or before the first copy (`repeat_until_before_first`, `first_occurrence_at`). Answers `repeat` with `next_occurrence_at` and `warnings` (X refuses a recent post's copy)."""
     caller = resolve_caller()

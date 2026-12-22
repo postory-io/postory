@@ -66,8 +66,9 @@ Everything else is in `.env`, each line explained there. After any change: `./se
   their own account.
 - **Networks**: Bluesky and Mastodon work at once. For each other network register an app in its developer portal and
   put its keys in `.env`: [docs/networks/](docs/networks/README.md) walks through each one. A network with no keys of
-  yours shows greyed in Channels when Postory Cloud can connect it for you (below). Instagram, Facebook, Threads, Telegram and Pinterest's image Pins fetch your files or call you back,
-  so they need a public https address. An app a network has not reviewed yet usually works for your own accounts only.
+  yours shows greyed in Channels when Postory Cloud can connect it for you (below). Instagram, Facebook, Threads, TikTok,
+  Telegram and Pinterest's image Pins fetch your files or call you back, so they need a public https address. An app a network has
+  not reviewed yet usually works for your own accounts only.
 - **Email**: any SMTP server (`MAIL_SERVER` and the lines below it): port 587 with `MAIL_STARTTLS=true`, or 465 with
   `MAIL_SSL_TLS=true`. Without one nothing is sent: accounts work at once, and their addresses stay unconfirmed.
 - **Files**: kept in the bundled store; your own S3 or R2 bucket works instead.

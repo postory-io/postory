@@ -6,17 +6,17 @@ SCENE = "[GOAL]\nCreate a 15-second scene.\n\n\n\n[STAGE 1 | 0-4 SECONDS | ARRIV
 
 
 def test_a_finished_prompt_keeps_its_lines_and_is_flagged():
-    card, _ = build_card(prompt=SCENE, model="bytedance/seedance-2.5", seconds=15, prompt_as_is=True)
+    card, _ = build_card(prompt=SCENE, model="bytedance/seedance-2.6", seconds=15, prompt_as_is=True)
     assert card["video"]["prompt"] == ("[GOAL]\nCreate a 15-second scene.\n\n[STAGE 1 | 0-4 SECONDS | ARRIVAL]\n"
                                        "Camera: low and wide.")
     assert card["video"]["prompt_as_is"] is True
 
 
 def test_a_long_scene_passes_the_old_2000_bound():
-    card, _ = build_card(prompt="x " * 4000, model="bytedance/seedance-2.5", seconds=15, prompt_as_is=True)
+    card, _ = build_card(prompt="x " * 4000, model="bytedance/seedance-2.6", seconds=15, prompt_as_is=True)
     assert len(card["video"]["prompt"]) > 2000
 
 
 def test_a_plain_ask_is_one_line_and_not_flagged():
-    card, _ = build_card(prompt=SCENE, model="bytedance/seedance-2.5", seconds=15)
+    card, _ = build_card(prompt=SCENE, model="bytedance/seedance-2.6", seconds=15)
     assert "\n" not in card["video"]["prompt"] and "prompt_as_is" not in card["video"]

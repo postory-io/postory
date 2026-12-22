@@ -316,7 +316,7 @@ def _answer(bodies: list, lines, batch: bool) -> dict:
     if not all(line.get("ok") and (line.get("replayed") or line.get("already_scheduled")) for line in lines):
         out.pop("replayed", None)
     if ok:
-        out["note"] = bulk_delivery_ops.SCHEDULED_NOTE
+        out["note"] = bulk_delivery_ops.scheduled_note(lines)
     credits = bulk_delivery_ops.created_credits(lines)
     if credits:
         out["credits"] = credits

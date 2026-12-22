@@ -25,11 +25,12 @@ from tests.integration.api.test_video_chat import (  # noqa: F401  (fixtures)
     GROK, Chat, chat, fake_adk, fake_redis, provider, queue, r2, read,
 )
 from tests.integration.api.test_video_turns import (  # noqa: F401  (fixtures)
-    CONFIRM, SEEDANCE, asked, dispatched, no_skill_router, offers, photo, rows, run, turn_state,
+    CONFIRM, asked, dispatched, no_skill_router, offers, photo, rows, run, turn_state,
 )
 
 pytestmark = pytest.mark.integration
 
+SEEDANCE = "bytedance/seedance-2.5-draft"  # the Seedance that makes 480p
 FLASH = VIDEO_MODELS[SEEDANCE]
 LOGO_WORDS = "a smiling cat rides a surfboard, the Postory logo on the board"
 
@@ -44,7 +45,7 @@ def _size(data_url: str) -> tuple[int, int]:
 # ─── the catalogue, the request body, the photo as sent ──────────────────────────────────────────────────
 def test_only_seedance_takes_reference_photos_and_says_so_in_the_catalogue():
     entries = {m["id"]: m for m in catalogue()["models"]}
-    for model_id in ("bytedance/seedance-2.5", "bytedance/seedance-2.5-draft"):
+    for model_id in ("bytedance/seedance-2.6", "bytedance/seedance-2.5-draft"):
         assert (entries[model_id]["takes_reference_photos"], entries[model_id]["max_reference_photos"]) == (True, 9)
     for model_id in ("x-ai/grok-imagine-video-1.5-lite",):
         assert (entries[model_id]["takes_reference_photos"], entries[model_id]["max_reference_photos"]) == (False, 0)
@@ -78,7 +79,7 @@ def test_a_model_that_takes_no_reference_photo_refuses_it_with_the_models_that_d
     with pytest.raises(HTTPException) as refused:
         chat.ask(sid, reference_photos=[{"kind": "chat_photo", "id": logo}])
     assert refused.value.detail == {"code": "reference_photo_not_supported",
-                                    "models": ["bytedance/seedance-2.5", "bytedance/seedance-2.5-draft", "alibaba/happywan"]}
+                                    "models": ["bytedance/seedance-2.6", "bytedance/seedance-2.5-draft", "alibaba/happywan"]}
     with pytest.raises(HTTPException) as refused:
         chat.ask(sid, model=SEEDANCE, aspect="9:16", duration_s=4,
                  reference_photos=[{"kind": "chat_photo", "id": photo(db, user, session_id=sid)} for _ in range(10)])

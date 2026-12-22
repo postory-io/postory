@@ -68,15 +68,16 @@ def test_no_resolution_named_takes_the_clips_own(db, queue, provider, r2):
     user = _funded(db)
     clip = _clip(db, r2, user)
     # Two of the model's sizes are asked below, so one of them is never its default, whichever that is.
-    assert {"480p", "720p"} <= set(SEEDANCE.resolutions)
-    row, _ = _ask(db, user, model=SEEDANCE.id, duration_s=4, resolution=None, continue_video=_ref(clip))
+    happywan = VIDEO_MODELS["alibaba/happywan"]
+    assert {"480p", "720p"} <= set(happywan.resolutions)
+    row, _ = _ask(db, user, model=happywan.id, duration_s=4, resolution=None, continue_video=_ref(clip))
     assert row.resolution == "480p"
     other = _funded(db)
     clip720 = _clip(db, r2, other, width=720, height=1280)
-    row, _ = _ask(db, other, model=SEEDANCE.id, duration_s=4, resolution=None, continue_video=_ref(clip720))
+    row, _ = _ask(db, other, model=happywan.id, duration_s=4, resolution=None, continue_video=_ref(clip720))
     assert row.resolution == "720p"
     third = _funded(db)
-    row, _ = _ask(db, third, model=SEEDANCE.id, duration_s=4, resolution="480p",
+    row, _ = _ask(db, third, model=happywan.id, duration_s=4, resolution="480p",
                   continue_video=_ref(_clip(db, r2, third, width=720, height=1280)))
     assert row.resolution == "480p"  # a resolution they named stays
 
@@ -176,6 +177,18 @@ def test_no_model_named_takes_the_clips_own(db, queue, provider, r2):
     assert row.model == SEEDANCE.id
 
 
+def test_a_clip_of_a_retired_model_goes_on_with_its_stand_in_and_its_voice(db, queue, provider, r2):
+    """Seedance 2.5 left the list for 2.6: its clip went on with the default model, its voice lost."""
+    user = _funded(db, credits=1000)
+    clip, voice = _clip(db, r2, user, width=720, height=1280), _voice(db, r2, user)
+    _made_with_voice(db, r2, user, clip, voice)
+    db.query(VideoGeneration).filter(VideoGeneration.asset_id == clip.id).one().model = "bytedance/seedance-2.5"
+    db.commit()
+    row, _ = _ask(db, user, model=None, duration_s=4, resolution="720p", continue_video=_ref(clip))
+    assert row.model == "bytedance/seedance-2.6"
+    assert [a["id"] for a in row.reference_audios] == [str(voice.id)]
+
+
 def test_the_continuation_refusals(db, queue, provider, r2):
     user = _funded(db)
     clip, long_ = _clip(db, r2, user), _clip(db, r2, user, seconds=20.0)
@@ -225,9 +238,10 @@ def test_a_square_clip_keeps_its_resolution():
     read them as 720p and 1080p — a dearer continuation, unjoinable by copy."""
     from app.services.videos.models import nearest_resolution
 
-    assert nearest_resolution(SEEDANCE, 640, 640) == "480p" and nearest_resolution(SEEDANCE, 960, 960) == "720p"
-    assert nearest_resolution(SEEDANCE, 1080, 1080) == "1080p"
-    assert nearest_resolution(SEEDANCE, 480, 854) == "480p" and nearest_resolution(SEEDANCE, 1280, 720) == "720p"
+    happywan, main = VIDEO_MODELS["alibaba/happywan"], VIDEO_MODELS["bytedance/seedance-2.6"]
+    assert nearest_resolution(happywan, 640, 640) == "480p" and nearest_resolution(main, 960, 960) == "720p"
+    assert nearest_resolution(main, 1080, 1080) == "1080p" and nearest_resolution(main, 640, 640) == "720p"
+    assert nearest_resolution(happywan, 480, 854) == "480p" and nearest_resolution(main, 1280, 720) == "720p"
     assert nearest_resolution(GROK, 400, 736) == "480p"
 
 

@@ -39,7 +39,7 @@ from app.models.metric_day import AccountMetricDay, PostMetricDay
 from app.services.x_data import history_coverage, metric_days, performance, platform_metrics
 
 #: The periods the page offers.
-OVERVIEW_DAYS = (7, 30, 90, 365, 730)
+OVERVIEW_DAYS = (7, 30, 90, 365)
 
 
 def _iso(value: Optional[date]) -> Optional[str]:
@@ -212,8 +212,19 @@ def post_days(
 # --------------------------------------------------------------------------- #
 # The page
 # --------------------------------------------------------------------------- #
-def overview(db: Session, connection, user, days: int, *, now: Optional[datetime] = None) -> dict:
-    """Everything ``/analytics`` shows for one account over ``days`` (:data:`OVERVIEW_DAYS`).
+def _one_day(tz: str, zone, day: str, now: datetime) -> performance.Period:
+    """``today`` (so far) or ``yesterday`` on the user's calendar."""
+    if day not in ("today", "yesterday"):
+        raise ValueError("day must be today or yesterday")
+    date_ = now.astimezone(zone).date() - timedelta(days=day == "yesterday")
+    return performance.resolve_period(tz, zone, days=None, since=date_.isoformat(), until=date_.isoformat(), now=now)
+
+
+def overview(
+    db: Session, connection, user, days: int, *, day: Optional[str] = None, now: Optional[datetime] = None,
+) -> dict:
+    """Everything ``/analytics`` shows for one account over ``days`` (:data:`OVERVIEW_DAYS`),
+    or over one ``day`` (``today``, ``yesterday``) in their place.
 
     Totals, change, top posts, hours and formats are ``performance.summarize``
     over posts made in the period (the user's calendar); ``account`` and
@@ -228,7 +239,10 @@ def overview(db: Session, connection, user, days: int, *, now: Optional[datetime
     platform = connection.platform
     views = platform not in platform_metrics.NO_VIEW_PLATFORMS
     tz, zone = user_zone(user)
-    period = performance.resolve_period(tz, zone, days=days, since=None, until=None, now=now)
+    if day is not None:
+        days, period = 1, _one_day(tz, zone, day, now)
+    else:
+        period = performance.resolve_period(tz, zone, days=days, since=None, until=None, now=now)
     summary = performance.summarize(
         db, connection.id, period, stream="posts", compare_previous=True, now=now,
         measured_from=platform_metrics.measured_since(platform),
@@ -245,6 +259,7 @@ def overview(db: Session, connection, user, days: int, *, now: Optional[datetime
         "platform": platform,
         "views_available": views,
         "days": days,
+        "day": day,
         "period": summary["period"],
         "history_since": observed["history_since"],
         "history_incomplete": observed["history_incomplete"],

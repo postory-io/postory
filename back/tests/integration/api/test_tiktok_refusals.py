@@ -278,3 +278,47 @@ def test_confirm_refuses_a_video_outside_tiktok_spec(client, db, setup, mock_htt
     assert response.status_code == 400, response.text
     assert "23-60 frames per second" in response.text
     assert not db.query(ScheduledPost).filter_by(post_id=post.id).count()
+
+
+def test_several_tiktok_accounts_wait_in_one_link(client, db, mixed):
+    """Two TikTok accounts on one post: the link names the first and carries the other, alone or beside other networks."""
+    from urllib.parse import parse_qs, urlsplit
+
+    from tests.factories import make_connection
+
+    user, tiktok_conn, other, post = mixed
+    second = make_connection(db, user, platform="tiktok", granted_scopes="video.upload video.publish",
+                             token_expires_at=datetime.now(timezone.utc) + timedelta(hours=8))
+    grant_channels(db, user)
+    db.commit()
+    when = (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat()
+
+    def send(*accounts):
+        return client.post("/api/v1/scheduled-posts/", headers=auth_headers(user), json={
+            "post_id": str(post.id), "entries": [{"social_connection_id": str(a.id), "scheduled_at": when} for a in accounts]})
+
+    alone = send(tiktok_conn, second)
+    assert (alone.status_code, alone.json()["code"]) == (409, "tiktok_consent_required")
+    beside = send(tiktok_conn, second, other)
+    assert beside.status_code == 201, beside.text
+    for url in (alone.json()["preview_url"], beside.json()["tiktok_preview_url"]):
+        query = parse_qs(urlsplit(url).query)
+        assert query["account"] == [str(tiktok_conn.id)] and query["at"] == [when]
+        assert query["next"] == [f"{second.id}@{when}"]
+
+
+def test_next_free_slot_beside_others_keeps_its_time(client, db, mixed):
+    """`when: next_slot` for TikTok beside another account: the confirmation starts at that slot, never at "post now"."""
+    from tests.test_posting_queue import _save_slots
+
+    user, tiktok_conn, other, post = mixed
+    for conn in (tiktok_conn, other):
+        _save_slots(db, user, conn)
+    db.commit()
+    entries = [{"social_connection_id": str(c.id), "when": "next_slot"} for c in (tiktok_conn, other)]
+    created = client.post("/api/v1/scheduled-posts/", headers=auth_headers(user),
+                          json={"post_id": str(post.id), "entries": entries})
+    assert created.status_code == 201, created.text
+    assert "at=" in created.json()["tiktok_preview_url"]
+    plan = client.put(f"/api/v1/scheduled-posts/plans/{post.id}", headers=auth_headers(user), json={"create": entries[:1]})
+    assert plan.status_code == 409 and "at=" in plan.json()["preview_url"]

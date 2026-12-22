@@ -65,7 +65,7 @@ class PlatformRulesAnswer(Answer):
 async def get_performance(
     caller: ApiCaller,
     days: Annotated[Optional[int], Query(
-        description=sold_doc("The last `days` days (default 30): from 7 to [$the history the account's plan has, 30, 90, 365 or |$]730. Give `days` or `since`/`until`, not both."),
+        description=sold_doc("The last `days` days (default 30): from 1 (today) to [$the history the account's plan has, 30, 90 or |$]365. Give `days` or `since`/`until` (one day: both the same), not both."),
     )] = None,
     since: Annotated[Optional[str], Query(
         max_length=10, description="The first day, inclusive: `YYYY-MM-DD` in the user's time zone.",

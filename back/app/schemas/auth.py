@@ -302,7 +302,7 @@ class BrowserHandoffCreateRequest(BaseModel):
     """Allowlisted destination for a system-browser session handoff."""
 
     surface: Literal["welcome", "accounts"]
-    platform: Literal["x", "threads", "bluesky", "linkedin", "instagram", "facebook", "youtube", "pinterest"]
+    platform: Literal["x", "threads", "bluesky", "linkedin", "instagram", "facebook", "youtube", "pinterest", "tiktok"]
 
 
 class BrowserHandoffCreateResponse(BaseModel):

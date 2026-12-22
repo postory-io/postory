@@ -230,7 +230,7 @@ def test_product_facts_say_what_linkedin_cannot_do():
     assert ("adds follow-up comments as thread parts on X, Threads, Bluesky, Instagram, Facebook, Mastodon, "
             "Telegram and Discord") in facts
     assert "1–120 minutes after the previous part on X, Threads, Bluesky, Mastodon, Telegram and Discord" in facts
-    assert "channel data for X, Threads, Bluesky, Instagram, Facebook and Pinterest" in facts
+    assert "channel data for X, Threads, Bluesky, Instagram, Facebook, TikTok and Pinterest" in facts
     assert "answer received\n  replies on X, Threads, Bluesky, Instagram and Facebook" in facts
     assert "LinkedIn is personal profiles only (no company pages)." in facts
 

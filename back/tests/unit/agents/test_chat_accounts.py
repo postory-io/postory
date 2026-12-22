@@ -396,12 +396,13 @@ def test_a_preview_network_outside_a_turn_or_for_a_user_without_access_is_still_
     from app.agents.tools.post_limits import validated_destination
     from app.services.networks.registry import acting_for
 
-    state = {"_turn_message": "Додай це відео на TikTok."}
-    assert validated_destination(state, "tiktok", "на TikTok") is None
+    state = {"_turn_message": "Додай це відео на Google Business Profile."}
+    quote = "на Google Business Profile"
+    assert validated_destination(state, "google_business", quote) is None
     with acting_for(SimpleNamespace(is_admin=False, is_app_reviewer=False)):
-        assert validated_destination(state, "tiktok", "на TikTok") is None
+        assert validated_destination(state, "google_business", quote) is None
     with acting_for(SimpleNamespace(is_admin=True, is_app_reviewer=False)):
-        assert validated_destination(state, "tiktok", "на TikTok") == "tiktok"
+        assert validated_destination(state, "google_business", quote) == "google_business"
 
 
 # --- a batch of two creates: each writer reads its own brief alone --------------------------------- #

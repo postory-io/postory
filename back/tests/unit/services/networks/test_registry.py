@@ -59,6 +59,7 @@ def test_media_rules_equal_the_preflight_and_card():
         "linkedin": "LinkedIn: up to 20 images or one video per post, not mixed.",
         "instagram": "Instagram: at least one image or video; up to 20 in a carousel; a reel is one video.",
         "facebook": "Facebook: up to 10 photos or one video per post, not mixed; a reel is one video.",
+        "tiktok": "TikTok: one video, or 1–35 JPEG, PNG or WebP photos.",
         "youtube": "YouTube: one video; for a cover, set thumbnail_media_id to a JPEG "
                    "or PNG library file's id.",
         "pinterest": "Pinterest: 1–5 images or one video per Pin, not mixed.",
@@ -92,7 +93,7 @@ def test_premium_basic_writes_long_and_free_x_writes_280():
 def test_lookup():
     assert get_provider("x") is X
     assert not get_provider("linkedin").paused  # LinkedIn Personal publishes
-    assert get_provider("tiktok").release == "preview"
+    assert get_provider("tiktok").release == "public"  # TikTok approved the app
     assert get_provider("youtube").release == "public"  # Google verified its scopes
     assert get_provider("pinterest").release == "public"  # Pinterest granted Standard access
     assert get_provider("instagram").release == get_provider("facebook").release == "public"  # Meta approved

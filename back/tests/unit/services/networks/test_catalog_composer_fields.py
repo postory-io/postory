@@ -50,11 +50,12 @@ def test_each_provider_says_what_goes_before_its_handle():
 
 
 def test_the_catalog_lists_the_networks_in_their_order():
-    # No user: the public networks; TikTok and Google Business Profile are in preview.
+    # No user: the public networks; Google Business Profile is in preview.
     # Mastodon is public from the start (no app review), Telegram and Discord too;
-    # YouTube since Google verified its scopes; Instagram and Facebook since Meta's approval.
+    # YouTube since Google verified its scopes; Instagram and Facebook since Meta's approval;
+    # TikTok since its app review.
     assert [n["platform"] for n in networks_catalog()["networks"]] == [
-        "x", "threads", "bluesky", "linkedin", "instagram", "facebook",
+        "x", "threads", "bluesky", "linkedin", "instagram", "facebook", "tiktok",
         "youtube", "pinterest",
         "mastodon",
         "telegram",
@@ -198,7 +199,7 @@ def test_a_required_setting_with_no_default_is_marked_and_the_descriptor_validat
                            "max_video_bytes": None, "max_video_seconds": None, "required_kind": None}]
     body = NetworksResponse.model_validate(networks_catalog())
     assert [n.platform for n in body.networks] == [
-        "x", "threads", "bluesky", "linkedin", "instagram", "facebook", "fixture_video",
+        "x", "threads", "bluesky", "linkedin", "instagram", "facebook", "fixture_video", "tiktok",
         "youtube", "pinterest",
         "mastodon",
         "telegram",

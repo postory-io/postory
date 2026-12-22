@@ -61,11 +61,12 @@ from app.mcp.ratelimit import RateClass, take
 # through this namespace resolve them here.
 # `publish_preview` must never import this module back.
 from app.mcp.publish_preview import (  # noqa: F401  (re-exported)
-    _CHAT_APPROVAL_NOTE, _KEY_APPROVAL_NOTE,
+    _KEY_APPROVAL_NOTE,
     _RECORD_ONLY_COST,
     _credits,
     _display_cost,
     _preview,
+    chat_approval_text,
     public_cost,
 )
 from app.mcp.reconnect import reconnect_for_codes
@@ -223,7 +224,7 @@ def preflight_body(db, caller, user, post, target) -> dict:
             body["confirmation_token"] = confirm_store.mint_chat_approved(record)
             body["approval_required"] = False
             body["approval_status"] = confirm_store.NEEDS_CHAT_YES
-            body["note"] = _CHAT_APPROVAL_NOTE
+            body["note"] = chat_approval_text(cost)
             body["hint_id"] = "publish_chat_approval"
         body["expires_in"] = confirm_store.CONFIRM_TTL_SECONDS
     return body

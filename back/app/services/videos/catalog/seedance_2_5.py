@@ -1,4 +1,6 @@
-"""Seedance 2.5 (``bytedance/seedance-2.5``): the main model — the best quality, up to 1080p and 30 s."""
+"""Seedance 2.5 (``bytedance/seedance-2.5``): off the list since 2.6 took its place (the
+registry's ``RETIRED``). The card stays for its prices: a self-hosted copy on an older version still makes its 720p and
+1080p clips through our gateway (``copies/ai_models.py``), and its 480p is Seedance 2.5 Draft's."""
 
 from decimal import Decimal
 
@@ -11,7 +13,7 @@ CARD = VideoModel(
     summary="Best quality: ads, cinematic shots, complex motion, up to 30 s. No real people in photos.",
     chat_key="seedance-2.5",
     short_label="Seedance 2.5",
-    roles=("main",),
+    roles=(),
     pick="anything realistic, several shots in one clip, Elements, sound or dialogue: the best quality, up to 1080p",
     badges=("end_frame", "sound", "long"),
     durations=tuple(range(4, 31)),

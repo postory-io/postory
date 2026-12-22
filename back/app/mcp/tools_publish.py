@@ -180,7 +180,7 @@ async def preflight_publish(
     - **`approval_url` returned**: the user signs into Postory at that link and
       approves this exact delivery there, by hand; a yes in the chat does not count.
     - **no `approval_url`**: the user approves in the chat: they see the preview (each
-      account, full text of every part, media[$, cost$]), and `publish_draft` follows
+      account, full text of every part, media[$, any price$]), and `publish_draft` follows
       a yes in their next message, not in this same turn.
 
     The `confirmation_token` is single-use, lives 10 minutes and dies if the
@@ -188,7 +188,9 @@ async def preflight_publish(
 
     `issues` BLOCK: fix the draft, preflight again (rules: `list_accounts`
     `limits`); `reconnect_required`/`reauth_required` carry `reconnect_url`
-    and `hint` to show the user. `warnings` never block: `already_published`
+    and `hint` to show the user. {creator_confirmed}: `tiktok_consent_required` is no
+    fault: give the user its `preview_url`, where they confirm and that publishes
+    it (no token). `warnings` never block: `already_published`
     (to THIS account) means `publish_draft` needs `allow_republish=true`.
 
     **Posting pace, per account, no override:** 10 minutes apart, 30 per 24
@@ -301,7 +303,7 @@ async def schedule_draft(
 ) -> dict:
     """Queue one saved draft (`post_id` from `list_drafts`, not a platform's post
     id) to be published to its {publish_networks} accounts at a given time. Several drafts: one `bulk_deliveries`
-    call (max 10), one card with all of them. A post not saved yet:
+    call (max 10, one card). A post not saved yet:
     `create_draft` with `scheduled_at` instead.
 
     `scheduled_at`: ISO 8601 (no offset = the user's clock), 2 minutes to 30 days from now, or `"next_slot"`: the account's next
@@ -310,19 +312,21 @@ async def schedule_draft(
     it: `issues` refuse it as `preflight_failed` (fix the draft, call again;
     `reconnect_url` and `hint` when the account must be reconnected), and the
     posting pace (10+ min apart, 30 per 24 h per account) refuses it with
-    `next_allowed_at`. The text[$,| and$] media[$ and price$] checked here go out, even if
+    `next_allowed_at`. {creator_confirmed}: give the user the `preview_url` of its
+    `tiktok_consent_required`; their confirming there schedules it.
+    The text[$,| and$] media[$ and price$] checked here go out, even if
     the draft is edited later.
 
     Several accounts and no `connection_id`: each is scheduled, one
     `deliveries` entry each; a refused one never stops the others.
 
-    Postory publishes it then[$,| and$] notifies the user[$ and charges the credits.
+    Postory publishes it then and notifies the user.[$ `credits`, if any, are charged then.
     `credits_outlook`: credits cannot cover every delivery. `covered` are; cheaper later posts may still go out. `buy_url`, where one
-    can buy, tops up.|.$]
+    can buy, tops up.$]
     Ending this caller's access cancels it; one paused when due is skipped.
 
-    `already_scheduled: true`: one was already queued for that account, nothing
-    new made; re-time it with `bulk_deliveries` `reschedule`. Already published
+    `already_scheduled: true`: one was already queued for that account;
+    re-time it with `bulk_deliveries` `reschedule`. Already published
     there: `already_published` unless `allow_republish=true`. An
     `idempotency_key` replays only while its delivery exists,
     with its CURRENT `status`; use a new key for each new schedule. One queued

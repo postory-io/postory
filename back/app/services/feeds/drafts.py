@@ -576,7 +576,12 @@ def _auto_schedule(
     if slots_off:
         return None
     try:
-        verify_schedule_tokens(db, owned_connections(db, user.id, accounts))
+        connections = owned_connections(db, user.id, accounts)
+        # TikTok's creator confirms every post on its preview page: its delivery stays the
+        # draft's, and does not keep the other channels from going out.
+        confirmed_by_hand = {c.id for c in connections if c.platform == "tiktok"}
+        accounts = [account for account in accounts if account not in confirmed_by_hand]
+        verify_schedule_tokens(db, [c for c in connections if c.id not in confirmed_by_hand])
         entries = []
         for connection_id in sorted(accounts, key=str):
             with account_pace_lock(db, user.id, connection_id):

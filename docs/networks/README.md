@@ -18,12 +18,12 @@ Each network can be set either way: your own app where you have one, Postory Clo
 | Threads | yes (Meta) | yes | [threads.md](threads.md) |
 | Facebook Pages | yes (Meta) | yes | [facebook.md](facebook.md) |
 | Instagram (Business or Creator) | yes (Meta) | yes | [instagram.md](instagram.md) |
+| TikTok | yes, reviewed by TikTok | yes, on a domain you verify | [tiktok.md](tiktok.md) |
 | YouTube | yes (Google Cloud) | no | [youtube.md](youtube.md) |
 | Pinterest | yes | for image Pins (Pinterest fetches the image) | [pinterest.md](pinterest.md) |
 
 Still being finished (the code is in this repository, but it has not been proven on a live account yet; expect
-rough edges): [TikTok](tiktok.md), [Google Business Profile](google-business.md). They appear in Channels as soon as their
-keys are in `.env`.
+rough edges): [Google Business Profile](google-business.md). It appears in Channels as soon as its keys are in `.env`.
 
 ## The callback address
 
@@ -43,8 +43,9 @@ To use a different address, set the network's `*_REDIRECT_URI` variable (each gu
   and [../legal/terms-template.md](../legal/terms-template.md), publish them anywhere public (your website, a
   GitHub page), and give those addresses.
 - **Your own accounts first.** An app a network has not reviewed works for its owner and the people you add as
-  testers. That is enough to run Postory for yourself or a small team. To let anyone connect, the network reviews the
-  app; each guide says what that review asks for.
+  testers. That is enough to run Postory for yourself or a small team, though TikTok and Pinterest
+  keep such an app's posts private. To let anyone connect, the network reviews the app; each guide says what that
+  review asks for.
 - **An app icon** (most portals): use your own, not Postory's logo ([TRADEMARKS.md](../../TRADEMARKS.md)).
 
 ## Signing in with Google or X

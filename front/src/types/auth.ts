@@ -122,7 +122,8 @@ export type BrowserHandoffPlatform =
   | "instagram"
   | "facebook"
   | "youtube"
-  | "pinterest";
+  | "pinterest"
+  | "tiktok";
 
 export interface BrowserHandoffCreateResponse {
   token: string;

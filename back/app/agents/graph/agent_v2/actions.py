@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, WithJsonSchema, field_validator, model_validator
 
 from app.agents.graph.agent_v2.edition_kinds import NOT_OFFERED
 from app.edition_text import sold
@@ -33,6 +33,10 @@ MAX_MESSAGE_CHARS = 300
 MAX_POSTS = 10
 
 Ref = str
+#: A chat video's number. Served as a string: a library video's file id stands there too, and is the number of the
+#: chat's Video N by the time the batch is read (``library_videos``).
+VideoNumber = Annotated[int, BeforeValidator(lambda v: 0 if v is None or v == "" else v),
+                        WithJsonSchema({"type": "string"})]
 #: A field holding the user's own text, not the agent's words for it.
 QUOTE = "exactly as the user gives it"
 FROM_SKILL = "A skill sets the shape, the user didn't."
@@ -458,14 +462,14 @@ _CHANGER_KEYS = Literal.__getitem__(("", "auto", *_video_registry.CHANGERS))
 class EditPart(BaseModel):
     # One part of an edited video: Video N whole, or its seconds start..end (no docstring: it is served in the schema).
     model_config = ConfigDict(extra="ignore")
-    video: int
+    video: VideoNumber
     start: Optional[float] = None
     end: Optional[float] = None
 
 
 class VideoAction(_Action):
-    """An AI video they ask for, chat photos its first and last frames. Its own line says if it started, waits or
-    was refused: never say it is being made."""
+    """An AI video they ask for, chat photos its frames. Its own line says if it started, waits or
+    was refused: never say it is being made. Video N: its number ("2") or a library video's file_id."""
 
     kind: Literal["video"]
     prompt: str = Field(default="", description="What happens; empty with a photo alone.")
@@ -494,16 +498,16 @@ class VideoAction(_Action):
     reference_photos: list[int] = Field(default_factory=list, description="Photos of what is in it (a logo), not frames.")
     reference_images: list[int] = Field(default_factory=list, description="Or the pictures image or frame_at actions "
                                         "N of this call make, as reference photos.")
-    reference_videos: list[int] = Field(default_factory=list, description="Video N clips whose motion, camera or "
-                                        "style it follows (a model that takes reference videos); not the one remade.")
+    reference_videos: list[VideoNumber] = Field(
+        default_factory=list, description="Video N clips whose motion, camera or style it follows (a model that takes "
+        "them); not the one remade.")
     audio: list[str] = Field(default_factory=list, description="Its sound (a model that takes audio): Audio N numbers (\"7\"), "
                              "library audio ids, or \"$N\": what audio or save_file action N makes; empty: this message's audio.")
-    continue_video: int = Field(default=0, description="Video N it carries on from its end (next part, same "
+    continue_video: VideoNumber = Field(default=0, description="Video N it carries on from its end (next part, same "
                                 "model); prompt: only what happens next. No frames.")
-    from_video: int = Field(default=0, description="Video N to remake or change; prompt: its words, changed.")
-    edit_parts: list[EditPart] = Field(default_factory=list, description="Join, trim, cut or replace chat videos "
-                                       "(no AI, free): the new video's parts in order, seconds. Only audio may go "
-                                       "beside: laid over it.")
+    from_video: VideoNumber = Field(default=0, description="Video N to remake or change; prompt: its words, changed.")
+    edit_parts: list[EditPart] = Field(default_factory=list, description="Join, trim, cut or replace videos (free): the "
+                                       "new one's parts in order, seconds. Only audio goes beside, laid over it.")
     audio_mode: Literal["", "replace", "under", "over"] = Field(
         default="", description="edit_parts' audio: under (music under their sound), over (a voice-over).")
     audio_at: float = Field(default=0, ge=0, description="edit_parts' audio starts at this second.")
@@ -519,7 +523,7 @@ class VideoAction(_Action):
         default="", description="from_video changed inside, its looks only (motion, gestures, speech and sound kept): prompt says what; reference_photos "
         "a person or thing put in. auto unless named.")
     frame_at: Optional[float] = Field(default=None, description="from_video's still at this second saved as a chat "
-                                      "photo and to Media (Save frame, free); nothing else set.")
+                                      "photo and to Media (free); nothing else set.")
     target: Ref = Field(default="", description="The board post; empty: the chat.")
 
     @field_validator("audio", mode="before")

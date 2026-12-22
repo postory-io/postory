@@ -14,7 +14,7 @@ from tests.integration.services.videos.test_video_skills_references import _vide
 
 pytestmark = pytest.mark.integration
 
-FAST = "bytedance/seedance-2.5"
+FAST = "bytedance/seedance-2.6"
 PROMPT = "[SCENE]\nMia (reference photo 2) walks in the Shop (reference photo 1).\n\n[END]\nShe smiles."
 
 

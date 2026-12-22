@@ -11,7 +11,7 @@ from .errors import LimitExceeded
 
 #: What "no cap" reads as where a surface shows how many there may be: far past what anyone keeps.
 NO_CAP = 1_000_000
-_CAPS = {"feeds": NO_CAP, "webhooks": NO_CAP, "elements": NO_CAP, "analytics_days": 730, "video_resolution": 1080}
+_CAPS = {"feeds": NO_CAP, "webhooks": NO_CAP, "elements": NO_CAP, "analytics_days": 365, "video_resolution": 1080}
 #: What an account keeps: never refused for how many it has.
 _KEPT = ("feeds", "webhooks", "elements")
 

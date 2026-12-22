@@ -1733,6 +1733,225 @@
         {
           "min_items": 0,
           "post_type": "video"
+        },
+        {
+          "min_items": 2,
+          "post_type": "photo"
+        }
+      ],
+      "capabilities": {
+        "alt_text": "unsupported",
+        "analytics": "available",
+        "archive": "available",
+        "auto_plug_reply": "unsupported",
+        "auto_plug_repost": "unsupported",
+        "community": "unsupported",
+        "delete": "unsupported",
+        "edit_published": "unsupported",
+        "finisher": "unsupported",
+        "first_comment": "unsupported",
+        "ghost": "unsupported",
+        "mention_search": "unsupported",
+        "part_delay": "unsupported",
+        "repeat": "unsupported",
+        "replies": "unsupported",
+        "reply_control": "unsupported",
+        "thread": "unsupported",
+        "topic_tag": "unsupported"
+      },
+      "caption_optional_with_media": true,
+      "comment_media": null,
+      "connect_page": null,
+      "counting": "utf16",
+      "first_comment": false,
+      "formatting": "plain",
+      "handle_prefix": "@",
+      "label": "TikTok",
+      "limits": {
+        "base": 2200,
+        "hashtags": null,
+        "links": null,
+        "premium": null
+      },
+      "media": {
+        "alt_text_max": null,
+        "audio_mimes": null,
+        "image_mimes": [
+          "image/jpeg",
+          "image/png",
+          "image/webp"
+        ],
+        "max_audio_bytes": null,
+        "max_audios": 0,
+        "max_gif_bytes": null,
+        "max_gifs": 0,
+        "max_image_bytes": 8388608,
+        "max_images": 35,
+        "max_items_per_part": 35,
+        "max_video_bytes": 4294967296,
+        "max_video_seconds": 600,
+        "max_videos": 1,
+        "mix_images_and_video": false
+      },
+      "name": "TikTok",
+      "order": 60,
+      "paused": false,
+      "platform": "tiktok",
+      "post_types": [
+        {
+          "caption": true,
+          "comments": false,
+          "frame": "vertical",
+          "id": "video",
+          "image_aspect": null,
+          "label": "Video",
+          "max_items": 1,
+          "max_video_bytes": null,
+          "max_video_seconds": null,
+          "media_kinds": [
+            "video"
+          ],
+          "media_required": true,
+          "min_items": 1,
+          "required_kind": null,
+          "title_field": null
+        },
+        {
+          "caption": true,
+          "comments": false,
+          "frame": "auto",
+          "id": "photo",
+          "image_aspect": null,
+          "label": "Photo",
+          "max_items": 35,
+          "max_video_bytes": null,
+          "max_video_seconds": null,
+          "media_kinds": [
+            "image"
+          ],
+          "media_required": true,
+          "min_items": 1,
+          "required_kind": null,
+          "title_field": null
+        }
+      ],
+      "preview_layout": "media_first",
+      "release": "public",
+      "settings_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_comment": {
+            "default": false,
+            "title": "Allow Comment",
+            "type": "boolean",
+            "x-postory-applies-to": "first_part",
+            "x-postory-creator-preview": true
+          },
+          "allow_duet": {
+            "default": false,
+            "title": "Allow Duet",
+            "type": "boolean",
+            "x-postory-applies-to": "first_part",
+            "x-postory-creator-preview": true
+          },
+          "allow_stitch": {
+            "default": false,
+            "title": "Allow Stitch",
+            "type": "boolean",
+            "x-postory-applies-to": "first_part",
+            "x-postory-creator-preview": true
+          },
+          "brand_content_toggle": {
+            "default": false,
+            "title": "Brand Content Toggle",
+            "type": "boolean",
+            "x-postory-applies-to": "first_part",
+            "x-postory-creator-preview": true
+          },
+          "brand_organic_toggle": {
+            "default": false,
+            "title": "Brand Organic Toggle",
+            "type": "boolean",
+            "x-postory-applies-to": "first_part",
+            "x-postory-creator-preview": true
+          },
+          "is_aigc": {
+            "default": false,
+            "title": "Is Aigc",
+            "type": "boolean",
+            "x-postory-applies-to": "first_part",
+            "x-postory-creator-preview": true
+          },
+          "photo_cover_index": {
+            "default": 0,
+            "maximum": 34,
+            "minimum": 0,
+            "title": "Photo Cover Index",
+            "type": "integer",
+            "x-postory-applies-to": "first_part",
+            "x-postory-creator-preview": true
+          },
+          "post_mode": {
+            "default": "DIRECT_POST",
+            "enum": [
+              "DIRECT_POST",
+              "MEDIA_UPLOAD"
+            ],
+            "title": "Post Mode",
+            "type": "string",
+            "x-postory-applies-to": "first_part",
+            "x-postory-creator-preview": true
+          },
+          "post_type": {
+            "default": "video",
+            "enum": [
+              "video",
+              "photo"
+            ],
+            "title": "Post Type",
+            "type": "string",
+            "x-postory-applies-to": "first_part",
+            "x-postory-widget": "post_type"
+          },
+          "privacy_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "PUBLIC_TO_EVERYONE",
+                  "MUTUAL_FOLLOW_FRIENDS",
+                  "FOLLOWER_OF_CREATOR",
+                  "SELF_ONLY"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Privacy Level",
+            "x-postory-applies-to": "first_part",
+            "x-postory-creator-preview": true
+          },
+          "video_cover_timestamp_ms": {
+            "default": 0,
+            "minimum": 0,
+            "title": "Video Cover Timestamp Ms",
+            "type": "integer",
+            "x-postory-applies-to": "first_part",
+            "x-postory-creator-preview": true
+          }
+        },
+        "title": "TikTokSettings",
+        "type": "object"
+      },
+      "thread_mode": "none"
+    },
+    {
+      "auto_post_types": [
+        {
+          "min_items": 0,
+          "post_type": "video"
         }
       ],
       "capabilities": {

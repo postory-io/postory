@@ -1,4 +1,4 @@
-"""What every Seedance card shares (ByteDance's Seedance 2.5 family on OpenRouter): its options, its reference limits,
+"""What every Seedance card shares (ByteDance's Seedance 2.5 and 2.6 on OpenRouter): its options, its reference limits,
 how it continues a clip and what is true of it alone (video-generation.md)."""
 
 from __future__ import annotations

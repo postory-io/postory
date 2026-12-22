@@ -24,8 +24,8 @@ from tests.unit.mcp.test_mcp_generate_video_part2 import _file, provider, writer
 pytestmark = pytest.mark.db
 
 GROK = VIDEO_MODELS["x-ai/grok-imagine-video-1.5-lite"]
-SEEDANCE = VIDEO_MODELS["bytedance/seedance-2.5"]
-ASK = dict(prompt="she picks up the cup", model=SEEDANCE.id, aspect_ratio="16:9", duration=4, resolution="480p")
+SEEDANCE = VIDEO_MODELS["bytedance/seedance-2.6"]
+ASK = dict(prompt="she picks up the cup", model=SEEDANCE.id, aspect_ratio="16:9", duration=4, resolution="720p")
 
 
 def _clip(db, r2, user, seconds=5.0):
@@ -41,9 +41,9 @@ async def test_a_seedance_continuation_is_reference_video_one_in_the_clips_shape
     assert quote["continue_video"] == str(clip.id) and quote["continues_by"] == "reference"
     no_resolution = await tools_videos.generate_video(**{k: v for k, v in ASK.items() if k != "resolution"},
                                                       continue_video=str(clip.id))
-    assert no_resolution["resolution"] == "480p"  # the clip's own (QA of: it defaulted to 720p)
+    assert no_resolution["resolution"] == "720p"  # the model's nearest to the clip's 480p, which it does not make
     assert quote["aspect_ratio"] == "9:16" and [r["id"] for r in quote["reference_videos"]] == [str(clip.id)]
-    assert quote["price_credits"] == price_credits(SEEDANCE, resolution="480p", aspect="9:16", seconds=4, sound=True,
+    assert quote["price_credits"] == price_credits(SEEDANCE, resolution="720p", aspect="9:16", seconds=4, sound=True,
                                                    reference_seconds=5.0)
     started = await tools_videos.generate_video(confirmation_token=quote["confirmation_token"])
     row = db.get(VideoGeneration, uuid.UUID(started["generation_id"]))
@@ -54,9 +54,12 @@ async def test_a_seedance_continuation_is_reference_video_one_in_the_clips_shape
 async def test_a_grok_continuation_starts_on_its_last_frame_and_takes_no_start_image(db, writer, provider, r2):
     clip, photo = _clip(db, r2, writer), _file(db, r2, writer)
     ask = dict(ASK, model=GROK.id, duration=1, aspect_ratio="1:1")
+    own = await tools_videos.generate_video(**{k: v for k, v in ask.items() if k != "resolution"},
+                                            continue_video=str(clip.id))
+    assert own["resolution"] == "480p"  # the clip's own (QA of: it defaulted to 720p)
     quote = await tools_videos.generate_video(**ask, continue_video=str(clip.id))
     assert quote["continues_by"] == "frame" and quote["aspect_ratio"] == "9:16" and "reference_videos" not in quote
-    assert quote["price_credits"] == price_credits(GROK, resolution="480p", aspect="9:16", seconds=1, sound=True,
+    assert quote["price_credits"] == price_credits(GROK, resolution="720p", aspect="9:16", seconds=1, sound=True,
                                                    photos=1)
     started = await tools_videos.generate_video(confirmation_token=quote["confirmation_token"])
     row = db.get(VideoGeneration, uuid.UUID(started["generation_id"]))
@@ -71,7 +74,7 @@ async def test_a_grok_continuation_starts_on_its_last_frame_and_takes_no_start_i
 
 async def test_rest_quote_takes_continue_video(fastapi_app, db, fake_redis, provider, r2):
     user = make_user(db)
-    make_credit_purchase(db, user, credits=200)
+    make_credit_purchase(db, user, credits=1000)
     clip = _clip(db, r2, user)
     _, key = api_keys.create_key(db, user, name="t049", scopes=[])
     async with httpx.AsyncClient(transport=httpx.ASGITransport(fastapi_app), base_url="http://test") as client:
@@ -87,7 +90,7 @@ async def test_a_clip_past_15_s_is_quoted_and_started_from_its_last_15_s(db, wri
     clip = _clip(db, r2, writer, seconds=20.0)
     quote = await tools_videos.generate_video(**ASK, continue_video=str(clip.id))
     assert quote["reference_videos"] == [{"kind": "library", "id": str(clip.id), "seconds": 15.0, "start": 5.0}]
-    assert quote["price_credits"] == price_credits(SEEDANCE, resolution="480p", aspect="9:16", seconds=4, sound=True,
+    assert quote["price_credits"] == price_credits(SEEDANCE, resolution="720p", aspect="9:16", seconds=4, sound=True,
                                                    reference_seconds=15)
     started = await tools_videos.generate_video(confirmation_token=quote["confirmation_token"])
     row = db.get(VideoGeneration, uuid.UUID(started["generation_id"]))
@@ -131,13 +134,13 @@ async def test_the_quote_shows_the_voice_a_seedance_continuation_keeps(db, write
     reference_audio did not show it; now both carry it, at the same price, and the start sends that set."""
     clip, voice = _clip(db, r2, writer), _file(db, r2, writer, "audio", seconds=5.0)
     made = VideoGeneration(user_id=writer.id, model=SEEDANCE.id, prompt="part 1", aspect="9:16", duration_s=4,
-                           resolution="480p", sound=True, target="library", status="succeeded", asset_id=clip.id,
+                           resolution="720p", sound=True, target="library", status="succeeded", asset_id=clip.id,
                            price_credits=1, idempotency_key=uuid.uuid4(), reference_audios=[{"kind": "library", "id": str(voice.id), "seconds": 5.0}])
     db.add(made)
     db.commit()
     quote = await tools_videos.generate_video(**ASK, continue_video=str(clip.id))
     assert quote["reference_audio"] == [str(voice.id)]
-    assert quote["price_credits"] == price_credits(SEEDANCE, resolution="480p", aspect="9:16", seconds=4, sound=True,
+    assert quote["price_credits"] == price_credits(SEEDANCE, resolution="720p", aspect="9:16", seconds=4, sound=True,
                                                    reference_seconds=5.0)
     started = await tools_videos.generate_video(confirmation_token=quote["confirmation_token"])
     row = db.get(VideoGeneration, uuid.UUID(started["generation_id"]))
@@ -149,7 +152,7 @@ async def test_a_happywan_continuation_goes_without_the_sample(db, writer, provi
     so neither the quote nor the start carries it."""
     clip, voice = _clip(db, r2, writer), _file(db, r2, writer, "audio", seconds=5.0)
     db.add(VideoGeneration(user_id=writer.id, model="alibaba/happywan", prompt="part 1", aspect="9:16", duration_s=4,
-                           resolution="480p", sound=True, target="library", status="succeeded", asset_id=clip.id,
+                           resolution="720p", sound=True, target="library", status="succeeded", asset_id=clip.id,
                            price_credits=1, idempotency_key=uuid.uuid4(),
                            reference_audios=[{"kind": "library", "id": str(voice.id), "seconds": 5.0}]))
     db.commit()

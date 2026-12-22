@@ -258,9 +258,10 @@ async def bulk_deliveries(
       post becomes an editable draft again).
 
     `results`: one line per delivery, in order: `ok`, or `error`
-    (`next_allowed_at` for a pace refusal); one refused item never stops the
+    (`next_allowed_at` for a pace refusal; {creator_confirmed}, scheduled or re-timed:
+    `preview_url`, which the user opens to confirm it); one refused item never stops the
     rest. Postory publishes each queued post at its time and notifies
-    the user[$; credits are charged then. `credits_outlook`: as on
+    the user[$; `credits`, `credits_outlook`: as on
     `schedule_draft`$]. A card shows the user the posts and their times; the reply need not repeat them.
     """
     caller = resolve_caller()

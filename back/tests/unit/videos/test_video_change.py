@@ -66,7 +66,7 @@ def test_request_bodies():
 
 
 def test_rows_are_known_by_model_id():
-    assert changer_of("kling/v4/flash/video-to-video") is KLING and changer_of("bytedance/seedance-2.5") is None
+    assert changer_of("kling/v4/flash/video-to-video") is KLING and changer_of("bytedance/seedance-2.6") is None
     assert model_label("black-forest-labs/flux-video-edit") == "FLUX Video Edit"
     assert change.on_fal(KLING.id) and not change.on_fal(FLUX.id)
     assert expected_seconds(FLUX.id, 10, None) == 80

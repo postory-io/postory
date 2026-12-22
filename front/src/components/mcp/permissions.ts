@@ -7,9 +7,10 @@
  * The backend is the authority on what each scope reaches
  * (`back/app/mcp/scopes.py`, `registry.TOOL_MANIFEST`); change the copy only
  * with the code. Facts the hints state:
- * - publishing reaches X, Threads, Bluesky, LinkedIn, Instagram, Facebook, YouTube, Pinterest, Mastodon
+ * - publishing reaches X, Threads, Bluesky, LinkedIn, Instagram, Facebook, TikTok, YouTube, Pinterest, Mastodon
  *   and Telegram
- *   (`networks.publish_platforms`), and the publish scope also
+ *   (`networks.publish_platforms`; a TikTok post is confirmed by the creator on
+ *   Postory's preview screen, by a key too), and the publish scope also
  *   changes an account's posting slots and finisher (`update_publish_settings`),
  *   repeats a post (`set_repeat`), sets a post's Auto-plug (`set_auto_plug`) and
  *   arms an RSS feed's automatic scheduling (`create_feed`/`update_feed` mode
@@ -35,7 +36,7 @@
  *   `users.mcp_require_browser_approval` is on; a schedule is queued without
  *   asking and can be cancelled in the calendar; every
  *   delivery goes out through that connection's official API;
- * - account data is the saved data of X, Threads, Bluesky, Instagram, Facebook and Pinterest accounts
+ * - account data is the saved data of X, Threads, Bluesky, Instagram, Facebook, TikTok and Pinterest accounts
  *   (`accounts.ARCHIVE_PLATFORMS`), read from the last refresh;
  * - a refresh of one account's data costs 1 credit on every network, 0 within
  *   the hour; the AI is told to say what it cost. No
@@ -125,11 +126,11 @@ export const MCP_PERMISSIONS: readonly McpPermission[] = [
     briefId: "mcp.scope.publish.brief",
     brief: "Publish when you say yes, schedule posts, and change your posting slots and repeats.",
     hintId: "mcp.scope.publish.hint",
-    hint: "When you ask your AI to publish or schedule, it first saves the post as a Postory draft. Postory then publishes or schedules it through the platform's official API (X, Threads, Bluesky, LinkedIn, Instagram, Facebook, YouTube, Pinterest, Mastodon, Telegram or Discord). An immediate publish waits for your approval: in the chat, or in Postory if you turn on manual approval. A scheduled post goes out at its time, and you can cancel it in your Postory calendar. Your AI can also change an account’s posting slots and its finisher, repeat a post, set a post’s Auto-plug, set an RSS feed to schedule its drafts automatically, and edit the text of a post already published where the network allows it.",
+    hint: "When you ask your AI to publish or schedule, it first saves the post as a Postory draft. Postory then publishes or schedules it through the platform's official API (X, Threads, Bluesky, LinkedIn, Instagram, Facebook, TikTok, YouTube, Pinterest, Mastodon, Telegram or Discord). An immediate publish waits for your approval: in the chat, or in Postory if you turn on manual approval. A scheduled post goes out at its time, and you can cancel it in your Postory calendar. You confirm each TikTok post on Postory’s preview screen first, as TikTok requires. Your AI can also change an account’s posting slots and its finisher, repeat a post, set a post’s Auto-plug, set an RSS feed to schedule its drafts automatically, and edit the text of a post already published where the network allows it.",
     locked: false,
     requires: MCP_SCOPE_DRAFTS,
     keyHintId: "mcp.keys.publish_hint",
-    keyHint: "Postory publishes or schedules posts through the platform's official API (X, Threads, Bluesky, LinkedIn, Instagram, Facebook, YouTube, Pinterest, Mastodon, Telegram or Discord). A key publishes without asking for approval. A scheduled post goes out at its time, and you can cancel it in your Postory calendar. The key can also change an account’s posting slots and its finisher, repeat a post, set a post’s Auto-plug, set an RSS feed to schedule its drafts automatically, and edit the text of a post already published where the network allows it.",
+    keyHint: "Postory publishes or schedules posts through the platform's official API (X, Threads, Bluesky, LinkedIn, Instagram, Facebook, TikTok, YouTube, Pinterest, Mastodon, Telegram or Discord). A key publishes without asking for approval. A scheduled post goes out at its time, and you can cancel it in your Postory calendar. You confirm each TikTok post on Postory’s preview screen first, as TikTok requires. The key can also change an account’s posting slots and its finisher, repeat a post, set a post’s Auto-plug, set an RSS feed to schedule its drafts automatically, and edit the text of a post already published where the network allows it.",
     keyNoteId: "mcp.keys.publish_note",
     keyNote: "With an API key, it also deletes a sent post from its network and disconnects an account.",
     requiresNoteId: "mcp.scope.publish_needs_drafts",
@@ -142,7 +143,7 @@ export const MCP_PERMISSIONS: readonly McpPermission[] = [
     briefId: "mcp.scope.data.brief",
     brief: "Your posts, their numbers and the replies people left.",
     hintId: "mcp.scope.data.hint",
-    hint: "Your posts on X, Threads, Bluesky, Instagram, Facebook and Pinterest, your replies and the replies people left on your posts, for each connected channel.",
+    hint: "Your posts on X, Threads, Bluesky, Instagram, Facebook, TikTok and Pinterest, your replies and the replies people left on your posts, for each connected channel.",
     locked: false,
   },
   {
@@ -152,7 +153,7 @@ export const MCP_PERMISSIONS: readonly McpPermission[] = [
     briefId: "mcp.scope.import.brief",
     brief: "Get fresh numbers and comments.",
     hintId: "mcp.scope.import.hint",
-    hint: "Refresh a channel’s data from X, Threads, Bluesky, Instagram, Facebook or Pinterest — its posts from the last 90 days with their numbers, its follower count and the comments on its posts — and rebuild its writing profile. Your AI asks before a rebuild.",
+    hint: "Refresh a channel’s data from X, Threads, Bluesky, Instagram, Facebook, TikTok or Pinterest — its posts from the last 90 days with their numbers, its follower count and the comments on its posts — and rebuild its writing profile. Your AI asks before a rebuild.",
     locked: false,
     requires: MCP_SCOPE_DATA,
     requiresNoteId: "mcp.scope.import_needs_data",

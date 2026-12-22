@@ -30,8 +30,8 @@ from tests.unit.mcp._media_support import error
 pytestmark = pytest.mark.db
 
 GROK = VIDEO_MODELS["x-ai/grok-imagine-video-1.5-lite"]
-SEEDANCE = VIDEO_MODELS["bytedance/seedance-2.5"]
-ASK = dict(prompt="a cat on a desk", model=SEEDANCE.id, aspect_ratio="9:16", duration=4, resolution="480p")
+SEEDANCE = VIDEO_MODELS["bytedance/seedance-2.6"]
+ASK = dict(prompt="a cat on a desk", model=SEEDANCE.id, aspect_ratio="9:16", duration=4, resolution="720p")
 
 
 @pytest.fixture()
@@ -81,7 +81,7 @@ async def test_a_skill_and_a_reference_are_priced_kept_and_applied(db, writer, p
 
     assert quote["reference_videos"] == [{"kind": "library", "id": str(clip.id), "seconds": 3.0}]
     assert quote["skill"] == {"id": str(skill.id), "slug": "slow-zoom", "name": "slow-zoom"}
-    assert quote["price_credits"] == price_credits(SEEDANCE, resolution="480p", aspect="9:16", seconds=4, sound=True,
+    assert quote["price_credits"] == price_credits(SEEDANCE, resolution="720p", aspect="9:16", seconds=4, sound=True,
                                                    reference_seconds=3)
     offered = {m["id"]: m for m in quote["models"]}
     assert offered[SEEDANCE.id]["takes_reference_video"] is True and offered[SEEDANCE.id]["max_reference_videos"] == 3

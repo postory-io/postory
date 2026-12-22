@@ -77,7 +77,7 @@
       default: bits.push(n ? plural(n, "post", "posts") : "Done");
     }
     if (withNets && p.networks && p.networks.length) bits.push(netList(p.networks));
-    if (p.mode === "preflight" && typeof p.credits === "number") bits.push(plural(p.credits, "credit", "credits"));
+    if (p.mode === "preflight" && typeof p.credits === "number" && p.credits > 0) bits.push(plural(p.credits, "credit", "credits"));
     if (p.refused && p.refused.length) bits.push(p.refused.length + " refused");
     return bits.join(" · ");
   }

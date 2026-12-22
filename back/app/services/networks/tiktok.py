@@ -1,4 +1,7 @@
-"""TikTok's Content Posting and Display APIs. Release stays preview through both reviews."""
+"""TikTok's Content Posting and Display APIs.
+
+Public since 2026-12-22, when TikTok approved the app (App Review) after its Direct Post
+audit: an audited app posts to any audience the creator's account allows."""
 from app.config import settings
 from app.services.networks.base import GB, MB, Capabilities, MediaRules, NetworkProvider, PostType, TextRules
 from app.services.networks.settings_models import TikTokSettings
@@ -9,6 +12,10 @@ from app.services.networks.settings_models import TikTokSettings
 #: (``frame_rate_check_failed``), so preflight judges it before scheduling.
 MIN_FRAME_RATE, MAX_FRAME_RATE = 23, 60
 MIN_VIDEO_SIDE, MAX_VIDEO_SIDE = 360, 4096
+#: The same guide's photo spec: JPEG or WebP, at most 1080p (short side, long side). Any
+#: other photo a user attaches is converted as TikTok pulls it (``routes/tiktok_media``).
+PHOTO_MIMES = frozenset({"image/jpeg", "image/webp"})
+MAX_PHOTO_SIDES = (1080, 1920)
 
 
 class TikTokProvider(NetworkProvider):
@@ -17,8 +24,6 @@ class TikTokProvider(NetworkProvider):
     archive_media_expires = True
     archive_prune_by_date = True
     label = "TikTok"
-    release = "preview"
-    preview_writing = False
     order = 60
     multi_image = "swipe"
     caption_hashtags = True
@@ -27,12 +32,14 @@ class TikTokProvider(NetworkProvider):
     preview_layout = "media_first"
     text = TextRules(counting="utf16", limit=2200)
     media = MediaRules(max_items_per_part=35, max_images=35, max_videos=1, max_gifs=0,
-                       mix_images_and_video=False, image_mimes=frozenset({"image/jpeg", "image/webp"}),
+                       mix_images_and_video=False, image_mimes=frozenset({"image/jpeg", "image/png", "image/webp"}),
                        # Media transfer guide: 4 GB, "max duration 10 minutes" (developers.tiktok.com/
                        # doc/content-posting-api-media-transfer-guide, read 2026-11-22); a creator's own
                        # lower cap is read at post time (creator_info).
                        max_image_bytes=20 * MB, max_video_bytes=4 * GB, max_video_seconds=10 * 60)
-    capabilities = Capabilities(archive="available", analytics="available")
+    #: No repeat: TikTok has the creator confirm every post, so a series' next copy could never go
+    #: out alone, and its refusal would pause the whole series for the other accounts too.
+    capabilities = Capabilities(archive="available", analytics="available", repeat="unsupported")
     settings_model = TikTokSettings
     web_hosts = frozenset({"www.tiktok.com", "tiktok.com"})
     handle_pattern = r"[A-Za-z0-9._]{1,24}"
@@ -70,7 +77,7 @@ class TikTokProvider(NetworkProvider):
         return collect_tiktok_post_issues(post, connection, destination_media)
 
     def media_rule_line(self):
-        return f"TikTok: one video, or 1–{self.media.max_images} JPEG or WebP photos."
+        return f"TikTok: one video, or 1–{self.media.max_images} JPEG, PNG or WebP photos."
 
     async def publish_part(self, db, req):
         from app.services.publish.tiktok_delivery import publish_part

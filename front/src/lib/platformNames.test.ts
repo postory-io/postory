@@ -52,9 +52,8 @@ describe("platformName / platformLabel", () => {
   });
 
   it("offers delete and stats where the network catalog's capabilities say", () => {
-    expect(["x", "threads", "bluesky", "instagram", "facebook", "pinterest", "twitter"].every(platformHasStats)).toBe(true);
-    // TikTok is in preview, so a user's catalog lacks it.
-    expect(["tiktok", "myspace", null].some(platformHasStats)).toBe(false);
+    expect(["x", "threads", "bluesky", "instagram", "facebook", "pinterest", "tiktok", "twitter"].every(platformHasStats)).toBe(true);
+    expect(["myspace", null].some(platformHasStats)).toBe(false);
     // LinkedIn Personal: a published copy can be deleted, but it has no stats.
     expect(platformHasStats("linkedin")).toBe(false);
     expect(platformCanDeletePublished("linkedin")).toBe(true);

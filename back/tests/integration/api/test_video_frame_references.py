@@ -24,8 +24,8 @@ from tests.integration.services.videos.test_video_skills_references import _vide
 
 pytestmark = pytest.mark.integration
 
-FAST = "bytedance/seedance-2.5"
-MAIN = "bytedance/seedance-2.5"
+FAST = "bytedance/seedance-2.5-draft"  # the Seedance that makes 480p
+MAIN = "bytedance/seedance-2.6"
 PILL = {"model": FAST, "aspect": "9:16", "duration_s": 4, "resolution": "480p"}
 WORDS = "a cat surfs, the logo on the board"
 
@@ -145,8 +145,8 @@ def test_a_remake_with_the_pills_reference_and_a_new_start_photo_is_refused_with
     state = _remake_turn(client, chat, sid, as_user, first, words,
                          {**PILL, "reference_videos": [{"kind": "library", "id": str(clip.id)}]},
                          photos=[photo(db, user)])
-    result = run(state, prompt="a cup of coffee", quote=words, from_video=2, model="seedance-2.5",
-                 model_quote="Seedance 2.5")
+    result = run(state, prompt="a cup of coffee", quote=words, from_video=2, model="seedance-2.6",
+                 model_quote="Seedance 2.6")
     assert (result.ok, result.code) == (False, "frame_with_references"), result.text
     assert "also follow a reference video" in result.text and "Which would you like?" in result.text
     assert "Video 2's photo" not in result.text
@@ -164,8 +164,8 @@ def test_a_remake_with_the_pills_reference_follows_it_and_video_ns_start_photo_g
     words = "redo Video 2 following the reference video"
     state = _remake_turn(client, chat, sid, as_user, first, words,
                          {**PILL, "reference_videos": [{"kind": "library", "id": str(clip.id)}]})
-    result = run(state, prompt="a cup of coffee", quote=words, from_video=2, model="seedance-2.5",
-                 model_quote="Seedance 2.5")
+    result = run(state, prompt="a cup of coffee", quote=words, from_video=2, model="seedance-2.6",
+                 model_quote="Seedance 2.6")
     assert result.ok is True, result.text
     assert "Video 2's start photo is left out: a video that follows a reference video doesn't start on one." \
         in result.text
@@ -214,7 +214,7 @@ def test_a_seedance_videos_remake_with_no_pill_pick_stays_on_seedance_and_starts
     client, db, user, as_user, chat: Chat, dispatched,
 ):
     """A pill the user never set sends no model (``videoDefaults``): the server's default (HappyWan since
-    12-13) never moves Video N's remake off its own model — here Seedance 2.5."""
+    12-13) never moves Video N's remake off its own model — here Seedance 2.6."""
     from tests.integration.api.test_video_edit_agent import made_video
 
     sid = chat.seed()

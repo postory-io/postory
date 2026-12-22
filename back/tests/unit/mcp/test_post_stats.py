@@ -18,6 +18,7 @@ from uuid import uuid4
 import pytest
 from fastmcp.exceptions import ToolError
 
+from app.mcp.errors import McpFailure
 from app.mcp.tools_insights import get_performance_summary, get_post_stats
 from app.models.metric_day import AccountMetricDay, PostMetricDay
 from app.models.x_import import XImportedPost
@@ -217,6 +218,34 @@ async def test_the_account_holding_a_bare_id_beats_the_default_and_two_holders_a
     assert body["acting_as"]["x"] == "second" and body["totals"]["likes"] == 2
 
 
+def test_a_tiktok_or_pin_link_carries_its_own_id():
+    from app.mcp.common import parse_tweet_id
+
+    for link, pid in (
+        ("https://www.tiktok.com/@a.b/video/7722085965434572054?is_from_webapp=1", "7722085965434572054"),
+        ("https://www.tiktok.com/@a/photo/7722083057494232342", "7722083057494232342"),
+        ("tiktok.com/@a/video/7722085965434572054", "7722085965434572054"),
+        ("https://uk.pinterest.com/pin/123456789/", "123456789"),
+        ("https://www.pinterest.co.uk/pin/123456789", "123456789"),
+    ):
+        assert parse_tweet_id(link, "post_id") == pid
+    for link in ("https://vm.tiktok.com/ZMabc/", "https://nottiktok.com/@a/video/1", "https://www.tiktok.com/@a"):
+        with pytest.raises(McpFailure):
+            parse_tweet_id(link, "post_id")
+
+
+async def test_a_tiktok_link_picks_the_tiktok_account(db, account):
+    from tests.factories.connections import make_connection
+
+    user, _ = account
+    conn = make_connection(db, user, platform="tiktok", platform_user_id="open-1", platform_username="owner")
+    row = archived(db, conn, pid="7722085965434572054", views=12, likes=3)
+
+    body = await get_post_stats(platform_post_id="https://www.tiktok.com/@owner/video/7722085965434572054")
+    assert body["platform"] == "tiktok" and body["platform_post_id"] == row.platform_post_id
+    assert body["totals"]["likes"] == 3
+
+
 def test_named_platform_reads_links_and_uris():
     from app.mcp.post_refs import named_platform
 
@@ -226,6 +255,8 @@ def test_named_platform_reads_links_and_uris():
     assert named_platform("https://bsky.app/profile/a.bsky.social/post/3kabc") == "bluesky"
     assert named_platform("at://did:plc:abc/app.bsky.feed.post/3kabc") == "bluesky"
     assert named_platform("https://bsky.app/profile/did:plc:abc/post/3kabc") == "bluesky"
+    assert named_platform("https://www.tiktok.com/@a.b/video/7722085965434572054?lang=en") == "tiktok"
+    assert named_platform("https://www.pinterest.com/pin/123456789/") == "pinterest"
     assert named_platform("1234567890123") is None
     assert named_platform("https://example.com/status/123") is None
 

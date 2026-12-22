@@ -50,7 +50,7 @@ from .platform_metrics import platforms_of
 
 #: Shortest and longest period, in days: 92 is the longest three calendar
 #: months ("the last 3 months" as dates was refused at 90; ChatGPT).
-MIN_DAYS, MAX_DAYS = 7, 731
+MIN_DAYS, MAX_DAYS = 1, 366
 #: Items a weekday or an hour needs before it can be called "best".
 MIN_BUCKET = 3
 #: How many best and worst items the summary names.
@@ -83,6 +83,10 @@ class Period:
     @property
     def previous(self) -> "Period":
         span = self.until - self.since
+        day = self.since.astimezone(self.zone).date()
+        if self.until.astimezone(self.zone).date() == day:  # today so far: yesterday by the same hour
+            since = _local_midnight(day - timedelta(days=1), self.zone)
+            return Period(since, since + span, self.tz, self.zone)
         return Period(self.since - span, self.since, self.tz, self.zone)
 
 
@@ -117,7 +121,7 @@ def resolve_period(
 ) -> Period:
     """``days`` back from now, or ``since``..``until`` as inclusive local dates.
 
-    ``days=30`` is today plus the 29 local days before it. ``since`` alone runs
+    ``days=30`` is today plus the 29 local days before it, ``days=1`` today so far. ``since`` alone runs
     to now. Raises :class:`PeriodError` with a message fit for the user.
     """
     now = now or datetime.now(timezone.utc)

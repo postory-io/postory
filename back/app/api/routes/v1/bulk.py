@@ -96,8 +96,8 @@ async def post_deliveries_bulk(caller: ApiCaller, body: BulkDeliveriesBody) -> R
     """Schedule, re-time or cancel 1-10 deliveries (times 2 minutes to 30 days
     away; a several-account draft is one delivery per account).[$ A schedule
     batch the balance cannot cover queues nothing: `402 credit_limit` with
-    `credits_needed` and `affordable`. Credits are charged when each post
-    publishes.$]"""
+    `credits_needed` and `affordable`. A post that costs credits is charged
+    when it publishes.$]"""
     return await invoke("bulk_deliveries", caller, **body.model_dump(exclude_none=True, exclude_unset=True))
 
 

@@ -42,6 +42,7 @@ from uuid import UUID
 import anyio
 import anyio.to_thread
 
+from app.edition_text import sold
 from app.mcp.errors import McpFailure
 from app.services.publish_failure_codes import may_be_live
 
@@ -95,11 +96,11 @@ PARTIAL_NOTE = (
     "user to recovery_url to resume it. Do not publish again."
 )
 #: A thread with delays (plan decision 2): answered once part 1 is live, with
-#: the rest and about when each goes out. Credits are charged at the end.
+#: the rest and about when each goes out. Credits, if it costs any, are charged at the end.
 WAITING_NOTE = (
     "Part 1 is live on {platform}; the remaining parts go out on their own at the "
-    "times in remaining_parts. Give the user the permalink and those times. Credits "
-    "are charged when the thread finishes. Do not publish again."
+    "times in remaining_parts. Give the user the permalink and those times. {charged}"
+    "Do not publish again."
 )
 PENDING_NOTE = (
     "NOT confirmed yet: the delivery is still in progress. Do not tell the user "
@@ -152,7 +153,8 @@ def outcome_body(dispatch: dict, status: Optional[dict]) -> dict:
         body["part_count"] = status.get("part_count")
         body["next_part_at"] = status.get("next_part_at")
         body["remaining_parts"] = status["remaining_parts"]
-        body["note"] = WAITING_NOTE.format(platform=name)
+        charged = sold("Credits are charged when the thread finishes. ") if dispatch.get("credits") else ""
+        body["note"] = WAITING_NOTE.format(platform=name, charged=charged)
         return body
     if status is None or state not in TERMINAL_STATUSES:
         body["note"] = PENDING_NOTE

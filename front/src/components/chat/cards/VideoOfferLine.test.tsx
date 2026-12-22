@@ -22,10 +22,10 @@ const model = (id: string, label: string, credits: Record<string, number>, over:
 });
 const CATALOGUE = {
   models: [
-    model("bytedance/seedance-2.5", "Seedance 2.5", { 4: 50, 5: 60 }, { people_ok: false, takes_reference_photos: true, max_reference_photos: 9, takes_reference_audio: true, max_reference_audios: 3, max_reference_audio_seconds: 15 }),
+    model("bytedance/seedance-2.6", "Seedance 2.6", { 4: 50, 5: 60 }, { people_ok: false, takes_reference_photos: true, max_reference_photos: 9, takes_reference_audio: true, max_reference_audios: 3, max_reference_audio_seconds: 15 }),
     model("x-ai/grok-imagine-video-1.5-lite", "Grok Imagine Lite", { 4: 40, 6: 60, 8: 80 }),
   ],
-  default_model: "bytedance/seedance-2.5",
+  default_model: "bytedance/seedance-2.6",
   people_model: "x-ai/grok-imagine-video-1.5-lite",
   retired: {},
   upscalers: [{ key: "bytedance_standard", id: "fal-ai/bytedance-upscaler/standard", label: "ByteDance Standard", maker: "ByteDance", summary: "", credits_per_second: 1, max_seconds: 180, part_seconds: 30 }],
@@ -105,7 +105,7 @@ function offer(video: Record<string, unknown> = {}): ActionCard {
   const [card] = transformActionCards([{
     kind: "video_offer", offer_id: OFFER,
     video: {
-      prompt: "The colours slowly drift", model: "bytedance/seedance-2.5", aspect: "9:16",
+      prompt: "The colours slowly drift", model: "bytedance/seedance-2.6", aspect: "9:16",
       duration_s: 4, resolution: "720p", sound: true, target: "chat", price_credits: 100, placed_on: [], confirm: false,
       start_frame: { kind: "chat_photo", id: "11111111-2222-3333-4444-555555555555", n: 1, url: "https://cdn.test/p1.jpg" },
       ...video,
@@ -191,7 +191,7 @@ describe("VideoOfferLine", () => {
     expect(screen.getByTestId("video-offer-failed").textContent).toContain("The model wouldn't make that video.");
     expect(screen.queryByTestId("video-offer-generate")).toBeNull();
     fireEvent.click(screen.getByTestId("video-offer-options"));
-    expect(screen.getByTestId("video-dialog").textContent).toBe("bytedance/seedance-2.5");
+    expect(screen.getByTestId("video-dialog").textContent).toBe("bytedance/seedance-2.6");
   });
 
   it("Options… opens the window with every reference video the card holds, never only the first", async () => {
@@ -324,7 +324,7 @@ describe("VideoOfferLine", () => {
     expect(screen.getByAltText("Mo in the video")).toBeTruthy();
     expect(screen.getByTestId("video-confirm-reference-count").textContent).toBe("1 of 9 reference photos");
     expect(screen.getByTestId("video-confirm-element-left-out").textContent)
-      .toBe("Seedance 2.5 takes at most 9 reference photos, so 2 of @cafe's photos are left out.");
+      .toBe("Seedance 2.6 takes at most 9 reference photos, so 2 of @cafe's photos are left out.");
   });
 
   it("a voice's sample is named by its element beside the chat's own audio, and one left out says why", async () => {

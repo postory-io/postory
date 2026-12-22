@@ -69,7 +69,7 @@ def preflight_all(db, caller, user, post) -> Optional[dict]:
 
 
 def _summary(deliveries: list) -> dict:
-    """``total_credits`` and the top-level ``note`` of a several-account
+    """``total_credits`` (only when they cost any) and the top-level ``note`` of a several-account
     preflight: a model summed the entries itself, and with three
     approval_urls nothing said all three go to the user. Facts only (3.7).
     Nothing when no delivery is ok: there is nothing to hand over."""
@@ -82,7 +82,8 @@ def _summary(deliveries: list) -> dict:
     prices = [(entry.get("cost") or {}).get("credits_per_delivery") for entry in oks]
     prices = [price for price in prices if isinstance(price, (int, float))
               and not isinstance(price, bool)]
-    if prices:
+    priced = sum(prices) > 0
+    if priced:
         out["total_credits"] = _credits(sum(prices))
     if all(entry.get("approval_status") == "not_required" for entry in oks):
         # An API key's publish: nothing to show first, nothing to wait for.
@@ -96,7 +97,7 @@ def _summary(deliveries: list) -> dict:
         + (" and its own approval_url for the user to open" if urls else "")
         + ". publish_draft is called once per account, with "
         "that account's token. The user sees every account's full text"
-        + (" and total_credits" if prices else "")
+        + (" and total_credits" if priced else "")
         + " before a yes"
         + ("." if urls else "; end your turn and publish only after their next message says yes.")
     )

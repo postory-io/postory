@@ -17,7 +17,7 @@ from app.agents.graph.agent_v2.video_frame_adapters import FRAME_OF_KEY
 
 pytestmark = pytest.mark.unit
 
-SEEDANCE = "bytedance/seedance-2.5"
+SEEDANCE = "bytedance/seedance-2.6"
 GROK = "x-ai/grok-imagine-video-1.5-lite"
 
 

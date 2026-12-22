@@ -30,6 +30,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.api_key_auth import ApiCaller
 from app.api.routes.v1._common import Answer, op, public_router
 from app.api.v1_invoke import api_operation, invoke
+from app.mcp import networks
 from app.mcp.auth import resolve_caller
 from app.mcp.common import parse_datetime
 from app.mcp.id_kinds import parse_id
@@ -134,11 +135,14 @@ class CancelledAnswer(Answer):
     "/deliveries/{scheduled_post_id}/reschedule", response_model=RescheduledAnswer,
     openapi_extra=op("reschedule_delivery", errors=(404, 409)),
 )
+@networks.doc
 async def post_reschedule(
     caller: ApiCaller, scheduled_post_id: ScheduledPostId, body: RescheduleBody,
 ) -> Response:
     """Move a queued delivery to `scheduled_at` (2 minutes to 30 days away),
-    keeping its text[$,| and$] media[$ and price. Free$]; the posting pace is checked."""
+    keeping its text[$,| and$] media[$ and price. Free$]; the posting pace is checked. A {creator_confirmed}
+    delivery was confirmed for its time, so a new one is `409 tiktok_consent_required` with a `preview_url`: the
+    account's owner confirms it there; until then the old time stands."""
     return await invoke(
         "reschedule_delivery", caller, scheduled_post_id=scheduled_post_id,
         scheduled_at=body.scheduled_at,

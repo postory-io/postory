@@ -22,14 +22,13 @@ from uuid import UUID, uuid4
 from fastapi import HTTPException, status
 
 from app.services import publish_failure_codes as failure_codes
-from app.services.media_image_size import TooLargeToSend
+from app.services.media_image_size import TooLargeToSend, to_jpeg
 from app.services.networks.instagram import FEED_ASPECT_MAX, FEED_ASPECT_MIN, aspect_ok
 from app.services.publish_failure_codes import with_failure_code
 
 logger = logging.getLogger(__name__)
 
 JPEG = "image/jpeg"
-_JPEG_QUALITY = 92
 
 
 @dataclass(frozen=True)
@@ -63,26 +62,6 @@ def _too_large_refusal() -> HTTPException:
     ), failure_codes.CLIENT_ERROR)
 
 
-def _to_jpeg(data: bytes) -> tuple[bytes, tuple[int, int]]:
-    """A JPEG of ``data`` (turned as its EXIF says, transparency on white) and its size."""
-    from PIL import Image, ImageOps
-
-    from app.services.media_image_size import open_to_send
-
-    with open_to_send(data) as img:
-        img = ImageOps.exif_transpose(img)
-        if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
-            rgba = img.convert("RGBA")
-            flat = Image.new("RGB", rgba.size, (255, 255, 255))
-            flat.paste(rgba, mask=rgba.getchannel("A"))
-            img = flat
-        elif img.mode != "RGB":
-            img = img.convert("RGB")
-        out = io.BytesIO()
-        img.save(out, format="JPEG", quality=_JPEG_QUALITY, optimize=True)
-        return out.getvalue(), img.size
-
-
 def _prepare_sync(items: list, dims: dict, *, feed: bool, owner_id: UUID) -> list[SendMedia]:
     from app.services import r2_storage
     from app.services.media_image_size import stored_image_size
@@ -103,7 +82,7 @@ def _prepare_sync(items: list, dims: dict, *, feed: bool, owner_id: UUID) -> lis
             buf = io.BytesIO()
             r2_storage.download_fileobj(item.r2_key, buf)
             try:
-                data, size = _to_jpeg(buf.getvalue())
+                data, size = to_jpeg(buf.getvalue())
             except TooLargeToSend:
                 raise _too_large_refusal() from None
             if feed and not aspect_ok(size, FEED_ASPECT_MIN, FEED_ASPECT_MAX):

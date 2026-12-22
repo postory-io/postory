@@ -232,3 +232,17 @@ test("a revoked preview displays a localized refusal", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("unavailable for your account");
   expect(screen.queryByText(/internal/)).not.toBeInTheDocument();
 });
+
+test("a post with several TikTok accounts leads to the next one's review", async () => {
+  context.params = "post=draft&account=creator&next=second%402027-01-05T10%3A00%3A00%2B00%3A00&next=third";
+  renderWithProviders(<ReviewPage />);
+  const u = userEvent.setup();
+  const submit = await screen.findByRole("button", {name: "Post to TikTok"});
+  expect(screen.queryByRole("link", {name: "Review the next account"})).not.toBeInTheDocument();
+  await choose(u, "Who can view this video", "Only me");
+  await u.click(submit);
+  const next = await screen.findByRole("link", {name: "Review the next account"});
+  const query = new URL(next.getAttribute("href")!, "https://x").searchParams;
+  expect([query.get("post"), query.get("account"), query.get("at")]).toEqual(["draft", "second", "2027-01-05T10:00:00+00:00"]);
+  expect(query.getAll("next")).toEqual(["third"]);
+});

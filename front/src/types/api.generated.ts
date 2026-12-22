@@ -5748,7 +5748,9 @@ export interface paths {
         /**
          * Post Reschedule
          * @description Move a queued delivery to `scheduled_at` (2 minutes to 30 days away),
-         *     keeping its text and media; the posting pace is checked.
+         *     keeping its text and media; the posting pace is checked. A TikTok
+         *     delivery was confirmed for its time, so a new one is `409 tiktok_consent_required` with a `preview_url`: the
+         *     account's owner confirms it there; until then the old time stands.
          */
         post: operations["post_reschedule_api_v1_deliveries__scheduled_post_id__reschedule_post"];
         delete?: never;
@@ -6016,7 +6018,9 @@ export interface paths {
          * @description Check publishing NOW; an ok answer carries a single-use
          *     `confirmation_token` (10 minutes). A draft with several accounts
          *     answers `deliveries`, each account with its own token: publish once per
-         *     token. Nothing is published.
+         *     token. Nothing is published. A TikTok account answers no
+         *     token but the issue `tiktok_consent_required` with a `preview_url`: the account's owner opens it, signed in to
+         *     Postory, chooses who sees the post and confirms, which publishes it.
          */
         post: operations["preflight_draft_api_v1_drafts__post_id__preflight_post"];
         delete?: never;
@@ -6175,6 +6179,9 @@ export interface paths {
          * Schedule Draft
          * @description Queue a draft for `scheduled_at` (2 minutes to 30 days away); no
          *     confirmation. Several accounts and no `connection_id`: one delivery each.
+         *     Only TikTok asks for one: its delivery is refused with the issue `tiktok_consent_required` and a
+         *     `preview_url`, which the account's owner opens, signed in to Postory, to choose who sees the post and confirm;
+         *     that schedules it for the time you sent.
          */
         post: operations["schedule_draft_api_v1_drafts__post_id__schedule_post"];
         delete?: never;
@@ -6420,7 +6427,7 @@ export interface paths {
         put?: never;
         /**
          * Post Generation
-         * @description Postory's AI writes X, Threads, Bluesky, LinkedIn, Instagram, Facebook, YouTube, Pinterest, Mastodon, Telegram or Discord posts, as its chat does, and saves them
+         * @description Postory's AI writes X, Threads, Bluesky, LinkedIn, Instagram, Facebook, TikTok, YouTube, Pinterest, Mastodon, Telegram or Discord posts, as its chat does, and saves them
          *     as drafts: for a script or an automation with no AI of its own. A text you
          *     already have needs none of it: `POST /posts` saves it. Nothing is published now.
          *     A field wins over the request's words. Waits up to
@@ -7274,8 +7281,7 @@ export interface paths {
          *     Settings → Channels): a new account, or a revoked or expired one
          *     reconnected (`reconnect` names it). The user opens it in a browser signed
          *     in to Postory and signs in to the network there. `GET /accounts` then
-         *     lists the account. With every channel in use, `limit` and `note` say
-         *     so: the link does not reach the network's sign-in until there is room.
+         *     lists the account.
          */
         get: operations["get_connect_link_api_v1_networks__network__connect_link_get"];
         put?: never;
@@ -7417,7 +7423,10 @@ export interface paths {
          *     first answer for 24 hours. A call that leaves its draft unfinished (a
          *     refused step, the preview) is remembered: the same post sent again
          *     within 24 hours continues on that draft (the same `post_id`) while it is
-         *     untouched, instead of saving a second one.
+         *     untouched, instead of saving a second one. A TikTok post is
+         *     saved and answered with the issue `tiktok_consent_required` and a `preview_url`:
+         *     the account's owner opens it, signed in to Postory, chooses who sees the post
+         *     and confirms, which schedules or publishes it.
          */
         post: operations["post_post_api_v1_posts_post"];
         delete?: never;
@@ -9337,11 +9346,17 @@ export interface components {
             views?: number | null;
         };
         /**
+         * AnalyticsDay
+         * @description The single days the page offers, on the user's calendar.
+         * @enum {string}
+         */
+        AnalyticsDay: "today" | "yesterday";
+        /**
          * AnalyticsDays
-         * @description The periods the page offers (``analytics_overview.OVERVIEW_DAYS``).
+         * @description The periods the page offers back from today (``analytics_overview.OVERVIEW_DAYS``).
          * @enum {integer}
          */
-        AnalyticsDays: 7 | 30 | 90 | 365 | 730;
+        AnalyticsDays: 7 | 30 | 90 | 365;
         /** AnalyticsExcluded */
         AnalyticsExcluded: {
             /** No Metrics */
@@ -9426,6 +9441,7 @@ export interface components {
             connection_id: string;
             /** Daily */
             daily: components["schemas"]["AnalyticsPostingDay"][];
+            day?: components["schemas"]["AnalyticsDay"] | null;
             /** Days */
             days: number;
             excluded: components["schemas"]["AnalyticsExcluded"];
@@ -10298,7 +10314,7 @@ export interface components {
              * Platform
              * @enum {string}
              */
-            platform: "x" | "threads" | "bluesky" | "linkedin" | "instagram" | "facebook" | "youtube" | "pinterest";
+            platform: "x" | "threads" | "bluesky" | "linkedin" | "instagram" | "facebook" | "youtube" | "pinterest" | "tiktok";
             /**
              * Surface
              * @enum {string}
@@ -11851,7 +11867,7 @@ export interface components {
             parts?: components["schemas"]["ThreadPart"][] | null;
             /**
              * Post Type
-             * @description The kind of post where a network has several (Instagram (post, carousel, reel, story) or Facebook (post, reel)): set on every account of the post whose network offers it, skipped on the others; refused (`422 invalid_argument`, `capability: post_type`) when no account offers it. Omitted: the post's media decide.
+             * @description The kind of post where a network has several (Instagram (post, carousel, reel, story), Facebook (post, reel) or TikTok (video, photo)): set on every account of the post whose network offers it, skipped on the others; refused (`422 invalid_argument`, `capability: post_type`) when no account offers it. Omitted: the post's media decide.
              */
             post_type?: ("post" | "carousel" | "reel" | "story" | "video" | "photo" | "update" | "event" | "offer") | null;
             /**
@@ -18123,7 +18139,7 @@ export interface components {
             parts?: components["schemas"]["ThreadPart"][] | null;
             /**
              * Post Type
-             * @description The kind of post where a network has several (Instagram (post, carousel, reel, story) or Facebook (post, reel)): set on every account of the post whose network offers it, skipped on the others; refused (`422 invalid_argument`, `capability: post_type`) when no account offers it. Omitted: the post's media decide.
+             * @description The kind of post where a network has several (Instagram (post, carousel, reel, story), Facebook (post, reel) or TikTok (video, photo)): set on every account of the post whose network offers it, skipped on the others; refused (`422 invalid_argument`, `capability: post_type`) when no account offers it. Omitted: the post's media decide.
              */
             post_type?: ("post" | "carousel" | "reel" | "story" | "video" | "photo" | "update" | "event" | "offer") | null;
             /**
@@ -22921,7 +22937,7 @@ export interface components {
             parts?: components["schemas"]["EditPart"][] | null;
             /**
              * Post Type
-             * @description The kind of post where a network has several (Instagram (post, carousel, reel, story) or Facebook (post, reel)): set on every account of the post whose network offers it, skipped on the others; refused (`422 invalid_argument`, `capability: post_type`) when no account offers it. `null` or `""`: back to what the post's media make it.
+             * @description The kind of post where a network has several (Instagram (post, carousel, reel, story), Facebook (post, reel) or TikTok (video, photo)): set on every account of the post whose network offers it, skipped on the others; refused (`422 invalid_argument`, `capability: post_type`) when no account offers it. `null` or `""`: back to what the post's media make it.
              */
             post_type?: ("post" | "carousel" | "reel" | "story" | "video" | "photo" | "update" | "event" | "offer" | "") | null;
             /**
@@ -24844,7 +24860,7 @@ export interface components {
              * Model
              * @description The video model (default: yours, `PATCH /generation-options/defaults`, else HappyWan); the quote's `models` lists each with its options.
              */
-            model?: ("bytedance/seedance-2.5" | "bytedance/seedance-2.5-draft" | "alibaba/happywan" | "x-ai/grok-imagine-video-1.5-lite") | null;
+            model?: ("bytedance/seedance-2.6" | "bytedance/seedance-2.5-draft" | "alibaba/happywan" | "x-ai/grok-imagine-video-1.5-lite") | null;
             /**
              * Part
              * @description The draft's 1-based thread part, with `post_id`.
@@ -27790,8 +27806,10 @@ export interface operations {
             query: {
                 /** @description The account to show. */
                 connection_id: string;
-                /** @description The period: 7, 30, 90, 365 or 730 days, as far back as the plan reads. */
+                /** @description The period: 7, 30, 90 or 365 days, as far back as the plan reads. */
                 days?: components["schemas"]["AnalyticsDays"];
+                /** @description One day instead of `days`: today so far, or yesterday. */
+                day?: components["schemas"]["AnalyticsDay"] | null;
             };
             header?: never;
             path?: never;
@@ -41057,7 +41075,7 @@ export interface operations {
     get_performance_api_v1_insights_performance_get: {
         parameters: {
             query?: {
-                /** @description The last `days` days (default 30): from 7 to 730. Give `days` or `since`/`until`, not both. */
+                /** @description The last `days` days (default 30): from 1 (today) to 365. Give `days` or `since`/`until` (one day: both the same), not both. */
                 days?: number | null;
                 /** @description The first day, inclusive: `YYYY-MM-DD` in the user's time zone. */
                 since?: string | null;
@@ -43527,7 +43545,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                network: "x" | "threads" | "bluesky" | "linkedin" | "instagram" | "facebook" | "youtube" | "pinterest" | "mastodon" | "telegram" | "discord";
+                network: "x" | "threads" | "bluesky" | "linkedin" | "instagram" | "facebook" | "tiktok" | "youtube" | "pinterest" | "mastodon" | "telegram" | "discord";
             };
             cookie?: never;
         };

@@ -39,33 +39,15 @@ export function AppTile({ app, scope, className }: { app: CycleKey; scope: strin
 /**
  * The networks row: round icons alone, wrapping into centred rows as networks
  * are added (no names, like the AI apps row). Reads `NETWORKS`
- * unless a caller passes its own list (tests). `soon` adds the networks in
- * platform review after them, faded (no visible tag:, the faded
- * icons say enough), the caller's `soonTag` in their hint and screen-reader name —
- * never as live. The tag comes from the caller: only English pages pass `soon`, and this
- * file is also reached from the app (hardcodedLiterals.test.ts).
+ * unless a caller passes its own list.
  */
-export function NetworkRow({
-  networks = NETWORKS,
-  soon = [],
-  soonTag = "",
-}: {
-  networks?: readonly Network[];
-  soon?: readonly Network[];
-  soonTag?: string;
-}) {
+export function NetworkRow({ networks = NETWORKS }: { networks?: readonly Network[] }) {
   return (
     <ul className="hm-nets">
       {networks.map((network) => (
         <HintItem key={network.key} hint={network.pillLabel ?? network.label}>
           <PlatformBadge platform={network.key} size={32} iconSize={16} className="hm-net" />
           <span className="sr-only">{network.pillLabel ?? network.label}</span>
-        </HintItem>
-      ))}
-      {soon.map((network) => (
-        <HintItem key={network.key} hint={soonTag ? `${network.label} — ${soonTag}` : network.label} className="hm-net-soon">
-          <PlatformBadge platform={network.key} size={32} iconSize={16} className="hm-net" />
-          <span className="sr-only">{soonTag ? `${network.label}, ${soonTag}` : network.label}</span>
         </HintItem>
       ))}
     </ul>

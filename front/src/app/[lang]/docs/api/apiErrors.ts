@@ -62,6 +62,7 @@ const HELP = defineMessages({
   idempotency_conflict: { id: "docs_api.error.idempotency_conflict", defaultMessage: "That Idempotency-Key was used with a different request. Use a new key for a new request." },
   draft_changed: { id: "docs_api.error.draft_changed", defaultMessage: "The draft changed after the preview or while it was being formatted, so nothing was published or saved. Preview it again and show the new preview, or format it again." },
   delivery_changed: { id: "docs_api.error.delivery_changed", defaultMessage: "The delivery changed while it was being moved. Read it again and retry." },
+  tiktok_consent_required: { id: "docs_api.error.tiktok_consent_required", defaultMessage: "TikTok asks the account's owner to confirm each post. Show them preview_url: they open it signed in to Postory, choose who can see the post and confirm, and that sends or schedules it. Do not repeat the call." },
   confirmation_expired: { id: "docs_api.error.confirmation_expired", defaultMessage: "The confirmation token expired. Preview again for a new one." },
   confirmation_mismatch: { id: "docs_api.error.confirmation_mismatch", defaultMessage: "The token was issued for something else. Preview this action again." },
   import_active: { id: "docs_api.error.import_active", defaultMessage: "A data refresh is already running for this account. Wait for it to finish." },

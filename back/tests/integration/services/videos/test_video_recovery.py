@@ -58,11 +58,13 @@ def test_job_without_provider_id_times_out_in_five_minutes_never_resubmitted(db,
     assert not provider["submits"] and len(queue["submit"]) == 1 and not queue["poll"]
 
 
-def test_seedance_keeps_room_for_190_second_runs_and_a_living_finalizer_is_left_alone(db, queue, provider):
+def test_a_clip_keeps_room_past_its_fitted_run_and_a_living_finalizer_is_left_alone(db, queue, provider):
     user = _funded(db)
     row = _submitted(db, user, queue, provider)
-    row.model, row.duration_s, row.resolution = "bytedance/seedance-2.5", 4, "720p"
-    assert recovery.poll_deadline(row).total_seconds() == 492  # 4 x its 123 s fit, past a 190 s run
+    row.model, row.duration_s, row.resolution = "bytedance/seedance-2.5-draft", 8, "480p"
+    assert recovery.poll_deadline(row).total_seconds() == 488  # 4 x its 122 s fit
+    row.model, row.resolution = "bytedance/seedance-2.6", "720p"
+    assert recovery.poll_deadline(row).total_seconds() == 3300  # its own wait: a long 1080p clip runs past 20 minutes
     row.status = "finalizing"
     row.submitted_at = datetime.now(timezone.utc) - timedelta(minutes=15)
     row.finalize_claimed_at = datetime.now(timezone.utc) - timedelta(seconds=200)

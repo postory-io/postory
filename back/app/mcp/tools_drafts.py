@@ -268,29 +268,30 @@ async def create_draft(
     for_several_accounts: bool = False,
 ) -> dict:
     """Save a written post or thread as a draft ([$no AI charge; $]Postory's AI:
-    `generate_post`), or several in ONE call; `scheduled_at` also schedules it.
+    `generate_post`), or several in ONE call.
 
     `parts`: 1-25, the thread, text only (none, with media: no text yet). Media, in this same call:
     library files, a video or `generate_image` image made: `asset_ids`; links:
-    `media_urls`; on disk: `upload_media` first. In a call after it: this chat's files (`attach_media_from_chat` opens
-    an upload card) and media of parts 2+.
-    Parts 2..N `delay_seconds`: wait after the previous, 0 or 60-7200.
+    `media_urls`; on disk: `upload_media` first. In a later call: this chat's files
+    (`attach_media_from_chat` opens an upload card) and media of parts 2+.
+    Parts 2..N `delay_seconds`: 0 or 60-7200 after the previous.
 
     `posts` (not `parts`): all the posts asked for, 1-10; an
     omitted field is the call's.
 
     `scheduled_at` (ISO 8601, no offset = the user's clock; 2 min-30 days,
-    or "next_slot"; `slots_off`: give a time): also queues it on each account,
-    with no `schedule_draft` after. All checked first (refused: none saved).
+    or "next_slot"; `slots_off`: give a time): also queues it on each account; no
+    `schedule_draft` after. All checked first (refused: none saved).
+    {creator_confirmed}: the user confirms at its `preview_url`.
 
     `first_comment`: a reply to part 1 after the last part
     (+`first_comment_delay_seconds`), {networks_with:first_comment} only.
 
     `connection_ids`: each account it is for (`list_accounts`),
-    first = primary; one draft for them all. None: the
+    first = primary; one draft for all. None: the
     default. No default and 2+ accounts: `account_choice_required`, with the
-    `label`s the user chooses from (`set_default_account` keeps the choice). `versions`: an account's own `parts` where
-    its text differs; `draft.thread_note`: networks that send part 1 only.
+    `label`s to choose from (`set_default_account` keeps the choice). `versions`: an account's own `parts`;
+    `draft.thread_note`: networks that send part 1 only.
 
     `community_id`, `share_with_followers`
     ({networks_with:community}), `topic_tag` ({networks_with:topic_tag}).

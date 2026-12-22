@@ -25,7 +25,7 @@ def test_the_pill_or_the_words_choose_it():
 
 
 def test_a_remade_ai_video_keeps_its_model_an_uploaded_one_has_none():
-    assert _model_chosen({}, _action(from_video=2), {"model": "seedance-2.5"})
+    assert _model_chosen({}, _action(from_video=2), {"model": "seedance-2.6"})
     # An uploaded clip's inputs carry no model: without the pill's it is refused, never a default model's run.
     assert not _model_chosen({}, _action(from_video=2), {"start": None, "reference_videos": []})
-    assert _model_chosen({TURN_VIDEO_DEFAULTS_KEY: {"model": "seedance-2.5"}}, _action(from_video=2), {})
+    assert _model_chosen({TURN_VIDEO_DEFAULTS_KEY: {"model": "seedance-2.6"}}, _action(from_video=2), {})

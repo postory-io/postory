@@ -123,13 +123,16 @@ _STATUS_URL_RE = re.compile(r"/status(?:es)?/(\d{1,25})")
 #: A Bluesky post: its AT-URI, or a bsky.app link that names the DID (a link
 #: by handle needs a lookup, so it is refused with the AT-URI asked for).
 _AT_URI_RE = re.compile(r"\Aat://(did:[a-z]+:[A-Za-z0-9._:%-]{1,64})/app\.bsky\.feed\.post/([A-Za-z0-9._~:-]{1,32})\Z")
+#: Links whose number IS the network's post id: a TikTok video or photo post, a Pin.
+TIKTOK_URL_RE = re.compile(r"(?:^|[/.])tiktok\.com/@[^/?#]+/(?:video|photo)/(\d{1,25})")
+PINTEREST_URL_RE = re.compile(r"(?:^|[/.])pinterest\.[a-z.]{2,8}/pin/(\d{1,25})")
 _BSKY_DID_URL_RE = re.compile(r"bsky\.app/profile/(did:[a-z]+:[A-Za-z0-9._:%-]{1,64})/post/([A-Za-z0-9._~:-]{1,32})")
 
 
 def parse_tweet_id(value: str, name: str) -> str:
     """A post id — X, Threads or Instagram digits, a Facebook ``<page>_<post>``
     id (as the archive stores it), a Bluesky AT-URI — or the id in an X status
-    URL or a DID-form bsky.app link. Refuses anything else.
+    URL, a TikTok or Pin link, or a DID-form bsky.app link. Refuses anything else.
 
     One reader for both surfaces that take a post from the user's own words:
     ``get_replies_to_answer(post_id=...)`` and ``preflight_import(post_ids=[...])``.
@@ -138,7 +141,7 @@ def parse_tweet_id(value: str, name: str) -> str:
     raw = (value or "").strip()
     if _TWEET_ID_RE.match(raw) or _FACEBOOK_POST_ID_RE.match(raw) or _AT_URI_RE.match(raw):
         return raw
-    found = _STATUS_URL_RE.search(raw)
+    found = _STATUS_URL_RE.search(raw) or TIKTOK_URL_RE.search(raw) or PINTEREST_URL_RE.search(raw)
     if found:
         return found.group(1)
     found = _BSKY_DID_URL_RE.search(raw)
@@ -147,7 +150,7 @@ def parse_tweet_id(value: str, name: str) -> str:
     raise invalid_argument(
         f"{name} must be a post id (X, Threads or Instagram digits, a Facebook "
         "<page>_<post> id, a Bluesky at:// URI) "
-        "or an X link to one (…/status/123…)."
+        "or an X link to one (…/status/123…), or a TikTok or Pinterest link."
     )
 
 

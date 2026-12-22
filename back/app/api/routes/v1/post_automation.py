@@ -57,7 +57,7 @@ class SetRepeatBody(_Body):
 async def put_repeat(caller: ApiCaller, post_id: PostId, body: SetRepeatBody) -> Response:
     """Repeat a post from its scheduled delivery (queued, or already sent by
     schedule): each occurrence is a new post on the same accounts, made up to
-    24 h before it goes out[$ and charged when it publishes$]. A post sent only by
+    24 h before it goes out. A post sent only by
     Publish now cannot repeat: duplicate it, schedule the copy, repeat that. A
     copy that cannot be scheduled stays a draft and pauses the series.
     Revoking this key stops the series and cancels its queued copies. Not

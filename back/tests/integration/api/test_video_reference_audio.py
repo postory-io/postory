@@ -1,6 +1,6 @@
 """A library audio the clip moves to — a beat, a voice — on a Seedance model, beside a
 reference photo or video, on every surface; refused before anything is paid on a model that takes none (Grok),
-beside a frame, past its limits or not MP3 / WAV. Alone — no photo or video beside it — every Seedance 2.5 model
+beside a frame, past its limits or not MP3 / WAV. Alone — no photo or video beside it — every Seedance model
 takes it (2.0 Fast, which refused it, is retired).
 
 The request: stored with its seconds and file name, priced as none, sent as a presigned HTTPS ``audio_url``. The chat:
@@ -26,11 +26,12 @@ from tests.integration.api.test_video_chat import (  # noqa: F401  (fixtures)
     GROK, Chat, chat, fake_adk, fake_redis, provider, queue, r2, read,
 )
 from tests.integration.api.test_video_turns import (  # noqa: F401  (fixtures)
-    CONFIRM, SEEDANCE, asked, dispatched, no_skill_router, offers, photo, rows, run, turn_state,
+    CONFIRM, asked, dispatched, no_skill_router, offers, photo, rows, run, turn_state,
 )
 
 pytestmark = pytest.mark.integration
 
+SEEDANCE = "bytedance/seedance-2.5-draft"  # the Seedance that makes 480p
 FLASH = VIDEO_MODELS[SEEDANCE]
 WORDS = "the cat in the photo dances on a rooftop to the beat"
 SEEDANCE_PILL = {"model": SEEDANCE, "aspect": "9:16", "duration_s": 4, "resolution": "480p"}
@@ -80,7 +81,7 @@ def test_every_refusal_comes_before_anything_is_stored_or_paid(db, user, chat: C
     logo = {"kind": "chat_photo", "id": photo(db, user, session_id=sid)}
     assert refused(reference_audios=[lib(beat)], prompt=WORDS) == {
         "code": "reference_audio_not_supported",
-        "models": ["bytedance/seedance-2.5", "bytedance/seedance-2.5-draft",
+        "models": ["bytedance/seedance-2.6", "bytedance/seedance-2.5-draft",
                    "alibaba/happywan"]}
     assert refused(**seedance, start_ref=logo, reference_audios=[lib(beat)]) == {"code": "frame_with_references"}
     assert refused(**seedance, reference_photos=[logo], reference_audios=[lib(audio(db, user, 1.0))]) == {
@@ -252,7 +253,7 @@ def test_the_pills_audio_with_the_messages_photo_makes_a_card_with_both_and_no_f
 
 
 def test_audio_alone_in_the_chat_makes_a_card_to_check(client, db, user, as_user, chat: Chat, dispatched):
-    # Every Seedance 2.5 model takes audio with no photo or video beside it (2.0 Fast refused it).
+    # Every Seedance model takes audio with no photo or video beside it (2.0 Fast refused it).
     sid = chat.seed()
     beat = audio(db, user)
     pill = {**SEEDANCE_PILL, "reference_audios": [lib(beat)]}

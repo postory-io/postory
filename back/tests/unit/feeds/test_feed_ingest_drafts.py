@@ -247,6 +247,29 @@ async def test_auto_publish_schedules_only_when_chosen_and_through_schedule_post
     assert _notes(db, user, "feed_draft")[0].data["i18n"]["params"]["placed"] == "scheduled"
 
 
+async def test_auto_publish_leaves_tiktok_to_its_creator_and_sends_the_others(db, fake_redis, credits, turns, monkeypatch):
+    from tests.factories.credits import grant_channels
+
+    user = make_user(db)
+    tiktok, x = make_connection(db, user, platform="tiktok"), make_connection(db, user)
+    grant_channels(db, user)
+    source = _source(db, user, [tiktok, x], mode="auto_publish")
+    entry = _new_entry(db, source, "t1")
+    at, sent = NOW + timedelta(hours=3), []
+    monkeypatch.setattr("app.services.publish.queue.next_slot", lambda db_, c, **kw: at)
+    monkeypatch.setattr("app.services.schedule_token_check.verify_schedule_tokens", lambda db_, conns: None)
+
+    def fake_schedule(db_, user_, post, entries, **kw):
+        sent.extend(e.social_connection_id for e in entries)
+        return SimpleNamespace(created=[SimpleNamespace(social_connection_id=x.id, scheduled_at=at)])
+
+    monkeypatch.setattr("app.services.publish.schedule.schedule_post", fake_schedule)
+    await drafts.draft_next(db, source.id, now=NOW)
+    await drafts.finish_entry(db, entry.id, now=NOW)
+    assert sent == [x.id]
+    assert _notes(db, user, "feed_draft")[0].data["i18n"]["params"]["placed"] == "scheduled"
+
+
 async def test_a_credit_shortfall_at_auto_schedule_keeps_the_draft_and_finishes(db, fake_redis, credits, turns, monkeypatch):
     """The turn spent the last credits, so schedule_post raises
     CreditShortfall (a LimitExceeded, not a 4xx): the draft stays, marked

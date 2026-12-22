@@ -289,7 +289,7 @@ MEDIA_REASON_TEXT = {
     ),
     TIKTOK_MEDIA_FORMAT: (
         "TikTok rejected the media. TikTok needs an MP4, MOV or WebM video at "
-        "23-60 fps and 360-4096 px, or JPEG or WebP photos up to 20 MB."
+        "23-60 fps and 360-4096 px, or JPEG, PNG or WebP photos up to 20 MB."
     ),
     TIKTOK_FRAME_RATE: "TikTok rejected the video's frame rate. TikTok needs 23–60 fps.",
     TIKTOK_DURATION: (
@@ -297,12 +297,12 @@ MEDIA_REASON_TEXT = {
         "and your account's own limit may be lower."
     ),
     TIKTOK_PHOTO_SIZE: (
-        "TikTok rejected the photo's size. TikTok needs JPEG or WebP photos up to "
+        "TikTok rejected the photo's size. TikTok needs JPEG, PNG or WebP photos up to "
         "20 MB and at most 1080p."
     ),
     TIKTOK_FILE_FORMAT: (
         "TikTok rejected the file format. TikTok needs an MP4, MOV or WebM video, "
-        "or JPEG or WebP photos."
+        "or JPEG, PNG or WebP photos."
     ),
     TIKTOK_MEDIA_DOWNLOAD: "TikTok could not download the media from Postory. Try publishing again.",
     TIKTOK_SPAM_TEXT: "TikTok flagged this post as spam. Edit the caption, then try again.",

@@ -235,6 +235,22 @@ def entitlement_message(code: str, message: str) -> str:
     return message if purchase_links_allowed() else _ENTITLEMENT_MESSAGES[code]
 
 
+#: What an app does with a delivery its account's owner must confirm on Postory's
+#: preview page (TikTok's rules): a step for the user, no fault of the draft, so a
+#: model neither edits the post nor calls again. The words fit MCP and REST alike.
+CREATOR_CONFIRMS_HINT = (
+    "Nothing is wrong with the draft. Once no other issue is left, give the user preview_url to open: "
+    "they choose who sees the post and its other options there and confirm, and that schedules or publishes it. "
+    "Until then nothing goes out or changes. Never open it yourself, and do not retry."
+)
+
+
+def _creator_confirms(body: dict) -> None:
+    """The next step beside ``preview_url`` on a ``tiktok_consent_required`` body."""
+    if body.get("code") == "tiktok_consent_required" and body.get("preview_url"):
+        body.setdefault("hint", CREATOR_CONFIRMS_HINT)
+
+
 def public_issues(issues: Iterable[Any]) -> list[dict]:
     """Render nested preflight issues under this client's commerce policy.
 
@@ -248,6 +264,7 @@ def public_issues(issues: Iterable[Any]) -> list[dict]:
     rows = [(issue, issue.to_dict()) for issue in issues]
     for issue, body in rows:
         issue_hint(issue, body)  # a setting the user must pick: how to fill it
+        _creator_confirms(body)
     if purchase_links_allowed():
         return [body for _, body in rows]
     from app.services.plan_limits import LimitExceeded
@@ -390,6 +407,7 @@ def _error_body(exc: BaseException) -> dict:
                 ),
             }
             body.update(reconnect_for_codes([code]))
+            _creator_confirms(body)
             return body
         return {
             "code": _CODE_BY_STATUS.get(exc.status_code, "request_failed"),

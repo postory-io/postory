@@ -272,7 +272,7 @@ async def test_a_thin_previous_period_reports_no_change_and_says_why(db, account
 
 
 async def test_a_period_outside_the_bounds_is_invalid_argument(db, account):
-    for kwargs in ({"days": 3}, {"days": 7, "since": "2026-09-01"}, {"since": "not-a-date"}):
+    for kwargs in ({"days": 0}, {"days": 367}, {"days": 7, "since": "2026-09-01"}, {"since": "not-a-date"}):
         with pytest.raises(ToolError) as raised:
             await get_performance_summary(**kwargs)
         assert _error(raised)["code"] == "invalid_argument"

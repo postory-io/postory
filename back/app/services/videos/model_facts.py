@@ -153,7 +153,7 @@ def default_label() -> str:
 
 def takers(capability: str) -> str:
     """The API models that take ``capability``, for a tool's text: a family all of whose models take it by its name
-    ("Seedance"), the others by their own ("Seedance 2.5, Grok Imagine Lite")."""
+    ("Seedance"), the others by their own ("Seedance 2.6, Grok Imagine Lite")."""
     found = registry.models_taking(capability, registry.GENERATORS.values())
     names: list[str] = []
     for m in found:

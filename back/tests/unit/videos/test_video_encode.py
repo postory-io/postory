@@ -4,6 +4,7 @@ time — and the edit whose parts it writes one after another."""
 from __future__ import annotations
 
 import multiprocessing
+import os
 import shutil
 import subprocess
 import time
@@ -12,6 +13,7 @@ import uuid
 import pytest
 
 from app.edition import source_files
+from app.services import ffmpeg
 from app.services.videos import edit, encode, references
 from app.services.videos.generate import VideoFailure
 
@@ -102,3 +104,41 @@ def test_a_reference_is_brought_down_to_1080p_and_a_small_one_left(tmp_path):
                         encode.within(1920), *encode.H264, "-y", out], check=True)
         made = edit.probe(out)
         assert (made.width, made.height) == want
+
+
+def _made(path, *codec) -> int:
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=320x568:rate=24:duration=1",
+                    "-f", "lavfi", "-i", "sine=duration=1", *codec, "-c:a", "aac", str(path)], check=True)
+    return path.stat().st_size
+
+
+def _picture_of(path) -> list[str]:
+    return subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,pix_fmt,width,height",
+                           "-of", "csv=p=0", str(path)], capture_output=True, text=True, check=True).stdout.split()
+
+
+@needs_ffmpeg
+def test_a_ten_bit_hevc_clip_is_stored_as_h264_with_its_sound(tmp_path):
+    """Seedance 2.6 gives 1080p as 10-bit HEVC, which X refuses and some browsers cannot show."""
+    path = tmp_path / "clip.mp4"
+    size = _made(path, "-c:v", "libx265", "-pix_fmt", "yuv420p10le", "-tag:v", "hvc1", "-x265-params", "log-level=error")
+    made = encode.playable(str(path), size)
+    assert _picture_of(path) == ["h264,320,568,yuv420p", "aac"]
+    assert made == path.stat().st_size and os.listdir(tmp_path) == ["clip.mp4"]
+
+
+@needs_ffmpeg
+def test_an_ordinary_clip_and_one_that_cannot_be_written_stay_byte_for_byte(tmp_path, monkeypatch):
+    path = tmp_path / "clip.mp4"
+    size = _made(path, "-c:v", "libx264", "-pix_fmt", "yuv420p")
+    before = path.read_bytes()
+    assert encode.playable(str(path), size) == size and path.read_bytes() == before
+
+    size = _made(path, "-c:v", "libx264", "-pix_fmt", "yuv420p10le")
+    before = path.read_bytes()
+
+    def refuse(*args, **kwargs):
+        raise ffmpeg.FfmpegFailed("refused")
+
+    monkeypatch.setattr(ffmpeg, "write", refuse)
+    assert encode.playable(str(path), size) == size and path.read_bytes() == before

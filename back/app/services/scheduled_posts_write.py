@@ -73,12 +73,14 @@ def _create_scheduled_posts(
         )
         # TikTok beside other accounts: the others are scheduled, the composer
         # opens the creator's confirmation for TikTok.
+        from app.services.publish.schedule_when import resolve_next_slot
         from app.services.publish.tiktok_consent import defer_mixed
 
         tiktok = {c.id: c for c in connections if c.platform == "tiktok"}
+        # A "next free slot" entry: the confirmation starts at that slot, never at "post now".
         entries, preview_url = defer_mixed(
-            current_user, body.post_id, body.entries,
-            lambda e: tiktok.get(e.social_connection_id), lambda e: e.scheduled_at,
+            current_user, body.post_id, body.entries, lambda e: tiktok.get(e.social_connection_id),
+            lambda e: e.scheduled_at or resolve_next_slot(db, tiktok[e.social_connection_id]),
         )
         body = body.model_copy(update={"entries": entries})
         verify_schedule_tokens(

@@ -192,7 +192,8 @@ class Capabilities:
     auto_plug_reply: CapState = "unsupported"
     auto_plug_repost: CapState = "unsupported"
     #: A repeating post (``services/posts/repeat``). No act of the network's API, so on unless
-    #: the network forbids the same post again (YouTube's spam policy).
+    #: the network forbids the same post again (YouTube's spam policy) or
+    #: has every post confirmed by hand (TikTok).
     repeat: CapState = "available"
 
 

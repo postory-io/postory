@@ -77,13 +77,14 @@ def _session():
 #: agents read, so every answer is built by the one function below.
 _QUEUED_NOTE = (
     "Queued. Postory publishes it at that time and notifies the user; it shows "
-    "on the Postory calendar. "
-    + sold(
-        "Any credits it costs are charged when it publishes; a cancel before then costs nothing and returns",
-        "A cancel before then returns",
-    )
-    + " it to a draft. {ends_it} cancels it. "
+    "on the Postory calendar. {cancel} it to a draft. {ends_it} cancels it. "
     "If AI access is still paused when it is due, it is skipped."
+)
+_CANCEL = "A cancel before then returns"
+#: Only for a delivery that costs credits: a plan's posts cost none, and a note that
+#: named credits on each of them had the AI app tell the user they would be charged.
+_CANCEL_PRICED = sold(
+    "Its credits are charged when it publishes; a cancel before then costs nothing and returns", _CANCEL,
 )
 #: What revoking the caller's credential is called, by ``caller.credential``:
 #: an API key is revoked in AI apps → API keys, not disconnected.
@@ -91,10 +92,14 @@ _ENDS_IT = {"api_key": "Revoking this API key"}
 _ENDS_IT_DEFAULT = "Disconnecting this AI app"
 
 
-def queued_note(caller=None) -> str:
-    """The queued note, naming what ends ``caller``'s access."""
+def queued_note(caller=None, *, priced: bool = False) -> str:
+    """The queued note, naming what ends ``caller``'s access and, for a delivery
+    that costs credits (``priced``), when they are charged."""
     credential = getattr(caller, "credential", None)
-    return _QUEUED_NOTE.format(ends_it=_ENDS_IT.get(credential, _ENDS_IT_DEFAULT))
+    return _QUEUED_NOTE.format(
+        cancel=_CANCEL_PRICED if priced else _CANCEL,
+        ends_it=_ENDS_IT.get(credential, _ENDS_IT_DEFAULT),
+    )
 
 _EXISTING_NOTE = (
     "This post already has a delivery queued for that account. "
@@ -195,7 +200,7 @@ def schedule_body(row, *, created: bool, replayed: bool = False, credits=None, c
         "scheduled_at": iso(row.scheduled_at) if row else None,
         "post_id": str(row.post_id) if row else None,
         "connection_id": str(row.social_connection_id) if row else None,
-        "note": queued_note(caller) if created else (_EXISTING_NOTE if active else _DEAD_NOTE),
+        "note": queued_note(caller, priced=bool(credits)) if created else (_EXISTING_NOTE if active else _DEAD_NOTE),
     }
     if active and not created:
         body["hint_id"] = "reschedule_existing"
@@ -385,6 +390,9 @@ def schedule_one(
         body["note"] = f"{_SLOT_NOTE.format(at=body['scheduled_at'])} {body['note']}"
     if pace_warning:
         body["pace_warning"] = pace_warning
+    if pf.cost.get("x_posts_note"):
+        # The plan's X posts may run out before this one goes: then it costs credits.
+        body["x_posts_note"] = pf.cost["x_posts_note"]
     return body
 
 

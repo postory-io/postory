@@ -16,7 +16,7 @@ import { calendarPostUrl } from "@/lib/postsListUrl";
 import { apiRequest } from "@/services/api";
 
 import { TikTokReviewForm, type Done } from "./TikTokReviewForm";
-import { issueOf, type Issue, type Preview } from "./tiktokReview";
+import { issueOf, nextReviewHref, type Issue, type Preview } from "./tiktokReview";
 
 function TikTokPreview({ params, available }: { params: URLSearchParams; available?: boolean }) {
   const intl = useIntl();
@@ -26,6 +26,8 @@ function TikTokPreview({ params, available }: { params: URLSearchParams; availab
   const path = post && account ? "/api/posts/" + encodeURIComponent(post) + "/tiktok/" + encodeURIComponent(account) : null;
   // The calendar's `?focus=` link: the draft this post came from, in the user's last view.
   const editHref = post ? calendarPostUrl(post) : null;
+  // The same post waits for another TikTok account of the user too: each is confirmed on its own.
+  const nextHref = nextReviewHref(params);
   const [data, setData] = useState<Preview | null>(null);
   const [error, setError] = useState<Issue | null>(null);
   const [done, setDone] = useState<Done | null>(null);
@@ -98,9 +100,17 @@ function TikTokPreview({ params, available }: { params: URLSearchParams; availab
                 ? t("tiktok.review.done_inbox_help", "Open the notification in the TikTok app to finish editing and post.")
                 : t("tiktok.review.queued", "Follow its status in the calendar.")}
             </p>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/calendar">{t("tiktok.review.back", "Back to calendar")}</Link>
-            </Button>
+            {nextHref && <p className="text-sm">
+              {t("tiktok.review.next_account_help", "This post also waits for your confirmation on another TikTok account.")}
+            </p>}
+            <div className="flex flex-wrap gap-2">
+              {nextHref && <Button asChild variant="accent" size="sm">
+                <Link href={nextHref}>{t("tiktok.review.next_account", "Review the next account")}</Link>
+              </Button>}
+              <Button asChild variant="outline" size="sm">
+                <Link href="/calendar">{t("tiktok.review.back", "Back to calendar")}</Link>
+              </Button>
+            </div>
           </CardContent>
         </Card>
       ) : data && available && permitted && (!error || error === "failed") ? (

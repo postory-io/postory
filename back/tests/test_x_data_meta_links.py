@@ -202,7 +202,7 @@ def test_a_channel_without_data_is_told_the_networks_from_the_registry(client, d
     resp = client.get(f"/api/accounts/{linkedin.id}/data", headers=auth_headers(user))
     assert resp.status_code == 400
     assert resp.json()["detail"] == (
-        "Account data is available for X, Threads, Bluesky, Instagram, Facebook and Pinterest accounts only")
+        "Account data is available for X, Threads, Bluesky, Instagram, Facebook, TikTok and Pinterest accounts only")
 
     reviewer = make_user(db, is_app_reviewer=True)
     theirs = make_linkedin_connection(db, reviewer)

@@ -193,7 +193,7 @@ export async function getRegistrationStatus(): Promise<RegistrationStatusRespons
 
 /** The networks the secure browser handoff carries (the backend's `BrowserHandoffCreateRequest.platform`). */
 const BROWSER_HANDOFF_PLATFORMS: readonly string[] = [
-  "x", "threads", "bluesky", "linkedin", "instagram", "facebook", "youtube", "pinterest",
+  "x", "threads", "bluesky", "linkedin", "instagram", "facebook", "youtube", "pinterest", "tiktok",
 ] satisfies BrowserHandoffPlatform[];
 
 export function isBrowserHandoffPlatform(platform: string): platform is BrowserHandoffPlatform {

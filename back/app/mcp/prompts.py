@@ -167,7 +167,7 @@ def render_reply_inbox(account: str = "", count: str = "", post: str = "") -> st
         "Skip spam and say why. Show a numbered list: who, their reply, my draft.",
         "3. After I pick or edit them, call `answer_replies` with the items "
         "only. If it returns an approval_url, give me the link and stop. Else "
-        "show the answers, cost.credits_total and that the rest go at least a "
+        "show the answers, any credits_total and that the rest go at least a "
         "minute apart; call it again with its confirmation_token only after I "
         "say yes to that. A yes I gave before it does not count.",
         DATA_RULE,

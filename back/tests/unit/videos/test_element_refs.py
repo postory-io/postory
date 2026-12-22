@@ -20,7 +20,7 @@ from tests.factories import make_user
 
 pytestmark = pytest.mark.db
 
-SEEDANCE = VIDEO_MODELS["bytedance/seedance-2.5"]
+SEEDANCE = VIDEO_MODELS["bytedance/seedance-2.6"]
 GROK = VIDEO_MODELS["x-ai/grok-imagine-video-1.5-lite"]
 
 

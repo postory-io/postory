@@ -56,7 +56,7 @@ RECEIVED_MAX, RECEIVED_TEXT, RECEIVED_PARENT_TEXT = 10, 200, 80
 SUMMARY_CHARS = 1600
 DEFAULT_DAYS = 30
 #: The summary's own least (``x_data.performance.MIN_DAYS``); its most is the plan's (:func:`_plan_days`).
-MIN_DAYS = 7
+MIN_DAYS = 1
 #: The chip log's length: older entries belong to replies long scrolled away.
 SOURCES_LOG_CAP = 50
 SOURCES_LOG_KEY = "_account_sources_log"
@@ -488,7 +488,7 @@ async def read_top(
     """The period's numbers and its best posts by engagement.
 
     ``since``/``until`` are inclusive local dates (``YYYY-MM-DD``), else
-    ``days`` back from today (7 to the plan's most), else the last 30 days. ``all_time``: the
+    ``days`` back from today (1, today, to the plan's most), else the last 30 days. ``all_time``: the
     best posts of every saved post (``list_posts`` takes no bounds; its rank is
     the same cheap saved read), the numbers as far back as the plan reads
     (an all-time question hit the cap and the consultant asked the user for older

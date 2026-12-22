@@ -18,7 +18,8 @@ finalisation and the charge. ``app.tasks.videos`` calls in; ``jobs`` is the requ
   :data:`TAKEOVER_AFTER` is taken over), fixes the result's ids on the row
   (``stored_*_id``) in their own commit before any storage helper runs — the helpers
   create with that id or return the row already there — downloads to a temp file
-  (always removed), stores it (``store``), then commits the charge
+  (always removed), makes it H.264 where the model gave another picture
+  (``encode.playable``), stores it (``store``), then commits the charge
   (``models.credits_for(shown, cost)``: one ``video`` ledger row), ``credits_charged``,
   ``provider_cost_usd``, the result and ``succeeded`` in ONE transaction under the
   credits lock, re-checked as still this worker's claim and inside the stale line (a row
@@ -61,7 +62,7 @@ from app.models.user import User
 from app.models.video_generation import VIDEO_OPEN_STATUSES, VideoGeneration
 from app.services.llm import local_ai
 from app.services.plan_limits.generation_holds import VIDEO_STALE_AFTER
-from app.services.videos import generate, jobs, store, subscription
+from app.services.videos import encode, generate, jobs, store, subscription
 from app.services.videos.generate import VideoFailure
 from app.services.videos.models import (
     CONTINUE_BY_FRAME, CONTINUE_BY_REFERENCE, EDIT_MODEL, FIRST_FRAME, LAST_FRAME, changer_of,
@@ -466,6 +467,7 @@ def finalize(db: Session, generation_id, job: generate.JobStatus) -> str:
             size = fal.download(job.content_url or "", path)
         else:
             size = generate.download(job_id, path, url=job.content_url)
+        size = encode.playable(path, size)
         fence = _fence(generation_id, claim)
         if row.target == "post":
             landed = store.on_post(db, row, path, size, fence)

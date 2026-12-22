@@ -41,6 +41,7 @@ tries again. The turn bills as a conversation turn; the video bills itself.
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 from typing import Any, AsyncIterator, Optional
 
@@ -52,12 +53,12 @@ logger = logging.getLogger(__name__)
 #: ``check_video``'s codes, the hint the agent gets.
 HINTS = {
     "unknown_video_model": "model: leave it empty, or one of the names in its field.",
-    "no_such_video": "from_video: a Video number this chat has, or 0.",
+    "no_such_video": "A Video number this chat has, or a library video's file_id.",
     "no_such_image": "start_image / end_image / reference_images: N of an image or frame_at action before this one in "
                      "this call (from 1), or 0.",
     "two_frames": "One start and one end: start_photo or start_image, end_photo or end_image.",
     "photo_twice": "A photo is a frame (start_photo, end_photo) or a reference photo, not both.",
-    "no_such_reference_video": "reference_videos: Video numbers this chat has (an upload or an AI video).",
+    "no_such_reference_video": "reference_videos: Video numbers this chat has, or library videos' file_ids.",
     "no_such_audio": "audio: an Audio number this chat has (\"7\"), a library audio id, or empty.",
 }
 #: An image action of the batch named as a frame drew no photo: the video is not started from words alone.
@@ -237,25 +238,25 @@ async def run_video(ctx: Any, action: VideoAction, made: dict) -> AsyncIterator[
         from app.agents.graph.agent_v2.video_edit_adapters import run_edit
 
         async for result in run_edit(ctx, action, made):
-            yield result
+            yield await _named_first(ctx.state, action, result)
         return
     if action.upscale:  # the chat's video recreated in 1080p: a paid upscaler, started at once
         from app.agents.graph.agent_v2.video_upscale_adapters import run_upscale
 
         async for result in run_upscale(ctx, action, made):
-            yield result
+            yield await _named_first(ctx.state, action, result)
         return
     if action.change:  # something inside the chat's video changed: a paid changer, started at once
         from app.agents.graph.agent_v2.video_change_adapters import run_change
 
         async for result in run_change(ctx, action, made):
-            yield result
+            yield await _named_first(ctx.state, action, result)
         return
     if action.frame_at is not None:  # the chat video's still as a chat photo and in Media: free, at once
         from app.agents.graph.agent_v2.video_frame_adapters import run_frame
 
         async for result in run_frame(ctx, action, made):
-            yield result
+            yield await _named_first(ctx.state, action, result)
         return
     state = ctx.state
     if action.reference_images:  # the pictures or stills made earlier in this call, as its reference photos
@@ -382,7 +383,7 @@ async def run_video(ctx: Any, action: VideoAction, made: dict) -> AsyncIterator[
                              reference_photos=0 if choose else len(photos) + (0 if start or end else len(elements)),
                              reference_audios=len(audios) + voices, reference_videos=len(chat_references),
                              frame_ratio=ratio, prompt_as_is=as_is)
-    notes = [*base_lines, *notes]
+    notes = [*base_lines, *_library_lines(state, action), *notes]
     if card is None:
         yield ActionResult(ok=False, noop=True, code="no_video", text=await localize_reply(state, " ".join(notes)))
         return
@@ -714,6 +715,28 @@ def _video_entry(state: Any, n: int) -> Optional[dict]:
     from app.agents.graph.pipeline.photo_notes import live_entries
 
     return next((e for e in live_entries(state) if e["n"] == n and str(e.get("mime")).startswith("video/")), None)
+
+
+def _library_lines(state: Any, action: VideoAction) -> list[str]:
+    """The library videos the action named by their file (``library_videos``), each with the number the card shows:
+    the user never attached them, so "Video 1" alone would say nothing to them."""
+    out = []
+    for n in dict.fromkeys([action.continue_video, action.from_video, *action.reference_videos,
+                            *(p.video for p in action.edit_parts)]):
+        name = " ".join(str((_video_entry(state, n) or {}).get("name") or "").split())
+        if name:
+            out.append(f"Video {n} is \"{name[:80]}\" from your library.")
+    return out
+
+
+async def _named_first(state: Any, action: VideoAction, result: ActionResult) -> ActionResult:
+    """What an edit, upscale, change or still says, the library videos it is made from named before it."""
+    from app.agents.graph.reply_language import localize_reply
+
+    lines = _library_lines(state, action)
+    if not lines or not result.text:
+        return result
+    return dataclasses.replace(result, text=f"{await localize_reply(state, ' '.join(lines))} {result.text}")
 
 
 def _audio_entry(state: Any, n: int) -> Optional[dict]:

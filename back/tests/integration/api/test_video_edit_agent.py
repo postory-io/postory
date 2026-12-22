@@ -92,10 +92,10 @@ def test_redo_video_n_on_seedance_keeps_its_start_photo_says_the_clip_is_no_refe
     that photo and not followed as a reference — said; before, the card carried both and the clip was ignored."""
     sid = chat.seed()
     first, start = made_video(client, db, user, as_user, chat, sid)
-    words = "make Video 2 slower with seedance-2.5"
+    words = "make Video 2 slower with seedance-2.6"
     state = next_turn(client, chat, sid, as_user, first, words, PILL)
     result = run(state, prompt="a cup of coffee, slow motion", quote="make Video 2 slower", from_video=2,
-                 model="seedance-2.5", model_quote="seedance-2.5")
+                 model="seedance-2.6", model_quote="seedance-2.6")
     assert result.ok is True and result.text.endswith(PRESS_GENERATE), result.text
     assert "doesn't follow Video 2 as a reference" in result.text
     [card] = [c for c in offers(state) if c["video"]["model"] == SEEDANCE]
@@ -215,7 +215,7 @@ def test_an_uploaded_video_remade_takes_the_pills_settings_and_follows_the_clip(
     defaults, with the clip itself to follow."""
     sid = chat.seed()
     first, _ = made_video(client, db, user, as_user, chat, sid)
-    pill = {"model": SEEDANCE, "aspect": "9:16", "duration_s": 6, "resolution": "480p"}
+    pill = {"model": SEEDANCE, "aspect": "9:16", "duration_s": 6, "resolution": "720p"}
     state = next_turn(client, chat, sid, as_user, first, "remake Video 2 at night", pill)
     clip = str(first.chat_attachment_id)
     _uploaded(db, first)
@@ -223,7 +223,7 @@ def test_an_uploaded_video_remade_takes_the_pills_settings_and_follows_the_clip(
     assert result.ok is True, result.text
     [card] = [c for c in offers(state) if c["video"]["model"] == SEEDANCE]
     v = card["video"]
-    assert (v["model"], v["duration_s"], v["resolution"], v["aspect"]) == (SEEDANCE, 6, "480p", "9:16")
+    assert (v["model"], v["duration_s"], v["resolution"], v["aspect"]) == (SEEDANCE, 6, "720p", "9:16")
     assert [r["id"] for r in v["reference_videos"]] == [clip]
 
 
@@ -238,7 +238,7 @@ def test_a_video_sent_with_the_ask_is_what_it_follows_with_no_words_naming_it(
     first, _ = made_video(client, db, user, as_user, chat, sid)
     clip = str(first.chat_attachment_id)
     clear_task_keys(str(first.user_id), sid)
-    pill = {"model": SEEDANCE, "aspect": "9:16", "duration_s": 6, "resolution": "480p"}
+    pill = {"model": SEEDANCE, "aspect": "9:16", "duration_s": 6, "resolution": "720p"}
     asked(client, sid, as_user, message="a cup of coffee at night", pill=pill, photos=[clip])
     state = turn_state(chat, sid, "a cup of coffee at night")
     result = run(state, prompt="a cup of coffee at night", quote="a cup of coffee at night")

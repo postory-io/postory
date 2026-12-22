@@ -9,7 +9,7 @@ import dataclasses
 import pytest
 
 from app.services.videos import model_facts, models
-from app.services.videos.catalog import registry, seedance_2_5
+from app.services.videos.catalog import registry, seedance_2_6
 
 pytestmark = pytest.mark.unit
 
@@ -18,7 +18,7 @@ NEW = "acme/test-video-1"
 
 @pytest.fixture()
 def new_card(monkeypatch):
-    card = dataclasses.replace(seedance_2_5.CARD, id=NEW, label="Acme Test Video", chat_key="acme-test",
+    card = dataclasses.replace(seedance_2_6.CARD, id=NEW, label="Acme Test Video", chat_key="acme-test",
                                short_label="Acme", family="Acme", maker="bytedance", roles=(),
                                guide="Acme moves slowly: ask for one motion.")
     monkeypatch.setitem(registry.GENERATORS, NEW, card)

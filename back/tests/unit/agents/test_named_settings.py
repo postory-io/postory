@@ -94,7 +94,7 @@ def test_rows_that_could_not_be_read_name_no_model(monkeypatch):
 
 def test_a_choice_needs_no_proof_of_its_words():
     """("a Seedance 2.0 prompt, 10 seconds", then "now generate the video") and 12-13."""
-    pill = {"_turn_video_defaults": {"model": "bytedance/seedance-2.5", "duration_s": 5}}
+    pill = {"_turn_video_defaults": {"model": "bytedance/seedance-2.6", "duration_s": 5}}
     video = {"kind": "video", "prompt": "He runs.", "model": "seedance-2.0-fast", "seconds": 10, "start_now": True}
     assert _codes("now generate the video", video, **pill) == []
     assert _codes("yes", _create(model="grok")) == []
@@ -391,10 +391,10 @@ def test_a_videos_short_name_makes_it_on_the_users_own_grok_plan(monkeypatch, qu
 
 def test_the_agent_is_told_what_the_ai_video_pill_picked():
     """The agent said no video model was picked while the AI Video pill held
-    Seedance 2.5 480p — the turn's list now says what the pill sends, or that it holds none."""
+    Seedance 2.6 480p — the turn's list now says what the pill sends, or that it holds none."""
     from app.agents.graph.agent_v2.named_settings import _video_pill
 
-    pill = {"_turn_video_defaults": {"model": "bytedance/seedance-2.5", "sound": True, "aspect": "9:16",
+    pill = {"_turn_video_defaults": {"model": "bytedance/seedance-2.6", "sound": True, "aspect": "9:16",
                                      "duration_s": 15, "resolution": "480p"}}
-    assert "picked on the AI Video pill: Seedance 2.5, 15 s, 9:16, 480p, sound on" in _video_pill(pill)
+    assert "picked on the AI Video pill: Seedance 2.6, 15 s, 9:16, 480p, sound on" in _video_pill(pill)
     assert _video_pill({}) == " (no model picked on the AI Video pill)"

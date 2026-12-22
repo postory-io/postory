@@ -28,8 +28,8 @@ type Item =
 
 /**
  * The posts this user sees: those on a network their catalog lists — the one the
- * "Write for" picker reads, so a preview network (TikTok: admins
- * and app reviewers) shows to everyone once it is released, as Instagram and Facebook do.
+ * "Write for" picker reads, so a preview network (admins
+ * and app reviewers) shows to everyone once it is released.
  * Until the catalog loads, only the networks every user has.
  */
 export function visiblePosts(catalogLoaded: boolean): GalleryPost[] {

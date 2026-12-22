@@ -49,7 +49,7 @@ def test_asked_to_see_it_first_on_a_board_post_too(client, db, user, as_user, ch
 
 @pytest.mark.parametrize("named, model, line", [
     (dict(resolution="1080p", resolution_quote="1080p"), "seedance-2.5-draft",
-     "Seedance 2.5 Draft doesn't make 1080p videos (only 480p), so I didn't start it. Seedance 2.5, "
+     "Seedance 2.5 Draft doesn't make 1080p videos (only 480p), so I didn't start it. Seedance 2.6, "
      "HappyWan or Grok Imagine Lite can make it."),
     (dict(resolution="4k", resolution_quote="4k"), "grok-imagine-lite",
      "Grok Imagine Lite doesn't make 4k videos (only 480p, 720p, 1080p), so I didn't start it."),
@@ -84,6 +84,6 @@ def test_a_resolution_or_sound_is_the_agents_read_of_the_chat():
     from app.agents.graph.agent_v2.video_adapters import check_video
     from tests.factories.adk_sessions import make_session_state
 
-    s = make_session_state(_turn_message="yes, that one", _turn_video_defaults={"model": "seedance-2.5"})
+    s = make_session_state(_turn_message="yes, that one", _turn_video_defaults={"model": "seedance-2.6"})
     a = VideoAction(kind="video", prompt="coffee", resolution="1080p", sound=False)
     assert check_video(s, 1, a, [a]) == []
