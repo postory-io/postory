@@ -40,7 +40,7 @@ export interface StudioFormatRowProps {
   formatFields?: Array<keyof StudioFormatValue>;
 }
 
-/** The pill's word for a model: its name without the maker ("Sonnet 5.5"). */
+/** The pill's word for a model: its name without the maker ("Sonnet 5.6"). */
 const modelShort = (name: string) => name.replace(/^(Claude|Google|OpenAI|xAI)\s+/i, "");
 const toDropdown = (option: FormatOption | null): DropdownOption | null =>
   option ? { slug: option.slug, name: option.name } : null;

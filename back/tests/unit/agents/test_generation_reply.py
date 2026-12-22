@@ -28,9 +28,9 @@ from tests.support.fakes.graph import FakeCtx
 from tests.unit.agents.test_generation_turn import GEN, _create, _turn as _generation, rows  # noqa: F401  (fixture)
 
 ROWS = {
-    "sonnet": {"provider": "anthropic", "api_name": "claude-sonnet-5-5", "name": "Claude Sonnet 5.5"},
+    "sonnet": {"provider": "anthropic", "api_name": "claude-sonnet-5-6", "name": "Claude Sonnet 5.6"},
     "grok": {"provider": "openrouter", "api_name": "x-ai/grok-4.7", "name": "Grok 4.7"},
-    "opus": {"provider": "anthropic", "api_name": "claude-opus-5-5", "name": "Claude Opus 5.5"},
+    "opus": {"provider": "anthropic", "api_name": "claude-opus-5-6", "name": "Claude Opus 5.6"},
 }
 
 
@@ -93,7 +93,7 @@ def test_the_answer_is_what_was_done_and_not_the_progress_line():
 def test_the_agent_is_told_what_holds():
     block = generation_block(_generation(model="sonnet", post_type="listicle", count=2, image={"aspect": "4:5"},
                                          language={"slug": "german", "name": "German"}))
-    for part in ("model Claude Sonnet 5.5 (sonnet)", "post_type listicle", "language German", "count 2", "aspect 4:5",
+    for part in ("model Claude Sonnet 5.6 (sonnet)", "post_type listicle", "language German", "count 2", "aspect 4:5",
                  "never name another choice"):
         assert part in block, part
     assert "never name another choice" not in generation_block(_generation())

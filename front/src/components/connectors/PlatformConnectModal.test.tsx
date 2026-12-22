@@ -13,7 +13,7 @@
  * The intent path below runs with the form's flag off and the intent's flag
  * explicitly on (it is ON only when explicitly true).
  */
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import analytics from "@/lib/analytics";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,9 +26,11 @@ import {
   clearOAuthPopupMarker,
   readOAuthPopupNonce,
 } from "@/lib/oauthConnectChannel";
+import { makeXConnector } from "@/test/factories/connectors";
 import { makeUser } from "@/test/factories/user";
 import { stubFormSubmit, stubLocation, stubWindowOpen } from "@/test/fakes/browser";
 import { api } from "@/test/msw/base";
+import { connectorHandlers } from "@/test/msw/handlers";
 import { captureRequests } from "@/test/msw/record";
 import { server } from "@/test/msw/server";
 import { act, renderWithProviders, screen, userEvent, waitFor, within } from "@/test/render";
@@ -154,9 +156,11 @@ describe.each(["x", "threads"] as const)("on Android Chrome, %s (intent path)", 
     expect(within(stalled).getByTestId("handoff-copy-secure-link")).toBeInTheDocument();
     // The provider's login page is what its app claims: not offered here.
     expect(screen.queryByRole("button", { name: `Sign in to ${label} first` })).toBeNull();
-    expect(analytics.capture).toHaveBeenCalledWith(
-      "oauth_connect_stalled",
-      expect.objectContaining({ platform, launch: "intent_chrome" }),
+    await waitFor(() =>
+      expect(analytics.capture).toHaveBeenCalledWith(
+        "oauth_connect_stalled",
+        expect.objectContaining({ platform, launch: "intent_chrome" }),
+      ),
     );
   });
 
@@ -319,9 +323,11 @@ describe("on Android, X through the form submit", () => {
     const html = stalled.innerHTML;
     expect(html).not.toContain("oauth2/authorize");
     expect(html).not.toContain("state=s1");
-    expect(analytics.capture).toHaveBeenCalledWith(
-      "oauth_connect_stalled",
-      expect.objectContaining({ platform: "x", launch: "form" }),
+    await waitFor(() =>
+      expect(analytics.capture).toHaveBeenCalledWith(
+        "oauth_connect_stalled",
+        expect.objectContaining({ platform: "x", launch: "form" }),
+      ),
     );
   });
 
@@ -338,9 +344,11 @@ describe("on Android, X through the form submit", () => {
     await wakeAfterStall();
 
     expect(screen.queryByTestId("browser-handoff-panel")).toBeNull();
-    expect(analytics.capture).toHaveBeenCalledWith(
-      "oauth_connect_stalled",
-      expect.objectContaining({ platform: "x", reason: "returned_without_result" }),
+    await waitFor(() =>
+      expect(analytics.capture).toHaveBeenCalledWith(
+        "oauth_connect_stalled",
+        expect.objectContaining({ platform: "x", reason: "returned_without_result" }),
+      ),
     );
   });
 
@@ -520,6 +528,89 @@ describe.each(["x", "threads"] as const)("a stall in a regular desktop browser, 
     await waitFor(() => expect(calls.length).toBe(before + 1));
     expect(calls.at(-1)?.[0]).toBe("about:blank");
     expect(screen.queryByTestId("platform-connect-stalled")).toBeNull();
+  });
+});
+
+/**
+ * iOS: the popup is a tab of its own and spends the code itself
+ * while this one is frozen; the wake runs the stall clock before the popup's
+ * queued `done` arrives. A connect that finished is no stall.
+ */
+describe("this tab wakes after the popup's tab connected X", () => {
+  const callsOf = (name: string) =>
+    vi.mocked(analytics.capture).mock.calls.filter(([event]) => event === name);
+  const stalledCalls = () => callsOf("oauth_connect_stalled");
+  const completedCalls = () => callsOf("oauth_connect_completed");
+
+  async function launchPopup(onConnected = vi.fn()) {
+    const { popup } = stubWindowOpen();
+    vi.spyOn(PLATFORM_CONNECT_CONFIG.x, "getAuthUrl").mockResolvedValue({ auth_url: AUTH_URLS.x });
+    const user = userEvent.setup();
+    renderWithProviders(
+      <PlatformConnectModal platform="x" open onOpenChange={vi.fn()} onConnected={onConnected} entryPoint="followers" />,
+    );
+    await user.click(screen.getByRole("button", { name: "Connect with X" }));
+    await waitFor(() => expect(popup.document.write).toHaveBeenCalled());
+    return onConnected;
+  }
+
+  const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 50))));
+
+  it("a reconnect, the popup's `done` right behind the wake: a completed connect, no stall event", async () => {
+    // The row is an old one, so only the `done` tells; it lands before any read answers.
+    server.use(
+      http.get(api("/api/accounts"), async () => {
+        await delay(30);
+        return HttpResponse.json({ connectors: [makeXConnector()], total: 1 });
+      }),
+    );
+    await launchPopup();
+    const nonce = readOAuthPopupNonce("x_oauth_callback");
+
+    await wakeAfterStall();
+    const popupTab = new BroadcastChannel(OAUTH_CONNECT_CHANNEL);
+    popupTab.postMessage({ kind: "done", type: "x_oauth_callback", nonce });
+
+    await waitFor(() => expect(completedCalls()).toHaveLength(1));
+    await settle();
+    expect(stalledCalls()).toHaveLength(0);
+    popupTab.close();
+  });
+
+  it("no `done`, the account made since the launch: the drawer settles on it, no stall event", async () => {
+    const connected = makeXConnector({ connected_at: new Date(Date.now() + 5_000).toISOString() });
+    server.use(connectorHandlers([connected])[0]);
+    const onConnected = await launchPopup();
+
+    await wakeAfterStall();
+
+    await waitFor(() => expect(onConnected).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(completedCalls()).toHaveLength(1);
+    expect(stalledCalls()).toHaveLength(0);
+    expect(screen.queryByTestId("platform-connect-stalled")).toBeNull();
+  });
+
+  it.each([
+    ["only an older account", () => connectorHandlers([makeXConnector()])[0]],
+    ["the read fails", () => http.get(api("/api/accounts"), () => HttpResponse.json({}, { status: 500 }))],
+  ])("%s: the help and one stall event with the wake's own clock", async (_case, handler) => {
+    server.use(handler());
+    await launchPopup();
+
+    await wakeAfterStall();
+
+    expect(screen.getByTestId("platform-connect-stalled")).toBeInTheDocument();
+    await waitFor(() => expect(stalledCalls()).toHaveLength(1));
+    expect(stalledCalls()[0][1]).toMatchObject({
+      platform: "x",
+      entry_point: "followers",
+      reason: "returned_without_result",
+      launch: "popup",
+      attempt: 1,
+      elapsed_ms: expect.any(Number),
+    });
+    expect(completedCalls()).toHaveLength(0);
   });
 });
 

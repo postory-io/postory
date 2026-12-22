@@ -7248,6 +7248,18 @@
             ],
             "title": "Label"
           },
+          "limit": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
           "network": {
             "anyOf": [
               {
@@ -7258,6 +7270,17 @@
               }
             ],
             "title": "Network"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           },
           "reconnect": {
             "anyOf": [
@@ -43054,6 +43077,17 @@
       "VideoDefaults": {
         "description": "The video settings the user keeps (the composer's Video pill), sent with every message:\na video the agent starts this turn because the user asked for one takes them \u2014 a model,\nlength or shape their words name wins. A value the model does not take is its default (a length:\nthe nearest, said), never a reason to refuse the message.",
         "properties": {
+          "asked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked"
+          },
           "aspect": {
             "anyOf": [
               {
@@ -74282,7 +74316,7 @@
     },
     "/api/v1/networks/{network}/connect-link": {
       "get": {
-        "description": "A link that opens Postory's connect flow on `network` (`connect_url`,\nSettings \u2192 Channels): a new account, or a revoked or expired one\nreconnected (`reconnect` names it). The user opens it in a browser signed\nin to Postory and signs in to the network there. `GET /accounts` then\nlists the account.",
+        "description": "A link that opens Postory's connect flow on `network` (`connect_url`,\nSettings \u2192 Channels): a new account, or a revoked or expired one\nreconnected (`reconnect` names it). The user opens it in a browser signed\nin to Postory and signs in to the network there. `GET /accounts` then\nlists the account. With every channel in use, `limit` and `note` say\nso: the link does not reach the network's sign-in until there is room.",
         "operationId": "get_connect_link_api_v1_networks__network__connect_link_get",
         "parameters": [
           {

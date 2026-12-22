@@ -21,7 +21,7 @@ pytestmark = [
 def test_a_native_claude_id_maps_to_openrouters():
     assert openrouter_claude_id("claude-haiku-5-5") == "anthropic/claude-haiku-5.5"
     assert openrouter_claude_id("claude-sonnet-4-5") == "anthropic/claude-sonnet-4.5"
-    assert openrouter_claude_id("claude-sonnet-5.5") == "anthropic/claude-sonnet-5.5"
+    assert openrouter_claude_id("claude-sonnet-5.6") == "anthropic/claude-sonnet-5.6"
 
 
 async def test_a_single_claude_call_goes_to_openrouter_as_claude(monkeypatch, mock_http):
@@ -40,7 +40,7 @@ async def test_a_single_claude_call_goes_to_openrouter_as_claude(monkeypatch, mo
 
 @pytest.mark.parametrize("user_picked", [False, True])
 def test_a_claude_agent_model_is_claude_through_openrouter(user_picked):
-    model = model_config.claude_model("claude-sonnet-5-5", "medium", user_picked=user_picked)
+    model = model_config.claude_model("claude-sonnet-5-6", "medium", user_picked=user_picked)
 
-    assert [r.model for r in model.routes()] == ["openrouter/anthropic/claude-sonnet-5.5"]
+    assert [r.model for r in model.routes()] == ["openrouter/anthropic/claude-sonnet-5.6"]
     assert model._additional_args["extra_body"] == {"reasoning": {"effort": "medium"}}

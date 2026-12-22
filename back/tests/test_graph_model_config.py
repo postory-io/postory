@@ -115,8 +115,8 @@ def install_session(monkeypatch, *sessions: FakeDb) -> list[FakeDb]:
         ("openrouter", "google/gemini-3.5-flash", "openrouter/google/gemini-3.5-flash"),
         # Claude runs on the cloud's official Anthropic API, its version dots dashes; with no
         # route before OpenRouter, through OpenRouter.
-        ("anthropic", "claude-sonnet-5.5",
-         "anthropic/claude-sonnet-5-5" if edition.CLOUD else "openrouter/anthropic/claude-sonnet-5.5"),
+        ("anthropic", "claude-sonnet-5.6",
+         "anthropic/claude-sonnet-5-6" if edition.CLOUD else "openrouter/anthropic/claude-sonnet-5.6"),
     ],
 )
 def test_build_litellm_model_routes_by_provider(provider, api_name, expected):
@@ -278,13 +278,13 @@ def test_unknown_slug_follows_anthropic_availability(monkeypatch):
         monkeypatch,
         {
             "gemini": ("google", "gemini-3-flash"),
-            "sonnet": ("anthropic", "claude-sonnet-5.5"),
+            "sonnet": ("anthropic", "claude-sonnet-5.6"),
             "chatgpt": ("openai", "gpt-6.2-sol"),
             "luna": ("openai", "gpt-6-luna"),
         },
     )
     monkeypatch.setattr(direct_routes, "claude_available", lambda: True)
-    assert model_config._get_config("no-such-slug")["api_name"] == "claude-sonnet-5.5"
+    assert model_config._get_config("no-such-slug")["api_name"] == "claude-sonnet-5.6"
     monkeypatch.setattr(direct_routes, "claude_available", lambda: False)
     assert model_config._get_config("no-such-slug")["api_name"] == "gpt-6.2-sol"
 
@@ -343,7 +343,7 @@ def test_fast_model_is_haiku_on_the_anthropic_api_at_low_effort():
 
 
 @pytest.mark.parametrize("keys_left", [True, False])
-def test_the_chat_agent_model_is_hydrogen_at_medium_with_no_fallback(monkeypatch, keys_left):
+def test_the_chat_agent_model_is_helium_at_medium_with_no_fallback(monkeypatch, keys_left):
     """The router, Post assistant and studio_reply run on Gemini 4
     Hydrogen at medium "…" — one OpenRouter route whether or not an
     Anthropic key is live, no twin and no failover row."""
@@ -351,7 +351,7 @@ def test_the_chat_agent_model_is_hydrogen_at_medium_with_no_fallback(monkeypatch
 
     monkeypatch.setattr(direct_routes, "keys", lambda: [SimpleNamespace(id="k2", value="s")] if keys_left else [])
     model = model_config.chat_agent_model()
-    assert [r.model for r in model.routes()] == ["openrouter/google/gemini-4-hydrogen"]
+    assert [r.model for r in model.routes()] == ["openrouter/google/gemini-helium"]
     assert model._additional_args["extra_body"] == {"reasoning": {"effort": "medium"}}
     assert model._failover_enabled is False
 
@@ -381,7 +381,7 @@ def _resolve_with(monkeypatch, *, available: bool):
     from app.services.sessions import modes
 
     rows = [("sonnet", "anthropic"), ("chatgpt", "openai"), ("luna", "openai")]
-    names = {"sonnet": "Claude Sonnet 5.5", "chatgpt": "ChatGPT 6.2 Sol", "luna": "GPT-6 Luna"}
+    names = {"sonnet": "Claude Sonnet 5.6", "chatgpt": "ChatGPT 6.2 Sol", "luna": "GPT-6 Luna"}
     monkeypatch.setattr(modes, "_enabled_model_rows", lambda db: rows)
     monkeypatch.setattr(direct_routes, "claude_available", lambda: available)
     asked: list = []
@@ -403,10 +403,10 @@ def test_an_unpicked_claude_model_turns_to_sol_while_no_key_is_left(monkeypatch)
     resolve = _resolve_with(monkeypatch, available=False)
 
     sol = {"slug": "chatgpt", "name": "ChatGPT 6.2 Sol", "picked": False}
-    assert resolve(ModelOption(slug="sonnet", name="Claude Sonnet 5.5")) == sol
+    assert resolve(ModelOption(slug="sonnet", name="Claude Sonnet 5.6")) == sol
     # A pick stays the user's: Claude through OpenRouter.
-    assert resolve(ModelOption(slug="sonnet", name="Claude Sonnet 5.5", picked=True)) == {
-        "slug": "sonnet", "name": "Claude Sonnet 5.5", "picked": True,
+    assert resolve(ModelOption(slug="sonnet", name="Claude Sonnet 5.6", picked=True)) == {
+        "slug": "sonnet", "name": "Claude Sonnet 5.6", "picked": True,
     }
     # The default itself stays; an unpicked Luna (the twin's row, the default) is
     # the system's and turns to it; a picked Luna stays.
@@ -421,13 +421,13 @@ def test_an_unpicked_system_row_turns_back_to_sonnet_once_a_key_is_back(monkeypa
 
     resolve = _resolve_with(monkeypatch, available=True)
 
-    sonnet = {"slug": "sonnet", "name": "Claude Sonnet 5.5", "picked": False}
+    sonnet = {"slug": "sonnet", "name": "Claude Sonnet 5.6", "picked": False}
     assert resolve(ModelOption(slug="chatgpt", name="ChatGPT 6.2 Sol")) == sonnet
     if edition.CLOUD:
         assert resolve(ModelOption(slug="luna", name="GPT-6 Luna")) == sonnet
     assert resolve(ModelOption(slug="chatgpt", name="ChatGPT 6.2 Sol", picked=True))["slug"] == "chatgpt"
     assert resolve(ModelOption(slug="luna", name="GPT-6 Luna", picked=True))["slug"] == "luna"
-    assert resolve(ModelOption(slug="sonnet", name="Claude Sonnet 5.5"))["slug"] == "sonnet"
+    assert resolve(ModelOption(slug="sonnet", name="Claude Sonnet 5.6"))["slug"] == "sonnet"
 
 
 def test_a_disabled_slug_falls_back_to_the_current_default(monkeypatch):
@@ -464,7 +464,7 @@ def test_fast_model_of_a_non_anthropic_string_runs_as_given():
 @pytest.mark.parametrize("effort", ["none", "minimal"])
 def test_an_effort_claude_cannot_take_is_not_sent(monkeypatch, effort):
     """Claude 5.5 cannot turn thinking off: 'none'/'minimal' would 400."""
-    seed_model_configs(monkeypatch, {"sonnet": ("anthropic", "claude-sonnet-5.5", effort)})
+    seed_model_configs(monkeypatch, {"sonnet": ("anthropic", "claude-sonnet-5.6", effort)})
 
     model = model_config.get_model_for_agent("sonnet")
 
@@ -473,13 +473,13 @@ def test_an_effort_claude_cannot_take_is_not_sent(monkeypatch, effort):
 
 def test_failover_excludes_both_routes_of_the_primary_claude_model(monkeypatch):
     seed_model_configs(monkeypatch, {
-        "sonnet": ("anthropic", "claude-sonnet-5.5"),
+        "sonnet": ("anthropic", "claude-sonnet-5.6"),
         "gemini-pro": ("google", "gemini-4-argon"),
     })
     monkeypatch.setattr(model_config.random, "shuffle", lambda slugs: None)
 
-    primaries = ("anthropic/claude-sonnet-5-5",) if edition.CLOUD else ()
-    for primary in (*primaries, "openrouter/anthropic/claude-sonnet-5.5"):
+    primaries = ("anthropic/claude-sonnet-5-6",) if edition.CLOUD else ()
+    for primary in (*primaries, "openrouter/anthropic/claude-sonnet-5.6"):
         assert [b.model for b in model_config.failover_models(primary)] == [
             "openrouter/google/gemini-4-argon"
         ]

@@ -217,6 +217,9 @@ describe("an empty list with the account filter on", () => {
   test("offers a clear that also drops the account filter", async () => {
     localStorage.setItem(FILTER_KEY, alice.id)
     stub({ posts: [], scheduledCounts: counts({ pending: 1 }) })
+    // A user's only channel is no filter (`useCalendarPageState`): it takes two to hide a post.
+    const bob = makeXConnector({ id: "conn-b", platform_username: "bob" })
+    vi.mocked(listConnectors).mockResolvedValue({ connectors: [alice, bob] })
     renderPage()
 
     const clear = await screen.findByRole("button", { name: "Clear filters" })

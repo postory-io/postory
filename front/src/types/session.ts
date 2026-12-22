@@ -866,6 +866,8 @@ export interface VideoDefaults {
   /** A post video's Edit: the board post the new clip goes on, in place of its video `replaceMediaId`. */
   replacePostId?: string;
   replaceMediaId?: string;
+  /** Sent from the Create video window: a video is what the message is for. */
+  asked?: boolean;
 }
 
 /**
@@ -888,7 +890,7 @@ export interface ImageDefaults {
   replaceMediaId?: string;
   /** An edited held Regenerate: the chat photo its card's turn is a new version of. */
   versionOf?: string;
-  /** Sent from the Create image window: the message starts on its image's price, not a chat message's. */
+  /** Sent from the Create image window: an image is what the message is for, and it starts on its image's price, not a chat message's. */
   asked?: boolean;
 }
 

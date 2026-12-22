@@ -322,11 +322,12 @@ export interface SessionRefusal {
 
 /**
  * A credentials 401: the server refused the token itself — expired (30 days),
- * revoked, or its user gone. Not `email_not_verified`: that 401 is a live
- * session refused a verified-only route, which the page already handles.
+ * revoked, or its user gone. It carries no code: a 401 with one is a live
+ * session's (`email_not_verified`, a network that wants a reconnect:
+ * `discord_bot_removed`), which the page already handles.
  */
 export function isSessionRefusal(err: unknown): boolean {
-  return err instanceof ApiError && err.status === 401 && err.code !== "email_not_verified";
+  return err instanceof ApiError && err.status === 401 && !err.code;
 }
 
 let sessionRefusedHandler: ((refusal: SessionRefusal) => void) | null = null;

@@ -203,7 +203,7 @@ def consultant_instruction(context: ReadonlyContext) -> str:
 
 
 def create_consultant_agent(model_slug: Optional[str] = None, user_picked: bool = True) -> Agent:
-    """The Post assistant. Always on the chat's agent model (Gemini 4 Hydrogen, medium,
+    """The Post assistant. Always on the chat's agent model (Gemini Helium, medium,
     no fallback). ``model_slug``/``user_picked`` are unused here: the
     session's pick drives the post writers alone."""
     return Agent(

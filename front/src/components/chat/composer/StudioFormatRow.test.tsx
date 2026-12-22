@@ -20,13 +20,13 @@ describe("StudioFormatRow", () => {
     const setSelectedModel = vi.fn();
     const referenceData = makeReferenceData({
       aiModels: [
-        aiModelItem({ id: 1, slug: "sonnet", name: "Claude Sonnet 5.5", order: 1 }),
+        aiModelItem({ id: 1, slug: "sonnet", name: "Claude Sonnet 5.6", order: 1 }),
         aiModelItem({ id: 2, slug: "chatgpt", name: "ChatGPT 6.1", order: 2 }),
       ],
     });
     const state = {
       selectedPostType: null, selectedLength: null, selectedLanguages: [],
-      selectedModel: { slug: "sonnet", name: "Claude Sonnet 5.5" }, selectedConnectionIds: [],
+      selectedModel: { slug: "sonnet", name: "Claude Sonnet 5.6" }, selectedConnectionIds: [],
     } as unknown as ChatInputStateResult["state"];
     const actions = { setSelectedModel } as unknown as ChatInputStateResult["actions"];
 
@@ -74,7 +74,7 @@ describe("StudioFormatRow", () => {
 
     expect(screen.getByTestId("composer-model-pill")).toHaveAccessibleName("Model: ChatGPT 6.3 Astra (subscription)");
     await userEvent.click(screen.getByTestId("composer-model-pill"));
-    expect(screen.getByRole("radio", { name: "Claude Sonnet 5.5 (subscription)" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Claude Sonnet 5.6 (subscription)" })).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: "ChatGPT 6.3 Astra (subscription)" })).not.toBeInTheDocument();
   });
 

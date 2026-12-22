@@ -1,6 +1,6 @@
 """Agent v2, S3: the ``apply_actions`` batch, its checks and the executor.
 
-The Runner tests run the real v2 root through ADK with a scripted model in place of Hydrogen (no
+The Runner tests run the real v2 root through ADK with a scripted model in place of the chat model (no
 model call) and the create adapter stubbed; the create path's own test runs today's create nodes on
 a FakeCtx with a scripted writer.
 """

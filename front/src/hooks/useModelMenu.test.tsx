@@ -58,7 +58,7 @@ describe("subscription model label and readiness", () => {
 
   it("labels a subscription model with its section and state", () => {
     expect(subscriptionModelLabel("claude-subscription-sonnet", refs)).toStrictEqual({
-      slug: "claude-subscription-sonnet", name: "Claude Sonnet 5.5 (subscription)", menuName: "Claude Sonnet 5.5",
+      slug: "claude-subscription-sonnet", name: "Claude Sonnet 5.6 (subscription)", menuName: "Claude Sonnet 5.6",
       sectionKey: "claude", sectionTitle: "Claude subscription", state: "ready", ready: true,
     });
     expect(subscriptionModelLabel("codex-subscription", refs)).toMatchObject({ state: "unavailable", ready: false });

@@ -117,9 +117,9 @@ def price_credits(
         reference_seconds=reference_seconds))
 
 
-def fits_within(credits: float) -> str:
-    """What a video of at most ``credits`` can be, in words: each API model with its longest clip at its lowest
-    resolution, "" when none is that cheap."""
+def fits_list(credits: float) -> list[dict]:
+    """What a video of at most ``credits`` can be: each API model (``label``) with its longest clip (``seconds``) at
+    its lowest resolution (``resolution``); a model none of whose clips is that cheap is left out."""
     from app.services.videos.catalog.registry import GENERATORS
 
     fits = []
@@ -129,8 +129,13 @@ def fits_within(credits: float) -> str:
         lengths = [s for s in ui_durations(model)
                    if price_credits(model, resolution=size, aspect=aspect, seconds=s, sound=True) <= credits]
         if lengths:
-            fits.append(f"{model.label} up to {max(lengths)} s at {size}")
-    return " or ".join(fits)
+            fits.append({"label": model.label, "seconds": max(lengths), "resolution": size})
+    return fits
+
+
+def fits_within(credits: float) -> str:
+    """:func:`fits_list` in words, "" when no model is that cheap."""
+    return " or ".join(f"{f['label']} up to {f['seconds']} s at {f['resolution']}" for f in fits_list(credits))
 
 
 #: Reference videos' own slack: a 15 s Seedance clip is stored 15.07 s (its audio runs past the picture), so

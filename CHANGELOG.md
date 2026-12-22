@@ -19,6 +19,24 @@ how to update: [docs/updating.md](docs/updating.md). A step you must take by han
 
 ## [Unreleased]
 
+## [1.5.0] — 2026-12-22
+
+### Changed
+- The chat now runs on Gemini Helium, and Claude Sonnet 5.6 and Opus 5.6 replace 5.5 in the model menu, on API keys and on your own subscription.
+- The YouTube icon in the app is never drawn under 12px tall, as YouTube's branding rules ask.
+
+### Fixed
+- A post the chat has just written and you ask to put on the calendar for a day now gets that day, also with no channel connected yet; it stays a draft until you publish or schedule it.
+- The chat knows a message came from the Create image or Create video window, so notes pasted there make an image or a video, not a post.
+- A caption the chat writes for a video it watched gives a reason to watch it instead of retelling it.
+- Slides of a drawn carousel now follow the pictures and the look you asked for.
+- Composer: clicking a problem opens what fixes it (the channel's settings or the media menu), a Discord server is named, and the scheduling message says when the post goes out. The publishing permission text now names Discord.
+- With a single channel connected, an empty calendar no longer says that filters hide your posts.
+- A channel connect that finished while the page was in the background is picked up when you return, and reloading a signed-out sign-in link's confirmation page no longer says the link is unavailable.
+
+### Security
+- Two libraries with published vulnerabilities are dealt with: orjson (one critical, one high, one medium, no fixed version) is removed and LiteLLM is updated to 1.101.6 (one high, in its proxy server, which Postory does not run). Updating fixes it.
+
 ## [1.4.0] — 2026-12-20
 
 ### Added

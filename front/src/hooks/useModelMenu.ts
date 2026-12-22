@@ -69,9 +69,9 @@ export function modelMenuSection(section: ModelSection | undefined, key: string,
 /** The label of a selected subscription model, for a menu's trigger. */
 export interface SubscriptionModelLabel {
   slug: string
-  /** The model's name where no header says the subscription ("Claude Sonnet 5.5 (subscription)"). */
+  /** The model's name where no header says the subscription ("Claude Sonnet 5.6 (subscription)"). */
   name: string
-  /** Its name under the section's header ("Claude Sonnet 5.5"). */
+  /** Its name under the section's header ("Claude Sonnet 5.6"). */
   menuName: string
   sectionKey: string
   /** "Claude subscription". */

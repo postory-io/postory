@@ -108,7 +108,8 @@ async def get_connect_link(tool_context: ToolContext, network: str, account: str
     out = {"success": True, "network": body.get("label"), "connect_url": body.get("connect_url")}
     if body.get("reconnect"):
         out["reconnects"] = (body["reconnect"] or {}).get("label")
-        out["note"] = body.get("note")
+    # A reconnect's words, or that no channel is free: said before the link.
+    out.update({key: body[key] for key in ("note", "buy_url") if body.get(key)})
     return out
 
 

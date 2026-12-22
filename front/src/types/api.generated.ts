@@ -7274,7 +7274,8 @@ export interface paths {
          *     Settings → Channels): a new account, or a revoked or expired one
          *     reconnected (`reconnect` names it). The user opens it in a browser signed
          *     in to Postory and signs in to the network there. `GET /accounts` then
-         *     lists the account.
+         *     lists the account. With every channel in use, `limit` and `note` say
+         *     so: the link does not reach the network's sign-in until there is room.
          */
         get: operations["get_connect_link_api_v1_networks__network__connect_link_get"];
         put?: never;
@@ -11332,8 +11333,14 @@ export interface components {
             connect_url?: string | null;
             /** Label */
             label?: string | null;
+            /** Limit */
+            limit?: {
+                [key: string]: unknown;
+            } | null;
             /** Network */
             network?: string | null;
+            /** Note */
+            note?: string | null;
             /** Reconnect */
             reconnect?: {
                 [key: string]: unknown;
@@ -24515,6 +24522,8 @@ export interface components {
          *     the nearest, said), never a reason to refuse the message.
          */
         VideoDefaults: {
+            /** Asked */
+            asked?: boolean | null;
             /** Aspect */
             aspect?: string | null;
             /** Duration S */

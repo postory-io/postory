@@ -36,9 +36,9 @@ from app.edition_text import sold
 pytestmark = pytest.mark.unit
 
 ROWS = {
-    "sonnet": {"provider": "anthropic", "api_name": "claude-sonnet-5-5", "name": "Claude Sonnet 5.5"},
+    "sonnet": {"provider": "anthropic", "api_name": "claude-sonnet-5-6", "name": "Claude Sonnet 5.6"},
     "grok": {"provider": "openrouter", "api_name": "x-ai/grok-4.7", "name": "Grok 4.7"},
-    "opus": {"provider": "anthropic", "api_name": "claude-opus-5-5", "name": "Claude Opus 5.5"},
+    "opus": {"provider": "anthropic", "api_name": "claude-opus-5-6", "name": "Claude Opus 5.6"},
 }
 NANO, GPT, SEEDREAM = (image_models.IMAGE_MODELS[i] for i in (
     next(k for k, m in image_models.IMAGE_MODELS.items() if m.label.startswith(name))
@@ -69,7 +69,7 @@ def _draw(**fields) -> dict:
 
 
 # ─── the writer's model ──────────────────────────────────────────────────────────────────────────────
-@pytest.mark.parametrize("named, slug", [("grok", "grok"), ("Grok 4.7", "grok"), ("claude  opus 5.5", "opus")])
+@pytest.mark.parametrize("named, slug", [("grok", "grok"), ("Grok 4.7", "grok"), ("claude  opus 5.6", "opus")])
 def test_a_named_model_is_its_enabled_row(named, slug):
     batch = Batch.model_validate({"actions": [_create(model=named, model_quote="Using Grok")]})
     state = {"posts": [], "_turn_message": "using grok, write a post about coffee"}
@@ -84,7 +84,7 @@ def test_another_version_or_a_disabled_model_is_refused_with_the_list(named, kin
         "kind": "edit", "targets": ["1"], "instruction": "shorter", "model": named, "model_quote": "with it"}
     [error] = _errors("write it with it", action, posts=[{"id": "a", "post": "Hi."}])
     assert (error["field"], error["code"]) == ("model", "unknown_model")
-    assert error["available"] == ["Claude Sonnet 5.5", "Grok 4.7", "Claude Opus 5.5"]
+    assert error["available"] == ["Claude Sonnet 5.6", "Grok 4.7", "Claude Opus 5.6"]
 
 
 def test_rows_that_could_not_be_read_name_no_model(monkeypatch):
@@ -161,7 +161,7 @@ async def test_a_model_switched_off_since_the_check_writes_nothing(monkeypatch):
     monkeypatch.delitem(model_config._model_configs, "grok")
     state = {"posts": [], "_turn_message": "using grok"}
     [result] = [r async for r in run_create(FakeCtx(state), CreateAction.model_validate(_create(model="grok")))]
-    assert not result.ok and result.noop and "Available: Claude Sonnet 5.5, Claude Opus 5.5." in result.text
+    assert not result.ok and result.noop and "Available: Claude Sonnet 5.6, Claude Opus 5.6." in result.text
 
 
 async def test_two_creates_with_two_models_are_each_stamped_right(monkeypatch):
@@ -198,7 +198,7 @@ def test_a_stop_mid_batch_leaves_the_chats_model_and_type():
 def test_the_requests_model_names_every_writer_that_wrote():
     from app.services.agent_runner import v2_answered_model
 
-    writers = {"writer_grok": "openrouter/x-ai/grok-4.7", "writer_sonnet": "anthropic/claude-sonnet-5-5"}
+    writers = {"writer_grok": "openrouter/x-ai/grok-4.7", "writer_sonnet": "anthropic/claude-sonnet-5-6"}
     assert v2_answered_model(writers, None, "sonnet") == "grok, sonnet"
 
 

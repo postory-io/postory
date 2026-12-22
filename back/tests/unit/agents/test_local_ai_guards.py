@@ -52,7 +52,7 @@ async def test_the_mode_is_off_unless_all_three_hold(monkeypatch, url, environme
 # --------------------------------------------------------------------------- #
 _CACHED = {
     "ai_models": [{"id": 1, "name": "Claude Sonnet", "slug": "sonnet", "description": None, "version": None,
-                   "is_disabled": False, "provider": "anthropic", "api_name": "claude-sonnet-5.5", "order": 1}],
+                   "is_disabled": False, "provider": "anthropic", "api_name": "claude-sonnet-5.6", "order": 1}],
     "modes": [], "post_types": [], "social_media_platforms": [], "translations": [],
 }
 
@@ -111,11 +111,11 @@ def test_off_a_model_built_for_a_slug_is_the_same_object_as_before(monkeypatch):
     monkeypatch.setattr(settings, "local_ai_bridge_url", "")
     reset(monkeypatch)
     monkeypatch.setattr(model_config, "_model_configs", {
-        "sonnet": {"provider": "anthropic", "api_name": "claude-sonnet-5.5", "reasoning_effort": None}})
+        "sonnet": {"provider": "anthropic", "api_name": "claude-sonnet-5.6", "reasoning_effort": None}})
     monkeypatch.setattr(model_config, "_configs_loaded", True)
     model = model_config.get_model_for_agent("sonnet")
     assert model.engine is None and model.tier == "writing"
-    assert model_config._build_litellm_model("anthropic", "claude-sonnet-5.5").removeprefix("openrouter/").startswith(
+    assert model_config._build_litellm_model("anthropic", "claude-sonnet-5.6").removeprefix("openrouter/").startswith(
         "anthropic/")
 
 

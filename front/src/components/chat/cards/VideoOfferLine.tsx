@@ -3,6 +3,7 @@
 import { Clapperboard, ImagePlus, Loader2, RotateCcw, Scissors, Brush } from "lucide-react";
 import { LimitWallButton } from "@/components/billing/plans/LimitWallButton";
 import { NextStepLabel } from "@/components/billing/plans/NextStepLabel";
+import { TrialNote, useTrialRefuses } from "@/components/billing/plans/TrialNote";
 import { RiHdLine } from "@/components/ui/reactIconsSubset";
 import { useIntl } from "react-intl";
 
@@ -73,6 +74,7 @@ function VideoOfferBody({ card, postIds = [], disabled = false, actions, live = 
   const returnPath = useCreditReturnPath();
   const balance = useOptionalCalendarGate()?.creditBalance ?? null;
   const { catalogue } = useAiVideoGeneration(true);
+  const refusedOnTrial = useTrialRefuses("video");
   const { generation, startedAt, run, start } = useVideoCardRun(card.video?.generation ?? null, actions?.reload);
   if (!card.video) return null;
   // A retired model's card is its replacement's: a changed setting said here, priced on it.
@@ -81,7 +83,9 @@ function VideoOfferBody({ card, postIds = [], disabled = false, actions, live = 
   // An old try on the retired model priced it, not the replacement.
   const ownPrice = generation && !(switched && (generation.model ?? switched.from) === switched.from) ? generation.priceCredits : 0;
   const price = ownPrice || video.priceCredits;
-  const short = typeof balance === "number" && balance < price;
+  // The trial refuses this price at the press: said on the card first, in place of the credits line.
+  const trialRefuses = refusedOnTrial(price);
+  const short = !trialRefuses && typeof balance === "number" && balance < price;
   const postNumber = video.target === "post" && video.sessionPostId ? postIds.indexOf(video.sessionPostId) + 1 : 0;
   const where = video.target === "post"
     ? postNumber > 0
@@ -222,6 +226,8 @@ function VideoOfferBody({ card, postIds = [], disabled = false, actions, live = 
         ) : null}
       </div>
 
+      {trialRefuses && (canStart || canUpscale) && !reason && <TrialNote kind="video" price={price} />}
+
       {choose && (
         <span className="flex flex-wrap items-center gap-2" data-testid="video-offer-choice">
           <Button type="button" size="sm" variant="outline" data-testid="video-offer-draw-first" disabled={disabled} onClick={() => choose("draw")}>
@@ -241,8 +247,8 @@ function VideoOfferBody({ card, postIds = [], disabled = false, actions, live = 
 
       {canUpscale && (
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <Hint content={creditShortHint(intl, price, balance)}>
-            <Button type="button" size="sm" variant={reason ? "outline" : "accent"} data-testid="video-offer-upscale" disabled={disabled || starting || short} onClick={upscale}>
+          <Hint content={trialRefuses ? undefined : creditShortHint(intl, price, balance)}>
+            <Button type="button" size="sm" variant={reason ? "outline" : "accent"} data-testid="video-offer-upscale" disabled={disabled || starting || short || trialRefuses} onClick={upscale}>
               {starting ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : reason ? <RotateCcw className="size-3.5" aria-hidden /> : <RiHdLine className="size-3.5" aria-hidden />}
               {reason
                 ? videoTryAgainLabel(price, intl)
@@ -269,8 +275,8 @@ function VideoOfferBody({ card, postIds = [], disabled = false, actions, live = 
               </Button>
             </Hint>
           ) : (offerAgain || starting) && (
-            <Hint content={creditShortHint(intl, price, balance)}>
-              <Button type="button" size="sm" variant={reason ? "outline" : "accent"} data-testid="video-offer-generate" disabled={disabled || starting || short} onClick={() => press()}>
+            <Hint content={trialRefuses ? undefined : creditShortHint(intl, price, balance)}>
+              <Button type="button" size="sm" variant={reason ? "outline" : "accent"} data-testid="video-offer-generate" disabled={disabled || starting || short || trialRefuses} onClick={() => press()}>
                 {starting ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : reason ? <RotateCcw className="size-3.5" aria-hidden /> : <Clapperboard className="size-3.5" aria-hidden />}
                 {reason
                   ? videoTryAgainLabel(price, intl)

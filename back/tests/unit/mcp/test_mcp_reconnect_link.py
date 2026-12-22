@@ -226,4 +226,5 @@ async def test_a_healthy_network_gets_the_plain_connect_link(db, fake_redis, sol
     body = await get_connect_link(network=connection.platform)
 
     assert body["connect_url"].endswith(f"/settings/channels?connect={connection.platform}")
-    assert "reconnect" not in body and "note" not in body
+    # A new account's link; its `note`, if any, is the channel limit's (test_channel_limit).
+    assert "reconnect" not in body and "&reconnect=1" not in body["connect_url"]

@@ -47,7 +47,7 @@ function transformModel(row: BackendReferences["ai_models"][number], ready: Read
   if (section) {
     item.section = section;
     item.sectionReady = ready.has(section);
-    // Its name under the section's header ("Claude Sonnet 5.5"); `name` says the subscription for every other place.
+    // Its name under the section's header ("Claude Sonnet 5.6"); `name` says the subscription for every other place.
     item.menuName = menuName ?? m.name;
   }
   return item;

@@ -113,7 +113,7 @@ async def test_a_switch_with_nothing_to_make_changes_the_kind_named(db, user):
         return result.text
 
     assert VIDEO.label in await run(model_kind="video", model=VIDEO.label)
-    assert model_choice.label("text", "opus", db) in await run(model_kind="text", model="claude opus 5.5")
+    assert model_choice.label("text", "opus", db) in await run(model_kind="text", model="claude opus 5.6")
     assert _saved(db, user) == {"text": "opus", "video": VIDEO.id} and state[MODEL_NEXT_KEY]["slug"] == "opus"
     assert "Back to Postory's own choice" in await run(model_kind="video", model="default")
     assert _saved(db, user) == {"text": "opus"}

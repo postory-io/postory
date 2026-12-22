@@ -66,7 +66,7 @@ function formatOptionName(intl: IntlShape, key: keyof StudioFormatValue, option:
 }
 
 /**
- * The pill's words for a format — "Thread · 280 · EN+UK · Sonnet 5.5" — and its
+ * The pill's words for a format — "Thread · 280 · EN+UK · Sonnet 5.6" — and its
  * labelled full form: every shown field in order, by its short word; fields left
  * on Auto next to each other read as one "auto" so it stays short.
  */

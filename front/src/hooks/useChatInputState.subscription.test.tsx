@@ -29,7 +29,7 @@ const initialised = (view: ReturnType<typeof mount>) =>
 const session = (model: Record<string, unknown>) =>
   ({ mode: { slug: "auto", name: "Auto" }, model, socialConnectionId: null }) as never;
 
-const claude = { slug: "claude-subscription", name: "Claude Opus 5.5 (subscription)" };
+const claude = { slug: "claude-subscription", name: "Claude Opus 5.6 (subscription)" };
 const codex = { slug: "codex-subscription", name: "ChatGPT 6.2 Sol (subscription)" };
 
 beforeEach(() => localStorage.clear());

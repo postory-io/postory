@@ -43,6 +43,7 @@ from collections import defaultdict
 
 from sqlalchemy.orm import lazyload
 
+from app.edition_text import sold
 from app.mcp import credit_outlook, delivery_ops, draft_accounts, pace_ops, publish_guards, reschedule_ops, schedule_ops
 from app.mcp.bulk_drafts_ops import MAX_ITEMS, _refusals
 from app.mcp.errors import McpFailure, RateLimited, error_body
@@ -58,8 +59,8 @@ ACTIONS = ("schedule", "cancel", "reschedule")
 #: One note per answer, not one per item.
 SCHEDULED_NOTE = (
     "Each ok item is queued: Postory publishes it at its time and notifies the "
-    "user; credits are charged when it publishes. A cancel before then is free "
-    "and returns the post to a draft."
+    "user" + sold("; any credits it costs are charged when it publishes") + ". A cancel before then "
+    + sold("is free and ") + "returns the post to a draft."
 )
 
 #: A reply is never SCHEDULED in a batch: `answer_replies` sends replies (the

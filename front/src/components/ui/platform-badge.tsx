@@ -91,6 +91,32 @@ export function NeutralPlatformBadge({ size, iconSize = Math.round(size * 0.6), 
   );
 }
 
+/**
+ * YouTube asks that its icon stand at least 12px tall wherever its Data API is in
+ * use (developers.google.com/youtube/terms/branding-guidelines). The
+ * mark is 14 of the glyph box's 24 units tall, so a 21px glyph is the smallest that
+ * passes, and a 24px disc the smallest that holds it. On a smaller badge YouTube's
+ * own small-use icon (red, white triangle) stands alone, as Google draws it.
+ */
+const YOUTUBE_MIN_GLYPH = 21;
+const YOUTUBE_MIN_DISC = 24;
+
+function YouTubeSmallBadge({ size, className }: { size: number; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      data-platform="youtube"
+      className={cn("flex shrink-0 items-center justify-center rounded-[4px]", className)}
+      style={{ width: Math.max(size, 18), height: Math.max(size, 12) }}
+    >
+      <svg viewBox="0 0 17.13 12" style={{ width: 17.13, height: 12 }}>
+        <path fill="#FF0033" d="M1.88,11.64c-.74-.2-1.31-.79-1.53-1.51-.35-1.34-.35-4.13-.35-4.13,0,0,0-2.79.35-4.12.21-.74.79-1.31,1.53-1.51,1.33-.36,6.68-.36,6.68-.36,0,0,5.37,0,6.69.36.75.2,1.31.78,1.51,1.51.36,1.33.36,4.12.36,4.12,0,0,0,2.79-.36,4.13-.2.73-.76,1.31-1.51,1.51-1.33.36-6.69.36-6.69.36,0,0-5.36,0-6.68-.36Z" />
+        <path fill="#FFFFFF" d="M6.86 8.57 11.3 5.99 6.86 3.43Z" />
+      </svg>
+    </span>
+  );
+}
+
 interface PlatformBadgeProps {
   platform: string | null | undefined;
   /** Disc diameter in px. */
@@ -113,6 +139,8 @@ export function PlatformBadge({
 }: PlatformBadgeProps) {
   if (!hasPlatformBadge(platform)) return fallback;
   const { icon, classes } = BRANDS[platform];
+  if (platform === "youtube" && size < YOUTUBE_MIN_DISC) return <YouTubeSmallBadge size={size} className={className} />;
+  const glyph = platform === "youtube" ? Math.max(iconSize, YOUTUBE_MIN_GLYPH) : iconSize;
 
   return (
     <span
@@ -122,7 +150,7 @@ export function PlatformBadge({
       style={{ width: size, height: size }}
     >
       {createElement<{ style: CSSProperties }>(icon, {
-        style: { width: iconSize, height: iconSize, color: "inherit" },
+        style: { width: glyph, height: glyph, color: "inherit" },
       })}
     </span>
   );

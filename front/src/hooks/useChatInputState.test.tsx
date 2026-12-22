@@ -78,7 +78,7 @@ beforeEach(() => {
  * ------------------------------------------------------------------ */
 describe("pickDefaultModelForMode", () => {
   const grok = aiModelItem({ slug: "grok", name: "Grok" });
-  const sonnet = aiModelItem({ slug: "sonnet", name: "Claude Sonnet 5.5" });
+  const sonnet = aiModelItem({ slug: "sonnet", name: "Claude Sonnet 5.6" });
   const flash = aiModelItem({ slug: "gemini-flash", name: "Gemini Flash" });
   const chatgpt = aiModelItem({ slug: "chatgpt", name: "ChatGPT 6.1" });
   const luna = aiModelItem({ slug: "luna", name: "GPT-6 Luna", isDisabled: true });
@@ -155,7 +155,7 @@ describe("restoring stored preferences", () => {
     const data = makeReferenceData({
       aiModels: [
         aiModelItem({ id: 1, slug: "chatgpt", name: "ChatGPT 6.1", order: 1 }),
-        aiModelItem({ id: 2, slug: "sonnet", name: "Claude Sonnet 5.5", order: 2 }),
+        aiModelItem({ id: 2, slug: "sonnet", name: "Claude Sonnet 5.6", order: 2 }),
       ],
       defaultModelSlug: "sonnet",
     });

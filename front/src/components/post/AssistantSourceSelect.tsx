@@ -23,7 +23,7 @@ function runnable(section: ModelMenuSection) {
 /** The fast model an assistant edit runs on per subscription (`back/local_ai/catalogue.py`'s fast tier): a product
  * name, the same in every language. A provider missing here is offered by its name alone. */
 const FAST_MODEL_NAMES: Readonly<Record<string, string>> = {
-  claude: "Haiku", codex: "Luna", grok: "Grok 4.7 Build Fast", gemini: "Hydrogen Low",
+  claude: "Haiku", codex: "Luna", grok: "Grok 4.7 Build Fast", gemini: "Helium Low",
 }
 
 interface AssistantSourceSelectProps {

@@ -1,7 +1,7 @@
 """Agent v2: the gate, the graph's wiring, its authors and its memory.
 
 The memory tests run the real v2 root graph through ADK's Runner on an in-memory session with a
-scripted model in place of Hydrogen (no model call): what reaches the model on a later turn is
+scripted model in place of the chat model (no model call): what reaches the model on a later turn is
 what ADK's chat mode gives it from the session.
 """
 
@@ -59,13 +59,13 @@ def test_the_flag_is_on_everywhere_and_turns_off():
 
 
 class _Runner:
-    """Answers the turn with one chat_agent reply on Hydrogen's route."""
+    """Answers the turn with one chat_agent reply on the chat model's route."""
 
     async def run_async(self, **kwargs):
         from google.adk.events import Event
 
         yield Event(author="chat_agent", content=types.Content(role="model", parts=[types.Part(text="Hi!")]),
-                    custom_metadata={"llm_route": "openrouter/google/gemini-4-hydrogen"})
+                    custom_metadata={"llm_route": "openrouter/google/gemini-helium"})
 
 
 class _Sessions:
@@ -99,21 +99,21 @@ async def test_run_agent_asks_for_the_v2_runner_only_through_the_gate(monkeypatc
     result = await agent_runner.run_agent("s-v2", ADMIN.id, "hi")
     assert asked == ([{"agent_v2": True}] if v2 else [{}])
     # The request row names the model that answered on v2; today's graph keeps the session's.
-    assert result.get("answered_model") == ("google/gemini-4-hydrogen" if v2 else None)
+    assert result.get("answered_model") == ("google/gemini-helium" if v2 else None)
 
 
 def test_a_v2_turn_a_writer_answered_names_the_writers_row(monkeypatch):
     from app.services import agent_turn_model
 
-    hydrogen = "openrouter/google/gemini-4-hydrogen"
-    rows = {"anthropic/claude-sonnet-5-5": "sonnet"}
+    helium = "openrouter/google/gemini-helium"
+    rows = {"anthropic/claude-sonnet-5-6": "sonnet"}
     monkeypatch.setattr(agent_turn_model, "answered_slug", lambda route, asked: rows.get(route))
     # The writer ran on another slug than the session's, or the session has none: its row still wins.
-    assert agent_runner.v2_answered_model({"writer_sonnet": "anthropic/claude-sonnet-5-5"}, hydrogen, None) == "sonnet"
-    assert agent_runner.v2_answered_model({"writer_sonnet": "anthropic/claude-sonnet-5-5"}, hydrogen, "gpt-6") == "sonnet"
+    assert agent_runner.v2_answered_model({"writer_sonnet": "anthropic/claude-sonnet-5-6"}, helium, None) == "sonnet"
+    assert agent_runner.v2_answered_model({"writer_sonnet": "anthropic/claude-sonnet-5-6"}, helium, "gpt-6") == "sonnet"
     # A route no row holds: the writer node's own slug, never the agent's model.
-    assert agent_runner.v2_answered_model({"writer_sonnet": "unknown/route"}, hydrogen, None) == "sonnet"
-    assert agent_runner.v2_answered_model(None, hydrogen, "sonnet") == "google/gemini-4-hydrogen"
+    assert agent_runner.v2_answered_model({"writer_sonnet": "unknown/route"}, helium, None) == "sonnet"
+    assert agent_runner.v2_answered_model(None, helium, "sonnet") == "google/gemini-helium"
     assert agent_runner.v2_answered_model(None, None, "sonnet") is None
 
 
@@ -181,10 +181,10 @@ def test_agent_wf_routes_each_button_to_todays_node_and_the_rest_to_the_agent():
     assert "intent_router" not in nodes and "consultant" not in nodes
 
 
-def test_chat_agent_is_hydrogen_low_in_chat_mode_with_the_read_tools():
+def test_chat_agent_is_helium_low_in_chat_mode_with_the_read_tools():
     agent = _nodes(v2_workflow.build_agent_workflow())["chat_agent"]
     assert isinstance(agent, Agent) and agent.mode == "chat"
-    assert agent.model.model == "openrouter/google/gemini-4-hydrogen"
+    assert agent.model.model == "openrouter/google/gemini-helium"
     assert agent.model._additional_args["extra_body"]["reasoning"]["effort"] == "low"
     assert isinstance(agent.model, AnsweringLlm) and agent.model._failover_enabled is False
     assert agent.model._additional_args["max_tokens"] and agent.model._additional_args["cache_control_injection_points"]

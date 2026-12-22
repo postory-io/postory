@@ -130,10 +130,10 @@ it("lists every switched-on chat subscription, a new provider too, by its name a
   await userEvent.click(await screen.findByRole("combobox", { name: "Assistant source" }))
   expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual([
     "Use API", "Use Claude subscription · Haiku", "Use Codex subscription · Luna",
-    "Use Grok subscription · Grok 4.7 Build Fast", "Use Gemini subscription · Hydrogen Low",
+    "Use Grok subscription · Grok 4.7 Build Fast", "Use Gemini subscription · Helium Low",
     "Use Mistral subscription",  // a provider with no fast model named here: by its name alone
   ])
-  expect(screen.getByRole("option", { name: "Use Gemini subscription · Hydrogen Low" })).toHaveAttribute("data-disabled")
+  expect(screen.getByRole("option", { name: "Use Gemini subscription · Helium Low" })).toHaveAttribute("data-disabled")
   await userEvent.click(screen.getByRole("option", { name: "Use Grok subscription · Grok 4.7 Build Fast" }))
   expect(source()).toHaveTextContent("Use Grok subscription · Grok 4.7 Build Fast")
   await send()

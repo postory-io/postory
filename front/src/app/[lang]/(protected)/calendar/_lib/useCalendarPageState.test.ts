@@ -22,7 +22,6 @@ import { useCalendarPageState } from "./useCalendarPageState";
 const VIEW_KEY = STORAGE_KEYS.calendarView;
 const MODE_KEY = STORAGE_KEYS.calendarMode;
 const FILTER_KEY = STORAGE_KEYS.calendarSelectedConnection;
-const INIT_KEY = STORAGE_KEYS.calendarSelectionInitialized;
 
 async function renderCalendarState() {
   const view = renderHook(() => useCalendarPageState());
@@ -300,27 +299,17 @@ describe("useCalendarPageState — connector filter reconciliation", () => {
     expect(localStorage.getItem(FILTER_KEY)).toBeNull();
   });
 
-  it("preselects the only account on a first visit and records that it did", async () => {
+  it("a filter on the only account is All channels: an empty calendar blames no filter", async () => {
+    seedStorage({ [FILTER_KEY]: "only-one" });
     server.use(...connectorHandlers([makeXConnector({ id: "only-one" })]));
 
     const { result } = await renderCalendarState();
 
-    await waitFor(() => expect(result.current.filterConnectionId).toBe("only-one"));
-    expect(localStorage.getItem(FILTER_KEY)).toBe("only-one");
-    expect(localStorage.getItem(INIT_KEY)).toBe("1");
-  });
-
-  it("never re-preselects once the user has made an explicit choice, even 'All accounts'", async () => {
-    seedStorage({ [INIT_KEY]: "1" });
-    server.use(...connectorHandlers([makeXConnector({ id: "only-one" })]));
-
-    const { result } = await renderCalendarState();
-
-    expect(result.current.filterConnectionId).toBeNull();
+    await waitFor(() => expect(result.current.filterConnectionId).toBeNull());
     expect(localStorage.getItem(FILTER_KEY)).toBeNull();
   });
 
-  it("persists an explicit selection and locks the auto-default out", async () => {
+  it("persists an explicit selection", async () => {
     server.use(...connectorHandlers([makeXConnector({ id: "conn-1" })]));
     const { result } = await renderCalendarState();
 
@@ -328,7 +317,6 @@ describe("useCalendarPageState — connector filter reconciliation", () => {
 
     expect(result.current.filterConnectionId).toBe("conn-1");
     expect(localStorage.getItem(FILTER_KEY)).toBe("conn-1");
-    expect(localStorage.getItem(INIT_KEY)).toBe("1");
   });
 });
 

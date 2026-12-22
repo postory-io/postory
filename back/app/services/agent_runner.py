@@ -112,7 +112,7 @@ def v2_answered_model(
     """The model a v2 turn's request row names (the model that answered): the catalogue row
     of the writer that ran, whatever slug it ran on (an edit writes on the post's model when the
     session has none, ``edits._writer_slug_for_post``) — its route's row, else its node's slug — else the
-    agent's own model (its OpenRouter id, no catalogue row: "google/gemini-4-hydrogen"); None when
+    agent's own model (its OpenRouter id, no catalogue row: "google/gemini-helium"); None when
     neither answered. ``writers`` is each ``writer_*`` author's last route, in the order they answered: posts of one
     turn written by different models (each named in the message) name them all, "grok, sonnet"."""
     from app.agents.gemini_direct import route_model_id

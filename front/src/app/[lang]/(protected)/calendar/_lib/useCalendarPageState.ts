@@ -25,7 +25,6 @@ import {
 import { URL_TO_VIEW, VIEW_TO_URL, type CalendarPageMode, type CalendarPageView } from "./types";
 
 const LS_KEY = STORAGE_KEYS.calendarSelectedConnection;
-const LS_INIT_KEY = STORAGE_KEYS.calendarSelectionInitialized;
 const LS_VIEW_KEY = STORAGE_KEYS.calendarView;
 const LS_MODE_KEY = STORAGE_KEYS.calendarMode;
 /** The calendar view a visit opens with no ?view= and nothing remembered. */
@@ -343,26 +342,12 @@ export function useCalendarPageState(): CalendarPageState {
           setCalendarSelectedConnection(null);
           return;
         }
-        // First visit with exactly one connector → preselect it. Once the user
-        // makes any explicit choice (including "All channels"), the init flag
-        // sticks and we never auto-default again.
-        if (!current && list.length === 1) {
-          let alreadyInitialized = false;
-          try {
-            alreadyInitialized = safeLocalStorage.getItem(LS_INIT_KEY) === "1";
-          } catch {
-            // ignore
-          }
-          if (!alreadyInitialized) {
-            const onlyId = list[0].id;
-            setFilterConnectionId(onlyId);
-            setCalendarSelectedConnection(onlyId);
-            try {
-              safeLocalStorage.setItem(LS_INIT_KEY, "1");
-            } catch {
-              // ignore
-            }
-          }
+        // The only account is every account: a filter on it (older builds set it on a first visit) only makes an
+        // empty calendar say that filters hide its posts, and hides the next account connected. The composer ticks
+        // the only account by itself.
+        if (current !== null && list.length === 1) {
+          setFilterConnectionId(null);
+          setCalendarSelectedConnection(null);
         }
       })
       .finally(() => {
@@ -376,11 +361,6 @@ export function useCalendarPageState(): CalendarPageState {
   const handleSelectConnector = useCallback((id: string | null) => {
     setFilterConnectionId(id);
     setCalendarSelectedConnection(id);
-    try {
-      safeLocalStorage.setItem(LS_INIT_KEY, "1");
-    } catch {
-      // ignore
-    }
   }, []);
 
   const bumpUpcoming = useCallback(() => setUpcomingReloadKey((k) => k + 1), []);

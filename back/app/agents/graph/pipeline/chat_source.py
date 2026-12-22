@@ -102,7 +102,7 @@ def _joined(*blocks: str) -> str:
 def chat_source_block(state: Any) -> str:
     """The turn's own sources, the chat's stored one and its photos, for a planner or writer that changes posts; ''
     when none."""
-    return _joined(request_sources(state), _link_block(state), photos_block(state))
+    return _joined(request_sources(state), _link_block(state), photos_block(state, writes=True))
 
 
 def request_sources(state: Any) -> str:

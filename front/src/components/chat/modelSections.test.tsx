@@ -29,8 +29,8 @@ describe("model menu subscription sections", () => {
     const claude = screen.getByTestId("composer-model-section-claude");
     expect(claude).toHaveTextContent("Claude subscription");
     expect(within(claude).getAllByRole("radio").map((r) => r.textContent)).toEqual([
-      "Claude Opus 5.5Opus writes, Sonnet and Haiku assist",
-      "Claude Sonnet 5.5Sonnet writes, Sonnet and Haiku assist",
+      "Claude Opus 5.6Opus writes, Sonnet and Haiku assist",
+      "Claude Sonnet 5.6Sonnet writes, Sonnet and Haiku assist",
     ]);
     const codex = screen.getByTestId("composer-model-section-codex");
     expect(codex).not.toHaveTextContent("(subscription)");
@@ -40,8 +40,8 @@ describe("model menu subscription sections", () => {
     expect(screen.queryByRole("button", { name: "Copy command" })).not.toBeInTheDocument();
     // A connected subscription offers nothing here: its account is Settings' to change.
     expect(screen.queryByTestId("model-section-status-claude")).not.toBeInTheDocument();
-    await userEvent.click(within(claude).getByRole("radio", { name: "Claude Sonnet 5.5" }));
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ slug: "claude-subscription-sonnet", name: "Claude Sonnet 5.5 (subscription)" }));
+    await userEvent.click(within(claude).getByRole("radio", { name: "Claude Sonnet 5.6" }));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ slug: "claude-subscription-sonnet", name: "Claude Sonnet 5.6 (subscription)" }));
   });
 
   it("the dropdown: only a logged-out section offers to connect its account", async () => {
@@ -62,12 +62,12 @@ describe("model menu subscription sections", () => {
     const refs = makeSubscriptionReferenceData({ claude: "limited" });
     const models = refs.aiModels.filter(isPickableModel).map((m) => ({ slug: m.slug, name: m.name }));
     const { rerender } = renderWith(
-      <ModelPill value={{ slug: "claude-subscription-sonnet", name: "Claude Sonnet 5.5 (subscription)" }} models={models} onChange={vi.fn()} />,
+      <ModelPill value={{ slug: "claude-subscription-sonnet", name: "Claude Sonnet 5.6 (subscription)" }} models={models} onChange={vi.fn()} />,
       { referenceData: { data: refs } },
     );
     const pill = screen.getByTestId("composer-model-pill");
-    expect(pill).toHaveTextContent(/^Claude Sonnet 5.5$/);
-    expect(pill).toHaveAccessibleName("Model: Claude Sonnet 5.5 (subscription, usage limit reached)");
+    expect(pill).toHaveTextContent(/^Claude Sonnet 5.6$/);
+    expect(pill).toHaveAccessibleName("Model: Claude Sonnet 5.6 (subscription, usage limit reached)");
     expect(screen.getByTestId("model-not-ready-dot")).toBeInTheDocument();
     rerender(<ModelPill value={{ slug: "codex-subscription-astra", name: "ChatGPT 6.3 Astra (subscription)" }} models={models} onChange={vi.fn()} />);
     expect(screen.getByTestId("composer-model-pill")).toHaveAccessibleName("Model: ChatGPT 6.3 Astra (subscription, not logged in)");
@@ -88,14 +88,14 @@ describe("model menu subscription sections", () => {
     const refs = makeSubscriptionReferenceData({ claude: "ready", codex: "unavailable" });
     const onSelectModel = vi.fn();
     renderWith(
-      <ModelDropdown models={refs.aiModels} selectedModel={{ slug: "claude-subscription", name: "Claude Opus 5.5 (subscription)" }} onSelectModel={onSelectModel} />,
+      <ModelDropdown models={refs.aiModels} selectedModel={{ slug: "claude-subscription", name: "Claude Opus 5.6 (subscription)" }} onSelectModel={onSelectModel} />,
       { referenceData: { data: refs }, wrappers: desktop },
     );
-    await userEvent.click(screen.getByRole("button", { name: "Claude Opus 5.5 (subscription)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Claude Opus 5.6 (subscription)" }));
     expect(await screen.findByTestId("model-section-codex")).toHaveTextContent("Local AI isn't running.");
     expect(screen.getByRole("menuitem", { name: "ChatGPT 6.2 Sol" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("menuitem", { name: "ChatGPT 6.3 Astra" })).toHaveAttribute("aria-disabled", "true");
-    await userEvent.click(screen.getByRole("menuitem", { name: "Claude Sonnet 5.5" }));
-    expect(onSelectModel).toHaveBeenCalledWith({ slug: "claude-subscription-sonnet", name: "Claude Sonnet 5.5 (subscription)", picked: true });
+    await userEvent.click(screen.getByRole("menuitem", { name: "Claude Sonnet 5.6" }));
+    expect(onSelectModel).toHaveBeenCalledWith({ slug: "claude-subscription-sonnet", name: "Claude Sonnet 5.6 (subscription)", picked: true });
   });
 });

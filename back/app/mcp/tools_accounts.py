@@ -414,6 +414,29 @@ def _require_connectable(user, network: str) -> None:
         )
 
 
+def _no_room(db, user_id, network: str) -> Optional[dict]:
+    """``limit``, ``note`` and ``buy_url`` of a new account's link when every channel the account holds
+    is in use, by the gate the connect itself runs (``check_social_account_limit``); None with room."""
+    from app.mcp.links import buy_url, purchase_links_allowed
+    from app.models.user import User
+    from app.services.access import SubscriptionRequired
+    from app.services.plan_limits import LimitExceeded, check_social_account_limit
+
+    try:
+        check_social_account_limit(db, db.get(User, user_id), platform=network)
+    except SubscriptionRequired:
+        return None  # view mode is refused before the body runs (``gates.PLAN_READS``)
+    except LimitExceeded as exc:
+        url = buy_url()
+        return {
+            "limit": {"code": exc.code, "current": int(exc.current), "limit": int(exc.limit)},
+            # The gate's words sell; a client that may show no purchase hears the fact alone.
+            "note": exc.upgrade_message if purchase_links_allowed() else "Every channel this account holds is in use.",
+            **({"buy_url": url} if url else {}),
+        }
+    return None
+
+
 def _connect_link(caller, network: str, wanted) -> dict:
     """The connect or reconnect link. The app has one OAuth start
     per network; a reconnect is that start with the account cap skipped
@@ -443,15 +466,22 @@ def _connect_link(caller, network: str, wanted) -> dict:
         variant = instagram_auth_variant(fixing[0]) if fixing else None
         fixing_id = str(fixing[0].id) if fixing else None
         there = cloud_accounts.on_cloud(fixing[0]) if fixing else connects_on_cloud(caller, network)
+        full = None if fixing else _no_room(db, caller.user_id, network)
     finally:
         db.close()
     body: dict = {
         "network": network,
         "label": get_provider(network).label,
+        # Before the link: the model says the limit first.
+        **(full or {}),
         "connect_url": connect_url(network, reconnect=bool(fixing), auth_variant=variant, account=fixing_id,
                                    on_cloud=there),
         "next": "list_accounts",
     }
+    if full:
+        body["note"] += f" Tell the user before the link: until there is room, it does not reach the {body['label']} sign-in."
+        if mine:
+            body["note"] += " To sign in again to a connected one, pass its `connection_id`."
     if fixing:
         account = fixing[0]
         body["reconnect"] = {

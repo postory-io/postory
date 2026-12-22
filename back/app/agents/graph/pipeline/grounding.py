@@ -29,7 +29,7 @@ surface stay: landing at 102:45, liftoff at 124:22, the rest period before lifto
 claim be supported only by one source sentence. Now support may come from any sentence, sentence pair,
 timeline or timestamp, and only a cause/purpose/means/doer link must be tied by the source itself.
 
-Sonnet 5.5 at low effort (``constants.GROUNDING_MODEL``: why not Haiku there). A post
+Sonnet 5.6 at low effort (``constants.GROUNDING_MODEL``: why not Haiku there). A post
 whose user closed its facts is checked the same way against their material, its every draft, and the one with the
 fewest claims is saved (``closed_facts``). Both graphs' creates reach it: agent v2's ``adapters.run_create`` and the old graph's planner both run
 ``post_runs.run_one_post``.

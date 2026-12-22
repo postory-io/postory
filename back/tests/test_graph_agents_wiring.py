@@ -183,7 +183,7 @@ def test_root_dispatches_to_its_one_named_sub_workflow():
 
 def test_a_picked_model_never_reaches_the_chat_agents(monkeypatch):
     """The session's picked model drives the writers alone: the Post assistant,
-    studio_reply and the router run on the chat's agent model (Gemini 4 Hydrogen),
+    studio_reply and the router run on the chat's agent model (Gemini Helium),
     the planners on the fast model."""
     seed_model_configs(monkeypatch, {"opus": "anthropic"})
     root = build_root_workflow(consultant_slug="opus")
@@ -197,7 +197,7 @@ def test_a_picked_model_never_reaches_the_chat_agents(monkeypatch):
         assert isinstance(posts_nodes[name].model, LiteLlm)
         assert posts_nodes[name].model.model == (
             fast_route if name == POST_PLANNER_NAME else CHAT_AGENT_MODEL)
-    # Hydrogen at medium for the assistant and studio_reply, low for the router.
+    # Helium at medium for the assistant and studio_reply, low for the router.
     for name, effort in (("consultant", CHAT_AGENT_EFFORT), (STUDIO_REPLY_NAME, CHAT_AGENT_EFFORT),
                          (INTENT_ROUTER_NAME, "low")):
         assert posts_nodes[name].model._additional_args["extra_body"]["reasoning"]["effort"] == effort

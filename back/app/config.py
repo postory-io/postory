@@ -52,7 +52,7 @@ class Settings(EditionSettings):
     # Database
     database_url: str = "postgresql://postgres:postgres@localhost:5432/postory"
 
-    # The direct Gemini API key: Gemini 4 Hydrogen (the chat agent model) goes here first,
+    # The direct Gemini API key: Gemini Helium (the chat agent model) goes here first,
     # OpenRouter its fallback (agents/gemini_direct.py). Unset: OpenRouter only.
     # GEMINI_BASE_URL points the client elsewhere (a local stub in a test); unset in production.
     gemini_api_key: Optional[str] = None

@@ -465,6 +465,21 @@ def unanswered_line(state: Any) -> str:
     return UNANSWERED_LINE if state.get(PREV_UNANSWERED_KEY) else ""
 
 
+def window_line(state: Any) -> str:
+    """What the Create image / Create video window's message is for (``TURN_WINDOW_KEY``), else ''. The words in its box
+    alone did not say it: notes pasted over its "Make an image: " came back as a post."""
+    from app.agents.shared.constants import TURN_WINDOW_KEY
+
+    kind = state.get(TURN_WINDOW_KEY)
+    if kind not in ("image", "video"):
+        return ""
+    noun = "an image" if kind == "image" else "a video"
+    return (f"## Sent from the Create {kind} window\nThe user opened a window that makes {noun} and wrote their newest "
+            f"message there, so {noun} is what they want from it. Text with no request in it (notes, an article, a "
+            f"finished post) is what the {kind} is about: take its subject, and the facts worth showing, from it. "
+            "Words that ask for something else, a post too, win.\n\n")
+
+
 def _account_name(account: Mapping, cid: str) -> str:
     from app.agents.shared.networks import network_name
 
@@ -912,7 +927,7 @@ def chat_agent_instruction(context: Any) -> str:
     prefs = preferences_block(state)
     return f"""{board_block(state)}
 
-{digest}{unanswered_line(state)}{link}{named_block(state)}{chat_skills_block(state, taken=False)}{skills_catalog_block(state)}{settings_block(state)}{credits_block(state)}{generation_block(state)}{video_block(state)}{elements_block(state)}{connectors_block(state)}{source}{creator_block(state)}
+{digest}{unanswered_line(state)}{window_line(state)}{link}{named_block(state)}{chat_skills_block(state, taken=False)}{skills_catalog_block(state)}{settings_block(state)}{credits_block(state)}{generation_block(state)}{video_block(state)}{elements_block(state)}{connectors_block(state)}{source}{creator_block(state)}
 
 ## Accounts
 {chat_accounts_line(state)}{media_limits_line(state)}

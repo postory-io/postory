@@ -15,18 +15,18 @@ describe("ModelDropdown", () => {
   it("hands up a chosen model as the user's pick", async () => {
     const onSelectModel = vi.fn()
     const models = [
-      aiModelItem({ id: 1, slug: "sonnet", name: "Claude Sonnet 5.5", order: 1 }),
+      aiModelItem({ id: 1, slug: "sonnet", name: "Claude Sonnet 5.6", order: 1 }),
       aiModelItem({ id: 2, slug: "opus", name: "Claude Opus 5", order: 2 }),
     ]
     render(
       <IntlProvider locale="en" defaultLocale="en" messages={enMessages as Record<string, string>}>
         <IsMobileOverrideProvider value={false}>
-          <ModelDropdown models={models} selectedModel={{ slug: "sonnet", name: "Claude Sonnet 5.5" }} onSelectModel={onSelectModel} />
+          <ModelDropdown models={models} selectedModel={{ slug: "sonnet", name: "Claude Sonnet 5.6" }} onSelectModel={onSelectModel} />
         </IsMobileOverrideProvider>
       </IntlProvider>,
     )
 
-    await userEvent.click(screen.getByRole("button", { name: /Claude Sonnet 5.5/ }))
+    await userEvent.click(screen.getByRole("button", { name: /Claude Sonnet 5.6/ }))
     await userEvent.click(await screen.findByText("Claude Opus 5"))
 
     expect(onSelectModel).toHaveBeenCalledWith({ slug: "opus", name: "Claude Opus 5", picked: true })

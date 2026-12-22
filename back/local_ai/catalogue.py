@@ -30,16 +30,16 @@ class Row:
 
 
 ROWS = (
-    Row("claude-subscription", "claude", None, "Claude Opus 5.5", "Opus writes, Sonnet and Haiku assist"),
-    Row("claude-subscription-sonnet", "claude", "sonnet", "Claude Sonnet 5.5", "Sonnet writes, Sonnet and Haiku assist"),
+    Row("claude-subscription", "claude", None, "Claude Opus 5.6", "Opus writes, Sonnet and Haiku assist"),
+    Row("claude-subscription-sonnet", "claude", "sonnet", "Claude Sonnet 5.6", "Sonnet writes, Sonnet and Haiku assist"),
     Row("codex-subscription", "codex", None, "ChatGPT 6.2 Sol", "GPT-6.2 Sol writes, Sol and Luna assist"),
     # Short enough to fit one line in the menu.
     Row("codex-subscription-astra", "codex", "astra", "ChatGPT 6.3 Astra", "GPT-6.3 Astra writes, Sol and Luna assist"),
     Row("grok-subscription", "grok", None, "Grok 4.7", "Grok 4.7 writes, 4.7 Build Fast assists"),
-    Row("gemini-subscription", "gemini", None, "Gemini 4 Hydrogen", "Hydrogen High writes, Medium and Low assist"),
+    Row("gemini-subscription", "gemini", None, "Gemini Helium", "Helium High writes, Medium and Low assist"),
     # Google AI Pro's further models.
-    Row("gemini-subscription-neon", "gemini", "neon", "Gemini 4 Neon", "Neon High writes, Hydrogen assists"),
-    Row("gemini-subscription-carbon", "gemini", "carbon", "Gemini 4 Carbon", "Carbon High writes, Hydrogen assists"),
+    Row("gemini-subscription-neon", "gemini", "neon", "Gemini 4 Neon", "Neon High writes, Helium assists"),
+    Row("gemini-subscription-carbon", "gemini", "carbon", "Gemini 4 Carbon", "Carbon High writes, Helium assists"),
 )
 ROW_OF = {row.slug: row for row in ROWS}
 

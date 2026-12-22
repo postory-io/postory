@@ -299,7 +299,8 @@ class ImageDefaults(BaseModel):
     # is a version of.
     version_of: Optional[str] = Field(default=None, max_length=64)
     # Sent from the Create image window: an image is what the message is for, so it starts on that image's
-    # price, not on a chat message's (a turn that only draws pays for the image alone).
+    # price, not on a chat message's (a turn that only draws pays for the image alone), and the agent is
+    # told so (``TURN_WINDOW_KEY``).
     asked: Optional[bool] = None
 
 
@@ -322,6 +323,8 @@ class VideoDefaults(BaseModel):
     # place of that post's video ``replace_media_id`` — the swap the card's Regenerate made. Only the Edit's send.
     replace_post_id: Optional[str] = Field(default=None, max_length=64)
     replace_media_id: Optional[uuid.UUID] = None
+    # Sent from the Create video window: a video is what the message is for, and the agent is told so.
+    asked: Optional[bool] = None
 
 
 class ReplySendItem(BaseModel):

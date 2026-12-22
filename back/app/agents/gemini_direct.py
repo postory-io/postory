@@ -1,5 +1,5 @@
-"""Gemini 4 Hydrogen on the direct Gemini API: the first route of every chat-agent-model call,
-OpenRouter's Hydrogen its fallback.
+"""Gemini Helium on the direct Gemini API: the first route of every chat-agent-model call,
+OpenRouter's Helium its fallback.
 
 `fast_models.chat_agent_model` gives its `RetryingLiteLlm` a `DirectGemini` when ``GEMINI_API_KEY`` is
 set (no key: OpenRouter alone, as before). `RetryingLiteLlm` tries it first; ANY error before a
@@ -29,7 +29,7 @@ from google.genai import types
 logger = logging.getLogger(__name__)
 
 #: The model on the Gemini API, and the route a direct answer is stamped with (``llm_route``).
-DIRECT_MODEL = "gemini-4-hydrogen"
+DIRECT_MODEL = "gemini-helium"
 DIRECT_ROUTE_PREFIX = "gemini/"
 DIRECT_ROUTE = f"{DIRECT_ROUTE_PREFIX}{DIRECT_MODEL}"
 #: ``custom_metadata`` key of a response OpenRouter answered after the direct route failed or was
@@ -92,7 +92,7 @@ def fallback_reason(exc: BaseException) -> str:
 
 def route_model_id(route: str) -> str:
     """The model a route names, without its transport: the direct route as OpenRouter names the same
-    model ("gemini/gemini-4-hydrogen" -> "google/gemini-4-hydrogen")."""
+    model ("gemini/gemini-helium" -> "google/gemini-helium")."""
     if route.startswith(DIRECT_ROUTE_PREFIX):
         return "google/" + route[len(DIRECT_ROUTE_PREFIX):]
     return route

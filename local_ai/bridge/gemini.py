@@ -36,9 +36,9 @@ SPEC = Spec(
     signin=Signin((), host="accounts.google.com", pastes_code=True, answers=(("Select login method", "\r"),),
                   refused="Got an error:", keeps=(".gemini/antigravity-cli/antigravity-oauth-token",),
                   home=HOME_ENV, exits=False),
-    # `agy models`, 2026-12-05: gemini-4-hydrogen-{low,medium,high,xhigh}.
-    models={"writing": "gemini-4-hydrogen-high", "chat": "gemini-4-hydrogen-medium",
-            "fast": "gemini-4-hydrogen-low"},
+    # `agy models`, 2026-12-22 (agy 1.5.25): gemini-helium-{low,medium,high,xhigh}.
+    models={"writing": "gemini-helium-high", "chat": "gemini-helium-medium",
+            "fast": "gemini-helium-low"},
     # 12-11, on Google AI Pro: `agy models` adds gemini-4-neon-{low,medium,high,xhigh} and gemini-4-carbon-{low,
     # medium,high} (see MODEL_TRIES).
     writers={"neon": "gemini-4-neon-high", "carbon": "gemini-4-carbon-high"},
@@ -61,7 +61,7 @@ IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp")
 MAX_IMAGE_BYTES = 40 * 1024 * 1024
 #: Runs of a writer's model before the tier's own writes instead. 12-11, a day-old Google AI Pro login: Google's
 #: model list for it changed call to call, so Neon and Carbon were refused before any turn (404, or "not a known
-#: model") on about half the calls and answered on the next; Hydrogen never was.
+#: model") on about half the calls and answered on the next; the tier's own (Gemini 4 Hydrogen then) never was.
 MODEL_TRIES = 3
 
 

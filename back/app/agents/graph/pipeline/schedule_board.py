@@ -53,7 +53,9 @@ def _match(posts: list[dict], result: dict) -> Optional[int]:
 
 
 def _placement(result: dict, previous: Optional[dict]) -> dict:
-    state = _PLACED[result["code"]]
+    # A draft given another day is a draft still (``studio_post_ops.move_draft``), never "scheduled" on its card.
+    moved_draft = result["code"] == "moved" and (result.get("params") or {}).get("draft")
+    state = "draft_saved" if moved_draft else _PLACED[result["code"]]
     keep = previous if isinstance(previous, dict) else {}
     at = result.get("at") if state in ("scheduled", "queued") else None
     ids = [str(i) for i in result.get("connection_ids") or [] if i]

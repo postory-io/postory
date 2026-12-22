@@ -136,7 +136,7 @@ async def test_cached_api_models_overlay_only_the_current_users_opted_in_provide
     from app.agents import model_config
 
     bridge = turn_on(monkeypatch, _no_unmocked_http)
-    api_configs = {"sonnet": {"provider": "anthropic", "api_name": "claude-sonnet-5.5",
+    api_configs = {"sonnet": {"provider": "anthropic", "api_name": "claude-sonnet-5.6",
                               "reasoning_effort": None}}
     # Model a worker whose shared base catalogue loaded before anyone opted in.
     monkeypatch.setattr(model_config, "_model_configs", api_configs.copy())

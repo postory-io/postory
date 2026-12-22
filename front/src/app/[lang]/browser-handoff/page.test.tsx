@@ -19,6 +19,7 @@ beforeEach(() => {
   auth.user = null;
   auth.isLoading = false;
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 const TICKET = "one-time-ticket-value-1234567890";
@@ -179,6 +180,34 @@ describe("browser handoff page", () => {
     expect(calls[1].body).toEqual({ ticket: TICKET, confirm_switch: true });
     expect(localStorage.getItem("auth_token")).toBe("session-of-a");
     expectNoTicketInEvents();
+  });
+
+  it("a reload of the confirm card asks again: the unspent link survives in this tab until Cancel", async () => {
+    useUserAgent(SAFARI_IOS);
+    stubLocation(`http://localhost:3000/browser-handoff#token=${TICKET}`);
+    const calls: unknown[] = [];
+    server.use(
+      http.post(api("/api/auth/browser-handoff/exchange"), async ({ request }) => {
+        calls.push(await request.json());
+        return HttpResponse.json(
+          { detail: "Confirm it first.", code: "account_switch_required", email_masked: "a•••@example.com", destination: "/accounts?connect=x" },
+          { status: 409 },
+        );
+      }),
+    );
+
+    const first = renderWithProviders(<BrowserHandoffPage />);
+    expect(await screen.findByText("Continue as a•••@example.com?")).toBeInTheDocument();
+    first.unmount();
+
+    // The reload: the address bar was scrubbed, so the fragment is gone.
+    stubLocation("http://localhost:3000/browser-handoff");
+    renderWithProviders(<BrowserHandoffPage />);
+    expect(await screen.findByText("Continue as a•••@example.com?")).toBeInTheDocument();
+    expect(calls).toEqual([{ ticket: TICKET }, { ticket: TICKET }]);
+
+    await userEvent.setup().click(screen.getByRole("link", { name: "Cancel" }));
+    expect(sessionStorage.length).toBe(0);
   });
 
   it("signed-out browser: names the account and the network, and spends nothing until Continue", async () => {

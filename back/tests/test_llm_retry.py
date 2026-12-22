@@ -142,7 +142,7 @@ async def test_grok_502_fails_over_with_backup_reasoning_and_request_model(
     monkeypatch, sleeps
 ):
     seed_model_configs(monkeypatch, {
-        "sonnet": ("anthropic", "claude-sonnet-5.5"),
+        "sonnet": ("anthropic", "claude-sonnet-5.6"),
         "gemini-pro": ("google", "gemini-4-argon", "medium"),
     })
     monkeypatch.setattr(model_config.random, "shuffle", lambda slugs: slugs.reverse())
@@ -170,7 +170,7 @@ async def test_all_backups_fail_once_each_in_randomized_distinct_order(
     monkeypatch, sleeps
 ):
     seed_model_configs(monkeypatch, {
-        "sonnet": ("anthropic", "claude-sonnet-5.5"),
+        "sonnet": ("anthropic", "claude-sonnet-5.6"),
         "gemini-pro": ("google", "gemini-4-argon"),
         "chatgpt": ("openai", "gpt-6.2-sol", "medium"),
     })
@@ -188,13 +188,13 @@ async def test_all_backups_fail_once_each_in_randomized_distinct_order(
     assert [item[0] for item in observed[2:]] == [
         "openrouter/openai/gpt-6.2-sol",
         "openrouter/google/gemini-4-argon",
-        "openrouter/anthropic/claude-sonnet-5.5",
+        "openrouter/anthropic/claude-sonnet-5.6",
     ]
 
 
 async def test_backup_uses_actual_primary_request_model_for_exclusion(monkeypatch, sleeps):
     seed_model_configs(monkeypatch, {
-        "sonnet": ("anthropic", "claude-sonnet-5.5"),
+        "sonnet": ("anthropic", "claude-sonnet-5.6"),
         "gemini-pro": ("google", "gemini-4-argon"),
     })
     monkeypatch.setattr(model_config.random, "shuffle", lambda slugs: None)
@@ -203,18 +203,18 @@ async def test_backup_uses_actual_primary_request_model_for_exclusion(monkeypatc
         monkeypatch, [_capacity_error()], [_capacity_error()], [object()],
         observed=observed,
     )
-    request = LlmRequest(model="openrouter/anthropic/claude-sonnet-5.5")
+    request = LlmRequest(model="openrouter/anthropic/claude-sonnet-5.6")
 
     await _collect(RetryingLiteLlm(model=MODEL), request=request)
 
     assert calls == [1, 2, 3]
     assert observed[-1][0] == "openrouter/google/gemini-4-argon"
-    assert request.model == "openrouter/anthropic/claude-sonnet-5.5"
+    assert request.model == "openrouter/anthropic/claude-sonnet-5.6"
 
 
 async def test_backup_error_after_partial_yield_does_not_replay(monkeypatch, sleeps):
     seed_model_configs(monkeypatch, {
-        "sonnet": ("anthropic", "claude-sonnet-5.5"),
+        "sonnet": ("anthropic", "claude-sonnet-5.6"),
         "gemini-pro": ("google", "gemini-4-argon"),
     })
     monkeypatch.setattr(model_config.random, "shuffle", lambda slugs: None)

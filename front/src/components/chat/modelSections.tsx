@@ -85,7 +85,7 @@ export function useSectionStateWord(state: ModelMenuSection["state"] | undefined
   return null
 }
 
-/** A selected subscription model's trigger words: the face is the short "Claude Sonnet 5.5" (the
+/** A selected subscription model's trigger words: the face is the short "Claude Sonnet 5.6" (the
  * toolbar ran too long), `name` — the tooltip and accessible name — says "(subscription)" and its state while not ready. */
 export function useSubscriptionTriggerName(label: SubscriptionModelLabel | null): { text: string; name: string; ready: boolean } | null {
   const { formatMessage } = useIntl()

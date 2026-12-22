@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 # The transport half of a litellm model string. It is ours, not the model's
 # identity — product analytics groups on the vendor path ("google/gemini-3.5-flash-lite") or,
-# for Claude, the model ("claude-sonnet-5-5"; "claude-sonnet-5.5" via OpenRouter).
+# for Claude, the model ("claude-sonnet-5-6"; "claude-sonnet-5.6" via OpenRouter).
 _OPENROUTER_PREFIX = "openrouter/"
 _ANTHROPIC_PREFIX = "anthropic/"
 _OPENAI_DIRECT_PREFIX = "openai/"
@@ -38,7 +38,7 @@ _GEMINI_DIRECT_PREFIX = "gemini/"
 # runs on — Anthropic list prices (Haiku's up to 100K prompt tokens). Keyed by the
 # model id with dots as dashes. A model not listed gets no cost property.
 _PRICES_PER_MTOK = {
-    "claude-sonnet-5-5": (2.00, 0.10, 10.00),
+    "claude-sonnet-5-6": (2.00, 0.10, 10.00),
     "claude-haiku-5-5": (0.10, 0.01, 0.50),
 }
 
@@ -173,8 +173,8 @@ def track_generation(
     else:
         configured = None
     if route and route.startswith(_GEMINI_DIRECT_PREFIX):
-        # The Gemini API names the bare model ("gemini-4-hydrogen"): grouped with the same
-        # model on OpenRouter ("google/gemini-4-hydrogen").
+        # The Gemini API names the bare model ("gemini-helium"): grouped with the same
+        # model on OpenRouter ("google/gemini-helium").
         model = model_id(route_model_id(route))
     elif actual_model:
         model = model_id(actual_model)

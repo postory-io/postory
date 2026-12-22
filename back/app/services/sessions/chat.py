@@ -52,6 +52,7 @@ from app.agents.shared.constants import (
     TURN_RECORD_KEY,
     TURN_TRANSLATE_LANGUAGES_KEY,
     TURN_VIDEO_DEFAULTS_KEY,
+    TURN_WINDOW_KEY,
     MODEL_BEFORE_ONE_OFF_KEY,
     MODEL_NEXT_KEY,
     UI_LOCALE_KEY,
@@ -402,10 +403,11 @@ def build_turn_state_delta(
         } if chosen is not None
         else None
     )
+    state_delta[TURN_WINDOW_KEY] = _window(data)
     # The video settings a video this turn's agent starts takes (the composer's Video pill; None: the
     # model's defaults).
     video_pill = (
-        data.video_defaults.model_dump(mode="json", exclude_defaults=True) if data.video_defaults is not None else None
+        data.video_defaults.model_dump(mode="json", exclude_defaults=True, exclude={"asked"}) if data.video_defaults is not None else None
     )
     pill = video_pill_state(video_pill)
     if not any((pill or {}).get(key) for key in ("model", "upscaler", "changer")) \
@@ -506,6 +508,13 @@ def _check_turn_credits(db, current_user: User, session, data: SendMessageReques
 def _asks_image(data: SendMessageRequest) -> bool:
     """The message came from the Create image window (``ImageDefaults.asked``)."""
     return data.intent is None and data.image_defaults is not None and bool(data.image_defaults.asked)
+
+
+def _window(data: SendMessageRequest) -> str | None:
+    """The window the message was sent from (``TURN_WINDOW_KEY``): ``image``, ``video`` or None."""
+    if _asks_image(data):
+        return "image"
+    return "video" if data.intent is None and data.video_defaults is not None and data.video_defaults.asked else None
 
 
 def _credits_left(db, current_user: User, session, data: SendMessageRequest, state_delta: dict) -> int | None:

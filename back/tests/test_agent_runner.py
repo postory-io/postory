@@ -218,7 +218,7 @@ def _anthropic(cls, error_type: str, **extra):
     body = json.dumps({"type": "error", "error": {"type": error_type, "message": "m", **extra}})
     return cls(
         message=f"AnthropicException - {body}", llm_provider="anthropic",
-        model="anthropic/claude-sonnet-5-5",
+        model="anthropic/claude-sonnet-5-6",
     )
 
 
@@ -777,7 +777,7 @@ def graph_cache(monkeypatch):
     from app.agents import model_config
     from app.services import agent_runner_cache
 
-    env = SimpleNamespace(built=[], services=[], rows={"sonnet": {"provider": "anthropic", "api_name": "claude-sonnet-5.5", "reasoning_effort": "medium"}}, reads=0, fail=False)
+    env = SimpleNamespace(built=[], services=[], rows={"sonnet": {"provider": "anthropic", "api_name": "claude-sonnet-5.6", "reasoning_effort": "medium"}}, reads=0, fail=False)
 
     def _build(consultant_slug=None, consultant_picked=True):
         env.built.append(consultant_slug if consultant_picked else (consultant_slug, "unpicked"))
@@ -853,7 +853,7 @@ def test_a_disabled_model_leaves_the_cached_runner_within_the_ttl(graph_cache):
     before = agent_runner.get_runner(consultant_slug="sonnet")
     grok = agent_runner.get_runner(consultant_slug="grok")
 
-    graph_cache.rows["sonnet"]["api_name"] = "claude-sonnet-5.6"
+    graph_cache.rows["sonnet"]["api_name"] = "claude-sonnet-5.7"
     assert agent_runner.get_runner(consultant_slug="sonnet") is before  # not re-read yet
     _ttl_passes()
     after = agent_runner.get_runner(consultant_slug="sonnet")
@@ -907,7 +907,7 @@ def catalogue(monkeypatch):
     from app.agents import model_config
 
     rows = {
-        "sonnet": {"provider": "anthropic", "api_name": "claude-sonnet-5.5", "reasoning_effort": "medium", "name": "Claude Sonnet 5.5"},
+        "sonnet": {"provider": "anthropic", "api_name": "claude-sonnet-5.6", "reasoning_effort": "medium", "name": "Claude Sonnet 5.6"},
         "chatgpt": {"provider": "openai", "api_name": "gpt-6.2-sol", "reasoning_effort": "medium", "name": "ChatGPT 6.2"},
         "luna": {"provider": "openai", "api_name": "gpt-6-luna", "reasoning_effort": "medium", "name": "GPT-6 Luna"},
     }
@@ -922,7 +922,7 @@ def routed(author: str, route: str) -> Event:
     return event
 
 
-SONNET = {"slug": "sonnet", "name": "Claude Sonnet 5.5"}
+SONNET = {"slug": "sonnet", "name": "Claude Sonnet 5.6"}
 
 
 @pytest.mark.parametrize("author", ["writer_sonnet"])
@@ -930,7 +930,7 @@ async def test_a_turn_answered_on_the_luna_twin_names_luna(monkeypatch, catalogu
     """Unpicked Sonnet started with the keys looking fine, they refused mid-turn and
     the twin answered: the session (the chip) now names GPT-6 Luna."""
     env = make_env(monkeypatch, pre_state={"models": SONNET}, script=[
-        routed(author, "anthropic/claude-sonnet-5-5"),
+        routed(author, "anthropic/claude-sonnet-5-6"),
         routed(author, "openrouter/openai/gpt-6-luna"),
     ])
     await run_agent(SID, UID, "hi")
@@ -940,7 +940,7 @@ async def test_a_turn_answered_on_the_luna_twin_names_luna(monkeypatch, catalogu
 async def test_the_same_model_through_openrouter_changes_nothing(monkeypatch, catalogue):
     """A picked Sonnet runs as Claude via OpenRouter once the keys are spent: same model."""
     env = make_env(monkeypatch, pre_state={"models": {**SONNET, "picked": True}}, script=[
-        routed("consultant", "openrouter/anthropic/claude-sonnet-5.5"),
+        routed("consultant", "openrouter/anthropic/claude-sonnet-5.6"),
     ])
     await run_agent(SID, UID, "hi")
     assert all("models" not in d for d in deltas(env))

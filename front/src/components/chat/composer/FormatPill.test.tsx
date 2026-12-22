@@ -17,7 +17,7 @@ const choices: StudioFormatChoices = {
   postTypes: [{ slug: "thread", name: "Thread" }],
   lengths: [{ slug: "short", name: "Short", short: "Short" }],
   languages: [{ slug: "en", name: "English", short: "EN" }],
-  models: [{ slug: "sonnet", name: "Claude Sonnet 5.5", short: "Sonnet 5.5" }],
+  models: [{ slug: "sonnet", name: "Claude Sonnet 5.6", short: "Sonnet 5.6" }],
 };
 const model = choices.models[0];
 const none: StudioFormatValue = { postType: null, length: null, language: null, model };

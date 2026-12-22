@@ -27,17 +27,18 @@ FAST_MODEL_EFFORT = "low"
 # Since 2026-11-24 the router, the Post assistant (consultant) and studio_reply run on
 # CHAT_AGENT_MODEL instead ("…"):
 # no other route than its own two, no backup model.
-# The router alone runs Hydrogen at low effort ("…"):
+# The router alone runs at low effort ("…"):
 # at medium it thought 400-900 tokens for a one-line JSON decision, ~a third of its cost and
 # ~7 s a turn.
 ROUTER_MODEL_EFFORT = "low"
 
-# The chat's orchestrator and assistant model: Gemini 4 Hydrogen at medium effort, always,
+# The chat's orchestrator and assistant model: Gemini Helium at medium effort, always,
 # with no other model
 # (`model_config.chat_agent_model`). Each call goes first to the direct Gemini API when
 # GEMINI_API_KEY is set (`gemini_direct`), then to this OpenRouter route. A
-# user's model pick still drives the post writers.
-CHAT_AGENT_MODEL = "openrouter/google/gemini-4-hydrogen"
+# user's model pick still drives the post writers. Helium is Google's successor to Gemini 4
+# Hydrogen, which ran here 2026-11-24..12-22: the same price, fewer output tokens.
+CHAT_AGENT_MODEL = "openrouter/google/gemini-helium"
 CHAT_AGENT_EFFORT = "medium"
 ROUTER_MODEL_NAME = CHAT_AGENT_MODEL
 
@@ -45,13 +46,13 @@ ROUTER_MODEL_NAME = CHAT_AGENT_MODEL
 # `graph/pipeline/grounding.py`): one structured call per segment of a post (each thread
 # part, title, link reply, slide; all at once) lists each link it makes and whether the
 # source ties it, then the other claims the source does not support, each quoting the
-# post's words; it never writes post text. Claude Sonnet 5.5 through the single-call client
+# post's words; it never writes post text. Claude Sonnet 5.6 through the single-call client
 # (`services/llm` client; its effort: PURPOSE_EFFORT "post_grounding", low). Was Haiku
 # 5.5: in qa FIX 3 it flagged a fact the source's timeline gives (sleep inside the
 # surface stay) in every one of 11 calls, low and medium; Sonnet kept it and caught the crater
 # join, at ~2-4 s a call against Haiku's 5-14 s. (Sonnet's over-cutting in qa FIX 1 was
 # in the old edit path, which rewrote opinion lines; claims only, it lists none.)
-GROUNDING_MODEL = "claude-sonnet-5-5"
+GROUNDING_MODEL = "claude-sonnet-5-6"
 
 # The per-turn state key a button's request is stored under (`SendMessageRequest.intent`,
 # written on every turn by `services/sessions/chat.build_turn_state_delta`), and the values
@@ -137,6 +138,10 @@ TURN_VIDEO_DEFAULTS_KEY = "_turn_video_defaults"
 # defaults): the user's remembered ones, sent with every message. Written
 # every turn by `dispatch_turn`; read by `image_offer_card.chosen_defaults`.
 TURN_IMAGE_DEFAULTS_KEY = "_turn_image_defaults"
+# The window this message was sent from, ``image`` (Create image) or ``video`` (Create video), None for the chat's own
+# composer: what the message is for, whatever words are in the box. Written every turn by `dispatch_turn`; read by
+# `agent_v2.prompt.window_line`.
+TURN_WINDOW_KEY = "_turn_window"
 # What the user can spend after this turn's message (whole credits), None when nothing limits them (enforcement
 # off): written every turn by `dispatch_turn`; read by `agent_v2.prompt.credits_block`, so a video or
 # picture the agent plans says its price beside what they have (AGENT: three 30 s video plans of ~480

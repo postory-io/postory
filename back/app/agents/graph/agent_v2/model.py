@@ -1,8 +1,8 @@
-"""chat_agent's model: today's chat model (`model_config.chat_agent_model`, Hydrogen on the
+"""chat_agent's model: today's chat model (`model_config.chat_agent_model`, Gemini Helium on the
 direct Gemini API, then on OpenRouter; no other model) that asks once more when it answers nothing.
 
-Live 2026-11-28 Hydrogen at low effort ended 2 of 14 chat_agent calls with
-STOP, no parts and no usage after ~8.5 s; ADK marks that MODEL_RETURNED_NO_CONTENT and the
+Live 2026-11-28 Gemini 4 Hydrogen, the model then, at low effort ended 2 of 14
+chat_agent calls with STOP, no parts and no usage after ~8.5 s; ADK marks that MODEL_RETURNED_NO_CONTENT and the
 turn ended with no reply, billed. Here an empty answer gets one more call of the same
 request; a second empty one raises, so the turn fails with the generic error (unbilled,
 the user can send again) instead of a silent blank.

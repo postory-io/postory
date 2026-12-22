@@ -148,3 +148,16 @@ async def test_a_short_speech_is_in_the_note_alone(reads):
     ctx = FakeCtx(_state(), invocation_id="i")
     await tools.watch_video(ctx, 1)
     assert await chat_videos.writer_videos(ctx.state) == ""
+
+
+# --- a caption for a watched video never retells it ------------------------------------------ #
+async def test_writers_of_a_watched_video_get_the_caption_rule_and_others_do_not(reads):
+    ctx = FakeCtx(_state(), invocation_id="i")
+    assert photo_notes.CAPTION_RULE not in photo_notes.photos_block(ctx.state, writes=True)  # not watched yet
+    await tools.watch_video(ctx, 1)
+    assert photo_notes.CAPTION_RULE in photo_notes.photos_block(ctx.state, writes=True)
+    from app.agents.graph.pipeline.chat_source import chat_source_block
+
+    assert photo_notes.CAPTION_RULE in chat_source_block(ctx.state)  # an edit's writer
+    assert photo_notes.CAPTION_RULE not in photo_notes.photos_block(ctx.state)  # a planner
+    assert photo_notes.CAPTION_RULE not in photo_notes.photos_facts(ctx.state)  # the agent that answers

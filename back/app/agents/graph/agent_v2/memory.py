@@ -10,7 +10,7 @@ limit. Two bounds:
    ``KEEP_EVENTS``, when they carry ``MIN_FOLD_CHARS``, into one summary event (``actions.compaction``, no
    content of its own: never a chat message), which the contents builder puts back in their place as
    chat_agent's own earlier turn.
-   The summarizer is explicit (our root is a Workflow, which ADK cannot take one from): Hydrogen low
+   The summarizer is explicit (our root is a Workflow, which ADK cannot take one from): low effort
    through ``chat_agent_model`` (direct Gemini, then OpenRouter), its call and the route that answered
    it logged ``[LLM_USAGE] agent=memory_summary`` like every internal call. The board, posts and settings are NOT memory: the per-turn instruction renders them
    fresh each turn, so the summary keeps the conversation only.

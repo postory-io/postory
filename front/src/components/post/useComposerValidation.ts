@@ -32,6 +32,13 @@ import { useMediaSizes } from "@/components/post/useMediaSizes"
 import { liveMedia } from "@/hooks/media/mediaUploadItems"
 import type { ComposerAssistantScopeStage } from "@/components/post/composerContext"
 
+/** What a network asks before it takes the post, and where it is answered: the media, the channel's settings or a part. */
+interface RequirementIssue {
+  message: string
+  code?: "network_media" | "network_setting"
+  part?: number
+}
+
 export { multipartTextError } from "@/components/post/composerTextIssue"
 
 /** What the audio rule reads of an attached audio file. */
@@ -276,27 +283,32 @@ export function useComposerValidation(ctx: ComposerAssistantScopeStage) {
   // network alike: what the account's post type takes (media it needs on the
   // first part, how many, their shape, comments) and each setting the user must
   // pick (required with no default).
-  const networkRequirementIssue = useCallback((connector: ConnectorResponse, firstPart: AttachmentKinds, parts: PartInput[]): string | null => {
+  const networkRequirementIssue = useCallback((connector: ConnectorResponse, firstPart: AttachmentKinds, parts: PartInput[]): RequirementIssue | null => {
+    const media = (message: string): RequirementIssue => ({ message, code: "network_media" })
+    const setting = (message: string): RequirementIssue => ({ message, code: "network_setting" })
     const values = settingsValues(settingsForConnection(connector.id))
     // None chosen, part 1's media decide it, as at send (Instagram's 2+ a carousel).
     const type = postTypeFor(connector, values.post_type, firstPart.images + firstPart.videos,
       firstPart.images && !firstPart.videos ? "image" : firstPart.videos && !firstPart.images ? "video" : undefined)
     const needsMedia = mediaRequiredError(intl, connector.platform, firstPart, type)
-    if (needsMedia) return needsMedia
+    if (needsMedia) return media(needsMedia)
     const imageType = imageTypeError(intl, connector.platform, partsImageMimes(parts))
-    if (imageType) return imageType
+    if (imageType) return media(imageType)
     const maxHashtags = hashtagLimit(connector.platform)
     if (maxHashtags !== null && countHashtags(parts[0]?.content ?? "") > maxHashtags) {
-      return intl.formatMessage(
-        { id: "composer.validation.too_many_hashtags", defaultMessage: "{network} takes at most {count} hashtags in a caption" },
-        { network: networkName(connector.platform), count: maxHashtags },
-      )
+      return {
+        message: intl.formatMessage(
+          { id: "composer.validation.too_many_hashtags", defaultMessage: "{network} takes at most {count} hashtags in a caption" },
+          { network: networkName(connector.platform), count: maxHashtags },
+        ),
+        part: 1,
+      }
     }
     const comment = (commentOverrides[connector.id] ?? firstComment).trim()
     const typeIssue = postTypeIssue(intl, connector.platform, type, {
       kinds: firstPart, items: firstPartItems(parts), sizeOf, hasComments: parts.length > 1 || !!comment,
     })
-    if (typeIssue) return typeIssue
+    if (typeIssue) return setting(typeIssue)
     const rules = mediaRules(connector.platform)
     const groups = isThread ? parts.map((part) => part.mediaIds.map((id) => threadMediaById.get(id))) : [liveNewPostMedia]
     for (const [index, items] of groups.entries()) {
@@ -308,19 +320,20 @@ export function useComposerValidation(ctx: ComposerAssistantScopeStage) {
         const imageLimit = item.mimeType === "image/gif" ? rules.max_gif_bytes ?? rules.max_image_bytes : rules.max_image_bytes
         const max = video ? (kind?.max_video_bytes ?? rules.max_video_bytes) : imageLimit
         const target = [networkName(connector.platform), kind && postTypeLabel(intl, connector.platform, kind)].filter(Boolean).join(" ")
-        if (max && item.fileSize > max) return intl.formatMessage(
+        if (max && item.fileSize > max) return media(intl.formatMessage(
           { id: "composer.validation.file_size", defaultMessage: "{target} accepts {file} up to {mb} MB." },
           { target, file: item.fileName, mb: wholeMb(max) },
-        )
+        ))
         const seconds = kind?.max_video_seconds ?? rules.max_video_seconds
-        if (video && seconds && item.durationSeconds && item.durationSeconds > seconds) return intl.formatMessage(
+        if (video && seconds && item.durationSeconds && item.durationSeconds > seconds) return media(intl.formatMessage(
           { id: "composer.validation.file_duration", defaultMessage: "{target} accepts videos up to {duration}." },
           { target, duration: durationLabel(intl, seconds) },
-        )
+        ))
       }
     }
     const settingsContext = { isThread, hasMedia: firstPart.images + firstPart.videos > 0 }
-    return settingIssue(intl, connector.platform, settingsSchema(connector.platform), values, settingsContext)
+    const missing = settingIssue(intl, connector.platform, settingsSchema(connector.platform), values, settingsContext)
+    return missing ? setting(missing) : null
     // The rules are the network registry's: recompute when it arrives.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intl, settingsForConnection, isThread, commentOverrides, firstComment, firstPartItems, sizeOf, partsImageMimes, networks, threadMediaById, liveNewPostMedia])
@@ -373,7 +386,9 @@ export function useComposerValidation(ctx: ComposerAssistantScopeStage) {
       }
       const catalogIssue = networkRequirementIssue(connector, groups[0] ?? attachmentKinds, accountParts)
       if (catalogIssue) {
-        errors[id] = catalogIssue
+        errors[id] = catalogIssue.message
+        if (catalogIssue.part) parts[id] = catalogIssue.part
+        if (catalogIssue.code) codes[id] = catalogIssue.code
         continue
       }
       if (connector.platform === "bluesky" && blockedBlueskyIds.has(id)) {
@@ -463,7 +478,9 @@ export function useComposerValidation(ctx: ComposerAssistantScopeStage) {
         errors[id] = mediaIssue.message
         parts[id] = mediaIssue.part ?? 1
       } else if (catalogIssue) {
-        errors[id] = catalogIssue
+        errors[id] = catalogIssue.message
+        if (catalogIssue.part) parts[id] = catalogIssue.part
+        if (catalogIssue.code) codes[id] = catalogIssue.code
       } else if (connector.platform === "bluesky") {
         if (blockedBlueskyIds.has(id)) {
           errors[id] = intl.formatMessage(

@@ -136,6 +136,22 @@ describe("composerIssues: every reason the post can't go out, for the footer's l
   })
 })
 
+describe("composerIssues: what a network asks for", () => {
+  it("sends a missing setting to the channel's settings and missing media to the media menu, by the channel's name", () => {
+    const server = { ...conn("d1", "discord", ""), platform_username: null, platform_display_name: "Cafe server" } as unknown as ConnectorResponse
+    const at = { date: "2026-11-16", time: "09:00" }
+    const issues = composerIssues(input({
+      connectors: [server, X], scheduleIds: new Set(["d1", "x1"]), schedules: { d1: at, x1: at },
+      scheduleErrors: { d1: "choose Channel in its settings", x1: "Needs a video" },
+      scheduleCodes: { d1: "network_setting", x1: "network_media" },
+    }))
+    expect(issues.map(({ message, focus }) => [message, focus])).toEqual([
+      ["Discord Cafe server: choose Channel in its settings", { kind: "settings", connectionId: "d1" }],
+      ["X @me_x: Needs a video", { kind: "media", target: "shared" }],
+    ])
+  })
+})
+
 describe("focusIssue on a phone", () => {
   afterEach(() => { document.body.innerHTML = "" })
 

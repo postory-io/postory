@@ -19,7 +19,7 @@ HEADER = "X-Postory-Local-AI"
 
 
 def done(text: str = "Hello", *, tool_calls: Optional[list] = None, structured: Any = None,
-         model: str = "claude-sonnet-5-5", input_tokens: int = 1200, overhead_tokens: int = 1000,
+         model: str = "claude-sonnet-5-6", input_tokens: int = 1200, overhead_tokens: int = 1000,
          output_tokens: int = 12) -> dict:
     return {"type": "done", "text": text, "tool_calls": tool_calls or [], "structured": structured,
             "model": model, "usage": {"input_tokens": input_tokens, "output_tokens": output_tokens,

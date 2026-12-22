@@ -1,4 +1,4 @@
-"""Gemini 4 Hydrogen on the direct Gemini API first, OpenRouter's Hydrogen its fallback:
+"""Gemini Helium on the direct Gemini API first, OpenRouter's Helium its fallback:
 the route chain, the 402 cooldown, the request copy the direct route sends, and what the
 usage line, tracking and the turn record read off the new route.
 
@@ -25,7 +25,7 @@ from app.agents.graph.agent_v2.model import AnsweringLlm, chat_model
 from app.agents.shared.constants import CHAT_AGENT_MODEL
 from app.config import settings
 
-DIRECT = "gemini/gemini-4-hydrogen"
+DIRECT = "gemini/gemini-helium"
 
 
 @pytest.fixture(autouse=True)
@@ -99,7 +99,7 @@ def test_no_key_is_openrouter_alone(monkeypatch):
 def test_a_key_puts_the_direct_route_first_at_the_effort_and_chat_model_keeps_it():
     model = model_config.chat_agent_model("low")
     assert model._direct is not None and model._direct.effort == "low"
-    assert model._direct.llm.model == "gemini-4-hydrogen"
+    assert model._direct.llm.model == "gemini-helium"
     assert model._additional_args["extra_body"] == {"reasoning": {"effort": "low"}}
     v2 = chat_model("medium")
     assert isinstance(v2, AnsweringLlm) and v2._direct is not None and v2._direct.effort == "medium"
@@ -126,7 +126,7 @@ async def test_the_direct_route_answers_and_openrouter_is_never_called(monkeypat
     assert _meta(out[0])["llm_latency_ms"] >= 0
     assert openrouter == []
     sent = direct[0]
-    assert sent.model == "gemini-4-hydrogen"
+    assert sent.model == "gemini-helium"
     assert sent.config.thinking_config.thinking_level == types.ThinkingLevel.LOW
     assert sent.config.http_options is None or not sent.config.http_options.extra_body
     # The agent's own request is untouched: the fallback gets it as built.
@@ -283,7 +283,7 @@ def test_the_usage_line_names_the_fallback_and_the_latency(caplog):
         log_model_usage(context, direct)
 
     lines = [r.getMessage() for r in caplog.records]
-    assert "route=openrouter/google/gemini-4-hydrogen" in lines[0] and "fallback=402 latency_ms=1234.5" in lines[0]
+    assert "route=openrouter/google/gemini-helium" in lines[0] and "fallback=402 latency_ms=1234.5" in lines[0]
     assert "cached=8000" in lines[0]
     assert f"route={DIRECT}" in lines[1] and "fallback=- latency_ms=900.0" in lines[1]
 
@@ -291,8 +291,8 @@ def test_the_usage_line_names_the_fallback_and_the_latency(caplog):
 def test_the_turn_record_names_the_same_model_on_either_route():
     from app.services.agent_runner import v2_answered_model
 
-    assert v2_answered_model(None, DIRECT, None) == "google/gemini-4-hydrogen"
-    assert v2_answered_model(None, CHAT_AGENT_MODEL, None) == "google/gemini-4-hydrogen"
+    assert v2_answered_model(None, DIRECT, None) == "google/gemini-helium"
+    assert v2_answered_model(None, CHAT_AGENT_MODEL, None) == "google/gemini-helium"
 
 
 async def test_the_memory_summary_line_names_its_route(monkeypatch, caplog):

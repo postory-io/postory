@@ -563,6 +563,9 @@
   function lookBack(p, tries) {
     var start = K.isObj(p.start) ? p.start : null, mine = B.kept(card);
     if (!mine && (!start || !start.key || Date.now() < Date.parse(start.expires_at) - PRICE_MS + 45000)) return;
+    // A price whose time ran out and that nothing started was read once and answered "no such generation": it can
+    // start nothing now, so a chat opened again does not ask again (~80 refused reads a day).
+    if (!mine && B.kept("none-" + start.key)) return;
     if (!B.canCall()) { if (tries) setTimeout(function () { lookBack(p, tries - 1); }, 500); return; }
     B.callTool(mine ? mine.read : start.read, { generation_id: mine ? mine.key : start.key, wait_s: 0 }).then(function (made) {
       var foot = root.querySelector(".gn-foot"), item = takes(made)[0];
@@ -580,7 +583,10 @@
         B.confirm(e, start.tool, start.token).then(function (all) { delete all.replayed; onResult(all); },
           function () { onResult(made); });
       });
-    }).catch(function () { /* nothing came of this price */ });
+    }).catch(function (err) {
+      /* nothing came of this price; once its time is out nothing ever will */
+      if (!mine && err && err.code === "not_found" && Date.now() > Date.parse(start.expires_at)) B.keep("none-" + start.key, { at: Date.now() });
+    });
   }
 
   /* ----------------------------------------------------------------- */

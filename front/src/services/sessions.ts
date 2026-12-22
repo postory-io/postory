@@ -492,6 +492,7 @@ export async function sendMessage(id: string, data: SendMessageRequest): Promise
       ...(video.replacePostId && video.replaceMediaId
         ? { replace_post_id: video.replacePostId, replace_media_id: video.replaceMediaId }
         : {}),
+      ...(video.asked ? { asked: true } : {}),
     };
   }
   // The UI's language: the Studio writer's tie-breaker when a message reads as

@@ -28,7 +28,6 @@ describe("PlatformBadge", () => {
     ["linkedin", "bg-[#0A66C2]", "text-white"],
     ["instagram", "bg-[radial-gradient(circle_at_30%_107%,#fdf497_0%,#fd5949_45%,#d6249f_60%,#285aeb_90%)]", "text-white"],
     ["telegram", "from-[#2AABEE]", "text-white"],
-    ["youtube", "bg-[#FF0033]", "text-white"],
     ["tiktok", "bg-black", "text-white"],
     ["pinterest", "bg-[#E60023]", "text-white"],
   ])("paints the %s badge in its brand colors", (platform, background, color) => {
@@ -38,9 +37,21 @@ describe("PlatformBadge", () => {
     expect(badge.querySelector("svg")!.style.color).toBe("inherit");
   });
 
-  it("draws the youtube badge without a ring", () => {
-    const { container } = render(<PlatformBadge platform="youtube" size={20} />);
+  it("draws the youtube badge as a red disc without a ring", () => {
+    const { container } = render(<PlatformBadge platform="youtube" size={24} />);
+    expect(badgeOf(container)).toHaveClass("bg-[#FF0033]", "text-white");
     expect(badgeOf(container)!.className).not.toMatch(/ring/);
+  });
+
+  it("never draws the youtube icon under the 12px YouTube asks for", () => {
+    for (const [size, iconSize] of [[11, 7], [14, 8], [16, 12], [20, 12], [24, 16], [32, 16], [48, 32]]) {
+      const { container } = render(<PlatformBadge platform="youtube" size={size} iconSize={iconSize} />);
+      const svg = badgeOf(container)!.querySelector("svg")!;
+      const [, , , boxHeight] = svg.getAttribute("viewBox")!.split(" ").map(Number);
+      // The disc's glyph is 14 of its 24 units tall; the small-use icon fills its box.
+      const mark = parseFloat(svg.style.height) * (boxHeight === 24 ? 14 / 24 : 1);
+      expect(mark).toBeGreaterThanOrEqual(12);
+    }
   });
 
   it("draws the youtube mark as Google's icon with the triangle knocked out", () => {

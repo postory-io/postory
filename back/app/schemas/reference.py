@@ -30,8 +30,8 @@ class AIModelResponse(ReferenceItemResponse):
     #: A local subscription's model: its section's ``key`` (``ModelSectionResponse``); absent on an
     #: API model and whenever no subscription mode runs (never on production).
     section: str | None = None
-    #: Its name under its section's header, which says the subscription ("Claude Sonnet 5.5"); ``name`` is its
-    #: label everywhere else ("Claude Sonnet 5.5 (subscription)"). Absent with ``section``.
+    #: Its name under its section's header, which says the subscription ("Claude Sonnet 5.6"); ``name`` is its
+    #: label everywhere else ("Claude Sonnet 5.6 (subscription)"). Absent with ``section``.
     menu_name: str | None = None
 
 

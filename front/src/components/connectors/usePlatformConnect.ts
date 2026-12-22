@@ -26,6 +26,7 @@ import {
   sameTabTarget,
   type ConnectLaunch,
 } from "@/components/connectors/connectLaunch";
+import { connectedSinceLaunch } from "@/components/connectors/connectedSinceLaunch";
 import { useAuthUrlPrefetch } from "@/components/connectors/useAuthUrlPrefetch";
 import { answersInFlight, useConnectAnswer } from "@/components/connectors/useConnectAnswer";
 import { detectInAppBrowser, type InAppBrowserInfo } from "@/lib/inAppBrowser";
@@ -187,6 +188,26 @@ export function usePlatformConnect({
     if (open && phaseRef.current === "stalled") goPhase("idle");
   }, [open, goPhase]);
 
+  // The connect finished in another tab or document (the provider's app handed
+  // back to a new tab, a pasted link, a popup that spent the code itself): this
+  // drawer never hears the callback, so it watches for the account instead.
+  const handleAppeared = useCallback(
+    (connection: ConnectorResponse) => {
+      // Our own exchange (or the popup's `done`) owns this attempt.
+      if (settledRef.current) return;
+      if (phaseRef.current !== "connecting" && phaseRef.current !== "stalled") return;
+      settledRef.current = true;
+      nonceRef.current = null;
+      clearOAuthPopupMarker(config.messageType);
+      track("oauth_connect_completed", { finished_in: "other_tab" });
+      goPhase("idle");
+      onOpenChange(false);
+      if (onConnected) onConnected(connection);
+      else router.replace("/settings/channels");
+    },
+    [config.messageType, goPhase, onConnected, onOpenChange, router, track],
+  );
+
   // Opening the provider backgrounds this tab, and a backgrounded mobile tab
   // runs no timers — so a bare `setTimeout` could sleep through the whole stall
   // and the recovery panel never appear. `useRedirectStall` re-checks the clock
@@ -206,11 +227,22 @@ export function usePlatformConnect({
           : null,
       );
       goPhase("stalled");
-      track("oauth_connect_stalled", { reason: info.reason });
       // The page stayed, so a retry is possible: hold a URL for its tap.
       if (launchesInSameTab(platform)) prefetchAuthUrl(platform);
+      // A frozen tab wakes into this clock before it hears that another tab
+      // finished the connect (the popup's queued `done`): read the
+      // connection first, and report only a stall nothing had answered.
+      const attempt = attemptRef.current;
+      const launch = launchRef.current ?? undefined;
+      const startedAt = startedAtRef.current ?? Date.now() - info.elapsedMs;
+      void connectedSinceLaunch(network, startedAt).then((connection) => {
+        const current = attemptRef.current === attempt;
+        if (connection && current) handleAppeared(connection);
+        if (connection || (current && settledRef.current)) return;
+        track("oauth_connect_stalled", { reason: info.reason, attempt, launch, elapsed_ms: info.elapsedMs });
+      });
     },
-    [goPhase, network, platform, prefetchAuthUrl, track],
+    [goPhase, handleAppeared, network, platform, prefetchAuthUrl, track],
   );
 
   useRedirectStall(
@@ -218,26 +250,6 @@ export function usePlatformConnect({
     sameTab ? SAME_TAB_STALL_MS : STALL_AFTER_MS,
     onStalled,
     STALL_ON_RETURN_AFTER_MS,
-  );
-
-  // The connect finished in another tab or document (the provider's app handed
-  // back to a new tab, a pasted link, a popup that spent the code itself): this
-  // drawer never hears the callback, so it watches for the account instead.
-  const handleAppeared = useCallback(
-    (connection: ConnectorResponse) => {
-      // Our own exchange (or the popup's `done`) owns this attempt.
-      if (settledRef.current) return;
-      if (phaseRef.current !== "connecting" && phaseRef.current !== "stalled") return;
-      settledRef.current = true;
-      nonceRef.current = null;
-      clearOAuthPopupMarker(config.messageType);
-      track("oauth_connect_completed", { finished_in: "other_tab" });
-      goPhase("idle");
-      onOpenChange(false);
-      if (onConnected) onConnected(connection);
-      else router.replace("/settings/channels");
-    },
-    [config.messageType, goPhase, onConnected, onOpenChange, router, track],
   );
 
   // Past the state's lifetime the attempt's URL is dead (a 400 at the

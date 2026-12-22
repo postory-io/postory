@@ -18,6 +18,10 @@ export type IssueFocus =
   | { kind: "comment"; target: "shared" | string }
   | { kind: "time"; connectionId?: string }
   | { kind: "channel"; connectionId: string }
+  /** The channel's own settings (a board, a server's channel, a post type), on its tab. */
+  | { kind: "settings"; connectionId: string }
+  /** The media menu of the copy the channel takes. */
+  | { kind: "media"; target: "shared" | string }
   | { kind: "plug" }
   | { kind: "repeat" }
 
@@ -41,7 +45,7 @@ export interface ComposerIssuesInput {
   publishIds: ReadonlySet<string>
   publishErrors: Record<string, string>
   publishParts: Record<string, number>
-  /** Each error's code, where the fix is one click (`x_link_in_main`). */
+  /** Each error's code: a fix of one click (`x_link_in_main`), or where it is made (`network_setting`, `network_media`). */
   publishCodes?: Record<string, string>
   scheduleIds: ReadonlySet<string>
   scheduleErrors: Record<string, string>
@@ -68,12 +72,13 @@ export interface ComposerIssuesInput {
 /** An issue about one account: "X @handle: {reason}". */
 export function accountIssueMessage(
   intl: Pick<IntlShape, "formatMessage">,
-  connector: Pick<ConnectorResponse, "platform" | "platform_username">,
+  connector: Pick<ConnectorResponse, "platform" | "platform_username" | "platform_display_name">,
   reason: string,
 ): string {
   return intl.formatMessage(
     { id: "composer.blocker.account", defaultMessage: "{network} {handle}: {reason}" },
-    { network: platformLabel(connector.platform), handle: connector.platform_username ? accountLabel(connector) : "", reason },
+    // A Discord server or a private Telegram chat has no handle: its name says which one.
+    { network: platformLabel(connector.platform), handle: connector.platform_username || connector.platform_display_name ? accountLabel(connector) : "", reason },
   )
 }
 
@@ -130,7 +135,11 @@ export function composerIssues(input: ComposerIssuesInput): ComposerIssue[] {
       message: account(connector, reason),
       focus: part
         ? { kind: "part", target: ownCopy(connector.id) ? connector.id : "shared", part }
-        : { kind: "channel", connectionId: connector.id },
+        : code === "network_setting"
+          ? { kind: "settings", connectionId: connector.id }
+          : code === "network_media"
+            ? { kind: "media", target: (partsOverrides[connector.id]?.length ?? 0) > 1 ? connector.id : "shared" }
+            : { kind: "channel", connectionId: connector.id },
     })
   }
 
@@ -275,7 +284,8 @@ function skippedDay(intl: Pick<IntlShape, "locale">, day: string): string {
 /**
  * Sends the user to an issue's cause: its version's tab, then the part's
  * editor (the thread editor remounts on a tab change, so it is looked up a
- * frame later); the date popover and the channel's time; or the channel.
+ * frame later); the date popover and the channel's time; the channel's
+ * settings, opened on its tab; the media menu, opened; or the channel.
  */
 export function focusIssue(
   focus: IssueFocus,
@@ -289,10 +299,13 @@ export function focusIssue(
   },
 ) {
   if (focus.kind !== "time") actions.showEditor?.()
-  if (focus.kind === "part" || focus.kind === "comment") {
-    if (focus.target !== actions.activeCopyTarget) {
-      if (focus.target === "shared") actions.setSharedCopyPinned(true)
-      actions.setActiveCopyTarget(focus.target)
+  // The tab the fix is on: a copy's, or the channel's, where its settings show.
+  const tab = focus.kind === "part" || focus.kind === "comment" || focus.kind === "media" ? focus.target
+    : focus.kind === "settings" ? focus.connectionId : null
+  if (tab !== null) {
+    if (tab !== actions.activeCopyTarget) {
+      actions.setSharedCopyPinned(tab === "shared")
+      actions.setActiveCopyTarget(tab)
     }
   } else if (focus.kind === "time") {
     actions.openWhen()
@@ -312,6 +325,17 @@ export function focusIssue(
     if (focus.kind === "channel") {
       return modal.querySelector<HTMLElement>(`[data-channel-id="${CSS.escape(focus.connectionId)}"]`)
     }
+    if (focus.kind === "settings") {
+      // The field it lacks (else its first), once the block, mounted with the channel's tab, is open.
+      const panel = modal.querySelector<HTMLElement>(`[data-testid="network-settings-panel"][data-connection-id="${CSS.escape(focus.connectionId)}"]`)
+      const missing = panel?.dataset.missingField
+      return (missing ? panel?.querySelector<HTMLElement>(`[data-field="${CSS.escape(missing)}"] :is(button, input, textarea)`) : null)
+        ?? panel?.querySelector<HTMLElement>('[data-field] :is(button, input, textarea)') ?? null
+    }
+    if (focus.kind === "media") {
+      const menu = modal.querySelector<HTMLButtonElement>('[data-testid="composer-media-menu"]')
+      return menu && !menu.disabled ? menu : null
+    }
     if (focus.kind === "plug") return modal.querySelector<HTMLElement>('[data-testid="auto-plug-reply"]')
     if (focus.kind === "repeat") return modal.querySelector<HTMLElement>('[data-testid="composer-repeat-trigger"]')
     if (focus.kind === "comment") {
@@ -326,7 +350,8 @@ export function focusIssue(
   }
   // An account's own comment is inside its settings, closed by default: open
   // them, then wait for the field to mount (the tab may be changing too).
-  const settingsOf = focus.kind === "comment" && focus.target !== "shared" ? focus.target : null
+  const settingsOf = focus.kind === "settings" ? focus.connectionId
+    : focus.kind === "comment" && focus.target !== "shared" ? focus.target : null
   let frames = 0
   const attempt = () => {
     const element = find()
@@ -338,6 +363,8 @@ export function focusIssue(
     }
     element.focus({ preventScroll: true })
     element.scrollIntoView({ block: "center", behavior: "smooth" })
+    // The menu opens as a key press opens it: upload, the library.
+    if (focus.kind === "media") element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))
   }
   requestAnimationFrame(() => requestAnimationFrame(attempt))
 }

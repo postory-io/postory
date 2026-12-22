@@ -326,7 +326,7 @@ describe("starting a chat from the start page", () => {
 
   it("lets a chat on a local subscription start at 0 credits: it costs nothing", async () => {
     localStorage.setItem("chatInputPreferences", JSON.stringify({ version: 21,
-      selectedMode: { slug: "auto", name: "Auto" }, selectedModel: { slug: "claude-subscription", name: "Claude Opus 5.5 (subscription)", picked: true }, selectedLanguages: [] }));
+      selectedMode: { slug: "auto", name: "Auto" }, selectedModel: { slug: "claude-subscription", name: "Claude Opus 5.6 (subscription)", picked: true }, selectedLanguages: [] }));
     server.use(
       ...baseHandlers(),
       ...usageHandlers(usageFixture({ metrics: usageMetrics({ credits: metricUsage(100, 100) }) })),
@@ -340,7 +340,7 @@ describe("starting a chat from the start page", () => {
       wrappers: [CalendarGateProvider],
     });
     const input = await screen.findByTestId("chat-composer");
-    await waitFor(() => expect(screen.getByRole("button", { name: /Claude Opus 5.5 \(subscription\)/ })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: /Claude Opus 5.6 \(subscription\)/ })).toBeInTheDocument());
     expect(screen.queryByTestId("start-out-of-credits")).not.toBeInTheDocument();
     fireEvent.change(input, { target: { value: "Launch our analytics dashboard" } });
     fireEvent.keyDown(input, { key: "Enter" });

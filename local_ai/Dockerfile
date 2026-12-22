@@ -7,7 +7,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends python3 python3-venv ca-certificates tini \
     && rm -rf /var/lib/apt/lists/*
 
-RUN npm install -g @anthropic-ai/claude-code@2.1.334 @openai/codex@0.177.4 \
+RUN npm install -g @anthropic-ai/claude-code@2.1.354 @openai/codex@0.177.4 \
     && npm cache clean --force
 
 # Grok Build and Antigravity (agy): pinned binaries for this computer's architecture, each checked by its digest.

@@ -159,6 +159,8 @@ export function NetworkSettingsPanel({
       )}
       data-testid="network-settings-panel"
       data-platform={platform}
+      data-connection-id={connector.id}
+      data-missing-field={missing[0]?.name}
       // Escape in here is the field's own (a text field leaves, a board form
       // closes): the composer reads this mark and never offers to discard the
       // post (Escape in a YouTube title opened "Discard post?").

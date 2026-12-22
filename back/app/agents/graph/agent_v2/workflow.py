@@ -90,7 +90,7 @@ AGENT_WORKFLOW_NAME = "agent_wf"
 CHAT_WORKFLOW_NAME = "agent_chat"
 #: The reply's author. MUST be in summaries.CONVERSATION_AUTHORS and NOT in _INTERNAL_AUTHORS.
 CHAT_AGENT_NAME = "chat_agent"
-#: Its effort (Gemini 4 Hydrogen at low effort for v2).
+#: Its effort (low effort for v2).
 CHAT_AGENT_EFFORT = "low"
 
 def _untitled(node, names: bool = False):
@@ -132,7 +132,7 @@ CHAT_AGENT_TOOLSETS = [ToolConnectorsToolset()]
 
 
 def create_chat_agent() -> Agent:
-    """The one agent of v2: a fresh Hydrogen-low model each graph build, in chat mode."""
+    """The one agent of v2: a fresh `chat_model` at low effort each graph build, in chat mode."""
     return Agent(
         name=CHAT_AGENT_NAME,
         # Its tool rounds re-send the turn so far: the last message is marked too (model_config);
@@ -147,7 +147,7 @@ def create_chat_agent() -> Agent:
         # (shared/turn_instruction.py).
         # Today's graph's router and planner output in a chat it began goes (legacy_history.py), and
         # Postory's own lines lose ADK's "another agent" preamble; earlier turns' tool rounds go as
-        # text (history.py: Hydrogen fails on them replayed); past ~200k chars the oldest turns go
+        # text (history.py: Gemini 4 Hydrogen failed on them replayed); past ~200k chars the oldest turns go
         # (memory.py: the backstop of the App's compaction).
         before_model_callback=[skip_reply_after_actions, drop_graph_plumbing, present_postory_lines,
                                flatten_earlier_tool_rounds, trim_oldest_turns,

@@ -13,6 +13,7 @@ import { setPostRepeat } from "@/services/postRepeat"
 import { repeatUntilTooEarlyText } from "@/components/post/ComposerRepeatControl"
 import { apiErrorText } from "@/lib/apiErrorText"
 import { toastPaceWarnings } from "@/components/post/composerPaceWarnings"
+import { formatChipTime } from "@/components/post/ComposerWhenControl"
 import { ApiError, isLimitError, isXReauthError, notifyXReauth } from "@/services/api"
 import type { ScheduleEntry } from "@/types/scheduled-post"
 import type { ComposerSaveStage } from "@/components/post/composerContext"
@@ -71,6 +72,13 @@ export function useComposerScheduleSubmit(ctx: ComposerSaveStage) {
     if (allReminder) return formatMessage({ id: "post_studio.schedule.reminder_set", defaultMessage: "{count, plural, one {Reminder set} other {Reminders set for # channels}}" }, { count })
     if (mixed) return formatMessage({ id: "post_studio.schedule.mixed_set", defaultMessage: "Post scheduled and reminder set" })
     return formatMessage({ id: "post_studio.schedule.post_scheduled", defaultMessage: "{count, plural, one {Post scheduled!} other {Post scheduled for # channels!}}" }, { count })
+  }
+
+  // When it goes out, under the toast's title: a day outside the period on screen shows no card to say it.
+  // Channels at different times name none.
+  const scheduledFor = (ids: string[]) => {
+    const times = new Set(ids.filter((id) => scheduleToIso(schedules[id])).map((id) => formatChipTime(schedules[id], intl)))
+    return times.size === 1 ? { description: [...times][0] } : undefined
   }
 
   const prepareScheduleSubmission = (editing: boolean, resume?: () => void): string[] | null => {
@@ -179,7 +187,7 @@ export function useComposerScheduleSubmit(ctx: ComposerSaveStage) {
       await applyPendingRepeat(post.id)
       const title = scheduleTitle(validIds, "create", entries.length)
       if (!suppressScheduleToast) {
-        toast.success(title)
+        toast.success(title, scheduledFor(validIds))
       }
       toastPaceWarnings(paceWarnings, connectors, intl)
       resetState()
@@ -314,7 +322,7 @@ export function useComposerScheduleSubmit(ctx: ComposerSaveStage) {
         addedCount,
       )
       if (!suppressScheduleToast) {
-        toast.success(title)
+        toast.success(title, scheduledFor(writeConnectionIds))
       }
       resetState()
       onOpenChange(false)

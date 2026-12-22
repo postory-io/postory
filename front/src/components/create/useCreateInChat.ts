@@ -13,6 +13,7 @@ import { useStudioRail } from "@/components/studio/StudioRailContext"
 import type { ChatInputOptions } from "@/components/chat/ChatInput"
 import { useStartChat, type StartedChat } from "@/components/start/useStartChat"
 import { handOffPendingTurn } from "@/hooks/chat/pendingTurn"
+import { videoDefaults } from "@/lib/aiVideoMemory"
 import { useAuth } from "@/hooks/useAuth"
 import type { SharedSource } from "@/types/session"
 
@@ -139,9 +140,12 @@ export function useCreateInChat(request: CreateInChatRequest, { onStarted }: { o
     setAddedPostFiles((prev) => new Set(prev).add(pick.id))
   }, [addFromLibrary])
 
-  // Create image: its message starts on the picked image's price, not a chat message's.
+  // The message says which window it came from, whatever is typed over the box's first words: the agent makes that, and
+  // an image's starts on the picked image's price, not a chat message's.
   const submit = (options: ChatInputOptions) =>
-    chat.submit(request.kind === "image" ? { ...options, imageDefaults: { ...options.imageDefaults, asked: true } } : options)
+    chat.submit(request.kind === "image"
+      ? { ...options, imageDefaults: { ...options.imageDefaults, asked: true } }
+      : { ...options, videoDefaults: { ...(options.videoDefaults ?? videoDefaults()), asked: true } })
 
   return { chat, submit, videoSettings, usePost, setUsePost, addPostFile, addedPostFiles, blocked }
 }

@@ -286,7 +286,7 @@ def claude_model(
     api_name: str, effort: Optional[str], *, user_picked: bool = False, cache_ttl: Optional[str] = None,
     timeout: Optional[float] = None, tier: Optional[str] = None,
 ) -> RetryingLiteLlm:
-    """A Claude model: a row's ``api_name`` (``claude-sonnet-5.5``) or a native id
+    """A Claude model: a row's ``api_name`` (``claude-sonnet-5.6``) or a native id
     (``claude-haiku-5-5``, `fast_model`) at ``effort``.
 
     Built by `direct_routes.claude_model` where it has routes before OpenRouter
@@ -294,7 +294,7 @@ def claude_model(
     system-chosen agent); else on OpenRouter (``openrouter/anthropic/<id>``,
     `openrouter_claude_id`) with its effort as OpenRouter's ``extra_body.reasoning``, its
     system prompt cached by mark (``cache_ttl``). No ``temperature``/``top_p``/``top_k``
-    and no forced ``tool_choice``: Claude Sonnet 5.5 answers those with a 400.
+    and no forced ``tool_choice``: Claude Sonnet 5.5 and later answer those with a 400.
     """
     if effort is not None and effort not in _CLAUDE_EFFORTS:
         logger.warning(

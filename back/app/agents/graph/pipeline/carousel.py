@@ -246,6 +246,25 @@ def _call_to_act(platform: Optional[str]) -> str:
             "so never \"swipe\")")
 
 
+def _asked_pictures(plan: Any) -> str:
+    """The pictures the chat agent set for a drawn deck (``image.prompts``, as ``image_prompts`` or the one
+    ``image_prompt``), for the writer's scenes and look: they carried the user's "documentary photos, no children"
+    while the writer drew paper-cut slides with children on them; '' for none."""
+    if getattr(plan, "media_request", "none") != "generate":
+        return ""
+    prompts = [p for p in getattr(plan, "image_prompts", None) or [] if isinstance(p, str) and p.strip()]
+    one = str(getattr(plan, "image_prompt", "") or "").strip()
+    prompts = prompts or ([one] if one else [])
+    if not prompts:
+        return ""
+    which = "each slide in order" if len(prompts) > 1 else "every slide"
+    from app.utils.prompt_data import wrap_user_data
+
+    return (f"- The pictures asked for ({which}): each slide's scene shows its picture and slide_style takes their "
+            "look (a photo stays a photo); whatever they rule out is in no scene.\n"
+            + wrap_user_data("\n".join(" ".join(p.split()) for p in prompts), tag="pictures") + "\n")
+
+
 def brief_section(norm: Any) -> str:
     """The writer's carousel rule for the plan's mode; '' for no carousel."""
     mode, slides = getattr(norm, "slide_mode", ""), getattr(norm.plan, "slides", None)
@@ -273,6 +292,7 @@ def brief_section(norm: Any) -> str:
             "- Headline and body are in the output language, short, exactly as they should read on the image: "
             "no slide numbers, no \"1/5\", no emojis, hashtags or links.\n"
             "- Scene and slide_style are in English and describe only the picture.\n"
+            + _asked_pictures(norm.plan) +
             "- `text` is the caption under the carousel: one or two lines of value, "
             f"{_call_to_act(norm.content_platform)}{_hashtags(norm.content_platform)}. No slide numbers or \"1/N\" markers in it, and "
             "never every slide repeated.\n"

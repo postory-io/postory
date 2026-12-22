@@ -257,6 +257,11 @@ class ConnectLinkAnswer(Answer):
     #: The account the link reconnects: ``{connection_id, label,
     #: needs_reconnect}``; absent for a new account's link.
     reconnect: Optional[dict[str, Any]] = None
+    #: A new account's link while every channel the account holds is in use: ``{code, current, limit}``;
+    #: absent with room.
+    limit: Optional[dict[str, Any]] = None
+    #: What to tell the user before they open the link.
+    note: Optional[str] = None
 
 
 @router.get(
@@ -276,7 +281,8 @@ async def get_connect_link(
     Settings → Channels): a new account, or a revoked or expired one
     reconnected (`reconnect` names it). The user opens it in a browser signed
     in to Postory and signs in to the network there. `GET /accounts` then
-    lists the account."""
+    lists the account. With every channel in use, `limit` and `note` say
+    so: the link does not reach the network's sign-in until there is room."""
     return await invoke("get_connect_link", caller, network=network, connection_id=connection_id)
 
 

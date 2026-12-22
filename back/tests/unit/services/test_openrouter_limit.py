@@ -139,7 +139,7 @@ def test_key_limit_is_read_from_status_and_scope():
 def test_models_and_efforts_map_to_openai():
     assert standin.direct_model("openrouter/openai/gpt-6-luna") == "openai/gpt-6-luna"
     assert standin.direct_model("openai/gpt-5.6") == "openai/gpt-5.6"
-    for other in ("openrouter/anthropic/claude-sonnet-5.5", "openrouter/google/gemini-3-pro", "x-ai/grok-4"):
+    for other in ("openrouter/anthropic/claude-sonnet-5.6", "openrouter/google/gemini-3-pro", "x-ai/grok-4"):
         assert standin.direct_model(other) == "openai/gpt-6-luna"
     assert standin.direct_effort("minimal") == "low"
     assert standin.direct_effort("max") == "xhigh"
@@ -313,7 +313,7 @@ async def test_prod_403_is_raised_as_before(prod, state, monkeypatch):
 def test_tracking_names_openai_direct():
     assert agent_tracking._provider("openai/gpt-6-luna") == "openai"
     assert agent_tracking._provider("openrouter/openai/gpt-6-luna") == "openrouter"
-    assert agent_tracking._provider("anthropic/claude-sonnet-5-5") == "anthropic"
+    assert agent_tracking._provider("anthropic/claude-sonnet-5-6") == "anthropic"
 
 
 @cloud_only

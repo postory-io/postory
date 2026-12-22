@@ -376,7 +376,7 @@ class _Run(MoreOps, CardOps, SetupOps, SettingsOps):
         generation = generation_id(self.state) is not None
         retimed = not generation and isinstance(at, datetime) and self._retime(op, entry, at)
         if not (accounts := resolve_accounts(self.state, op, session_post=entry)):
-            if not retimed:
+            if not retimed and not (not generation and self._date_with_no_account(op, entry, at)):
                 self.add(_result(op.action, "needs_account", session_post_id=str(entry.get("id")),
                                  params={**op_ask(self.state, op, entry), "held": 1}))
             return
@@ -399,6 +399,24 @@ class _Run(MoreOps, CardOps, SetupOps, SettingsOps):
         for result in schedule_post(self.db, self.user, post, accounts, at, session_post_id=str(entry.get("id")),
                                     after=after, before=before):
             self.add(result)
+
+    def _date_with_no_account(self, op, entry, at) -> bool:
+        """A board post timed by a user with no account connected at all is a draft on that day, as a new post
+        placed there is (``create_place``), never a request to repeat once one is connected. False
+        with an account to choose, a list that could not be read, or no exact time: the op asks."""
+        from app.agents.shared.connected_accounts import none_connected
+        from app.services import studio_actions
+
+        if not isinstance(at, datetime) or not none_connected(self.state):
+            return False
+        _saved, post = self.draft_for(op.action, entry)
+        if post is None:
+            return True  # its refusal is told
+        dated = studio_actions.move_draft(self.db, self.user, post.id, at).as_dict()
+        if dated["ok"]:
+            dated.update(code="draft_saved", params={"not_scheduled": "needs_account"})
+        self.add({**dated, "op": op.action, "session_post_id": str(entry.get("id"))})
+        return True
 
     def _retime(self, op, entry, at) -> bool:
         """"Schedule post 1 for Tue 10:00" while queued for Mon 9:00 moves it there; False
@@ -447,8 +465,13 @@ class _Run(MoreOps, CardOps, SetupOps, SettingsOps):
             rows = self._board_deliveries(op, entry, ("failed",))
         if not rows:
             draft = self.saved_draft(entry)
-            if draft is not None and draft.status == "draft" and draft.event_date not in (None, draft.created_at):
-                # A dated draft on the board: its date moves (was "isn't scheduled").
+            if draft is None and not entry.get("saved_draft_id"):  # written in the chat, not saved yet
+                _saved, draft = self.draft_for("move", entry)
+                if draft is None:
+                    return
+            if draft is not None and draft.status == "draft":
+                # A draft on the board: its date moves, an undated one gets it, as one from the calendar
+                # list does; it stays a draft (was "isn't scheduled").
                 self.add({**studio_actions.move_draft(self.db, self.user, draft.id, at).as_dict(),
                           "session_post_id": str(entry.get("id"))})
                 return

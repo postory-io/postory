@@ -758,7 +758,7 @@ export function ChatInput({
         {videoExample && message.trim() && attachments.items.some((item) => item.fromExample) && (
           <ExampleVideoCost settings={videoSettings} videoId={attachedVideoId} photos={photoCount} />
         )}
-        {(videoModel || videoSettings.changer || videoSettings.upscaler) && (
+        {!withPosts && (videoModel || videoSettings.changer || videoSettings.upscaler) && (
           <TrialNote kind="video" price={videoModel ? videoSettings.priceFor(photoCount > 0) : null} className="px-3 pt-2" />
         )}
         {media === "image" && (

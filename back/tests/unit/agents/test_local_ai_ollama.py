@@ -314,7 +314,7 @@ def test_a_stale_or_bare_choice_is_refused_never_the_default(on):
 def test_a_stale_choice_never_falls_back_to_an_api_model(on, monkeypatch):
     from app.agents import model_config
     monkeypatch.setattr(model_config, "_ensure_configs", lambda: None)
-    monkeypatch.setattr(model_config, "_model_configs", {"claude-sonnet-5.5": {"provider": "anthropic"}})
+    monkeypatch.setattr(model_config, "_model_configs", {"claude-sonnet-5.6": {"provider": "anthropic"}})
     with permissions(_prefs(("qwen3:14b",))):
         assert model_config._get_config(QWEN)["api_name"] == "ollama"
         with pytest.raises(local_ai.SourceValidationError):

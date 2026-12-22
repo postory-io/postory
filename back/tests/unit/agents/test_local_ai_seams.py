@@ -67,7 +67,7 @@ async def test_an_adk_call_goes_to_the_bridge_whole_and_comes_back_as_adk_respon
     _no_api(monkeypatch)
     bridge.lines = [{"type": "text_delta", "text": "Hel"}, {"type": "text_delta", "text": "lo"},
                     done("Hello", tool_calls=[{"id": "c2", "name": "create_post", "args": {"text": "y"}}])]
-    model = RetryingLiteLlm(model="openrouter/google/gemini-4-hydrogen", tier="writing",
+    model = RetryingLiteLlm(model="openrouter/google/gemini-helium", tier="writing",
                             extra_body={"reasoning": {"effort": "max"}})
 
     responses = await _collect(model, _request(), stream=True)
@@ -169,7 +169,7 @@ def test_each_single_call_purpose_has_its_tier(purpose, tier):
 def configs(bridge, monkeypatch):
     from app.agents import model_config
 
-    rows = {"sonnet": {"provider": "anthropic", "api_name": "claude-sonnet-5.5", "reasoning_effort": None},
+    rows = {"sonnet": {"provider": "anthropic", "api_name": "claude-sonnet-5.6", "reasoning_effort": None},
             **local_ai.model_configs()}
     monkeypatch.setattr(model_config, "_model_configs", rows)
     monkeypatch.setattr(model_config, "_configs_loaded", True)
@@ -335,12 +335,12 @@ def test_the_subscription_rows_fit_one_menu_line():
 def test_each_subscription_lists_its_rows_named_without_the_header_and_labelled_outside_it(bridge):
     rows = local_ai.virtual_rows()
     assert [(r["slug"], r["menu_name"], r["section"]) for r in rows] == [
-        ("claude-subscription", "Claude Opus 5.5", "claude"),
-        ("claude-subscription-sonnet", "Claude Sonnet 5.5", "claude"),
+        ("claude-subscription", "Claude Opus 5.6", "claude"),
+        ("claude-subscription-sonnet", "Claude Sonnet 5.6", "claude"),
         ("codex-subscription", "ChatGPT 6.2 Sol", "codex"),
         ("codex-subscription-astra", "ChatGPT 6.3 Astra", "codex"),
         ("grok-subscription", "Grok 4.7", "grok"),
-        ("gemini-subscription", "Gemini 4 Hydrogen", "gemini"),
+        ("gemini-subscription", "Gemini Helium", "gemini"),
         ("gemini-subscription-neon", "Gemini 4 Neon", "gemini"),
         ("gemini-subscription-carbon", "Gemini 4 Carbon", "gemini"),
     ]
@@ -349,11 +349,11 @@ def test_each_subscription_lists_its_rows_named_without_the_header_and_labelled_
     assert [r["description"] for r in rows] == [
         "Opus writes, Sonnet and Haiku assist", "Sonnet writes, Sonnet and Haiku assist",
         "GPT-6.2 Sol writes, Sol and Luna assist", "GPT-6.3 Astra writes, Sol and Luna assist",
-        "Grok 4.7 writes, 4.7 Build Fast assists", "Hydrogen High writes, Medium and Low assist",
-        "Neon High writes, Hydrogen assists", "Carbon High writes, Hydrogen assists"]
+        "Grok 4.7 writes, 4.7 Build Fast assists", "Helium High writes, Medium and Low assist",
+        "Neon High writes, Helium assists", "Carbon High writes, Helium assists"]
     assert local_ai.model_configs()["codex-subscription-astra"]["name"] == "ChatGPT 6.3 Astra (subscription)"
-    assert local_ai.name_of("claude-subscription-sonnet") == "Claude Sonnet 5.5 (subscription)"
-    assert local_ai.name_of("gemini-subscription") == "Gemini 4 Hydrogen (subscription)"
+    assert local_ai.name_of("claude-subscription-sonnet") == "Claude Sonnet 5.6 (subscription)"
+    assert local_ai.name_of("gemini-subscription") == "Gemini Helium (subscription)"
     assert local_ai.writer_of("grok-subscription") is None
     assert local_ai.writer_of("gemini-subscription-carbon") == "carbon"
     assert local_ai.SLUGS == {"claude": "claude-subscription", "codex": "codex-subscription",

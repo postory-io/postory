@@ -51,7 +51,7 @@ describe("fetchReferences", () => {
       ...today,
       ai_models: [
         { ...gemini, section: null },
-        { id: -1, name: "Claude Sonnet 5.5 (subscription)", menu_name: "Claude Sonnet 5.5", slug: "claude-subscription-sonnet", description: "Sonnet writes", version: null, is_disabled: false, order: 100, section: "claude" },
+        { id: -1, name: "Claude Sonnet 5.6 (subscription)", menu_name: "Claude Sonnet 5.6", slug: "claude-subscription-sonnet", description: "Sonnet writes", version: null, is_disabled: false, order: 100, section: "claude" },
         { id: -2, name: "Codex", slug: "codex-subscription", description: null, version: null, is_disabled: false, order: 101, section: "codex" },
       ],
       model_sections: [
@@ -66,7 +66,7 @@ describe("fetchReferences", () => {
 
     expect(refs.aiModels[0]).toStrictEqual({ ...gemini, isDisabled: false });
     expect(refs.aiModels[1]).toMatchObject({
-      slug: "claude-subscription-sonnet", name: "Claude Sonnet 5.5 (subscription)", menuName: "Claude Sonnet 5.5",
+      slug: "claude-subscription-sonnet", name: "Claude Sonnet 5.6 (subscription)", menuName: "Claude Sonnet 5.6",
       section: "claude", sectionReady: true, isDisabled: false,
     });
     expect(refs.aiModels[1]).not.toHaveProperty("menu_name");

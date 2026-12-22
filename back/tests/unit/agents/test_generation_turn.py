@@ -27,9 +27,9 @@ from app.services.studio_placement import MCP_ORIGIN, STUDIO_ORIGIN_KEY, agents_
 pytestmark = pytest.mark.unit
 
 ROWS = {
-    "sonnet": {"provider": "anthropic", "api_name": "claude-sonnet-5-5", "name": "Claude Sonnet 5.5"},
+    "sonnet": {"provider": "anthropic", "api_name": "claude-sonnet-5-6", "name": "Claude Sonnet 5.6"},
     "grok": {"provider": "openrouter", "api_name": "x-ai/grok-4.7", "name": "Grok 4.7"},
-    "opus": {"provider": "anthropic", "api_name": "claude-opus-5-5", "name": "Claude Opus 5.5"},
+    "opus": {"provider": "anthropic", "api_name": "claude-opus-5-6", "name": "Claude Opus 5.6"},
 }
 GEN = "00000103-0000-4000-8000-000000000103"
 DRAFT = "11111111-1111-4111-8111-111111111111"

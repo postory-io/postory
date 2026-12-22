@@ -6,7 +6,7 @@ import { renderWithProviders, screen, userEvent } from "@/test/render";
 import { ModelPill } from "./ModelPill";
 
 const MODELS = [
-  { slug: "sonnet", name: "Claude Sonnet 5.5", short: "Sonnet 5.5" },
+  { slug: "sonnet", name: "Claude Sonnet 5.6", short: "Sonnet 5.6" },
   { slug: "luna", name: "GPT-6 Luna", short: "GPT-6 Luna" },
   { slug: "brand-new", name: "Brand New 1" },
 ];
@@ -15,11 +15,11 @@ describe("ModelPill", () => {
   it("shows the short name, and each model's line and mark; a model it does not know shows its name alone", async () => {
     renderWithProviders(<ModelPill value={MODELS[0]} models={MODELS} onChange={vi.fn()} />);
     const pill = screen.getByTestId("composer-model-pill");
-    expect(pill).toHaveTextContent(/^Sonnet 5\.5$/);
-    expect(pill).toHaveAccessibleName("Model: Claude Sonnet 5.5");
+    expect(pill).toHaveTextContent(/^Sonnet 5\.6$/);
+    expect(pill).toHaveAccessibleName("Model: Claude Sonnet 5.6");
     await userEvent.click(pill);
-    expect(screen.getByRole("radio", { name: "Claude Sonnet 5.5" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "Claude Sonnet 5.5" })).toHaveAccessibleDescription("Clear, polished everyday posts");
+    expect(screen.getByRole("radio", { name: "Claude Sonnet 5.6" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Claude Sonnet 5.6" })).toHaveAccessibleDescription("Clear, polished everyday posts");
     expect(screen.getByRole("radio", { name: "GPT-6 Luna" })).toHaveAccessibleDescription("Fastest Quick posts and small edits");
     expect(screen.getByRole("radio", { name: "Brand New 1" })).not.toHaveAccessibleDescription();
   });
@@ -28,7 +28,7 @@ describe("ModelPill", () => {
     const onChange = vi.fn();
     renderWithProviders(<ModelPill value={MODELS[0]} models={MODELS} onChange={onChange} />);
     await userEvent.click(screen.getByTestId("composer-model-pill"));
-    screen.getByRole("radio", { name: "Claude Sonnet 5.5" }).focus();
+    screen.getByRole("radio", { name: "Claude Sonnet 5.6" }).focus();
     await userEvent.keyboard("{ArrowDown}");
     expect(onChange).toHaveBeenLastCalledWith(MODELS[1]);
     expect(screen.getByRole("radio", { name: "GPT-6 Luna" })).toHaveFocus();

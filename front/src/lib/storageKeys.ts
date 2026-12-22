@@ -11,11 +11,6 @@ export const STORAGE_KEYS = {
   // Filters which connection's plan is shown across the calendar.
   // Legacy value preserved to keep existing user state.
   calendarSelectedConnection: "postory-planner-filter-connection-id",
-  // Flag set the first time the calendar auto-defaults the selected connection
-  // (one connector connected). Once set, the user's explicit choice — including
-  // "All accounts" (null) — is respected and we never auto-default again.
-  // Legacy value preserved to keep existing user state.
-  calendarSelectionInitialized: "postory:planner:selection-initialized",
   // Last calendar view (tab) the user selected. Restored on the next visit
   // when the URL has no explicit ?view= (e.g. landing from the sidebar link or
   // a notification), and by the Calendar half of the Calendar | List toggle.

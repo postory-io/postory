@@ -334,16 +334,16 @@ class Registry(unittest.TestCase):
         specs = [m.SPEC for m in common.registry().values()]
         self.assertEqual(common.PROVIDERS, tuple(s.name for s in specs))
         self.assertEqual(common.PROVIDERS, ("claude", "codex", "grok", "gemini"))
-        self.assertEqual(common.DEFAULT_MODELS["claude"], {"writing": "claude-opus-5-5", "chat": "claude-sonnet-5-5",
+        self.assertEqual(common.DEFAULT_MODELS["claude"], {"writing": "claude-opus-5-6", "chat": "claude-sonnet-5-6",
                                                            "fast": "claude-haiku-5-5"})
         self.assertEqual(common.DEFAULT_MODELS["codex"], {"writing": "gpt-6.2-sol", "chat": "gpt-6.2-sol",
                                                           "fast": "gpt-6-luna"})
         self.assertEqual(common.DEFAULT_MODELS["grok"], {"writing": "grok-4.7", "chat": "grok-4.7",
                                                          "fast": "grok-4.7-build-fast"})
-        self.assertEqual(common.DEFAULT_MODELS["gemini"], {"writing": "gemini-4-hydrogen-high",
-                                                           "chat": "gemini-4-hydrogen-medium",
-                                                           "fast": "gemini-4-hydrogen-low"})
-        self.assertEqual(common.WRITERS, {"claude": {"sonnet": "claude-sonnet-5-5"}, "codex": {"astra": "gpt-6.3-astra"},
+        self.assertEqual(common.DEFAULT_MODELS["gemini"], {"writing": "gemini-helium-high",
+                                                           "chat": "gemini-helium-medium",
+                                                           "fast": "gemini-helium-low"})
+        self.assertEqual(common.WRITERS, {"claude": {"sonnet": "claude-sonnet-5-6"}, "codex": {"astra": "gpt-6.3-astra"},
                                           "grok": {}, "gemini": {"neon": "gemini-4-neon-high",
                                                                  "carbon": "gemini-4-carbon-high"}})
         s = Settings({"LOCAL_AI_MODEL_CODEX_FAST": "m", "LOCAL_AI_OVERHEAD_CLAUDE": "7", "LOCAL_AI_CODEX_BIN": "/x"})
@@ -463,11 +463,11 @@ class AuthEnv(BridgeTest):
 
 class Claude(BridgeTest):
     def test_sonnet_writes_when_named(self):
-        # The app's Claude Sonnet 5.5 row: Sonnet writes; Opus stays the default writer.
+        # The app's Claude Sonnet 5.6 row: Sonnet writes; Opus stays the default writer.
         status, lines = self.generate(provider="claude", tier="writing", writer="sonnet", messages=self.say("text"))
-        self.assertEqual((status, lines[-1]["model"]), (200, "claude-sonnet-5-5"))
+        self.assertEqual((status, lines[-1]["model"]), (200, "claude-sonnet-5-6"))
         argv = self.calls()[-1]["argv"]
-        self.assertEqual(argv[argv.index("--model") + 1], "claude-sonnet-5-5")
+        self.assertEqual(argv[argv.index("--model") + 1], "claude-sonnet-5-6")
         status, lines = self.generate(provider="claude", tier="fast", writer="sonnet", messages=self.say("text"))
         self.assertEqual(lines[-1]["model"], "claude-haiku-5-5")
         status, lines = self.generate(provider="claude", tier="writing", writer="astra", messages=self.say("text"))
@@ -479,7 +479,7 @@ class Claude(BridgeTest):
         self.assertEqual(status, 200)
         self.assertEqual([x["text"] for x in lines if x["type"] == "text_delta"], ["He", "llo"])
         done = lines[-1]
-        self.assertEqual((done["type"], done["text"], done["model"]), ("done", "Hello", "claude-opus-5-5"))
+        self.assertEqual((done["type"], done["text"], done["model"]), ("done", "Hello", "claude-opus-5-6"))
         self.assertEqual(done["usage"], {"input_tokens": 603, "output_tokens": 7, "cached_input_tokens": 500,
                                          "overhead_tokens": 585})
         call = self.calls()[-1]
@@ -1323,7 +1323,7 @@ class Gemini(Media):
         status, lines = self.generate(provider="gemini", system="Be Postory.", tools=TOOLS, messages=self.say("tool"))
         done = lines[-1]
         self.assertEqual([(c["name"], c["args"]) for c in done["tool_calls"]], [("create_post", {"topic": "spring sale"})])
-        self.assertEqual((done["model"], done["usage"]["input_tokens"]), ("gemini-4-hydrogen-medium", 11800))
+        self.assertEqual((done["model"], done["usage"]["input_tokens"]), ("gemini-helium-medium", 11800))
         call = self.calls()[-1]
         self.assertIn("--json-schema", call["argv"])
         self.assertIn("tool_calls", call["schema"]["properties"])
@@ -1376,7 +1376,7 @@ class Gemini(Media):
         self.assertEqual(call["decisions"], {"read_photo": "allow", "read_other": "deny", "run_command": "deny",
                                              "generate_image": "allow", "finish": "allow"})
 
-    def test_a_writer_s_model_refused_before_its_turn_is_retried_then_hydrogen_writes(self):
+    def test_a_writer_s_model_refused_before_its_turn_is_retried_then_helium_writes(self):
         # 12-11: on a fresh Google AI Pro login Neon and Carbon were refused (404, no turn) on about half the calls.
         self.state({"gemini_refuse": {"gemini-4-carbon-high": 2}})
         status, lines = self.generate(provider="gemini", tier="writing", writer="carbon", messages=self.say("text"))
@@ -1385,12 +1385,12 @@ class Gemini(Media):
         self.assertEqual(models, ["gemini-4-carbon-high"] * 3)
         self.state({"gemini_refuse": {"gemini-4-neon-high": 9}})
         status, lines = self.generate(provider="gemini", tier="writing", writer="neon", messages=self.say("text"))
-        self.assertEqual((lines[-1]["text"], lines[-1]["model"]), ("Hello", "gemini-4-hydrogen-high"))
+        self.assertEqual((lines[-1]["text"], lines[-1]["model"]), ("Hello", "gemini-helium-high"))
         models = [c["argv"][c["argv"].index("--model") + 1] for c in self.calls()[-4:]]
-        self.assertEqual(models, ["gemini-4-neon-high"] * 3 + ["gemini-4-hydrogen-high"])
+        self.assertEqual(models, ["gemini-4-neon-high"] * 3 + ["gemini-helium-high"])
         self.assertEqual(self.brains(), [])
         status, lines = self.generate(provider="gemini", tier="chat", writer="neon", messages=self.say("text"))
-        self.assertEqual(lines[-1]["model"], "gemini-4-hydrogen-medium")  # a writer swaps the writing tier only
+        self.assertEqual(lines[-1]["model"], "gemini-helium-medium")  # a writer swaps the writing tier only
 
     def test_a_failed_turn_is_told_apart_by_a_fresh_status(self):
         status, lines = self.generate(provider="gemini", messages=self.say("error"))

@@ -76,6 +76,14 @@ WATCH_RULE = (
     "it) and their words do not already give it, call watch_video first, unasked. Never watch one only to put it on "
     "a post, take a frame, cut, join, upscale or change it, or follow it in an AI video."
 )
+#: For a writer of a post that goes out with a video it watched: captions retold the clip's own script, setup steps
+#: and all, and a rewrite told "don't retell" kept them (internal chats 12-16.12-20).
+CAPTION_RULE = (
+    "A caption, description or text the user asks for a watched video that goes out on the post: the video already "
+    "says and shows its content, so the caption gives a reason to watch it (a hook, its point or payoff in a line "
+    "or two, the ask they want) and never retells what is said in it, its script or its steps, unless they ask for "
+    "that. A post written from a video's content, the video not on it, takes its facts."
+)
 NO_WATCH_RULE = (
     "You can't watch it in this message: when nobody said what it shows or what the post should say, write no caption "
     "for it, say it was not watched yet and ask what it shows."
@@ -178,11 +186,15 @@ def _is_video(entry: dict) -> bool:
     return registry.kind(entry) == registry.VIDEO
 
 
-def _video_rule(state: Any, talks: bool = False) -> str:
+def _video_rule(state: Any, talks: bool = False, writes: bool = False) -> str:
     """VIDEO_RULE (and AUDIO_NOTE's) as a line of ours, outside any data block, when a live video nobody read (an
-    audio) is listed. ``talks``: for a model that answers the user, with what it can do about it."""
+    audio) is listed. ``talks``: for a model that answers the user, with what it can do about it. ``writes``: for a
+    writer of posts, CAPTION_RULE when a watched video is listed."""
     entries, known = live_entries(state), notes(state)
     out = ""
+    if writes and any(_is_video(e) and readable(note := known.get(str(e["id"]))) and not note.get("unwatched")
+                      for e in entries):
+        out += f"{CAPTION_RULE}\n"
     if any(_is_video(e) and (known.get(str(e["id"])) or {}).get("unwatched") for e in entries):
         from app.agents.shared.state_helpers import AGENT_V2_TURN_KEY
 
@@ -376,13 +388,14 @@ def _unseen(state: Any) -> bool:
 
 
 def photos_block(state: Any, now: Optional[datetime] = None, *, title: str = "Photos in this chat",
-                 described: Optional[set[str]] = None, one_post: bool = False, talks: bool = False) -> str:
+                 described: Optional[set[str]] = None, one_post: bool = False, talks: bool = False,
+                 writes: bool = False) -> str:
     """The chat's photos for a writer or a planner that changes posts; '' when none.
     ``described``: only these photos' notes are shown, the rest by number alone (image
     mode's base photos: an earlier picture's subject never leaks into their prompt).
     ``one_post``: the writer of one of several posts that each carry one photo — its own
     photo is the one described; the rest go to the other posts.
-    ``talks``: the model answers the user (:func:`_video_rule`)."""
+    ``talks``: the model answers the user, ``writes``: it writes the posts (:func:`_video_rule`)."""
     if not live_entries(state):
         return ""
     if one_post:
@@ -393,7 +406,7 @@ def photos_block(state: Any, now: Optional[datetime] = None, *, title: str = "Ph
         body = _body(state, now or datetime.now(timezone.utc), described)
         sent = _sent_now_line(state)
     return (
-        f"## {title}\n{sent}{_video_rule(state, talks)}{UNSEEN_RULE if _unseen(state) else ''}"
+        f"## {title}\n{sent}{_video_rule(state, talks, writes)}{UNSEEN_RULE if _unseen(state) else ''}"
         f"{_UNTRUSTED} Use a photo only when the request is about it. {WHICH_PHOTO}\n"
         + wrap_user_data(body, tag="photo_notes")
     )

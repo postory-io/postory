@@ -23,7 +23,7 @@ from tests.support.fakes.graph import FakeCtx
 
 REPLY = '{"text": "hello world", "parts": null}'
 ROWS = {
-    "sonnet": {"provider": "anthropic", "api_name": "claude-sonnet-5.5", "reasoning_effort": "medium", "name": "Claude Sonnet 5.5"},
+    "sonnet": {"provider": "anthropic", "api_name": "claude-sonnet-5.6", "reasoning_effort": "medium", "name": "Claude Sonnet 5.6"},
     "chatgpt": {"provider": "openai", "api_name": "gpt-6.2-sol", "reasoning_effort": "medium", "name": "ChatGPT 6.2"},
     "luna": {"provider": "openai", "api_name": "gpt-6-luna", "reasoning_effort": "medium", "name": "GPT-6 Luna"},
 }

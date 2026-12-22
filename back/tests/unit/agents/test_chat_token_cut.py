@@ -104,12 +104,12 @@ def _route(model: str, **args):
 def test_an_openrouter_call_in_a_turn_carries_the_session_id_and_keeps_its_effort():
     from app.agents.llm_routes import _with_session, openrouter_session
 
-    request = LlmRequest(model="openrouter/google/gemini-4-hydrogen", contents=[])
-    route = _route("openrouter/google/gemini-4-hydrogen", extra_body={"reasoning": {"effort": "low"}})
+    request = LlmRequest(model="openrouter/google/gemini-helium", contents=[])
+    route = _route("openrouter/google/gemini-helium", extra_body={"reasoning": {"effort": "low"}})
     assert _with_session(route, request) is request  # no turn: as it is
     with openrouter_session("sess-1"):
         sent = _with_session(route, request)
-        anthropic = _with_session(_route("anthropic/claude-sonnet-5-5"), request)
+        anthropic = _with_session(_route("anthropic/claude-sonnet-5-6"), request)
     assert sent.config.http_options.extra_body == {"reasoning": {"effort": "low"}, "session_id": "sess-1"}
     assert request.config.http_options is None  # the caller's request untouched
     assert anthropic is request

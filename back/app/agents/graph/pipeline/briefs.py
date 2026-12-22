@@ -471,7 +471,7 @@ def build_brief(
         # each of three posts described all three photos.
         described = {own}
     photos = photos_block(state, title="Photos (DATA)", described=described,
-                          one_post=own is not None) if described else ""
+                          one_post=own is not None, writes=True) if described else ""
     if photos:
         sections.append(photos)
     # ...but the writer follows its form and kind of humour, an image drawn or not.

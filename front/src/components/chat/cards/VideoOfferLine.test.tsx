@@ -78,6 +78,12 @@ const openBuyCredits = vi.fn();
 vi.mock("@/components/billing/BillingLimitProvider", async () =>
   (await import("@/test/fakes/billing")).billingProviderMock(() => ({ openBuyCredits })));
 
+const trialRefuses = vi.hoisted(() => ({ over: Infinity }));
+vi.mock("@/components/billing/plans/TrialNote", () => ({
+  TrialNote: ({ price }: { price: number }) => <p data-testid="trial-note-video">{price}</p>,
+  useTrialRefuses: () => (price: number | null) => price !== null && price > trialRefuses.over,
+}));
+
 import { resetAiVideoModelsCache } from "@/components/media/useAiVideoGeneration";
 import { hintOf } from "@/test/support/hint";
 
@@ -222,6 +228,16 @@ describe("VideoOfferLine", () => {
 
 
 
+
+  it.each([false, true])("over the trial's cap, Generate waits and the card says the trial's words, not the credits' (confirm %s)", async (confirm) => {
+    gate.creditBalance = 30;
+    trialRefuses.over = 30;
+    await mount(offer({ confirm }));
+    expect((screen.getByTestId("video-offer-generate") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("trial-note-video").textContent).toBe("100");
+    expect(screen.queryByTestId("video-offer-short")).toBeNull();
+    trialRefuses.over = Infinity;
+  });
 
   it("a change refused for credits says what it changes, never that it changed, and links to buy credits", async () => {
     gate.creditBalance = 4;

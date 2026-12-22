@@ -155,13 +155,14 @@ describe("Create image / Create video window", () => {
     expect(await screen.findByTestId("chat-composer")).toHaveValue("Make an image: ")
   })
 
-  it.each([["image", true], ["video", undefined]] as const)("Create %s says whether its message is for an image", async (kind, asked) => {
+  it.each(["image", "video"] as const)("Create %s says its message is for that, whatever the box says", async (kind) => {
     open({ kind, from: "media", action: "create" })
     const requests = captureRequests()
     await send("A lime on a desk")
     await created(requests)
     await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith("/studio/sess-made"))
-    expect(JSON.parse(sessionStorage.getItem("pending_image_defaults_sess-made") ?? "{}").asked).toBe(asked)
+    const asked = (of: string) => JSON.parse(sessionStorage.getItem(`pending_${of}_defaults_sess-made`) ?? "{}").asked
+    expect([asked("image"), asked("video")]).toEqual(kind === "image" ? [true, undefined] : [undefined, true])
   })
 
   it("a failed start closes the blank tab and says why in the window", async () => {

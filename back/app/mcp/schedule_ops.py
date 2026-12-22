@@ -42,6 +42,7 @@ from uuid import uuid5
 
 from sqlalchemy.exc import IntegrityError
 
+from app.edition_text import sold
 from app.mcp import credit_outlook, draft_accounts, pace_ops, publish_guards, reply_target_ops
 from app.mcp.common import publish_platforms, iso, parse_datetime, same_instant
 from app.mcp.errors import McpFailure, public_issues, remedy_for_codes
@@ -76,8 +77,12 @@ def _session():
 #: agents read, so every answer is built by the one function below.
 _QUEUED_NOTE = (
     "Queued. Postory publishes it at that time and notifies the user; it shows "
-    "on the Postory calendar. Credits are charged when it publishes; a cancel "
-    "before then costs nothing and returns it to a draft. {ends_it} cancels it. "
+    "on the Postory calendar. "
+    + sold(
+        "Any credits it costs are charged when it publishes; a cancel before then costs nothing and returns",
+        "A cancel before then returns",
+    )
+    + " it to a draft. {ends_it} cancels it. "
     "If AI access is still paused when it is due, it is skipped."
 )
 #: What revoking the caller's credential is called, by ``caller.credential``:

@@ -503,3 +503,19 @@ def test_the_strip_reads_each_slide_as_it_stands_on_its_post(monkeypatch):
     assert now["g1"] == {"media_id": m1, "position": 0, "chat_photo_id": "p1", "photo_n": 1, "image_url": "https://cdn/p1"}
     assert now["g2"]["media_id"] == m2_new and now["g2"]["position"] == 1 and now["g2"]["chat_photo_id"] == "p2b"
     assert m2_old not in str(now)
+
+
+def test_the_agents_pictures_reach_the_writers_scenes_and_look():
+    """The agent's three documentary prompts with no children went nowhere and the
+    writer drew paper-cut slides with children; a drawn deck's pictures are the writer's to follow."""
+    prompts = ["Documentary photo of sketches on a table, no children visible.",
+               "Documentary close-up of adult hands at work, no faces or children.", "A finished project, no children."]
+    plan = SimpleNamespace(slides=3, media_request="generate", image_prompts=prompts, image_prompt=prompts[0])
+    brief = carousel.brief_section(SimpleNamespace(slide_mode="draw", plan=plan, content_platform="instagram",
+                                                   slides_asked=None))
+    assert "each slide in order" in brief and "a photo stays a photo" in brief
+    assert all(p in brief for p in prompts) and "<pictures>" in brief
+    one = SimpleNamespace(slides=3, media_request="generate", image_prompts=[], image_prompt="Watercolour fox.")
+    assert "every slide" in carousel.brief_section(SimpleNamespace(slide_mode="draw", plan=one,
+                                                                   content_platform="instagram", slides_asked=None))
+    assert "<pictures>" not in _draw_brief()  # no picture asked: the writer picks the look as before

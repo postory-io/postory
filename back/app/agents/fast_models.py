@@ -46,9 +46,9 @@ def chat_agent_model(
     effort: str = CHAT_AGENT_EFFORT, cls: type[RetryingLiteLlm] = RetryingLiteLlm, tier: str = "chat",
 ) -> RetryingLiteLlm:
     """The chat's router, Post assistant, studio_reply, chat_agent and memory summarizer model:
-    `CHAT_AGENT_MODEL` (Gemini 4 Hydrogen) at ``effort`` (`CHAT_AGENT_EFFORT`; the router's
+    `CHAT_AGENT_MODEL` (Gemini Helium) at ``effort`` (`CHAT_AGENT_EFFORT`; the router's
     `ROUTER_MODEL_EFFORT`), as a ``cls``. Each call goes first to the direct Gemini
-    API (`gemini_direct`) when ``GEMINI_API_KEY`` is set, then to Hydrogen on
+    API (`gemini_direct`) when ``GEMINI_API_KEY`` is set, then to Helium on
     OpenRouter — the same model on a second route; no other
     model ("…"). The OpenRouter route's transient error
     still gets its one same-route retry. ``tier``: its calls' tier on a local subscription

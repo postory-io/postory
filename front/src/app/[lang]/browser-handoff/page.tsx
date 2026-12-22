@@ -21,12 +21,35 @@ type CopyState = "idle" | "copied" | "blocked";
 
 const SAFE_DESTINATION = /^\/(welcome|accounts)\?connect=(x|threads|bluesky|linkedin|instagram|facebook|youtube|pinterest)$/;
 
+// A link the server asked to confirm stays unspent while the card shows; the
+// address bar no longer holds it, so a reload would lose it. Kept for this tab
+// only, until it is confirmed, cancelled or refused.
+const PENDING_KEY = "postory_handoff_pending";
+
+const readPending = (): string | null => {
+  try {
+    return window.sessionStorage.getItem(PENDING_KEY);
+  } catch {
+    return null;
+  }
+};
+
+const writePending = (value: string | null) => {
+  try {
+    if (value) window.sessionStorage.setItem(PENDING_KEY, value);
+    else window.sessionStorage.removeItem(PENDING_KEY);
+  } catch {
+    // Storage blocked: a reload then needs the link again, as before.
+  }
+};
+
 export default function BrowserHandoffPage() {
   const intl = useIntl();
   // Unlike old reset/verification links, browser handoff credentials have
   // never shipped in the query. Refuse that form so no new path can normalize
   // a session credential appearing in nginx or Cloudflare logs.
-  const ticket = useUrlCredential("token", false);
+  const urlTicket = useUrlCredential("token", false);
+  const ticket = urlTicket === undefined ? undefined : (urlTicket ?? readPending());
   const attempted = useRef(false);
   const [status, setStatus] = useState<HandoffStatus>("loading");
   // The browser's own session first: a dead token may give way to another stored account.
@@ -52,6 +75,7 @@ export default function BrowserHandoffPage() {
     attempted.current = true;
     exchangeBrowserHandoff(value, confirmSwitch)
       .then((response) => {
+        writePending(null);
         const destination = SAFE_DESTINATION.test(response.destination)
           ? response.destination
           : "/settings/channels";
@@ -65,6 +89,7 @@ export default function BrowserHandoffPage() {
           const email = error.body?.email_masked;
           const destination = error.body?.destination;
           const match = typeof destination === "string" ? SAFE_DESTINATION.exec(destination) : null;
+          writePending(value);
           setPendingSwitch({
             ticket: value,
             email: typeof email === "string" ? email : null,
@@ -75,6 +100,7 @@ export default function BrowserHandoffPage() {
           return;
         }
         const temporary = error instanceof ApiError && error.status === 503;
+        if (!temporary) writePending(null);
         setErrorKind(temporary ? "temporary" : "expired");
         setStatus("error");
         captureWhenReady("oauth_browser_handoff_failed", {
@@ -311,7 +337,7 @@ export default function BrowserHandoffPage() {
               variant="outline"
               className="h-12 w-full border-line2 hover:border-spot-text hover:bg-transparent hover:text-spot-text"
             >
-              <Link href="/login" data-testid="browser-handoff-cancel">
+              <Link href="/login" onClick={() => writePending(null)} data-testid="browser-handoff-cancel">
                 {intl.formatMessage({ id: "browser_handoff.confirm_cancel", defaultMessage: "Cancel" })}
               </Link>
             </Button>
@@ -320,7 +346,7 @@ export default function BrowserHandoffPage() {
         {visibleStatus === "switch" && !signingIn && (
           <CardContent className="space-y-3">
             <Button asChild variant="accent" className="h-12 w-full hover:bg-ink hover:text-background">
-              <Link href="/settings/channels" data-testid="browser-handoff-stay">
+              <Link href="/settings/channels" onClick={() => writePending(null)} data-testid="browser-handoff-stay">
                 {intl.formatMessage({ id: "browser_handoff.switch_stay", defaultMessage: "Stay signed in" })}
               </Link>
             </Button>

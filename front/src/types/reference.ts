@@ -26,8 +26,8 @@ export interface AIModelItem extends ReferenceItem {
   /** Set on a section's model only: whether its section is ready, so it can be newly picked.
    * A chat or a stored pick that already holds it keeps it either way. */
   sectionReady?: boolean;
-  /** Set on a section's model only: its name under the section's header ("Claude Sonnet 5.5"), which says the
-   * subscription; `name` ("Claude Sonnet 5.5 (subscription)") is for every place no header names it. */
+  /** Set on a section's model only: its name under the section's header ("Claude Sonnet 5.6"), which says the
+   * subscription; `name` ("Claude Sonnet 5.6 (subscription)") is for every place no header names it. */
   menuName?: string;
 }
 

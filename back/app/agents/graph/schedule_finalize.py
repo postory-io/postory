@@ -220,7 +220,11 @@ def result_line(state: Any, r: dict, uk: bool) -> str:
     if code == "draft_saved":
         if params.get("not_scheduled") and when:  # a generate_post request's (generation_schedule)
             post = (f"Пост {n} — чернетка" if uk else f"Dated post {n} as a draft") if n else ("Чернетка" if uk else "Dated it as a draft")
-            return f"{post} на {when}, не заплановано." if uk else f"{post} for {when}; it is not scheduled."
+            line = f"{post} на {when}, не заплановано." if uk else f"{post} for {when}; it is not scheduled."
+            if params["not_scheduled"] == "needs_account":  # none connected (``schedule_ops._date_with_no_account``)
+                line += (" Щоб опублікувати його, підключіть акаунт на сторінці «Канали»." if uk
+                         else " To publish it, connect an account on the Channels page.")
+            return line
         if params.get("unscheduled"):
             if n:
                 return (f"Пост {n} збережено в чернетки — заплановану публікацію скасовано." if uk
@@ -261,6 +265,8 @@ def result_line(state: Any, r: dict, uk: bool) -> str:
             line = f"Пост {n} перенесено на {when}." if uk else f"Moved post {n} to {when}."
         else:
             line = f"Перенесено на {when}." if uk else f"Moved to {when}."
+        if params.get("draft"):  # its date alone: nothing goes out then (``studio_post_ops.move_draft``)
+            line += " Це чернетка — публікацію не заплановано." if uk else " It is a draft — not scheduled to publish."
         return line + _pace_notes(state, params, uk)
     if code == "retried":
         return f"Post {n} goes out again {when}{on}." if n else f"That post goes out again {when}{on}."

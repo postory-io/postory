@@ -245,7 +245,7 @@ describe("create → schedule", () => {
     expect(body.mode).toBe("auto");
     expect(onPostCreated).toHaveBeenCalledWith(body.post_id);
     expect(onScheduledChange).toHaveBeenCalledWith(body.post_id, { title: "Post scheduled!" });
-    expect(toast.success).toHaveBeenCalledWith("Post scheduled!");
+    expect(toast.success).toHaveBeenCalledWith("Post scheduled!", { description: expect.any(String) });
   });
 
   it("names a reminder without implying automatic publication", async () => {
@@ -259,7 +259,7 @@ describe("create → schedule", () => {
     await remindMe(user);
     await user.click(primary("Set reminder"));
 
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Reminder set"));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Reminder set", { description: expect.any(String) }));
     expect(onScheduledChange).toHaveBeenCalledWith(expect.any(String), { title: "Reminder set" });
     expect(toast.success).not.toHaveBeenCalledWith("Post scheduled!");
   });
@@ -361,7 +361,7 @@ describe("create → schedule", () => {
         [c.id, sc.iso],
       ]),
     );
-    expect(toast.success).toHaveBeenCalledWith("Post scheduled for 3 channels!");
+    expect(toast.success).toHaveBeenCalledWith("Post scheduled for 3 channels!", undefined);
   });
 });
 

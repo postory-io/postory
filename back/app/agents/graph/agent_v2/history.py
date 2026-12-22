@@ -1,7 +1,8 @@
 """Earlier turns' tool rounds out of their native form in chat_agent's request.
 
-ADK's chat mode replays every earlier turn's function calls and results natively. Hydrogen on
-OpenRouter (its fallback route; the direct Gemini route keeps the signatures)
+ADK's chat mode replays every earlier turn's function calls and results natively. Gemini 4
+Hydrogen, the model until 2026-12-22, on OpenRouter (its fallback route; the
+direct Gemini route keeps the signatures)
 answers such a request with nothing far too often: the calls come back without the
 thought signatures Gemini issued with them (ADK's LiteLLM route drops them), and the route ends
 the call ``MALFORMED_RESPONSE`` — STOP, no parts, no usage after 15-19 s; twice in a row the turn

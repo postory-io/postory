@@ -12,7 +12,7 @@ it is set through the global ``litellm.num_retries``.
 
 A call walks a chain of routes, each tried only while nothing has been yielded:
 
-0. the chat agent model (Gemini 4 Hydrogen) first on the direct Gemini API when its key is
+0. the chat agent model (Gemini Helium) first on the direct Gemini API when its key is
    set (`gemini_direct`): any error there sends the call on to its OpenRouter
    route at once, with no same-route retry; a 402 keeps every call off it for a cooldown;
 1. a model built with ``openrouter_twin`` (`direct_routes.claude_model`) — the same

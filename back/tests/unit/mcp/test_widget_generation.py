@@ -295,6 +295,8 @@ def test_a_chat_opened_again_shows_what_the_cards_button_made():
 
     card, voice, bridge = page("generation.html"), page("voice.html"), page("_bridge.js")
     assert "B.keep(card || start.key" in card and "if (mine && !mine.many) { onResult(made); return; }" in card
+    # A price past its time that nothing started is read once: "no such generation" is kept, never asked again.
+    assert 'B.kept("none-" + start.key)' in card and 'err.code === "not_found"' in card and 'B.keep("none-" + start.key' in card
     assert "B.keep(mark(start)" in voice and "B.again(start.tool, start.token, mark(start))" in voice
     # With no press, only a token this browser saw spent is asked again: it answers what it made, it starts nothing.
     again = bridge.split("function again(", 1)[1].split("return hostCall", 1)[0]

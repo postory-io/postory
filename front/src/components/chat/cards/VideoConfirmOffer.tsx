@@ -7,6 +7,7 @@ import { useIntl } from "react-intl";
 import { LimitWallButton } from "@/components/billing/plans/LimitWallButton";
 import { VideoConfirmChargeNote } from "@/components/chat/cards/chatCardCharge";
 import { NextStepLabel } from "@/components/billing/plans/NextStepLabel";
+import { TrialNote, useTrialRefuses } from "@/components/billing/plans/TrialNote";
 import { AiVideoDialog } from "@/components/media/AiVideoDialog";
 import { videoGenerateLabel, videoMakeWithLabel, videoStartOnPhotoLabel, videoTryAgainLabel } from "@/components/chat/cards/videoCardPrice";
 import { aiVideoFailureText, peopleVideoModel, videoLeftOutLines, videoModelLabel } from "@/components/media/aiVideoText";
@@ -126,7 +127,9 @@ export function VideoConfirmOffer({
   // An old try on a retired model priced that model, not its replacement.
   const tried = generation && !(retired && (generation.model ?? retired.from) === retired.from) ? generation.priceCredits : 0;
   const price = onPhoto ? computed : (like(sent ?? base) && tried) || (unchanged ? video.priceCredits : computed);
-  const short = typeof balance === "number" && price !== null && balance < price;
+  // The trial refuses this price at the press: said on the card first, in place of the credits line.
+  const trialRefuses = useTrialRefuses("video")(price);
+  const short = !trialRefuses && typeof balance === "number" && price !== null && balance < price;
   const photosLeftOut = !!model && !model.takes_reference_photos && (video.referencePhotos?.length ?? 0) > 0;
   const audios = video.referenceAudios ?? [];
   const audioLeftOut = !!model && !model.takes_reference_audio && audios.length > 0;
@@ -439,6 +442,8 @@ export function VideoConfirmOffer({
           ) : null}
         </div>
 
+        {trialRefuses && canStart && !reason && <TrialNote kind="video" price={price} />}
+
         {(canStart || starting) ? (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
             {people && peopleDraft && peoplePrice !== null && !editing ? (
@@ -456,10 +461,10 @@ export function VideoConfirmOffer({
                 </Button>
               </Hint>
             ) : (editing || offerAgain || starting) && (
-              <Hint content={shortHint(price)}>
+              <Hint content={trialRefuses ? undefined : shortHint(price)}>
               <Button
                 type="button" size="sm" variant={reason && !editing ? "outline" : "accent"} data-testid="video-offer-generate"
-                disabled={disabled || starting || short || price === null || (editing && (!trimmed || fitting))}
+                disabled={disabled || starting || short || trialRefuses || price === null || (editing && (!trimmed || fitting))}
                 onClick={() => press(editing ? { ...draft, prompt: trimmed } : shown)}
               >
                 {starting ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : reason && !editing ? <RotateCcw className="size-3.5" aria-hidden /> : <Clapperboard className="size-3.5" aria-hidden />}
