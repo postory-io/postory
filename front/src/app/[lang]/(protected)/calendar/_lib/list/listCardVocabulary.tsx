@@ -3,6 +3,7 @@
 import { CardAvatars, type AvatarRow } from "@/components/calendar/cards/CardAvatars";
 import { useIntl } from "react-intl";
 import { CardLabelDots, CardSourceChip } from "@/components/calendar/cards/CardSource";
+import { RepeatNote } from "@/components/calendar/cards/RepeatNote";
 import { PostCardStatusStrip } from "@/components/post/PostCardStatusStrip";
 import { listCardPhase } from "@/components/post/postCardActions";
 import { cardStatusKind, cardStatusTitle, type CardStatusKind } from "@/components/calendar/cards/cardStatus";
@@ -12,6 +13,7 @@ import { ClientReviewBadge } from "@/components/review/ClientReviewBadge";
 import type { PostCardVocabulary } from "@/components/post/PostCard";
 import { useClientNow } from "@/hooks/useClientNow";
 import { worstStatus } from "@/lib/calendarGroups";
+import { rowShownAt } from "@/lib/calendarTimelineItems";
 import { soonestPart } from "@/lib/nextPart";
 import { platformRank } from "@/lib/platformNames";
 import type { ConnectorResponse } from "@/types/connector";
@@ -129,7 +131,8 @@ export function listCardStatus(
   if (rows.length === 0) return { kind: archived ? "archived" : "draft", at: null };
   const status = worstStatus(rows.map((r) => r.status));
   const row = rows.find((r) => r.status === status) ?? rows[0];
-  const at = new Date(row.scheduledAt);
+  // What went out reads the moment it did, never its plan (as the calendar's card).
+  const at = new Date(rowShownAt(row));
   const overdue = !!now && row.mode === "reminder" && row.status === "pending" && at.getTime() < now.getTime();
   return {
     kind: cardStatusKind({ status, mode: row.mode, platformDeleted: row.platformDeleted, tiktokInbox: row.tiktokInbox }, false, overdue), at,
@@ -166,14 +169,20 @@ export function listCardReview(post: Post, rows: ScheduledPost[] | undefined) {
   return canGoOut ? post.clientReview : undefined;
 }
 
+/** The series a post starts, off its deliveries (each carries its post's), as the calendar card reads it: a copy the series made has none. */
+export function listCardRepeat(rows: ScheduledPost[] | undefined): { interval: string; until: string | null } | null {
+  const row = rows?.find((r) => r.repeatInterval);
+  return row?.repeatInterval ? { interval: row.repeatInterval, until: row.repeatUntil ?? null } : null;
+}
+
 type ListSource = { createdVia: string | null; clientKind: Post["mcpClientKind"] | null; clientLabel: string | null; labels?: PostLabel[] | null };
 
 /**
  * A list card's top line, the post card's status strip: its
  * status as a word (`CardStatusPill`, why on hover), `listCardStatus`'s day and
  * time, a ghost post's mark; then, quiet at the right, who wrote it
- * (`CardSourceChip` muted; nothing for the user's own posts), the labels as dots
- * and a client review. The networks are not repeated here: each account's
+ * (`CardSourceChip` muted; nothing for the user's own posts), that it repeats,
+ * the labels as dots and a client review. The networks are not repeated here: each account's
  * avatar carries its network badge.
  */
 function ListCardTop({
@@ -199,6 +208,7 @@ function ListCardTop({
   const now = useClientNow();
   const { kind, at, failureCode, nextPart } = listCardStatus(rows, publishedAt, now, archived, platformDeleted);
   const statusRow = rows.find((r) => r.status === "failed") ?? rows.find((r) => r.deliveryStage) ?? rows[0];
+  const repeat = listCardRepeat(rows);
   const title = cardStatusTitle(
     kind,
     {
@@ -225,6 +235,7 @@ function ListCardTop({
       extras={(
         <>
           <CardSourceChip item={item} muted />
+          {repeat && <RepeatNote interval={repeat.interval} until={repeat.until} className="text-[12px]" />}
           <CardLabelDots labels={item.labels ?? []} testId="list-card-labels" className="text-card" />
           <ClientReviewBadge review={review} wordClassName="max-sm:hidden" />
         </>

@@ -42,7 +42,8 @@ class McpOAuthTxnInfo(BaseModel):
     email: str
     is_reconnect: bool = False
     queued_deliveries: int = 0
-    #: The caller's X handles, connect order. The consent card names them so a
+    #: The labels of the caller's accounts (``mcp_grants.x_handles``), connect
+    #: order. The consent card names them so a
     #: user with several accounts knows the app reaches all of them (and any
     #: connected later) — a grant is per user, never per account. Display only.
     x_handles: list[str] = Field(default_factory=list)

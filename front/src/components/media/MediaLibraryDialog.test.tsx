@@ -173,6 +173,18 @@ describe("MediaLibraryDialog", () => {
     expect(calls.at(-1)?.url).toContain("q=beach")
   })
 
+  it("names the folder it searches once there are folders, in the field and over no match", async () => {
+    server.use(http.get(api("/api/media-library/folders"), () => HttpResponse.json([{ id: "folder1", parent_id: null, name: "Campaign" }])))
+    libraryReturns((url) => (url.searchParams.get("q") ? page([]) : page([asset()])))
+    const user = userEvent.setup()
+    renderDialog()
+    await user.type(await screen.findByRole("textbox", { name: "Search in General" }), "logo")
+    expect(await screen.findByText("No file in General matches that name")).toBeInTheDocument()
+    await user.click(within(screen.getByRole("navigation", { name: "Folders" })).getByRole("button", { name: "Campaign" }))
+    await user.type(screen.getByRole("textbox", { name: "Search in Campaign" }), "logo")
+    expect(await screen.findByText("No file in Campaign matches that name")).toBeInTheDocument()
+  })
+
   it("keeps picker selections across folders and includes each selected asset in the pick", async () => {
     server.use(http.get(api("/api/media-library/folders"), () => HttpResponse.json([
       { id: "folder1", parent_id: null, name: "Campaign" },
@@ -865,7 +877,8 @@ describe("renaming a file", () => {
     }))
     const user = userEvent.setup()
     renderWith(<MediaLibraryDialog open inline />, { auth: true })
-    await user.click(await screen.findByRole("button", { name: "Rename IMG_1.jpg" }))
+    await user.click(await screen.findByRole("button", { name: "More actions for IMG_1.jpg" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Rename" }))
     const dialog = await screen.findByRole("dialog", { name: "Rename file" })
     const field = within(dialog).getByRole("textbox", { name: "File name" })
     expect(field).toHaveValue("IMG_1")
@@ -876,7 +889,8 @@ describe("renaming a file", () => {
     await user.type(field, "Beach day{Enter}")
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Rename file" })).toBeNull())
     expect(sent).toHaveBeenCalledWith({ file_name: "Beach day" })
-    expect(screen.getByRole("button", { name: "Rename Beach day.jpg" })).toBeInTheDocument()
+    // The focus goes back to the button whose menu opened the window.
+    await waitFor(() => expect(screen.getByRole("button", { name: "More actions for Beach day.jpg" })).toHaveFocus())
     expect(screen.getByRole("button", { name: "Open the post with Beach day.jpg" })).toBeInTheDocument()
   })
 })

@@ -147,6 +147,15 @@ async def test_the_numbers_of_every_account_are_one_short_answer(db, two):
     assert "daily" not in body and "connection_id" in body["accounts_note"]
     assert refreshes == []
 
+    # A post whose counts were never read is said, in the sums and in the card, never a silent 0.
+    _post(db, sky, day, text="sky new", provisional=True)
+    unread = await get_performance_summary(days=30)
+    assert unread["totals"]["items"] == 4 and unread["excluded"] == {"no_metrics": 1}
+    assert "1 item(s) have no counts yet" in unread["accounts_note"]
+    drawn = P.build_payload("get_performance_summary", unread, {"days": 30})
+    assert drawn["no_metrics"] == 1 and set(drawn) <= set(ACCOUNTS_KEYS) | CLOCK_KEYS | PAGE_KEYS
+    assert [row.get("no_metrics") for row in drawn["accounts"] if row["platform"] == "bluesky"] == [1]
+
     one = await get_performance_summary(connection_id=str(x.id), days=30)
     assert "daily" in one and "accounts" not in one
 

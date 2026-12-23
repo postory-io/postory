@@ -244,7 +244,7 @@ export function ScheduleAccountRow({
               />
               {isPublishedStatus && existing?.publishedAt && (
                 <span className="truncate">
-                  · {intl.formatDate(new Date(existing.publishedAt), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
+                  · {intl.formatDate(new Date(existing.publishedAt), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
                 </span>
               )}
               {stageMessage && (

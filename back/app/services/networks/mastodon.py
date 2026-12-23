@@ -3,8 +3,9 @@
 No central app review: Postory registers itself on each server through the
 API (``services/mastodon/apps.py``), so the network is public from the start.
 
-Text: graphemes, as Mastodon's own counter (``StatusLengthValidator``), 500 by
-default — each server sets its own (``configuration.statuses.max_characters``,
+Text: as Mastodon's own counter (``StatusLengthValidator``,
+``post_length.mastodon_length``): graphemes, a link 23, ``@user@server`` as
+``@user``, the content warning on top; 500 by default — each server sets its own (``configuration.statuses.max_characters``,
 read at connect): an account's limit is its server's (``InstanceTextRules``).
 Media: up to 4 images (16 MB), or one video (99 MB), GIF or audio file (99 MB,
 every format Postory uploads) alone — Mastodon's defaults (``MediaAttachment``
@@ -35,9 +36,9 @@ from app.services.networks.deletion import account_delete_state
 from app.services.networks.settings_models import MastodonSettings
 
 
-def instance_char_limit(account: Any) -> int | None:
-    """The account's server's character limit (``platform_auth_meta.max_characters``),
-    or None when it is not known (no account, a stand-in, a server that named none)."""
+def instance_number(account: Any, name: str) -> int | None:
+    """A limit the account's server named at connect (``platform_auth_meta``: ``max_characters``,
+    ``characters_reserved_per_url``), or None when it is not known (no account, a stand-in, a server that named none)."""
     if account is None:
         return None
     raw = account.get("platform_auth_meta") if isinstance(account, Mapping) else getattr(
@@ -47,7 +48,7 @@ def instance_char_limit(account: Any) -> int | None:
             raw = json.loads(raw)
         except ValueError:
             return None
-    value = raw.get("max_characters") if isinstance(raw, Mapping) else None
+    value = raw.get(name) if isinstance(raw, Mapping) else None
     return value if isinstance(value, int) and value > 0 else None
 
 
@@ -56,10 +57,10 @@ class InstanceTextRules(TextRules):
     """``limit`` until the account's server says its own."""
 
     def advise_limit(self, account: Any = None) -> int:
-        return instance_char_limit(account) or self.limit
+        return instance_number(account, "max_characters") or self.limit
 
     def publish_limit(self, account: Any = None) -> int:
-        return instance_char_limit(account) or self.limit
+        return instance_number(account, "max_characters") or self.limit
 
 
 class MastodonProvider(NetworkProvider):
@@ -71,7 +72,7 @@ class MastodonProvider(NetworkProvider):
     thread_mode = "thread"
     formatting = "unicode"
     caption_optional_with_media = True
-    text = InstanceTextRules(counting="graphemes", limit=500)
+    text = InstanceTextRules(counting="mastodon_weighted", limit=500)
     media = MediaRules(
         max_items_per_part=4, max_images=4, max_videos=1, max_gifs=1,
         mix_images_and_video=False,
@@ -98,6 +99,22 @@ class MastodonProvider(NetworkProvider):
     def capability_state(self, account: Any, name: str) -> CapState:
         state = super().capability_state(account, name)
         return account_delete_state(state, account) if name == "delete" else state
+
+    def text_issues(self, post, connection, parts):
+        """Every part carries the content warning, and the server counts it with the text."""
+        from app.services.post_delivery_validation import Issue
+        from app.services.post_length import grapheme_length, post_length
+
+        settings = (getattr(post, "per_connection_settings", None) or {}).get(str(connection.id)) or {}
+        warning = grapheme_length(settings.get("spoiler_text") or "")
+        if not warning:
+            return super().text_issues(post, connection, parts)
+        limit = self.text.publish_limit(connection)
+        return [Issue(f"parts[{index}].text", "text_too_long",
+                      f"Your Mastodon server takes up to {limit} characters a post, its content warning included.",
+                      fields={"platform": self.platform, "limit": limit})
+                for index, part in enumerate(parts)
+                if post_length(self.platform, part, connection) + warning > limit]
 
     def length_issue(self, field, limit, where):
         from app.services.post_delivery_validation import Issue

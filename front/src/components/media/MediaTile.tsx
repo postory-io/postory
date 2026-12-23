@@ -1,12 +1,12 @@
 "use client"
 
-import { Check, Film, Loader2, Pencil, Trash2 } from "lucide-react"
+import { Check, Film, Frame, Loader2, Pencil, Trash2 } from "lucide-react"
 import { useIntl } from "react-intl"
 import { useState, type DragEvent, type MouseEvent } from "react"
 
-import { MediaCheck, MediaRail, MediaRailButton, MediaVideoBadge } from "@/components/chat/cards/MediaResultFrame"
+import { MediaCheck, MediaRail, MediaRailButton, MediaResultMenu, MediaVideoBadge } from "@/components/chat/cards/MediaResultFrame"
 import { Button } from "@/components/ui/button"
-import { ElementsIcon } from "@/components/layout/app-nav"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 import { mediaSpecs } from "@/components/chat/cards/mediaSpecs"
 import type { MediaAsset, MediaPlacement } from "@/services/mediaLibrary"
@@ -37,6 +37,8 @@ interface Props {
   onDelete?: () => void
   /** The Media page's Rename; absent in a picker. */
   onRename?: () => void
+  /** An image's "Put on a background" (the Media page); absent in a picker. */
+  onPutOnBackground?: () => void
   onRetryDelete: () => void
   onDragStart?: (event: DragEvent<HTMLButtonElement>) => void
   onDragOver?: (event: DragEvent<HTMLLIElement>) => void
@@ -62,7 +64,7 @@ function selectHow(event: MouseEvent): SelectHow | null {
 const REVEAL = "opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 group-has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100"
 
 /** One library file: its picture (a video's midpoint frame, playing muted under the mouse), its foot chip ("AI · in 1 post", a clock before the cleanup) and, on hover, its name and size; controls show on hover. */
-export function MediaTile({ asset, selected, order, checked, onCheck, selecting, deleting, deleteFailed, onToggle, onSelectWith, onDelete, onRename, onRetryDelete, onDragStart, onDragOver, onDrop, dropPlacement, dragging, linkPosts = false, create, unavailable = false }: Props) {
+export function MediaTile({ asset, selected, order, checked, onCheck, selecting, deleting, deleteFailed, onToggle, onSelectWith, onDelete, onRename, onPutOnBackground, onRetryDelete, onDragStart, onDragOver, onDrop, dropPlacement, dragging, linkPosts = false, create, unavailable = false }: Props) {
   const intl = useIntl()
   const video = asset.media_type === "video"
   const audio = asset.media_type === "audio"
@@ -78,6 +80,9 @@ export function MediaTile({ asset, selected, order, checked, onCheck, selecting,
   const hasChip = asset.source === "ai" || asset.used_in_posts > 0 || !!asset.auto_delete_at
   // The foot's left corner stacks the clip's badge (or an audio's play) over the chip: the name above them leaves room for both.
   const timed = video || audio
+  const background = asset.media_type === "image" ? onPutOnBackground : undefined
+  const inMenu = !!(background || onRename)
+  const deleteLabel = intl.formatMessage({ id: "media_library.delete_short", defaultMessage: "Delete" })
   // A Shift press selects text and starts a drag on mouse down: a range does neither.
   const holdShift = (event: MouseEvent) => {
     if (event.shiftKey && onSelectWith) event.preventDefault()
@@ -170,34 +175,33 @@ export function MediaTile({ asset, selected, order, checked, onCheck, selecting,
           label={intl.formatMessage({ id: "media_library.select_file", defaultMessage: "Select {name}" }, { name: asset.file_name })}
         />
       )}
-      {/* The rail, as the chat card's and the Media tab's: Write a post, Add as element, Rename, Delete. */}
-      {(create || onDelete || onRename) && (
+      {/* The rail: Write a post, and the ⋯ menu for the rest, so that on the smallest tile it ends above the tick box. A picker, whose tile can only delete, keeps the button. */}
+      {(create || onDelete || onRename || onPutOnBackground) && (
         <MediaRail pinned={deleting}>
           {create && <MediaCreateMenu variant="tile" count={1} name={asset.file_name} canCreatePost={create.canCreatePost}
             onCreatePost={create.onCreatePost} onCreateInStudio={create.onCreateInStudio} onAddAsElement={create.onAddAsElement} />}
-          {create?.onAddAsElement && (
-            <MediaRailButton
-              label={intl.formatMessage({ id: "elements.add_as.action", defaultMessage: "Add as element" })}
-              ariaLabel={intl.formatMessage({ id: "elements.add_as.action_named", defaultMessage: "Add as element: {photo}" }, { photo: asset.file_name })}
-              testId="media-tile-add-element"
-              onClick={create.onAddAsElement}
-            >
-              <ElementsIcon className="size-4" aria-hidden />
-            </MediaRailButton>
+          {inMenu && !deleting && (
+            <MediaResultMenu name={asset.file_name} testId="media-tile-more">
+              {background && (
+                <DropdownMenuItem data-testid="media-tile-put-on-background" onSelect={background}>
+                  <Frame className="size-4" aria-hidden />{intl.formatMessage({ id: "backdrop.action", defaultMessage: "Put on a background" })}
+                </DropdownMenuItem>
+              )}
+              {onRename && (
+                <DropdownMenuItem data-testid="media-tile-rename" onSelect={onRename}>
+                  <Pencil className="size-4" aria-hidden />{intl.formatMessage({ id: "media_library.rename_folder", defaultMessage: "Rename" })}
+                </DropdownMenuItem>
+              )}
+              {onDelete && (
+                <DropdownMenuItem data-testid="media-tile-delete" variant="destructive" onSelect={onDelete}>
+                  <Trash2 className="size-4" aria-hidden />{deleteLabel}
+                </DropdownMenuItem>
+              )}
+            </MediaResultMenu>
           )}
-          {onRename && (
+          {onDelete && (!inMenu || deleting) && (
             <MediaRailButton
-              label={intl.formatMessage({ id: "media_library.rename_folder", defaultMessage: "Rename" })}
-              ariaLabel={intl.formatMessage({ id: "media_library.rename_file_named", defaultMessage: "Rename {name}" }, { name: asset.file_name })}
-              testId="media-tile-rename"
-              onClick={onRename}
-            >
-              <Pencil className="size-4" aria-hidden />
-            </MediaRailButton>
-          )}
-          {onDelete && (
-            <MediaRailButton
-              label={intl.formatMessage({ id: "media_library.delete_short", defaultMessage: "Delete" })}
+              label={deleteLabel}
               ariaLabel={intl.formatMessage({ id: "media_library.delete", defaultMessage: "Delete {name} from your library" }, { name: asset.file_name })}
               testId="media-tile-delete"
               onClick={onDelete}

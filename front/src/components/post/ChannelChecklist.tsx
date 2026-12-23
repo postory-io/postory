@@ -81,8 +81,8 @@ export function ChannelChecklist({ rows, onToggle, rowTestId, className, empty }
                 {reconnect && <ReconnectDot />}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm text-ink">{name}</span>
-                {handle && handle !== name && <span className="block truncate text-xs text-faint">{handle}</span>}
+                <span className="ltr-run block truncate text-sm text-ink">{name}</span>
+                {handle && handle !== name && <span className="ltr-run block truncate text-xs text-faint">{handle}</span>}
                 {note && (
                   <span
                     data-testid={note.testId}

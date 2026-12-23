@@ -103,7 +103,7 @@ def test_the_client_sees_both_accounts_and_nothing_private(client, db, drafted):
     text = r.text.replace(media.public_url, "")
     for private in (post.id, user.id, x.id, threads.id, media.id, user.email, "secret-client-plan.png", token):
         assert str(private) not in text
-    for word in ('"id"', "email", "scheduled", "connection", "ref"):
+    for word in ('"id"', "email", "scheduled", "connection", '"ref"'):
         assert word not in text
 
 
@@ -471,6 +471,74 @@ def test_the_composers_save_before_a_send_is_what_changed_since_reads(client, db
 
     request = client.get(_owner(post.id), headers=auth_headers(user)).json()["request"]
     assert (request["status"], request["changed_since"]) == ("approved", changed)
+
+
+def _titled_video(db):
+    """A YouTube draft with a title and a library cover."""
+    user = make_user(db)
+    channel = make_connection(db, user, platform="youtube", platform_username="acme")
+    return user, channel, make_post(db, user, content="Description", social_connection_id=channel.id)
+
+
+def test_a_settings_change_is_a_change_and_the_client_keeps_the_frozen_ones(client, db, r2):
+    user, channel, post = _titled_video(db)
+    cover, _media = _library_media(db, r2, post)
+    chosen = {"title": "How we brew", "thumbnail_media_id": str(cover.id)}
+    post.per_connection_settings = {str(channel.id): chosen}
+    db.commit()
+    token = _request(client, user, post)
+    assert client.post(f"{PUBLIC}/{token}/decision", json={"decision": "approve"}).status_code == 200
+
+    def state():
+        db.expire_all()
+        account = client.get(f"{PUBLIC}/{token}").json()["accounts"][0]
+        request = client.get(_owner(post.id), headers=auth_headers(user)).json()["request"]
+        return account["settings"]["title"], account["cover_url"], request["changed_since"]
+
+    assert state() == ("How we brew", cover.public_url, False)
+    post.per_connection_settings = {str(channel.id): {**chosen, "title": "Another title"}}
+    db.commit()
+    assert state() == ("How we brew", cover.public_url, True)
+    # A setting the client never sees goes out with the post too.
+    post.per_connection_settings = {str(channel.id): {**chosen, "tags": ["tea"]}}
+    db.commit()
+    assert state() == ("How we brew", cover.public_url, True)
+    post.per_connection_settings = {str(channel.id): chosen}
+    db.commit()
+    assert state()[2] is False
+
+    r = client.delete(f"/api/media-library/{cover.id}?force=true", headers=auth_headers(user))
+    assert r.status_code == 204, r.text
+    assert state()[:2] == ("How we brew", None)
+    assert "cover_ref" not in client.get(f"{PUBLIC}/{token}").text
+
+
+def test_a_copy_from_before_settings_still_shows_and_its_approval_holds(client, db):
+    """A version 1 copy kept no settings: it is measured without them, by text and files alone."""
+    user, channel, post = _titled_video(db)
+    post.per_connection_settings = {str(channel.id): {"title": "How we brew"}}
+    db.commit()
+    token = _request(client, user, post)
+    client.post(f"{PUBLIC}/{token}/decision", json={"decision": "approve"})
+    request = db.query(PostReviewRequest).one()
+    new = ("handle_prefix", "post_type", "settings", "cover_url", "cover_ref")
+    request.snapshot = {"v": 1, "accounts": [
+        {name: value for name, value in account.items() if name not in new} for account in request.snapshot["accounts"]]}
+    request.fingerprint = service.requests.snapshots.fingerprint(db, post, 1)
+    assert request.fingerprint != service.requests.snapshots.fingerprint(db, post)
+    db.commit()
+
+    account = client.get(f"{PUBLIC}/{token}").json()["accounts"][0]
+    assert (account["handle_prefix"], account["post_type"], account["settings"]) == ("@", None, None)
+
+    def changed():
+        db.expire_all()
+        return client.get(_owner(post.id), headers=auth_headers(user)).json()["request"]["changed_since"]
+
+    assert changed() is False
+    post.content = "Another description"
+    db.commit()
+    assert changed() is True
 
 
 async def _rest(app, method: str, path: str, key: str, json=None) -> httpx.Response:

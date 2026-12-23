@@ -15,8 +15,7 @@ The one Studio action that asks first. Two halves, two turns:
   the composer's rule for the user's own click (``pace_ops.pace_for``). Nothing
   is dispatched. An account the post is already queued on (``pending`` or
   ``reminded``) gets the same preview, price and pace with no token: its click
-  publishes THAT delivery now (the AI apps' preflight refuses it
-  as a second delivery);
+  publishes THAT delivery now;
 * :func:`confirm` — the card's click (``intent="publish_now"`` + ``offer_id``),
   never a typed "yes": the offer must be the previous reply's own and unexpired;
   every account's preflight is re-run and its content digest compared (a post

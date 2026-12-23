@@ -199,10 +199,7 @@ REST_TEXT: dict[str, dict[str, str]] = {
     "cancel_delivery_first": {
         "hint": f"Cancel the delivery first with {_CANCEL} ({_DELIVERIES} lists them), then try again.",
     },
-    "cancel_then_publish": {
-        "hint": f"Cancel that account's delivery first with {_CANCEL}, then publish. "
-        "Deliveries to other accounts are unaffected.",
-    },
+    "scheduled_sending": {"hint": f"{_DELIVERIES} shows how it ended."},
     "poll_task": {"hint": f"Poll {_STATUS}."},
     "reschedule_existing": {
         "hint": f"{_RESCHEDULE} moves it to another time.",
@@ -449,6 +446,16 @@ REST_TEXT: dict[str, dict[str, str]] = {
         "hint": "Free room by deleting library files: POST /api/v1/media-library/delete (see first what it takes "
         "from posts with POST /api/v1/media-library/delete/preview), or in the Postory web app (library_url).",
     },
+    "backdrop.image_not_found": {
+        "hint": f"image_id is a library asset_id (GET /api/v1/media-library) or a draft's media_id ({_DRAFT}).",
+    },
+    "backdrop.background_required": {
+        "hint": "background: an element's slug (GET /api/v1/elements; the brand ones are category brand), a library "
+        "image's id (GET /api/v1/media-library) or a ready-made preset:<name>.",
+    },
+    "backdrop.background_which": {
+        "hint": "Send it again with background set to one of images: the one that is the background.",
+    },
     "draft_media_ids": {"hint": f"{_DRAFT} lists a draft's attachments: parts[n].media[].id."},
     # `tools_post_media._postory_post_hint`: a draft's id sent to the archive's media read.
     "postory_post_id.get_post_media": {
@@ -514,6 +521,8 @@ def _fill(text: str, node: dict) -> str:
 
 def _rewrite(node: dict) -> dict:
     out = {key: rest_text(value) for key, value in node.items()}
+    # `tools_post_media.add_media_note`: how an AI app shows a picture in its chat; an API client has the urls.
+    out.pop("media_note", None)
     route = REST_NEXT.get(node.get("next")) if isinstance(node.get("next"), str) else None
     if route:
         out["next"] = _fill(route, node)

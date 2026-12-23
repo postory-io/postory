@@ -368,6 +368,8 @@ export default function ConnectorsPage() {
   };
 
   // Settings → Channels (was the /accounts page).
+  const reconnecting = connections.find((c) => c.id === reconnectId);
+
   return (
     <SettingsSection
       title={intl.formatMessage({
@@ -430,8 +432,9 @@ export default function ConnectorsPage() {
           key={`${connectKey}:${reconnectId ?? ""}`}
           platform={connectKey}
           open
-          initialHandle={reconnectHandleFor(connectKey, connections.find((c) => c.id === reconnectId))}
-          manageUrl={connections.find((c) => c.id === reconnectId)?.manage_url}
+          initialHandle={reconnectHandleFor(connectKey, reconnecting)}
+          manageUrl={reconnecting?.manage_url}
+          reconnecting={reconnecting}
           onOpenChange={(open) => { if (!open) setConnectKey(null); }}
           entryPoint="accounts_page"
           // An account held by Postory Cloud has no posts read here: nothing to wait for.

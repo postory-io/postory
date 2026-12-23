@@ -1,0 +1,48 @@
+"""Whose connections the nightly profile sweep keeps fresh (``profile_refresh._active_connections``)."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from app.services import profile_refresh as pr
+from tests.factories import make_connection, make_post, make_user
+
+NOW = datetime.now(timezone.utc)
+
+
+def _swept(db, *, login_days, signup_days=200, post_days=None, platform="instagram", status="valid") -> bool:
+    def ago(days):
+        return None if days is None else NOW - timedelta(days=days)
+
+    user = make_user(db, last_login_at=ago(login_days), created_at=ago(signup_days))
+    connection = make_connection(db, user, platform=platform, token_status=status)
+    if post_days is not None:
+        make_post(db, user, created_at=ago(post_days))
+    db.flush()
+    return connection.id in {row.id for row, _owner in pr._active_connections(db, NOW)}
+
+
+@pytest.mark.parametrize("platform", ["instagram", "facebook", "threads", "linkedin"])
+def test_a_person_still_signed_in_is_swept(db, platform):
+    """A sign-in lasts 30 days; using the app moves no login date."""
+    assert _swept(db, login_days=9, platform=platform) is True
+
+
+def test_a_person_who_never_signs_in_again_is_swept_while_posting(db):
+    """Work through an AI app or the API makes posts, never a sign-in."""
+    assert _swept(db, login_days=60, post_days=1) is True
+    assert _swept(db, login_days=None, post_days=1) is True
+
+
+def test_a_sign_up_counts_as_the_first_login(db):
+    assert _swept(db, login_days=None, signup_days=5) is True
+
+
+def test_an_idle_owner_a_dead_token_and_x_are_not_swept(db):
+    assert _swept(db, login_days=31) is False
+    assert _swept(db, login_days=31, post_days=40) is False
+    assert _swept(db, login_days=None) is False
+    assert _swept(db, login_days=1, status="revoked") is False
+    assert _swept(db, login_days=1, platform="x") is False

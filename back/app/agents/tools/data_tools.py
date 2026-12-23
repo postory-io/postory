@@ -297,15 +297,18 @@ async def get_post_stats(tool_context: ToolContext, post_link: str = "") -> dict
     if caller is None:
         return {"success": False, "error": "Unable to determine user."}
     connection_id = str(state.get("social_connection_id"))
-    ref: dict[str, Any] = {"platform_post_id": post_link.strip()} if post_link.strip() else {}
-    if not ref:
+    link = post_link.strip()
+    if link:
+        # A named post finds its own account: a link may be on another network than the chat's.
+        ref: dict[str, Any] = {"platform_post_id": link}
+    else:
         post_id = await asyncio.to_thread(_last_published, str(caller.user_id), connection_id)
         if post_id is None:
             return {"success": False, "error": "no_published_post",
                     "message": "This account has no post published through Postory yet."}
-        ref = {"post_id": post_id}
+        ref = {"post_id": post_id, "connection_id": connection_id}
     try:
-        body = await account_data.run_op("get_post_stats", caller, connection_id=connection_id, **ref)
+        body = await account_data.run_op("get_post_stats", caller, **ref)
     except AccountDataError as exc:
         return {"success": False, "error": exc.code, "message": exc.message}
     body = {k: v for k, v in body.items() if k not in ("hint_id", "stream")}

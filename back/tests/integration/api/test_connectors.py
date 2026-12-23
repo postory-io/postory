@@ -223,7 +223,7 @@ def test_list_accounts_serves_every_field_from_the_projected_query(client, db):
             "last_error_message": None,
         },
         # The network registry's view of this account: a blue badge is Premium.
-        "text_limits": {"limit": 25000, "publish_limit": 25000, "tier": "premium"},
+        "text_limits": {"limit": 25000, "publish_limit": 25000, "tier": "premium", "url_chars": None},
         "capability_states": connection_facts(conn)["capability_states"],
         "media_item_limit": 20,
         # Held on Postory Cloud, its address there; an account connected here has none.

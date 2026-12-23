@@ -98,12 +98,12 @@ export function ConnectorReplyParent({
               href={profileHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs font-medium truncate hover:underline"
+              className="ltr-run text-xs font-medium truncate hover:underline"
             >
               @{parentAuthor}
             </a>
           ) : parentAuthor ? (
-            <span className="text-xs font-medium truncate">@{parentAuthor}</span>
+            <span className="ltr-run text-xs font-medium truncate">@{parentAuthor}</span>
           ) : (
             <span className="text-xs italic text-muted-foreground">
               {intl.formatMessage({ id: "connectors.post.unknown_parent", defaultMessage: "unknown" })}

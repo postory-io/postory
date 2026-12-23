@@ -130,7 +130,7 @@ export function PublishFailuresDialog({
                     >
                       <PlatformBadge platform={task.platform} size={18} />
                       <div className="min-w-0 flex-1 basis-48">
-                        <p className="truncate text-sm font-medium">
+                        <p className="ltr-run truncate text-sm font-medium">
                           {task.platform_username
                             ? accountLabel(task)
                             : platformLabel(task.platform)}

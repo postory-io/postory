@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartLine, History } from "lucide-react";
+import { ChartLine, CircleDashed, History } from "lucide-react";
 import { useIntl } from "react-intl";
 
 import { FAINT } from "@/components/cards/cardStyles";
@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 import type { AnalyticsOverview } from "@/services/analytics";
 
-import { historyStart, longDate, periodStartDay } from "./analyticsFormat";
+import { historyStart, longDate, periodStartDay, unreadPosts } from "./analyticsFormat";
 
 /**
  * What the daily history covers, said plainly: "History since Nov 3" when it
@@ -38,6 +38,28 @@ export function HistoryNote({ overview }: { overview: AnalyticsOverview }) {
               defaultMessage:
                 "No daily history yet. It starts with this channel's next refresh; post totals below come from the posts Postory holds.",
             })}
+      </span>
+    </p>
+  );
+}
+
+/** The period's posts with no numbers read yet, said beside the totals that leave them out. */
+export function UnreadPostsNote({ overview }: { overview: AnalyticsOverview }) {
+  const intl = useIntl();
+  const count = unreadPosts(overview);
+  if (count === 0) return null;
+  return (
+    <p className={cn("flex items-start gap-2 text-[13px] leading-relaxed", FAINT)} data-testid="analytics-unread-posts">
+      <CircleDashed aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <span>
+        {intl.formatMessage(
+          {
+            id: "analytics.unread_posts",
+            defaultMessage:
+              "{count, plural, one {# post in this period has no numbers yet and isn't counted below.} other {# posts in this period have no numbers yet and aren't counted below.}}",
+          },
+          { count },
+        )}
       </span>
     </p>
   );

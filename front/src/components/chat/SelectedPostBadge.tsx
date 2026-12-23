@@ -28,7 +28,7 @@ export function SelectedPostBadge({
   return (
     <div
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-lg border border-spot-text bg-spot/[0.06] px-2 py-1 text-[11px]",
+        "inline-flex items-center gap-1.5 rounded-lg border border-spot-text bg-[color-mix(in_srgb,var(--spot)_6%,var(--background))] px-2 py-1 text-[11px]",
         className
       )}
     >

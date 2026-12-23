@@ -1,6 +1,6 @@
 import { useIntl } from "react-intl"
 import { composerIssues, focusIssue } from "@/components/post/composerIssues"
-import { scheduleToIso } from "@/components/post/composerScheduleDiff"
+import { publishNowTakes, scheduleToIso } from "@/components/post/composerScheduleDiff"
 import type { ComposerChannelsStage } from "@/components/post/composerContext"
 
 /**
@@ -22,13 +22,19 @@ export function useComposerFooter(ctx: ComposerChannelsStage) {
     setActiveCopyTarget, setSharedCopyPinned, setWhenOpen, variantConnectionIds,
     scheduleModeForAccount, preserveExistingScheduleModes, firstComment, commentOverrides, setPhoneView,
     planResolved, planRowsFailed, initialPost, blankRootCopies, nothingToSchedule, settledState,
-    publishTargetCodes, scheduleTargetCodes, autoPlug, repeatChoice, convertLinkToThread,
+    publishTargetCodes, scheduleTargetCodes, autoPlug, repeatChoice, savedRepeat, convertLinkToThread,
   } = ctx
   const intl = useIntl()
 
   const hasExistingSchedule = Object.keys(existingRows).length > 0
   const hasChannels = variantConnectionIds.size > 0
   const busy = isCreating || isSubmittingSchedule || isPublishing
+  // A post with no delivery left (a draft, or every send cancelled) may still hold a repeat its next
+  // schedule starts again: with its read unanswered or failed, nothing is scheduled.
+  const repeatHeld = Object.values(existingRows).every((row) => row.status === "cancelled")
+  const repeatUnknown = repeatHeld && savedRepeat.load !== "ready"
+  const heldRepeat = savedRepeat.state?.interval
+    ? { interval: savedRepeat.state.interval, until: savedRepeat.state.until } : null
 
   const issues = composerIssues({
     intl, connectors, canonicalParts: canonicalParts(), partsOverrides, contentOverrides,
@@ -36,7 +42,7 @@ export function useComposerFooter(ctx: ComposerChannelsStage) {
     scheduleIds: selectedScheduleAccounts, scheduleErrors: scheduleTargetErrors, scheduleParts: scheduleTargetParts,
     schedules, existingRows, modeFor: scheduleModeForAccount, conflictingRows: conflictingScheduleRows.length,
     firstComment, commentOverrides, blankRootCopies, publishCodes: publishTargetCodes, scheduleCodes: scheduleTargetCodes,
-    autoPlugReply: autoPlug?.reply, pendingRepeat: repeatChoice,
+    autoPlugReply: autoPlug?.reply, pendingRepeat: repeatHeld ? repeatChoice ?? heldRepeat : null,
   })
   const focusOn = (key: string) => {
     const issue = issues.find((item) => item.key === key)
@@ -59,8 +65,10 @@ export function useComposerFooter(ctx: ComposerChannelsStage) {
 
   // An explicit Publish now opened the composer (the Studio card's "Publish to
   // N accounts…", the calendar's "Publish — choose accounts"): the primary is
-  // that, through its confirm; Schedule moves to the menu.
-  const publishIntent = !!initialPublishNow && !hasExistingSchedule
+  // that, through its confirm; Schedule moves to the menu. Not once every
+  // channel's delivery is out or on its way.
+  const publishIntent = !!initialPublishNow &&
+    (!hasExistingSchedule || [...variantConnectionIds].some((id) => publishNowTakes(existingRows[id])))
 
   const reminder = scheduleMode === "reminder" && !preserveExistingScheduleModes
   // While its deliveries load, a scheduled post is labelled by its own state.
@@ -80,7 +88,7 @@ export function useComposerFooter(ctx: ComposerChannelsStage) {
       : settledState === "sent"
         ? intl.formatMessage({ id: "composer.footer.reason_settled_sent", defaultMessage: "Already sent — nothing left to schedule" })
         : null
-  const scheduleDisabled = busy || nothingToSchedule || !planResolved || !deliveryMediaReady || !scheduledDeliveryContentValid ||
+  const scheduleDisabled = busy || nothingToSchedule || !planResolved || repeatUnknown || !deliveryMediaReady || !scheduledDeliveryContentValid ||
     !scheduleMediaValid || !allScheduleEntriesValid || issues.length > 0 ||
     (!hasChannels && !hasExistingSchedule)
   const handleSchedule = isEditMode ? handleSaveSchedule : handleCreateAndSchedule
@@ -116,7 +124,9 @@ export function useComposerFooter(ctx: ComposerChannelsStage) {
                 )
               : !allScheduleEntriesValid
                 ? timeReason
-                : null
+                : repeatUnknown && savedRepeat.load === "error"
+                  ? intl.formatMessage({ id: "composer.footer.reason_repeat_failed", defaultMessage: "This post's repeat didn't load. Press Retry beside it" })
+                  : null
 
   const primaryButton = showApplyMode
     ? {
@@ -157,6 +167,6 @@ export function useComposerFooter(ctx: ComposerChannelsStage) {
   return {
     issues, focusOn, moveLinkFor, showApplyMode, publishIntent, primaryButton, scheduleLabel, scheduleDisabled,
     handleSchedule, saveDraftLabel, saveDraftDisabled, saveDraftReason, mediaActionStatus, hasExistingSchedule,
-    settledReason,
+    settledReason, repeatUnknown,
   }
 }

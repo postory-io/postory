@@ -13,12 +13,13 @@
  * live in the top bar, so the page renders inside the bar's shell here.
  */
 import type { ReactNode } from "react"
+import { toast } from "sonner"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 
 import { makePost, makeXConnector } from "@/test/factories"
 import { act, renderHook, renderWithProviders, screen, userEvent, waitFor, within } from "@/test/render"
 import { setSearchParams } from "@/test/setup"
-import { getPost, listPosts, unschedulePost, updatePostStatus } from "@/services/posts"
+import { deleteAllPostsByStatus, getPost, listPosts, unschedulePost, updatePostStatus } from "@/services/posts"
 import { listConnectors } from "@/services/connectors"
 import { getScheduledCounts, listPostRows, listRowsForPosts } from "@/services/scheduled-posts"
 import type { Post } from "@/types/post"
@@ -37,6 +38,7 @@ import CalendarPage from "../../page"
 /** The account filter both modes share. */
 const FILTER_KEY = STORAGE_KEYS.calendarSelectedConnection
 
+vi.mock("sonner", async () => (await import("@/test/fakes/toast")).sonnerMock())
 vi.mock("@/services/posts", () => ({
   listPosts: vi.fn(),
   getPost: vi.fn(),
@@ -268,6 +270,53 @@ describe("the archived view", () => {
     expect(await screen.findByRole("alertdialog")).toHaveTextContent("Remove All Archived Posts")
   })
 
+  // Remove All deletes the whole Archive for good: never beside a list that shows only a part of it.
+  test.each([
+    ["a search", { q: "idea 1" }, false],
+    ["a tag", { labels: "11111111-1111-4111-8111-111111111111" }, false],
+    ["a channel", {}, true],
+  ] as const)("offers no Remove All with %s on", async (_name, params, channel) => {
+    listAt({ status: "archived", ...params })
+    stub({ posts: [makePost({ id: "p1", status: "archived" })], hasMore: true })
+    if (channel) {
+      localStorage.setItem(FILTER_KEY, alice.id)
+      vi.mocked(listConnectors).mockResolvedValue({ connectors: [alice, makeXConnector({ id: "conn-b", platform_username: "bob" })] })
+    }
+    renderPage()
+    await screen.findByTestId("card-p1")
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Remove All" })).toBeNull())
+  })
+
+  test("a date range takes Remove All away, and clearing it brings it back once the whole Archive is read", async () => {
+    listAt({ status: "archived" })
+    stub({ posts: [makePost({ id: "p1", status: "archived" })] })
+    renderPage()
+    await screen.findByRole("button", { name: "Remove All" })
+    vi.mocked(listPosts).mockResolvedValue({ posts: [], nextCursor: null, hasMore: false })
+    await userEvent.click(screen.getAllByTestId("date-stub")[0])
+    expect(screen.queryByRole("button", { name: "Remove All" })).toBeNull()
+
+    const whole = deferred<Awaited<ReturnType<typeof listPosts>>>()
+    vi.mocked(listPosts).mockReturnValue(whole.promise)
+    await userEvent.click(await screen.findByRole("button", { name: "Clear filters" }))
+    expect(screen.queryByRole("button", { name: "Remove All" })).toBeNull()
+    await act(async () => whole.resolve({ posts: [makePost({ id: "p1", status: "archived" })], nextCursor: null, hasMore: false }))
+    expect(await screen.findByRole("button", { name: "Remove All" })).toBeInTheDocument()
+  })
+
+  test("a refused Remove All says so and stays open to try again", async () => {
+    listAt({ status: "archived" })
+    stub({ posts: [makePost({ id: "p1", status: "archived" })] })
+    vi.mocked(deleteAllPostsByStatus).mockRejectedValueOnce(new Error("down"))
+    renderPage()
+    await userEvent.click(await screen.findByRole("button", { name: "Remove All" }))
+    const dialog = await screen.findByRole("alertdialog")
+    expect(dialog).toHaveTextContent("every post in your Archive")
+    await userEvent.click(within(dialog).getByRole("button", { name: "Remove All" }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn’t delete", { description: undefined }))
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument()
+  })
+
   test("has no Remove All when there is nothing archived", async () => {
     listAt({ status: "archived" })
     stub({ posts: [] })
@@ -275,6 +324,62 @@ describe("the archived view", () => {
     await waitFor(() => expect(listPosts).toHaveBeenCalled())
     expect(await screen.findByTestId("posts-status-filter")).toHaveTextContent("Archive")
     expect(screen.queryByRole("button", { name: "Remove All" })).toBeNull()
+  })
+})
+
+describe("a list that could not be read", () => {
+  test.each(["all", "drafts", "scheduled", "failed", "archived"])("%s says so with Retry, never an empty state", async (status) => {
+    listAt(status === "all" ? {} : { status })
+    stub({ posts: [makePost({ id: "p1", status: "draft" })] })
+    vi.mocked(listPosts).mockRejectedValueOnce(new Error("offline"))
+    renderPage()
+    const error = await screen.findByTestId("posts-load-error")
+    expect(screen.queryByText(/yet|Nothing/)).toBeNull()
+    expect(screen.queryByRole("button", { name: "Remove All" })).toBeNull()
+    await userEvent.click(within(error).getByRole("button", { name: "Retry" }))
+    expect(await screen.findByTestId("card-p1")).toBeInTheDocument()
+    expect(screen.queryByTestId("posts-load-error")).toBeNull()
+  })
+
+  test("a failed tab never shows the last tab's posts, and a failed refresh keeps its own", async () => {
+    stub()
+    const filter = { connectors: [], filterConnectionId: null, onSelectConnection: vi.fn(), labelIds: [], setLabelIds: vi.fn(),
+      statusFilter: "all" as const, rememberStatusFilter: vi.fn() }
+    const { result, rerender } = renderHook(() => useDraftsFeed(useDraftFilters(filter)))
+    await waitFor(() => expect(result.current.isCurrent).toBe(true))
+
+    vi.mocked(listPosts).mockRejectedValue(new Error("offline"))
+    await act(() => result.current.loadPosts())
+    expect(result.current).toMatchObject({ loadError: false, isCurrent: false })
+    expect(result.current.posts).toHaveLength(1)
+
+    listAt({ status: "drafts" })
+    rerender()
+    await waitFor(() => expect(result.current.loadError).toBe(true))
+    expect(result.current.posts).toEqual([])
+  })
+
+  test("a failed next page waits for its Retry instead of asking again without end", async () => {
+    const io = installLiveIntersectionObserver()
+    try {
+      stub({ hasMore: true })
+      renderPage()
+      await screen.findByTestId("card-p1")
+      vi.mocked(listPosts).mockClear()
+      vi.mocked(listPosts).mockRejectedValue(new Error("offline"))
+      act(() => io.scrollToBottom())
+      const error = await screen.findByTestId("posts-more-error")
+      act(() => io.scrollToBottom())
+      expect(listPosts).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId("card-p1")).toBeInTheDocument()
+
+      vi.mocked(listPosts).mockResolvedValue({ posts: [makePost({ id: "p2" })], nextCursor: null, hasMore: false })
+      await userEvent.click(within(error).getByRole("button", { name: "Retry" }))
+      expect(await screen.findByTestId("card-p2")).toBeInTheDocument()
+      expect(screen.queryByTestId("posts-more-error")).toBeNull()
+    } finally {
+      io.restore()
+    }
   })
 })
 

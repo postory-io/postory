@@ -10,6 +10,7 @@ now and both surfaces call exactly these functions.
 | ``preflight`` | every gate a publish runs, collected — ``raise_first()`` is the web's fail-fast |
 | ``direct`` | ``dispatch_direct_publish`` + the one-active-delivery guard |
 | ``claims`` | the one live delivery claim per (post, account), across BOTH tables |
+| ``takeover`` | Publish now on a post queued for that account: the queued delivery gives way |
 | ``batch`` | ``dispatch_batch`` — one saved version fanned out to several accounts |
 | ``schedule`` | ``schedule_post`` + the grant gate the delivery worker re-runs |
 | ``cancel`` | ``cancel_scheduled_post``, ``cancel_grant_schedules``, ``unschedule_post`` |
@@ -27,9 +28,7 @@ now and both surfaces call exactly these functions.
 from .claims import (
     DeliveryClaim,
     DeliveryClaimConflict,
-    live_claim,
     live_publish_claim,
-    live_schedule_claim,
 )
 from .direct import (
     AlreadyPublishing,
@@ -100,9 +99,7 @@ __all__ = [
     "delivery_status",
     "dispatch_direct_publish",
     "fingerprint_for",
-    "live_claim",
     "live_publish_claim",
-    "live_schedule_claim",
     "live_schedule_for",
     "lock_for_cancel",
     "load_post_for_schedule",

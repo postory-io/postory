@@ -44,7 +44,7 @@ export function CardAccountRows({
             size={18}
             deferUntilVisible
           />
-          <span className="min-w-0 truncate text-[11.5px] text-dim">
+          <span className="ltr-run min-w-0 truncate text-[11.5px] text-dim">
             {atHandle(r.socialConnectionUsername, r.socialConnectionPlatform, r.socialConnectionDisplayName)}
           </span>
           <CardStatusBadge item={r} isDraft={false} overdue={isOverdue(r, now)} className="shrink-0" />

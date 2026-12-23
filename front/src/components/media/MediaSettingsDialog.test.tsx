@@ -71,7 +71,7 @@ describe("Media settings", () => {
     server.use(
       http.get(api("/api/media-library/retention"), () => HttpResponse.json(PERIODS)),
       http.get(api("/api/media-library/retention/preview"), () => HttpResponse.json({
-        files: 2, bytes: 4096, posts: [{ id: "p1", title: "Old draft" }], chats: [],
+        files: 2, bytes: 4096, posts: [{ id: "p1", title: "Old draft" }, { id: "p2", title: "" }], chats: [],
       })),
       http.put(api("/api/media-library/retention"), () => HttpResponse.json({ ...PERIODS, library: 90 })),
     )
@@ -80,6 +80,7 @@ describe("Media settings", () => {
     await choose(dialog, "Delete them after", "90 days")
     const row = within(dialog).getByTestId("media-retention-library")
     expect(within(row).getByRole("link", { name: "Old draft" })).toBeInTheDocument()
+    expect(within(row).getByRole("link", { name: "Post without text" })).toHaveAttribute("href", expect.stringContaining("p2"))
     expect((await requests.matching("/retention/preview"))[0].searchParams).toEqual({ kind: "library", days: "90" })
     expect(await saves(requests)).toEqual([])
     await userEvent.click(within(row).getByRole("button", { name: "Apply cleanup setting" }))
@@ -205,9 +206,9 @@ describe("Media settings default folder", () => {
 const detail = (over: Partial<MediaAssetDetail> = {}): MediaAssetDetail => ({
   ...file({}), duplicate: false, keep_in_library: true, source: "upload", posts: [], folder: null, ai: null, ...over,
 } as MediaAssetDetail)
-const detailReturns = (body: MediaAssetDetail | (() => Response), library = 0) => server.use(
+const detailReturns = (body: MediaAssetDetail | (() => Response), periods: Partial<typeof PERIODS> = {}) => server.use(
   http.get(api(`/api/media-library/${ID}`), () => (typeof body === "function" ? body() : HttpResponse.json(body))),
-  http.get(api("/api/media-library/retention"), () => HttpResponse.json({ ...PERIODS, library })),
+  http.get(api("/api/media-library/retention"), () => HttpResponse.json({ ...PERIODS, ...periods })),
 )
 
 describe("MediaPreviewDialog keep", () => {
@@ -220,7 +221,7 @@ describe("MediaPreviewDialog keep", () => {
       onClose={() => undefined} onChanged={(asset) => changed.push(asset)} onDelete={() => undefined} />)
     expect(screen.getByTestId("media-preview-deletes")).toHaveTextContent(/^Auto-delete[A-Z][a-z]{2} \d{1,2}, \d{4}$/)
     await userEvent.click(screen.getByRole("button", { name: "More actions" }))
-    await userEvent.click(await screen.findByRole("menuitem", { name: /^Keep in library/ }))
+    await userEvent.click(await screen.findByRole("menuitem", { name: /^Use library auto-delete settings/ }))
     expect(changed).toEqual([expect.objectContaining({ keep_in_library: true, auto_delete_at: null })])
     expect((await requests.matching("/media-library")).filter((r) => r.method === "PATCH")[0].jsonBody).toEqual({ keep_in_library: true })
   })
@@ -241,25 +242,22 @@ describe("MediaPreviewDialog keep", () => {
       onClose={() => undefined} onChanged={() => undefined} onDelete={() => undefined} />)
     expect(screen.getByTestId("media-preview-deletes")).toHaveTextContent(/^Auto-deleteKept until you delete it$/)
     await userEvent.click(screen.getByRole("button", { name: "More actions" }))
-    expect(await screen.findByRole("menuitem", { name: /^Move out of library/ })).toBeInTheDocument()
+    expect(await screen.findByRole("menuitem", { name: /^Use post auto-delete settings/ })).toBeInTheDocument()
   })
 
-  it("says what Keep does by the library's own period, a line under it in the ⋯", async () => {
-    detailReturns(detail())
-    const user = userEvent.setup()
-    const view = renderWithProviders(<MediaPreviewDialog asset={file({ keep_in_library: false })}
+  it.each([
+    [false, {}, "Use library auto-delete settingsLibrary auto-delete is off: it stays until you delete it."],
+    [false, { library: 90 }, "Use library auto-delete settingsDeleted after 90 days unused, never while a draft uses it."],
+    [true, {}, "Use post auto-delete settingsDeleted after 30 days unused, never while a draft uses it."],
+    [true, { drafts: 60 }, "Use post auto-delete settingsDeleted after 30 days unused, or 60 days after its draft was last edited."],
+    [true, { drafts: 60, published: 0 }, "Use post auto-delete settingsDeleted only 60 days after its draft was last edited."],
+    [true, { published: 0 }, "Use post auto-delete settingsPost auto-delete is off: it stays until you delete it."],
+  ])("says what the auto-delete switch puts the file under (in the library: %s, %o)", async (kept, periods, text) => {
+    detailReturns(detail(), periods)
+    renderWithProviders(<MediaPreviewDialog asset={file({ keep_in_library: kept })}
       onClose={() => undefined} onChanged={() => undefined} onDelete={() => undefined} />)
-    await user.click(screen.getByRole("button", { name: "More actions" }))
-    await waitFor(async () => expect(await screen.findByTestId("media-preview-keep")).toHaveTextContent(
-      "Keep in libraryTurns auto-delete off: it stays until you delete it."))
-    view.unmount()
-
-    detailReturns(detail(), 90)
-    renderWithProviders(<MediaPreviewDialog asset={file({ keep_in_library: true })}
-      onClose={() => undefined} onChanged={() => undefined} onDelete={() => undefined} />)
-    await user.click(screen.getByRole("button", { name: "More actions" }))
-    await waitFor(async () => expect(await screen.findByTestId("media-preview-keep")).toHaveTextContent(
-      "Move out of libraryDeleted only after 90 days unused."))
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }))
+    await waitFor(async () => expect(await screen.findByTestId("media-preview-keep")).toHaveTextContent(text))
   })
 })
 

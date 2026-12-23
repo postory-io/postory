@@ -406,6 +406,13 @@
     return box;
   }
 
+  /* The posts whose counts were never read: said, not summed as zeros. */
+  function leftOut() {
+    if (!(num(state.no_metrics) && state.no_metrics > 0)) return "";
+    return state.no_metrics + (state.no_metrics === 1 ? " post has" : " posts have") + " no stats yet and " +
+      (state.no_metrics === 1 ? "is" : "are") + " left out";
+  }
+
   function notes() {
     var bits = [];
     var t = state.totals || {};
@@ -415,10 +422,8 @@
       if (num(c)) line += " (" + (c > 0 ? "+" : c < 0 ? "−" : "") + pct(Math.abs(c)) + " vs previous)";
       bits.push(line);
     }
-    if (num(state.no_metrics) && state.no_metrics > 0) {
-      bits.push(state.no_metrics + (state.no_metrics === 1 ? " post has" : " posts have") + " no stats yet and " +
-        (state.no_metrics === 1 ? "is" : "are") + " left out");
-    }
+    var left = leftOut();
+    if (left) bits.push(left);
     var base = state.baseline || {};
     var what = state.stream === "replies" ? "replies" : "posts";
     if (base.held_since) {
@@ -497,15 +502,17 @@
   function accountRow(a) {
     var t = a.totals || {}, c = a.change || {}, f = a.followers || {};
     var hidden = a.views_available === false;
+    var unread = !t.items && a.no_metrics > 0, none = "No stats yet";
     var r = el("div", "pf-acc-row");
     r.appendChild(K.byline(a, { size: 28 }));
     r.appendChild(cell("Followers", f.end, num(f.change) && f.change !== 0 ? signed(f.change, full(Math.abs(f.change))) : "",
       f.change > 0, "Not read yet"));
-    r.appendChild(cell(state.stream === "replies" ? "Replies" : "Posts", num(t.items) ? t.items : 0));
-    r.appendChild(cell("Views", hidden ? null : num(t.views) ? t.views : 0,
+    r.appendChild(cell(state.stream === "replies" ? "Replies" : "Posts", unread ? null : num(t.items) ? t.items : 0, "", false, none));
+    r.appendChild(cell("Views", hidden || unread ? null : num(t.views) ? t.views : 0,
       !hidden && num(c.views) && c.views !== 0 ? signed(c.views, pct(Math.abs(c.views))) : "", c.views > 0,
-      K.netName(a.platform) + " doesn't count views"));
-    r.appendChild(cell("Engagement", num(t.engagement) ? t.engagement : 0, num(a.rate) ? pct(a.rate) + " rate" : "", false));
+      hidden ? K.netName(a.platform) + " doesn't count views" : none));
+    r.appendChild(cell("Engagement", unread ? null : num(t.engagement) ? t.engagement : 0,
+      num(a.rate) ? pct(a.rate) + " rate" : "", false, none));
     return r;
   }
 
@@ -513,10 +520,13 @@
     var t = state.totals || {};
     var rows = state.accounts || [];
     var counted = rows.some(function (a) { return a.views_available !== false; });
+    var unread = !t.items && state.no_metrics > 0, none = "No stats yet";
     var tiles = el("div", "pf-tiles");
-    tiles.appendChild(tile("", state.stream === "replies" ? "Replies" : "Posts", num(t.items) ? t.items : 0));
-    tiles.appendChild(tile("views", "Views", counted ? t.views : null, { why: "These networks don't count views" }));
-    tiles.appendChild(tile("engagement", "Engagement", t.engagement, { title: "Likes, replies, reposts and quotes" }));
+    tiles.appendChild(tile("", state.stream === "replies" ? "Replies" : "Posts", unread ? null : num(t.items) ? t.items : 0, { why: none }));
+    tiles.appendChild(tile("views", "Views", counted && !unread ? t.views : null,
+      { why: counted ? none : "These networks don't count views" }));
+    tiles.appendChild(tile("engagement", "Engagement", unread ? null : t.engagement,
+      { title: "Likes, replies, reposts and quotes", why: none }));
     var table = el("section", "pf-panel pf-acc");
     var head = table.appendChild(el("div", "pf-acc-row pf-acc-head"));
     head.appendChild(el("span", null, "Account"));
@@ -525,7 +535,8 @@
     var old = num(state.stale) && state.stale > 0
       ? (state.stale === rows.length ? "These numbers may be out of date" : state.stale + " of " + rows.length + " accounts may be out of date") +
         ". Ask about one account to refresh it." : "";
-    return K.widget(K.header("Postory", headline()), tiles, table, old ? el("p", "pk-notice", old) : null, topPanel());
+    var said = [leftOut(), old].filter(Boolean).join(". ");
+    return K.widget(K.header("Postory", headline()), tiles, table, said ? el("p", "pk-notice", said) : null, topPanel());
   }
 
   function render() {
@@ -569,8 +580,9 @@
       return { platform: platform, handle: R.handle(e.handle, platform), totals: rawCounts(e.totals, keys),
                rate: R.num(e.engagement_rate_pct), change: rawCounts(e.change_pct, ["views", "engagement"]),
                followers: rawCounts(e.followers, ["end", "change"]),
-               views_available: e.views_available === false ? false : undefined };
+               views_available: e.views_available === false ? false : undefined, no_metrics: R.num(e.no_metrics) };
     });
+    out.no_metrics = R.num(R.obj(body.excluded).no_metrics);
     out.stale = R.rows(body.accounts).filter(function (e) { return R.obj(e.freshness).stale === true; }).length || undefined;
     out.top = rawTop(body.top).map(function (item, i) {
       var e = R.rows(body.top)[i];

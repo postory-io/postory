@@ -6,20 +6,19 @@ Neither could see the other: ``publish_tasks`` and ``scheduled_posts`` are
 separate tables with separate uniqueness, so a direct publish and a queued
 delivery for the same pair both passed their own guard and both reached X.
 
-This module is the question both writers now ask — *is anything already claiming
-this (post, account)?* — asked under ``locks.delivery_lock``, which is what makes
-the two writers see each other instead of racing. There is deliberately no
-cross-table constraint: Postgres has none that spans two tables, so enforcing it
-in the database would mean a claims table or a trigger — a new durable object,
-its own backfill and its own failure modes — for a window the shared advisory
-lock already closes.
+Both writers take ``locks.delivery_lock`` first, which is what makes them see each
+other instead of racing. There is deliberately no cross-table constraint: Postgres
+has none that spans two tables, so enforcing it in the database would mean a claims
+table or a trigger for a window the shared advisory lock already closes.
 
-**What counts as a claim** is narrower than "an active row", and the difference
-is the ``reminder`` mode. The scheduler only ever picks up ``mode == "auto"``
-(``tasks/scheduler.py``), so a reminder row never sends by itself: it notifies
-the user and waits for them to publish. Counting it as a claim would refuse
-exactly that publish and make "Remind to post" undeliverable. A ``publishing``
-row of either mode IS at the platform right now, so it is a claim.
+* a **schedule** asked for while a direct publish is out is refused
+  (:func:`live_publish_claim`, :class:`DeliveryClaimConflict`);
+* a **direct publish** asked for while a delivery is queued takes its place in the
+  same transaction (``takeover.py``), and is refused only while that delivery is
+  being sent or must itself be resumed.
+
+A ``reminder`` row is no claim: the scheduler only picks up ``mode == "auto"``
+(``tasks/scheduler.py``), so it notifies the user and waits for them to publish.
 
 Same-table uniqueness is unchanged and still stricter: a post still has at most
 one ACTIVE scheduled row per account, reminder or not.
@@ -69,14 +68,6 @@ class DeliveryClaimConflict(CodedHTTPException):
             ),
             code=DELIVERY_CLAIMED,
         )
-
-
-def _scheduled_claim_clause():
-    """The scheduled rows that deliver on their own, or are delivering now."""
-    return or_(
-        ScheduledPost.status == "publishing",
-        and_(ScheduledPost.status == "pending", ScheduledPost.mode == "auto"),
-    )
 
 
 def live_publish_claim(
@@ -198,43 +189,11 @@ def _uuids(values) -> list[UUID]:
     return out
 
 
-def live_schedule_claim(
-    db, post_id, connection_id, *, exclude_id=None
-) -> Optional[DeliveryClaim]:
-    """A ``scheduled_posts`` row holding this pair's slot, or ``None``."""
-    query = db.query(ScheduledPost).filter(
-        ScheduledPost.post_id == post_id,
-        ScheduledPost.social_connection_id == connection_id,
-        _scheduled_claim_clause(),
-    )
-    if exclude_id is not None:
-        query = query.filter(ScheduledPost.id != exclude_id)
-    row = query.order_by(ScheduledPost.scheduled_at.asc()).first()
-    if row is None:
-        return None
-    return DeliveryClaim(
-        kind="schedule", id=row.id, status=row.status, mode=row.mode
-    )
-
-
-def live_claim(
-    db, post_id, connection_id, *, exclude_task_id=None, exclude_schedule_id=None
-) -> Optional[DeliveryClaim]:
-    """The one live claim on this (post, account), from either table."""
-    return live_publish_claim(
-        db, post_id, connection_id, exclude_id=exclude_task_id
-    ) or live_schedule_claim(
-        db, post_id, connection_id, exclude_id=exclude_schedule_id
-    )
-
-
 __all__ = [
     "DeliveryClaim",
     "DeliveryClaimConflict",
     "delivered_accounts",
-    "live_claim",
     "live_publish_claim",
-    "live_schedule_claim",
     "publishing_accounts",
     "refusal_for_copy",
     "unconfirmed_accounts",

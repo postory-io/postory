@@ -8,11 +8,12 @@
  * of its rows, and the rows themselves in `rows` for whatever acts per account
  * (the menu's Stats and Delete from the platform, the Day card's inline
  * actions, a drag that moves them together). A row at another time stays its
- * own card; a draft is one card already.
+ * own card, one that went out far from its plan too; a draft is one card already.
  *
  * Pure: the feed keeps its rows (patches and refetches work on them) and every
  * view groups what it is about to draw.
  */
+import { isSameDay } from "date-fns";
 import { postsOnePart } from "@/lib/accountParts";
 import { platformRank } from "@/lib/platformNames";
 import type { CalendarPostItem } from "@/types/calendar";
@@ -35,10 +36,22 @@ export function worstStatus(statuses: Status[]): Status {
   return statuses.every((s) => s === "cancelled") ? "cancelled" : "skipped";
 }
 
-/** The key rows of one card share. Drafts and direct deliveries never merge. */
+/** Accounts sent for one planned time go out minutes apart (a video's upload, a retry): still one card. */
+const NEAR_PLAN_MS = 60 * 60_000;
+
+/**
+ * The key rows of one card share. Drafts and direct deliveries never merge. A
+ * row that went out on another day than planned, or over an hour from it, sits
+ * where it really went out, with the accounts that went out in that same hour.
+ */
 function groupKey(it: CalendarPostItem): string | null {
   if (it.postStatus || it.delivery) return null;
-  return `${it.postId}|${new Date(it.scheduledAt).getTime()}`;
+  const plan = new Date(it.scheduledAt);
+  const key = `${it.postId}|${plan.getTime()}`;
+  if (!it.publishedAt) return key;
+  const out = new Date(it.publishedAt);
+  const near = Math.abs(out.getTime() - plan.getTime()) <= NEAR_PLAN_MS && isSameDay(out, plan);
+  return near ? key : `${key}|${it.date}T${(it.startTime ?? "").slice(0, 2)}`;
 }
 
 function byAccount(a: CalendarPostItem, b: CalendarPostItem): number {

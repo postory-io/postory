@@ -35,6 +35,7 @@ import { CardStatusIcon } from "./CardStatusIcon";
 import { cardStatusKind, cardStatusTitle } from "./cardStatus";
 import { usePostCardState } from "./usePostCardState";
 import { useCardDelete } from "./useCardDelete";
+import { useCardPublishNow } from "./useCardPublishNow";
 import { useDirectRetry } from "./useDirectRetry";
 import { useDuplicatePost } from "./useDuplicatePost";
 import { useCalendarCards } from "../calendarCardsContext";
@@ -85,7 +86,7 @@ const TOKEN = /(https?:\/\/\S+|www\.\S+|[@#][\p{L}\p{N}_.]*[\p{L}\p{N}_])/u;
 function PostText({ text, className }: { text: string; className?: string }) {
   const parts = text.split(new RegExp(TOKEN.source, "gu"));
   return (
-    <p data-testid="card-text" className={cn("min-w-0 [overflow-wrap:anywhere]", className)}>
+    <p dir="auto" data-testid="card-text" className={cn("min-w-0 [overflow-wrap:anywhere]", className)}>
       {parts.map((part, i) =>
         i % 2 === 1 ? (
           <span key={i} className="text-foreground-tertiary">
@@ -162,7 +163,10 @@ function CalendarPostCardInner({
   // A group's account line runs Publish now (the approval read, its confirms):
   // the card keeps its peek shut as it does for the menu.
   const [rowFlows, setRowFlows] = useState(0);
-  const held = menuOpen || rowFlows > 0;
+  const del = useCardDelete(item, onChanged, () => onClick(item));
+  // The peek's Publish now; its flow holds the peek shut too.
+  const { canPublishNow, publishNow } = useCardPublishNow(item, del.delivery, () => onClick(item));
+  const held = menuOpen || rowFlows > 0 || del.delivery.publishFlow;
   // Where the panel opens, measured as it opens (peekPlacement).
   const [placement, setPlacement] = useState<PeekPlacement>({ side: "right", align: "start" });
   const [frame, setFrame] = useState<PeekFrame | null>(null);
@@ -211,7 +215,6 @@ function CalendarPostCardInner({
     else window.dispatchEvent(new CustomEvent(PUBLISH_BATCH_FINISHED_EVENT, { detail: { postId: item.postId } }));
   };
   const dup = useDuplicatePost(item, { onDuplicate, refresh, onDone: () => setPanel(null) });
-  const del = useCardDelete(item, onChanged);
   // A failed Publish now: the peek retries it.
   const directRetry = useDirectRetry(item, onChanged, () => setPanel(null));
   const reschedule =
@@ -315,8 +318,8 @@ function CalendarPostCardInner({
       // time and the status, then the copy and the networks.
       // No "⋯" of its own (a row has no room for a 32px button):
       // the row is the target, and its peek — on hover, "P" or a tap — carries
-      // its moves (Open, Reschedule…, Duplicate, Share preview, Archive/Remove);
-      // the rest (Retry, Publish now, Tags) are the composer's, behind Open.
+      // its moves (Open, Publish now…, Reschedule…, Duplicate, Share preview,
+      // Archive/Remove); the rest (Retry, Tags) are the composer's, behind Open.
       <div className="flex min-h-[24px] min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 py-0.5 pl-1 pr-1 pointer-coarse:min-h-11 @max-[9.5rem]:gap-x-1">
         <CardSourceMark item={item} size={15} />
         {timeEl}
@@ -335,7 +338,7 @@ function CalendarPostCardInner({
         )}
         {/* Narrow: a break after the status starts the second line. */}
         <span aria-hidden className="hidden h-0 basis-full @max-[12rem]:order-3 @max-[12rem]:block" />
-        <span className={cn("min-w-0 flex-1 truncate text-[11.5px] leading-snug @max-[12rem]:order-4", textTone)}>{text}</span>
+        <span dir="auto" className={cn("min-w-0 flex-1 truncate text-[11.5px] leading-snug @max-[12rem]:order-4", textTone)}>{text}</span>
         <CardGlyphs item={item} state={state} className="shrink-0 @max-[14rem]:hidden" />
         {!mediaFirst && media.length > 0 && (
           <CardMediaThumb media={media} className={cn("size-6", oneLine ? "@max-[12rem]:hidden" : "@max-[11rem]:hidden")} />
@@ -372,7 +375,7 @@ function CalendarPostCardInner({
           </span>
         )}
         {rich && state.rows.length === 1 && !unscheduled && (
-          <span className="min-w-0 truncate text-[11.5px] text-dim">
+          <span className="ltr-run min-w-0 truncate text-[11.5px] text-dim">
             {atHandle(item.socialConnectionUsername, item.socialConnectionPlatform, item.socialConnectionDisplayName)}
           </span>
         )}
@@ -651,6 +654,10 @@ function CalendarPostCardInner({
                 setPanel(null);
                 onClick(item);
               }}
+              onPublishNow={canPublishNow ? () => {
+                setPanel(null);
+                publishNow();
+              } : undefined}
               onReschedule={reschedule}
               retry={directRetry && { busy: directRetry.busy, start: () => void directRetry.start() }}
               onDuplicate={() => void dup.duplicate()}

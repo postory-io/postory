@@ -176,10 +176,12 @@ def _image(card: dict):
 
 
 def _ask(user_id: str, session_id: str, state: dict, image, part: int = 1,
-         card: Optional[dict] = None) -> tuple[dict, Optional[list]]:
+         card: Optional[dict] = None, elements: bool = False) -> tuple[dict, Optional[list]]:
     """One row (its own DB session, on a worker thread): ``(turn state, the registry with
     its base photos numbered, or None)``; raises the request's coded refusal. ``card``: its
-    further places and what it is a version of (``image_place``)."""
+    further places and what it is a version of (``image_place``). ``elements``: an
+    ``@slug`` the agent wrote in the prompt brings that element's words and images
+    (``element_photos.for_image``), as the agent is told it does (``elements_index``)."""
     from app.database import SessionLocal
     from app.models.user import User
     from app.services.chat_attachments import registry
@@ -201,7 +203,7 @@ def _ask(user_id: str, session_id: str, state: dict, image, part: int = 1,
                 "target": image.target.model_copy(update={"kind": "post", "post_id": first["post_id"]}),
                 "replace_media_id": uuid.UUID(first["replace_media_id"]) if first.get("replace_media_id") else None,
             })
-        row, _created, bases = chat_turn.request(db, user, session_id, state, image, part=part)
+        row, _created, bases = chat_turn.request(db, user, session_id, state, image, part=part, elements=elements)
         entries = turn_photos_delta(state, [], None, bases).get(registry.REGISTRY_KEY) if bases else None
         version = card.get("version_of")
         if version is None and card.get("version_media"):
@@ -292,7 +294,9 @@ async def request(state: Any, cards: list[dict]) -> tuple[list[dict], list[tuple
         try:
             turn, numbered = await asyncio.to_thread(
                 _ask, str(state.get("_user_id")), str(state.get("_session_id")), _view(state), _image(card),
-                int((card.get("target") or {}).get("part") or 1), card)
+                int((card.get("target") or {}).get("part") or 1), card,
+                # A carousel slide's quoted words are drawn as they stand, an @name among them too.
+                slide is None)
         except Exception as exc:  # noqa: BLE001 - a coded refusal is the image's card; anything else propagates
             code = _code(exc)
             if code is None:

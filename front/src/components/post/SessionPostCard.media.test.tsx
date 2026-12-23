@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { deleteMedia, getPostMedia, uploadFile } from "@/services/media"
+import { changeMediaPicture, deleteMedia, getPostMedia, uploadFile } from "@/services/media"
 import { getPost } from "@/services/posts"
 import { getSession } from "@/services/sessions"
 import { listScheduledPosts } from "@/services/scheduled-posts"
@@ -33,6 +33,13 @@ vi.mock("@/services/media", async (importOriginal) => ({
   })),
   getPostMedia: vi.fn(async () => []),
   deleteMedia: vi.fn(async () => undefined),
+  changeMediaPicture: vi.fn(),
+}))
+// The window itself is BackdropDialog.test's: here its result only.
+vi.mock("@/components/media/backdrop/useBackdropWindow", () => ({
+  useBackdropWindow: (_source: string, onDone: (image: object, target: object) => void) => ({
+    start: (target: object) => onDone({ id: "framed-asset" }, target), dialog: null,
+  }),
 }))
 // Re-upload's native file picker answers with a new video.
 vi.mock("@/components/post/pickReplacementMedia", () => ({
@@ -63,6 +70,24 @@ function dropImage() {
 }
 
 describe("Studio card media", () => {
+  it.each([
+    ["a post", post, "m-1"],
+    ["a thread's second part", { ...post, parts: ["Part one", "Part two"], isThread: true } as SessionPost, "m-2"],
+  ])("puts the picture of %s on a background right on the card", async (_name, card, mediaId) => {
+    const image = makePostMedia({ id: mediaId, altText: "Bare", status: "uploaded" })
+    const raw = (url: string) => ({
+      id: mediaId, public_url: url, media_type: "image", mime_type: "image/jpeg", file_size: 1000,
+      file_name: "a.jpg", status: "uploaded", position: 0, uploaded_at: null, expires_at: null, alt_text: "Bare",
+    }) as never
+    vi.mocked(getPostMedia).mockResolvedValueOnce([raw("https://cdn/bare")] as never)
+    vi.mocked(getPost).mockResolvedValue({ id: "shadow-1", content: "Part one", media: [], segments: [{ id: "seg-2", content: "Part two", media: card.isThread ? [image] : [] }] } as never)
+    vi.mocked(changeMediaPicture).mockResolvedValue(raw("https://cdn/framed"))
+    renderWith(<SessionPostCard post={card} sessionId="studio-session" onRegenerate={vi.fn()} />, { auth: true, referenceData: true })
+    fireEvent.click(await screen.findByTestId("media-put-on-background"))
+    await waitFor(() => expect(changeMediaPicture).toHaveBeenCalledWith("shadow-1", mediaId, "framed-asset", "studio-session"))
+    await waitFor(() => expect(screen.getByAltText("Bare")).toHaveAttribute("src", expect.stringContaining("framed")))
+  })
+
   it.each([
     ["a saved card uploads to its saved draft", saved, "saved-draft"],
     ["an unsaved card uploads to its shadow", post, "shadow-1"],

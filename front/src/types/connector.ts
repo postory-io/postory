@@ -59,6 +59,8 @@ export interface ConnectorResponse {
   // for, `publish_limit` refused past, `tier` premium / free / unknown on X.
   // Null on a platform without a provider.
   text_limits?: ConnectionTextLimits | null;
+  /** What the open post's Mastodon content warning takes off `text_limits` (`withContentWarnings`). */
+  contentWarningChars?: number;
   media_item_limit?: number | null;
   capability_states?: Record<string, CapabilityState> | null;
   /** Instagram only: the way the row was connected, so Reconnect opens the
@@ -106,6 +108,9 @@ export interface ThreadsPost {
   // Bluesky (no view counts). Absent means the counts are real.
   metrics_available?: boolean;
   views_available?: boolean;
+  // Postory's own record of a post it just published: its zeros were never
+  // read from the network (`x_data/content.py`). Present only when true.
+  provisional?: boolean;
   // X reply-only fields (populated by fetch_x_replies).
   is_reply?: boolean;
   is_repost?: boolean;

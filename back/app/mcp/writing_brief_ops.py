@@ -151,8 +151,10 @@ def platform_facts(conn) -> dict:
     notes += provider.writing_notes
     if text.max_links is not None:
         notes.append(f"At most {text.max_links} links per post.")
-    if text.counting == "graphemes":
+    if text.unit == "graphemes":
         notes.append("The limit counts graphemes (an emoji is one).")
+    if text.counting == "mastodon_weighted":
+        notes.append("A link counts as 23 and @user@server as @user.")
     if not threads:
         notes.append(f"One post per publish: no threads. {networks.media_rules([platform])}")
     if notes:

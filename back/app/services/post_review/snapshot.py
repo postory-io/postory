@@ -12,8 +12,13 @@ schedule is a change the owner sees as ``changed_since``. The public fields are
 The fingerprint is S of canonical JSON in which each account's content
 is bound to its connection id, and each media to its id and file checksum: so
 moving the same text to another account with identical display fields (two
-LinkedIn accounts of one name) is a change. That input is private: no
-connection or media id reaches the public answer.
+LinkedIn accounts of one name) is a change. So is any setting that goes out with
+the post, seen by the client or not (a title, a board, who may reply). That input
+is private: no connection, media or board id reaches the public answer.
+
+A request is compared by the rule its own copy was made with (``"v"``): version 1
+kept no settings, so it is measured without them, else every earlier approval
+would read as changed the day settings were added.
 
 An account of a ``limited_use`` network (YouTube, privacy §14k) is not named in
 the stored copy, which outlives a Disconnect and a rename: it keeps a private
@@ -31,7 +36,7 @@ from sqlalchemy.orm import Session
 
 from app.models.post import Post
 
-SNAPSHOT_VERSION = 1
+SNAPSHOT_VERSION = 2
 #: What names an account in ``account_view``.
 _IDENTITY = {"handle": "platform_username", "display_name": "platform_display_name",
              "avatar_url": "platform_avatar_url"}
@@ -82,14 +87,35 @@ def _checksums(db: Session, post: Post, media_ids: list) -> dict[str, list]:
     return {str(mid): [key, size, etag] for mid, key, size, etag in rows}
 
 
-def build(db: Session, post: Post) -> tuple[dict[str, Any], str]:
-    """``(snapshot, fingerprint)`` of the draft as it is now.
+def _settings(post: Post, conn, plan, kind: str | None) -> dict[str, Any]:
+    """The account's settings that go out with the post, only those that differ from the defaults.
+    The kind of post is the one it resolves to: "Post" picked by hand and left unpicked are the same post.
+    What the creator picks at each send (TikTok's audience) is no part of the draft."""
+    from app.services.networks.registry import PROVIDERS
+    from app.services.post_public_look import sent_settings
+    from app.services.post_variants import effective_connection_settings
+
+    provider = PROVIDERS.get(conn.platform)
+    if provider is None:
+        return {}
+    options = effective_connection_settings(post, conn.id)
+    if not options["community_id"] or options["share_with_followers"]:
+        options.pop("share_with_followers")
+    kept = {name: value for name, value in options.items()
+            if name in provider.setting_keys() and (value or name == "share_with_followers")}
+    kept.update(sent_settings(plan), post_type=kind)
+    return {name: value for name, value in kept.items() if name not in provider.creator_preview_keys()}
+
+
+def build(db: Session, post: Post, version: int = SNAPSHOT_VERSION) -> tuple[dict[str, Any], str]:
+    """``(snapshot, fingerprint)`` of the draft as it is now; the fingerprint by ``version``'s rule.
 
     ``snapshot``: ``{"v", "accounts": [account_view + "key", each media with
-    its private "ref": {"id", "key"}]}`` — the stored copy, the post media id
-    and its object key; ``public_snapshot`` strips it.
+    its private "ref": {"id", "key"}, a cover's object key in "cover_ref"]}`` — the
+    stored copy, the post media id and its object key; ``public_snapshot`` strips them.
     """
     from app.services.networks.registry import limited_use
+    from app.services.post_public_look import cover_file
     from app.services.post_share_links import account_view, media_rows
 
     plans = _draft_plans(db, post)
@@ -98,7 +124,9 @@ def build(db: Session, post: Post) -> tuple[dict[str, Any], str]:
     sums = _checksums(db, post, all_ids)
     accounts, private = [], []
     for index, (conn, plan) in enumerate(plans):
-        view = account_view(conn, plan, media)
+        view = account_view(db, conn, plan, media)
+        if view["cover_url"]:
+            view["cover_ref"] = cover_file(db, conn, plan).r2_key
         for part_view, part in zip(view["parts"], plan):
             shown = [str(mid) for mid in part[1] or [] if str(mid) in media]
             for item, ref in zip(part_view["media"], shown):
@@ -117,13 +145,19 @@ def build(db: Session, post: Post) -> tuple[dict[str, Any], str]:
                     }
                     for part in plan
                 ],
+                **({"settings": _settings(post, conn, plan, (view["post_type"] or {}).get("kind"))} if version > 1 else {}),
             }
         )
     return {"v": SNAPSHOT_VERSION, "accounts": accounts}, _digest(private)
 
 
-def fingerprint(db: Session, post: Post) -> str:
-    return build(db, post)[1]
+def fingerprint(db: Session, post: Post, version: int = SNAPSHOT_VERSION) -> str:
+    return build(db, post, version)[1]
+
+
+def changed_since(db: Session, post: Post, request) -> bool:
+    """Whether the draft is no longer what ``request`` froze, by its own copy's rule."""
+    return fingerprint(db, post, (request.snapshot or {}).get("v", 1)) != request.fingerprint
 
 
 def _digest(private: list) -> str:
@@ -140,7 +174,9 @@ def _ref(item: dict) -> tuple:
 
 
 def accounts(db: Session, owner_id, snapshot: dict) -> list[dict[str, Any]]:
-    """The snapshot's accounts as shown: one kept by reference is named as it is now, and its ref dropped."""
+    """The snapshot's accounts as shown: one kept by reference is named as it is now, and its ref dropped.
+    ``handle_prefix`` is the network's, not the post's: a copy from before it was kept gets it too."""
+    from app.services.publish_failure_alert import handle_prefix_of
     from app.models.social_connection import SocialConnection
 
     kept = snapshot.get("accounts") or []
@@ -149,7 +185,8 @@ def accounts(db: Session, owner_id, snapshot: dict) -> list[dict[str, Any]]:
         SocialConnection.user_id == owner_id, SocialConnection.id.in_(refs))} if refs else {}
     shown = []
     for account in kept:
-        public = {name: value for name, value in account.items() if name != "ref"}
+        public = {"handle_prefix": handle_prefix_of(account.get("platform")),
+                  **{name: value for name, value in account.items() if name != "ref"}}
         if account.get("ref") in live:
             public.update({name: getattr(live[account["ref"]], column) for name, column in _IDENTITY.items()})
         shown.append(public)
@@ -210,7 +247,7 @@ def public_snapshot(db: Session, owner_id, snapshot: dict) -> list[dict[str, Any
         for item in part.get("media") or []
     ]
     ids = {mid for mid, _ in refs if mid}
-    keys = {key for _, key in refs if key}
+    keys = {key for _, key in refs if key} | {account["cover_ref"] for account in shown if account.get("cover_ref")}
     live_ids, live_keys = set(), set()
     if ids:
         live_ids = {
@@ -249,8 +286,11 @@ def public_snapshot(db: Session, owner_id, snapshot: dict) -> list[dict[str, Any
                     public["url"] = None
                 items.append(public)
             parts.append({**part, "media": items})
+        cover = account.pop("cover_ref", None)
+        if cover and cover not in live_keys:
+            account["cover_url"] = None
         out.append({**account, "parts": parts})
     return out
 
 
-__all__ = ["SNAPSHOT_VERSION", "accounts", "build", "fingerprint", "forget_names", "public_snapshot"]
+__all__ = ["SNAPSHOT_VERSION", "accounts", "build", "changed_since", "fingerprint", "forget_names", "public_snapshot"]

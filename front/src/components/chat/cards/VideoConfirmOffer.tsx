@@ -27,7 +27,7 @@ import { realPersonFill } from "./videoCardFills";
 import { dropTiles, refsOf, refTiles, sameRefs, withRefs, type OfferRefs } from "./videoOfferRefs";
 import { VideoOfferReferences } from "./VideoOfferReferences";
 import { VideoFrames, videoMakingProps, VideoProgress, videoSpecParts, type VideoCardActions } from "./videoCardParts";
-import { videoRunning, type VideoCardOverride, type VideoCardRun, type StartVideoInput } from "./videoCardRun";
+import { cardLimits, videoRunning, type VideoCardOverride, type VideoCardRun, type StartVideoInput } from "./videoCardRun";
 
 /** What one press sends: the exact prompt, the settings and the references. */
 interface Draft {
@@ -434,7 +434,7 @@ export function VideoConfirmOffer({
 
         <div aria-live="polite" className="text-xs empty:hidden">
           {reason ? (
-            <p className="text-destructive" data-testid="video-offer-failed">{aiVideoFailureText(reason, intl, { model: generation?.model ?? shown.model, catalogue })}</p>
+            <p className="text-destructive" data-testid="video-offer-failed">{aiVideoFailureText(reason, intl, { model: generation?.model ?? shown.model, catalogue, ...cardLimits(run, generation) })}</p>
           ) : canStart && short ? (
             <p className="text-dim" data-testid="video-offer-short">
               {formatMessage({ id: "ai_video.chat.short", defaultMessage: "Not enough credits for this video." })}

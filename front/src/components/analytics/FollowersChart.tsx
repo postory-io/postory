@@ -47,13 +47,13 @@ export function followerTickLabels(intl: IntlShape, ticks: number[]): string[] {
 /**
  * Followers on each day Postory read the profile, over the period. Days with
  * no reading are not drawn (the history never invents a day): the line joins
- * the readings it has. Fewer than two readings is a sentence, not a chart.
+ * the readings it has, each at its own date. Fewer than two readings is a sentence, not a chart.
  */
 export function FollowersChart({ overview }: { overview: AnalyticsOverview }) {
   const intl = useIntl();
   const points = overview.account.daily
     .filter((d) => d.followers != null)
-    .map((d) => ({ date: d.date, label: shortDate(intl, d.date), followers: d.followers as number }));
+    .map((d) => ({ date: d.date, at: Date.parse(`${d.date}T00:00:00Z`), label: shortDate(intl, d.date), followers: d.followers as number }));
   const title = intl.formatMessage({ id: "analytics.followers.title", defaultMessage: "Followers" });
   const name = intl.formatMessage({ id: "analytics.followers.series", defaultMessage: "Followers" });
   const config: ChartConfig = { followers: { label: name, color: LINE } };
@@ -82,6 +82,7 @@ export function FollowersChart({ overview }: { overview: AnalyticsOverview }) {
     const values = points.map((p) => p.followers);
     const ticks = followerTicks(Math.min(...values), Math.max(...values));
     const tickText = followerTickLabels(intl, ticks);
+    const dayLabel = (at: number) => shortDate(intl, new Date(at).toISOString());
     const labels = new Map(ticks.map((v, i) => [v, tickText[i]]));
     // Wide enough for the longest label (12,345,000 in full), never narrower than before.
     const axisWidth = Math.max(52, 8 + 7 * Math.max(...tickText.map((l) => l.length)));
@@ -91,7 +92,13 @@ export function FollowersChart({ overview }: { overview: AnalyticsOverview }) {
           <LineChart data={points} margin={{ left: 4, right: 12, top: 8, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--line)" />
             <XAxis
-              dataKey="label"
+              dataKey="at"
+              type="number"
+              scale="time"
+              domain={["dataMin", "dataMax"]}
+              // The days read, not the scale's own ticks: those fall on the browser's local midnights.
+              ticks={points.map((p) => p.at)}
+              tickFormatter={dayLabel}
               axisLine={false}
               tickLine={false}
               minTickGap={24}
@@ -109,7 +116,7 @@ export function FollowersChart({ overview }: { overview: AnalyticsOverview }) {
             />
             <ChartTooltip
               cursor={{ stroke: "var(--line2)", strokeWidth: 1 }}
-              content={<ChartTooltipContent indicator="line" formatter={(v) => intl.formatNumber(v)} />}
+              content={<ChartTooltipContent indicator="line" labelFormatter={(at) => dayLabel(at as number)} formatter={(v) => intl.formatNumber(v)} />}
             />
             <Line
               type="monotone"

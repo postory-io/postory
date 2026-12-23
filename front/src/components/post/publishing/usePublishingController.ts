@@ -50,8 +50,7 @@ export function usePublishingController() {
   /**
    * A publish that did not start. A 409 "Reconnect @user before publishing" reads as that
    * sentence, not as "POST /api/publish-tasks/batch → 409: ..."; a delivery claim conflict
-   * says where to undo it ("This post has a delivery scheduled for that account" alone left
-   * the user at a dead end) and stays long enough to act on.
+   * (it is being sent, or part of it is live) says where to see it and stays long enough to act on.
    */
   const toastStartFailure = useCallback((err: unknown) => {
     if (err instanceof ApiError && err.status === 429) {
@@ -62,8 +61,8 @@ export function usePublishingController() {
     } else if (isDeliveryClaimConflict(err)) {
       toast.error(apiErrorText(err, intl)!, {
         description: intl.formatMessage({
-          id: "publish.toast.delivery_conflict_next_step",
-          defaultMessage: "Cancel that delivery on this post first, then publish now.",
+          id: "publish.toast.delivery_conflict_where",
+          defaultMessage: "It’s being sent now, or part of it is already live. Open the post to see where it stands.",
         }),
         duration: 10_000,
       });

@@ -117,3 +117,5 @@ def test_a_reviewers_facebook_page_is_a_channel_to_answer_comments_on(db, meta_p
         assert [c["id"] for c in _channels(str(reviewer.id), [], str(page.id))] == [str(page.id)]
     with acting_for(PLAIN):
         assert _channels(str(plain.id), [str(plain_page.id)], "") == []
+
+

@@ -123,22 +123,28 @@ export function attentionItems(
 
   if (has("reconnect")) {
     for (const a of accounts.filter((acc) => acc.needsReconnect)) {
+      const why =
+        a.reconnectReason === "reauth"
+          ? t("attention.reconnect.why_reauth", "X sign-in was upgraded.")
+          : a.reconnectReason === "revoked"
+            ? t("attention.reconnect.revoked", "Access was revoked on {platform}.", {
+                platform: platformName(a.platform),
+              })
+            : t("attention.reconnect.why_expired", "The authorization expired.");
+      // A due post on a dead channel fails, it never waits (`dead_connection_deliveries.py`);
+      // one the plan suspends is held whatever its token.
+      const reason = a.suspended
+        ? why
+        : `${why} ${t("attention.reconnect.due_fail", "Posts due to auto-publish before you reconnect will fail; retry them after.")}`;
       items.push({
         id: `reconnect:${a.connectionId}`,
         key: "reconnect",
         tone: "broken",
         platform: a.platform,
-        title: t("attention.reconnect.title", "Reconnect {handle} — publishing paused", {
+        title: t("attention.reconnect.heading", "Reconnect {handle} to keep publishing", {
           handle: atHandle(a.handle, a.platform),
         }),
-        reason:
-          a.reconnectReason === "reauth"
-            ? t("attention.reconnect.reauth", "X sign-in was upgraded; scheduled posts wait until you reconnect.")
-            : a.reconnectReason === "revoked"
-              ? t("attention.reconnect.revoked", "Access was revoked on {platform}.", {
-                  platform: platformName(a.platform),
-                })
-              : t("attention.reconnect.expired", "The authorization expired; scheduled posts wait until you reconnect."),
+        reason,
         actionLabel: t("attention.reconnect.action", "Reconnect"),
         action: { kind: "reconnect", platform: a.platform, authVariant: a.authVariant },
       });
@@ -179,7 +185,7 @@ export function attentionItems(
       ),
       reason: t("attention.failed_posts.reason", "In the last 7 days. Open it to see why and retry."),
       actionLabel: t("attention.review", "Review"),
-      action: { kind: "href", href: postsListUrl({ status: "scheduled" }) },
+      action: { kind: "href", href: postsListUrl({ status: "failed" }) },
     });
   }
 

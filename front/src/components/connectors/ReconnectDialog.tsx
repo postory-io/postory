@@ -52,6 +52,7 @@ export function ReconnectDialog({ request, onClose }: ReconnectDialogProps) {
       initialHandle={reconnectHandleFor(tile, connection)}
       onOpenChange={(open) => { if (!open) onClose(); }}
       manageUrl={connection?.manage_url}
+      reconnecting={connection}
       entryPoint={request.entryPoint}
       onConnected={(connected) => {
         notifyConnectorsChanged();

@@ -52,6 +52,6 @@
   "reply.changed": "التغييرات",
   "reply.added": "أُضيف",
   "reply.removed": "أُزيل",
-  "reply.more": "وتعديلات أخرى عددها {n}",
+  "reply.more": "وغير ذلك: {n}",
   "reply.chars": "{a} ← {b} حرفًا"
 }

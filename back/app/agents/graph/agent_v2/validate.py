@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 #: The kinds an adapter runs (``executor.ADAPTERS``); the rest are refused as ``unsupported``.
 SUPPORTED_KINDS = ("create", "edit", "thread", "schedule", "accounts", "publish", "manage", "image", "media", "data",
                    "posting_times", "repeat", "auto_plug", "choice", "library", "share", "published", "feed",
-                   "label", "set", "notifications", "renewal", "support", "video", "audio")
+                   "label", "set", "notifications", "renewal", "support", "video", "audio", "backdrop")
 SUPPORTED_KINDS = tuple(kind for kind in SUPPORTED_KINDS if kind not in NOT_OFFERED)
 #: An account's page fields ``set_instructions`` sets: an empty text gives one back to Postory.
 PAGE_SECTIONS = ("bio", "writing_profile", "posting_language")
@@ -63,6 +63,8 @@ HINTS = {
                 "post_topics, one per post.",
     "words_not_typed": "The chat's own link opens or closes only on words the user typed in this message: copy them "
                        "exactly in quote, or ask.",
+    "resolution_picked": "They picked another resolution on the AI Video pill and it stands: leave resolution empty, or "
+                         "give resolution_words, theirs, when they ask for this one.",
     "start_now_not_here": "Leave start_now false: an AI app's turn confirms through its own token.",
     "unknown_ref": "Use a board post number shown in this turn's board list, a \"cal:<id>\" ref "
                    "find_calendar_posts gave, or \"$N\" for the posts an earlier create action N makes.",
@@ -119,6 +121,8 @@ HINTS = {
     "unknown_network": "Use one of the networks the user can post to.",
     "unknown_account": "Use an account id from the user's connected accounts.",
     "no_such_photo": "Use a photo number the chat has.",
+    "too_many_images": "One picture takes at most `limit` images in all: from_photos, example_photos and every "
+                       "@element in its prompt together. Keep the ones the user's words need most, say what is left out.",
     "no_such_audio": "Use an Audio number the chat has, a library audio id, or \"$N\" of a save_file.",
     "no_such_document": "Use a document number the chat has (The chat's documents).",
     "documents_too_long": "These documents hold more text than one create reads (120k characters). The user "
@@ -433,6 +437,8 @@ def check_create(state: Any, n: int, action: CreateAction, earlier: list[str],
         out.append(error(n, "documents", "documents_too_long"))
     if action.image is not None:
         out += check_image_settings(state, n, action.image, "image.")
+        if action.slides is None:
+            out += _too_many_images(state, n, "image.prompts", action.image.prompts, action.image.from_photos)
     out += check_text_model(state, n, action) + check_post_type(state, n, action)
     if action.place is not None and action.place.where == "at" and action.place.at:
         out += named_zone.errors(n, action.place, "place.")
@@ -801,6 +807,22 @@ def _check_element(state: Any, n: int, action: ManageAction) -> list[dict]:
     return out + [error(n, "element_photos", "no_such_photo", photo=p) for p in action.element_photos or [] if p not in live]
 
 
+def _too_many_images(state: Any, n: int, field: str, prompts: list[str], photos: list[int]) -> list[dict]:
+    """A prompt whose ``@slug`` elements bring more images than a picture takes, with the photos beside them: said to
+    the agent here, as the draw refuses it whole (``element_photos.for_image``). An element's photo named too is one."""
+    from app.agents.graph.agent_v2.elements_index import ELEMENTS_KEY
+    from app.services.at_tokens import token_slugs
+    from app.services.images.models import MAX_REFERENCES
+
+    saved = {i["slug"]: i for i in state.get(ELEMENTS_KEY) or [] if isinstance(i, dict) and i.get("slug")}
+    for prompt in prompts:
+        named = [saved[s] for s in token_slugs(prompt) if s in saved and saved[s].get("category") != "voice"]
+        brought = sum(max(0, int(i.get("images") or 0) - len(set(i.get("photos") or []) & set(photos))) for i in named)
+        if brought and brought + len(set(photos)) > MAX_REFERENCES:
+            return [error(n, field, "too_many_images", limit=MAX_REFERENCES)]
+    return []
+
+
 def check_image(state: Any, n: int, action: ImageAction, actions: list) -> list[dict]:
     from app.agents.graph.agent_v2.named_settings import check_image_settings
     from app.agents.graph.pipeline.photo_notes import live_entries
@@ -811,6 +833,7 @@ def check_image(state: Any, n: int, action: ImageAction, actions: list) -> list[
     if action.replace and len(action.targets) != 1:
         out.append(error(n, "replace", "replace_one_post"))
     out += check_image_settings(state, n, action)
+    out += _too_many_images(state, n, "prompt", [action.prompt], [*action.from_photos, *action.example_photos])
     live = {e["n"] for e in live_entries(state) if registry_kind(e) != "audio"}
     from app.agents.graph.agent_v2.video_adapters import HINTS as VIDEO_HINTS, _makes_photo
 
@@ -1113,6 +1136,10 @@ def check_batch(state: Any, actions: list, earlier: list[str], scope: Optional[f
             from app.agents.graph.agent_v2.audio_edit_adapters import check as check_audio
 
             out += check_audio(state, n, action, actions)
+        elif action.kind == "backdrop":
+            from app.agents.graph.agent_v2.backdrop_adapters import check as check_backdrop
+
+            out += check_backdrop(state, n, action, actions)
     return out
 
 

@@ -388,7 +388,7 @@ export function PartCounter({
         ? formatMessage({ id: "composer.part.count_of_limit", defaultMessage: "{count, number} of {limit, number} characters" }, { count, limit })
         : formatMessage({ id: "post_card.symbols", defaultMessage: "{count, plural, one {# character} other {# characters}}" }, { count })}
       className={cn(
-        "px-1.5 text-xs tabular-nums",
+        "ltr-run px-1.5 text-xs tabular-nums",
         tone === "over" ? "font-medium text-block-text" : tone === "long" ? "text-wait-text" : "text-muted-foreground",
       )}
     >
@@ -566,7 +566,7 @@ export function PartMediaMenu({
                     <span
                       data-testid="composer-media-count"
                       data-over={mediaCount > maxMedia || undefined}
-                      className={cn("tabular-nums", mediaCount > maxMedia && "font-medium text-block-text")}
+                      className={cn("ltr-run tabular-nums", mediaCount > maxMedia && "font-medium text-block-text")}
                     >
                       {mediaCount}/{maxMedia}
                     </span>

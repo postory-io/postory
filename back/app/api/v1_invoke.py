@@ -124,6 +124,10 @@ STATUS_BY_CODE: dict[str, int] = {
         # lengths (with `max` / `min`), of no known size.
         "change_prompt_required", "changer_unknown", "change_photos_not_supported", "change_too_long",
         "change_too_short", "change_size_unknown",
+        # Put on a background: an image it can't take, no background named, one it can't read, an
+        # element with several images (`images` lists them).
+        "image_animated", "image_unreadable", "image_too_large", "background_required", "background_unreadable",
+        "background_which",
         "refused",
     ), 422),
     # A library write that deletes files, from a caller that may not (
@@ -149,6 +153,8 @@ STATUS_BY_CODE: dict[str, int] = {
         "media_folder_not_found", "set_not_found",
         # Save frame: none of the caller's videos has that id.
         "video_not_found",
+        # Put on a background: no image of the caller's, no such background.
+        "image_not_found", "background_not_found",
     ), 404),
     # The state does not allow it now; the client reads `code` and acts.
     **dict.fromkeys((
@@ -204,6 +210,8 @@ STATUS_BY_CODE: dict[str, int] = {
         # A hero's voice (`generate_voice`): the connected service refused it (`service_said`), its connection
         # changed since the quote, or its sample found no room in the library.
         "voice_refused", "voice_service_unready", "voice_not_saved",
+        # Put on a background: its background or its original was deleted, or the draft's picture changed meanwhile.
+        "background_gone", "original_gone", "media_swap_gone",
     ), 409),
     **dict.fromkeys(("media_expired", "upload_link_expired", "upload_not_found"), 410),
     # A video over the plan's size (`plan_limits.check_video_size`): retrying

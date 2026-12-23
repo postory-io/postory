@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { describeCrossStack, readBackendSource } from "@/test/support/backend"
 import { graphemeLength, postLength, xLinks, xWeightedLength } from "./postLength"
 
 // The cases of back/tests/unit/services/test_post_length.py: the same inputs give
@@ -57,5 +58,14 @@ describe("LinkedIn", () => {
     ["a\nb", 3], // a line break is 1
   ])("counts UTF-16 units (%#)", (text, expected) => {
     expect(postLength("linkedin", text)).toBe(expected)
+  })
+})
+
+describeCrossStack("Mastodon", () => {
+  const cases = JSON.parse(readBackendSource("tests/unit/services/networks/mastodon_length_cases.json")) as {
+    text: string; url_chars: number | null; length: number
+  }[]
+  it.each(cases)("counts $text as the server does", ({ text, url_chars, length }) => {
+    expect(postLength("mastodon", text, url_chars)).toBe(length)
   })
 })

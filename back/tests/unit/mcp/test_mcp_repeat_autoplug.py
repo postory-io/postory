@@ -91,6 +91,31 @@ async def test_repeat_is_set_read_and_stopped(db, fake_redis, solo):
     assert "repeat" not in (await get_draft(post_id=str(post.id)))["draft"]
 
 
+async def test_scheduling_a_draft_that_still_repeats_says_so(db, fake_redis, solo):
+    """A cancelled schedule keeps the repeat: the next one starts it again, and its answer names it."""
+    from app.mcp.tools_drafts import get_draft
+    from app.mcp.tools_post_automation import set_repeat
+    from app.mcp.tools_publish import cancel_scheduled, schedule_draft
+
+    user, x, _grant = solo
+    post, at = await _scheduled(db, user, x)
+    await set_repeat(post_id=str(post.id), interval="1w")
+    row = db.query(ScheduledPost).filter(ScheduledPost.post_id == post.id).one()
+    await cancel_scheduled(scheduled_post_id=str(row.id))
+    assert (await get_draft(post_id=str(post.id)))["draft"]["repeat"]["interval"] == "1w"
+
+    again = await schedule_draft(post_id=str(post.id), scheduled_at=at.isoformat())
+    assert again["repeat"]["interval"] == "1w"
+    assert again["repeat"]["next_occurrence_at"] == (at + timedelta(weeks=1)).isoformat()
+    assert "This post repeats" in again["note"]
+
+    # With no repeat, the answer names none.
+    plain = make_post(db, user, social_connection_id=x.id, content="Once")
+    db.commit()
+    once = await schedule_draft(post_id=str(plain.id), scheduled_at=(at + timedelta(hours=3)).isoformat())
+    assert "repeat" not in once and "repeats" not in once["note"]
+
+
 async def test_a_youtube_account_takes_no_repeat_and_joins_no_series(db, fake_redis, solo):
     """A draft for it, a delivery on it, and a series it would join."""
     from app.mcp.tools_post_automation import set_repeat

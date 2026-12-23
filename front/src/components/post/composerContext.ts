@@ -3,7 +3,7 @@ import type { useReferenceData } from "@/hooks/useReferenceData"
 import type { useIsMobile } from "@/hooks/useIsMobile"
 import type { ConnectorResponse } from "@/types/connector"
 import type { Post, PartInput } from "@/types/post"
-import type { ConnectionPlatformSettingsInput } from "@/services/posts"
+import type { ConnectionPlatformSettingsInput, MediaSwap } from "@/services/posts"
 import type { ScheduledPost } from "@/types/scheduled-post"
 import type { MediaAsset } from "@/services/mediaLibrary"
 import type { AssistantEditRequest } from "@/services/assistant"
@@ -19,6 +19,7 @@ import type {
 import type { useComposerMedia } from "@/components/post/useComposerMedia"
 import type { useComposerLifecycle } from "@/components/post/useComposerLifecycle"
 import type { useComposerPlanRows } from "@/components/post/useComposerPlanRows"
+import type { useComposerSavedRepeat } from "@/components/post/useComposerSavedRepeat"
 import type { useComposerVariants } from "@/components/post/useComposerVariants"
 import type { useComposerValidation } from "@/components/post/useComposerValidation"
 import type { useComposerSave } from "@/components/post/useComposerSave"
@@ -179,6 +180,8 @@ export interface CreatePostModalProps {
       eventDate?: string
       /** The accounts the user ticked, when they changed them in this opening (else the card keeps its own). */
       targetConnectionIds?: string[]
+      /** Images put on a background (or back off it) in this opening: each takes its attachment's picture. */
+      mediaSwaps?: MediaSwap[]
       /**
        * The composer's own accounts, read again after a connect or reconnect:
        * the payload's scope, so an account connected from the composer is
@@ -208,6 +211,7 @@ export type ComposerPlatformSettingsStage = ComposerExtrasStage & ReturnType<typ
 export type ComposerAssistantStateStage = ComposerPlatformSettingsStage & ReturnType<typeof useComposerAssistantState>
 export type ComposerMediaStage = ComposerAssistantStateStage & ReturnType<typeof useComposerMedia>
   & ReturnType<typeof useComposerPlanRows>
+  & ReturnType<typeof useComposerSavedRepeat>
 export type ComposerLifecycleStage = ComposerMediaStage & ReturnType<typeof useComposerLifecycle>
 export type ComposerAssistantStage = ComposerLifecycleStage & ReturnType<typeof useComposerAssistant>
 export type ComposerVariantsStage = ComposerAssistantStage & ReturnType<typeof useComposerVariants>

@@ -80,7 +80,7 @@ function ListCard({ opened, connectors }: { opened: Post; connectors: ConnectorR
     window.addEventListener(LIST_RELOAD, reload)
     return () => window.removeEventListener(LIST_RELOAD, reload)
   }, [])
-  const actions: Partial<PostCardActions> = { activeSchedules: [], confirmConnector: null, isScheduleOpen, setIsScheduleOpen }
+  const actions: Partial<PostCardActions> = { activeSchedules: [], otherSchedules: [], confirmConnector: null, isScheduleOpen, setIsScheduleOpen }
   return (
     <>
       <span data-testid="card-review">{post.clientReview?.status ?? "none"}</span>

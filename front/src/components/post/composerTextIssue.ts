@@ -1,11 +1,12 @@
 import type { IntlShape } from "react-intl"
-import { countingMode, postLength } from "@/lib/postLength"
+import { countingMode } from "@/lib/postLength"
 import { networkDescriptor, networksSnapshot } from "@/lib/networkLimits"
 import { networkName, accountCapabilityState, capabilityReason } from "@/lib/capabilities"
 import { canThread } from "@/types/post"
+import { sharedTextTargets } from "@/lib/accountParts"
 import type { PartInput } from "@/types/post"
 import type { ConnectorResponse } from "@/types/connector"
-import { accountPublishCharLimit, isXFreeTierLimit } from "@/components/post/sessionPostLimits"
+import { accountPostLength, accountPublishCharLimit, isXFreeTierLimit } from "@/components/post/sessionPostLimits"
 
 import { deliveryExtras, type PlanPreviewInput } from "@/lib/deliveryPlanPreview"
 
@@ -46,7 +47,7 @@ export function blankRootCopyIds(
   contentOverrides: Record<string, string>,
   blankOk: (id: string, parts: PartInput[]) => boolean,
 ): Set<string> {
-  const sharedCopyIds = destinationIds.filter((id) => partsOverrides[id] === undefined && contentOverrides[id] === undefined)
+  const sharedCopyIds = sharedTextTargets(destinationIds, contentOverrides, partsOverrides)
   const sharedUnused = destinationIds.length > 0 && sharedCopyIds.length === 0
   return new Set<string>([
     ...(sharedUnused || sharedCopyIds.some((id) => blankOk(id, sharedParts)) ? ["shared"] : []),
@@ -105,7 +106,7 @@ export function multipartTextIssue(
       if (index === 0 && blankRootOk) continue
       return { part, message: intl.formatMessage({ id: "composer.validation.part_needs_text", defaultMessage: "Part {part} needs text" }, { part }) }
     }
-    const length = postLength(platform, content)
+    const length = accountPostLength(target, content)
     // The account's own ceiling: X by its subscription, every other platform
     // its postCharHardLimit (Instagram 2,200, Facebook 63,206).
     const limit = accountPublishCharLimit(target)
@@ -142,7 +143,7 @@ export function partOverLimitMessage(intl: ValidationIntl, target: ValidationTar
       { part, limit },
     )
   }
-  return countingMode(target.platform) === "graphemes"
+  return ["graphemes", "mastodon_weighted"].includes(countingMode(target.platform))
     ? intl.formatMessage(
       { id: "composer.validation.part_over_grapheme_limit", defaultMessage: "Part {part} exceeds the {limit} character limit" },
       { part, limit },

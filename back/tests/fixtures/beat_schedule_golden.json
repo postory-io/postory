@@ -21,7 +21,7 @@
   ],
   "copy-ping": [
     "app.tasks.copy_ping.ping",
-    "interval: 3600.000s"
+    "interval: 300.000s"
   ],
   "enforce-retention": [
     "app.tasks.retention.enforce_retention",

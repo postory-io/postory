@@ -22,6 +22,7 @@ import {
 import { sharesPublicOnly } from "@/components/connectors/data/publicOnlyText";
 
 import { networkName } from "@/lib/capabilities";
+import { accountLabel } from "@/lib/platformNames";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import {
   InstructionsCounter,
@@ -121,7 +122,7 @@ export function ConnectorAIProfileView({
         />
         <div>
           <h1 className="font-display text-2xl font-title tracking-[-0.035em] flex items-center gap-2">
-            @{connector.platform_username}
+            <span className="ltr-run">{accountLabel(connector)}</span>
             <VerifiedBadge type={connector.verified_type} />
           </h1>
           <p className="text-sm text-muted-foreground">

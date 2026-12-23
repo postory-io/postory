@@ -79,3 +79,28 @@ async def test_persistent_outage_returns_503_not_an_unhandled_500(monkeypatch, n
     assert exc.value.status_code == 503
     assert "try connecting again" in exc.value.detail
     assert client.attempts == 3  # bounded, not infinite
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "body, code, kind",
+    [
+        ({"error": {"code": 10, "error_subcode": 77, "type": "OAuthException", "message": "m"}}, "code=10, subcode=77", "OAuthException"),
+        ({"code": 400, "error_type": "OAuthException", "error_message": "m"}, "code=400, subcode=None", "OAuthException"),
+        ("not an object", "code=None, subcode=None", "None"),
+    ],
+)
+async def test_a_refused_exchange_logs_metas_code(monkeypatch, caplog, body, code, kind):
+    """Meta's code is the only fact that says why it refused a profile."""
+    refusal = httpx.Response(
+        400, json=body, request=httpx.Request("POST", "https://graph.threads.net/")
+    )
+    client = _FlakyClient(fail_times=0, responses=[refusal])
+    monkeypatch.setattr(threads_oauth.httpx, "AsyncClient", lambda **kw: client)
+
+    with pytest.raises(HTTPException) as exc:
+        await exchange_threads_token("auth-code")
+
+    assert exc.value.status_code == 400
+    assert f"status=400, {code}, type={kind}" in caplog.text
+    assert "auth-code" not in caplog.text

@@ -3,16 +3,15 @@ import type { IntlShape } from "react-intl"
 import { aiImagePriceText } from "@/components/media/aiImageText"
 import { namesCredits } from "@/components/media/aiPriceText"
 import { aiImagePrice } from "@/components/media/useAiImageForm"
-import { aiVideoFromPrice, aiVideoPrice, type AiVideoChoice } from "@/components/media/useAiVideoForm"
+import { aiVideoFromPrice, type AiVideoChoice } from "@/components/media/useAiVideoForm"
 import type { AiImageModel } from "@/services/aiImages"
 import type { AiVideoModel } from "@/services/aiVideos"
 
-/** A video model's row: what this video would cost with it at the picked settings (`at`: them as it makes them), its
- * least only before a pick; a subscription's (0) reads "Free", as the image rows. */
-export function videoModelPriceMeta(m: AiVideoModel, at: AiVideoChoice | null, choice: AiVideoChoice | null, intl: IntlShape): { meta?: string } {
+/** A video model's row: what this video would cost with it at the picked settings (`at`: them as it makes them;
+ * `price`: all it would take of the form counted, null when that can't be priced), its least only before a pick; a subscription's (0) reads "Free", as the image rows. */
+export function videoModelPriceMeta(m: AiVideoModel, at: AiVideoChoice | null, choice: AiVideoChoice | null, price: number | null, intl: IntlShape): { meta?: string } {
   const { formatMessage } = intl
-  const price = at ? aiVideoPrice(m, at, false) : null
-  const from = price === null ? aiVideoFromPrice(m) : null
+  const from = at ? null : aiVideoFromPrice(m)
   if (!namesCredits(price ?? from)) return {}
   return price === 0 || (price === null && from === 0)
     ? { meta: formatMessage({ id: "ai_video.model_price_free", defaultMessage: "Free" }) }

@@ -282,7 +282,7 @@ def test_improve_in_thread_mode_reply_names_only_the_real_diff(db, user, as_user
     (["A. B."], ["A.", "B."], "Split into 2 parts — the wording is unchanged."),
     (["A.", "B."], ["A. B."], "Joined into one post — the wording is unchanged."),
     (["One two three four five six."], ["Seven eight nine ten eleven twelve."], "Rewrote most of the text. (28 → 35 characters)"),
-    (["a b c d e f g h"], ["A b C d E f G h"], "Changed: “a” → “A”; “c” → “C”; “e” → “E”; and 1 more edits. (15 → 15 characters)".replace(" (15 → 15 characters)", "")),
+    (["a b c d e f g h"], ["A b C d E f G h"], "Changed: “a” → “A”; “c” → “C”; “e” → “E”; and 1 more. (15 → 15 characters)".replace(" (15 → 15 characters)", "")),
 ])
 def test_action_reply_is_built_from_the_difference(before, after, expected):
     req = AssistantEditRequest(post_text=before[0], instruction="Improve this post.", action="improve")

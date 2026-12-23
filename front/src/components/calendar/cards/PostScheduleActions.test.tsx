@@ -178,6 +178,16 @@ describe("schedule action policies and dialogs", () => {
     expect(toast).toHaveBeenCalledWith("This post changed in the meantime — the calendar is up to date now");
   });
 
+  it("an accepted Publish now says it is publishing, never that it went out (review CALENDAR-04)", async () => {
+    const { toast } = await import("sonner");
+    const item = calendarPostItem({ status: "pending", socialConnectionPlatform: "x", socialConnectionUsername: "alice" });
+    const changed = vi.fn();
+    render(<PostScheduleActions item={item} onChanged={changed} />);
+    await confirm("Publish now");
+    await waitFor(() => expect(changed).toHaveBeenCalledWith({ id: item.id, status: "publishing" }));
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith("Publishing to @alice…");
+  });
+
   it("Publish now keeps an AI app's approved copy: a refusal opens the composer to review it", async () => {
     const { ApiError } = await import("@/services/api");
     const item = calendarPostItem({ status: "pending" });

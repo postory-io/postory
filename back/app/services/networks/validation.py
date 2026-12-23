@@ -10,19 +10,18 @@ class NetworkValidation:
         from fastapi import HTTPException
         from app.services.post_delivery_validation import issue_from_http
 
-        unit = "graphemes" if self.text.counting == "graphemes" else "characters"
         return issue_from_http(field, "text_too_long", HTTPException(
-            status_code=400, detail=f"{self.network_name} text exceeds {limit} {unit} in {where}",
+            status_code=400, detail=f"{self.network_name} text exceeds {limit} {self.text.unit} in {where}",
         ))
 
-    def part_text_issues(self, part, index, limit):
+    def part_text_issues(self, part, index, limit, account=None):
         from fastapi import HTTPException
         from app.services.post_delivery_validation import _LINK_RE, _where, issue_from_http
         from app.services.post_length import post_length
 
         field, where = f"parts[{index}].text", _where(index, part)
         issues = []
-        if post_length(self.platform, part) > limit:
+        if post_length(self.platform, part, account) > limit:
             issues.append(self.length_issue(field, limit, where))
         cap = self.text.max_links
         if cap is not None and len(_LINK_RE.findall(part)) > cap:
@@ -36,7 +35,8 @@ class NetworkValidation:
         from app.services.post_delivery_validation import _HASHTAG_RE, _LINK_RE, issue_from_http
 
         limit = self.text.publish_limit(connection)
-        issues = [issue for index, part in enumerate(parts) for issue in self.part_text_issues(part, index, limit)]
+        issues = [issue for index, part in enumerate(parts)
+                  for issue in self.part_text_issues(part, index, limit, connection)]
         cap = self.text.max_hashtags
         if parts and cap is not None and len(_HASHTAG_RE.findall(parts[0])) > cap:
             issues.append(issue_from_http("parts[0].text", "too_many_hashtags", HTTPException(

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { useIntl } from "react-intl";
 
@@ -9,6 +9,7 @@ import { SkillTextarea } from "@/components/skills/InlineSkillText";
 import { SkillSlashMenu } from "@/components/skills/SkillSlashMenu";
 import { typedSkills } from "@/components/skills/skillText";
 import { Button } from "@/components/ui/button";
+import { useDiscardGuard } from "@/components/ui/discard-guard";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -80,10 +81,12 @@ interface ElementFormProps {
 /** Create or edit an element — one form for both. */
 export function ElementForm({ open, onOpenChange, item, start, skills, takenSlugs, elements, onSubmit, onDelete, onCloseAutoFocus }: ElementFormProps) {
   const intl = useIntl();
+  const guard = useDiscardGuard(onOpenChange);
   return (
-    <ResponsiveModal open={open} onOpenChange={onOpenChange} variant="dialog">
+    <>
+    <ResponsiveModal open={open} onOpenChange={guard.onOpenChange} variant="dialog">
       <ResponsiveModalContent className="md:max-w-xl" data-testid="element-form" onCloseAutoFocus={onCloseAutoFocus}>
-        <ResponsiveModalHeader className="text-left md:px-6 md:pt-6">
+        <ResponsiveModalHeader className="px-0 text-left md:px-6 md:pt-6">
           <ResponsiveModalTitle className="text-lg">
             {item
               ? intl.formatMessage({ id: "elements.modal.edit_title", defaultMessage: "Edit element" })
@@ -105,10 +108,13 @@ export function ElementForm({ open, onOpenChange, item, start, skills, takenSlug
             onCancel={() => onOpenChange(false)}
             onSubmit={onSubmit}
             onDelete={onDelete}
+            dirtyRef={guard.dirty}
           />
         )}
       </ResponsiveModalContent>
     </ResponsiveModal>
+    {guard.confirm}
+    </>
   );
 }
 
@@ -145,10 +151,12 @@ export interface ElementFieldsProps {
   onCancel: () => void;
   onSubmit: (draft: ElementDraft) => Promise<void>;
   onDelete?: () => void;
+  /** Kept true while closing would lose what was typed, picked or is still uploading (`useDiscardGuard`). */
+  dirtyRef?: RefObject<boolean>;
 }
 
 /** The form's fields and buttons, for the element dialog and the Add as element dialog. */
-export function ElementFields({ item, start, skills, takenSlugs = NO_SLUGS, elements, onCancel, onSubmit, onDelete }: ElementFieldsProps) {
+export function ElementFields({ item, start, skills, takenSlugs = NO_SLUGS, elements, onCancel, onSubmit, onDelete, dirtyRef }: ElementFieldsProps) {
   const intl = useIntl();
   const reasonId = useId();
   const [name, setName] = useState(item?.name ?? start?.name ?? "");
@@ -195,6 +203,20 @@ export function ElementFields({ item, start, skills, takenSlugs = NO_SLUGS, elem
     }));
   };
   const uploads = useLibraryUploads({ onUploaded: (asset) => addAssets([asset]), onBatchDone: () => undefined });
+
+  const dirty = !saving && (uploads.busy
+    || name !== (item?.name ?? start?.name ?? "")
+    || (slugEdited && slug !== (item?.slug ?? ""))
+    || text !== (item?.text ?? start?.text ?? "")
+    || !sameFiles(images, item?.images ?? start?.files ?? [])
+    || category !== (item?.category ?? start?.category ?? null)
+    || links.voice !== savedLinks.voice
+    || !(["locations", "props", "characters"] as const).every((kind) => sameIds(links[kind], savedLinks[kind])));
+  useEffect(() => {
+    if (!dirtyRef) return;
+    dirtyRef.current = dirty;
+    return () => { dirtyRef.current = false; };
+  }, [dirtyRef, dirty]);
 
   const slugs = useMemo(() => new Set(skills.map((s) => s.slug)), [skills]);
   const typed = useMemo(() => typedSkills(text, skills, { max: Infinity }), [text, skills]);

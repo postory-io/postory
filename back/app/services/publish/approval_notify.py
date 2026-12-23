@@ -91,16 +91,23 @@ def describe(record: dict) -> dict:
     else:
         entries = [record]
         kind = "publish"
-    handle = None
+    from app.mcp.default_account import label_for
+
+    handle, account_label = None, None
     for entry in entries:
         account = ((entry or {}).get("preview") or {}).get("account") or {}
+        account_label = account_label or label_for(
+            account.get("platform"), account.get("handle"), account.get("display_name"))
         if account.get("handle"):
             handle = str(account["handle"])[:60]
             break
     return {
         "kind": kind,
         "count": len(entries),
+        # The bell's: it adds the network's own prefix.
         "account_handle": handle,
+        # The AI-apps page's: "@handle · X", "My Server · Discord".
+        "account_label": account_label,
         "expires_at": record.get("expires_at"),
     }
 

@@ -68,7 +68,13 @@ Chinese too: without it the app it is pasted into opens the address with the nex
   plural one/two/other.
 
 A line of the app (ICU) has every plural form its language has, always with `other` (`check` finds a missing one). A line
-of the site is no ICU: `{n} days` gets any number, so it is worded to fit every number ("Days: {n}").
+of the site gets any number too, so word it to fit every number ("Days: {n}") or give its forms the same way:
+`…` (no nesting, `#` is the number;
+`lib/i18n/siteText.ts`). A phrase put into another line's `{credits}` keeps one case, so that line asks for no other
+("…", not "…").
+
+The example text of a font tool (`sample` in a page's `content.ts`) stays English in a language with no Latin letters:
+Unicode has those styles for Latin letters only.
 
 ### Search
 

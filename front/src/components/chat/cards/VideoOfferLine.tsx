@@ -21,7 +21,7 @@ import { useOptionalCalendarGate } from "@/contexts/CalendarGateContext";
 import type { ActionCard } from "@/types/session";
 
 import { EMPTY_VIDEO, useVideoCardDialog, VideoFrames, videoMakingProps, VideoProgress, videoSpecs, type VideoCardActions } from "./videoCardParts";
-import { useVideoCardRun, videoRunning, type VideoCardOverride } from "./videoCardRun";
+import { cardLimits, useVideoCardRun, videoRunning, type VideoCardOverride } from "./videoCardRun";
 import { realPersonFill, sceneModel, VIDEO_CHOICE_CODES, videoChoiceFill, type VideoChoiceWay } from "./videoCardFills";
 import { retiredCardSwitch } from "./videoCardRetired";
 import { VideoConfirmOffer } from "./VideoConfirmOffer";
@@ -51,7 +51,7 @@ const RETRYABLE: ReadonlySet<string> = new Set(["timeout", "provider_error", "st
  * where it goes, the model, length, shape and quality — with "Generate · up to N credits"
  * (a video always waits for this click: it costs more than an image) and "Options…", the
  * Generate video dialog with these inputs. After the click the line follows it: "Making
- * your video… 1–5 min" with its step, then "Made", the video its own card below; a
+ * your video · usually about 4 min" with its step, then "Made", the video its own card below; a
  * failure says why by its code (nothing was charged), a real-person refusal offers the
  * same video with the catalogue's people model in one click. A card naming a retired model is set to its
  * replacement, said on it (`retiredCardSwitch`), and starts only on Generate.
@@ -218,7 +218,7 @@ function VideoOfferBody({ card, postIds = [], disabled = false, actions, live = 
 
       <div aria-live="polite" className="text-xs empty:hidden">
         {reason ? (
-          <p className="text-destructive" data-testid="video-offer-failed">{aiVideoFailureText(reason, intl, { model: generation?.model ?? video.model, catalogue })}</p>
+          <p className="text-destructive" data-testid="video-offer-failed">{aiVideoFailureText(reason, intl, { model: generation?.model ?? video.model, catalogue, ...cardLimits(run, generation) })}</p>
         ) : (canStart || canUpscale) && short ? (
           <p className="text-dim" data-testid="video-offer-short">
             {formatMessage({ id: "ai_video.chat.short", defaultMessage: "Not enough credits for this video." })}

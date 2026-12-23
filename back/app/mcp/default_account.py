@@ -22,20 +22,21 @@ from uuid import UUID
 from app.mcp.errors import McpFailure
 
 
-def label_for(platform: Optional[str], handle: Optional[str]) -> Optional[str]:
+def label_for(platform: Optional[str], handle: Optional[str], name: Optional[str] = None) -> Optional[str]:
     """``"@handle · X"`` — THE name of one account to the user.
 
     The AI asked "which accounts?" with bare network
     names ("X only", "Bluesky only"), which cannot tell two X accounts apart.
     Every account the server hands a model carries this ready string, and the
     model offers exactly these, one option per account. A Bluesky or Threads
-    handle is kept whole (``@name.bsky.social``). None without a handle.
+    handle is kept whole (``@name.bsky.social``). With no handle its ``name`` (a Discord
+    server, a Telegram channel with no public address); None without either.
     """
     from app.mcp import networks
 
     # A network whose "handle" is the member's name shows it bare (its
     # registry entry's ``handle_prefix``: LinkedIn's OIDC ``name``).
-    who = networks.who(platform, handle)
+    who = networks.who(platform, handle) or (name or "").strip()
     return f"{who} · {networks.name(platform)}" if who else None
 
 
@@ -43,14 +44,13 @@ def label(connection) -> str:
     """``label_for`` of a connection; one with no handle is named by its
     display name, else by its platform and the start of its id, so two such
     accounts still read differently."""
-    found = label_for(connection.platform, connection.platform_username)
+    found = label_for(
+        connection.platform, connection.platform_username, getattr(connection, "platform_display_name", None))
     if found:
         return found
     from app.mcp.accounts import platform_name
 
-    name = (getattr(connection, "platform_display_name", None) or "").strip()
-    who = name or f"account {str(connection.id)[:8]}"
-    return f"{who} · {platform_name(connection.platform)}"
+    return f"account {str(connection.id)[:8]} · {platform_name(connection.platform)}"
 
 
 def account_ref(connection) -> dict:

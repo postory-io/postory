@@ -1,6 +1,7 @@
 """Mastodon: the server a user types, its limits, the
 pre-schedule rules, and one part's publish and delete over a stub server."""
 import json
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 from uuid import uuid4
@@ -12,8 +13,9 @@ from fastapi import HTTPException
 from app.services import publish_failure_codes as failure_codes
 from app.services.mastodon import api, instance, oauth, publish
 from app.services.networks import deletion
-from app.services.networks.mastodon import PROVIDER, instance_char_limit
+from app.services.networks.mastodon import PROVIDER, instance_number
 from app.services.networks.registry import describe
+from app.services.post_length import post_length
 
 HOST = "example-mastodon.social"
 
@@ -56,7 +58,7 @@ def test_text_limit_is_the_servers():
     row = SimpleNamespace(platform_auth_meta=json.dumps({"max_characters": 1000}))
     assert PROVIDER.text.publish_limit(row) == 1000
     assert PROVIDER.text.advise_limit({"platform_auth_meta": {"max_characters": 2000}}) == 2000
-    assert instance_char_limit(SimpleNamespace(platform_auth_meta="not json")) is None
+    assert instance_number(SimpleNamespace(platform_auth_meta="not json"), "max_characters") is None
 
 
 def test_post_issues():
@@ -70,6 +72,20 @@ def test_post_issues():
         ("media.parts[0]", "too_many_media"),
         ("media.parts[1]", "mixed_media"),
     ]
+
+
+@pytest.mark.parametrize("case", json.loads((Path(__file__).parent / "mastodon_length_cases.json").read_text("utf-8")))
+def test_length_is_the_servers_own_count(case):
+    """The same cases as front/src/lib/postLength.test.ts."""
+    account = {"platform_auth_meta": {"characters_reserved_per_url": case["url_chars"]}} if case["url_chars"] else None
+    assert post_length("mastodon", case["text"], account) == case["length"]
+
+
+def test_the_content_warning_counts_with_every_part():
+    connection = SimpleNamespace(id=uuid4(), platform_auth_meta=None)
+    post = SimpleNamespace(per_connection_settings={str(connection.id): {"spoiler_text": "Spoiler \u2728"}})
+    [issue] = PROVIDER.text_issues(post, connection, ["a" * 491, "b" * 492])
+    assert (issue.field, issue.code, issue.fields["limit"]) == ("parts[1].text", "text_too_long", 500)
 
 
 def _connection(**overrides):

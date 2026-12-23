@@ -139,7 +139,7 @@ def test_calendar_preflight_other_issues_name_the_post_by_its_words():
     state = _state(COFFEE)
     long = result_line(state, _refused(["text_too_long"], "d1"), False)
     assert unmark(long).startswith("“Coffee rituals that keep a team awake” is too long for X, so I can't schedule it.")
-    assert 'Say "open it"' in long
+    assert unmark(long).endswith("I can split it into parts there, every word kept, or shorten it. Which one?")
     part = result_line(state, _refused(["empty_part"], "d1", op="publish_now"), False)
     assert "has an empty part, so I can't publish it." in part
     # A reconnect still says reconnect.

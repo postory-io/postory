@@ -164,7 +164,7 @@ async def publish_to_mastodon(
     from app.services.connectors.instagram_publish import part_in_flight
     from app.services.mastodon.rules import media_cap
     from app.services.networks.mastodon import PROVIDER
-    from app.services.post_length import grapheme_length
+    from app.services.post_length import grapheme_length, post_length
     from app.services.publish.media_selection import load_publish_media
 
     text = text or ""
@@ -172,7 +172,7 @@ async def publish_to_mastodon(
     token = api.require_token(connection)
     host = api.host_of(connection)
     limit = PROVIDER.text.publish_limit(connection)
-    if grapheme_length(text) > limit:
+    if post_length("mastodon", text, connection) + grapheme_length(spoiler_text or "") > limit:
         raise with_failure_code(HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Text exceeds this Mastodon server's {limit} character limit",

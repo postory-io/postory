@@ -12,10 +12,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWith } from "@/test/render/providers";
 import { calendarPostItem, draftItem, publishedPost } from "@/test/factories/calendar";
+import { makePost } from "@/test/factories/posts";
 import { fireToastAction } from "@/test/fakes/toast";
 import { getTimelineRange } from "@/services/calendarTimeline";
-import { getScheduledPost, updateDeliveryPlan, updateScheduledPost } from "@/services/scheduled-posts";
+import { getScheduledPost, publishNow, updateDeliveryPlan, updateScheduledPost } from "@/services/scheduled-posts";
 import { getPost, updatePost } from "@/services/posts";
+import { getReviewRequest } from "@/services/postReview";
 import { ApiError } from "@/services/api";
 import type { CalendarPostItem } from "@/types/calendar";
 
@@ -35,6 +37,11 @@ vi.mock("@/services/scheduled-posts", async (orig) => ({
   updateDeliveryPlan: vi.fn(async () => ({ scheduledPosts: [], removedIds: [] })),
   updateScheduledPost: vi.fn(async () => ({ postId: "p" })),
   getScheduledPost: vi.fn(),
+  publishNow: vi.fn(async () => ({})),
+}));
+vi.mock("@/services/postReview", async (orig) => ({
+  ...(await orig<typeof import("@/services/postReview")>()),
+  getReviewRequest: vi.fn(),
 }));
 vi.mock("@/services/posts", async (orig) => ({
   ...(await orig<typeof import("@/services/posts")>()),
@@ -611,6 +618,28 @@ describe("a card's peek", () => {
     expect(within(peek).queryByText("Copy B, edited after")).toBeNull();
     expect(getPost).not.toHaveBeenCalled();
     expect(getScheduledPost).not.toHaveBeenCalled();
+  });
+
+  // A Month row has no "⋯" of its own, so its peek offers Publish now itself.
+  it("a Month row's peek publishes its one delivery now, through its confirm, the peek shut meanwhile", async () => {
+    vi.mocked(getTimelineRange).mockResolvedValue([row({ id: "solo", postId: "p2" })]);
+    vi.mocked(getScheduledPost).mockReturnValue(new Promise(() => {}));
+    vi.mocked(getPost).mockResolvedValue(makePost({ id: "p2" }));
+    vi.mocked(getReviewRequest).mockResolvedValue(null);
+    renderWith(views("month"));
+    const card = await screen.findByTestId("calendar-post-card");
+    expect(within(card).queryByTestId("card-actions-trigger")).toBeNull();
+    vi.useFakeTimers();
+    fireEvent.pointerEnter(card, { pointerType: "mouse" });
+    act(() => vi.advanceTimersByTime(PEEK_DELAY_MS + 10));
+    vi.useRealTimers();
+    await userEvent.click(await screen.findByTestId("post-peek-publish-now"));
+    const confirm = await screen.findByRole("alertdialog");
+    expect(screen.queryByTestId("post-peek")).toBeNull();
+    const go = within(confirm).getByRole("button", { name: "Publish now" });
+    await waitFor(() => expect(go).toBeEnabled());
+    await userEvent.click(go);
+    await waitFor(() => expect(publishNow).toHaveBeenCalledWith("solo", { keepApprovedCopy: true }));
   });
 
   it("does not open while the menu is open", async () => {

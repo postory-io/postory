@@ -13,6 +13,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel
 
+from app.schemas.public_post import PublicPostLook
+
 MediaKind = Literal["image", "video", "audio"]
 
 
@@ -24,6 +26,8 @@ class SharedChatAccount(BaseModel):
     display_name: Optional[str] = None
     avatar_url: Optional[str] = None
     verified_type: Optional[str] = None
+    #: What stands before the handle: "@", or "" where it is a name.
+    handle_prefix: str = "@"
 
 
 class SharedChatPostMedia(BaseModel):
@@ -41,7 +45,7 @@ class SharedChatPostPart(BaseModel):
     media: list[SharedChatPostMedia]
 
 
-class SharedChatPostVersion(SharedChatAccount):
+class SharedChatPostVersion(SharedChatAccount, PublicPostLook):
     """One account's version of a post."""
 
     parts: list[SharedChatPostPart]

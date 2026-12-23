@@ -133,6 +133,20 @@ def _language_sample(state: Any) -> str:
     return message[:LANGUAGE_SAMPLE_CHARS] + ("…" if len(message) > LANGUAGE_SAMPLE_CHARS else "")
 
 
+def _instructed_language(state: Any, plan: Any) -> str:
+    """What follows an OUTPUT LANGUAGE line that only reads the message or the source, when the account the post is
+    written for has writing instructions: a post language they name wins. Instructions asking for Hindi or Kannada
+    captions, under a message of English hashtags, got an English caption. "" with no instructions, and for the
+    user's own text, which stays in its language."""
+    from app.agents.shared.preference_helpers import has_writer_instructions
+
+    if plan.source_text or not has_writer_instructions(writing_state(state)):
+        return ""
+    return (" One thing wins over this: when the Creator's Custom Instructions below name the language of their posts "
+            "or captions, write in that one; when they name several, in ONE of them, the one the material (a video's "
+            "speech, the source) is in, else the first named.")
+
+
 def _brief_alone(state: Any) -> bool:
     from app.agents.graph.pipeline.writers import sees_brief_only
 
@@ -251,7 +265,7 @@ def build_brief(
         # The writer sees this brief alone (``writers.sees_brief_only``): the request's language is named.
         task_lines.append(
             f"OUTPUT LANGUAGE: write in {str(state.get(TURN_LANGUAGE_KEY)).strip()}, the language of the user's "
-            "request. NEVER pick the language from the creator's name, handle, or bio."
+            "request. NEVER pick the language from the creator's name, handle, or bio." + _instructed_language(state, plan)
         )
     elif _brief_alone(state) and plan.source_text:
         # Chat v2 sets no turn language: the user's own text is in theirs.
@@ -265,12 +279,13 @@ def build_brief(
             "OUTPUT LANGUAGE: write in the language of the user's message, which starts: "
             + wrap_user_data(_language_sample(state), tag="message_start")
             + "\nOnly its language is for you: the task above says what to write. NEVER pick the language from "
-            "the creator's name, handle, or bio."
+            "the creator's name, handle, or bio." + _instructed_language(state, plan)
         )
     else:
         task_lines.append(
             "OUTPUT LANGUAGE: write in the language of the user's request (or the source content "
             "if the user only sent a link). NEVER pick the language from the creator's name, handle, or bio."
+            + _instructed_language(state, plan)
         )
     topics = _post_topics(norm, total)
     # Several threads in one turn: each writer writes one whole thread.

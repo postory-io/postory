@@ -2856,6 +2856,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/media-library/backdrop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put Image On Background
+         * @description Your image on a background, saved in Media beside the original, which is not changed. On an image
+         *     already on a background it starts from its original, and a setting left out keeps its present value;
+         *     ``background`` "none" answers the original. No AI and no credits. 404 ``image_not_found``,
+         *     ``background_not_found``; 409 ``original_gone``, ``background_gone``; 422 ``background_required``,
+         *     ``background_which`` (with ``images``), ``image_animated``, ``image_unreadable``, ``image_too_large``,
+         *     ``background_unreadable``; the upload quota and the library's room as an upload.
+         */
+        post: operations["put_image_on_background_api_media_library_backdrop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/media-library/backdrop-presets/{name}.jpg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Backdrop Preset
+         * @description One of the ready-made backgrounds; public, the same for everyone.
+         */
+        get: operations["backdrop_preset_api_media_library_backdrop_presets__name__jpg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/media-library/backdrop/{image_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Backdrop
+         * @description What the "Put on a background" window opens with: the image that goes on a background (a framed
+         *     image's original; none when it was deleted) and, for a framed image, its background and settings.
+         */
+        get: operations["read_backdrop_api_media_library_backdrop__image_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/media-library/delete": {
         parameters: {
             query?: never;
@@ -3425,7 +3491,7 @@ export interface paths {
         post: operations["create_post_api_posts_post"];
         /**
          * Delete All Posts By Status
-         * @description Delete all posts with a given status.
+         * @description Delete every archived post for good. Takes no filter: any other parameter is refused (422).
          */
         delete: operations["delete_all_posts_by_status_api_posts_delete"];
         options?: never;
@@ -3882,6 +3948,27 @@ export interface paths {
          * @description Confirm that a media file was uploaded to R2.
          */
         post: operations["confirm_media_upload_api_posts__post_id__media__media_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/posts/{post_id}/media/{media_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Post Media Picture
+         * @description The image shows another library image at once (Put on a background on a chat card); its place,
+         *     its part and its alt text stay. The composer sends the same change with its save (``media_swaps``).
+         */
+        put: operations["change_post_media_picture_api_posts__post_id__media__media_id__picture_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6486,6 +6573,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/images/background": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Image Background
+         * @description Put a screenshot or picture on a background with margins, round corners and a shadow: a new image in the media
+         *     library, the original stays. Free, at once, no AI. `background` is an element of yours (`GET /elements`, category
+         *     `brand`), a library image or a ready-made `preset:` (dusk, ocean, sunset, mint, lilac, peach, candy, aurora, forest, midnight, graphite, paper). On an image
+         *     already on a background send only what changes; `background` "none" takes it off.
+         */
+        post: operations["post_image_background_api_v1_images_background_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/images/quote": {
         parameters: {
             query?: never;
@@ -8369,6 +8479,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/videos/generations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Post Video Generations
+         * @description The post videos still being made, and those of the last day their post could not take (in the library): what
+         *     a post's card and its window pick up after a reload or on another device. ``post_id``: that post's alone.
+         */
+        get: operations["list_post_video_generations_api_videos_generations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/videos/generations/{generation_id}": {
         parameters: {
             query?: never;
@@ -9297,7 +9428,8 @@ export interface components {
         };
         /**
          * AnalyticsAccount
-         * @description Follower readings over the period; start/end/change null before any.
+         * @description Follower readings over the period; start/end null before any, change
+         *     null without two readings to compare. ``end_date``: the day ``end`` was read.
          */
         AnalyticsAccount: {
             /** Change */
@@ -9306,6 +9438,8 @@ export interface components {
             daily: components["schemas"]["AnalyticsAccountDay"][];
             /** End */
             end?: number | null;
+            /** End Date */
+            end_date?: string | null;
             /** History Since */
             history_since?: string | null;
             /** Start */
@@ -10092,6 +10226,243 @@ export interface components {
              * Format: base64
              */
             image: string;
+        };
+        /** BackdropImage */
+        BackdropImage: {
+            /** Height */
+            height?: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Url */
+            url: string;
+            /** Width */
+            width?: number | null;
+        };
+        /**
+         * BackdropRecipe
+         * @description What a framed image was made with. ``background_url`` is None when its file was deleted.
+         */
+        BackdropRecipe: {
+            /** Background Id */
+            background_id?: string | null;
+            /** Background Url */
+            background_url?: string | null;
+            /** Corners */
+            corners: number;
+            /** Padding */
+            padding: number;
+            /** Preset */
+            preset?: ("dusk" | "ocean" | "sunset" | "mint" | "lilac" | "peach" | "candy" | "aurora" | "forest" | "midnight" | "graphite" | "paper") | null;
+            /**
+             * Shadow
+             * @enum {string}
+             */
+            shadow: "none" | "soft" | "strong";
+            /**
+             * Shape
+             * @enum {string}
+             */
+            shape: "auto" | "background" | "1:1" | "4:5" | "16:9" | "9:16";
+        };
+        /**
+         * BackdropRequest
+         * @description ``image_id``: a library image, an image on a post, or a chat photo of yours.
+         */
+        BackdropRequest: {
+            /**
+             * Background
+             * @description What goes behind the image: an element's slug or id, a library image's id, or a ready-made one, preset:<name>. "none" takes the background off and answers the original image. Required unless the image already has one.
+             */
+            background?: string | null;
+            /**
+             * Corners
+             * @description How round the image's corners are, in percent of its short side.
+             */
+            corners?: number | null;
+            /**
+             * Image Id
+             * Format: uuid
+             */
+            image_id: string;
+            /**
+             * Padding
+             * @description The margin around the image, in percent of the result's short side.
+             */
+            padding?: number | null;
+            /**
+             * Shadow
+             * @description The shadow under the image.
+             */
+            shadow?: ("none" | "soft" | "strong") | null;
+            /**
+             * Shape
+             * @description The result's shape: auto (equal margins around the image), background (the background's own shape, never cropped), or a ratio.
+             */
+            shape?: ("auto" | "background" | "1:1" | "4:5" | "16:9" | "9:16") | null;
+        };
+        /**
+         * BackdropResult
+         * @description The framed image as a library file (with ``background`` "none": the original).
+         */
+        BackdropResult: {
+            ai?: components["schemas"]["MediaAssetAi"] | null;
+            /** Alt Text */
+            alt_text?: string | null;
+            /** Auto Delete At */
+            auto_delete_at?: string | null;
+            backdrop?: components["schemas"]["BackdropRecipe"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Duplicate
+             * @default false
+             */
+            duplicate: boolean;
+            /** Duration Seconds */
+            duration_seconds?: number | null;
+            /** File Name */
+            file_name: string;
+            /** File Size */
+            file_size: number;
+            /** Folder Id */
+            folder_id?: string | null;
+            /** Height */
+            height?: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Keep In Library
+             * @default true
+             */
+            keep_in_library: boolean;
+            /** Last Used At */
+            last_used_at?: string | null;
+            /** Media Type */
+            media_type: string;
+            /** Mime Type */
+            mime_type: string;
+            /**
+             * Posts
+             * @default []
+             */
+            posts: components["schemas"]["MediaAssetPost"][];
+            /**
+             * Source
+             * @default upload
+             * @enum {string}
+             */
+            source: "upload" | "post" | "chat" | "ai" | "api" | "connector";
+            /** Url */
+            url: string;
+            /**
+             * Used In Posts
+             * @default 0
+             */
+            used_in_posts: number;
+            /** Width */
+            width?: number | null;
+        };
+        /**
+         * BackdropState
+         * @description What the window opens with: the image a background goes behind (a framed image's original;
+         *     None: it was deleted) and, for a framed image, its present background and settings.
+         */
+        BackdropState: {
+            backdrop?: components["schemas"]["BackdropRecipe"] | null;
+            original?: components["schemas"]["BackdropImage"] | null;
+        };
+        /** BackgroundAnswer */
+        BackgroundAnswer: {
+            /** Acting As */
+            acting_as?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Asset
+             * @description The new library file (a JPEG), as `GET /media-library` lists it; with `background` "none", the original.
+             */
+            asset?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Backdrop
+             * @description What it was made with: `background`, `shape`, `padding`, `corners`, `shadow`; null when the background was taken off.
+             */
+            backdrop?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Draft
+             * @description With `replace`: `{post_id, media_id, url}` of the draft that shows it now.
+             */
+            draft?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Duplicate
+             * @description The same image was put on the same background before: that file.
+             */
+            duplicate?: boolean | null;
+            /**
+             * Original Id
+             * @description The library file it was made from, never changed.
+             */
+            original_id?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** BackgroundBody */
+        BackgroundBody: {
+            /**
+             * Background
+             * @description What goes behind the image: an element's slug or id, a library image's id, or a ready-made one, preset:<name>. "none" takes the background off and answers the original image. Required unless the image already has one.
+             */
+            background?: string | null;
+            /**
+             * Corners
+             * @description How round the image's corners are, in percent of its short side.
+             */
+            corners?: number | null;
+            /**
+             * Folder
+             * @description A media library folder (id or name, or `root`). Omitted: the image's own folder.
+             */
+            folder?: string | null;
+            /**
+             * Image Id
+             * @description A library `asset_id` (`GET /media-library`), a draft `media_id` or a chat photo's id. One already on a background is changed from its original.
+             */
+            image_id: string;
+            /**
+             * Padding
+             * @description The margin around the image, in percent of the result's short side.
+             */
+            padding?: number | null;
+            /**
+             * Replace
+             * @description Put the result in the place of `image_id`, a draft's `media_id`, on that draft (its text, place and alt text stay). Drafts only.
+             * @default false
+             */
+            replace: boolean;
+            /**
+             * Shadow
+             * @description The shadow under the image.
+             */
+            shadow?: ("none" | "soft" | "strong") | null;
+            /**
+             * Shape
+             * @description The result's shape: auto (equal margins around the image), background (the background's own shape, never cropped), or a ratio.
+             */
+            shape?: ("auto" | "background" | "1:1" | "4:5" | "16:9" | "9:16") | null;
         };
         /**
          * BlueskyAuthUrlRequest
@@ -11495,6 +11866,8 @@ export interface components {
             publish_limit: number;
             /** Tier */
             tier?: ("premium" | "free" | "unknown") | null;
+            /** Url Chars */
+            url_chars?: number | null;
         };
         /**
          * ConnectorApproval
@@ -12553,6 +12926,11 @@ export interface components {
             drafts?: {
                 [key: string]: unknown;
             }[] | null;
+            /**
+             * Drafts Outside Range
+             * @description Only with `include=drafts` and a range that holds no draft: true when these accounts have drafts on other days (`GET /drafts` lists them).
+             */
+            drafts_outside_range?: boolean | null;
             /** Has More */
             has_more?: boolean | null;
             /** Items */
@@ -12778,6 +13156,10 @@ export interface components {
          *     went out, not when it was asked for.
          */
         DirectPublication: {
+            /** Client Kind */
+            client_kind?: ("ai_app" | "api_key") | null;
+            /** Client Label */
+            client_label?: string | null;
             /** Content */
             content?: string | null;
             /** Created Via */
@@ -12883,8 +13265,10 @@ export interface components {
             acting_as?: {
                 [key: string]: unknown;
             } | null;
-            /** Post Id */
-            post_id?: string | null;
+            /** Draft */
+            draft: {
+                [key: string]: unknown;
+            };
         } & {
             [key: string]: unknown;
         };
@@ -13848,7 +14232,7 @@ export interface components {
             /** Skill Ids */
             skill_ids?: string[];
             /** Source */
-            source?: ("composer_start" | "composer_chat" | "post_card" | "post_editor" | "edit_with_ai" | "offer_options" | "offer_card" | "result_edit" | "result_try_again" | "result_regenerate" | "media" | "media_edit") | null;
+            source?: ("composer_start" | "composer_chat" | "post_card" | "post_editor" | "edit_with_ai" | "offer_options" | "offer_card" | "result_edit" | "result_try_again" | "result_regenerate" | "media" | "media_edit" | "backdrop") | null;
             /**
              * Target
              * @default post
@@ -15078,7 +15462,7 @@ export interface components {
             /** Slide Of */
             slide_of?: string | null;
             /** Source */
-            source?: ("composer_start" | "composer_chat" | "post_card" | "post_editor" | "edit_with_ai" | "offer_options" | "offer_card" | "result_edit" | "result_try_again" | "result_regenerate" | "media" | "media_edit") | null;
+            source?: ("composer_start" | "composer_chat" | "post_card" | "post_editor" | "edit_with_ai" | "offer_options" | "offer_card" | "result_edit" | "result_try_again" | "result_regenerate" | "media" | "media_edit" | "backdrop") | null;
             target: components["schemas"]["ImageTurnTarget"];
             /** Version Of */
             version_of?: string | null;
@@ -15198,6 +15582,34 @@ export interface components {
             acting_as?: {
                 [key: string]: unknown;
             } | null;
+            /** Completed At */
+            completed_at?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /**
+             * Credits Charged
+             * @description Always 0 on a self-hosted server.
+             */
+            credits_charged?: number | null;
+            /**
+             * Id
+             * @description The run, as a read or a cancel answers it.
+             */
+            id?: string | null;
+            /** Kind */
+            kind?: string | null;
+            /**
+             * New
+             * @description What it saved, by stream; a stream with nothing new is left out.
+             */
+            new?: {
+                [key: string]: number;
+            } | null;
+            /**
+             * Run Id
+             * @description The run, as `POST /imports` answers it.
+             */
+            run_id?: string | null;
             /** Status */
             status?: string | null;
         } & {
@@ -16142,8 +16554,8 @@ export interface components {
          *     content the user is approving is actually shown.
          */
         McpPendingApproval: {
-            /** Account Handle */
-            account_handle?: string | null;
+            /** Account Label */
+            account_label?: string | null;
             /** Client Kind */
             client_kind?: ("ai_app" | "api_key") | null;
             /** Client Label */
@@ -16585,6 +16997,17 @@ export interface components {
             over_limit: boolean;
         };
         /**
+         * MediaPictureRequest
+         * @description The library image an attached image shows from now on.
+         */
+        MediaPictureRequest: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+        };
+        /**
          * MediaPostAccount
          * @description An account a post goes out on (its own or a schedule's).
          */
@@ -16717,6 +17140,23 @@ export interface components {
             library?: (0 | 30 | 90 | 180 | 365) | null;
             /** Published */
             published?: (0 | 7 | 30 | 90) | null;
+        };
+        /**
+         * MediaSwap
+         * @description The attachment ``media_id`` of the post shows the library image ``asset_id`` from this save on:
+         *     its row, its place, its part and its alt text stay.
+         */
+        MediaSwap: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
         };
         /**
          * MediaUploadRequest
@@ -17126,7 +17566,7 @@ export interface components {
              * Counting
              * @enum {string}
              */
-            counting: "x_weighted" | "graphemes" | "code_points" | "utf16";
+            counting: "x_weighted" | "graphemes" | "mastodon_weighted" | "code_points" | "utf16";
             /** First Comment */
             first_comment: boolean;
             /**
@@ -18824,6 +19264,67 @@ export interface components {
             /** Server Url */
             server_url: string;
         };
+        /**
+         * PublicPostSettings
+         * @description What the network prints on the post itself.
+         */
+        PublicPostSettings: {
+            /** Call To Action */
+            call_to_action?: string | null;
+            /** Event End */
+            event_end?: string | null;
+            /** Event Start */
+            event_start?: string | null;
+            /** Event Title */
+            event_title?: string | null;
+            /** Has Paid Product Placement */
+            has_paid_product_placement?: boolean | null;
+            /** Link Domain */
+            link_domain?: string | null;
+            /** Offer Coupon Code */
+            offer_coupon_code?: string | null;
+            /** Offer Terms */
+            offer_terms?: string | null;
+            /** Privacy Status */
+            privacy_status?: string | null;
+            /** Spoiler Text */
+            spoiler_text?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Visibility */
+            visibility?: string | null;
+        };
+        /**
+         * PublicPostType
+         * @description The kind of post it goes out as (a story, a reel…) and how that is drawn.
+         */
+        PublicPostType: {
+            /**
+             * Caption
+             * @default true
+             */
+            caption: boolean;
+            /**
+             * Comments
+             * @default true
+             */
+            comments: boolean;
+            /**
+             * Frame
+             * @default auto
+             * @enum {string}
+             */
+            frame: "auto" | "vertical";
+            /** Image Aspect */
+            image_aspect?: [
+                number,
+                number
+            ] | null;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+        };
         /** PublicReview */
         PublicReview: {
             /** Accounts */
@@ -19876,16 +20377,25 @@ export interface components {
         ReviewAccount: {
             /** Avatar Url */
             avatar_url?: string | null;
+            /** Cover Url */
+            cover_url?: string | null;
             /** Display Name */
             display_name?: string | null;
             /** Handle */
             handle?: string | null;
+            /**
+             * Handle Prefix
+             * @default @
+             */
+            handle_prefix: string;
             /** Key */
             key: string;
             /** Parts */
             parts: components["schemas"]["ReviewPart"][];
             /** Platform */
             platform?: string | null;
+            post_type?: components["schemas"]["PublicPostType"] | null;
+            settings?: components["schemas"]["PublicPostSettings"] | null;
             /** Verified Type */
             verified_type?: string | null;
         };
@@ -20136,6 +20646,11 @@ export interface components {
             duration_seconds?: number | null;
             /** Height */
             height?: number | null;
+            /**
+             * Large
+             * @default false
+             */
+            large: boolean;
             /** Media Type */
             media_type: string;
             /** Name */
@@ -20324,10 +20839,16 @@ export interface components {
             platform_post_ids: string[];
             /** Platform Post Url */
             platform_post_url?: string | null;
+            /** Post Client Kind */
+            post_client_kind?: ("ai_app" | "api_key") | null;
+            /** Post Client Label */
+            post_client_label?: string | null;
             /** Post Community Id */
             post_community_id?: string | null;
             /** Post Content */
             post_content?: string | null;
+            /** Post Created Via */
+            post_created_via?: string | null;
             /**
              * Post Id
              * Format: uuid
@@ -20734,6 +21255,8 @@ export interface components {
              * @enum {string}
              */
             surface: "posts" | "assistant";
+            /** Title */
+            title?: string | null;
             unsent_capture?: components["schemas"]["SessionCapture"] | null;
             /** Unsent Message */
             unsent_message?: string | null;
@@ -21285,14 +21808,23 @@ export interface components {
         SharedAccount: {
             /** Avatar Url */
             avatar_url?: string | null;
+            /** Cover Url */
+            cover_url?: string | null;
             /** Display Name */
             display_name?: string | null;
             /** Handle */
             handle?: string | null;
+            /**
+             * Handle Prefix
+             * @default @
+             */
+            handle_prefix: string;
             /** Parts */
             parts: components["schemas"]["SharedPart"][];
             /** Platform */
             platform?: string | null;
+            post_type?: components["schemas"]["PublicPostType"] | null;
+            settings?: components["schemas"]["PublicPostSettings"] | null;
             /** Verified Type */
             verified_type?: string | null;
         };
@@ -21307,6 +21839,11 @@ export interface components {
             display_name?: string | null;
             /** Handle */
             handle?: string | null;
+            /**
+             * Handle Prefix
+             * @default @
+             */
+            handle_prefix: string;
             /** Platform */
             platform?: string | null;
             /** Verified Type */
@@ -21525,14 +22062,23 @@ export interface components {
         SharedChatPostVersion: {
             /** Avatar Url */
             avatar_url?: string | null;
+            /** Cover Url */
+            cover_url?: string | null;
             /** Display Name */
             display_name?: string | null;
             /** Handle */
             handle?: string | null;
+            /**
+             * Handle Prefix
+             * @default @
+             */
+            handle_prefix: string;
             /** Parts */
             parts: components["schemas"]["SharedChatPostPart"][];
             /** Platform */
             platform?: string | null;
+            post_type?: components["schemas"]["PublicPostType"] | null;
+            settings?: components["schemas"]["PublicPostSettings"] | null;
             /** Verified Type */
             verified_type?: string | null;
         };
@@ -23263,6 +23809,8 @@ export interface components {
             first_comment_delay_seconds?: number | null;
             /** Is Ghost */
             is_ghost?: boolean | null;
+            /** Media Swaps */
+            media_swaps?: components["schemas"]["MediaSwap"][] | null;
             /** Parts */
             parts?: components["schemas"]["PartInput"][] | null;
             /** Plug Min Likes */
@@ -23389,6 +23937,8 @@ export interface components {
             event_date?: string | null;
             /** Is Ghost */
             is_ghost?: boolean | null;
+            /** Media Swaps */
+            media_swaps?: components["schemas"]["MediaSwap"][] | null;
             /** Parts */
             parts?: components["schemas"]["PartInput"][] | null;
             /** Post */
@@ -24430,6 +24980,8 @@ export interface components {
              * @default 0
              */
             price_credits: number;
+            /** Retry At */
+            retry_at?: string | null;
             /** Status */
             status: string;
         };
@@ -24656,6 +25208,11 @@ export interface components {
             /** Variant Ids */
             variant_ids?: string[];
             video?: components["schemas"]["VideoResult"] | null;
+        };
+        /** VideoGenerationsResponse */
+        VideoGenerationsResponse: {
+            /** Generations */
+            generations: components["schemas"]["VideoGenerationResponse"][];
         };
         /** VideoModelDefaults */
         VideoModelDefaults: {
@@ -30707,6 +31264,101 @@ export interface operations {
             };
         };
     };
+    put_image_on_background_api_media_library_backdrop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackdropRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackdropResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    backdrop_preset_api_media_library_backdrop_presets__name__jpg_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The background. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_backdrop_api_media_library_backdrop__image_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                image_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackdropState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     bulk_delete_media_library_api_media_library_delete_post: {
         parameters: {
             query?: never;
@@ -31780,7 +32432,7 @@ export interface operations {
     delete_all_posts_by_status_api_posts_delete: {
         parameters: {
             query: {
-                status: string;
+                status: "archived";
             };
             header?: never;
             path?: never;
@@ -32659,6 +33311,44 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostMediaResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_post_media_picture_api_posts__post_id__media__media_id__picture_put: {
+        parameters: {
+            query?: {
+                session_id?: string | null;
+            };
+            header?: never;
+            path: {
+                post_id: string;
+                media_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaPictureRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -40427,6 +41117,88 @@ export interface operations {
             };
         };
     };
+    post_image_background_api_v1_images_background_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackgroundBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundAnswer"];
+                };
+            };
+            /** @description No API key, or an invalid or revoked one */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description The key lacks the scope, or access is paused */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found, or not this user's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The state does not allow it now (already scheduled, changed, needs a choice…); branch on `code` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A request parameter is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description No room in the media library (`media_library_full`: `metric`, `current`, `limit`), or rate limit spent; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     post_image_quote_api_v1_images_quote_post: {
         parameters: {
             query?: never;
@@ -47253,6 +48025,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VideoGenerationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_post_video_generations_api_videos_generations_get: {
+        parameters: {
+            query?: {
+                post_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoGenerationsResponse"];
                 };
             };
             /** @description Validation Error */

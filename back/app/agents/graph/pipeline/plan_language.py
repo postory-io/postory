@@ -11,7 +11,8 @@ plan's shape, this module its language. The order, first match wins:
 3. a Recreate or a details rewrite: the post's own language;
 4. the selected account's posting language for a new post (CREATE, FROM_LINK,
    FROM_TEXT; FORMAT keeps the user's own text's language);
-5. the router's uk/ru read of this turn's command;
+5. the router's uk/ru read of this turn's command — left to the brief, which names it, when the creator's
+   writing instructions may name another (``briefs._instructed_language``);
 6. none: the writer follows the request.
 
 Every input is a structured field.
@@ -23,6 +24,7 @@ from typing import Any, Optional
 from app.agents.generation_turn import field_of, is_field, words_choose
 from app.agents.graph.pipeline.account_language import account_posting_language
 from app.agents.graph.reply_language import turn_uk_ru_language
+from app.agents.shared.preference_helpers import has_writer_instructions
 from app.agents.shared.turn_quotes import AGENT_READ, quoted_this_turn, said_in_message
 from app.agents.tools.post_language import post_language
 from app.agents.tools.post_limits import writing_state
@@ -125,6 +127,8 @@ def post_languages(
     if account_language:
         logger.info(f"[GRAPH] normalize_plan: no language named -> the account's {account_language}")
         return [account_language], account_language
+    from app.agents.graph.pipeline.writers import sees_brief_only
+
     # No language from anywhere: the writer follows the message — but "…"
     # is Ukrainian and Russian alike, and the writer left alone picked
     # the other one. When the router read this turn's command as Ukrainian or
@@ -132,6 +136,8 @@ def post_languages(
     # the reply speak one language.
     if plan.sub_mode in ("CREATE", "FROM_LINK"):
         tie_language = turn_uk_ru_language(state)
+        if tie_language and sees_brief_only(state) and has_writer_instructions(writing_state(state)):
+            return languages, None  # the brief names the turn's language, and their instructions' one over it
         if tie_language:
             logger.info(f"[GRAPH] normalize_plan: uk/ru command -> router language {tie_language}")
             return [tie_language], None

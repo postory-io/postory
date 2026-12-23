@@ -195,6 +195,25 @@ def test_four_running_at_once_then_too_many_running_and_a_stale_one_frees_its_pl
     assert created
 
 
+def test_a_later_take_that_does_not_start_never_refuses_the_ones_running(db, queue, provider, monkeypatch):
+    """Answered as a refusal, the ask was started whole again and its first take paid twice."""
+    user, key = _funded(db, credits=1000), uuid.uuid4()
+    ask = {"model": GROK.id, "prompt": "A cat", "aspect": "1:1", "duration_s": 3, "resolution": "480p",
+           "sound": False, "target": "library"}
+
+    def full_after_one(gid, **_):
+        if queue["submit"]:
+            raise ConnectionError("queue down")
+        queue["submit"].append(str(gid))
+
+    monkeypatch.setattr(jobs, "enqueue_submit", full_after_one)
+    started = jobs.request_variants(db, user, 2, idempotency_key=key, **ask)
+    assert [row.status for row, _ in started] == ["queued", "failed"]
+    again = jobs.request_variants(db, user, 2, idempotency_key=key, **ask)
+    assert [row.id for row, _ in again] == [row.id for row, _ in started]
+    assert not any(created for _, created in again) and len(queue["submit"]) == 1
+
+
 def test_a_row_queued_near_the_line_then_claimed_is_live_while_its_submit_runs(db, queue, provider):
     """(2): the worker's claim (``started_at``) is a step of the stale clock. A row queued
     almost 30 min and then claimed holds its price, keeps its running place, is never closed, and its offer is

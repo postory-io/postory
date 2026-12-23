@@ -333,10 +333,10 @@ describe("deleteAllPostsByStatus", () => {
     const requests = captureRequests();
     server.use(http.delete(api("/api/posts"), () => new HttpResponse(null, { status: 204 })));
 
-    await deleteAllPostsByStatus("draft");
+    await deleteAllPostsByStatus("archived");
 
     const [req] = await requests.matching("/api/posts");
     expect(req.method).toBe("DELETE");
-    expect(req.searchParams).toEqual({ status: "draft" });
+    expect(req.searchParams).toEqual({ status: "archived" });
   });
 });

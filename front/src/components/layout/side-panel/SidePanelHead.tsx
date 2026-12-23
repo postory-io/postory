@@ -38,6 +38,8 @@ interface SidePanelHeadProps {
   testId: string;
   /** The panel's own action at the head's end (Media's New folder), once expanded. */
   end?: ReactNode;
+  /** A small mark on the collapsed toggle: what the page is narrowed to (the account's avatar). */
+  marker?: ReactNode;
 }
 
 /**
@@ -48,7 +50,7 @@ interface SidePanelHeadProps {
  * all the panel shows.
  */
 export function SidePanelHead({
-  title, toggleLabels, toggleRef, onToggleClick, toggleAction, expanded, bodyId, testId, end,
+  title, toggleLabels, toggleRef, onToggleClick, toggleAction, expanded, bodyId, testId, end, marker,
 }: SidePanelHeadProps) {
   const toggleLabel = toggleLabels[toggleAction];
   return (
@@ -64,9 +66,10 @@ export function SidePanelHead({
             aria-expanded={expanded}
             aria-controls={bodyId}
             data-testid={`${testId}-toggle`}
-            className={PANEL_TOGGLE_CLASS}
+            className={cn("relative", PANEL_TOGGLE_CLASS)}
           >
             <PanelLeft className="size-5" strokeWidth={1.5} />
+            {!expanded && marker != null && <span aria-hidden className="absolute bottom-0.5 right-0.5 flex">{marker}</span>}
           </button>
         </TooltipTrigger>
         {/* To the right, over the decorative title, never over the list below. */}

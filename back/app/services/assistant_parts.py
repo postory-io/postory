@@ -100,6 +100,7 @@ _ACTION_BLOCKS = {
 _COUNTING = {
     "x_weighted": " as X counts them (a link counts as 23; most emoji and CJK characters as 2)",
     "graphemes": " (each visible character, an emoji too, counts as 1)",
+    "mastodon": " as Mastodon counts them (a link counts as 23; an emoji as 1; @user@server as @user)",
 }
 
 

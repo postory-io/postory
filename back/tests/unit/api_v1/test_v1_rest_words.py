@@ -341,6 +341,15 @@ def test_a_running_refresh_keeps_its_age_sentence_in_rest_words():
 
 
 
+def test_the_note_on_showing_a_picture_in_a_chat_stays_with_ai_apps():
+    from app.api.v1_rest_text import rest_text
+    from app.mcp.tools_post_media import add_media_note
+
+    body = add_media_note({"items": [{"id": "p1", "media_view": {"tool": "get_post_media"}}]})
+    assert "media_note" in body
+    assert "media_note" not in rest_text(body)
+
+
 def test_no_id_is_worded_twice():
     """The last of two entries under one id wins in silence (12-12: a new voice's quote named the writing profile's
     route, both were ``voice_quote``), so no id is in both modules, or twice in one."""

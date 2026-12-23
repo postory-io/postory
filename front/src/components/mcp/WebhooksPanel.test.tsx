@@ -177,12 +177,13 @@ describe("WebhooksPanel", () => {
 
 
   it("says why Postory turned a webhook off, and deletes only after the confirm", async () => {
-    vi.mocked(listWebhooks).mockResolvedValue(page([hook({ is_enabled: false, disabled_reason: "revoked", created_via: "api" })]));
+    vi.mocked(listWebhooks).mockResolvedValue(page([hook({ is_enabled: false, disabled_reason: "revoked", created_via: "mcp" })]));
     vi.mocked(deleteWebhook).mockResolvedValue(undefined);
     const user = userEvent.setup();
     renderWithProviders(<WebhooksPanel />);
 
-    expect(await screen.findByTestId("webhook-off-reason")).toHaveTextContent("API key that created it was revoked");
+    expect(await screen.findByTestId("webhook-off-reason")).toHaveTextContent("Turned off when the AI agent or API key that set it up lost access.");
+    expect(screen.getByTestId("webhook-via")).toHaveTextContent(/^AI agent$/);
     expect(screen.getByTestId("webhook-test")).toBeDisabled();
     await user.click(screen.getByTestId("webhook-delete"));
     expect(deleteWebhook).not.toHaveBeenCalled();

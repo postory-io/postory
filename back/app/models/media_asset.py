@@ -9,8 +9,8 @@ import uuid
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, ForeignKeyConstraint, Index, Integer, String, Text, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, ForeignKeyConstraint, Index, Integer, String, Text, func, text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -50,6 +50,10 @@ class MediaAsset(Base):
     content_etag: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     original_etag: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     original_size: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    # What a file Postory made by code was made from; NULL for any other. An image put on a background
+    # (``services/backdrops``): ``{kind: "backdrop", original: <asset id>, background: {preset} | {asset},
+    # shape, padding, corners, shadow}``.
+    made_from: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False,
     )
@@ -65,6 +69,7 @@ class MediaAsset(Base):
         Index("ix_media_assets_user_folder_created", "user_id", "folder_id", "created_at"),
         Index("ix_media_assets_user_etag", "user_id", "content_etag"),
         Index("ix_media_assets_user_original_etag", "user_id", "original_etag"),
+        Index("ix_media_assets_made_from", "user_id", postgresql_where=text("made_from IS NOT NULL")),
     )
 
 

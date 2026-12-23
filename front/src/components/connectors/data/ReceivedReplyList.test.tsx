@@ -95,7 +95,7 @@ describe("ReceivedReplyList", () => {
       reply("1"),
       reply("2", {
         answered: true,
-        metrics: { likes: 2, reposts: 0, replies: 0, quotes: 0, views: 0 },
+        metrics: { likes: 2, reposts: 0, replies: 1, quotes: 0, views: 0 },
         my_answer: { id: "9", text: "@fan thanks", posted_at: null, permalink: "https://x.com/me/status/9" },
       }),
     ]);
@@ -113,7 +113,7 @@ describe("ReceivedReplyList", () => {
     expect(within(done).queryByTestId("received-reply-unanswered")).not.toBeInTheDocument();
     expect(within(done).getByTestId("received-reply-answer")).toHaveTextContent("thanks");
     expect(within(done).getByTestId("received-reply-answer")).not.toHaveTextContent("@fan");
-    expect(within(done).getByTestId("received-reply-metrics")).toHaveTextContent("2");
+    expect(within(done).getByTestId("received-reply-metrics")).toHaveTextContent(/^2likes1reply$/);
   });
 
   it("names the channel's own network on an Instagram comment's links, never X", () => {

@@ -51,7 +51,6 @@ from app.mcp import confirm_store, draft_accounts, multi_publish, pace_ops, publ
 from app.mcp.confirm_store import (  # noqa: F401  (re-exported)
     APPROVAL_PENDING_CODE,
     APPROVAL_PENDING_MESSAGE,
-    refuse_if_pending,
 )
 from app.mcp.common import publish_platforms, require_post_in_scope
 from app.mcp.errors import McpFailure, public_issues, remedy_for_codes
@@ -230,6 +229,36 @@ def preflight_body(db, caller, user, post, target) -> dict:
     return body
 
 
+def _binding(caller, user, post, target, kind: str) -> dict:
+    """What a confirmation of ``post`` to ``target`` by this caller holds."""
+    return {
+        "user_id": str(user.id),
+        "grant_id": str(caller.grant_id) if caller.grant_id else None,
+        "post_id": str(post.id),
+        "connection_id": str(target.id),
+        "kind": kind,
+        "grant_token_version": user.token_version or 0,
+    }
+
+
+def _refuse_if_pending(db, caller, user, post, target, *, token: str, kind: str) -> None:
+    """Refuse a token still waiting on the browser; a decided one passes.
+
+    ``approval_pending``: the user can still approve what they were shown. When
+    the draft moved since, they cannot (the approval page offers no Allow for
+    it), so the answer is ``reconfirm``'s, a fresh preview, and the token stays
+    unspent. Read-only; a record bound to anything but this very delivery says
+    ``approval_pending`` alone.
+    """
+    record = confirm_store.peek(token)
+    if record is None or record.get("state") != "pending":
+        return
+    expected = _binding(caller, user, post, target, kind)
+    if all(record.get(key) == value for key, value in expected.items()):
+        reconfirm(db, user, post, target, record)
+    raise McpFailure(APPROVAL_PENDING_MESSAGE, code=APPROVAL_PENDING_CODE)
+
+
 def verify_token(caller, user, post, target, *, token: str, kind: str) -> dict:
     """Burn the token and check it is the one for THIS delivery.
 
@@ -238,9 +267,6 @@ def verify_token(caller, user, post, target, *, token: str, kind: str) -> dict:
     wants — and a code per field would only tell an attacker which part of a
     guessed payload was right.
     """
-    # Pending first, so "not approved YET" does not read as "dead" (the two had
-    # opposite remedies behind one code).
-    refuse_if_pending(token)
     # A token of another kind (import, reply, a paid check) is refused
     # WITHOUT being spent: it is the user's approval for a
     # different tool and is still good there. Only a match is consumed.
@@ -279,14 +305,7 @@ def verify_token(caller, user, post, target, *, token: str, kind: str) -> dict:
             "preflight_publish again and give the user its approval_url.",
             code="browser_approval_required", message_id="publish_browser_required",
         )
-    expected = {
-        "user_id": str(user.id),
-        "grant_id": str(caller.grant_id) if caller.grant_id else None,
-        "post_id": str(post.id),
-        "connection_id": str(target.id),
-        "kind": kind,
-        "grant_token_version": user.token_version or 0,
-    }
+    expected = _binding(caller, user, post, target, kind)
     if any(payload.get(key) != value for key, value in expected.items()):
         raise McpFailure(
             "That confirmation was issued for a different publish. Call "
@@ -372,6 +391,9 @@ def dispatch_confirmed(db, caller, user, post, target, *, token: str, idempotenc
         caller, db, target, datetime.now(timezone.utc), post=post,
         texts=pace_ops.draft_texts(post, target), exclude_post_id=post.id,
     )
+    # Pending first, so "not approved YET" does not read as "dead" (the two had
+    # opposite remedies behind one code).
+    _refuse_if_pending(db, caller, user, post, target, token=token, kind=KIND_PUBLISH)
     payload = verify_token(
         caller,
         user,

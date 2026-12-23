@@ -241,6 +241,36 @@ describe("the elements gallery", () => {
     expect(put.jsonBody).toEqual({ name: "Logo", slug: "logo", text: "", category: "prop", asset_ids: ["a-2", "a-1", "a-4"] });
   });
 
+  it("asks before Escape drops what was typed; unchanged or put back it closes, and Cancel never asks", async () => {
+    const user = userEvent.setup();
+    mount([COLOR]);
+    const typed = async (text: string) => {
+      await menuAction(user, "Brand color", "element-edit");
+      await user.type(await screen.findByTestId("element-name"), text);
+      await user.keyboard("{Escape}");
+    };
+    const closed = () => waitFor(() => expect(screen.queryByTestId("element-form")).toBeNull());
+
+    await typed("x{Backspace}");
+    await closed();
+    expect(screen.queryByTestId("discard-changes")).toBeNull();
+
+    await typed(" two");
+    const ask = await screen.findByTestId("discard-changes");
+    await user.click(within(ask).getByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(screen.queryByTestId("discard-changes")).toBeNull());
+    expect(screen.getByTestId("element-name")).toHaveValue("Brand color two");
+    await user.keyboard("{Escape}");
+    await user.click(await screen.findByTestId("discard-changes-confirm"));
+    await closed();
+
+    await menuAction(user, "Brand color", "element-edit");
+    await user.type(await screen.findByTestId("element-name"), " two");
+    await user.click(within(screen.getByTestId("element-form")).getByRole("button", { name: "Cancel" }));
+    await closed();
+    expect(screen.queryByTestId("discard-changes")).toBeNull();
+  });
+
   it("shows an element's category with its line and saves another one", async () => {
     const user = userEvent.setup();
     const requests = captureRequests();

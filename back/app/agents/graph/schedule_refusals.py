@@ -165,14 +165,24 @@ def calendar_preflight_line(state: Any, r: dict, uk: bool) -> str:
                     "Надішліть сюди текст поста або тему й час — я напишу пост і запланую його.")
         return (f"{name} has no text, so there's nothing to {'publish' if publish else 'schedule'}. "
                 "Paste the post's text here, or give me a topic and a time, and I'll write it and schedule it.")
+    if "text_too_long" in issues and nets and not issues & _NO_TEXT_ISSUES:
+        # Fixed from here as it is: ``fix_issues`` opens the post onto the board itself.
+        from app.agents.graph.pipeline.fit_offer import splits
+
+        parts = any(splits(state, c) for c in r.get("connection_ids") or [])
+        if uk:
+            return (f"{name} задовгий для {nets}, тож я не можу {'опублікувати' if publish else 'запланувати'} це. "
+                    + ("Можу розбити його там на частини, зберігши кожне слово, або скоротити. Як краще?" if parts
+                       else "Можу скоротити його, щоб він вліз. Скоротити?"))
+        return (f"{name} is too long for {nets}, so I can't {'publish' if publish else 'schedule'} it. "
+                + ("I can split it into parts there, every word kept, or shorten it. Which one?" if parts
+                   else "I can shorten it to fit. Shall I?"))
     if uk:
         why = ("має порожню частину" if issues & _NO_TEXT_ISSUES else
-               f"задовгий для {nets}" if "text_too_long" in issues and nets else
                "задовгий" if "text_too_long" in issues else "не проходить перевірку мережі")
         return (f"{name} {why}, тож я не можу {'опублікувати' if publish else 'запланувати'} це. "
                 "Скажіть «відкрий його» — я перенесу його в цей чат, і ви скажете, що змінити.")
     why = ("has an empty part" if issues & _NO_TEXT_ISSUES else
-           f"is too long for {nets}" if "text_too_long" in issues and nets else
            "is too long" if "text_too_long" in issues else
            f"doesn't pass {nets}'s checks" if nets else "doesn't pass the network's checks")
     return (f"{name} {why}, so I can't {'publish' if publish else 'schedule'} it. "
@@ -366,6 +376,11 @@ def refusal_line(state: Any, r: dict, uk: bool) -> str:
             return _trial_line()
         if "credit_limit" in issues:
             return credit_line(r, uk)
+        if n and "text_too_long" in issues:
+            from app.agents.graph.pipeline.fit_offer import refused_line
+
+            if line := refused_line(state, r, uk):  # split into parts there, or shortened
+                return line
     if code == "preflight_failed" and not n and r.get("post_id"):
         return calendar_preflight_line(state, r, uk)
     if code == "preflight_failed" and op != "publish_now":

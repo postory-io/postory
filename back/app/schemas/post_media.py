@@ -73,6 +73,12 @@ class MediaAltRequest(BaseModel):
     alt_text: Optional[str] = Field(default=None, max_length=1000)
 
 
+class MediaPictureRequest(BaseModel):
+    """The library image an attached image shows from now on."""
+
+    asset_id: uuid.UUID
+
+
 class ReorderMediaRequest(BaseModel):
     """Schema for reordering media items."""
 

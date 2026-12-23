@@ -3,6 +3,10 @@ export function useTrialRefuses(_kind: "image" | "video"): (price: number | null
   return () => false;
 }
 
+export function useTrialImageCap(_enabled = true): number | null {
+  return null;
+}
+
 export function TrialNote(_props: { kind: "image" | "video"; price?: number | null; className?: string }) {
   return null;
 }

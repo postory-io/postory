@@ -264,6 +264,8 @@ def batch_inputs(state: Any, sent: list[int]) -> set[int]:
             continue
         if a.get("kind") == "image":
             used |= numbers(a.get("from_photos") or [], a.get("example_photos") or [], a.get("redo_of"))
+        elif a.get("kind") == "backdrop":  # put on the post by the action itself, on its background
+            used |= numbers(a.get("photos") or [], a.get("background_photo"))
         elif a.get("kind") == "video":
             used |= numbers(a.get("start_photo"), a.get("end_photo"), a.get("reference_photos") or [])
             from_chat = not (a.get("from_video") or a.get("edit_parts") or a.get("frame_at") is not None)

@@ -56,7 +56,7 @@ def _preview(db, post, target, pf) -> dict:
             {
                 "n": index + 1,
                 "text": text,
-                "chars": post_length(target.platform, text),
+                "chars": post_length(target.platform, text, target),
                 "media": len(media_ids or []),
                 "media_ids": [str(value) for value in media_ids or []],
                 "attachments": [attachments[str(value)] for value in media_ids or [] if str(value) in attachments],

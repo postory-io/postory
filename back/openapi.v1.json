@@ -352,6 +352,202 @@
         "title": "AutoPlugAnswer",
         "type": "object"
       },
+      "BackgroundAnswer": {
+        "additionalProperties": true,
+        "properties": {
+          "acting_as": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acting As"
+          },
+          "asset": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The new library file (a JPEG), as `GET /media-library` lists it; with `background` \"none\", the original.",
+            "title": "Asset"
+          },
+          "backdrop": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it was made with: `background`, `shape`, `padding`, `corners`, `shadow`; null when the background was taken off.",
+            "title": "Backdrop"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `replace`: `{post_id, media_id, url}` of the draft that shows it now.",
+            "title": "Draft"
+          },
+          "duplicate": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same image was put on the same background before: that file.",
+            "title": "Duplicate"
+          },
+          "original_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The library file it was made from, never changed.",
+            "title": "Original Id"
+          }
+        },
+        "title": "BackgroundAnswer",
+        "type": "object"
+      },
+      "BackgroundBody": {
+        "additionalProperties": false,
+        "properties": {
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What goes behind the image: an element's slug or id, a library image's id, or a ready-made one, preset:<name>. \"none\" takes the background off and answers the original image. Required unless the image already has one.",
+            "title": "Background"
+          },
+          "corners": {
+            "anyOf": [
+              {
+                "maximum": 50.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How round the image's corners are, in percent of its short side.",
+            "title": "Corners"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A media library folder (id or name, or `root`). Omitted: the image's own folder.",
+            "title": "Folder"
+          },
+          "image_id": {
+            "description": "A library `asset_id` (`GET /media-library`), a draft `media_id` or a chat photo's id. One already on a background is changed from its original.",
+            "maxLength": 36,
+            "title": "Image Id",
+            "type": "string"
+          },
+          "padding": {
+            "anyOf": [
+              {
+                "maximum": 30.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The margin around the image, in percent of the result's short side.",
+            "title": "Padding"
+          },
+          "replace": {
+            "default": false,
+            "description": "Put the result in the place of `image_id`, a draft's `media_id`, on that draft (its text, place and alt text stay). Drafts only.",
+            "title": "Replace",
+            "type": "boolean"
+          },
+          "shadow": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "soft",
+                  "strong"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The shadow under the image.",
+            "title": "Shadow"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "background",
+                  "1:1",
+                  "4:5",
+                  "16:9",
+                  "9:16"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The result's shape: auto (equal margins around the image), background (the background's own shape, never cropped), or a ratio.",
+            "title": "Shape"
+          }
+        },
+        "required": [
+          "image_id"
+        ],
+        "title": "BackgroundBody",
+        "type": "object"
+      },
       "BulkAnswer": {
         "additionalProperties": true,
         "properties": {
@@ -2472,6 +2668,18 @@
             ],
             "title": "Drafts"
           },
+          "drafts_outside_range": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only with `include=drafts` and a range that holds no draft: true when these accounts have drafts on other days (`GET /drafts` lists them).",
+            "title": "Drafts Outside Range"
+          },
           "has_more": {
             "anyOf": [
               {
@@ -2648,18 +2856,15 @@
             ],
             "title": "Acting As"
           },
-          "post_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Post Id"
+          "draft": {
+            "additionalProperties": true,
+            "title": "Draft",
+            "type": "object"
           }
         },
+        "required": [
+          "draft"
+        ],
         "title": "DraftAnswer",
         "type": "object"
       },
@@ -6138,6 +6343,90 @@
               }
             ],
             "title": "Acting As"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "credits_charged": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Always 0 on a self-hosted server.",
+            "title": "Credits Charged"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The run, as a read or a cancel answers it.",
+            "title": "Id"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "new": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it saved, by stream; a stream with nothing new is left out.",
+            "title": "New"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The run, as `POST /imports` answers it.",
+            "title": "Run Id"
           },
           "status": {
             "anyOf": [
@@ -23142,6 +23431,107 @@
           "Images"
         ],
         "x-postory-operation": "generate_image"
+      }
+    },
+    "/api/v1/images/background": {
+      "post": {
+        "description": "Put a screenshot or picture on a background with margins, round corners and a shadow: a new image in the media\nlibrary, the original stays. Free, at once, no AI. `background` is an element of yours (`GET /elements`, category\n`brand`), a library image or a ready-made `preset:` (dusk, ocean, sunset, mint, lilac, peach, candy, aurora, forest, midnight, graphite, paper). On an image\nalready on a background send only what changes; `background` \"none\" takes it off.",
+        "operationId": "post_image_background_api_v1_images_background_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackgroundBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackgroundAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "No API key, or an invalid or revoked one"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The key lacks the scope, or access is paused"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or not this user's"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The state does not allow it now (already scheduled, changed, needs a choice\u2026); branch on `code`"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "A request parameter is not valid"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No room in the media library (`media_library_full`: `metric`, `current`, `limit`), or rate limit spent; see Retry-After"
+          }
+        },
+        "summary": "Post Image Background",
+        "tags": [
+          "Images"
+        ],
+        "x-postory-operation": "put_image_on_background"
       }
     },
     "/api/v1/images/quote": {

@@ -45,6 +45,12 @@ export function useDraftsFeed({ statusParam, filterConnectionId, labelIds, query
   // Show full-page Loader2 only on first load for a tab; filter changes (q,
   // connection) keep the existing grid visible while the new data arrives.
   const loadedStatusRef = useRef<TabValue | null>(null)
+  // The query (tab and filters) whose posts are held, and how its latest load
+  // ended: a failed one is never an empty list, nor another query's posts.
+  const queryKey = JSON.stringify([statusParam, filterConnectionId, labelIds, queryParam, dateFrom, dateTo])
+  const heldQueryRef = useRef<string | null>(null)
+  const [lastLoad, setLastLoad] = useState<{ query: string; result: "ok" | "stale" | "failed" } | null>(null)
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false)
   const [hasMore, setHasMore] = useState(false)
   // The latest list load still on its way (a ref, so an effect in the same
   // commit that started it already sees it — `isRefetching` is a render late),
@@ -163,9 +169,24 @@ export function useDraftsFeed({ statusParam, filterConnectionId, labelIds, query
       setPosts(response.posts)
       setNextCursor(response.nextCursor)
       setHasMore(response.hasMore)
+      setLoadMoreFailed(false)
+      heldQueryRef.current = queryKey
+      setLastLoad({ query: queryKey, result: "ok" })
       loadedIds = response.posts.map((p) => p.id)
     } catch (err) {
       console.error("Failed to load posts:", err)
+      if (seq !== loadSeqRef.current) return
+      if (heldQueryRef.current === queryKey) {
+        // A refresh that failed keeps what this query showed.
+        setLastLoad({ query: queryKey, result: "stale" })
+      } else {
+        heldQueryRef.current = null
+        loadedStatusRef.current = null
+        setPosts([])
+        setNextCursor(null)
+        setHasMore(false)
+        setLastLoad({ query: queryKey, result: "failed" })
+      }
     } finally {
       if (seq === loadSeqRef.current) {
         loadInFlightRef.current = false
@@ -175,7 +196,7 @@ export function useDraftsFeed({ statusParam, filterConnectionId, labelIds, query
       }
     }
     await Promise.all([refreshRowsForPosts(loadedIds), refreshScheduledCounts()])
-  }, [statusParam, listStatus, fetchPosts, refreshRowsForPosts, refreshScheduledCounts])
+  }, [statusParam, listStatus, queryKey, fetchPosts, refreshRowsForPosts, refreshScheduledCounts])
 
   // A card action can finish after the user has switched tabs or filters.
   // Reload the committed view even when the action retained an earlier callback.
@@ -187,6 +208,7 @@ export function useDraftsFeed({ statusParam, filterConnectionId, labelIds, query
     if (!nextCursor || isLoadingMore || loadInFlightRef.current) return
     const seq = loadSeqRef.current
     setIsLoadingMore(true)
+    setLoadMoreFailed(false)
     try {
       const response = await fetchPosts(listStatus, nextCursor)
       if (seq !== loadSeqRef.current) return
@@ -196,6 +218,7 @@ export function useDraftsFeed({ statusParam, filterConnectionId, labelIds, query
       await refreshRowsForPosts(response.posts.map((p) => p.id))
     } catch (err) {
       console.error("Failed to load more posts:", err)
+      if (seq === loadSeqRef.current) setLoadMoreFailed(true)
     } finally {
       setIsLoadingMore(false)
     }
@@ -312,9 +335,10 @@ export function useDraftsFeed({ statusParam, filterConnectionId, labelIds, query
   // Infinite scroll: watch the sentinel that is on screen. Re-armed on every
   // finished list load too (`listLoads`): a scroll that landed while the load
   // was in flight was refused by loadMore, and a sentinel still in view fires
-  // again only when a new observer first looks at it.
+  // again only when a new observer first looks at it. A page that failed waits
+  // for its Retry: a new observer would ask for it again at once, without end.
   useEffect(() => {
-    if (!loadMoreSentinel || !hasMore || isLoadingMore) return
+    if (!loadMoreSentinel || !hasMore || isLoadingMore || loadMoreFailed) return
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -325,10 +349,15 @@ export function useDraftsFeed({ statusParam, filterConnectionId, labelIds, query
 
     observer.observe(loadMoreSentinel)
     return () => observer.disconnect()
-  }, [loadMoreSentinel, hasMore, isLoadingMore, loadMore, listLoads])
+  }, [loadMoreSentinel, hasMore, isLoadingMore, loadMoreFailed, loadMore, listLoads])
 
+  const lastResult = lastLoad?.query === queryKey ? lastLoad.result : null
   return { posts, setPosts, isLoading, isRefetching, isLoadingMore, hasMore,
-    loadMoreRef, scheduledPostsMap, scheduledCounts, loadPosts, refreshRowsForPosts, isListLoadInFlight, listLoads };
+    /** The open query could not be read and nothing of it is held. */
+    loadError: lastResult === "failed",
+    /** `posts` is what the server last answered for the open query. */
+    isCurrent: lastResult === "ok" && !isLoading && !isRefetching,
+    loadMore, loadMoreFailed, loadMoreRef, scheduledPostsMap, scheduledCounts, loadPosts, refreshRowsForPosts, isListLoadInFlight, listLoads };
 }
 
 export type DraftsFeed = ReturnType<typeof useDraftsFeed>;

@@ -309,6 +309,8 @@ export interface SavedMediaFile {
   audioN?: number | null;
   width?: number | null;
   height?: number | null;
+  /** An image that is the reply itself (a picture put on a background): shown at its own shape, not as a row. */
+  large?: boolean;
 }
 
 /** A video card's start or end photo: a chat photo (`n` its number), a post's media or a library file. */
@@ -350,6 +352,8 @@ export interface ChatVideoGeneration {
   createdAt?: string | null;
   /** About how long it takes from `createdAt` to done, in seconds (fitted to our runs): the progress bar's length. */
   expectedSeconds?: number | null;
+  /** A start the hourly limit refused: when the next one can start (ISO). */
+  retryAt?: string | null;
   /** The model it is made with, when the start's answer said (a press with other settings: never the card's first). */
   model?: string | null;
 }
@@ -658,6 +662,8 @@ export interface KbSourceRef {
 export interface SessionDetail {
   id: string;
   createdAt: string;
+  /** The chat's stored name; null for an untitled chat. Optional only so hand-built fixtures keep compiling. */
+  title?: string | null;
   messages: ChatMessage[];
   latestPost: GeneratedSessionPost | null;
   posts: SessionPost[];

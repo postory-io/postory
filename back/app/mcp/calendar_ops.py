@@ -110,6 +110,8 @@ def add_included(caller, params: dict, accounts: list, body: dict) -> None:
         body[key] = rows[:INCLUDED_CAP]
         if len(rows) > INCLUDED_CAP or any(part.get(f"{key}_has_more") for _a, part in parts):
             body[f"{key}_has_more"] = True
+    if body.get("drafts") == [] and any(part.get("drafts_outside_range") for _a, part in parts):
+        body["drafts_outside_range"] = True
 
 
 def _add_included(caller, params: dict, account, body: dict) -> None:
@@ -117,7 +119,7 @@ def _add_included(caller, params: dict, account, body: dict) -> None:
     if "drafts" in include:
         from app.mcp.drafts_list_ops import list_page
 
-        page = list_page(caller, {
+        asked = {
             "status": "draft", "connection_id": account.id, "q": None,
             # ``until`` is exclusive here (a bare date already moved to the next
             # midnight by ``list_scheduled``); the drafts filter is ``<=``.
@@ -126,10 +128,17 @@ def _add_included(caller, params: dict, account, body: dict) -> None:
             "has_media": None,
             "created_via": None, "tag": params.get("tag"), "limit": min(params["limit"], INCLUDED_CAP),
             "cursor": None, "include_replies": False,
-        })
+        }
+        page = list_page(caller, asked)
         body["drafts"] = page["items"]
         if page.get("has_more"):
             body["drafts_has_more"] = True
+        # An undated draft sits on the day it was made: an app asking for the days ahead read
+        # "no drafts" while two waited.
+        if not page["items"] and (params["since"] or params["until"]) and list_page(
+            caller, {**asked, "date_from": None, "date_to": None, "limit": 1}
+        )["items"]:
+            body["drafts_outside_range"] = True
     if "published" in include:
         from app.mcp.published_ops import run_list_published
 

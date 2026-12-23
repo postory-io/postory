@@ -44,13 +44,13 @@ from app.services.delivery_supersede import task_delivered_at
 from app.services import publish_failure_codes as failure_codes
 from app.services.publish import views
 from app.services.publish import reply_target
-from app.services.publish.claims import live_schedule_claim
 from app.services.publish.direct import (
     AlreadyPublishing,
     active_task_for,
     rearm_publish_task,
 )
 from app.services.publish.locks import take_delivery_lock
+from app.services.publish.takeover import take_over_schedule
 from app.services.task_redis import try_acquire_publish_task
 from app.services.x_connector import require_x_oauth2
 
@@ -65,25 +65,23 @@ logger = logging.getLogger(__name__)
 def refuse_if_in_flight(
     db: Session, user: User, post_id, connection_id, *, exclude=None
 ) -> None:
-    """Take the delivery lock and refuse if this target already has one queued.
+    """Take the delivery lock and refuse if this target already has one in flight.
 
     The lock is held for the rest of the request's transaction, so the check
     cannot go stale between here and the insert — that is the whole point, and
     it is why the batch takes it per destination inside its loop rather than
     checking everything up front.
 
-    Both tables, as in ``dispatch_direct_publish``: a delivery already queued in
-    ``scheduled_posts`` for this pair would go out on its own, so fanning a
-    direct publish onto that account — or re-arming a failed row there — is the
-    same double send (``services/publish/claims.py``).
+    Both tables, as in ``dispatch_direct_publish``: a delivery queued in
+    ``scheduled_posts`` for this pair would go out on its own, so it is taken out
+    of the queue in this same transaction (``takeover.py``) — by a re-armed
+    failure too — and one being sent already refuses.
     """
     take_delivery_lock(db, user.id, post_id, connection_id)
     existing = active_task_for(db, post_id, connection_id)
     if existing is not None and existing.id != exclude:
         raise AlreadyPublishing(existing.id)
-    queued = live_schedule_claim(db, post_id, connection_id)
-    if queued is not None:
-        raise AlreadyPublishing(queued.id, claim=queued)
+    take_over_schedule(db, user, post_id, connection_id)
 
 
 def dispatch_batch(

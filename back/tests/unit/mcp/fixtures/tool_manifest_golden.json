@@ -719,6 +719,15 @@
     true,
     "Publish a draft"
   ],
+  "put_image_on_background": [
+    "postory:drafts",
+    "MEDIA",
+    "MEDIA",
+    false,
+    true,
+    false,
+    "Put an image on a background"
+  ],
   "read_video": [
     "postory:drafts",
     "WRITE",

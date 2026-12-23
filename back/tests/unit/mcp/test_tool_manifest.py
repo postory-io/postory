@@ -392,7 +392,8 @@ MAX_PARAM_DESCRIPTION_CHARS = 745
 #: its own text cut for it. Measured 150,133. Raised to 150,150.
 #: 2026-12-22, TikTok is public: its name and media rule in the network lists, and its creator's
 #: confirmation (`preview_url`) in the tools that queue, move or publish. Measured 150,612. Raised to 150,620.
-MAX_CATALOG_CHARS = 150_620
+#: 2026-12-22, `put_image_on_background`. Measured 152,085. Raised to 152,090.
+MAX_CATALOG_CHARS = 152_090
 
 #: Ceiling on ONE tool's descriptor ``_meta``, compact JSON. Wire bytes, not
 #: model context — but every host downloads it on every ``tools/list``, and a
@@ -460,6 +461,8 @@ DESTRUCTIVE_TOOLS = frozenset(
         "save_media_folder", "delete_media_folder", "update_library_media", "update_media_settings",
         # replace_media_id takes that attachment off the draft.
         "attach_media_from_library",
+        # `replace` changes the picture on the draft.
+        "put_image_on_background",
         # Replaces a feed's accounts, mode and switch; removes
         # a feed and its items list (its drafts stay).
         "update_feed", "delete_feed",

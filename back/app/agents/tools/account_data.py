@@ -429,7 +429,11 @@ def summary_text(body: dict, no_views: bool) -> str:
             if first else "History: no daily counts recorded yet; no change over time is known."
         )
     keys = ("items", "likes", "replies", "reposts", "quotes", "engagement") + (() if no_views else ("views",))
-    lines.append("Totals: " + ", ".join(f"{k} {totals[k]}" for k in keys if k in totals) + ".")
+    unread = (body.get("excluded") or {}).get("no_metrics") or 0
+    if totals.get("items") or not unread:
+        lines.append("Totals: " + ", ".join(f"{k} {totals[k]}" for k in keys if k in totals) + ".")
+    if unread:
+        lines.append(f"{unread} post(s) in this period have no counts yet: not in the numbers, and never a zero.")
     avg = [f"engagement {averages['engagement']}"] if averages.get("engagement") is not None else []
     if not no_views:
         if averages.get("views") is not None:
@@ -463,6 +467,9 @@ def summary_text(body: dict, no_views: bool) -> str:
             if first and since and first > since else ""
         )
         lines.append(
+            f"Followers: {followers.get('end')}, last read {followers.get('end_date')}; no second reading in "
+            "this period, so the change is not known (never say it did not change)."
+            if followers.get("change") is None else
             f"Followers: {followers.get('start')} to {followers.get('end')}{since_note} "
             f"(change {followers.get('change')})."
         )

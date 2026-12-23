@@ -4,15 +4,17 @@
   (``keep_in_library`` false) and sits on drafts goes ``drafts`` days after
   those drafts were last edited (a file attached counts as an edit), counted
   from no earlier than the period's start (``User.media_draft_retention_from``).
+  A draft archived by hand and never sent counts as a draft: the Archive
+  promises it can be restored (``_restorable``).
 - **Post files nothing holds** (``published``): such a file on no draft — its
-  post published, failed, cancelled or deleted, or a chat's — goes
+  post published, failed or deleted, or a chat's — goes
   ``published`` days after its last use.
 - **Library files** (``library``): a file the user put in the library goes
   ``library`` days after its last use (its upload, or the last day a post
   used it), once no draft holds it.
 
 A scheduled or Studio post, a running repeat, a send in progress, an
-element and a skill (its cover) hold their files under every period (``_held``); 0 is never. A post that loses a
+element, a skill (its cover) and an image on a background (its original and its background) hold their files under every period (``_held``); 0 is never. A post that loses a
 file keeps a placeholder (``PostMedia.removed_reason`` "retention"). One SQL expression,
 ``_deletes_at``, gives each file's date: the sweep (``eligible``), the date
 the gallery and MCP show (``auto_delete_dates``) and the impact preview all
@@ -23,7 +25,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy import DateTime, case, cast, false, func, null, or_, select, text, update
+from sqlalchemy import DateTime, and_, case, cast, false, func, null, or_, select, text, update
 from sqlalchemy.orm import Session
 
 from app.models.chat_attachment import ChatAttachment
@@ -34,7 +36,9 @@ from app.models.publish_task import PublishTask
 from app.models.scheduled_post import ScheduledPost
 from app.models.user import User
 from app.services import media_library as library, plan_limits
+from app.services.backdrops.files import held_by_backdrop
 from app.services.element_files import elements_using, held_by_element
+from app.services.post_status import ever_delivered_clause
 from app.services.skill_covers import held_by_skill, skills_using
 from app.services.sync.journal import sweeping
 
@@ -83,7 +87,8 @@ def save(user: User, **days: int) -> Periods:
 
 def _held(now: datetime):
     """SQL, per ``MediaAsset`` row: a scheduled or Studio post, a running repeat, a
-    send still in progress, an element or a skill's cover holds the file under every period."""
+    send still in progress, an element, a skill's cover or an image put on a background holds the file
+    under every period."""
     protected_posts = select(Post.id).where(or_(
         Post.status.in_(["scheduled", "session_shadow"]),
         Post.repeat_interval.is_not(None) & (Post.repeat_until.is_(None) | (Post.repeat_until > now)),
@@ -97,16 +102,24 @@ def _held(now: datetime):
         or_(PostMedia.post_id.in_(protected_posts), PostMedia.post_id.in_(scheduled),
             PostMedia.post_id.in_(direct)),
     ).correlate(MediaAsset).exists()
-    return or_(on_post, held_by_element(), held_by_skill())
+    return or_(on_post, held_by_element(), held_by_skill(), held_by_backdrop())
+
+
+def _restorable():
+    """SQL, per ``Post`` row: archived by hand, no part of it ever out and no
+    Publish now tried (a failed one is the published period's)."""
+    tried = select(PublishTask.id).where(PublishTask.post_id == Post.id).correlate(Post).exists()
+    return and_(Post.status == "archived", ~ever_delivered_clause(), ~tried)
 
 
 def _draft_edited():
     """SQL, per ``MediaAsset`` row: the last edit of the drafts holding the
-    file (attaching it counts), NULL when no draft holds it."""
+    file (attaching it counts; an archived draft is one), NULL when none does."""
     return select(func.max(func.greatest(Post.updated_at, PostMedia.created_at, type_=_STAMP))).select_from(
         PostMedia,
     ).join(Post, Post.id == PostMedia.post_id).where(
-        PostMedia.asset_id == MediaAsset.id, PostMedia.status == "uploaded", Post.status == "draft",
+        PostMedia.asset_id == MediaAsset.id, PostMedia.status == "uploaded",
+        or_(Post.status == "draft", _restorable()),
     ).correlate(MediaAsset).scalar_subquery()
 
 

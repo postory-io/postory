@@ -78,8 +78,9 @@ class McpGrantResponse(BaseModel):
     #: 0 on a disconnect's answer (nothing is left queued). Defaulted, so an
     #: older client and the demo fixture stay valid.
     queued_schedules: int = 0
-    #: The user's X handles, connect order — what this app can reach. A grant
-    #: covers every X account the user has now and connects later
+    #: The labels of the user's accounts ("@handle · X", "My Server · Discord"),
+    #: connect order — what this app can reach. A grant covers every account the
+    #: user has now and connects later
     #: (``services/mcp_grants.x_handles``); display only.
     x_handles: list[str] = Field(default_factory=list)
 

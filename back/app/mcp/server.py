@@ -39,6 +39,7 @@ from app.mcp.version import server_version
 # or an entry without a module, reds tests/unit/mcp/test_tool_manifest.py.
 from app.mcp import (  # noqa: F401
     tools_accounts,
+    tools_backdrops,
     tools_elements,
     tools_examples,
     tools_bulk,

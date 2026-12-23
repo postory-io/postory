@@ -4,10 +4,12 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useIntl } from "react-intl";
 
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { bringIntoView } from "@/lib/bringIntoView";
 import { cn } from "@/lib/utils";
 
 import { SPLIT_SHOW_BLOCK } from "./studioSplit";
 import type { StudioWorkTab } from "./types";
+import { useNewPostInView } from "./useNewPostInView";
 import { useWorkColumnWidth } from "./useWorkColumnWidth";
 
 /** Tailwind's `sm` (40rem): from here the sheet is a 480px panel beside the chat, below it full-screen. */
@@ -46,6 +48,10 @@ export interface StudioWorkPanelProps {
    * plan item. Changing it scrolls again.
    */
   reveal?: string | null;
+  /** The id of the post a finished turn added: the column goes to it, unless the user is in it or has scrolled it (useNewPostInView). */
+  newPost?: string | null;
+  /** A turn runs. */
+  busy?: boolean;
 }
 
 /**
@@ -69,6 +75,8 @@ export function StudioWorkPanel({
   sheetPeek = false,
   onSheetOpenChange,
   reveal,
+  newPost = null,
+  busy = false,
 }: StudioWorkPanelProps) {
   const { formatMessage } = useIntl();
   const title = formatMessage({ id: "studio.work.panel_title", defaultMessage: "Work panel" });
@@ -122,7 +130,7 @@ export function StudioWorkPanel({
           )}
         >
           <aside aria-label={title} className="flex h-full flex-col border-l border-line2 bg-panel">
-            <PanelBody tab={tab} onTabChange={onTabChange} postCount={postCount} posts={posts} plan={typeof plan === "function" ? plan(desktopOpen) : plan} media={media(desktopOpen)} mediaCount={mediaCount} barActions={<>{barActions}{columnToggle}</>} reveal={desktopOpen ? reveal : null} idPrefix="studio-work-col" />
+            <PanelBody tab={tab} onTabChange={onTabChange} postCount={postCount} posts={posts} plan={typeof plan === "function" ? plan(desktopOpen) : plan} media={media(desktopOpen)} mediaCount={mediaCount} barActions={<>{barActions}{columnToggle}</>} reveal={desktopOpen ? reveal : null} newPost={newPost} busy={busy} idPrefix="studio-work-col" />
           </aside>
         </div>
       </div>
@@ -181,9 +189,11 @@ function PanelBody({
   mediaCount,
   barActions,
   reveal,
+  newPost = null,
+  busy = false,
   idPrefix,
   clearClose = false,
-}: Pick<StudioWorkPanelProps, "tab" | "onTabChange" | "postCount" | "posts" | "mediaCount" | "barActions" | "reveal"> & {
+}: Pick<StudioWorkPanelProps, "tab" | "onTabChange" | "postCount" | "posts" | "mediaCount" | "barActions" | "reveal" | "newPost" | "busy"> & {
   plan: ReactNode;
   media: ReactNode;
   /** Tab ids differ between the column and the sheet, which can both be mounted. */
@@ -193,15 +203,21 @@ function PanelBody({
 }) {
   const { formatMessage } = useIntl();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const { handlers, release } = useNewPostInView(scrollRef, { newPost, busy, tab });
 
   useEffect(() => {
     if (!reveal) return;
     // After the sheet's slide-in or the tab switch has laid the target out.
+    let stop: (() => void) | undefined;
     const timer = window.setTimeout(() => {
-      scrollRef.current?.querySelector(reveal)?.scrollIntoView({ block: "center", behavior: "smooth" });
+      release();
+      stop = bringIntoView(() => scrollRef.current?.querySelector(reveal));
     }, 320);
-    return () => window.clearTimeout(timer);
-  }, [reveal, tab]);
+    return () => {
+      window.clearTimeout(timer);
+      stop?.();
+    };
+  }, [reveal, tab, release]);
 
   const tabs: Array<{ id: StudioWorkTab; label: string; count?: number }> = [
     { id: "posts", label: formatMessage({ id: "studio.work.tab_posts", defaultMessage: "Posts" }), count: postCount },
@@ -248,6 +264,7 @@ function PanelBody({
         id={`${idPrefix}-panel-${tab}`}
         aria-labelledby={`${idPrefix}-tab-${tab}`}
         className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
+        {...handlers}
       >
         {tab === "posts" ? posts : tab === "media" ? media : plan}
       </div>

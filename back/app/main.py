@@ -546,6 +546,8 @@ app.include_router(media_router, prefix="/api")
 # /api/posts/{post_id}/media/from-library.
 from app.api.routes.media_library import router as media_library_router  # noqa: E402
 app.include_router(media_library_router, prefix="/api")
+from app.api.routes.media_backdrops import router as media_backdrops_router  # noqa: E402
+app.include_router(media_backdrops_router, prefix="/api")
 # Photos in the Studio chat: upload, confirm, delete.
 from app.api.routes.chat_attachments import router as chat_attachments_router  # noqa: E402
 app.include_router(chat_attachments_router, prefix="/api")

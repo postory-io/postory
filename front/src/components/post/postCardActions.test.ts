@@ -68,7 +68,7 @@ describe("postCardActions (one card, every surface)", () => {
     expect(postCardActions({ surface: "chat", phase: "draft", canDuplicate: false }).menu).toEqual({ main: [], end: [] })
     expect(postCardActions({ surface: "chat", phase: "draft" }).menu).toEqual({ main: [], end: [] })
     expect(postCardActions({ surface: "chat", phase: "published", canDuplicate: false }).menu).toEqual({ main: ["published"], end: [] })
-    expect(postCardActions({ surface: "list", phase: "scheduled" }).menu).toEqual({ main: ["open_in_chat", "duplicate", "copy_link"], end: ["to_drafts"] })
+    expect(postCardActions({ surface: "list", phase: "scheduled" }).menu).toEqual({ main: ["publish_now", "open_in_chat", "duplicate", "copy_link"], end: ["to_drafts"] })
     expect(postCardActions({ surface: "list", phase: "draft", archived: true }).menu).toEqual({ main: ["duplicate"], end: ["restore"] })
     expect(postCardActions({ surface: "list", phase: "published" }).menu).toEqual({ main: ["duplicate", "copy_link", "published"], end: [] })
   })
@@ -85,12 +85,23 @@ describe("postCardActions (one card, every surface)", () => {
     expect(postCardActions({ surface: "chat", phase: "published" }).menu).toEqual({ main: ["published"], end: [] })
   })
 
+  // Publish now in the menu of every list view, while the post is still to go out.
+  it("offers Publish now on a draft or scheduled post's list menus, never once it went out, failed or was archived", () => {
+    for (const surface of ["list", "compact"] as const) {
+      const main = (input: Omit<Parameters<typeof postCardActions>[0], "surface">) => postCardActions({ surface, ...input }).menu.main
+      expect(main({ phase: "draft" })).toContain("publish_now")
+      expect(main({ phase: "scheduled" })).toContain("publish_now")
+      for (const phase of ["publishing", "published", "failed"] as const) expect(main({ phase })).not.toContain("publish_now")
+      expect(main({ phase: "draft", archived: true })).not.toContain("publish_now")
+    }
+  })
+
   it("gives the Compact row no buttons: its menu keeps Open and Archive", () => {
     const compact = postCardActions({ surface: "compact", phase: "scheduled" })
     expect(compact.quick).toEqual([])
     expect(compact.primary).toBeNull()
     expect(compact.top).toEqual([])
-    expect(compact.menu).toEqual({ main: ["open", "open_in_chat", "duplicate", "copy_link"], end: ["to_drafts", "archive"] })
+    expect(compact.menu).toEqual({ main: ["open", "publish_now", "open_in_chat", "duplicate", "copy_link"], end: ["to_drafts", "archive"] })
   })
 
   it("reads a phase from the list's status and the chat's placement", () => {

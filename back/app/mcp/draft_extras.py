@@ -9,7 +9,8 @@ refuses before a write. Nothing here opens a session or registers a tool.
 * ``add_thread_timing`` — the first comment, each part's wait and the media count;
 * ``check_first_comment`` — the services' first-comment rule before a batch
   writes; ``first_comment_note`` the answer's line (which networks send it);
-* ``add_client_review`` — the latest client review's state.
+* ``add_client_review`` — the latest client review's state;
+* ``add_videos`` — its AI videos still being made, or kept in the library because it could not take them.
 """
 
 from __future__ import annotations
@@ -222,3 +223,19 @@ def add_client_review(db, post, draft: dict) -> None:
     if review is not None:
         decided = review["decided_at"]
         draft["client_review"] = {**review, "decided_at": decided.isoformat() if decided else None}
+
+
+def add_videos(db, post, draft: dict) -> None:
+    """``draft["videos"]`` (absent: none): the clips asked for this draft that are not on it (``jobs.of_posts``), so
+    an app that opens it anew follows them and never pays for the same clip twice."""
+    from app.services.videos import jobs
+
+    found = []
+    for row in jobs.of_posts(db, post.user_id, post.id):
+        if row.status == "succeeded":
+            found.append({"generation_id": str(row.id), "status": "in_library", "asset_id": str(row.asset_id),
+                          "reason": row.place_reason, "next": "attach_media_from_library"})
+        else:
+            found.append({"generation_id": str(row.id), "status": "pending", "next": "get_video_generation"})
+    if found:
+        draft["videos"] = found

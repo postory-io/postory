@@ -38,7 +38,7 @@ export function CustomConnectorDialog({ open, onOpenChange, initial, onSubmit, o
   return (
     <ResponsiveModal open={open} onOpenChange={onOpenChange} variant="dialog">
       <ResponsiveModalContent className="md:max-w-lg" data-testid="tool-connector-custom" onCloseAutoFocus={onCloseAutoFocus}>
-        <ResponsiveModalHeader className="text-left md:px-6 md:pt-6">
+        <ResponsiveModalHeader className="px-0 text-left md:px-6 md:pt-6">
           <ResponsiveModalTitle className="text-lg">
             {intl.formatMessage({ id: "tool_connectors.custom.title", defaultMessage: "Add custom connector" })}
           </ResponsiveModalTitle>

@@ -121,6 +121,7 @@ async def create_post_from_session(
     session_response = SessionDetailResponse(
         id=UUID(data.session_id),
         created_at=datetime.utcnow(),
+        title=updated_session.state.get("session_name") or None,
         messages=messages,
         latest_post=latest_post,
         posts=active_posts,

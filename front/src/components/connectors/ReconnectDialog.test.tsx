@@ -29,7 +29,7 @@ describe("ReconnectDialog", () => {
     render(<ReconnectDialog request={{ tile: "mastodon", connectionId: "m1", entryPoint: "chat_card", onConnected }} onClose={() => {}} />)
 
     expect(await screen.findByRole("dialog")).toHaveTextContent("mastodon")
-    expect(modal.props).toMatchObject({ platform: "mastodon", initialHandle: "mastodon.social", entryPoint: "chat_card" })
+    expect(modal.props).toMatchObject({ platform: "mastodon", initialHandle: "mastodon.social", entryPoint: "chat_card", reconnecting: { id: "m1" } })
 
     modal.props!.onConnected!(row)
     expect(notifyConnectorsChanged).toHaveBeenCalled()

@@ -30,7 +30,7 @@ export function CardMenuAccounts({ rows }: { rows: CalendarPostItem[] }) {
             displayName={r.socialConnectionDisplayName}
             size={16}
           />
-          <span className="min-w-0 flex-1 truncate">
+          <span className="ltr-run min-w-0 flex-1 truncate">
             {atHandle(r.socialConnectionUsername, r.socialConnectionPlatform, r.socialConnectionDisplayName)}
           </span>
           <CardStatusBadge item={r} isDraft={false} overdue={false} className="shrink-0" />

@@ -335,6 +335,17 @@ async def test_the_summary_gains_followers_and_observed(db, account):
     assert observed["gained"] == {"views": 150, "engagement": 13}
 
 
+async def test_a_follower_count_carried_into_the_period_is_no_change(db, account):
+    _user, conn = account
+    account_row(db, conn, 40, 100)
+
+    body = await get_performance_summary(days=7, refresh=False)
+
+    read = (TODAY - timedelta(days=40)).isoformat()
+    assert body["followers"] == {"start": 100, "end": 100, "end_date": read, "change": None, "daily": []}
+    assert f"100 is the count read on {read}" in body["note"]
+
+
 async def test_the_summary_before_any_history(db, account):
     body = await get_performance_summary(days=7, refresh=False)
 
@@ -343,3 +354,69 @@ async def test_the_summary_before_any_history(db, account):
         "history_since": None, "history_incomplete": True, "days_with_data": 0,
         "gained": {"engagement": None, "views": None}, "daily": [],
     }
+
+
+async def test_instagram_and_facebook_links_find_the_saved_post(db, account):
+    from app.mcp.tools_content import list_posts
+    from tests.factories.connections import make_connection
+
+    user, _ = account
+    cases = {
+        "instagram": (
+            "17900000000000001", "https://www.instagram.com/reel/DAbC-dE_f12/",
+            ("https://www.instagram.com/p/DAbC-dE_f12/?igsh=abc", "instagram.com/owner/reel/DAbC-dE_f12",
+             "https://instagram.com/reels/DAbC-dE_f12/"),
+        ),
+        "facebook": (
+            "100000000000001_901", "https://www.facebook.com/reel/555000111222333/",
+            ("https://www.facebook.com/reel/555000111222333?mibextid=x", "https://m.facebook.com/watch/?v=555000111222333",
+             "https://www.facebook.com/owner/videos/a-title/555000111222333/",
+             "https://www.facebook.com/owner/posts/901", "facebook.com/permalink.php?story_fbid=901&id=100000000000001"),
+        ),
+    }
+    for platform, (pid, permalink, links) in cases.items():
+        conn = make_connection(db, user, platform=platform, platform_user_id=f"id-{platform}", platform_username="owner")
+        row = archived(db, conn, pid=pid, views=12, likes=3)
+        row.permalink = permalink
+        db.flush()
+        for link in links:
+            body = await get_post_stats(platform_post_id=link)
+            assert (body["platform"], body["platform_post_id"], body["totals"]["likes"]) == (platform, pid, 3), link
+        listed = await list_posts(post_id=links[0], refresh=False)
+        assert [i["id"] for i in listed["items"]] == [pid]
+
+    for link, code in (
+        ("https://www.instagram.com/p/NotSavedCode/", "post_not_found"),
+        ("https://www.facebook.com/owner/posts/pfbid02AbCdEf", "post_not_found"),
+        ("https://www.instagram.com/share/p/BADabcdef/", "invalid_argument"),
+        ("https://www.facebook.com/share/p/1AbCdEf/", "invalid_argument"),
+    ):
+        with pytest.raises(ToolError) as raised:
+            await get_post_stats(platform_post_id=link)
+        assert _error(raised)["code"] == code, link
+
+
+def test_a_meta_post_link_never_names_a_comment_under_it(db, account):
+    """Instagram comments are stored with their post's link."""
+    from app.mcp.post_refs import resolve
+    from app.models.x_received_reply import XReceivedReply
+    from tests.factories.connections import make_connection
+
+    user, _ = account
+    links = {
+        "instagram": ("17800000000000002", "https://www.instagram.com/p/DAbCdEfGh12/",
+                      "https://www.instagram.com/p/DAbCdEfGh12/c/17800000000000002/"),
+        "facebook": ("901_1234", "https://www.facebook.com/o/posts/901?comment_id=1234",
+                     "https://www.facebook.com/o/posts/901?comment_id=77&reply_comment_id=1234"),
+    }
+    for platform, (pid, post_link, comment_link) in links.items():
+        conn = make_connection(db, user, platform=platform, platform_user_id=f"c-{platform}")
+        db.add(XReceivedReply(
+            user_id=user.id, social_connection_id=conn.id, platform_post_id=pid, author_id="u1", text="great",
+            permalink=post_link, posted_at=NOW, parent_post_id="p", parent_kind="post", conversation_id="p",
+        ))
+        db.flush()
+        assert resolve(db, conn, comment_link, "reply_id", kind="reply") == pid
+        with pytest.raises(McpFailure) as raised:
+            resolve(db, conn, post_link.split("?")[0], "reply_id", kind="reply")
+        assert raised.value.code == "not_found"

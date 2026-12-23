@@ -32,12 +32,12 @@ export function readCopyKey(data: Notification["data"]): { key: string; params: 
   return { key, params: params && typeof params === "object" ? (params as Params) : {} };
 }
 
-/** A moment as "May 16, 09:00" in `timeZone` (the reader's own when absent or unknown). */
+/** A moment as "May 16, 9:00 AM" (the language's own clock) in `timeZone` (the reader's own when absent or unknown). */
 function momentLabel(iso: string | null, intl: IntlShape, timeZone?: string | null): string | null {
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
-  const options = { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" } as const;
+  const options = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } as const;
   if (timeZone) {
     try {
       new Intl.DateTimeFormat("en", { timeZone });

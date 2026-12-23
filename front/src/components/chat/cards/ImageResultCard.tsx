@@ -1,8 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Clapperboard, Download, ImageOff, Info, Loader2, Pencil, RefreshCw, Replace, RotateCcw, Trash2 } from "lucide-react";
+import { Clapperboard, Download, Frame, ImageOff, Info, Loader2, Pencil, RefreshCw, Replace, RotateCcw, Trash2 } from "lucide-react";
 import { NextStepLabel } from "@/components/billing/plans/NextStepLabel";
+import { useTrialImageCap } from "@/components/billing/plans/TrialNote";
 import { MdOutlineEditCalendar } from "@/components/ui/reactIconsSubset";
 import { useIntl } from "react-intl";
 
@@ -14,6 +15,7 @@ import { useCreditReturnPath } from "@/components/billing/CreditReturnScope";
 import { AddToPostMenu } from "@/components/chat/attachments/AddToPostMenu";
 import { closedPost, placeNumbers, useChatPosts } from "@/components/chat/attachments/ChatPostsContext";
 import { ChatPhotoDialog, downloadPhoto } from "@/components/chat/attachments/ChatPhotoDialog";
+import { useChatPhotoBackdrop } from "@/components/chat/attachments/useChatPhotoBackdrop";
 import { aiImagePriceText } from "@/components/media/aiImageText";
 import { ViewerMenuItem } from "@/components/media/MediaViewer";
 import { useAiImageModels } from "@/components/media/useAiImageModels";
@@ -107,6 +109,7 @@ export function ImageResultCard({ card, postCount, disabled = false, actions, la
     charged: imageCardChargedText(card, intl),
   };
   const photo = imageCardPhoto(card);
+  const backdrop = useChatPhotoBackdrop();
   // The element its photo is a file of — read on load, or saved to here: Edit element in place of Add.
   const [savedTo, setSavedTo] = useState<{ id: string; name: string } | null>(null);
   const inElement = savedTo ?? card.element ?? null;
@@ -276,6 +279,11 @@ export function ImageResultCard({ card, postCount, disabled = false, actions, la
                 <Pencil className="size-4" aria-hidden />
               </MediaRailButton>
             )}
+            {backdrop.inChat && (
+              <MediaRailButton label={formatMessage({ id: "backdrop.action", defaultMessage: "Put on a background" })} testId="image-result-backdrop" onClick={() => backdrop.start(photo)}>
+                <Frame className="size-4" aria-hidden />
+              </MediaRailButton>
+            )}
             <MediaResultMenu name={name} testId="image-result-more" triggerRef={menuTriggerRef}>
               <DropdownMenuItem data-testid="image-result-info" onSelect={() => { viewerOpenerRef.current = menuTriggerRef.current; setViewing(photo); }}>
                 <Info className="size-4" aria-hidden />{infoLabel}
@@ -401,6 +409,7 @@ export function ImageResultCard({ card, postCount, disabled = false, actions, la
         )}
       />
       {addAsElement.dialog}
+      {backdrop.dialog}
       {editingElement && <ElementEditor id={editingElement} onClose={() => setEditingElement(null)} />}
     </div>
   );
@@ -435,6 +444,7 @@ function RefusedImageCard({ card, disabled, actions }: { card: ActionCard; disab
   const balance = useOptionalCalendarGate()?.creditBalance ?? null;
   const price = card.priceCredits ?? null;
   const onTrial = card.reasonCode === "trial_limit";
+  const trialCap = useTrialImageCap(onTrial);
   const short = card.reasonCode === "credit_limit" && (price !== 0 && (typeof balance !== "number" || price === null || balance < price));
   // A carousel refused whole before any slide: its line names the slides.
   const deck = card.slide == null && card.slides ? card.slides : null;
@@ -456,7 +466,9 @@ function RefusedImageCard({ card, disabled, actions }: { card: ActionCard; disab
         : formatMessage({ id: "chat.image.refused_credits_plain", defaultMessage: "Not drawn — there aren't enough credits." });
       break;
     case "trial_limit":
-      line = cloudLines.imageTrialLimit?.(formatMessage)
+      line = (!deck && price !== null && trialCap !== null && price > trialCap
+        ? cloudLines.imageTrialPrice?.(formatMessage, trialCap)
+        : cloudLines.imageTrialLimit?.(formatMessage))
         ?? formatMessage({ id: "chat.image.refused_other", defaultMessage: "Not drawn — the image couldn't be started." });
       break;
     case "rate_limited":

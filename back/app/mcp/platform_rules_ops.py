@@ -29,7 +29,7 @@ def _text(p: NetworkProvider, account: Any) -> dict:
 
     out: dict = {
         "counting": p.text.counting,
-        "unit": "graphemes" if p.text.counting == "graphemes" else "characters",
+        "unit": p.text.unit,
         "counting_note": counting_note(p.platform),
         # What to write within: the base limit unless the account is known paid.
         "limit": p.text.advise_limit(account),

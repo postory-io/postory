@@ -24,6 +24,7 @@ import { ConnectRecoveryPanel } from "@/components/connectors/ConnectRecoveryPan
 import { usePlanGatedOpen } from "@/components/connectors/usePlanGatedOpen";
 import { usePlatformConnect } from "@/components/connectors/usePlatformConnect";
 import { ThreadsPhoneSignInNote } from "@/components/connectors/ThreadsPhoneSignInNote";
+import { reconnectLine, reconnectTitle } from "@/components/connectors/reconnectText";
 import { TelegramConnectModal } from "@/components/connectors/TelegramConnectModal";
 import type { ConnectorResponse } from "@/types/connector";
 import { AuthContext } from "@/contexts/AuthContext";
@@ -50,7 +51,11 @@ interface PlatformConnectModalProps {
   initialHandle?: string;
   /** A reconnect's account held by Postory Cloud: the page there (`ConnectorResponse.manage_url`). */
   manageUrl?: string | null;
+  /** The channel being reconnected: the drawer names it and says to choose the same one. */
+  reconnecting?: ReconnectedChannel | null;
 }
+
+export type ReconnectedChannel = Pick<ConnectorResponse, "platform" | "platform_username" | "platform_display_name">;
 
 /**
  * The connect drawer for every social platform. Telegram has no OAuth (its bot
@@ -70,9 +75,9 @@ export function PlatformConnectModal({ open: asked, manageUrl, ...rest }: Platfo
   }
   const props = { ...rest, open };
   if (props.platform === "telegram") {
-    const { onOpenChange, onConnected, entryPoint } = props;
+    const { onOpenChange, onConnected, entryPoint, reconnecting } = props;
     // Mounted while open: each open asks for a fresh connect token.
-    return open ? <TelegramConnectModal open onOpenChange={onOpenChange} onConnected={onConnected} entryPoint={entryPoint} /> : null;
+    return open ? <TelegramConnectModal open onOpenChange={onOpenChange} onConnected={onConnected} entryPoint={entryPoint} reconnecting={reconnecting} /> : null;
   }
   return <OAuthConnectModal {...props} />;
 }
@@ -84,6 +89,7 @@ function OAuthConnectModal({
   onConnected,
   entryPoint,
   initialHandle,
+  reconnecting,
 }: PlatformConnectModalProps) {
   const {
     config,
@@ -111,11 +117,11 @@ function OAuthConnectModal({
           <ResponsiveModalTitle>
             <span className="inline-flex items-center gap-2">
               <PlatformBadge platform={connectKeyPlatform(platform)} size={24} />
-              {intl.formatMessage(config.title)}
+              {reconnecting ? reconnectTitle(intl, reconnecting) : intl.formatMessage(config.title)}
             </span>
           </ResponsiveModalTitle>
           <ResponsiveModalDescription className="text-sm text-muted-foreground">
-            {intl.formatMessage(config.description)}
+            {reconnecting ? reconnectLine(intl, reconnecting) : intl.formatMessage(config.description)}
           </ResponsiveModalDescription>
         </ResponsiveModalHeader>
 

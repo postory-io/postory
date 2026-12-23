@@ -215,10 +215,22 @@ def video_resolutions() -> list[str]:
 
 def check_video_settings(state: Any, n: int, action: VideoAction) -> list[dict]:
     """An AI app's turn has its own confirmation token: the card's yes is never skipped there. A setting
-    the model can't make is the adapter's refusal, nothing started."""
+    the model can't make is the adapter's refusal, nothing started. A resolution other than the pill's is
+    theirs only with their own words for it: the agent's own pick never replaces what they chose and pay for."""
     from app.agents.graph.agent_v2.validate import error
+    from app.agents.shared.constants import TURN_VIDEO_DEFAULTS_KEY
+    from app.services.videos.models import get_model
 
-    return [error(n, "start_now", "start_now_not_here")] if action.start_now and not by_words(state) else []
+    out = [error(n, "start_now", "start_now_not_here")] if action.start_now and not by_words(state) else []
+    pill = state.get(TURN_VIDEO_DEFAULTS_KEY)
+    picked = str(pill.get("resolution") or "") if isinstance(pill, dict) else ""
+    if not picked and isinstance(pill, dict) and (row := get_model(pill.get("model") or "")) is not None:
+        # A model kept with the account, its settings never opened in this browser: the pill shows the model's own.
+        picked = row.default_resolution
+    if (picked and action.resolution and action.resolution != picked and not action.resolution_words.strip()
+            and not action.from_video and action.part < 2 and by_words(state)):
+        out.append(error(n, "resolution", "resolution_picked", picked=picked))
+    return out
 
 
 def _own_video_plan(model: str, words: str) -> str:

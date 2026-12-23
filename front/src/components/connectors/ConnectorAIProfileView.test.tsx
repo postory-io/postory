@@ -81,6 +81,13 @@ describe("ConnectorAIProfileView: the writing profile", () => {
     expect(screen.getByTestId("voice-refresh")).toBeDisabled();
   });
 
+  it("heads a channel with no handle by its name, never a lone @", () => {
+    const channel = { ...connector("telegram"), platform_username: null, platform_display_name: "Tea news" } as unknown as ConnectorDetailResponse;
+    renderWithProviders(<ConnectorAIProfileView connector={channel} settings={SETTINGS} setSettings={vi.fn()} savingSection={null}
+      onSave={vi.fn(async () => "saved" as const)} canRefreshVoice showIdentity />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Tea news$/);
+  });
+
   it("a read-only view has no Refresh writing profile", () => {
     renderWithProviders(view("x", SETTINGS, false));
     expect(screen.queryByTestId("voice-refresh")).toBeNull();

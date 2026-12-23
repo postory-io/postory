@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { useIntl } from "react-intl";
+import { useIntl, type IntlShape } from "react-intl";
 
 import type { ChatVideoGeneration } from "@/types/session";
 
@@ -72,6 +72,12 @@ export function expectedSecondsOf(source: object | null | undefined): number | n
   return typeof value === "number" && value > 0 ? value : null;
 }
 
+/** A usual making time in words ("40 s", "4 min"). */
+export const usualTime = (seconds: number, { formatMessage }: Pick<IntlShape, "formatMessage">): string =>
+  seconds < 90
+    ? formatMessage({ id: "ai_video.making.usual_seconds", defaultMessage: "{n} s" }, { n: Math.round(seconds) })
+    : formatMessage({ id: "ai_video.making.usual_minutes", defaultMessage: "{n} min" }, { n: Math.round(seconds / 60) });
+
 /** Where a made video lands: the chat, the library or a post. */
 export type VideoMakingDestination = "chat" | "library" | "post";
 
@@ -97,7 +103,8 @@ export function VideoProgress({ status, startedAt, testId, photoUrl, heading = t
   /** An edit of the user's own clips (`videos.edit`): copied, no model is sent anything. */
   edit?: boolean;
 }) {
-  const { formatMessage } = useIntl();
+  const intl = useIntl();
+  const { formatMessage } = intl;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -128,16 +135,13 @@ export function VideoProgress({ status, startedAt, testId, photoUrl, heading = t
         : model
           ? formatMessage({ id: "ai_video.making.running", defaultMessage: "{model} is making your clip" }, { model })
           : formatMessage({ id: "ai_video.making.running_any", defaultMessage: "Making your clip" });
-  const usual = expected < 90
-    ? formatMessage({ id: "ai_video.making.usual_seconds", defaultMessage: "{n} s" }, { n: Math.round(expected) })
-    : formatMessage({ id: "ai_video.making.usual_minutes", defaultMessage: "{n} min" }, { n: Math.round(expected / 60) });
   return (
     <div className="flex w-full max-w-full flex-col gap-3" data-testid={testId}>
       {heading ? (
         <p className="text-sm text-dim" data-testid={`${testId}-heading`}>
           {known
-            ? formatMessage({ id: "ai_video.making.usually", defaultMessage: "Making your video · usually about {time}" }, { time: usual })
-            : formatMessage({ id: "ai_video.chat.making", defaultMessage: "Making your video… 1–5 min" })}
+            ? formatMessage({ id: "ai_video.making.usually", defaultMessage: "Making your video · usually about {time}" }, { time: usualTime(expected, intl) })
+            : formatMessage({ id: "ai_video.making.any", defaultMessage: "Making your video…" })}
         </p>
       ) : null}
       <VideoMakingFrame photoUrl={photoUrl}>

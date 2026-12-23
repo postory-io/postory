@@ -1,14 +1,19 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useIntl } from "react-intl";
+import { toast } from "sonner";
 import { deleteAllPostsByStatus } from "@/services/posts";
 import { usePostsDensity } from "@/components/post/usePostsDensity";
 import { useDraftFilters, type PostsListAccountFilter } from "./useDraftFilters";
 import { useDraftsFeed } from "./useDraftsFeed";
 import { useDraftDeepLinks } from "./useDraftDeepLinks";
 import { accountLabel } from "@/lib/platformNames";
+import { apiErrorText } from "@/lib/apiErrorText";
+import { ApiError } from "@/services/api";
 
 export function useDraftsController(accountFilter: PostsListAccountFilter) {
+  const intl = useIntl();
   const filters = useDraftFilters(accountFilter);
   const feed = useDraftsFeed(filters);
   const deepLinks = useDraftDeepLinks(filters, feed);
@@ -18,7 +23,12 @@ export function useDraftsController(accountFilter: PostsListAccountFilter) {
   const [density, setDensity] = usePostsDensity();
   const [isRemoveAllOpen, setIsRemoveAllOpen] = useState(false);
   const [isRemovingAll, setIsRemovingAll] = useState(false);
+  // Remove All deletes the whole Archive for good, so it is offered only while
+  // the whole Archive is what shows: read just now, with no filter hiding a part.
+  const canRemoveAll = filters.statusParam === "archived" && !filters.hasActiveFilter
+    && feed.isCurrent && feed.posts.length > 0;
   const handleRemoveAll = async () => {
+    if (!canRemoveAll) return
     setIsRemovingAll(true)
     try {
       await deleteAllPostsByStatus("archived")
@@ -26,6 +36,9 @@ export function useDraftsController(accountFilter: PostsListAccountFilter) {
       loadPosts()
     } catch (err) {
       console.error("Failed to remove all archived posts:", err)
+      toast.error(intl.formatMessage({ id: "posts.card.delete_failed", defaultMessage: "Couldn’t delete" }), {
+        description: err instanceof ApiError ? apiErrorText(err, intl) : undefined,
+      })
     } finally {
       setIsRemovingAll(false)
     }
@@ -56,5 +69,5 @@ export function useDraftsController(accountFilter: PostsListAccountFilter) {
   const tabCounts = { scheduledBadgeTotal, failedBadgeTotal }
 
   return { ...filters, ...feed, ...deepLinks, density, toolbarProps, tabCounts,
-    filteredAccountLabel, isRemoveAllOpen, setIsRemoveAllOpen, isRemovingAll, handleRemoveAll };
+    filteredAccountLabel, canRemoveAll, isRemoveAllOpen: isRemoveAllOpen && canRemoveAll, setIsRemoveAllOpen, isRemovingAll, handleRemoveAll };
 }

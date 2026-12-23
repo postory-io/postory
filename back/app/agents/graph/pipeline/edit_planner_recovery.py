@@ -185,6 +185,12 @@ def all_posts_language_operations(state: Any, plan: EditPlan) -> Optional[list[E
     ) for post in originals]
 
 
+def translate_click(state: Any) -> bool:
+    """This turn is the Translate quick action with no single post selected: code makes its copies and says which."""
+    return bool(state.get(TURN_INTENT_KEY) == TRANSLATE_INTENT and not state.get("selected_post_id")
+                and state.get(TURN_TRANSLATE_LANGUAGES_KEY))
+
+
 def _quick_translation_operations(state: Any) -> Optional[list[EditOperation]]:
     """Cover each original for the Translate quick action with no single post selected: every original, or
     with several ticked those alone.
@@ -192,12 +198,10 @@ def _quick_translation_operations(state: Any) -> Optional[list[EditOperation]]:
     Read from the turn's button intent, its languages and the selection, never the
     message's words.
     """
-    if state.get("selected_post_id") or state.get(TURN_INTENT_KEY) != TRANSLATE_INTENT:
+    if not translate_click(state):
         return None
     chosen = set(selected_ids(state))
-    languages = list(state.get(TURN_TRANSLATE_LANGUAGES_KEY) or [])
-    if not languages:
-        return None
+    languages = list(state.get(TURN_TRANSLATE_LANGUAGES_KEY))
     posts = list(state.get("posts") or [])
     existing = {
         (post.get("translated_from"), (post.get("translation_language") or "").casefold())

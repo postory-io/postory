@@ -26,7 +26,7 @@ function item(overrides: Partial<McpPendingApproval> = {}): McpPendingApproval {
     client_name: "Claude",
     kind: "publish",
     count: 1,
-    account_handle: "janet",
+    account_label: "@janet · X",
     expires_at: new Date(Date.now() + 605_000).toISOString(),
     ...overrides,
   };
@@ -57,10 +57,10 @@ describe("McpPendingApprovals", () => {
 
     await screen.findByTestId("mcp-pending-approvals");
     expect(
-      screen.getByText("Claude wants to publish a post to @janet now")
+      screen.getByText("Claude wants to publish a post to @janet · X now")
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Claude wants to send 3 replies from @janet")
+      screen.getByText("Claude wants to send 3 replies from @janet · X")
     ).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Review" })[1]).toHaveAttribute(
       "href",
@@ -69,7 +69,7 @@ describe("McpPendingApprovals", () => {
   });
 
   it("names an app that declared no name, and an account it could not name", async () => {
-    respond([item({ client_name: null, account_handle: null })]);
+    respond([item({ client_name: null, account_label: null })]);
     renderWithProviders(<McpPendingApprovals />);
 
     expect(
@@ -82,7 +82,7 @@ describe("McpPendingApprovals", () => {
     renderWithProviders(<McpPendingApprovals />);
 
     expect(
-      await screen.findByText("API key · n8n wants to publish a post to @janet now")
+      await screen.findByText("API key · n8n wants to publish a post to @janet · X now")
     ).toBeInTheDocument();
   });
 
@@ -93,7 +93,7 @@ describe("McpPendingApprovals", () => {
     renderWithProviders(<McpPendingApprovals />);
 
     expect(
-      await screen.findByText(`${"N".repeat(60)} wants to publish a post to @janet now`)
+      await screen.findByText(`${"N".repeat(60)} wants to publish a post to @janet · X now`)
     ).toBeInTheDocument();
   });
 

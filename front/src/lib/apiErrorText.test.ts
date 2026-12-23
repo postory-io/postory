@@ -74,8 +74,9 @@ describe("apiErrorText", () => {
   });
 
   it("reads a network failure in the app language", () => {
-    expect(apiErrorText(new TypeError("Failed to fetch"), enIntl)).toBe("Failed to fetch");
+    expect(apiErrorText(new TypeError("Failed to fetch"), enIntl)).toBe(enIntl.formatMessage({ id: "api_error.network" }));
     expect(apiErrorText(new TypeError("Failed to fetch"), deIntl)).toBe(deIntl.formatMessage({ id: "api_error.network" }));
+    expect(apiErrorText(new Error("The file is empty."), enIntl)).toBe("The file is empty.");
     expect(apiErrorText("nope", deIntl)).toBeUndefined();
   });
 });

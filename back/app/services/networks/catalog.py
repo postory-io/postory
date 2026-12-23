@@ -15,7 +15,7 @@ from app.services.cloud_accounts import channels_page
 from app.services.networks.base import Capabilities, NetworkProvider, account_tier
 from app.services.networks.capability_copy import capabilities_copy
 from app.services.networks.registry import PROVIDERS, connects_on_cloud, describe, network_available, platforms
-from app.services.post_length import is_x_known_free, is_x_premium
+from app.services.post_length import is_x_known_free, is_x_premium, mastodon_url_chars
 
 
 def writing_only_limits(user: Any = None) -> dict[str, int]:
@@ -100,6 +100,8 @@ def connection_facts(account: Any) -> dict[str, Any]:
         "publish_limit": provider.text.publish_limit(account),
         "tier": text_tier(provider, account),
     }
+    if provider.text.counting == "mastodon_weighted":
+        text_limits["url_chars"] = mastodon_url_chars(account)
     states = {name: provider.capability_state(account, name) for name in CAPABILITY_NAMES}
     return {"text_limits": text_limits, "capability_states": states, "media_item_limit": provider.media_item_limit(account)}
 

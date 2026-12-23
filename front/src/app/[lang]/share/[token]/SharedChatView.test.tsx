@@ -4,6 +4,7 @@ import { renderWithProviders, screen, userEvent, within } from "@/test/render"
 import { server } from "@/test/msw/server"
 import type { SharedChat, SharedChatAction, SharedChatMedia, SharedChatMessage } from "@/services/chatShareLinks"
 import { SharedChatView } from "./SharedChatView"
+import { SharedChatActions } from "./SharedChatActions"
 import { actionRows } from "./sharedChatMessages"
 
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false }) }))
@@ -14,7 +15,7 @@ const message = (over: Partial<SharedChatMessage>): SharedChatMessage => ({
 const media = (over: Partial<SharedChatMedia>): SharedChatMedia => ({ kind: "image", made: false, number: 1, url: "https://cdn.test/1.jpg", ...over })
 const chat = (messages: SharedChatMessage[], posts: SharedChat["posts"] = []): SharedChat => ({ title: "Launch week", messages, posts })
 
-const account = { platform: "x", handle: "acme_x", display_name: "Acme", avatar_url: null }
+const account = { platform: "x", handle: "acme_x", display_name: "Acme", avatar_url: null, handle_prefix: "@" }
 const POSTS: SharedChat["posts"] = [{
   number: 2,
   accounts: [{ ...account, verified_type: null, parts: [{ kind: "thread", text: "The post itself", media: [] }] }],
@@ -103,5 +104,15 @@ describe("actionRows", () => {
   it("says a schedule taken back as cancelled, joins the same ones and leaves the owner's own screens out", () => {
     expect(actionRows([action({ current: "cancelled" }), action({ current: "cancelled" }), action({ action: "opened" })]))
       .toMatchObject([{ label: "scheduled_cancelled", count: 2 }])
+  })
+
+  it("keeps two channels with no handle apart, each by its name", () => {
+    const discord = (display_name: string) => ({ platform: "discord", handle: "", display_name, avatar_url: null, handle_prefix: "@" })
+    const [tea, coffee] = [discord("Tea Club"), discord("Coffee Club")]
+    // One is live already, the other still says where it stands.
+    const actions = [action({ current: "scheduled", accounts: [tea, coffee], deliveries: [{ account: tea, status: "published", url: null }] })]
+    renderWithProviders(<SharedChatActions actions={actions} onOpenPost={vi.fn()} />)
+    expect(screen.getByText("Tea Club")).toBeInTheDocument()
+    expect(screen.getByText("Coffee Club")).toBeInTheDocument()
   })
 })

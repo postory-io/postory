@@ -119,6 +119,7 @@ _DEAD_NOTE = (
 )
 
 
+_REPEATS_NOTE = "This post repeats (`repeat`): its copies start from this schedule. Tell the user; set_repeat off stops it."
 _SLOT_NOTE = "Placed in this account's next free posting slot: {at}."
 
 
@@ -393,6 +394,12 @@ def schedule_one(
     if pf.cost.get("x_posts_note"):
         # The plan's X posts may run out before this one goes: then it costs credits.
         body["x_posts_note"] = pf.cost["x_posts_note"]
+    if post.repeat_interval is not None:
+        # A cancelled schedule keeps the post's repeat: this one starts it again, never unsaid.
+        from app.mcp.post_automation_ops import repeat_block
+
+        body["repeat"] = repeat_block(db, user, post)
+        body["note"] = f"{body['note']} {_REPEATS_NOTE}"
     return body
 
 

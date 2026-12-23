@@ -65,10 +65,11 @@ const EDGE_PX = 16;
 
 /**
  * The navbar's language menu: a globe and the current language's code, its list under it.
+ * `iconBelowSm`: the globe alone on a phone, where the app bar's title needs the room.
  * A disclosure made by hand, not the app's Radix menu: the public header must stay light,
  * and its links must be in the page's HTML.
  */
-export function LanguageSwitcher({ className }: { className?: string }) {
+export function LanguageSwitcher({ className, iconBelowSm = false }: { className?: string; iconBelowSm?: boolean }) {
   const intl = useIntl();
   const { locale } = useLanguage();
   const [open, setOpen] = useState(false);
@@ -131,10 +132,10 @@ export function LanguageSwitcher({ className }: { className?: string }) {
         aria-controls={listId}
         aria-label={intl.formatMessage({ id: "language.switch", defaultMessage: "Language: {name}" }, { name: LOCALE_NAMES[locale] })}
         onClick={() => setOpen((value) => !value)}
-        className="gap-1.5 px-2 text-muted-foreground hover:bg-transparent hover:text-foreground"
+        className={cn("gap-1.5 px-2 text-muted-foreground hover:bg-transparent hover:text-foreground", iconBelowSm && "max-sm:w-9")}
       >
         <Globe className="size-5" strokeWidth={1.5} />
-        <span className="text-xs font-medium uppercase">{locale}</span>
+        <span className={cn("text-xs font-medium uppercase", iconBelowSm && "max-sm:hidden")}>{locale}</span>
       </Button>
       <div
         ref={panelRef}

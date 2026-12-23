@@ -17,9 +17,9 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-#: Beat asks every hour; a copy pings when its week is up, so a new one is counted within the hour.
+#: Beat asks every five minutes; a copy pings when its week is up, so a new one is counted minutes after it starts.
 WEEK = 7 * 24 * 3600 - 3600
-#: A ping the cloud did not take is tried again a day later, not every hour.
+#: A ping the cloud did not take is tried again a day later, not at the next ask.
 AFTER_FAILURE = 24 * 3600
 SENT_KEY = "copy-ping:sent"
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
@@ -89,7 +89,7 @@ def ping() -> bool:
             body = payload(db)
         if not redis.set(SENT_KEY, "1", nx=True, ex=WEEK):
             return False
-    except Exception as exc:  # Redis or the database down: the next hour asks again
+    except Exception as exc:  # Redis or the database down: the next ask tries again
         logger.warning("This copy's weekly ping was not made: %s", type(exc).__name__)
         return False
     if send(body):

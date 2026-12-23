@@ -10,11 +10,13 @@ import { MAX_CHAT_PHOTOS } from "@/components/chat/attachments/chatPhotoRefusal"
 import type { LibraryPick } from "@/components/chat/attachments/useChatAttachments"
 import type { CreateInChatRequest } from "@/components/create/useCreateInChat"
 import { getAiVideoGeneration } from "@/services/aiVideos"
+import type { BackdropResult } from "@/services/backdrops"
 import type { MediaAsset } from "@/services/mediaLibrary"
 
 import { retiredVideoModel } from "./aiVideoText"
 import { choiceFor } from "./useAiVideoForm"
 import { useAiVideoGeneration } from "./useAiVideoGeneration"
+import { useBackdropWindow } from "./backdrop/useBackdropWindow"
 import type { MediaAiHandlers } from "./MediaAiActions"
 import { UpscaleVideoDialog } from "./UpscaleVideoDialog"
 import { useMediaUpscales } from "./useMediaUpscales"
@@ -35,7 +37,12 @@ const pickOf = (asset: MediaAsset): LibraryPick => ({
  * settings that fit put in — whose Send starts a normal chat on this tab. Recreate in 1080p stays its own window:
  * one button, no words. Every result is a new library file; the original is never touched.
  */
-export function useMediaAiWindows({ enabled, onGenerated }: { enabled: boolean; onGenerated: () => void }) {
+export function useMediaAiWindows({ enabled, onGenerated, onFramed }: {
+  enabled: boolean
+  onGenerated: () => void
+  /** An image put on a background (or its original, taken off one). */
+  onFramed: (image: BackdropResult) => void
+}) {
   const { formatMessage } = useIntl()
   const { catalogue } = useAiVideoGeneration(enabled)
   const [request, setRequest] = useState<CreateInChatRequest | null>(null)
@@ -43,6 +50,9 @@ export function useMediaAiWindows({ enabled, onGenerated }: { enabled: boolean; 
   const [upscaleOpen, setUpscaleOpen] = useState(false)
   const { openUpgrade } = usePlanGate()
   const { planFirst } = useAccessState()
+
+  // By code, not AI, yet the same kind of act: a new file from this one.
+  const backdrop = useBackdropWindow("media", onFramed)
 
   // A started 1080p copy: a tile at the top of the grid until its file lands (or fails, nothing charged).
   const upscales = useMediaUpscales({ onLanded: onGenerated })
@@ -64,6 +74,7 @@ export function useMediaAiWindows({ enabled, onGenerated }: { enabled: boolean; 
   }, [open])
 
   const handlers: Omit<MediaAiHandlers, "editVideo"> & { editVideo: (asset: MediaAsset, made: MediaAiDetail) => void } = {
+    putOnBackground: (asset) => backdrop.start({ imageId: asset.id, url: asset.url, width: asset.width, height: asset.height }),
     editImage: (asset) => open({
       kind: "image", action: "edit", picks: [pickOf(asset)], editPick: true,
       text: formatMessage({ id: "create_in_chat.text_edit_image", defaultMessage: "Change this image: " }),
@@ -133,6 +144,7 @@ export function useMediaAiWindows({ enabled, onGenerated }: { enabled: boolean; 
 
   const dialogs: ReactNode = (
     <>
+      {backdrop.dialog}
       <CreateInChatDialog request={request} onOpenChange={(next) => { if (!next) setRequest(null) }} />
       {upscaling && (
         <UpscaleVideoDialog

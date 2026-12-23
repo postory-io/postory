@@ -10,12 +10,12 @@ import {
   startOfWeek,
 } from "date-fns";
 import { useIntl } from "react-intl";
-import { RotateCw } from "lucide-react";
 import type { CalendarView } from "@/components/calendar/viewTypes";
 import { CalendarDayView } from "./CalendarDayView";
 import { CalendarWeekView } from "./CalendarWeekView";
 import { CalendarMonthView } from "./CalendarMonthView";
 import { CalendarLoading } from "./CalendarLoading";
+import { CalendarLoadError } from "./CalendarLoadError";
 import { useClientNow } from "@/hooks/useClientNow";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { cn } from "@/lib/utils";
@@ -363,27 +363,15 @@ export function CalendarViews({
       {loading ? (
         <CalendarLoading />
       ) : loadError ? (
-        <div
-          role="alert"
-          data-testid="calendar-load-error"
-          className="flex flex-col items-center gap-3 rounded-xl border border-line2 bg-panel px-4 py-10 text-center"
-        >
-          <p className="text-sm font-medium text-foreground">
-            {intl.formatMessage({ id: "calendar.load_error.title", defaultMessage: "Couldn't load your calendar" })}
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setLoadError(false);
-              hasLoadedRef.current = false;
-              reloadTimeline();
-            }}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line2 bg-background px-3 text-sm hover:border-spot-text hover:text-spot-text"
-          >
-            <RotateCw className="size-3.5" aria-hidden />
-            {intl.formatMessage({ id: "calendar.load_error.retry", defaultMessage: "Retry" })}
-          </button>
-        </div>
+        <CalendarLoadError
+          testId="calendar-load-error"
+          title={intl.formatMessage({ id: "calendar.load_error.title", defaultMessage: "Couldn't load your calendar" })}
+          onRetry={() => {
+            setLoadError(false);
+            hasLoadedRef.current = false;
+            reloadTimeline();
+          }}
+        />
       ) : (
         <CalendarMoveProvider byDay={view === "month"} move={movePost} saving={saving} onMovingChange={onMovingChange}>
           {truncated && (

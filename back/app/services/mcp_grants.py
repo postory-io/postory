@@ -195,20 +195,20 @@ def grantable_scopes(
 
 
 def x_handles(db: Session, user_id: UUID) -> list[str]:
-    """The user's X, Threads and Bluesky handles, in connect order, for "which
-    accounts can it reach" (the name predates, when drafts and
-    publishing reached Threads and Bluesky; the field keeps it as a contract).
+    """The user's accounts an AI app can publish to, each by its one label
+    (``default_account.label``: "@handle · X", "My Server · Discord"), in connect
+    order, for "which accounts can it reach". The name predates the other
+    networks; the field keeps it as a contract.
 
     A grant is per USER, never per account: every MCP read and write resolves
     the caller's connections on each call (``x_import_mcp.owned_connections``,
     the same walk and order), so an app reaches every account connected now
     and any connected later. Display only — nothing here limits a grant.
 
-    A connection with no stored username is left out rather than shown as an
-    id: the consent copy (``mcp.connect.reach``) ends in "and any … account
-    you connect later", which still covers it. LinkedIn's "username" is the
-    member's name.
+    One with no public handle (a Discord server, a Telegram channel) is named by
+    its display name, never left out: the app reaches it all the same.
     """
+    from app.mcp.default_account import label
     from app.models.user import User
     from app.services.networks.registry import publish_platforms
     from app.services.x_import_mcp import owned_connections
@@ -216,9 +216,9 @@ def x_handles(db: Session, user_id: UUID) -> list[str]:
     # The networks this user's apps publish to (a preview one for an admin or reviewer).
     platforms = set(publish_platforms(db.get(User, user_id)))
     return [
-        conn.platform_username
+        label(conn)
         for conn in owned_connections(db, user_id)
-        if conn.platform in platforms and conn.platform_username
+        if conn.platform in platforms
     ]
 
 

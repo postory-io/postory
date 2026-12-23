@@ -12,7 +12,7 @@ function BlueskyNameLine({ author, time, kind }: { author: CardAuthor; time: str
     <div className="flex min-w-0 items-center gap-1 text-[15px] leading-5">
       <span className="min-w-[2.5rem] max-w-[70%] truncate font-bold text-ink">{author.name}</span>
       <Verified type={author.verified} />
-      {author.handle && <span className="min-w-0 shrink-[100] truncate text-faint">@{author.handle}</span>}
+      {author.handle && <span className="ltr-run min-w-0 shrink-[100] truncate text-faint">@{author.handle}</span>}
       {time && (
         <>
           <span aria-hidden className="shrink-0 text-faint">·</span>

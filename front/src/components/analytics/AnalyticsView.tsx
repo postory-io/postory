@@ -20,7 +20,7 @@ import { overviewIsEmpty } from "./analyticsFormat";
 import { BestHoursChart } from "./BestHoursChart";
 import { FollowersChart } from "./FollowersChart";
 import { FormatsSplit } from "./FormatsSplit";
-import { AnalyticsEmpty, HistoryNote } from "./HistoryNote";
+import { AnalyticsEmpty, HistoryNote, UnreadPostsNote } from "./HistoryNote";
 import { MetricTiles } from "./MetricTiles";
 import { TopPostsList } from "./TopPostsList";
 import { sharesPublicOnly } from "@/components/connectors/data/publicOnlyText";
@@ -176,10 +176,14 @@ export function AnalyticsView({ state }: { state: AnalyticsState }) {
             </button>}
           </>
         ) : overviewIsEmpty(current) ? (
-          <AnalyticsEmpty publicOnly={publicOnly} />
+          <>
+            <UnreadPostsNote overview={current} />
+            <AnalyticsEmpty publicOnly={publicOnly} />
+          </>
         ) : (
           <>
             {!oneDay && <HistoryNote overview={current} />}
+            <UnreadPostsNote overview={current} />
             <MetricTiles overview={current} />
             <div className="grid min-w-0 gap-4 lg:grid-cols-2">
               {!oneDay && <FollowersChart overview={current} />}

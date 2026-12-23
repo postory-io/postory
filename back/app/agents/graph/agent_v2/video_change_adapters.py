@@ -54,9 +54,9 @@ def check(state: Any, n: int, action: VideoAction) -> list[dict]:
 
 def line(number: int, label: str, price: int, seconds: float) -> str:
     """The reply once the change started."""
-    minutes = max(1, round(seconds / 60))
-    when = f"about {round(seconds / 5) * 5 or 5} s" if seconds < 90 else f"about {minutes} min"
-    return f"Changing Video {number} with {label} · up to {price} credits · {when}"
+    from app.services.videos.models import about_time
+
+    return f"Changing Video {number} with {label} · up to {price} credits · {about_time(seconds)}"
 
 
 def asked_changer(state: Any, action: VideoAction) -> str | None:

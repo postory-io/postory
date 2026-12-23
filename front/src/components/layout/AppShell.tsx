@@ -30,6 +30,8 @@ interface AppShellProps {
   groundGrid?: boolean;
   /** From md the card has no top bar (the chat session: its own header row is the card's top); phones keep it for the menu. */
   topBarPhoneOnly?: boolean;
+  /** The billing banner stays above the page, under the bar: the calendar opens scrolled to its hour, past a banner that scrolls with it. */
+  bannerPinned?: boolean;
 }
 
 /**
@@ -53,6 +55,7 @@ export function AppShell({
   fullBleed = false,
   groundGrid = true,
   topBarPhoneOnly = false,
+  bannerPinned = false,
 }: AppShellProps) {
   const { isAuthenticated, isLoading, userStatus } = useAuth();
   const router = useRouter();
@@ -106,6 +109,7 @@ export function AppShell({
             fullBleed={fullBleed}
             groundGrid={groundGrid}
             topBarPhoneOnly={topBarPhoneOnly}
+            bannerPinned={bannerPinned}
             sidebar={
               <AppSidebar
                 isMobileOpen={isMobileOpen}
@@ -129,6 +133,7 @@ interface ShellFrameProps {
   fullBleed: boolean;
   groundGrid: boolean;
   topBarPhoneOnly: boolean;
+  bannerPinned: boolean;
   sidebar: React.ReactNode;
 }
 
@@ -142,7 +147,7 @@ interface ShellFrameProps {
  * secondary rail's slot (`SecondaryRail`): the card's body row is
  * `[a page's column | <main>]`, under the bar, so the bar spans the card.
  */
-function ShellFrame({ children, fullBleed, groundGrid, topBarPhoneOnly, sidebar }: ShellFrameProps) {
+function ShellFrame({ children, fullBleed, groundGrid, topBarPhoneOnly, bannerPinned, sidebar }: ShellFrameProps) {
   const intl = useIntl();
   const { setTarget, api: secondaryRailApi } = useSecondaryRailSlot();
   const mainRef = useScrollTopOnRouteChange();
@@ -175,6 +180,7 @@ function ShellFrame({ children, fullBleed, groundGrid, topBarPhoneOnly, sidebar 
             )}
           >
             <TopBarFrame className={topBarPhoneOnly ? "md:hidden" : undefined} />
+            {bannerPinned && <BillingStatusBanners />}
             {/* While a closed panel's toggle floats over the page's corner, the billing bar starts clear of it. */}
             <div className="relative flex min-h-0 flex-1 md:has-[aside[data-state=collapsed],aside[data-state=peek]]:[--billing-bar-inset:56px]">
               {/* A page's own column under the bar (the chat panel), from md; empty, it takes no room. */}
@@ -190,7 +196,7 @@ function ShellFrame({ children, fullBleed, groundGrid, topBarPhoneOnly, sidebar 
                 )}
               >
                 {/* At the top of the page, and scrolled away with it. */}
-                <BillingStatusBanners />
+                {!bannerPinned && <BillingStatusBanners />}
                 {children}
               </main>
             </div>

@@ -12,6 +12,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAccessState } from "@/hooks/useAccessState";
 import { Button } from "@/components/ui/button";
+import { AccountIdentity } from "@/components/ui/platform-avatar";
 import { ConnectorAIProfileView } from "@/components/connectors/ConnectorAIProfileView";
 import { ensureNetworksLoaded, useNetworks } from "@/contexts/NetworksContext";
 import { hasAccountData } from "@/lib/accountDataPlatforms";
@@ -184,6 +185,17 @@ export default function AccountSettingsPage() {
       {hasNav && (
         <AccountPageNav connectionId={params.connectionId} active="profile" />
       )}
+      {/* On a phone the bar cuts a long name: the page says it whole. */}
+      <AccountIdentity
+        platform={connector.platform}
+        avatarUrl={connector.platform_avatar_url}
+        username={connector.platform_username}
+        displayName={connector.platform_display_name}
+        verifiedType={connector.verified_type}
+        size={24}
+        containerClassName="mb-4 sm:hidden"
+        labelClassName="whitespace-normal [&>[data-slot=account-handle]]:whitespace-normal [overflow-wrap:anywhere]"
+      />
       <div id="posting-slots" className="mb-6 max-w-3xl scroll-mt-4">
         <AccountSlotsEditor
           connectionId={params.connectionId}

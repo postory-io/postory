@@ -6,7 +6,7 @@ import { usePublishTask } from "@/components/PublishTaskProvider"
 import { useMediaUpload } from "@/hooks/useMediaUpload"
 import { MediaGallery } from "@/components/post/MediaGallery"
 import { cn } from "@/lib/utils"
-import { atHandle } from "@/lib/platformNames"
+import { atHandle, platformName } from "@/lib/platformNames"
 import { approvedByAgent, approvedSendAhead, frozenCardMedia } from "@/lib/approvedDelivery"
 import { postCardMediaMax, postCardVideoMax, withAudioCap } from "@/lib/networkLimits"
 import { useNetworks } from "@/contexts/NetworksContext"
@@ -178,14 +178,16 @@ export function PostCard({
   const displayPlatform = hasMultipleDeliveryAccounts
     ? null
     : (deliveryConnector?.platform ?? account.platform)
-  const displayUsername = deliveryConnector?.platform_username ?? account.username
-  const displayAvatarUrl = deliveryConnector?.platform_avatar_url ?? account.avatarUrl
+  const displayUsername = deliveryConnector ? deliveryConnector.platform_username : account.username
+  const displayAvatarUrl = deliveryConnector ? deliveryConnector.platform_avatar_url : account.avatarUrl
   const displayVerifiedType = deliveryConnector?.verified_type ?? activeVerifiedType
   // One account: the body is drawn as that network shows it; several or none: our own card.
   // A card not yet out reads "now" (its icons carry no counts); a published one has its own dates.
   const cardUnsent = (currentStatus === "draft" || currentStatus === "scheduled") && !post.publishedAt
   const cardNetwork = oneAccountNetwork(hasMultipleDeliveryAccounts ? identityConnectionIds.length : effectiveConnectionId ? 1 : 0, displayPlatform)
   const displayName = (deliveryConnector ?? connectors.find((connector) => connector.id === account.id))?.platform_display_name ?? null
+  // The header's name: a Discord server has no handle and goes by its name, never by the signed-in user's.
+  const headerName = displayUsername || (hasMultipleDeliveryAccounts || !effectiveConnectionId ? undefined : displayName || platformName(displayPlatform))
   // The one account this card's copy goes to, measured against its own limit
   // (a free X account: 280), as the composer and the publisher do.
   const limitConnector = hasMultipleDeliveryAccounts
@@ -417,17 +419,11 @@ export function PostCard({
     canAddPart: hasMultipleDeliveryAccounts || (threadingAllowed && !singleDeliveryPartsOverride),
     canMedia: !showThreadBody,
   }) : null
-  // Publish now…: one account → its confirm (`handleConfirmConnector`, where the
-  // reconnect check runs first); several, or a scheduled post → the composer under Publish now.
-  // A scheduled one's confirm asks first whether its schedule stays (`PostNowScheduleWarning`).
-  const canPostNow = !isArchived && connectors.length > 0 && !hasActiveDirectDelivery && !!editedContent.trim()
-  const postNowConnector = canPostNow && !hasMultipleDeliveryAccounts
-    ? connectors.find((c) => c.id === (singleDeliveryConnectionId ?? account.id))
-    : undefined
-  const previewPublishNow = () => {
-    if (postNowConnector) actions.handleConfirmConnector(postNowConnector)
-    else actions.setIsScheduleOpen(true, true)
-  }
+  // Publish now…, in the primary's ▾ and the "⋯": `actions.publishNow` (its reconnect check first).
+  // Deliveries queued on other accounts are asked about first (`PostNowScheduleWarning`).
+  const cardAccountIds = identityConnectionIds.length > 0 ? identityConnectionIds : account.id ? [account.id] : []
+  const canPostNow = !isArchived && connectors.length > 0 && !hasActiveDirectDelivery && (!!editedContent.trim() || hasMedia)
+  const previewPublishNow = canPostNow ? () => actions.publishNow(cardAccountIds) : undefined
 
   // Defensive: if a ghost post somehow gains media or becomes a thread, clear
   // the ghost flag so we never publish an invalid ghost.
@@ -468,7 +464,7 @@ export function PostCard({
             testId="post-card-add-media"
             icon={<ImagePlus className="size-4" aria-hidden />}
             label={formatMessage({ id: "posts.card.add_media", defaultMessage: "Add media" })}
-            text={mediaCount > 0 ? <span className="tabular-nums">{mediaCount}/{cardCountMax}</span> : formatMessage({ id: "posts.card.add_media", defaultMessage: "Add media" })}
+            text={mediaCount > 0 ? <span className="tabular-nums">{mediaCount}/{cardCountMax}</span> : <span className="max-sm:hidden">{formatMessage({ id: "posts.card.add_media", defaultMessage: "Add media" })}</span>}
             disabled={editedIsGhost}
             hint={editedIsGhost ? formatMessage({ id: "posts.card.ghost_unavailable", defaultMessage: "Not available for ghost posts" }) : null}
             onClick={() => actions.openComposerAt("media")}
@@ -516,10 +512,10 @@ export function PostCard({
         action={previewModel.primary}
         post={post}
         rows={scheduledPosts ?? []}
-        accountIds={identityConnectionIds.length > 0 ? identityConnectionIds : account.id ? [account.id] : []}
+        accountIds={cardAccountIds}
         connectors={connectors}
         actions={actions}
-        publishNow={canPostNow ? previewPublishNow : undefined}
+        publishNow={previewPublishNow}
         onXLink={(resume) => xLinkPrice.guard(resume)}
         disabled={hasActiveDirectDelivery}
       />
@@ -640,6 +636,7 @@ export function PostCard({
               order={previewModel.menu}
               top={previewModel.top}
               actions={actions}
+              publishNow={previewPublishNow}
               ghost={ghostEligible ? { on: editedIsGhost, disabledReason: ghostDisabledReason, onChange: (value) => void handleGhostChange(value) } : undefined}
             />
           ) : (
@@ -696,7 +693,7 @@ export function PostCard({
               />
             ) : undefined
           }
-          userName={displayUsername ?? undefined}
+          userName={headerName}
           userAvatarUrl={displayAvatarUrl ?? undefined}
           verifiedType={displayVerifiedType}
           platform={displayPlatform}

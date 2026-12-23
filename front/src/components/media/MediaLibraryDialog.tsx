@@ -156,6 +156,12 @@ export function MediaLibraryDialog({ open, onOpenChange, inline = false, postId 
       reload()
       reloadCounts()
     }, [reload, reloadCounts]),
+    // The new file opens, first in the list beside the original.
+    onFramed: useCallback((image: MediaAsset) => {
+      reload()
+      reloadCounts()
+      setPreview(image)
+    }, [reload, reloadCounts]),
   })
   // Running 1080p copies, first where their files will land: this folder or All files, when videos are shown.
   const pendingUpscales = inline && (view.filters.type === null || view.filters.type === "video")
@@ -349,6 +355,13 @@ export function MediaLibraryDialog({ open, onOpenChange, inline = false, postId 
   }
   const folder = folders.entries.find(({ folder }) => folder.id === library.folderId)?.folder
   const generalOnly = folders.ready && folders.entries.length === 0
+  // A name search looks in the open folder alone: once there are folders, the field and an empty result name it.
+  const searchedIn = folders.entries.length > 0
+    ? folder?.name ?? intl.formatMessage({ id: "media_library.folder_root", defaultMessage: "General" })
+    : undefined
+  const searchLabel = searchedIn
+    ? intl.formatMessage({ id: "media_library.search_in", defaultMessage: "Search in {folder}" }, { folder: searchedIn })
+    : intl.formatMessage({ id: "media_library.search", defaultMessage: "Search by file name" })
   const checkedIds = new Set(checked.map(({ id }) => id))
   const pickedIds = selected.map(({ id }) => id)
   // A manual order exists only for Newest with nothing filtered out.
@@ -418,8 +431,8 @@ export function MediaLibraryDialog({ open, onOpenChange, inline = false, postId 
               <Input
                 value={library.query}
                 onChange={(e) => library.setQuery(e.target.value)}
-                placeholder={intl.formatMessage({ id: "media_library.search", defaultMessage: "Search by file name" })}
-                aria-label={intl.formatMessage({ id: "media_library.search", defaultMessage: "Search by file name" })}
+                placeholder={searchLabel}
+                aria-label={searchLabel}
                 aria-describedby={inline && organization.reorderHint ? "library-reorder-hint" : undefined}
                 className={cn("rounded-[11px] pl-9", !inline && "h-8")}
                 maxLength={120}
@@ -477,7 +490,7 @@ export function MediaLibraryDialog({ open, onOpenChange, inline = false, postId 
               onDropAssets={organization.canMoveToFolder ? organization.dropOnFolder : undefined} />}
             <div className="min-h-0 min-w-0 max-h-full overflow-y-auto">
               {library.items.length === 0 && pendingUpscales.length === 0 && (library.error || !library.loading) ? (
-                <LibraryGridEmpty library={library} view={view} generalOnly={generalOnly} uploadsPaused={uploadsPaused}
+                <LibraryGridEmpty library={library} view={view} generalOnly={generalOnly} searchedIn={searchedIn} uploadsPaused={uploadsPaused}
                   onUpload={pickFiles} />
               ) : (
                 <ul
@@ -516,6 +529,7 @@ export function MediaLibraryDialog({ open, onOpenChange, inline = false, postId 
                       // The chat's picker only picks: managing the library is its page's.
                       onDelete={pickOnly ? undefined : () => deletion.request([asset])}
                       onRename={inline ? () => setRenamingFile(asset) : undefined}
+                      onPutOnBackground={inline ? () => aiWindows.handlers.putOnBackground?.(asset) : undefined}
                       onRetryDelete={() => void deletion.retry(asset).catch(() => undefined)}
                       onDragStart={organization.canDrag ? (event) => {
                         if (nativeGhost.current) event.dataTransfer.setDragImage(nativeGhost.current, 0, 0)
@@ -606,6 +620,7 @@ export function MediaLibraryDialog({ open, onOpenChange, inline = false, postId 
           onAddAsElement: (asset) => { setPreview(null); void addAsElement.start({ asset }) },
         } : undefined}
         ai={inline ? {
+          putOnBackground: (asset) => { setPreview(null); aiWindows.handlers.putOnBackground?.(asset) },
           editImage: (asset) => { setPreview(null); aiWindows.handlers.editImage(asset) },
           animate: (asset) => { setPreview(null); aiWindows.handlers.animate(asset) },
           editVideo: (asset, made) => { setPreview(null); aiWindows.handlers.editVideo(asset, made) },

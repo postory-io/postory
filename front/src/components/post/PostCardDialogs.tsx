@@ -12,6 +12,7 @@ import {
   ArchiveScheduleWarning,
   PostNowScheduleWarning,
 } from "@/components/post/ScheduleWarningDialogs"
+import { ReplacesScheduleNote } from "@/components/post/ReplacesScheduleNote"
 import { DeletePostWarning } from "@/components/post/PostDestructiveWarnings"
 import { deleteDropsRowCount } from "@/components/post/deleteDropsRowCount"
 import { CancelScheduleDialog } from "@/components/calendar/cards/useCancelSchedule"
@@ -76,10 +77,15 @@ export function PostCardDialogs({
         onClose={() => actions.setConfirmConnector(null)}
         onAction={(event) => confirmConnector && actions.handlePostToAccount(confirmConnector, event)}
         description={
-          <FormattedMessage
-            id="posts.card.post_now_confirm_body"
-            defaultMessage="Publishes now. You'll find it under Published."
-          />
+          <>
+            <FormattedMessage
+              id="posts.card.post_now_confirm_body"
+              defaultMessage="Publishes now. You'll find it under Published."
+            />
+            {activeSchedules.some((row) => row.socialConnectionId === confirmConnector?.id) && (
+              <>{" "}<ReplacesScheduleNote /></>
+            )}
+          </>
         }
       />
 
@@ -125,8 +131,8 @@ export function PostCardDialogs({
           actions.setShowPostWarning(open)
           if (!open) actions.setPendingConnector(null)
         }}
-        scheduledCount={activeSchedules.length}
-        publishingCount={activeSchedules.filter((row) => row.status === "publishing").length}
+        scheduledCount={actions.otherSchedules.length}
+        publishingCount={actions.otherSchedules.filter((row) => row.status === "publishing").length}
         onPostNow={actions.handlePostNowKeepSchedules}
         onPostAndCancel={actions.handlePostAndCancelSchedules}
         isLoading={actions.isWarningLoading}

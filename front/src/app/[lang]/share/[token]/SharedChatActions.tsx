@@ -61,7 +61,7 @@ export function SharedChatActions({ actions, onOpenPost }: {
           {row.accounts.map((account, index) => (
             <span key={index} className="flex min-w-0 items-center gap-1.5 text-dim">
               <PlatformAvatar platform={account.platform ?? null} avatarUrl={account.avatar_url ?? null} username={account.handle ?? null} displayName={account.display_name ?? null} size={20} className="size-5" />
-              <span className="truncate">{atHandle(account.handle, account.platform) || account.display_name}</span>
+              <span className="truncate">{atHandle(account.handle, account.platform, account.display_name, account.handle_prefix)}</span>
             </span>
           ))}
           <span className="ml-auto flex items-center gap-3">

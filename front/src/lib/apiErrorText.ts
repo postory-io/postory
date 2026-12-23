@@ -83,7 +83,8 @@ export function apiErrorText(err: unknown, intl: IntlLike): string | undefined {
   const english = readsEnglish(intl);
   if (!(err instanceof ApiError)) {
     if (!(err instanceof Error)) return undefined;
-    return english
+    // A request that never got an answer: the browser's own words ("Failed to fetch") say nothing.
+    return english && !isRawServerFailure(err)
       ? err.message
       : intl.formatMessage({
           id: "api_error.network",

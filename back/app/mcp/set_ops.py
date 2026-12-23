@@ -36,7 +36,7 @@ def entry(db, user_id, row, *, full: bool = True) -> dict:
     accounts = []
     for acc in described["accounts"]:
         one = {"connection_id": str(acc["connection_id"]), "platform": acc["platform"],
-               "label": label_for(acc["platform"], acc["handle"]) or platform_name(acc["platform"])}
+               "label": label_for(acc["platform"], acc["handle"], acc["display_name"]) or platform_name(acc["platform"])}
         if not acc["connected"]:
             one["connected"] = False
         if full and acc["settings"]:

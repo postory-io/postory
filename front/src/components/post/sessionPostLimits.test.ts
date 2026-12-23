@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { SessionPost } from "@/types/session"
 import type { ConnectorResponse } from "@/types/connector"
 import { xTextLimits } from "@/test/factories/networks"
-import { accountCharHardLimit, sessionPostLimits } from "./sessionPostLimits"
+import { accountCharHardLimit, accountPostLength, accountPublishCharLimit, sessionPostLimits, withContentWarnings } from "./sessionPostLimits"
 
 const LONG = "word ".repeat(129).trim() // 644 characters
 const thread = {
@@ -51,5 +51,18 @@ describe("a Studio post against the account it goes to", () => {
   it("names no part for a single post: the trim line covers it", () => {
     const single = { ...thread, post: LONG, parts: null, isThread: false } as unknown as SessionPost
     expect(limits(account("x"), single)).toMatchObject({ overLimitBy: LONG.length - 280, overParts: [] })
+  })
+})
+
+describe("withContentWarnings", () => {
+  const masto = { id: "m", platform: "mastodon", text_limits: { limit: 500, publish_limit: 500, tier: null, url_chars: 25 } }
+
+  it("takes a Mastodon content warning off the account's limits, and leaves the rest alone", () => {
+    const others = [{ id: "x", platform: "x" }, masto]
+    expect(withContentWarnings(others, () => ({ spoiler_text: " " }))).toBe(others)
+    const [x, warned] = withContentWarnings(others, () => ({ spoiler_text: "Spoiler ✨" }))
+    expect(x).toBe(others[0])
+    expect(accountPublishCharLimit(warned)).toBe(491)
+    expect(accountPostLength(warned, "https://example.com/a-very-long-path-of-a-link")).toBe(25)
   })
 })

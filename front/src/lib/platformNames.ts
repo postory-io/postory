@@ -116,14 +116,15 @@ export function platformLabel(platform: string | null | undefined, fallback = ""
 /** "@handle" — bare where the network names an account by name (its catalog
  *  `handle_prefix`: a Facebook Page, a LinkedIn member) — else the account's
  *  `name` (a Telegram chat with no public @username goes by its title), else
- *  the platform's name. */
+ *  the platform's name. A public page has no catalog: its answer carries the `prefix`. */
 export function atHandle(
   handle: string | null | undefined,
   platform?: string | null,
   name?: string | null,
+  prefix?: string,
 ): string {
   const clean = handle?.replace(/^@/, "").trim();
-  if (clean) return `${handlePrefix(catalogId(platform))}${clean}`;
+  if (clean) return `${prefix ?? handlePrefix(catalogId(platform))}${clean}`;
   return name?.trim() || platformName(platform);
 }
 

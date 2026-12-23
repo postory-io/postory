@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Ban, Check, Loader2, Trash2 } from "lucide-react";
 import { useIntl } from "react-intl";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import { useComposerElements } from "@/components/elements/useComposerElements";
 import { SegmentGroup } from "@/components/chat/composer/settings";
 import { useLibraryUploads } from "@/components/media/useLibraryUploads";
 import { Button } from "@/components/ui/button";
+import { useDiscardGuard } from "@/components/ui/discard-guard";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -23,7 +24,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Hint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { ApiError } from "@/services/api";
+import { ApiError, isLimitError } from "@/services/api";
 import {
   SKILL_DESCRIPTION_MAX,
   SKILL_INSTRUCTIONS_MAX,
@@ -59,8 +60,12 @@ export function SkillForm({ open, onOpenChange, skill, onSubmit, onDelete, onSet
   const [toggled, setToggled] = useState<boolean | null>(null);
   if (!open && toggled !== null) setToggled(null);
   const enabled = toggled ?? skill?.enabled ?? true;
+  const guard = useDiscardGuard(onOpenChange);
+  const savingRef = useRef(false);
   return (
-    <ResponsiveModal open={open} onOpenChange={onOpenChange} variant="dialog">
+    <>
+    {/* While it saves it stays open: a refusal is said in the form, over what was typed. */}
+    <ResponsiveModal open={open} onOpenChange={(next) => { if (!savingRef.current) guard.onOpenChange(next); }} variant="dialog">
       {/* The size of the Skills gallery it opens over. */}
       <ResponsiveModalContent
         className="h-[92dvh] max-h-[92dvh] sm:max-w-5xl md:h-[min(832px,94vh)] md:max-h-[94vh]"
@@ -80,9 +85,11 @@ export function SkillForm({ open, onOpenChange, skill, onSubmit, onDelete, onSet
           </ResponsiveModalDescription>
         </ResponsiveModalHeader>
         {/* Keyed by the skill, so each open starts from its own values. */}
-        {open && <SkillFields key={skill?.id ?? "new"} skill={skill} onCancel={() => onOpenChange(false)} onSubmit={onSubmit} onDelete={onDelete} onSetEnabled={onSetEnabled} enabled={enabled} onEnabledChange={setToggled} />}
+        {open && <SkillFields key={skill?.id ?? "new"} skill={skill} onCancel={() => onOpenChange(false)} onSubmit={onSubmit} onDelete={onDelete} onSetEnabled={onSetEnabled} enabled={enabled} onEnabledChange={setToggled} dirtyRef={guard.dirty} savingRef={savingRef} />}
       </ResponsiveModalContent>
     </ResponsiveModal>
+    {guard.confirm}
+    </>
   );
 }
 
@@ -109,10 +116,13 @@ function Counter({ length, max }: { length: number; max: number }) {
   );
 }
 
-function SkillFields({ skill, onCancel, onSubmit, onDelete, onSetEnabled, enabled, onEnabledChange }: Omit<SkillFormProps, "open" | "onOpenChange"> & {
+function SkillFields({ skill, onCancel, onSubmit, onDelete, onSetEnabled, enabled, onEnabledChange, dirtyRef, savingRef }: Omit<SkillFormProps, "open" | "onOpenChange"> & {
   onCancel: () => void;
   enabled: boolean;
   onEnabledChange: (enabled: boolean) => void;
+  /** Kept true while closing would lose what was typed, picked or is still uploading (`useDiscardGuard`). */
+  dirtyRef: RefObject<boolean>;
+  savingRef: RefObject<boolean>;
 }) {
   const intl = useIntl();
   const [name, setName] = useState(skill?.name ?? "");
@@ -146,6 +156,24 @@ function SkillFields({ skill, onCancel, onSubmit, onDelete, onSetEnabled, enable
   const [slugError, setSlugError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Disable / Enable is saved by itself, so it is no unsaved change.
+  const dirty = uploads.busy
+    || name !== (skill?.name ?? "")
+    || (slugEdited && slug !== (skill?.slug ?? ""))
+    || description !== (skill?.description ?? "")
+    || instructions !== (skill?.instructions ?? "")
+    || kind !== (skill?.kind ?? "general")
+    || autoApply !== (skill?.autoApply ?? true)
+    || (cover?.assetId ?? null) !== (skill?.coverAssetId ?? null);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+    savingRef.current = saving;
+    return () => {
+      dirtyRef.current = false;
+      savingRef.current = false;
+    };
+  }, [dirtyRef, savingRef, dirty, saving]);
+
   const shownSlug = slugEdited ? slug : slugifySkillName(name);
   // A default's command is fixed: the formatter finds the user's Fix & Format by it.
   const slugFixed = !!skill?.isDefault;
@@ -168,8 +196,8 @@ function SkillFields({ skill, onCancel, onSubmit, onDelete, onSetEnabled, enable
       toast.success(enabled
         ? intl.formatMessage({ id: "skills.toast.disabled", defaultMessage: "Skill disabled" })
         : intl.formatMessage({ id: "skills.toast.enabled", defaultMessage: "Skill enabled" }));
-    } catch {
-      setError(intl.formatMessage({ id: "skills.toast.update_failed", defaultMessage: "Couldn’t save the skill. Try again." }));
+    } catch (err) {
+      if (!isLimitError(err)) setError(intl.formatMessage({ id: "skills.toast.update_failed", defaultMessage: "Couldn’t save the skill. Try again." }));
     } finally {
       setToggling(false);
     }
@@ -196,6 +224,8 @@ function SkillFields({ skill, onCancel, onSubmit, onDelete, onSetEnabled, enable
         ...((cover?.assetId ?? null) !== (skill?.coverAssetId ?? null) ? { coverAssetId: cover?.assetId ?? "" } : {}),
       });
     } catch (err) {
+      // Its own dialog is open already (services/api.ts).
+      if (isLimitError(err)) return;
       // By the refusal's code (back/app/services/skills.py), never its status alone.
       const code = err instanceof ApiError ? err.code : null;
       if (code === "skill_slug_fixed") {

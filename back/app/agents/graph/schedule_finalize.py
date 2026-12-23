@@ -401,6 +401,7 @@ def compose(state: Any, results: list[dict], summary: dict, uk: bool, slotted: b
     """The reply's text from the turn's results, the planner's question it holds ('' for none), and
     with ``slotted`` (the model's draft, ``schedule_reply``) the post-text blocks as slots."""
     from app.agents.graph.pipeline.archive_offer import offer_text, offered_posts
+    from app.agents.graph.pipeline.fit_offer import merge_too_long
     from app.agents.graph.pipeline.schedule_fix_ops import merge_fix_asks
 
     slots: dict[str, str] = {}
@@ -412,7 +413,7 @@ def compose(state: Any, results: list[dict], summary: dict, uk: bool, slotted: b
             slots[_CHOICES_SLOT], text = listed, text.replace(listed, _CHOICES_SLOT)
         return text, asked, slots
     merged = merge_credit_refusals(merge_archived(merge_needs_time(merge_back_to_drafts(_merge_cancels(results)))))
-    merged = merge_fix_asks(state, merged)
+    merged = merge_too_long(merge_fix_asks(state, merged))
     lines = [result_line(state, r, uk) for r in merged if r.get("code") != "archive_offered"]
     if offered_posts(state):  # every archive asked for is one offer under the reply, its posts listed
         offer = offer_text(state, offered_posts(state), uk=uk)
@@ -471,6 +472,9 @@ async def schedule_finalize_node(ctx: Context, node_input: Any):
     settle_open(state, results)
     from app.agents.graph.pipeline.blocker_line import setup_line as blocker_line
 
+    from app.agents.graph.pipeline.fit_offer import mark_offered
+
+    mark_offered(state, results)
     # A changed post that won't go out: code's one line, added after the reply as written (a rewrite reworded it).
     blockers = await blocker_line(state, results)
     text, asked, _ = compose(state, results, summary, uk)

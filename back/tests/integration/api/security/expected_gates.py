@@ -306,6 +306,7 @@ EXPECTED_GATES: dict[tuple[str, str], Gate] = {
     ("POST", "/api/videos/generate"): "active",  # A paid video model call in the worker; credit-checked; 30/hour.
     ("POST", "/api/videos/quote"): "active",  # Free: the price and frozen element reference set before Generate.
     ("POST", "/api/videos/refit-prompt"): "active",  # Free: an offer card's prompt fitted to changed references; a fast-model call, 20/minute.
+    ("GET", "/api/videos/generations"): "active",  # the caller's own post videos
     ("GET", "/api/videos/generations/{generation_id}"): "active",
     ("POST", "/api/videos/upscale/options"): "active",  # Free: each upscaler's price for one of the caller's videos.
     ("POST", "/api/videos/upscale"): "active",  # A paid upscale (OpenRouter / fal) in the worker; credit-checked; 30/hour.
@@ -397,6 +398,7 @@ EXPECTED_GATES: dict[tuple[str, str], Gate] = {
     ("POST", "/api/v1/voices/quote"): "api_key",  # postory:drafts; which connected service makes a voice, mints the token.
     ("POST", "/api/v1/voices"): "api_key",  # Spends the user's own ElevenLabs / MiniMax credits: the quote's token after their yes.
     ("POST", "/api/v1/audio/edit"): "api_key",  # postory:drafts; the caller's own audio edited into its library, free.
+    ("POST", "/api/v1/images/background"): "api_key",  # postory:drafts; the caller's own image on a background, into its library or its draft, free.
     ("POST", "/api/v1/videos/frame"): "api_key",  # postory:drafts; a still of the caller's own video into its library, free.
     ("POST", "/api/v1/videos/edit"): "api_key",  # postory:drafts; joins, trims or cuts the caller's own videos, free, no AI call.
     ("GET", "/api/v1/networks/{network}/connect-link"): "api_key",  # A link to Postory's connect page.
@@ -516,6 +518,7 @@ EXPECTED_GATES: dict[tuple[str, str], Gate] = {
     # --- media.py ---
     ("GET", "/api/posts/{post_id}/media"): "active",
     ("PUT", "/api/posts/{post_id}/media/reorder"): "active",
+    ("PUT", "/api/posts/{post_id}/media/{media_id}/picture"): "active",
     ("POST", "/api/posts/{post_id}/media/upload"): "active",
     ("DELETE", "/api/posts/{post_id}/media/{media_id}"): "active",
     ("POST", "/api/posts/{post_id}/media/{media_id}/confirm"): "active",
@@ -542,6 +545,10 @@ EXPECTED_GATES: dict[tuple[str, str], Gate] = {
     ("POST", "/api/media-library/{asset_id}/confirm"): "active",
     ("POST", "/api/media-library/{asset_id}/frame"): "active",  # Save frame's fallback: the caller's own video's still into its library; 20/minute.
     ("POST", "/api/media-library/{asset_id}/frame/image"): "active",  # Save frame's Download fallback: the still as an image, saved nowhere; 20/minute.
+    ("POST", "/api/media-library/backdrop"): "active",  # the caller's own image on a background; 30/minute.
+    ("GET", "/api/media-library/backdrop/{image_id}"): "active",  # what the caller's framed image was made from
+    # Our own six ready-made pictures, the same for everyone. See PUBLIC_ALLOWLIST.
+    ("GET", "/api/media-library/backdrop-presets/{name}.jpg"): "public",
     ("DELETE", "/api/media-library/{asset_id}"): "active",
     ("POST", "/api/media-library/delete"): "active",  # bulk delete, the caller's own files
     ("GET", "/api/media-library/{asset_id}"): "active",  # the caller's own file in full; another's 404
@@ -766,6 +773,7 @@ for _method, _path in list(EXPECTED_GATES):
 # no login and what limits it instead.
 PUBLIC_ALLOWLIST: frozenset[str] = frozenset(
     {
+        "/api/media-library/backdrop-presets/{name}.jpg",  # our own ready-made backgrounds, the same for everyone
         "/",
         "/api/auth/forgot-password",
         "/api/auth/browser-handoff/exchange",

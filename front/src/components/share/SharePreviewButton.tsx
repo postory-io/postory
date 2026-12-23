@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, type MouseEvent } from "react"
-import { Check, Copy, ExternalLink, Link2, Loader2 } from "lucide-react"
+import { Check, Copy, ExternalLink, Loader2, Share2 } from "lucide-react"
 import { useIntl } from "react-intl"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -105,11 +105,12 @@ export function SharePreviewButton({ postId, className, withLabel = false, unsav
 
   return (
     <Popover open={open} onOpenChange={(next) => { void onOpenChange(next) }}>
-      <Tooltip>
+      {/* Words in sight need no hint: focus coming back from the panel would open one, and it would take the next Escape. */}
+      <Tooltip canOpen={() => !withLabel}>
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
             <button type="button" aria-label={label} onClick={stop} className={className}>
-              <Link2 className={withLabel ? "size-4" : "size-3"} strokeWidth={withLabel ? 2 : 2.5} />
+              <Share2 className={withLabel ? "size-4" : "size-3"} strokeWidth={withLabel ? 2 : 2.5} />
               {/* The words stay for a screen reader on a phone, where only the icon shows. */}
               {withLabel && <span className="max-sm:sr-only">{label}</span>}
             </button>
@@ -117,7 +118,7 @@ export function SharePreviewButton({ postId, className, withLabel = false, unsav
         </TooltipTrigger>
         <TooltipContent side="top">{label}</TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" className="w-80 space-y-3" onClick={stop}>
+      <PopoverContent align="end" className="w-80 space-y-3 p-4" onClick={stop}>
         <div>
           <p className="text-sm font-semibold text-foreground">{label}</p>
           <p className="mt-1 text-xs text-muted-foreground">

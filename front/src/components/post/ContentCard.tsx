@@ -482,8 +482,10 @@ export function ContentCard({
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           {preview ? (
             // The preview's header: the name keeps a readable width (it never
-            // gives way to the actions), a thread's badge sits under it.
-            <div data-testid="content-card-preview-header" className="@container flex min-w-0 items-start gap-2">
+            // gives way to the actions), a thread's badge sits under it. Where
+            // both do not fit (a phone's 44px targets) the actions go whole
+            // onto their own row under the name.
+            <div data-testid="content-card-preview-header" className="@container flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1">
               <div className="flex min-w-[7.5rem] flex-1 flex-col items-start gap-1">
                 <div className="flex h-6 w-full min-w-0 items-center gap-x-1.5 text-sm">
                   {isMultiAccount ? (
@@ -511,7 +513,7 @@ export function ContentCard({
                 {threadBadge}
               </div>
               {/* Its menus and dialogs portal out, yet React bubbles their clicks here: never the card's open. */}
-              <div className="flex shrink-0 items-center gap-1" onClick={stopClick} onKeyDown={stopClick}>
+              <div className="ml-auto flex shrink-0 items-center gap-1" onClick={stopClick} onKeyDown={stopClick}>
                 {isSaving && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
                 {statusSlot}
                 {headerActions}

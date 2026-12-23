@@ -42,6 +42,14 @@ describe("media limits on a channel card", () => {
     expect(screen.queryByText("Post types")).toBeNull()
   })
 
+  it("Discord: several GIFs go together, never with photos or a video", async () => {
+    setNetworksCatalog(networksCatalog())
+    renderWithProviders(<ChannelMediaRules platform="discord" />)
+    await userEvent.setup().click(toggle())
+    expect(screen.getByText(/GIFs can't go with photos or videos/)).toBeInTheDocument()
+    expect(screen.queryByText(/a GIF goes alone/)).toBeNull()
+  })
+
   it("says what audio a network takes: Telegram MP3 and M4A, Mastodon every type, X none", async () => {
     setNetworksCatalog(networksCatalog())
     const user = userEvent.setup()

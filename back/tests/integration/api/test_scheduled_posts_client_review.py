@@ -53,7 +53,7 @@ def test_twenty_rows_read_their_reviews_in_one_query(client, db, monkeypatch):
 
     fingerprinted: list = []
     real = snapshots.fingerprint
-    monkeypatch.setattr(snapshots, "fingerprint", lambda db_, post: fingerprinted.append(post.id) or real(db_, post))
+    monkeypatch.setattr(snapshots, "fingerprint", lambda db_, post, *rest: fingerprinted.append(post.id) or real(db_, post, *rest))
     review_selects: list = []
 
     def grab(_conn, _cursor, statement, *_args):

@@ -3,7 +3,7 @@
 A publication is either a ``scheduled_posts`` row or a direct ``publish_tasks``
 row (``models/publish_task.py``: the two never record the same delivery). The
 feed lists both, through one query each, each by when it went out
-(``_scheduled_delivered_at``, ``_delivered_at``), not when it was planned: a
+(``scheduled_delivered_at``, ``_delivered_at``), not when it was planned: a
 reminder marked published days early, or a delivery that went out after
 midnight, sits on its real day.
 """
@@ -28,6 +28,7 @@ from app.schemas.calendar import (
     PublicationsPage,
 )
 from app.schemas.post_label import PostLabelResponse
+from app.services.mcp_client_names import author_fields, prime_client_names
 from app.services.networks.catalog import delivery_post_type
 from app.services.post_labels import labels_for_row, prime_labels
 from app.services.post_variants import effective_post_content, effective_post_parts
@@ -44,7 +45,7 @@ def _delivered_at():
     return func.coalesce(PublishTask.completed_at, PublishTask.created_at)
 
 
-def _scheduled_delivered_at():
+def scheduled_delivered_at():
     """When a scheduled row went out; one with no ``published_at`` recorded
     falls back to its planned time."""
     return func.coalesce(ScheduledPost.published_at, ScheduledPost.scheduled_at)
@@ -163,7 +164,7 @@ def list_publications(
     limit = max(1, min(limit, PUBLICATIONS_PAGE_MAX))
     after = decode_cursor(cursor) if cursor else None
 
-    sched_at = _scheduled_delivered_at()
+    sched_at = scheduled_delivered_at()
     sched_q = _scheduled_publications(db, user_id, social_connection_id)
     direct_at = _delivered_at()
     direct_q = _direct_publications(db, user_id, social_connection_id, publishing)
@@ -211,6 +212,7 @@ def _direct_cards(db: Session, rows: list) -> list[DirectPublication]:
     if not rows:
         return []
     prime_labels(db, {post.id for _, post, _ in rows})
+    prime_client_names(db, {who.mcp_grant_id for task, post, _ in rows for who in (task, post)})
     gone = {
         delivery_id
         for (delivery_id,) in db.query(PlatformDeletion.delivery_id).filter(
@@ -263,7 +265,7 @@ def _direct_publication(
             if media is not None and media.public_url
             else None
         ),
-        created_via=task.created_via,
+        **author_fields(post, task),
         labels=[PostLabelResponse.model_validate(lab) for lab in labels],
         post_type=delivery_post_type(conn.platform, task.resolved_parts, post, conn.id),
     )

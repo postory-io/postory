@@ -136,6 +136,13 @@ def test_urls_that_are_no_http_feed_are_refused(no_private, url):
     assert exc.value.code == "invalid_url"
 
 
+@pytest.mark.parametrize("url", ["https://[x.example/f", "https://x.example:feed/f", "https://x.example:99999/f"])
+def test_a_mistyped_host_or_port_says_check_the_address(no_private, url):
+    with pytest.raises(FeedFetchError) as exc:
+        fetch_feed(url)
+    assert exc.value.code == "unsafe_url"
+
+
 @pytest.mark.parametrize(
     "url, address",
     [

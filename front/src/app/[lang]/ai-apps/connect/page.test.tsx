@@ -166,18 +166,18 @@ describe("MCP consent page permissions", () => {
     );
   });
 
-  it("names every X account the app will reach, and none when there are none", async () => {
-    answerTxn(ALL, ["alpha", "beta"]);
+  it("names every channel the app will reach, a Discord server by its name, and none when there are none", async () => {
+    answerTxn(ALL, ["@alpha · X", "Tea Club · Discord"]);
     const { unmount } = renderWithProviders(<McpConnectPage />);
     expect(await screen.findByTestId("consent-reach")).toHaveTextContent(
-      "This app can reach @alpha, @beta, and any channel you connect later. Drafts and publishing work on all of them; reading your posts and answering the replies people leave you work on X, Threads, Bluesky, Instagram and Facebook."
+      "This app can reach @alpha · X, Tea Club · Discord, and any channel you connect later. Drafts and publishing work on all of them; reading your posts and answering the replies people leave you work on X, Threads, Bluesky, Instagram and Facebook."
     );
     unmount();
 
-    answerTxn(ALL, ["alpha"]);
+    answerTxn(ALL, ["@alpha · X"]);
     const single = renderWithProviders(<McpConnectPage />);
     expect(await screen.findByTestId("consent-reach")).toHaveTextContent(
-      "This app can reach @alpha and any channel you connect later. Drafts and publishing work on all of them; reading your posts and answering the replies people leave you work on X, Threads, Bluesky, Instagram and Facebook."
+      "This app can reach @alpha · X and any channel you connect later. Drafts and publishing work on all of them; reading your posts and answering the replies people leave you work on X, Threads, Bluesky, Instagram and Facebook."
     );
     single.unmount();
 
@@ -285,7 +285,7 @@ describe("MCP consent page permissions", () => {
   });
 
   it("says nothing about missing accounts once one is connected", async () => {
-    answerTxn(ALL, ["alpha"]);
+    answerTxn(ALL, ["@alpha · X"]);
     renderWithProviders(<McpConnectPage />);
     await screen.findByTestId("consent-reach");
     expect(screen.queryByTestId("consent-no-account")).toBeNull();

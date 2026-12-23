@@ -92,7 +92,7 @@ class MediaTarget:
 def rule_targets(db: Session, post: Post) -> list[MediaTarget]:
     """Snapshot only attachment facts before the downloader releases its database transaction."""
     from app.mcp import draft_accounts
-    from app.mcp.default_account import label_for
+    from app.mcp.default_account import label
     from app.models.social_connection import SocialConnection
     from app.services.networks.registry import PROVIDERS, acting_user, network_available
 
@@ -103,7 +103,8 @@ def rule_targets(db: Session, post: Post) -> list[MediaTarget]:
     accounts = draft_accounts.current_targets(db, post, paused=True) if multiple else []
     if not accounts and post.social_connection_id is not None:
         primary = db.query(SocialConnection).options(load_only(
-            SocialConnection.platform, SocialConnection.platform_username, SocialConnection.platform_auth_meta,
+            SocialConnection.platform, SocialConnection.platform_username, SocialConnection.platform_display_name,
+            SocialConnection.platform_auth_meta,
         )).filter_by(id=post.social_connection_id, user_id=post.user_id).first()
         # Do not reintroduce a hidden preview account filtered out of current_targets.
         if primary is not None and (not multiple or network_available(acting_user(), primary.platform)):
@@ -111,7 +112,7 @@ def rule_targets(db: Session, post: Post) -> list[MediaTarget]:
     targets = []
     for account in accounts:
         provider = PROVIDERS.get(account.platform)
-        targets.append(MediaTarget(account.platform, label_for(account.platform, account.platform_username),
+        targets.append(MediaTarget(account.platform, label(account),
                                    provider.media_item_limit(account) if provider else None))
     return targets or [MediaTarget("x", "X", accountless=True)]
 

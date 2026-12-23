@@ -64,10 +64,11 @@ SUMMARY_KEYS = (
 )
 ACCOUNTS_KEYS = (
     "v", "widget", "kind", "args", "account", "stream", "period", "days", "ranged", "totals", "accounts",
-    "top", "stale",
+    "top", "stale", "no_metrics",
 )
 ACCOUNT_ROW_KEYS = (
     "platform", "handle", "name", "avatar_url", "totals", "rate", "change", "followers", "views_available",
+    "no_metrics",
 )
 POST_KEYS = ("v", "widget", "kind", "args", "account", "views_available", "post", "days", "daily", "freshness")
 BASELINE_KEYS = ("held_since", "items")
@@ -211,6 +212,7 @@ def _account_row(entry) -> Optional[dict]:
         "change": _compact({k: _num(change.get(k), 1) for k in ("views", "engagement")}) or None,
         "followers": _compact({k: _int(followers.get(k)) for k in ("end", "change")}) or None,
         "views_available": False if hidden else None,
+        "no_metrics": _int(entry.get("no_metrics")) or None,
     }
     return _compact(row)
 
@@ -242,6 +244,7 @@ def accounts_payload(body: dict, arguments: Optional[dict]) -> dict:
         "top": top or None,
         # How many accounts' numbers are over an hour old: the merged read refreshes none.
         "stale": sum(1 for e in entries if (e.get("freshness") or {}).get("stale") is True) or None,
+        "no_metrics": sum(_int(e.get("no_metrics")) or 0 for e in entries) or None,
     })
 
 

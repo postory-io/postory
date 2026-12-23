@@ -27,7 +27,9 @@ action does the same for such a model (:func:`confirm_offer`).
 
 from __future__ import annotations
 
+import math
 import uuid
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from fastapi import HTTPException, status
@@ -278,7 +280,20 @@ def refusal_code(exc: BaseException) -> str:
     return str(detail.get("code") or "failed") if isinstance(detail, dict) else "failed"
 
 
+def retry_at(exc: BaseException) -> Optional[str]:
+    """When an hourly limit's refusal (``retry_after`` seconds) lets the next video start, as an ISO time."""
+    wait = (getattr(exc, "fields", None) or {}).get("retry_after")
+    if not isinstance(wait, (int, float)) or wait <= 0:
+        return None
+    return (datetime.now(timezone.utc) + timedelta(seconds=wait)).isoformat()
+
+
 def refusal_line(code: str, card: dict) -> str:
+    free = (card["video"].get("generation") or {}).get("retry_at") if code == "rate_limited" else None
+    if free:
+        minutes = max(1, math.ceil((datetime.fromisoformat(free) - datetime.now(timezone.utc)).total_seconds() / 60))
+        return ("You've reached the hourly limit on videos. The next one can start in about "
+                f"{minutes} minute{'' if minutes == 1 else 's'}.")
     if code == "credit_limit":
         return f"You don't have enough credits for this video: it costs up to {card['video']['price_credits']} credits."
     if code == "trial_limit":
@@ -309,10 +324,12 @@ def generation(row: VideoGeneration) -> dict:
             "expected_seconds": expected_seconds(row.model, row.duration_s, row.resolution)}
 
 
-def failed(code: str, card: dict) -> dict:
-    """The card's ``video.generation`` for a start refused before any row: failed with its code, nothing charged."""
+def failed(code: str, card: dict, retry: Optional[str] = None) -> dict:
+    """The card's ``video.generation`` for a start refused before any row: failed with its code, nothing charged;
+    ``retry``: when an hourly limit lets the next one start (:func:`retry_at`)."""
     return {"id": "", "status": "failed", "error_code": code,
-            "price_credits": float(card["video"]["price_credits"]), "credits_charged": 0.0}
+            "price_credits": float(card["video"]["price_credits"]), "credits_charged": 0.0,
+            **({"retry_at": retry} if retry else {})}
 
 
 def _price_references(db: Session, user, video: dict) -> None:
@@ -428,7 +445,9 @@ def start_offer(user_id: Any, session_id: str, state: dict, card: dict,
         cost = getattr(exc, "cost", None)  # a credit refusal's price, a reference's seconds counted
         if cost is not None:
             video["price_credits"] = int(cost)
-        return None, refusal_code(exc), shadow
+        code = refusal_code(exc)
+        video["generation"] = failed(code, card, retry_at(exc))
+        return None, code, shadow
     finally:
         db.close()
 

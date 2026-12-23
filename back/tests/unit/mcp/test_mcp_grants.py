@@ -42,7 +42,7 @@ from app.mcp.bulk_drafts_ops import MAX_ITEMS
 from app.mcp.oauth_provider import MCP_SCOPES
 from app.models.mcp_oauth import McpAuditEvent, McpOAuthClient, McpOAuthGrant
 from app.models.user import User
-from tests.factories import auth_headers, make_user
+from tests.factories import auth_headers, make_connection, make_user
 from tests.support.fakes.redis import fake_redis  # noqa: F401  (fixture import)
 
 pytestmark = pytest.mark.db
@@ -247,6 +247,17 @@ def test_list_shows_the_client_name_scopes_and_globals(client, db, user):
         "reply_daily_cap": settings.mcp_account_reply_daily_cap,
         "bulk_max": MAX_ITEMS,
     }
+
+
+def test_every_account_an_app_can_reach_is_named_a_handle_or_not(client, db, user):
+    _grant(db, user, scopes=[READ, PUBLISH], name="ChatGPT")
+    make_connection(db, user, platform="x", platform_username="acme")
+    make_connection(db, user, platform="discord", platform_username="", platform_display_name="Tea Club")
+    make_connection(db, user, platform="linkedin", platform_username="Jane Doe")
+
+    [grant] = client.get("/api/mcp/grants", headers=auth_headers(user)).json()["grants"]
+
+    assert sorted(grant["x_handles"]) == ["@acme · X", "Jane Doe · LinkedIn", "Tea Club · Discord"]
 
 
 def test_a_retired_scope_on_a_grant_is_hidden_and_the_card_can_still_save(client, db, user):

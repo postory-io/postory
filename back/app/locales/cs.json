@@ -52,6 +52,6 @@
   "reply.changed": "Změněno",
   "reply.added": "přidáno",
   "reply.removed": "odstraněno",
-  "reply.more": "a další úpravy: {n}",
+  "reply.more": "a další: {n}",
   "reply.chars": "{a} → {b} znaků"
 }

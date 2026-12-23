@@ -31,7 +31,7 @@ interface AttentionStripProps {
 /**
  * The top bar's notices (the frame's `notices` slot, `TopBarNotices`): a small
  * warning chip at the bar's start. Nothing when nothing is wrong; one item says
- * its own title ("Reconnect @v — publishing paused"), several say their count;
+ * its own title ("Reconnect @v to keep publishing"), several say their count;
  * below sm the count alone. A click opens every notice as a list under the
  * chip, each with its action (capped at `min(60dvh, 420px)`, it scrolls).
  * `data-ready` says the first read answered (e2e).

@@ -45,6 +45,8 @@ function stage<T>(given: Record<string, unknown>): T {
     firstComment: "",
     newPostConnectionId: "a",
     planResolved: true,
+    savedRepeat: { state: null, load: "ready", retry: vi.fn(), store: vi.fn() },
+    repeatUnknown: false,
     contentValid: true,
     isBusy: false,
     mediaIsUploading: false,

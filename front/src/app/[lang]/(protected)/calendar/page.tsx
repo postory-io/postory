@@ -8,6 +8,8 @@ import { ChannelPanelList, useChannelPanelText } from "@/components/connectors/C
 import { SidePanel, SidePanelButton } from "@/components/layout/side-panel/SidePanel";
 import { useSidePanelState } from "@/components/layout/side-panel/useSidePanelState";
 import { AppTopBar } from "@/components/layout/topbar/AppTopBar";
+import { PlatformAvatar } from "@/components/ui/platform-avatar";
+import { accountLabel } from "@/lib/platformNames";
 
 import { CalendarBoard } from "./_lib/CalendarBoard";
 import { CalendarModeToggle } from "./_lib/CalendarModeToggle";
@@ -43,11 +45,31 @@ export default function CalendarPage() {
     panel.closePeek();
     panel.setSheetOpen(false);
   };
+  // The remembered filter says whose posts these are where the panel is not open beside the page.
+  const shown = state.connectors.find((c) => c.id === state.filterConnectionId) ?? null;
+  const showingOnly = (label: string) =>
+    shown
+      ? intl.formatMessage(
+          { id: "side_panel.showing_only", defaultMessage: "{label}, showing only {account}" },
+          { label, account: accountLabel(shown) },
+        )
+      : label;
+  const shownMark = (size: number) =>
+    shown ? (
+      <PlatformAvatar
+        platform={shown.platform}
+        avatarUrl={shown.platform_avatar_url}
+        username={shown.platform_username}
+        displayName={shown.platform_display_name}
+        size={size}
+      />
+    ) : undefined;
   return (
     <SidePanel
       state={panel}
       title={channelsTitle}
-      toggleLabels={toggleLabels}
+      toggleLabels={{ ...toggleLabels, expand: showingOnly(toggleLabels.expand) }}
+      marker={shownMark(16)}
       testId="calendar-panel"
       renderBody={() => (
         <ChannelPanelList
@@ -60,7 +82,15 @@ export default function CalendarPage() {
     >
       <AppTopBar
         title={intl.formatMessage({ id: "nav.calendar", defaultMessage: "Calendar" })}
-        start={<SidePanelButton label={channelsTitle} onClick={() => panel.setSheetOpen(true)} iconBelowSm />}
+        start={
+          <SidePanelButton
+            label={channelsTitle}
+            name={showingOnly(channelsTitle)}
+            marker={shownMark(20)}
+            onClick={() => panel.setSheetOpen(true)}
+            iconBelowSm
+          />
+        }
       />
       {state.mode === "list"
         ? <PostsListMode state={state} modeToggle={modeToggle} />

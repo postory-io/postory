@@ -109,8 +109,8 @@ class McpPendingApproval(BaseModel):
     kind: Literal["publish", "bulk"]
     #: Deliveries in this proposal: 1 for a single publish.
     count: int
-    #: The handle the first delivery targets, without the ``@``.
-    account_handle: Optional[str] = None
+    #: The account the first delivery targets, by its one label: ``@handle · X``, ``My Server · Discord``.
+    account_label: Optional[str] = None
     expires_at: Optional[str] = None
 
 

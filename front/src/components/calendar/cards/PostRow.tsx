@@ -20,8 +20,8 @@ interface PostRowProps extends Omit<ComponentProps<"div">, "children" | "onClick
   time?: ReactNode;
   /** The time in full, on hover. */
   fullTime?: string | null;
-  /** The time stays on a phone (the Plan, a list of times). */
-  phoneTime?: boolean;
+  /** The time stays on a phone (the Plan, a list of times); "fit": only as wide as it is, to leave the copy its room. */
+  phoneTime?: boolean | "fit";
   text: string;
   media?: CalendarMedia[];
   /** Marks before and after the thumbnail. */
@@ -65,7 +65,7 @@ export function PostRow({
       {source}
       {time !== undefined && (
         <Hint content={fullTime} tapToOpen={false}>
-          <span className={cn("w-[4.25rem] shrink-0 font-mono text-[11px] font-medium tabular-nums text-dim", !phoneTime && "max-sm:hidden")}>
+          <span className={cn("w-[4.25rem] shrink-0 font-mono text-[11px] font-medium tabular-nums text-dim", !phoneTime && "max-sm:hidden", phoneTime === "fit" && "max-sm:w-auto")}>
             {time}
           </span>
         </Hint>

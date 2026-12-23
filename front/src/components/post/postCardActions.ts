@@ -28,6 +28,8 @@ export type PostCardMenuAction =
   | "open"
   /** The chat card's Save as draft, while it is no draft yet. */
   | "save"
+  /** Publish now…, on a post still to go out (the chat card's and the list card's primary ▾ hold it too). */
+  | "publish_now"
   /** The post in the Postory Agent's chat, while it can still change. */
   | "open_in_chat"
   | "duplicate"
@@ -81,12 +83,12 @@ const SURFACE: Record<PostCardSurface, { buttons: boolean; actions: ReadonlySet<
   chat: { buttons: true, actions: new Set(["open", "save", "published", "delete"]) },
   list: {
     buttons: true,
-    actions: new Set(["open", "open_in_chat", "duplicate", "copy_link", "ghost", "published", "to_drafts", "restore", "archive", "delete_permanently"]),
+    actions: new Set(["open", "publish_now", "open_in_chat", "duplicate", "copy_link", "ghost", "published", "to_drafts", "restore", "archive", "delete_permanently"]),
   },
   // The Compact row: no buttons, every move in its "⋯", none it would edit in place (Ghost).
   compact: {
     buttons: false,
-    actions: new Set(["open", "open_in_chat", "duplicate", "copy_link", "published", "to_drafts", "restore", "archive", "delete_permanently"]),
+    actions: new Set(["open", "publish_now", "open_in_chat", "duplicate", "copy_link", "published", "to_drafts", "restore", "archive", "delete_permanently"]),
   },
 }
 
@@ -123,6 +125,8 @@ export function postCardActions({
   const all = {
     main: offered([
       open && "open",
+      // A failed post goes out again by its Retry, as on the calendar.
+      editable && phase !== "failed" && "publish_now",
       editable && "open_in_chat",
       // A copy as a new draft: only of a post that is saved somewhere.
       canDuplicate && "duplicate",

@@ -9,7 +9,7 @@ import { MCP_SCOPE_DATA, type McpGrant } from "@/services/mcp";
  * - no connected app has ever been used (the letter also counts revoked grants
  *   and tool-call audit rows, which this page does not load);
  * - the user has an account Postory can post to (`x_handles`, the same list on
- *   every row: every publishing network's handles). Token health is not on this
+ *   every row: every publishing network's accounts). Token health is not on this
  *   page, so a connection that needs reconnecting still counts here while the
  *   letter skips it;
  * - some app can answer them now: not paused, live (`status`, which folds in a

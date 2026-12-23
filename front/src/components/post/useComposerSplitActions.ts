@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react"
 import { useIntl } from "react-intl"
 import { eligibleMultiPublishConnectors } from "@/components/post/scheduleAccountAvailability"
 import { requiresReconnectForAutoPublish } from "@/components/post/scheduleAccountAvailability"
+import { publishNowTakes } from "@/components/post/composerScheduleDiff"
 import type { ComposerFooterStage } from "@/components/post/composerContext"
 import { useCancelSchedule } from "@/components/calendar/cards/useCancelSchedule"
 
@@ -34,7 +35,7 @@ export function useComposerSplitActions(ctx: ComposerFooterStage) {
     handlePublishClick, handleAddToQueue, canQueue, queueAllowed, isPublishConfirmOpen, publishIntent,
     scheduleLabel, scheduleDisabled, handleSchedule, saveDraftLabel, handleSaveDraft,
     handleAddToDrafts, addToDraftsMode, primaryButton, heldPostAccounts, setHeldPostAccounts,
-    initialPost, onScheduledChange, resetState, onOpenChange, isEditMode, handleArchiveClick, issues,
+    initialPost, onScheduledChange, resetState, onOpenChange, isEditMode, handleArchiveClick, issues, repeatUnknown,
   } = ctx
   const publishPendingRef = useRef(false)
   // The plan before Publish now moved it, until the confirm settles.
@@ -58,9 +59,10 @@ export function useComposerSplitActions(ctx: ComposerFooterStage) {
       .map((connector) => connector.id),
   )
   // The ticked channels that can publish now (never the post's primary account
-  // in their place, never one it already went to).
-  const publishIds = [...variantConnectionIds].filter((id) => publishable.has(id) && !heldPostAccounts.has(id))
-  const hasExistingSchedule = Object.keys(existingRows).length > 0
+  // in their place, never one it already went to). One scheduled goes out now
+  // instead: the server cancels its schedule with the publish.
+  const publishIds = [...variantConnectionIds].filter((id) =>
+    publishable.has(id) && !heldPostAccounts.has(id) && publishNowTakes(existingRows[id]))
 
   const handlePublishNowInstead = () => {
     if (!planResolved) return
@@ -78,7 +80,7 @@ export function useComposerSplitActions(ctx: ComposerFooterStage) {
     }
     setHasPendingEdits(true)
     // A ticked channel Publish now can't send to (one that needs a reconnect)
-    // stays an account of the post: the save before the dispatch keeps it.
+    // stays an account of the post, its schedule too: the save before the dispatch keeps it.
     const left = [...variantConnectionIds].filter((id) => !publishIds.includes(id))
     if (left.length > 0) setHeldPostAccounts(new Set([...heldPostAccounts, ...left]))
     setSelectedScheduleAccounts(new Set())
@@ -127,7 +129,7 @@ export function useComposerSplitActions(ctx: ComposerFooterStage) {
 
   // An Auto-plug reply over a channel's limit is refused by the server: off, as Schedule is (Add to queue too).
   const plugIssue = issues.some((issue) => issue.focus.kind === "plug")
-  const publishDisabled = isBusy || !planResolved || hasExistingSchedule || publishIds.length === 0 || !contentValid ||
+  const publishDisabled = isBusy || !planResolved || publishIds.length === 0 || !contentValid ||
     plugIssue
   const publishLabel = formatMessage({ id: "composer.split.publish_now", defaultMessage: "Publish now…" })
   const splitActions: SplitAction[] = [
@@ -139,7 +141,7 @@ export function useComposerSplitActions(ctx: ComposerFooterStage) {
       key: "queue" as const,
       label: formatMessage({ id: "composer.split.queue", defaultMessage: "Add to queue" }),
       onSelect: () => { void handleAddToQueue() },
-      disabled: isBusy || !planResolved || !canQueue || mediaIsUploading || !contentValid || plugIssue,
+      disabled: isBusy || !planResolved || repeatUnknown || !canQueue || mediaIsUploading || !contentValid || plugIssue,
     }] : []),
     {
       key: "draft",

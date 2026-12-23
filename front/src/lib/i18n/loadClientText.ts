@@ -1,6 +1,6 @@
 import { reportClientError } from "@/lib/reportClientError";
 
-import { DEFAULT_LOCALE, type Locale } from "./config";
+import { DEFAULT_LOCALE, localeDir, type Locale } from "./config";
 import type { SiteDictionary } from "./siteText";
 import enMessages from "@/locales/en.json";
 
@@ -70,9 +70,20 @@ function once<T>(cache: Map<string, Promise<T>>, key: string, load: () => Promis
 
 export const ENGLISH_MESSAGES: Messages = enMessages;
 
+const HANDLE = /@\{\w+\}|\{(?:handle|handles|account|accounts)\}/g;
+
+/**
+ * An @handle inside a right-to-left sentence set apart by its own direction (invisible marks): else its "@" lands
+ * on the other side of the name. The catalogues themselves hold no marks (TRANSLATING.md).
+ */
+export const setHandlesApart = (texts: Messages): Messages =>
+  Object.fromEntries(Object.entries(texts).map(([key, text]) => [key, text.replace(HANDLE, "\u2068$&\u2069")]));
+
 /** en under the language: a key its catalogue lacks shows its English. */
 export function loadMessages(locale: Other, scope: TextScope = "app"): Promise<Messages> {
-  return once(messages, `${scope} ${locale}`, () => MESSAGES[scope](locale).then((m) => ({ ...enMessages, ...m.default })), ENGLISH_MESSAGES);
+  return once(messages, `${scope} ${locale}`, () => MESSAGES[scope](locale).then((m) => ({
+    ...enMessages, ...(localeDir(locale) === "rtl" ? setHandlesApart(m.default) : m.default),
+  })), ENGLISH_MESSAGES);
 }
 
 export function loadSiteDictionary(locale: Other): Promise<SiteDictionary> {

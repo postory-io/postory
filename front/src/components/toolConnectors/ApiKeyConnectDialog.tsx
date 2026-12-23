@@ -35,7 +35,7 @@ export function ApiKeyConnectDialog({ entry, onOpenChange, onSubmit }: {
   return (
     <ResponsiveModal open={!!entry} onOpenChange={onOpenChange} variant="dialog">
       <ResponsiveModalContent className="md:max-w-md" data-testid="tool-connector-key-dialog">
-        <ResponsiveModalHeader className="text-left md:px-6 md:pt-6">
+        <ResponsiveModalHeader className="px-0 text-left md:px-6 md:pt-6">
           <div className="flex items-center gap-3">
             {entry && <ToolConnectorLogo logo={entry.logo} name={entry.name} />}
             <ResponsiveModalTitle className="text-lg">
@@ -79,7 +79,7 @@ function KeyFields({ entry, onSubmit, onCancel }: {
 
   return (
     <form onSubmit={(e) => void submit(e)} className="flex min-h-0 flex-1 flex-col">
-      <div className="space-y-2 px-4 pt-3 md:px-6">
+      <div className="space-y-2 pt-3 md:px-6">
         <Label htmlFor="tool-connector-catalog-key">
           {intl.formatMessage({ id: "tool_connectors.key_connect.label", defaultMessage: "{name} API key" }, { name: entry.name })}
         </Label>

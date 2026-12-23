@@ -14,12 +14,16 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { useNetworks } from "@/contexts/NetworksContext";
+import { hasAccountData } from "@/lib/accountDataPlatforms";
+import { platformName } from "@/lib/platformNames";
 import { listScheduledPosts } from "@/services/scheduled-posts";
 
 interface ConnectorDisconnectDialogProps {
   displayName: string;
-  platformName: string;
-  isX?: boolean;
+  platform: string;
+  /** Reconnect exists for this channel (not paused, not held by Postory Cloud): offered instead. */
+  canReconnect?: boolean;
   onDisconnect: () => void;
   /** When given, the dialog counts this account's queued deliveries first. */
   connectionId?: string;
@@ -32,8 +36,8 @@ interface ConnectorDisconnectDialogProps {
 
 export function ConnectorDisconnectDialog({
   displayName,
-  platformName,
-  isX = false,
+  platform,
+  canReconnect = false,
   onDisconnect,
   connectionId,
   trigger,
@@ -45,6 +49,7 @@ export function ConnectorDisconnectDialog({
   // by the trigger — either way the component knows when it is open, which is
   // what the delivery count below needs.
   const intl = useIntl();
+  useNetworks();
   const [selfOpen, setSelfOpen] = useState(false);
   const isOpen = open ?? selfOpen;
   const setOpen = (next: boolean) => {
@@ -89,30 +94,52 @@ export function ConnectorDisconnectDialog({
               { name: displayName },
             )}
           </AlertDialogTitle>
-          <AlertDialogDescription>
-            {queued ? (
-              <>
-                <span className="font-medium text-foreground">
+          <AlertDialogDescription asChild>
+            <div className="space-y-2">
+              {queued ? (
+                <p className="font-medium text-foreground">
                   <FormattedMessage
                     id="connectors.disconnect.queued"
                     defaultMessage="{count, plural, one {# scheduled delivery will be cancelled.} other {# scheduled deliveries will be cancelled.}}"
                     values={{ count: queued }}
                   />
-                </span>{" "}
-              </>
-            ) : null}
-            {isX ? (
-              <FormattedMessage
-                id="connectors.disconnect.x_data_retention"
-                defaultMessage="Saved X posts and replies will be removed. To see them again, reconnect the channel and refresh its data."
-              />
-            ) : (
-              <FormattedMessage
-                id="connectors.disconnect.reconnect_required"
-                defaultMessage="To use this {platform} channel again, you will need to reconnect and authorize access. Disconnecting does not delete posts already published on the platform."
-                values={{ platform: platformName }}
-              />
-            )}
+                </p>
+              ) : null}
+              <p>
+                {hasAccountData(platform) ? (
+                  <FormattedMessage
+                    id="connectors.disconnect.deletes_data"
+                    defaultMessage="This deletes the channel's saved posts, comments and analytics history, its list of sent posts, posting slots and settings, and the text you wrote only for it in drafts. It can't be undone."
+                  />
+                ) : platform === "youtube" ? (
+                  // Its drafts keep the title, description and tags for the next connect (`youtube_data.keep_authored`).
+                  <FormattedMessage
+                    id="connectors.disconnect.deletes_youtube"
+                    defaultMessage="This deletes the channel's list of sent posts, posting slots and settings. It can't be undone."
+                  />
+                ) : (
+                  <FormattedMessage
+                    id="connectors.disconnect.deletes"
+                    defaultMessage="This deletes the channel's list of sent posts, posting slots and settings, and the text you wrote only for it in drafts. It can't be undone."
+                  />
+                )}
+              </p>
+              <p>
+                <FormattedMessage
+                  id="connectors.disconnect.stays"
+                  defaultMessage="Your drafts and everything already published on {platform} stay."
+                  values={{ platform: platformName(platform) }}
+                />
+              </p>
+              {canReconnect && (
+                <p>
+                  <FormattedMessage
+                    id="connectors.disconnect.reconnect_instead"
+                    defaultMessage="Only need to renew access? Reconnect keeps everything."
+                  />
+                </p>
+              )}
+            </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

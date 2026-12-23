@@ -51,6 +51,7 @@ from uuid import UUID, uuid4
 
 from dateutil.relativedelta import relativedelta
 from fastapi import HTTPException, status
+from sqlalchemy import and_, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, lazyload, load_only, object_session
 
@@ -60,6 +61,7 @@ from app.models.scheduled_post import ScheduledPost
 from app.models.social_connection import SocialConnection
 from app.models.user import User
 from app.schemas.scheduled_post import LATEST_SCHEDULED_AT
+from app.services import publish_failure_codes as failure_codes
 from app.services.cloud_accounts import on_cloud
 from app.services.coded_http_error import CodedHTTPException
 
@@ -83,8 +85,17 @@ SPAWN_HORIZON = timedelta(hours=24)
 MIN_LEAD = timedelta(minutes=2)
 
 #: The origin's delivery rows that define the series' accounts and anchor.
-#: A cancelled or skipped row is an account the user took off the post.
+#: A cancelled or skipped row is an account the user took off the post — but for one
+#: Publish now replaced (``publish/takeover``): sent early, it stays in the series.
 SERIES_ROW_STATUSES = ("pending", "publishing", "reminded", "published", "failed")
+
+
+def _series_rows():
+    return or_(
+        ScheduledPost.status.in_(SERIES_ROW_STATUSES),
+        and_(ScheduledPost.status == "cancelled", ScheduledPost.failure_code == failure_codes.PUBLISHED_NOW),
+    )
+
 
 #: Provenance of a copy, on the post and on its delivery rows.
 CREATED_VIA_REPEAT = "repeat"
@@ -205,7 +216,7 @@ def _refuse_unrepeatable(db: Session, post: Post) -> None:
     connections = (
         db.query(SocialConnection)
         .join(ScheduledPost, ScheduledPost.social_connection_id == SocialConnection.id)
-        .filter(ScheduledPost.post_id == post.id, ScheduledPost.status.in_(SERIES_ROW_STATUSES))
+        .filter(ScheduledPost.post_id == post.id, _series_rows())
         .options(load_only(SocialConnection.id, SocialConnection.platform))
     )
     for connection in connections:
@@ -223,7 +234,7 @@ def _series_accounts(db: Session, origin: Post) -> tuple[Optional[datetime], lis
         .options(lazyload(ScheduledPost.post), lazyload(ScheduledPost.social_connection))
         .filter(
             ScheduledPost.post_id == origin.id,
-            ScheduledPost.status.in_(SERIES_ROW_STATUSES),
+            _series_rows(),
             ScheduledPost.social_connection_id.isnot(None),
         )
         .all()

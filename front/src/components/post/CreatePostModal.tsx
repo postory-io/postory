@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type KeyboardEvent } from "react"
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react"
 import { useIntl } from "react-intl"
 import { toast } from "sonner"
 import { Dialog, DialogContent, DialogDescription } from "@/components/ui/dialog"
@@ -26,6 +26,8 @@ import {
 import { useComposerMedia } from "@/components/post/useComposerMedia"
 import { useComposerLifecycle } from "@/components/post/useComposerLifecycle"
 import { useComposerPlanRows } from "@/components/post/useComposerPlanRows"
+import { withContentWarnings } from "@/components/post/sessionPostLimits"
+import { useComposerSavedRepeat } from "@/components/post/useComposerSavedRepeat"
 import { useComposerVariants } from "@/components/post/useComposerVariants"
 import { useComposerValidation } from "@/components/post/useComposerValidation"
 import { useComposerSave } from "@/components/post/useComposerSave"
@@ -110,7 +112,7 @@ function PostWindow({
   const intl = useIntl()
   const isEditMode = !!initialPost
   // Read again after a reconnect in the Channels tab the composer opened.
-  const connectors = useFreshConnectors(open, givenConnectors)
+  const freshConnectors = useFreshConnectors(open, givenConnectors)
   // While open, a reconnect another part of the app starts goes to a new tab.
   useEffect(() => (open ? holdComposerOpen() : undefined), [open])
 
@@ -118,7 +120,7 @@ function PostWindow({
   const takeInitialStep = useComposerInitialStep(open, initialStep)
 
   const base = {
-    open, onOpenChange, connectors, filterConnectionId, onPostCreated, initialContent, initialPost, sessionId,
+    open, onOpenChange, connectors: freshConnectors, filterConnectionId, onPostCreated, initialContent, initialPost, sessionId,
     chatPostId, savedDraftId, assistantCaller, assistantRefId,
     initialActiveConnectionId, initialCopyConnectionId, initialScheduleMode, initialScheduleAll, initialPublishNow, initialScheduledPosts,
     initialScheduledAt, initialConnectionIds, initialLibraryAssets, initialStep, onScheduledChange, onPickExistingPost, onOpenPost, setMode, addToDraftsMode, suppressScheduleToast, onApplyContent,
@@ -126,9 +128,18 @@ function PostWindow({
   }
   const stateCtx = { ...base, ...useComposerState(base) }
   const extrasCtx = { ...stateCtx, ...useComposerExtras(stateCtx) }
-  const platformSettingsCtx = { ...extrasCtx, ...useComposerPlatformSettings(extrasCtx) }
+  const settings = useComposerPlatformSettings(extrasCtx)
+  const { connectionPlatformSettings } = settings
+  const connectors = useMemo(
+    () => withContentWarnings(freshConnectors, (id) => connectionPlatformSettings[id]?.networkSettings),
+    [freshConnectors, connectionPlatformSettings],
+  )
+  const platformSettingsCtx = { ...extrasCtx, ...settings, connectors }
   const assistantStateCtx = { ...platformSettingsCtx, ...useComposerAssistantState(platformSettingsCtx) }
-  const mediaCtx = { ...assistantStateCtx, ...useComposerMedia(assistantStateCtx), ...useComposerPlanRows(assistantStateCtx) }
+  const mediaCtx = {
+    ...assistantStateCtx, ...useComposerMedia(assistantStateCtx), ...useComposerPlanRows(assistantStateCtx),
+    ...useComposerSavedRepeat(assistantStateCtx),
+  }
   const lifecycleCtx = { ...mediaCtx, ...useComposerLifecycle(mediaCtx) }
   const assistantCtx = { ...lifecycleCtx, ...useComposerAssistant(lifecycleCtx) }
   const variantsCtx = { ...assistantCtx, ...useComposerVariants(assistantCtx) }
@@ -151,7 +162,7 @@ function PostWindow({
     assistantOpen, setAssistantOpen, assistantDrawer, isBusy, handleSaveDraft, handleAddToDrafts,
     handleCancelCreate, splitActions: planActions, primary: planPrimary, issues, focusOn, saveDraftLabel, saveDraftDisabled,
     saveDraftReason, mediaActionStatus, phoneView, draftPostId, ensureDraftPost, existingRows,
-    selectedScheduleAccounts, repeatChoice, setRepeatChoice, assistantBusy,
+    selectedScheduleAccounts, repeatChoice, setRepeatChoice, savedRepeat, assistantBusy,
   } = c
   const openInChat = useComposerOpenInChat(c)
   const { changedElsewhere, reload } = useComposerLiveSync(c, live)
@@ -245,9 +256,11 @@ function PostWindow({
   const assistantMiddle = assistantOpen && !assistantDrawer
 
   // A repeat starts from a delivery time: offered once the post has one or
-  // gets one; never for a Studio shadow or a reply (the API refuses both).
+  // gets one, and shown on a draft that still holds one (or whose read failed);
+  // never for a Studio shadow or a reply (the API refuses both).
   const scheduled = isEditMode && Object.keys(existingRows).length > 0
-  const showRepeat = !sessionId && !initialPost?.replyTo && (scheduled || selectedScheduleAccounts.size > 0)
+  const showRepeat = !sessionId && !initialPost?.replyTo && (scheduled || selectedScheduleAccounts.size > 0
+    || !!savedRepeat.state?.interval || savedRepeat.load === "error")
   // The earliest time picked: a repeat's first copy comes one interval after it.
   const repeatAnchor = [...selectedScheduleAccounts].map((id) => scheduleToIso(c.schedules[id]))
     .filter((iso): iso is string => !!iso).sort((a, b) => new Date(a).getTime() - new Date(b).getTime())[0] ?? null
@@ -389,13 +402,15 @@ function PostWindow({
                   <ComposerRepeatControl
                     postId={draftPostId ?? initialPost?.id ?? null}
                     scheduled={scheduled}
+                    saved={savedRepeat}
                     hasXTarget={hasXTarget}
                     pending={repeatChoice}
                     onPendingChange={setRepeatChoice}
                     anchorAt={repeatAnchor}
                     refused={repeatRefused}
                     inline
-                    disabled={isBusy}
+                    // Whether a change applies now or waits for a schedule is unknown till the deliveries are read.
+                    disabled={isBusy || !c.planResolved}
                   />
                 )}
               </>

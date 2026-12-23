@@ -52,6 +52,6 @@
   "reply.changed": "Cambios",
   "reply.added": "añadido",
   "reply.removed": "quitado",
-  "reply.more": "y {n} cambios más",
+  "reply.more": "y {n} más",
   "reply.chars": "{a} → {b} caracteres"
 }

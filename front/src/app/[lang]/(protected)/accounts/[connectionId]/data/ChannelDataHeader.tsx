@@ -42,7 +42,7 @@ function lastRefreshNeedsReconnect(summary: AccountDataSummary | null): boolean 
 
 /**
  * «…», when it was refreshed and the button — or, on
- * LinkedIn, why there is nothing to refresh.
+ * a network with no archive, what the page shows.
  */
 export function ChannelDataHeader({
   account,
@@ -108,8 +108,8 @@ export function ChannelDataHeader({
       ) : (
         <p className="text-[13px] leading-relaxed text-muted-foreground" data-testid="channel-data-no-refresh">
           {intl.formatMessage({
-            id: "connectors.data.linkedin_note",
-            defaultMessage: "LinkedIn doesn't let apps read a channel's posts; here are the posts published through Postory.",
+            id: "connectors.data.published_only_note",
+            defaultMessage: "This page shows only the posts published through Postory.",
           })}
         </p>
       )}

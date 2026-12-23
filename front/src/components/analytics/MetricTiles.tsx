@@ -7,7 +7,7 @@ import { EYEBROW, FAINT, PILL_BROKEN, PILL_GOOD, PILL_NEUTRAL } from "@/componen
 import { cn } from "@/lib/utils";
 import type { AnalyticsOverview } from "@/services/analytics";
 
-import { compactNumber, periodStartDay, shortDate, tileChange } from "./analyticsFormat";
+import { compactNumber, periodStartDay, shortDate, tileChange, unreadPosts } from "./analyticsFormat";
 
 interface Tile {
   key: string;
@@ -62,14 +62,21 @@ function DeltaPill({ value }: { value: number }) {
  * The period's headline figures. A change badge shows only when it is real:
  * the backend nulls it when the previous period is not covered by the held
  * history, and `tileChange` drops thin windows. Bluesky gives no views, so
- * its views tile and the rate over views are left out.
+ * its views tile and the rate over views are left out. A period whose posts
+ * all wait for their first numbers has no figures: dashes, never zeros.
  */
 export function MetricTiles({ overview }: { overview: AnalyticsOverview }) {
   const intl = useIntl();
   const views = overview.views_available;
   const account = overview.account;
-  const followersSince =
-    account.history_since && account.history_since > periodStartDay(overview)
+  const unread = overview.totals.items === 0 && unreadPosts(overview) > 0;
+  // One reading, or none in this period: the last known count with its day, and no change.
+  const followersSince = account.change == null && account.end_date
+    ? intl.formatMessage(
+        { id: "analytics.tiles.followers_read_on", defaultMessage: "As of {date}" },
+        { date: shortDate(intl, account.end_date) },
+      )
+    : account.history_since && account.history_since > periodStartDay(overview)
       ? intl.formatMessage(
           { id: "analytics.tiles.followers_since", defaultMessage: "Change since {date}" },
           { date: shortDate(intl, account.history_since) },
@@ -80,7 +87,7 @@ export function MetricTiles({ overview }: { overview: AnalyticsOverview }) {
     {
       key: "posts",
       label: intl.formatMessage({ id: "analytics.tiles.posts", defaultMessage: "Posts" }),
-      value: compactNumber(intl, overview.totals.items),
+      value: unread ? "—" : compactNumber(intl, overview.totals.items),
       change: tileChange(overview, "items"),
     },
     // Bluesky counts no views: the tile is left out, not shown as a dash (plan).
@@ -89,7 +96,7 @@ export function MetricTiles({ overview }: { overview: AnalyticsOverview }) {
           {
             key: "views",
             label: intl.formatMessage({ id: "analytics.tiles.views", defaultMessage: "Views" }),
-            value: compactNumber(intl, overview.totals.views ?? 0),
+            value: unread ? "—" : compactNumber(intl, overview.totals.views ?? 0),
             change: tileChange(overview, "views"),
           },
         ]
@@ -97,7 +104,7 @@ export function MetricTiles({ overview }: { overview: AnalyticsOverview }) {
     {
       key: "engagement",
       label: intl.formatMessage({ id: "analytics.tiles.engagement", defaultMessage: "Engagements" }),
-      value: compactNumber(intl, overview.totals.engagement),
+      value: unread ? "—" : compactNumber(intl, overview.totals.engagement),
       change: tileChange(overview, "engagement"),
     },
     ...(views

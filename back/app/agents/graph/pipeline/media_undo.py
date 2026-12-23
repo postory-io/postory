@@ -16,7 +16,7 @@ posts' media on every part before and after it and records each post it changed:
 One entry per post, its ``before`` the earliest of the turn. The runner folds it into ``_last_change`` as
 its ``media`` half (``post_undo.change_delta``) and clears it; ``manage_undo`` restores it
 (:func:`restore_media`): only what the change did — the media it added come off, the media it took off
-come back from the library copy, an alt it wrote goes back — so a hand edit since on the post stays. The
+come back from the library copy, one whose picture it changed shows its own again, an alt it wrote goes back — so a hand edit since on the post stays. The
 restore records its own change the same way, so a second "undo" redoes it.
 """
 
@@ -184,8 +184,10 @@ def _restore_one(db, user, entry: Mapping) -> Optional[str]:
     from app.services.chat_attachments.attach import went_out
     from app.services.delivery_rearm import release_for_owner_edit
     from app.services.media import delete_media
+    from app.services.coded_http_error import CodedHTTPException
     from app.services.media_library_attach import attach_from_library
     from app.services.posts import refuse_if_mid_publish
+    from app.services.posts.media_swap import swap_media
     from app.services.posts.locking import lock_post
 
     card = uuid.UUID(str(entry["card"]))
@@ -200,12 +202,21 @@ def _restore_one(db, user, entry: Mapping) -> Optional[str]:
     before = list(entry.get("before") or [])
     after_ids = {m["id"] for m in entry.get("after") or []}
     after_alt = {m["id"]: m.get("alt") for m in entry.get("after") or []}
+    after_file = {m["id"]: m.get("asset_id") for m in entry.get("after") or []}
     before_ids = {m["id"] for m in before}
     current = {m["id"]: m for m in _rows(db, user.id, str(card))}
     release_for_owner_edit(db, user_id=user.id, post_id=card)
     for media_id in [i for i in current if i in after_ids and i not in before_ids]:
         delete_media(db, user.id, uuid.UUID(media_id))  # the media the change put on
     note = None
+    for item in before:  # the same media with another picture (put on a background): its own picture back
+        was, now = item.get("asset_id"), current.get(item["id"])
+        if now is None or was == after_file.get(item["id"], was) or now["asset_id"] != after_file[item["id"]]:
+            continue
+        try:
+            swap_media(db, user, card, uuid.UUID(item["id"]), uuid.UUID(str(was)), file_name=item.get("file_name"))
+        except (CodedHTTPException, ValueError):
+            note = NOT_KEPT
     new_ids: dict[str, str] = {}
     for item in [m for m in before if m["id"] not in after_ids and m["id"] not in current]:
         if not item.get("asset_id"):

@@ -11,7 +11,7 @@ import { describe, expect, test } from "vitest"
 import en from "@/locales/en.json"
 
 import { describeCrossStack, readBackendSource, readContract } from "@/test/support/backend"
-import { setNetworksCatalog, type NetworksCatalog } from "@/lib/networkLimits"
+import { postTypes, setNetworksCatalog, type NetworksCatalog } from "@/lib/networkLimits"
 import { networksCatalog } from "@/test/factories/networks"
 import { threadsMaxVideoSeconds, TIKTOK_MAX_FRAME_RATE, TIKTOK_MAX_VIDEO_SIDE, TIKTOK_MIN_FRAME_RATE, TIKTOK_MIN_VIDEO_SIDE } from "@/lib/mediaTypes"
 
@@ -354,6 +354,24 @@ describe("the audio rule", () => {
     const type = { media_required: true, media_kinds: ["image", "video", "audio"], required_kind: null } as unknown as Parameters<typeof mediaRequiredError>[3]
     expect(mediaRequiredError(enIntl, "telegram", kinds({ audios: [mp3()] }), type)).toBeNull()
     expect(mediaRequiredError(enIntl, "telegram", kinds({}), type)).toBe("Needs a photo or video")
+  })
+})
+
+describe("what an empty post needs", () => {
+  test("with no type chosen, any file the network can start from; a chosen type, its own", () => {
+    const types = Object.fromEntries(postTypes("tiktok").map((type) => [type.id, type]))
+    expect(mediaRequiredError(enIntl, "tiktok", kinds({}), types.video)).toBe("Needs a photo or video")
+    expect(mediaRequiredError(enIntl, "tiktok", kinds({}), types.video, "video")).toBe("Needs a video")
+    expect(mediaRequiredError(enIntl, "tiktok", kinds({}), types.photo, "photo")).toBe("Needs an image")
+    // A cover image alone makes no YouTube video.
+    expect(mediaRequiredError(enIntl, "youtube", kinds({}))).toBe("Needs a video")
+  })
+})
+
+describe("a network that mixes photos, GIFs and videos under one total", () => {
+  test("Discord: 10 files in all, whatever their kinds", () => {
+    expect(mediaRulesError(enIntl, "discord", kinds({ images: 6, videos: 4 }))).toBeNull()
+    expect(mediaRulesError(enIntl, "discord", kinds({ images: 6, videos: 5 }))).toBe("Discord supports up to 10 media items per post")
   })
 })
 

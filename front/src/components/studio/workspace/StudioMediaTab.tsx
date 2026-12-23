@@ -1,11 +1,12 @@
 "use client";
 
 import { usePlanGate } from "@/components/billing/plans/usePlanGate";
-import { Clapperboard, Download, Info, Loader2, MessageSquareText, Paperclip, Pencil, Trash2, Brush, X } from "lucide-react";
+import { Clapperboard, Download, Frame, Info, Loader2, MessageSquareText, Paperclip, Pencil, Trash2, Brush, X } from "lucide-react";
 import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useIntl } from "react-intl";
 import { toast } from "sonner";
 
+import { useChatPhotoBackdrop } from "@/components/chat/attachments/useChatPhotoBackdrop";
 import { ChatPhotoDialog, downloadPhoto } from "@/components/chat/attachments/ChatPhotoDialog";
 import { type ChatDeleteOptions, DeleteEverywhereDialog } from "@/components/chat/cards/DeleteEverywhereDialog";
 import type { ImageCardActions } from "@/components/chat/cards/ImageResultCard";
@@ -91,6 +92,7 @@ export function StudioMediaTab({ messages, busy, actions }: StudioMediaTabProps)
   const [fromChat, setFromChat] = useState<ChatMediaItem[] | null>(null);
   const [deleting, setDeleting] = useState(false);
   const addAsElement = useAddAsElement("chat_media");
+  const backdrop = useChatPhotoBackdrop();
   const hasVideos = all.some((item) => item.photo.video);
   const { catalogue } = useAiVideoGeneration(hasVideos);
 
@@ -285,6 +287,7 @@ export function StudioMediaTab({ messages, busy, actions }: StudioMediaTabProps)
               onView={() => setViewing(item)}
               onAttach={() => attach([item])}
               onAddAsElement={() => void addAsElement.start({ chatPhotoId: item.photo.id })}
+              onPutOnBackground={() => backdrop.start(item.photo)}
               onDownload={() => void download([item])}
               onDelete={() => void deleteFromChat([item])}
               onDeleteEverywhere={() => setEverywhere([item])}
@@ -332,6 +335,7 @@ export function StudioMediaTab({ messages, busy, actions }: StudioMediaTabProps)
         </AlertDialogContent>
       </AlertDialog>
       {addAsElement.dialog}
+      {backdrop.dialog}
     </div>
   );
 }
@@ -378,13 +382,14 @@ interface MediaTileProps {
   onView: () => void;
   onAttach: () => void;
   onAddAsElement: () => void;
+  onPutOnBackground: () => void;
   onDownload: () => void;
   onDelete: () => void;
   onDeleteEverywhere: () => void;
 }
 
 /** One file: square, its number on the corner; the tick and ⋯ show on hover (always on touch), the tick while selecting. */
-function MediaTile({ item, catalogue, checked, selecting, busy, actions, addingElement, onClick, onToggle, onView, onAttach, onAddAsElement, onDownload, onDelete, onDeleteEverywhere }: MediaTileProps) {
+function MediaTile({ item, catalogue, checked, selecting, busy, actions, addingElement, onClick, onToggle, onView, onAttach, onAddAsElement, onPutOnBackground, onDownload, onDelete, onDeleteEverywhere }: MediaTileProps) {
   const intl = useIntl();
   const { openUpgrade } = usePlanGate();
   const { formatMessage } = intl;
@@ -505,6 +510,11 @@ function MediaTile({ item, catalogue, checked, selecting, busy, actions, addingE
           {writePost && (
             <DropdownMenuItem disabled={busy} data-testid="studio-media-write-post" onSelect={writePost}>
               <MdOutlineEditCalendar className="size-4" aria-hidden />{formatMessage({ id: "chat.image.write_post", defaultMessage: "Write a post" })}
+            </DropdownMenuItem>
+          )}
+          {actions && !photo.video && !photo.audio && (
+            <DropdownMenuItem data-testid="studio-media-backdrop" onSelect={onPutOnBackground}>
+              <Frame className="size-4" aria-hidden />{formatMessage({ id: "backdrop.action", defaultMessage: "Put on a background" })}
             </DropdownMenuItem>
           )}
           {actions && (

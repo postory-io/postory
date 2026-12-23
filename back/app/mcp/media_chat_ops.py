@@ -231,7 +231,7 @@ def draft_accounts_of(db, post) -> Optional[list]:
     """``[{platform, handle, label}]`` of a draft with several accounts,
     primary first; None for a draft with one."""
     from app.mcp import draft_accounts
-    from app.mcp.default_account import label_for
+    from app.mcp.default_account import label
 
     if not draft_accounts.is_multi(post):
         return None
@@ -241,7 +241,7 @@ def draft_accounts_of(db, post) -> Optional[list]:
     return [
         {"platform": c.platform,
          "handle": str(c.platform_username)[:100] if c.platform_username else None,
-         "label": label_for(c.platform, c.platform_username)}
+         "label": label(c)}
         for c in targets
     ]
 

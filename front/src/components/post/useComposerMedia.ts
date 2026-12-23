@@ -5,6 +5,7 @@ import { MAX_MEDIA_PER_POST, useMediaUpload } from "@/hooks/useMediaUpload"
 import { useNetworks } from "@/contexts/NetworksContext"
 import { composerVideoMax, mediaMaxPerPart } from "@/lib/networkLimits"
 import { settingsValues } from "@/components/post/ComposerNetworkSettings"
+import { scheduleToIso } from "@/components/post/composerScheduleDiff"
 import { createPost } from "@/services/posts"
 import { isLimitError, isXReauthError } from "@/services/api"
 import { reportClientError } from "@/lib/reportClientError"
@@ -13,6 +14,7 @@ import { uploadedMediaToPostMedia } from "@/hooks/media/mediaUploadItems"
 import { useThreadUploads } from "@/hooks/media/useThreadUploads"
 import type { AttachedMedia } from "@/services/mediaLibrary"
 import type { PartPlacement, PostMediaResponse } from "@/services/media"
+import type { Post, PostMedia } from "@/types/post"
 import type { ChatPhoto } from "@/types/session"
 import { useChatPosts } from "@/components/chat/attachments/ChatPostsContext"
 import type { ComposerAssistantStateStage } from "@/components/post/composerContext"
@@ -21,9 +23,9 @@ import { useComposerLibrarySeed } from "@/components/post/useComposerLibrarySeed
 export function useComposerMedia(ctx: ComposerAssistantStateStage) {
   const {
     initialPost, newPostContent, newPostConnectionId, newPostTopicTag, newPostCommunityId,
-    newPostShareWithFollowers, newPostIsGhost, setHasPendingEdits, isThread, threadPartsRef, setThreadMedia, bumpLiveParts,
+    newPostShareWithFollowers, newPostIsGhost, setHasPendingEdits, isThread, threadPartsRef, setThreadMedia, setThreadInitialParts, bumpLiveParts,
     isPreparingMediaDraft, setIsPreparingMediaDraft, draftPostId, setDraftPostId, draftPostIdRef,
-    pendingFilesRef, connectionPlatformSettingsPayload, sessionId, noteMediaStandIn, deferMediaRemoval, deferMediaReorder,
+    pendingFilesRef, connectionPlatformSettingsPayload, sessionId, noteMediaStandIn, deferMediaRemoval, deferMediaReorder, eventDate,
     connectors, selectedPublishAccounts, selectedScheduleAccounts, settingsForConnection, chatPostId,
   } = ctx
   const intl = useIntl()
@@ -97,6 +99,7 @@ export function useComposerMedia(ctx: ComposerAssistantStateStage) {
   // Lazily create the draft post that all media uploads target (create flow).
   // In edit mode, the post already exists so this short-circuits.
   const ensureDraftPostPromiseRef = useRef<Promise<string> | null>(null)
+  const createdDraftRef = useRef<Post | null>(null)
   const ensureDraftPost = useCallback(async (): Promise<string> => {
     if (draftPostIdRef.current) return draftPostIdRef.current
     if (ensureDraftPostPromiseRef.current) return ensureDraftPostPromiseRef.current
@@ -111,11 +114,14 @@ export function useComposerMedia(ctx: ComposerAssistantStateStage) {
         newPostShareWithFollowers,
         undefined,
         newPostIsGhost,
-        undefined,
+        // The date the composer shows: without it the draft takes the time it is made, and the first autosave would
+        // read the two as a change made here.
+        scheduleToIso(eventDate) ?? undefined,
         undefined,
         undefined,
         connectionPlatformSettingsPayload,
       )
+      createdDraftRef.current = post
       draftPostIdRef.current = post.id
       setDraftPostId(post.id)
       return post.id
@@ -127,7 +133,7 @@ export function useComposerMedia(ctx: ComposerAssistantStateStage) {
       ensureDraftPostPromiseRef.current = null
       setIsPreparingMediaDraft(false)
     }
-  }, [newPostContent, newPostConnectionId, newPostTopicTag, newPostCommunityId, newPostShareWithFollowers, newPostIsGhost, connectionPlatformSettingsPayload])
+  }, [newPostContent, newPostConnectionId, newPostTopicTag, newPostCommunityId, newPostShareWithFollowers, newPostIsGhost, eventDate, connectionPlatformSettingsPayload])
 
   /** `standsInFor`: the expired file the first one replaces (a re-upload, on a saved post). */
   const handleAddMedia = useCallback(async (files: File[], standsInFor?: string) => {
@@ -161,6 +167,24 @@ export function useComposerMedia(ctx: ComposerAssistantStateStage) {
     appendNewPostMedia(attached.map(uploadedMediaToPostMedia), replacedId)
   }, [appendNewPostMedia, setHasPendingEdits, noteMediaStandIn])
 
+  /**
+   * A file of the post changed in place (its alt text, its picture on a background): every copy the composer holds
+   * takes it — the single post's, the thread's and the parts a tab switch rebuilds the editor from.
+   */
+  const updateComposerMedia = useCallback((item: PostMedia) => {
+    const put = (list: PostMedia[]) => list.some((m) => m.id === item.id) ? list.map((m) => (m.id === item.id ? item : m)) : list
+    updateNewPostMedia(item)
+    setThreadMedia(put)
+    setThreadInitialParts((parts) => parts.some((part) => part.media.some((m) => m.id === item.id))
+      ? parts.map((part) => ({ ...part, media: put(part.media) })) : parts)
+  }, [updateNewPostMedia, setThreadMedia, setThreadInitialParts])
+
+  /** Put on a background: the tile shows it now, the save gives it to the post. */
+  const stageMediaPicture = useCallback((item: PostMedia) => {
+    setHasPendingEdits(true)
+    updateComposerMedia(item)
+  }, [setHasPendingEdits, updateComposerMedia])
+
   // "From this chat" (opened from a chat): the photo onto the post being edited, as a library pick; a save waits
   // for it as for a file on its way. Its new media, or null with the reason said.
   const chatPosts = useChatPosts()
@@ -183,7 +207,7 @@ export function useComposerMedia(ctx: ComposerAssistantStateStage) {
   return {
     newPostMedia, newPostUploads, retryMediaUpload, cancelMediaUpload, deleteNewPostMedia,
     reorderNewPostMedia, syncNewPostMedia, resetMedia, abortMediaUploads, mediaIsUploading, mediaHasUploadErrors,
-    deliveryMediaReady, ensureDraftPostPromiseRef, ensureDraftPost, handleAddMedia, hasMedia,
-    appendLibraryMedia, attachChatPhoto, updateNewPostMedia, composerMaxMedia: maxMedia, composerMediaTargets: destinations, composerMaxVideos: maxVideos, threadUploads,
+    deliveryMediaReady, ensureDraftPostPromiseRef, createdDraftRef, ensureDraftPost, handleAddMedia, hasMedia,
+    appendLibraryMedia, attachChatPhoto, updateComposerMedia, stageMediaPicture, composerMaxMedia: maxMedia, composerMediaTargets: destinations, composerMaxVideos: maxVideos, threadUploads,
   }
 }

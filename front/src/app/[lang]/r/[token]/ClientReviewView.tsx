@@ -10,7 +10,6 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { networkName } from "@/lib/capabilities"
-import { atHandle } from "@/lib/platformNames"
 import { enterPrivateRoute, recorderRunning } from "@/lib/analyticsPrivateRoutes"
 import { cn } from "@/lib/utils"
 import {
@@ -23,7 +22,7 @@ import {
   type PublicReviewDecision,
   type PublicReviewFailure,
 } from "@/services/publicReview"
-import { AccountTabs, AccountVersion } from "@/app/[lang]/p/[token]/SharedPostView"
+import { AccountTabs, AccountVersion, previewAccountName } from "@/app/[lang]/p/[token]/SharedPostView"
 import { ReviewInactive } from "./ReviewInactive"
 
 /** The server's caps (`services/post_review`): the box counts against them. */
@@ -54,7 +53,7 @@ function keepName(name: string): void {
 
 function accountLabel(account: PublicReviewAccount | undefined, intl: IntlShape): string {
   if (!account) return intl.formatMessage({ id: "client_review.whole_post", defaultMessage: "Whole post" })
-  const who = atHandle(account.handle, account.platform, account.display_name)
+  const who = previewAccountName(account)
   const network = account.platform ? networkName(account.platform) : ""
   return [who, network].filter(Boolean).join(" · ")
 }
@@ -97,7 +96,7 @@ function CommentItem({ comment, accounts }: { comment: PublicReviewComment; acco
         {account && (
           <span className="inline-flex min-w-0 items-center gap-1">
             <PlatformBadge platform={account.platform ?? ""} size={13} />
-            <span className="truncate">{atHandle(account.handle, account.platform, account.display_name)}</span>
+            <span className="truncate">{previewAccountName(account)}</span>
           </span>
         )}
         {/* The time keeps to the right edge, and to a line of its own when the meta wraps. */}

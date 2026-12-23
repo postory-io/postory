@@ -12,8 +12,8 @@ const reconnect = (platform: string, handle: string): AttentionItem => ({
   id: `reconnect:${platform}`,
   key: "reconnect",
   tone: "broken",
-  title: `Reconnect ${handle} — publishing paused`,
-  reason: "The authorization expired; scheduled posts wait until you reconnect.",
+  title: `Reconnect ${handle} to keep publishing`,
+  reason: "The authorization expired.",
   actionLabel: "Reconnect",
   action: { kind: "reconnect", platform },
   platform,
@@ -57,7 +57,7 @@ describe("AttentionStrip", () => {
   it("says one notice by its title (its count below sm), and lists it with its action on click", async () => {
     renderStrip(state([reconnect("x", "@v")]));
     const chip = screen.getByTestId("start-attention-chip");
-    expect(chip).toHaveTextContent("Reconnect @v — publishing paused");
+    expect(chip).toHaveTextContent("Reconnect @v to keep publishing");
     expect(chip).toHaveTextContent("1 needs attention");
     expect(screen.queryByTestId("start-attention-list")).toBeNull();
 

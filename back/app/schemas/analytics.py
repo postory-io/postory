@@ -123,11 +123,13 @@ class AnalyticsAccountDay(BaseModel):
 
 
 class AnalyticsAccount(BaseModel):
-    """Follower readings over the period; start/end/change null before any."""
+    """Follower readings over the period; start/end null before any, change
+    null without two readings to compare. ``end_date``: the day ``end`` was read."""
 
     history_since: Optional[str] = None
     start: Optional[int] = None
     end: Optional[int] = None
+    end_date: Optional[str] = None
     change: Optional[int] = None
     daily: list[AnalyticsAccountDay]
 

@@ -176,7 +176,7 @@ def test_overview_before_any_history(client, db):
     assert body["history_since"] is None and body["history_incomplete"] is True
     assert body["observed"]["daily"] == [] and body["observed"]["days_with_data"] == 0
     assert body["account"] == {
-        "history_since": None, "start": None, "end": None, "change": None, "daily": [],
+        "history_since": None, "start": None, "end": None, "end_date": None, "change": None, "daily": [],
     }
     assert body["top_posts"] == [] and body["daily"] == [] and body["totals"]["items"] == 0
 
@@ -239,3 +239,24 @@ def test_today_is_compared_with_yesterday_by_the_same_hour(hour):
     whole = performance.resolve_period("Europe/Warsaw", zone, days=None, since="2026-12-21", until="2026-12-21", now=now)
     assert (whole.previous.since, whole.previous.until) == (
         now.replace(day=20, hour=0, minute=0), now.replace(day=21, hour=0, minute=0))
+
+
+@pytest.mark.parametrize("readings, days, end, change, read", [
+    # Nothing read inside the week: the last known count, and no change.
+    ([(20, 57), (10, 57)], 7, 57, None, 10),
+    # One reading ever: a count, not a period without a change.
+    ([(1, 57)], 7, 57, None, 1),
+    ([(10, 57), (1, 57)], 7, 57, 0, 1),
+    ([(3, 57), (1, 60)], 7, 60, 3, 1),
+])
+def test_a_follower_change_needs_two_readings(client, db, readings, days, end, change, read):
+    user = make_user(db)
+    conn = make_x_connection(db, user)
+    for days_ago, count in readings:
+        _followers(db, conn, days_ago, count)
+
+    account = client.get(URL, params={"connection_id": str(conn.id), "days": days},
+                         headers=auth_headers(user)).json()["account"]
+
+    assert (account["end"], account["change"]) == (end, change)
+    assert account["end_date"] == (TODAY - timedelta(days=read)).isoformat()

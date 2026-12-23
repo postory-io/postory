@@ -59,7 +59,7 @@ export function useComposerArchive(ctx: ComposerRowActionsStage) {
     setSchedules, existingRows, setExistingRows, setShowArchiveWarning, setIsArchiveConfirmOpen,
     setIsArchiveLoading, ensureDraftPostPromiseRef, resetState, displayedContent, hasMedia, isBusy,
     newPostMedia, threadMedia, threadPartsRef, sessionId, abortMediaUploads, threadUploads,
-    mediaStandInsRef, setHasPendingEdits, savedPost, savedBase, handleSaveDraft,
+    mediaStandInsRef, setHasPendingEdits, savedPost, savedBase, saveDraftQuietly, stopAutosave,
   } = ctx
   const intl = useIntl()
 
@@ -213,7 +213,7 @@ export function useComposerArchive(ctx: ComposerRowActionsStage) {
   useEffect(() => {
     if (!open || !hasUnsavedWork || isEditMode || sessionId) return
     return keepBeforeCheckout(async () => {
-      const id = await handleSaveDraft()
+      const id = await saveDraftQuietly()
       return id ? postsListPostUrl(id, "drafts") : undefined
     })
   })
@@ -269,6 +269,7 @@ export function useComposerArchive(ctx: ComposerRowActionsStage) {
     ]).then((lists) => lists.flat())
     const standIns = new Map(mediaStandInsRef.current)
     if (!isEditMode) {
+      await stopAutosave()
       try {
         const pendingId = ensureDraftPostPromiseRef.current
           ? await ensureDraftPostPromiseRef.current

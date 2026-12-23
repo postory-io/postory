@@ -131,7 +131,8 @@ describe("Pick a time… (initialScheduleAll)", () => {
       perConnectionSettings: { threads: { target: true }, bluesky: { target: true } },
       deliveredConnectionIds: [],
     })
-    const { setSelectedScheduleAccounts, setSchedules, setSelectedPublishAccounts } = openWith(post, { initialScheduleAll: true })
+    const { setSelectedScheduleAccounts, setSchedules, setSelectedPublishAccounts, given } = openWith(post, { initialScheduleAll: true })
+    expect(given.setWhenOpen).toHaveBeenCalledWith(true)
     expect(scheduledIds(setSelectedScheduleAccounts).sort()).toEqual(["bluesky", "threads", "x"])
     expect(setSchedules).toHaveBeenCalled()
     const published = setSelectedPublishAccounts.mock.calls.at(-1)?.[0] as Set<string>
@@ -141,7 +142,8 @@ describe("Pick a time… (initialScheduleAll)", () => {
 
 describe("Schedule / Edit versions pre-check on open", () => {
   test("a draft for three accounts opens all three under Schedule and none under Publish now", () => {
-    const { setSelectedScheduleAccounts, setSchedules, setSelectedPublishAccounts } = openWith(forThree())
+    const { setSelectedScheduleAccounts, setSchedules, setSelectedPublishAccounts, given } = openWith(forThree())
+    expect(given.setWhenOpen).not.toHaveBeenCalled()
     expect(scheduledIds(setSelectedScheduleAccounts).sort()).toEqual(["bluesky", "threads", "x"])
     expect(Object.keys(scheduleTimes(setSchedules)).sort()).toEqual(["bluesky", "threads", "x"])
     expect(publishedIds(setSelectedPublishAccounts)).toEqual([])

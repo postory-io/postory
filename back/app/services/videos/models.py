@@ -86,6 +86,11 @@ def expected_seconds(model: "VideoModel | str | None", duration_s: int, resoluti
     return int(round(seconds))
 
 
+def about_time(seconds: float) -> str:
+    """A usual making time in a line's words: "about 40 s", "about 4 min"."""
+    return f"about {round(seconds / 5) * 5 or 5} s" if seconds < 90 else f"about {round(seconds / 60)} min"
+
+
 def _sound_on(model: VideoModel, sound: bool) -> bool:
     """What is billed: an ``always`` model makes sound whatever was asked."""
     return True if model.sound == "always" else bool(sound)
@@ -118,24 +123,27 @@ def price_credits(
 
 
 def fits_list(credits: float) -> list[dict]:
-    """What a video of at most ``credits`` can be: each API model (``label``) with its longest clip (``seconds``) at
-    its lowest resolution (``resolution``); a model none of whose clips is that cheap is left out."""
+    """What a video of at most ``credits`` can be, no reference videos beside it: each API model (``label``) with its
+    longest clip (``seconds``) at every ``resolution`` that has one so cheap, the lowest first."""
     from app.services.videos.catalog.registry import GENERATORS
 
     fits = []
     for model in GENERATORS.values():
-        size = min(model.resolutions, key=lambda r: int(r.rstrip("p")))
         aspect = "16:9" if "16:9" in model.aspects else model.aspects[0]
-        lengths = [s for s in ui_durations(model)
-                   if price_credits(model, resolution=size, aspect=aspect, seconds=s, sound=True) <= credits]
-        if lengths:
-            fits.append({"label": model.label, "seconds": max(lengths), "resolution": size})
+        for size in sorted(model.resolutions, key=lambda r: int(r.rstrip("p"))):
+            lengths = [s for s in ui_durations(model)
+                       if price_credits(model, resolution=size, aspect=aspect, seconds=s, sound=True) <= credits]
+            if lengths:
+                fits.append({"label": model.label, "seconds": max(lengths), "resolution": size})
     return fits
 
 
 def fits_within(credits: float) -> str:
-    """:func:`fits_list` in words, "" when no model is that cheap."""
-    return " or ".join(f"{f['label']} up to {f['seconds']} s at {f['resolution']}" for f in fits_list(credits))
+    """:func:`fits_list` in words, a model at a time, "" when no model is that cheap."""
+    longest: dict[str, list[str]] = {}
+    for f in fits_list(credits):
+        longest.setdefault(f["label"], []).append(f"{f['seconds']} s at {f['resolution']}")
+    return "; ".join(f"{label} up to {' or '.join(clips)}" for label, clips in longest.items())
 
 
 #: Reference videos' own slack: a 15 s Seedance clip is stored 15.07 s (its audio runs past the picture), so

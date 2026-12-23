@@ -18,7 +18,7 @@ from app.models.chat_share_link import ChatShareLink
 from app.schemas.session import ActionCard, ChatMessage, MessageType, SessionDetailResponse
 from app.services import chat_share_links as service
 from app.services import shared_chat_view
-from tests.factories import auth_headers, make_post, make_post_media, make_user, make_x_connection
+from tests.factories import auth_headers, make_connection, make_post, make_post_media, make_user, make_x_connection
 from tests.factories.adk_db_sessions import (
     adk_db_service, delete_adk_sessions, install_adk_db_service, make_db_adk_session,
 )
@@ -191,6 +191,18 @@ def test_posts_show_each_account_version_with_media_and_no_archived_one(client, 
     body = r.text.replace(media.public_url, "")
     for private in ("ARCHIVED", "secret-plan", x.id, other.id, row.id, user.id, media.id):
         assert str(private) not in body
+
+
+def test_a_post_shows_its_networks_own_settings_and_no_id(client, db, seed):
+    user = make_user(db)
+    pin = make_connection(db, user, platform="pinterest", platform_username="teashop")
+    sid = seed(user, {"posts": [_board_post(
+        social_connection_id=str(pin.id),
+        per_connection_settings={str(pin.id): {"title": "Tea shelf", "board_id": "998877665544"}},
+    )]})
+    r = client.get(f"{PUBLIC}/{service.create_link(db, user.id, sid).token}")
+    assert r.json()["posts"][0]["accounts"][0]["settings"]["title"] == "Tea shelf"
+    assert "998877665544" not in r.text
 
 
 def test_another_users_post_named_by_a_board_gives_no_media(client, db, seed):

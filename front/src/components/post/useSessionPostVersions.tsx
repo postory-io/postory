@@ -15,7 +15,7 @@ import { resolveAccountParts, sharedPartsOf, takesPartOneOnly } from "@/lib/acco
 import { NetworkVersionTabs } from "@/components/studio/workspace/NetworkVersionTabs"
 import { placementFor } from "@/components/studio/workspace/accountPlacement"
 import type { PostVersionState, PostVersionView } from "@/components/studio/workspace/types"
-import { accountCharHardLimit } from "@/components/post/sessionPostLimits"
+import { accountCharHardLimit, accountPostLength } from "@/components/post/sessionPostLimits"
 import { accountLabel } from "@/lib/platformNames"
 import { postLength } from "@/lib/postLength"
 import { postCharLimit, type PostMedia } from "@/types/post"
@@ -263,7 +263,7 @@ export function useSessionPostVersions({ post, connectors, primaryId, scheduledR
   const connector = connectors.find((c) => c.id === (accountTab?.accountId ?? primaryId))
   const partsMeta = (parts: string[]) => ({
     partCount: parts.length,
-    totalChars: parts.reduce((sum, part) => sum + postLength(connector?.platform ?? post.contentPlatform, part), 0),
+    totalChars: parts.reduce((sum, part) => sum + (connector ? accountPostLength(connector, part) : postLength(post.contentPlatform, part)), 0),
   })
   const handle = accountLabel(connector ?? null)
   const useSharedLabel = formatMessage({ id: "composer.versions.use_shared", defaultMessage: "Use shared text again" })

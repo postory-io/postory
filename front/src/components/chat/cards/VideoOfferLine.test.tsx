@@ -415,6 +415,20 @@ describe("VideoOfferLine", () => {
   });
 
 
+  it("a start over the hourly limit names when the next one can start, on the card read back too (MEDIA-08)", async () => {
+    const at = new Date(Date.now() + 40 * 60_000);
+    const time = new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit" }).format(at);
+    await mount(offer({ generation: { id: "", status: "failed", error_code: "rate_limited", price_credits: 20, credits_charged: 0, retry_at: at.toISOString() } }));
+    expect(screen.getByTestId("video-offer-failed")).toHaveTextContent(`try again at ${time}`);
+  });
+
+  it("a press past the running limit names it as the most, not as what is running (MEDIA-13)", async () => {
+    api.request.mockRejectedValueOnce(new ApiError(429, { code: "too_many_running" }, { body: { code: "too_many_running", limit: 4 } }));
+    await mount(offer());
+    await act(async () => { fireEvent.click(screen.getByTestId("video-offer-generate")); });
+    expect(await screen.findByTestId("video-offer-failed")).toHaveTextContent("4 videos at once is the most.");
+  });
+
 
   it("read-only, or an older reply's offer, starts nothing", async () => {
     await mount(offer(), { readOnly: true });

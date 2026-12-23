@@ -212,7 +212,7 @@ export function TikTokReviewForm({ data, path, at, editHref, onDone, onIssue }: 
                 username={creator?.creator_username || data.account} displayName={creator?.creator_nickname} />
               <div className="min-w-0">
                 {creator?.creator_nickname && <p className="truncate font-medium">{creator.creator_nickname}</p>}
-                <p className="truncate text-sm text-muted-foreground">@{creator?.creator_username || data.account}</p>
+                <p className="ltr-run truncate text-sm text-muted-foreground">@{creator?.creator_username || data.account}</p>
               </div>
             </div>
           </div>

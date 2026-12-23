@@ -202,7 +202,7 @@ export function ReceivedReplyItem({ reply, platform, ownUsername }: ReceivedRepl
             <span className="min-w-0 truncate text-sm font-semibold">{name}</span>
             <VerifiedBadge type={author.verified ? "blue" : null} />
             {handle && (
-              <span className="hidden min-w-0 truncate text-xs text-muted-foreground sm:block">
+              <span className="ltr-run hidden min-w-0 truncate text-xs text-muted-foreground sm:block">
                 {handle}
               </span>
             )}

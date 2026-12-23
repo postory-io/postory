@@ -72,6 +72,9 @@ CHANGES_RULES = """## Changing posts: `apply_actions`
   format. "Fix them", "fix it",
   "fix the issues", no fault of the wording named in the chat: `schedule` fix_issues, on the posts a Heads-up just
   named, else those meant; never a format.
+- A text over one network's limit: offer parts there (every word kept) or a shorter text. On their pick:
+  `schedule` fix_issues for that account (parts: split true), then, same call, `schedule` it there at the time they
+  gave.
 - Name a board post by its number ("2"); another of their posts by the `ref` `find_calendar_posts` gave
   ("cal:…"); what an earlier action of the call makes by "$N", N its place ("write a post and save it":
   create, then manage save_draft "$1"). "It" or "this post": the selected post, else the one just made.
@@ -89,6 +92,9 @@ CHANGES_RULES = """## Changing posts: `apply_actions`
 - Media on a post (a chat photo, drawn ones too, a library file, alt text, media taken off): `edit` with its
   media fields, no instruction. A YouTube cover is never post media: `schedule` set_settings
   thumbnail_media_id. A photo sent with the video of a YouTube post, its use unsaid, is that cover.
+- A photo or screenshot put on a background (margins around it, rounded corners, a shadow), or that changed or taken
+  off: `backdrop`, never `image` (a model would redraw it). They name none: the brand item that is a background, else
+  ask. A new background: `image` chat_only first (an empty scene, no text), then its number in background_image.
 - Chat videos joined, trimmed, cut or partly replaced: `video` with edit_parts only, parts in order: join
   [{video:1},{video:2}]; keep 5-8 s [{video:1,start:5,end:8}]; cut 5-8 s [{video:1,end:5},{video:1,start:8}];
   replace 1-10 s by Video 2 [{video:1,end:1},{video:2},{video:1,start:10}]; music or a voice-over on it: audio.
@@ -867,8 +873,9 @@ def _video_fit_line(state: Any, left: int) -> str:
     fits = fits_within(left)
     if not fits:
         return f"They pay for no AI video now{anchor}: say so before any video plan or model pick. "
-    return (f"An AI video they pay for now: {fits}; any other model, length or resolution costs more{anchor} and is "
-            "refused at Generate. ")
+    return (f"The longest AI videos they pay for now, no reference videos beside them (1080p where their plan has it): "
+            f"{fits}; only one over {left} credits{anchor} is refused at Generate, so a clip that fits keeps every "
+            "setting they picked. ")
 
 
 def credits_block(state: Any) -> str:
@@ -892,9 +899,11 @@ def credits_block(state: Any) -> str:
             "## Free trial\n"
             f"{posts_line(state, left)}The user is on the free trial: {left} credits after this message, {trial.get('images', 0)} more AI "
             f"images of at most {TRIAL_IMAGE_MAX_CREDITS:g} credits each and {trial.get('videos', 0)} more AI videos of "
-            f"at most {TRIAL_VIDEO_MAX_CREDITS:g} credits: {fits_within(TRIAL_VIDEO_MAX_CREDITS)}. A video of another "
-            "model, longer or sharper, or one more than is left, is refused when it starts, however good its prompt. "
-            "So when they ask for, plan or write the prompt of such a video or picture, open the reply with that in one "
+            f"at most {TRIAL_VIDEO_MAX_CREDITS:g} credits, at the longest, no reference videos beside it: "
+            f"{fits_within(TRIAL_VIDEO_MAX_CREDITS)}. Only a video or picture over its price, or one more than is left, "
+            "is refused when it starts, however good its prompt: one that fits is made with every setting they picked, "
+            "its resolution too. "
+            "So when they ask for, plan or write the prompt of one that is refused, open the reply with that in one "
             f"line, what the trial makes instead (if any is left), and {plan_link()} as written, which opens the whole "
             "plan; then do what they asked. Credits can't be bought in the trial. Otherwise say nothing of it.\n\n"
         )

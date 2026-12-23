@@ -40,7 +40,11 @@ class PostResult:
 
 def check_target(url: str, *, allow_private: bool = False) -> None:
     """The syntactic rules of a webhook target; raises ``UnsafeUrlError``."""
-    parsed = urlparse(url)
+    try:
+        parsed = urlparse(url)
+        parsed.port  # raises on a port that is no number, or out of range
+    except ValueError:  # an unclosed "[" in the host too
+        raise url_safety.UnsafeUrlError(f"URL is not an allowed webhook target: {url}", private=False) from None
     schemes = ("https", "http") if allow_private else ("https",)
     if parsed.scheme not in schemes or not parsed.hostname or parsed.username or parsed.password:
         raise url_safety.UnsafeUrlError(f"URL is not an allowed webhook target: {url}", private=False)

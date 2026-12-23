@@ -8,7 +8,6 @@ interface StudioRailContextValue {
   /** A non-owner viewing a session: the panel and its phone button are gone. */
   railHidden: boolean;
   setRailHidden: (hidden: boolean) => void;
-  getProjectTitle: (id: string) => string | undefined;
 }
 
 const StudioRailContext = createContext<StudioRailContextValue>({
@@ -16,7 +15,6 @@ const StudioRailContext = createContext<StudioRailContextValue>({
   refreshProjects: () => {},
   railHidden: false,
   setRailHidden: () => {},
-  getProjectTitle: () => undefined,
 });
 
 export const StudioRailProvider = StudioRailContext.Provider;

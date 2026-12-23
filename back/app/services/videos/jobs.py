@@ -96,6 +96,8 @@ RUNNING_LIMIT = 4
 #: generation, priced and charged as one; they count in the limits as that many starts.
 MAX_VARIANTS = 4
 _HOUR = timedelta(hours=1)
+#: How long a post's reads name a clip it could not take (it is in the library).
+UNPLACED_SHOWN_FOR = timedelta(hours=24)
 #: Targets stored (``store``): the library, a post, a chat.
 STORED_TARGETS = ("library", "post", "chat")
 #: A rough clip weight per second, for the library-room check before the provider is paid
@@ -672,14 +674,24 @@ def request_variants(
 ) -> list[tuple[VideoGeneration, bool]]:
     """``variants`` takes of one ask (1 to :data:`MAX_VARIANTS`, else 422 ``variants_out_of_range``), each its own
     generation by :func:`request_generation`: ``[(row, created)]`` in order. The first checks the limits and the
-    credits for all of them; on a post only the first takes ``replace_media_id``, the others are added beside it."""
+    credits for all of them; on a post only the first takes ``replace_media_id``, the others are added beside it.
+
+    The first take runs and is charged by then, so a later one refused is no refusal of the ask: answered as one,
+    the user would start the whole ask again and pay for the first twice. It is left out, or stands as failed."""
     if not 1 <= int(variants or 1) <= MAX_VARIANTS:
         raise _refuse("variants_out_of_range")
     keys = variant_keys(idempotency_key, int(variants or 1))
     out = [request_generation(db, user, idempotency_key=keys[0], batch=len(keys), **request)]
     others = {**request, "replace_media_id": None, "offer_id": None, "on_resolved": None}
     for key in keys[1:]:
-        out.append(request_generation(db, user, idempotency_key=key, **others))
+        try:
+            out.append(request_generation(db, user, idempotency_key=key, **others))
+        except HTTPException as exc:
+            logger.warning("AI video: a further take of %s not started: %s", keys[0], exc.detail)
+            db.rollback()
+            failed = by_key(db, user.id, key)
+            if failed is not None:
+                out.append((failed, True))
     return out
 
 
@@ -838,6 +850,33 @@ def get_generation(db: Session, user_id, generation_id: uuid.UUID) -> VideoGener
     close_stale(db, [row])
     pipeline.revive(db, row)
     return row
+
+
+def of_posts(db: Session, user_id, post_id=None) -> list[VideoGeneration]:
+    """The user's post videos nobody may see on the post yet, newest first: those still being made, and those of the
+    last :data:`UNPLACED_SHOWN_FOR` their post could not take, while the library holds them and the post still does
+    not. A window or an app opened anew follows these instead of paying for the same clip again. ``post_id``: that
+    post's alone."""
+    from app.models.post_media import PostMedia
+    from app.services.videos import pipeline
+
+    close_stale(db, user_id=user_id)
+    now = _now()
+    put_since = db.query(PostMedia.id).filter(
+        PostMedia.post_id == VideoGeneration.post_id, PostMedia.asset_id == VideoGeneration.asset_id).exists()
+    in_library = db.query(MediaAsset.id).filter(
+        MediaAsset.id == VideoGeneration.asset_id, MediaAsset.deleted_at.is_(None), MediaAsset.status == "uploaded",
+    ).exists()
+    rows = db.query(VideoGeneration).filter(
+        VideoGeneration.user_id == user_id, VideoGeneration.target == "post",
+        VideoGeneration.post_id == post_id if post_id is not None else VideoGeneration.post_id.isnot(None),
+        or_(VideoGeneration.status.in_(VIDEO_OPEN_STATUSES),
+            and_(VideoGeneration.status == "succeeded", VideoGeneration.placed.is_(False),
+                 VideoGeneration.created_at > now - UNPLACED_SHOWN_FOR, in_library, ~put_since)),
+    ).order_by(VideoGeneration.created_at.desc()).all()
+    for row in rows:
+        pipeline.revive(db, row)
+    return [row for row in rows if row.status != "failed"]
 
 
 def close_stale(db: Session, rows: Optional[Sequence[VideoGeneration]] = None, *, user_id=None) -> list:

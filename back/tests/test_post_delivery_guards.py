@@ -306,13 +306,13 @@ def test_clear_all_by_status_is_refused_mid_publish(
     client, db: Session, guard_user: User
 ):
     conn = make_threads_connection(db, guard_user)
-    live = make_post(db, guard_user, status="scheduled")
-    other = make_post(db, guard_user, status="scheduled")
+    live = make_post(db, guard_user, status="archived")
+    other = make_post(db, guard_user, status="archived")
     make_scheduled_post(db, guard_user, live, conn, status="publishing")
     db.commit()
 
     resp = client.delete(
-        "/api/posts?status=scheduled", headers=auth_headers(guard_user)
+        "/api/posts?status=archived", headers=auth_headers(guard_user)
     )
 
     assert resp.status_code == 409, resp.text

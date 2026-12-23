@@ -124,7 +124,7 @@ def _account_gate_refusal(db, user, post, targets) -> Optional[McpFailure]:
     (``schedule_ops.preflight_refusal``: issues, remedy, ``reconnect_url``).
     ``connection_id``/``account`` name the first refused account; two or more
     refused add ``accounts`` (each one's issues). None when every one passes."""
-    from app.mcp.default_account import label_for
+    from app.mcp.default_account import label
     from app.mcp.errors import public_issues
     from app.mcp.schedule_ops import account_issues, preflight_refusal
 
@@ -135,11 +135,11 @@ def _account_gate_refusal(db, user, post, targets) -> Optional[McpFailure]:
     refusal = preflight_refusal(
         [issue for _target, issues in refused for issue in issues], ACCOUNT_GATE_MESSAGE,
         message_id="account_gate_then_repeat", post_id=str(post.id), connection_id=str(first.id),
-        account=label_for(first.platform, first.platform_username),
+        account=label(first),
     )
     if len(refused) > 1:
         refusal.fields["accounts"] = [
-            {"connection_id": str(target.id), "account": label_for(target.platform, target.platform_username),
+            {"connection_id": str(target.id), "account": label(target),
              "issues": public_issues(issues)}
             for target, issues in refused
         ]
@@ -173,7 +173,7 @@ def _not_scheduled_refusal(db, caller, user, post) -> McpFailure:
     schedule it."""
     from app.mcp import draft_accounts, publish_guards
     from app.mcp.accounts import ACCOUNT_CHOICE_CODE, CHOICE_ASK
-    from app.mcp.default_account import label_for
+    from app.mcp.default_account import label
     from app.mcp.publish_ops import post_and_target
     from app.services.networks.capability_gate import capability_refusal
     from app.services.posts import repeat
@@ -203,7 +203,7 @@ def _not_scheduled_refusal(db, caller, user, post) -> McpFailure:
 
     def _for(target, refusal: McpFailure) -> McpFailure:
         refusal.fields = {"post_id": str(post.id), "connection_id": str(target.id),
-                          "account": label_for(target.platform, target.platform_username), **refusal.fields}
+                          "account": label(target), **refusal.fields}
         return refusal
 
     for target in targets:
@@ -360,7 +360,7 @@ def _accounts(db, post, runs) -> list[dict]:
     ``network`` (its network takes neither action set), ``ghost``,
     ``reminder`` (posted by hand), ``already_sent`` (went out without a plug),
     ``not_scheduled`` (no delivery of this post is queued for it)."""
-    from app.mcp.default_account import label_for
+    from app.mcp.default_account import label
     from app.models.post_plug_run import WATCHING
     from app.models.publish_task import PublishTask
     from app.models.scheduled_post import ScheduledPost
@@ -403,7 +403,7 @@ def _accounts(db, post, runs) -> list[dict]:
             reason = "already_sent"
         elif post.status != "draft":
             reason = "not_scheduled"
-        entry = {"connection_id": str(cid), "label": label_for(conn.platform, conn.platform_username),
+        entry = {"connection_id": str(cid), "label": label(conn),
                  "runs": reason is None}
         if reason:
             entry["reason"] = reason

@@ -14,6 +14,7 @@ import { useCreatePostModal } from "@/components/post/useCreatePostModal";
 import { cn } from "@/lib/utils";
 import type { Post } from "@/types/post";
 import { CalendarLoading } from "@/components/calendar/CalendarLoading";
+import { CalendarLoadError } from "@/components/calendar/CalendarLoadError";
 import { DraftsTopBar } from "./DraftsTopBar";
 import { PostListRow } from "./PostListRow";
 import { listCardVocabulary, type ListTab } from "./listCardVocabulary";
@@ -87,18 +88,34 @@ export function DraftsPageView({ controller, modeToggle }: DraftsPageViewProps) 
   const { statusParam, handleTabChange, tabCounts, isLoading, isRefetching, posts, setIsRemoveAllOpen,
     toolbarProps, scheduledPostsMap, connectors, loadPosts, setIsAddOpen, density, focusedPostId,
     hasActiveFilter, queryParam, filteredAccountLabel, clearAllFilters, hasMore, loadMoreRef,
-    isLoadingMore, isRemoveAllOpen, isRemovingAll, handleRemoveAll, isAddOpen,
+    isLoadingMore, loadError, loadMore, loadMoreFailed, canRemoveAll, isRemoveAllOpen, isRemovingAll, handleRemoveAll, isAddOpen,
     setInitialPostContent, setRepurposedPost, filterConnectionId, initialPostContent, repurposedPost } = controller;
   const compact = density === "compact";
   // A draft started from a Set opens here in edit mode (the compose modal closes on it).
   const setDraft = useCreatePostModal(loadPosts, "other");
-  const nextPage = hasMore && (
+  const nextPage = hasMore && (loadMoreFailed ? (
+    <div role="alert" data-testid="posts-more-error" className="flex flex-wrap items-center justify-center gap-3 py-4 text-sm text-muted-foreground">
+      <FormattedMessage id="drafts.load_more_failed" defaultMessage="Couldn't load more posts" />
+      <Button variant="outline" size="sm" onClick={() => void loadMore()}>
+        <FormattedMessage id="calendar.load_error.retry" defaultMessage="Retry" />
+      </Button>
+    </div>
+  ) : (
     <div ref={loadMoreRef} className="flex justify-center py-4">
       {isLoadingMore && <Loader2 className="size-5 animate-spin text-muted-foreground" />}
     </div>
-  );
+  ));
   let body: ReactNode;
   if (isLoading) body = LOADING;
+  else if (loadError) {
+    body = (
+      <CalendarLoadError
+        testId="posts-load-error"
+        title={intl.formatMessage({ id: "calendar.select_post.load_failed", defaultMessage: "Couldn't load posts" })}
+        onRetry={() => void loadPosts()}
+      />
+    );
+  }
   else if (statusParam === "scheduled" || statusParam === "failed") {
     // Scheduled and Failed: grouped by the day each delivery goes (went) out; their own empty states.
     body = (
@@ -146,7 +163,7 @@ export function DraftsPageView({ controller, modeToggle }: DraftsPageViewProps) 
         onStatusChange={handleTabChange}
         {...tabCounts}
         modeToggle={modeToggle}
-        onRemoveAll={statusParam === "archived" && !isLoading && posts.length > 0 ? () => setIsRemoveAllOpen(true) : undefined}
+        onRemoveAll={canRemoveAll ? () => setIsRemoveAllOpen(true) : undefined}
         {...toolbarProps}
       />
       <div
@@ -179,8 +196,8 @@ export function DraftsPageView({ controller, modeToggle }: DraftsPageViewProps) 
           </AlertDialogTitle>
           <AlertDialogDescription>
             <FormattedMessage
-              id="drafts.remove_all.description"
-              defaultMessage="Are you sure you want to permanently delete all archived posts? This action cannot be undone."
+              id="drafts.remove_all.every_page"
+              defaultMessage="This deletes every post in your Archive for good, also the ones further down that haven't loaded yet. It can't be undone."
             />
           </AlertDialogDescription>
           <AlertDialogFooter>

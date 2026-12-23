@@ -10,13 +10,16 @@ revoked or unknown token is one 404 with ``noindex``.
 from __future__ import annotations
 
 import re
+from uuid import uuid4
 
 import pytest
 
+from app.models.media_asset import MediaAsset
 from app.models.post_share_link import PostShareLink
 from app.services import post_share_links as service
 from tests.factories import (
     auth_headers,
+    make_connection,
     make_post,
     make_post_media,
     make_post_segment,
@@ -37,6 +40,16 @@ def _link(post_id) -> str:
 
 def _token(url: str) -> str:
     return url.rsplit("/p/", 1)[1]
+
+
+def _library_file(db, user) -> MediaAsset:
+    asset_id = uuid4()
+    key = f"{user.id}/library/{asset_id}.png"
+    asset = MediaAsset(id=asset_id, user_id=user.id, r2_key=key, public_url=f"https://cdn.test.postory/{key}",
+                       media_type="image", mime_type="image/png", file_size=3, file_name="cover.png", status="uploaded")
+    db.add(asset)
+    db.flush()
+    return asset
 
 
 @pytest.fixture()
@@ -142,6 +155,26 @@ def test_a_confirmed_queued_delivery_previews_its_snapshot_not_the_edited_draft(
     assert [p["text"] for p in accounts[1]["parts"]] == ["Threads one", "Threads two", "Link in the comment"]
 
 
+def test_a_confirmed_delivery_shows_the_settings_it_was_confirmed_with(client, db):
+    from datetime import datetime, timezone
+
+    from app.services.post_plan import PlannedPart, plan_to_snapshot
+
+    user = make_user(db)
+    toot = make_connection(db, user, platform="mastodon", platform_username="jo@mastodon.social")
+    post = make_post(db, user, content="Copy", social_connection_id=toot.id,
+                     per_connection_settings={str(toot.id): {"spoiler_text": "Edited warning"}})
+    part = PlannedPart("Copy", [])
+    part.network_settings = {"spoiler_text": "Confirmed warning"}
+    make_scheduled_post(db, user, post, toot, status="pending", resolved_parts=plan_to_snapshot([part]),
+                        parts_confirmed_at=datetime.now(timezone.utc))
+    token = _token(service.preview_url_for(post, db=db, create=True))
+
+    account = client.get(f"{PUBLIC}/{token}").json()["accounts"][0]
+
+    assert account["settings"]["spoiler_text"] == "Confirmed warning"
+
+
 def test_revoke_makes_the_link_404_and_a_new_link_is_a_new_token(client, db, shared):
     user, _x, _threads, post, _media = shared
     headers = auth_headers(user)
@@ -189,7 +222,70 @@ def test_a_draft_with_no_account_shows_its_shared_copy(client, db):
     assert accounts == [{
         "platform": None, "handle": None, "display_name": None, "avatar_url": None,
         "verified_type": None, "parts": [{"kind": "thread", "text": "No account yet", "media": []}],
+        "handle_prefix": "@", "post_type": None, "settings": None, "cover_url": None,
     }]
+
+
+def _drafted_for(client, db, settings: dict, **account):
+    """The public answer of a one-account draft with the account's own ``settings``."""
+    user = make_user(db)
+    conn = make_connection(db, user, **account)
+    post = make_post(db, user, content="Copy", social_connection_id=conn.id,
+                     per_connection_settings={str(conn.id): settings})
+    r = client.get(f"{PUBLIC}/{_token(service.preview_url_for(post, db=db, create=True))}")
+    assert r.status_code == 200, r.text
+    return r, {name: value for name, value in (r.json()["accounts"][0]["settings"] or {}).items() if value is not None}
+
+
+def test_each_network_shows_what_its_card_prints_and_nothing_else(client, db):
+    r, shown = _drafted_for(client, db, {"spoiler_text": "Plot twist", "visibility": "unlisted"}, platform="mastodon",
+                            platform_username="jo@mastodon.social")
+    assert shown == {"spoiler_text": "Plot twist", "visibility": "unlisted"}
+
+    r, shown = _drafted_for(
+        client, db, {"board_id": "998877665544", "title": "Tea shelf", "link": "https://www.shop.example/tea?ref=secret"},
+        platform="pinterest", platform_username="teashop")
+    assert shown == {"title": "Tea shelf", "link_domain": "shop.example"}
+    assert "998877665544" not in r.text and "secret" not in r.text and "board" not in r.text
+
+    r, _shown = _drafted_for(client, db, {}, platform="linkedin", platform_username="Jane Doe")
+    account = r.json()["accounts"][0]
+    assert (account["handle_prefix"], account["handle"], account["settings"]) == ("", "Jane Doe", None)
+
+
+def test_a_youtube_video_shows_its_title_and_the_owners_live_cover(client, db):
+    user, stranger = make_user(db), make_user(db)
+    channel = make_connection(db, user, platform="youtube", platform_username="acme")
+    post = make_post(db, user, content="Description", social_connection_id=channel.id)
+    make_post_media(db, post, media_type="video", mime_type="video/mp4")
+    token = _token(service.preview_url_for(post, db=db, create=True))
+
+    def shown(owner):
+        cover = _library_file(db, owner)
+        post.per_connection_settings = {str(channel.id): {"title": "How we brew", "thumbnail_media_id": str(cover.id)}}
+        db.commit()
+        r = client.get(f"{PUBLIC}/{token}")
+        assert "thumbnail_media_id" not in r.text
+        return cover, r.json()["accounts"][0]
+
+    cover, account = shown(user)
+    assert account["settings"]["title"] == "How we brew"
+    assert account["cover_url"] == cover.public_url
+    assert account["post_type"]["kind"]
+    assert shown(stranger)[1]["cover_url"] is None
+
+
+def test_a_story_is_shown_as_a_story(client, db):
+    user = make_user(db)
+    insta = make_connection(db, user, platform="instagram", platform_username="acme")
+    post = make_post(db, user, content="Not on a story", social_connection_id=insta.id,
+                     per_connection_settings={str(insta.id): {"post_type": "story"}})
+    make_post_media(db, post)
+    db.refresh(post)
+    r = client.get(f"{PUBLIC}/{_token(service.preview_url_for(post, db=db, create=True))}")
+
+    kind = r.json()["accounts"][0]["post_type"]
+    assert (kind["kind"], kind["caption"], kind["frame"]) == ("story", False, "vertical")
 
 
 def test_a_shared_video_carries_its_length_and_never_its_file_name(client, db):

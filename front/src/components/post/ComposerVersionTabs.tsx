@@ -92,7 +92,7 @@ export function ComposerVersionTabs({ c }: { c: ComposerView }) {
                     displayName={connector.platform_display_name}
                     size={18}
                   />
-                  <span className="max-w-32 truncate">{accountLabel(connector)}</span>
+                  <span className="ltr-run max-w-32 truncate">{accountLabel(connector)}</span>
                   {own && aiVersionIds.has(connector.id) && (
                     <Hint content={intl.formatMessage({ id: "composer.versions.ai_written", defaultMessage: "Written by AI for this channel" })} tapToOpen={false}>
                       <span

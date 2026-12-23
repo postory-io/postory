@@ -235,7 +235,7 @@ export function PostItem({
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold truncate">{displayName}</span>
             {isRepost && post.author_username && (
-              <span className="text-xs text-muted-foreground shrink-0">
+              <span className="ltr-run text-xs text-muted-foreground shrink-0">
                 @{post.author_username}
               </span>
             )}
@@ -320,11 +320,25 @@ function PostDate({ timestamp }: { timestamp?: string }) {
 /**
  * The counts row. What a platform cannot count is said, never drawn as a 0
  * (`x_data/platform_metrics.py`): a Threads post before 2024-04-13 has no
- * counts at all, and Bluesky has no view counts.
+ * counts at all, and Bluesky has no view counts. Nor is one never read yet: a
+ * post Postory just published waits for the channel's next refresh.
  */
 export function PostMetrics({ post, platform }: { post: ThreadsPost; platform?: string | null }) {
   const intl = useIntl();
   const fmt = (n: number) => formatNumber(n, intl.locale);
+  if (post.provisional) {
+    return (
+      <div
+        data-testid="post-metrics-unread"
+        className="flex flex-wrap items-center gap-x-5 gap-y-1 mt-3 text-xs text-muted-foreground"
+      >
+        <span>{intl.formatMessage({ id: "connectors.post.counts_unread", defaultMessage: "No numbers yet" })}</span>
+        <span className="ml-auto">
+          <PostDate timestamp={post.timestamp} />
+        </span>
+      </div>
+    );
+  }
   if (post.metrics_available === false) {
     return (
       <div
@@ -332,10 +346,10 @@ export function PostMetrics({ post, platform }: { post: ThreadsPost; platform?: 
         className="flex flex-wrap items-center gap-x-5 gap-y-1 mt-3 text-xs text-muted-foreground"
       >
         <Hint
-          content={intl.formatMessage({
+          content={platform === "threads" ? intl.formatMessage({
             id: "connectors.post.counts_before_threads_api",
             defaultMessage: "Threads gives no counts for posts before Apr 13, 2024",
-          })}
+          }) : null}
         >
           <span>
             {intl.formatMessage({ id: "connectors.post.counts_unavailable", defaultMessage: "Counts unavailable for this post" })}

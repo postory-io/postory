@@ -143,7 +143,8 @@ describe("MediaLibraryDialog uploads", () => {
     expect(await within(queue).findByText("big.jpg is over 8 MB even after compression")).toBeInTheDocument()
     expect(within(queue).getByText("Cancelled")).toBeInTheDocument()
     const rows = within(queue).getAllByRole("listitem")
-    expect(rows.map((row) => row.getAttribute("data-status"))).toEqual(["done", "failed", "failed", "failed", "done", "cancelled"])
+    expect(rows.map((row) => row.getAttribute("data-status"))).toEqual(["failed", "failed", "failed", "done", "done", "cancelled"])
+    expect(within(queue).getByRole("status")).toHaveTextContent("2 uploaded, 3 failed, 1 cancelled")
 
     // In the picker the new files are picked for the post, in upload order.
     await waitFor(() => expect(screen.getByRole("button", { name: /^three\.jpg/ })).toHaveAttribute("aria-pressed", "true"))

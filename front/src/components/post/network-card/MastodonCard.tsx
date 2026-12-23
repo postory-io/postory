@@ -22,7 +22,7 @@ function MastodonNameLine({ author, time, kind, visibility: Mark }: { author: Ca
           {time}
         </span>
       </div>
-      {author.handle && <p className="truncate text-[14px] text-faint">@{author.handle}</p>}
+      {author.handle && <p className="ltr-run truncate text-[14px] text-faint">@{author.handle}</p>}
     </div>
   )
 }

@@ -2,8 +2,7 @@ import type { IntlShape } from "react-intl"
 import { platformLabel } from "@/components/post/scheduleRowInsight"
 import { isScheduleWrite, isSettledDelivery, isSkippedLocalTime, scheduleToIso } from "@/components/post/composerScheduleDiff"
 import { requiresReconnectForAutoPublish } from "@/components/post/scheduleAccountAvailability"
-import { accountPublishCharLimit } from "@/components/post/sessionPostLimits"
-import { postLength } from "@/lib/postLength"
+import { accountPostLength, accountPublishCharLimit } from "@/components/post/sessionPostLimits"
 import type { AccountSchedule } from "@/components/post/accountSchedule"
 import type { ConnectorResponse } from "@/types/connector"
 import type { PartInput } from "@/types/post"
@@ -64,7 +63,7 @@ export interface ComposerIssuesInput {
   blankRootCopies?: ReadonlySet<string>
   /** The Auto-plug's reply, counted against each account that takes it. */
   autoPlugReply?: string
-  /** A repeat chosen before the post has a time: set once the schedule saves. */
+  /** The repeat a post with no time yet starts with once its schedule saves: the one chosen here, or the one it still holds. */
   pendingRepeat?: RepeatChoice | null
   now?: Date
 }
@@ -185,7 +184,7 @@ export function composerIssues(input: ComposerIssuesInput): ComposerIssue[] {
     const text = (own ?? input.firstComment ?? "").trim()
     if (!text) continue
     const limit = accountPublishCharLimit(connector)
-    const count = postLength(connector.platform, text)
+    const count = accountPostLength(connector, text)
     if (count <= limit) continue
     issues.push({
       key: `comment:${connector.id}`,
@@ -204,7 +203,7 @@ export function composerIssues(input: ComposerIssuesInput): ComposerIssue[] {
     if (!input.scheduleIds.has(connector.id) && !input.publishIds.has(connector.id)) continue
     if (!takesCapability(accountCapabilityState(connector, "auto_plug_reply"))) continue
     const limit = accountPublishCharLimit(connector)
-    const count = postLength(connector.platform, plugReply)
+    const count = accountPostLength(connector, plugReply)
     if (count <= limit) continue
     issues.push({
       key: `plug:${connector.id}`,

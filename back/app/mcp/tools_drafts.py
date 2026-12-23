@@ -276,8 +276,7 @@ async def create_draft(
     (`attach_media_from_chat` opens an upload card) and media of parts 2+.
     Parts 2..N `delay_seconds`: 0 or 60-7200 after the previous.
 
-    `posts` (not `parts`): all the posts asked for, 1-10; an
-    omitted field is the call's.
+    `posts` (not `parts`): 1-10 posts; an omitted field is the call's.
 
     `scheduled_at` (ISO 8601, no offset = the user's clock; 2 min-30 days,
     or "next_slot"; `slots_off`: give a time): also queues it on each account; no

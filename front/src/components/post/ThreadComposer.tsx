@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useCallback, useState, forwardRef, useImperativeHandle } from "react"
+import { type ReactNode, useEffect, useRef, useCallback, useState, forwardRef, useImperativeHandle } from "react"
 import { flushSync } from "react-dom"
 import { useIntl } from "react-intl"
 import { cn } from "@/lib/utils"
@@ -14,6 +14,7 @@ import { CreateInChatButton, usePostCreateInChat } from "@/components/create/Pos
 import { attachFromLibrary } from "@/services/mediaLibrary"
 import type { AiImageSource } from "@/components/media/aiImageAnalytics"
 import { MediaAltBadge } from "@/components/post/MediaAltBadge"
+import { MediaBackdropBadge } from "@/components/post/MediaBackdropBadge"
 import { MentionAutocomplete } from "@/components/mentions/MentionAutocomplete"
 import { liveMedia, uploadedMediaToPostMedia } from "@/hooks/media/mediaUploadItems"
 import type { ThreadUploads } from "@/hooks/media/useThreadUploads"
@@ -60,6 +61,10 @@ interface ThreadComposerProps {
    * per-platform pre-flight checks the composer owns.
    */
   onMediaChange?: (media: PostMedia[]) => void
+  /** A file changed in place (its alt text): the parent's copy of it. */
+  onMediaUpdated?: (item: PostMedia) => void
+  /** Offers "Put on a background" on each image: told of the file with its new picture, which the parent's save sends. */
+  onPictureStaged?: (item: PostMedia) => void
   /** Reports pending/failed attachments so parent delivery actions can stay safe. */
   onUploadStateChange?: (state: { isUploading: boolean; hasUploadErrors: boolean }) => void
   /** Lazily create/resolve the post_id before the first upload. */
@@ -105,6 +110,8 @@ interface ThreadComposerProps {
   chatPhotos?: ThreadChatPhotos
   /** A part's files changed on the server itself (an AI image put on, a file taken off or moved). */
   onMediaChanged?: () => void
+  /** The chat card's "Put on a background" on a part's image (`useCardBackdrop`), saved at once. */
+  pictureBadge?: (item: PostMedia, onChanged?: (item: PostMedia) => void) => ReactNode
   /** An account's own copy: the Original's waits by position, shown read only. */
   readOnlyDelays?: (number | null)[]
   /**
@@ -268,6 +275,8 @@ export const ThreadComposer = forwardRef<ThreadComposerHandle, ThreadComposerPro
   onChange,
   onValidityChange,
   onMediaChange,
+  onMediaUpdated,
+  onPictureStaged,
   onUploadStateChange,
   ensurePostId,
   onUnthread,
@@ -287,6 +296,7 @@ export const ThreadComposer = forwardRef<ThreadComposerHandle, ThreadComposerPro
   librarySurface,
   chatPhotos,
   onMediaChanged,
+  pictureBadge,
   readOnlyDelays,
   onStandIn,
   uploads,
@@ -422,7 +432,7 @@ export const ThreadComposer = forwardRef<ThreadComposerHandle, ThreadComposerPro
             onFiles={mediaEditable && !noNewFiles ? (files) => composer.addFiles(part.key, files) : undefined}
             header={showIdentity ? (
               <span className="inline-flex min-w-0 items-center gap-0.5 truncate font-semibold text-foreground">
-                {displayName}
+                <span className="ltr-run">{displayName}</span>
                 <VerifiedBadge type={verifiedType} />
               </span>
             ) : undefined}
@@ -498,6 +508,8 @@ export const ThreadComposer = forwardRef<ThreadComposerHandle, ThreadComposerPro
                   <AiVideoButton
                     source="thread_part"
                     ensurePostId={ensurePostId}
+                    // A chat's parts all name the post itself, which is part 1's.
+                    postId={index === 0 || placement?.segmentId ? postId : null}
                     segmentId={placement?.segmentId}
                     unplaced={placement?.unplaced}
                     postText={() => part.content}
@@ -610,15 +622,20 @@ export const ThreadComposer = forwardRef<ThreadComposerHandle, ThreadComposerPro
                   }}
                   renderBadge={altPlatforms && postId && mediaEditable && !disabled
                     ? (item) => item.mediaType === "image" ? (
-                      <MediaAltBadge
-                        postId={postId}
-                        media={item}
-                        platforms={altPlatforms}
-                        sessionId={sessionId}
-                        onSaved={composer.updateMedia}
-                      />
+                      <>
+                        <MediaAltBadge
+                          postId={postId}
+                          media={item}
+                          platforms={altPlatforms}
+                          sessionId={sessionId}
+                          onSaved={(saved) => { composer.updateMedia(saved); onMediaUpdated?.(saved) }}
+                        />
+                        {onPictureStaged && (
+                          <MediaBackdropBadge item={item} onChanged={(next) => { composer.updateMedia(next); onPictureStaged(next) }} />
+                        )}
+                      </>
                     ) : null
-                    : undefined}
+                    : pictureBadge ? (item) => pictureBadge(item, composer.updateMedia) : undefined}
                 />
               </div>
             )}

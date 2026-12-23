@@ -18,7 +18,7 @@ import { getImageModelIcon, getVideoMakerIcon } from "@/utils/referenceIcons"
 import { aiVideoAspectLabel, aiVideoToolSummary } from "./aiVideoText"
 import { useImageModelSections } from "./imageModelSections"
 import { VideoModelFeatures } from "./VideoModelFeatures"
-import type { AiVideoChoice } from "./useAiVideoForm"
+import { aiVideoPrice, type AiVideoChoice } from "./useAiVideoForm"
 import { videoModelPriceMeta } from "@/components/media/modelPriceMeta"
 
 /** Every shape a video model may make; the model's own are the enabled ones. */
@@ -76,7 +76,7 @@ function modelSpecs(model: AiVideoModel, intl: IntlShape): string {
  * clip costs, a check), then the length, resolution, shape, and sound where the model lets the
  * user choose. Both modes of the Generate video window lay it out at their top (models | options).
  */
-export function VideoSettingsSections({ models, model, choice, onModel, onClearModel, onChoice, part = "all", heldId = null, compact = false }: {
+export function VideoSettingsSections({ models, model, choice, onModel, onClearModel, onChoice, part = "all", heldId = null, compact = false, priceOn }: {
   models: AiVideoModel[] | null
   model: AiVideoModel | null
   choice: AiVideoChoice | null
@@ -88,6 +88,8 @@ export function VideoSettingsSections({ models, model, choice, onModel, onClearM
   part?: "all" | "models" | "options"
   /** A held subscription choice the list no longer has (its provider off): shown in its section, unavailable. */
   heldId?: string | null
+  /** What this video costs with a model (`useAiVideoForm`'s: its references and photo counted); none: the clip alone. */
+  priceOn?: (model: AiVideoModel, at: AiVideoChoice) => number | null
   /** Only the picked model's row carries its summary and features: a short list (the Create video window). */
   compact?: boolean
 }) {
@@ -120,7 +122,7 @@ export function VideoSettingsSections({ models, model, choice, onModel, onClearM
         footer: (tabbable: boolean) => <VideoModelFeatures model={m} tabbable={tabbable} />,
       } : {}),
       ...(disabled ? { disabled } : {}),
-      ...videoModelPriceMeta(m, at, choice, intl),
+      ...videoModelPriceMeta(m, at, choice, at ? (priceOn ? priceOn(m, at) : aiVideoPrice(m, at, false)) : null, intl),
     }
   }
   // The window's lengths, plus the one this chat holds when the model takes it and the menu lacks it (an example's

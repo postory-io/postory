@@ -56,6 +56,7 @@ function CreateInChatContent({ request, onStarted }: { request: CreateInChatRequ
   const video = request.kind === "video"
   const starting = chat.isCreating && !blocked
   const hasPhotos = attachments.items.some((item) => !item.video && !item.document && item.status !== "error")
+  const videoId = attachments.items.find((item) => (item.video || item.photo?.video) && item.status === "ready")?.photo?.id ?? null
   const shapes = hasPhotos ? [MATCH_ASPECT, ...imageSettings.aspects] : imageSettings.aspects
   const postText = request.post?.text.trim() ?? ""
   const postFiles = (request.post?.media ?? []).filter((pick) => !addedPostFiles.has(pick.id))
@@ -119,8 +120,8 @@ function CreateInChatContent({ request, onStarted }: { request: CreateInChatRequ
           </p>
         )}
         {video ? (
-          <AiVideoSettingsPanel value={videoSettings.value} onChange={videoSettings.save} onClear={videoSettings.clear}
-            tools={{ value: videoSettings.changer?.id ?? videoSettings.upscaler?.id ?? null, onChange: videoSettings.saveTool }} />
+          <AiVideoSettingsPanel value={videoSettings.value} onChange={videoSettings.save} onClear={videoSettings.clear} hasPhotos={hasPhotos}
+            tools={{ value: videoSettings.changer?.id ?? videoSettings.upscaler?.id ?? null, onChange: videoSettings.saveTool, videoId }} />
         ) : (
           <AiImageSettings
             models={imageSettings.models?.models ?? null}

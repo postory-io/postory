@@ -42,7 +42,8 @@ export function AccountTopBar({ account }: { account?: AccountTopBarIdentity | n
             // The h1 clips (it truncates), and the platform badge hangs 2px
             // below the avatar: the padding keeps the badge inside it.
             containerClassName="py-0.5"
-            labelClassName="text-base font-semibold"
+            // On a phone the handle takes the tick's room.
+            labelClassName="text-base font-semibold max-sm:[&>svg]:hidden"
           />
         )
       }

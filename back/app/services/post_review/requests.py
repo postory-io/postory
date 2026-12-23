@@ -259,7 +259,7 @@ def summary(db: Session, post: Post, request: PostReviewRequest) -> dict[str, An
     """``client_review`` on a draft answer: no comments, no token."""
     return {
         "status": status_of(request),
-        "changed_since": snapshots.fingerprint(db, post) != request.fingerprint,
+        "changed_since": snapshots.changed_since(db, post, request),
         "decided_at": request.decided_at,
     }
 

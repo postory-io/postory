@@ -145,7 +145,7 @@ async def fit_session_post(
         raise ThreadPlatformRefused(conn.platform)
     cap = connection_limit(conn)
     texts, _own = account_texts(post, str(conn.id))
-    if all(post_length(conn.platform, text or "") <= cap for text in texts):
+    if all(post_length(conn.platform, text or "", conn) <= cap for text in texts):
         return session
     request = split_request(db, current_user, session.state, post, str(conn.id), conn.platform, cap)
     entry = (post.get("per_connection_settings") or {}).get(str(conn.id)) or {}

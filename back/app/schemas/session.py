@@ -8,6 +8,7 @@ from typing import Any, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
 
 from app.schemas.images import ImageOfferGeneration, ImageReference, ImageSource
+from app.schemas.media_swap import MediaSwap
 from app.schemas.post import ConnectionPlatformSettingsInput, PartInput, SegmentResponse
 from app.schemas.post_delivery import NextPartResponse
 from app.schemas.post_media import PostMediaResponse
@@ -524,6 +525,8 @@ class UpdateSessionPostRequest(BaseModel):
     # other entry loses its mark). Omitted leaves them as they are.
     # At most MAX_DRAFT_ACCOUNTS, the one per-post cap of every surface.
     target_connection_ids: Optional[list[uuid.UUID]] = Field(default=None, max_length=10)
+    # Pictures that take an attachment's place with this save (``UpdatePostRequest.media_swaps``).
+    media_swaps: Optional[list[MediaSwap]] = Field(default=None, max_length=80)
 
 
 class SplitToFitRequest(UpdateSessionPostRequest):
@@ -835,6 +838,8 @@ class VideoCardGeneration(BaseModel):
     #: About how long it takes from ``created_at`` to done, in seconds (``videos.models.expected_seconds``):
     #: the progress bar's full length (none on a refused start or an older card).
     expected_seconds: Optional[int] = None
+    #: A start refused by the hourly limit (``error_code`` ``rate_limited``): when the next one can start.
+    retry_at: Optional[datetime] = None
 
 
 class VideoCardFrame(BaseModel):
@@ -1089,6 +1094,8 @@ class SavedMediaFile(BaseModel):
     audio_n: Optional[int] = None
     width: Optional[int] = None
     height: Optional[int] = None
+    #: An image shown at its own shape, not as a row: a picture put on a background is the reply itself.
+    large: bool = False
     #: The named voice it was spoken in, when a connector's text_to_speech made it.
     voice: Optional[ConnectorVoice] = None
 
@@ -1585,6 +1592,8 @@ class SessionDetailResponse(BaseModel):
 
     id: uuid.UUID
     created_at: datetime
+    # The chat's stored name (``session_name``), as the chats list shows it; null for an untitled chat.
+    title: Optional[str] = None
     messages: list[ChatMessage] = []
     latest_post: Optional[GeneratedSessionPostResponse] = None
     posts: list[SessionPost] = []

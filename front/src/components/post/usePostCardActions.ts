@@ -163,12 +163,32 @@ export function usePostCardActions({
       sp.status === "reminded"
   ) ?? []
 
+  // Publish now to an account cancels what is queued there by itself (the
+  // server's takeover): only the other accounts' deliveries are a question.
+  const schedulesBeside = (connector: ConnectorResponse | null) =>
+    activeSchedules.filter((sp) => sp.socialConnectionId !== connector?.id)
+
   const cancelAllSchedules = async () => {
     const results = await Promise.all(
       activeSchedules.map((sp) => cancelScheduledPost(sp.id))
     )
     return results.every((result) => result.outcome === "cancelled")
   }
+
+  // A status move that failed says so, in its own act's words.
+  const sayMoveFailed = (err: unknown, newStatus: PostStatus) => {
+    console.error("Failed to update post status:", err)
+    toast.error(
+      newStatus === "archived"
+        ? formatMessage({ id: "posts.card.archive_failed", defaultMessage: "Couldn’t archive" })
+        : formatMessage({ id: "posts.card.restore_failed", defaultMessage: "Couldn’t restore" }),
+      { description: err instanceof ApiError ? apiErrorText(err, intl) : undefined },
+    )
+    // The post moved on elsewhere: the list is stale.
+    if (err instanceof ApiError && err.status === 409) onPostChange()
+  }
+  const sayArchived = () =>
+    toast.success(formatMessage({ id: "composer.toast.moved_to_archive", defaultMessage: "Post moved to archive" }))
 
   // Archiving takes the post out of the queue: the server cancels every row
   // that could still fire or still needs attention (pending / reminded /
@@ -188,14 +208,10 @@ export function usePostCardActions({
         to_status: newStatus,
         platform: displayPlatform,
       })
+      if (newStatus === "archived") sayArchived()
       onPostChange()
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        toast.error(formatMessage({ id: "posts.card.archive_failed", defaultMessage: "Couldn’t archive" }), { description: apiErrorText(err, intl) })
-        onPostChange()
-        return
-      }
-      console.error("Failed to update post status:", err)
+      sayMoveFailed(err, newStatus)
     }
   }
 
@@ -219,14 +235,10 @@ export function usePostCardActions({
         }
       }
       await updatePostStatus(post.id, "archived")
+      sayArchived()
       onPostChange()
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        toast.error(formatMessage({ id: "posts.card.archive_failed", defaultMessage: "Couldn’t archive" }), { description: apiErrorText(err, intl) })
-        onPostChange()
-        return
-      }
-      console.error("Failed to archive post:", err)
+      sayMoveFailed(err, "archived")
     } finally {
       setIsWarningLoading(false)
       setShowArchiveWarning(false)
@@ -286,6 +298,12 @@ export function usePostCardActions({
       }
     } catch (err) {
       console.error("Failed to cancel schedules:", err)
+      // The question stays open to try again; some may be cancelled already.
+      toast.error(
+        formatMessage({ id: "posts.card.cancel_failed_not_posted", defaultMessage: "Couldn't cancel the deliveries, so nothing was published" }),
+        { description: err instanceof ApiError ? apiErrorText(err, intl) : undefined },
+      )
+      onPostChange()
     } finally {
       setIsWarningLoading(false)
     }
@@ -299,13 +317,23 @@ export function usePostCardActions({
     // An account that needs a reconnect says so instead of a confirm.
     if (!checkPublishNow(connector)) return
     void reviewConfirm.guard(() => {
-      if (activeSchedules.length > 0) {
+      if (schedulesBeside(connector).length > 0) {
         setPendingConnector(connector)
         setShowPostWarning(true)
       } else {
         setConfirmConnector(connector)
       }
     })()
+  }
+
+  // Publish now…, the list card's and the Compact row's: one account → its confirm; several, none
+  // or no text → the composer under Publish now, whose own checks say what is missing.
+  const publishNow = (accountIds: string[]) => {
+    const connector = accountIds.length === 1 && editedContent.trim()
+      ? connectors.find((c) => c.id === accountIds[0])
+      : undefined
+    if (connector) handleConfirmConnector(connector)
+    else setIsScheduleOpen(true, true)
   }
 
   const handleDelete = async () => {
@@ -505,13 +533,18 @@ export function usePostCardActions({
     setShowPostWarning,
     isWarningLoading,
     setPendingConnector,
+    /** What the "publish now?" question is about: the other accounts' deliveries. */
+    otherSchedules: schedulesBeside(pendingConnector),
     handleStatusChange,
     handleArchiveAndCancel,
     handleCancelScheduleClick,
     handlePostNowKeepSchedules,
     handlePostAndCancelSchedules,
     handleConfirmConnector,
+    publishNow,
     reviewConfirmDialog: reviewConfirm.dialog,
+    /** The client's approval is being read, or its confirm is open. */
+    reviewConfirmActive: reviewConfirm.active,
     handleDelete,
     handlePostToAccount,
     handleAccountChange,

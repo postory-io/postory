@@ -98,7 +98,7 @@ export function TryArt({ art, label }: { art: Art; label: string }) {
           {art.kind === "from-photo" && <Original src={art.photo} />}
           <HomeLoop media={{ poster: art.poster, webm: `${art.loop}.webm`, mp4: `${art.loop}.mp4` }} ratio="16/10" label={label} />
           {art.kind === "captions" && (
-            <div className="ta-caption">
+            <div className="ta-caption" dir="ltr">
               {TRY_CAPTIONS.map(({ network, text }) => <p key={network}><PlatformBadge platform={network} size={20} iconSize={12} />{text}</p>)}
             </div>
           )}
@@ -112,7 +112,7 @@ export function TryArt({ art, label }: { art: Art; label: string }) {
       return (
         <>
           <div className="ta-video"><Photo src={art.thumb} alt={TRY_YOUTUBE.title} /><PlatformBadge platform="youtube" size={28} iconSize={18} /></div>
-          <div className="ta-excerpt">
+          <div className="ta-excerpt" dir="ltr">
             <div className="ta-byline">
               <Photo src={TRY_AUTHORS.founderX.avatar} />
               {TRY_AUTHORS.founderX.name}<VerifiedBadge type="blue" className="size-4" />
@@ -126,7 +126,7 @@ export function TryArt({ art, label }: { art: Art; label: string }) {
       return (
         <>
           <Photo src="/images/landing/alpine.webp" />
-          <div className="ta-copy">
+          <div className="ta-copy" dir="ltr">
             <PlatformBadge platform="instagram" size={25} iconSize={15} />
             <strong>{TRY_NOTES.name}</strong>
             <p>{TRY_NOTES.opening}</p>
@@ -137,7 +137,7 @@ export function TryArt({ art, label }: { art: Art; label: string }) {
       return (
         <>
           <Photo src="/images/landing/forest-runner.jpg" />
-          <div className="ta-copy">
+          <div className="ta-copy" dir="ltr">
             <PlatformBadge platform="x" size={24} iconSize={14} />
             {TRY_THREAD.map((text) => <p key={text}>{text}</p>)}
           </div>
@@ -145,7 +145,7 @@ export function TryArt({ art, label }: { art: Art; label: string }) {
       );
     case "article":
       return (
-        <div className="ta-article">
+        <div className="ta-article" dir="ltr">
           <div><Link2 size={16} />{TRY_ARTICLE.source}<PlatformBadge platform="linkedin" size={26} iconSize={16} /></div>
           <strong>{TRY_ARTICLE.title}</strong>
           <p>{TRY_ARTICLE.opening}</p>
@@ -155,7 +155,7 @@ export function TryArt({ art, label }: { art: Art; label: string }) {
       return (
         <>
           <Photo src={TRY_CALENDAR.thumb} />
-          <div className="ta-copy">
+          <div className="ta-copy" dir="ltr">
             <CalendarDays size={23} />
             <strong>{TRY_CALENDAR.post}</strong>
             <p>{intl.formatMessage({ id: "start.band.try.art.tomorrow", defaultMessage: "Tomorrow" })}</p>
@@ -173,7 +173,7 @@ export function TryArt({ art, label }: { art: Art; label: string }) {
       return (
         <>
           <HomeLoop media={{ poster: media.poster, mp4: media.loop }} ratio="16/9" label={label} />
-          {art.clip === "vlog" && <div className="ta-copy"><b>{TRY_SCRIPT.at}</b><p>{TRY_SCRIPT.text}</p></div>}
+          {art.clip === "vlog" && <div className="ta-copy" dir="ltr"><b>{TRY_SCRIPT.at}</b><p>{TRY_SCRIPT.text}</p></div>}
         </>
       );
     }

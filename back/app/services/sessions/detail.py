@@ -239,6 +239,7 @@ def build_session_detail(
     return SessionDetailResponse(
         id=UUID(detail_id),
         created_at=datetime.now(timezone.utc),
+        title=state.get("session_name") or None,
         messages=messages,
         latest_post=latest_post,
         posts=posts,

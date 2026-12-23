@@ -1,6 +1,5 @@
 import { useEffect, useCallback, useMemo, useState } from "react"
 import { useIntl } from "react-intl"
-import { claimsDeliverySlot } from "@/components/post/scheduleRowInsight"
 import {
   isScheduleWrite,
   isSettledDelivery,
@@ -30,6 +29,7 @@ import { settingIssue } from "@/components/post/networkSettingsSchema"
 import { postTypeIssue, postTypeLabel } from "@/components/post/postTypeIssues"
 import { useMediaSizes } from "@/components/post/useMediaSizes"
 import { liveMedia } from "@/hooks/media/mediaUploadItems"
+import { sharedTextTargets } from "@/lib/accountParts"
 import type { ComposerAssistantScopeStage } from "@/components/post/composerContext"
 
 /** What a network asks before it takes the post, and where it is answered: the media, the channel's settings or a part. */
@@ -73,9 +73,7 @@ export function useComposerValidation(ctx: ComposerAssistantScopeStage) {
   const targetConnectors = useMemo<(ConnectorResponse | undefined)[]>(() => {
     const byId = (id: string | null | undefined) => connectors.find((c) => c.id === id)
     if (activeCopyTarget !== "shared") return [byId(activeCopyTarget)]
-    const inheritedTargetIds = [...variantConnectionIds].filter(
-      (id) => contentOverrides[id] === undefined && partsOverrides[id] === undefined,
-    )
+    const inheritedTargetIds = sharedTextTargets(variantConnectionIds, contentOverrides, partsOverrides)
     if (inheritedTargetIds.length > 0) return inheritedTargetIds.map(byId)
     if (selectedScheduleAccounts.size > 0) return Array.from(selectedScheduleAccounts).map(byId)
     return [byId(newPostConnectionId)]
@@ -84,7 +82,7 @@ export function useComposerValidation(ctx: ComposerAssistantScopeStage) {
   // network's limit applies to it (Bluesky's 300 stayed red after Adapt
   // gave Bluesky its own 285-character copy).
   const sharedTextUnused = activeCopyTarget === "shared" && variantConnectionIds.size > 0 &&
-    [...variantConnectionIds].every((id) => contentOverrides[id] !== undefined || partsOverrides[id] !== undefined)
+    sharedTextTargets(variantConnectionIds, contentOverrides, partsOverrides).length === 0
   const targetPlatforms = useMemo<(string | null | undefined)[]>(
     () => targetConnectors.map((connector) => connector?.platform),
     [targetConnectors],
@@ -290,7 +288,7 @@ export function useComposerValidation(ctx: ComposerAssistantScopeStage) {
     // None chosen, part 1's media decide it, as at send (Instagram's 2+ a carousel).
     const type = postTypeFor(connector, values.post_type, firstPart.images + firstPart.videos,
       firstPart.images && !firstPart.videos ? "image" : firstPart.videos && !firstPart.images ? "video" : undefined)
-    const needsMedia = mediaRequiredError(intl, connector.platform, firstPart, type)
+    const needsMedia = mediaRequiredError(intl, connector.platform, firstPart, type, values.post_type)
     if (needsMedia) return media(needsMedia)
     const imageType = imageTypeError(intl, connector.platform, partsImageMimes(parts))
     if (imageType) return media(imageType)
@@ -348,20 +346,6 @@ export function useComposerValidation(ctx: ComposerAssistantScopeStage) {
       const connector = connectors.find((item) => item.id === id)
       if (!connector) {
         errors[id] = intl.formatMessage({ id: "composer.validation.account_unavailable", defaultMessage: "Channel is no longer available" })
-        continue
-      }
-      // A delivery already queued for this account claims the slot: the API
-      // refuses a second one with 409, and before that guard the post
-      // went out twice. Reachable by unchecking the account under Schedule —
-      // which only STAGES the removal — and checking it under Publish now, so
-      // the row is still live when the batch dispatches.
-      const claim = existingRows[id]
-      if (claim && claimsDeliverySlot(claim)) {
-        // Front-loaded: the row shows it in full on a line of its own, short
-        // enough to read at a glance.
-        errors[id] = claim.approvedDelivery
-          ? intl.formatMessage({ id: "composer.validation.already_scheduled_ai", defaultMessage: "Already scheduled by an AI agent — cancel that send first" })
-          : intl.formatMessage({ id: "composer.validation.already_scheduled_here", defaultMessage: "Already scheduled here — cancel that delivery first" })
         continue
       }
       const accountParts = effectivePartsFor(id)

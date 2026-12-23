@@ -1,22 +1,28 @@
 "use client"
 
-import { Trash2 } from "lucide-react"
+import { Frame, Trash2 } from "lucide-react"
 import { useCallback, useMemo } from "react"
 import { useIntl } from "react-intl"
 
 import { MediaViewerDialog, ViewerTool, type ViewerItem } from "@/components/media/MediaViewer"
 import type { AttachmentItem } from "./useChatAttachments"
 
+/** An image of the user's own, up and ready: an element's file is the element's, a clip or a document has no background. */
+export const canPutOnBackground = (item: AttachmentItem) =>
+  item.status === "ready" && !!item.photo && !!item.previewUrl && !item.element && !item.document
+  && !(item.video || item.photo.video) && !(item.audio || item.photo.audio)
+
 /**
  * The composer's attachments in the one media viewer, opened from a tile: ← → (and the arrows) through every one that
  * has a picture, Esc or a click outside closes, Remove takes the one shown off the message (as its tile's × does) and
  * moves to the next.
  */
-export function AttachmentPreviewDialog({ items, openKey, onOpenKeyChange, remove }: {
+export function AttachmentPreviewDialog({ items, openKey, onOpenKeyChange, remove, putOnBackground }: {
   items: AttachmentItem[]
   openKey: string | null
   onOpenKeyChange: (key: string | null) => void
   remove: (key: string) => void
+  putOnBackground?: (item: AttachmentItem) => void
 }) {
   const intl = useIntl()
   const viewable = useMemo(() => items.filter((item) => item.previewUrl && item.status !== "error"), [items])
@@ -50,10 +56,18 @@ export function AttachmentPreviewDialog({ items, openKey, onOpenKeyChange, remov
       index={Math.max(index, 0)}
       onIndexChange={step}
       tools={(
+        <>
+        {shown && putOnBackground && canPutOnBackground(shown) && (
+          <ViewerTool label={intl.formatMessage({ id: "backdrop.action", defaultMessage: "Put on a background" })}
+            testId="chat-attachment-preview-backdrop" onClick={() => putOnBackground(shown)}>
+            <Frame className="size-4" aria-hidden />
+          </ViewerTool>
+        )}
         <ViewerTool label={intl.formatMessage({ id: "chat.attach.remove_from_message", defaultMessage: "Remove from message" })} danger
           testId="chat-attachment-preview-remove" onClick={removeShown}>
           <Trash2 className="size-4" aria-hidden />
         </ViewerTool>
+        </>
       )}
     />
   )

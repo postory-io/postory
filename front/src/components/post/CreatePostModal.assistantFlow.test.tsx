@@ -184,6 +184,31 @@ describe("the assistant's suggestions", () => {
     expect(within(threadsTab).queryByTestId("composer-version-ai")).not.toBeInTheDocument()
   })
 
+  it("the shared text is written for the channels that take it, not for one with its own version", async () => {
+    const own = { target: true, contentOverride: "X's own words." }
+    const cases = [
+      // X keeps its own version: Threads alone takes the shared text.
+      { settings: { [x.id]: own, [threads.id]: { target: true } }, connection: threads.id, limits: [500] },
+      // Both do: it goes nowhere yet, so no channel and no limit.
+      { settings: { [x.id]: own, [threads.id]: { target: true, contentOverride: "Threads' own." } }, connection: null, limits: undefined },
+    ]
+    for (const { settings, connection, limits } of cases) {
+      const requests = answering({ reply: "Better.", new_parts: ["Better words."] })
+      const user = userEvent.setup({ delay: null })
+      const { unmount } = openModal([x, threads], makePost({ content: "Shared words.", socialConnectionId: x.id, perConnectionSettings: settings }))
+      await planRead()
+      await user.click(screen.getByRole("button", { name: "AI assistant" }))
+      await user.click(screen.getByRole("button", { name: "Improve" }))
+      await waitFor(async () => expect(await requests.count("/api/assistant/edit")).toBe(1))
+      const [request] = await requests.matching("/api/assistant/edit")
+      const body = request.jsonBody as { social_connection_id: string | null; channels?: { char_limit: number }[]; target_char_limit?: number }
+      expect(body.social_connection_id).toBe(connection)
+      expect(body.channels?.map((channel) => channel.char_limit)).toEqual(limits)
+      expect(body.target_char_limit).toBeUndefined()
+      unmount()
+    }
+  })
+
   it("once every channel has its own version, the shared text answers to no network's limit", async () => {
     // After Adapt gave Bluesky its own copy, Bluesky's 300 stayed red on All channels.
     const bluesky = makeBlueskyConnector({ platform_username: "carol.bsky.social" })

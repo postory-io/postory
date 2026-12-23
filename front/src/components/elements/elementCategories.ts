@@ -39,7 +39,7 @@ export function categoryCopy(intl: IntlShape, category: ElementCategory): { labe
     case "brand":
       return {
         label: intl.formatMessage({ id: "elements.category.brand", defaultMessage: "Brand" }),
-        hint: intl.formatMessage({ id: "elements.category.brand_hint", defaultMessage: "Your logo, colors, fonts and visual look. Images and videos use the logo where it fits and follow the colors and look." }),
+        hint: intl.formatMessage({ id: "elements.category.brand_hint", defaultMessage: "Your logo, colors, fonts, look and backgrounds. Images and videos use the logo where it fits and follow the colors and look." }),
       };
     case "voice":
       return {
@@ -85,7 +85,7 @@ export function categoryPrompts(intl: IntlShape, category: ElementCategory | nul
       return {
         slug: "acme",
         name: intl.formatMessage({ id: "elements.prompt.brand_name", defaultMessage: "e.g. Acme logo & colors" }),
-        files: intl.formatMessage({ id: "elements.prompt.brand_files", defaultMessage: "Your logo, a brand board or a sample in your style" }),
+        files: intl.formatMessage({ id: "elements.prompt.brand_files", defaultMessage: "Your logo, a brand board, a background for your screenshots or a sample in your style" }),
         text: intl.formatMessage({ id: "elements.prompt.brand_text", defaultMessage: "Your colors (#hex), fonts and tone. Images and videos follow them and show your logo where it fits." }),
       };
     case "voice":

@@ -98,6 +98,25 @@ export function isSettledDelivery(status: ScheduledPostStatus): boolean {
 }
 
 /**
+ * Publish now may send this account a fresh delivery: a queued one gives way on the server
+ * (`back/app/services/publish/takeover.py`). Never one already out or on its way,
+ * nor one the network may hold already (live thread parts, an outcome it never confirmed: the
+ * server's `may_be_live`) — only that row's own retry resumes it.
+ */
+export function publishNowTakes(
+  row: Pick<ScheduledPost, "status" | "publishedPartCount" | "failureCode" | "mediaReason"> | undefined,
+): boolean {
+  if (!row) return true
+  if (isSettledDelivery(row.status) || (row.publishedPartCount ?? 0) > 0) return false
+  return row.failureCode !== "outcome_unconfirmed" && row.mediaReason !== "youtube_upload_unconfirmed"
+}
+
+/** A delivery still queued (or a reminder still open), which a Publish now cancels. */
+export function isQueuedDelivery(status: ScheduledPostStatus | undefined): boolean {
+  return status === "pending" || status === "reminded"
+}
+
+/**
  * A row the footer's one time may move: a delivery still planned. A released
  * (cancelled, skipped), failed or reminded row is moved only by its own time
  * in the per-channel list — a shared-time change re-arming a channel the user

@@ -758,6 +758,35 @@ def test_batch_does_not_archive_post_with_pending_scheduled_delivery(batch_db: S
     assert post.status == "scheduled"
 
 
+def test_batch_replaces_the_queued_deliveries_of_the_accounts_it_sends_to(
+    batch_client, batch_db, monkeypatch
+):
+    """Publish now on a scheduled post, three accounts at once — two of them."""
+    user, connections, post = _seed(batch_db)
+    post.status = "scheduled"
+    when = datetime.now(timezone.utc) + timedelta(hours=2)
+    for connection in connections:
+        batch_db.add(ScheduledPost(
+            user_id=user.id, post_id=post.id, social_connection_id=connection.id,
+            scheduled_at=when, status="pending", mode="auto",
+        ))
+    sent = []
+    monkeypatch.setattr(publish_batch.publish_post_task, "delay",
+                        lambda **kw: sent.append(kw) or SimpleNamespace(id=f"sent-{len(sent)}"))
+    monkeypatch.setattr(publish_batch, "try_acquire_publish_task", lambda *_args: True)
+    batch_db.commit()
+
+    response = batch_client.post("/api/publish-tasks/batch", headers=auth_headers(user),
+        json={"post_id": str(post.id), "connection_ids": [str(c.id) for c in connections[:2]]})
+
+    assert response.status_code == 200, response.text
+    assert len(sent) == 2
+    batch_db.expire_all()
+    left = batch_db.query(ScheduledPost).filter(ScheduledPost.post_id == post.id).all()
+    assert [row.social_connection_id for row in left] == [connections[2].id]
+    assert batch_db.get(Post, post.id).status == "scheduled"
+
+
 def test_failures_returns_only_latest_unresolved_batch_targets(
     batch_client: TestClient, batch_db: Session
 ):

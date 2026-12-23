@@ -92,7 +92,7 @@ def test_every_card_sits_on_a_read_tool_or_a_declared_display_only_host():
         "duplicate_draft",  # The copy answers as other draft writes, its card included
         "attach_media_from_library",  # 12-12: the post with the picture or video just put on it
         # The media card shows a saved file.
-        "save_media_to_library", "save_video_frame", "edit_audio",
+        "save_media_to_library", "save_video_frame", "edit_audio", "put_image_on_background",
         "save_element",  # 12-12: the saved character or place, its pictures
         # 12-12: the generation card shows an AI image's or video's price, making and result.
         "generate_image", "generate_video", "edit_video", "upscale_video", "change_video",

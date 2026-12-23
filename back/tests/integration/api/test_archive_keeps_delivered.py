@@ -83,6 +83,20 @@ def test_remove_all_spares_posts_that_went_out(client, db, user, as_user, x_conn
     assert str(kept[0]) in _ids(client, as_user, "published")
 
 
+@pytest.mark.parametrize("query", [
+    "status=archived&q=launch", "status=archived&connection_id=none", "status=archived&label_id=x",
+    "status=archived&date_from=2026-12-01T00:00:00Z", "status=draft", "status=scheduled", "",
+])
+def test_remove_all_refuses_what_it_cannot_apply(client, db, user, as_user, query):
+    """A filter it would ignore, or another status, deletes nothing (review CALENDAR-01)."""
+    kept = [make_post(db, user, status=s).id for s in ("archived", "draft", "scheduled")]
+    db.commit()
+
+    assert client.delete(f"/api/posts?{query}", headers=as_user).status_code == 422
+    db.expire_all()
+    assert all(db.get(Post, pid) is not None for pid in kept)
+
+
 def test_archive_delete_refuses_a_post_published_shows_or_whose_delete_drops_a_delivery(
     client, db, user, as_user, x_connection
 ):

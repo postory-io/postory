@@ -4,6 +4,7 @@ import { useIntl } from "react-intl";
 
 import { StatCard } from "@/components/cards/StatCard";
 import { FAINT } from "@/components/cards/cardStyles";
+import { compactPluralBasis } from "@/components/connectors/connectorInsightsFormat";
 import { cn } from "@/lib/utils";
 import type { AnalyticsOverview } from "@/services/analytics";
 
@@ -33,13 +34,15 @@ export function FormatsSplit({ overview }: { overview: AnalyticsOverview }) {
         <ul className="flex flex-col gap-3 px-5 pb-5 pt-1">
           {rows.map((row) => {
             const avg = row.avg_engagement ?? 0;
+            const avgText = intl.formatNumber(avg, { maximumFractionDigits: 1 });
             const share = total ? row.items / total : 0;
             return (
-              <li key={row.media_type} className="flex flex-col gap-1.5" data-testid={`analytics-format-${row.media_type}`}>
+              <li key={row.media_type} className="@container flex flex-col gap-1.5" data-testid={`analytics-format-${row.media_type}`}>
                 <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                  <span className="min-w-0 truncate font-medium text-foreground">
+                  {/* A narrow row puts the share under the name: every number stays whole. */}
+                  <span className="flex min-w-0 flex-col gap-x-2 font-medium text-foreground @md:flex-row @md:items-baseline">
                     {mediaTypeLabel(intl, row.media_type)}
-                    <span className="ml-2 font-normal text-muted-foreground">
+                    <span className="font-normal text-muted-foreground">
                       {intl.formatMessage(
                         {
                           id: "analytics.formats.posts",
@@ -49,10 +52,10 @@ export function FormatsSplit({ overview }: { overview: AnalyticsOverview }) {
                       )}
                     </span>
                   </span>
-                  <span className="shrink-0 tabular-nums text-muted-foreground">
+                  <span className="text-end tabular-nums text-muted-foreground">
                     {intl.formatMessage(
-                      { id: "analytics.formats.avg", defaultMessage: "{avg} engagements/post" },
-                      { avg: intl.formatNumber(avg, { maximumFractionDigits: 1 }) },
+                      { id: "analytics.formats.avg", defaultMessage: "{avg} {n, plural, one {engagement} other {engagements}}/post" },
+                      { avg: avgText, n: compactPluralBasis(Math.round(avg * 10) / 10) },
                     )}
                   </span>
                 </div>

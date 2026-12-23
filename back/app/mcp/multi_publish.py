@@ -37,7 +37,7 @@ def preflight_all(db, caller, user, post) -> Optional[dict]:
     account (the caller then answers as for any one-account draft)."""
     from app.mcp import draft_accounts
     from app.mcp.bulk_drafts_ops import _refusals
-    from app.mcp.default_account import label_for
+    from app.mcp.default_account import label
     from app.mcp.errors import error_body
     from app.mcp.publish_ops import preflight_body
 
@@ -48,7 +48,7 @@ def preflight_all(db, caller, user, post) -> Optional[dict]:
     for target in targets:
         head = {
             "connection_id": str(target.id),
-            "label": label_for(target.platform, target.platform_username),
+            "label": label(target),
         }
         try:
             body = preflight_body(db, caller, user, post, target)

@@ -155,3 +155,11 @@ def client_identity_for_row(row: Any) -> Optional[ClientIdentity]:
     if db is None:
         return None
     return client_identity_for_grant(db, grant_id)
+
+
+def author_fields(post: Any, delivery: Any) -> dict:
+    """``created_via`` and the client fields a delivery's card names as its author: who
+    wrote the post, as one unit, never who scheduled or sent it (the user schedules
+    the agent's post); the delivery's own for a post from before provenance was kept."""
+    row = post if getattr(post, "created_via", None) else delivery
+    return {"created_via": row.created_via, **identity_fields(client_identity_for_row(row))}

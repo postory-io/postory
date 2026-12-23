@@ -191,7 +191,7 @@ def expand_deliveries(db, user, items: list, cap: int) -> list:
     2+ accounts becomes one delivery per account (``connection_id``,
     ``label``), primary first; a one-account item is left as it is. The
     batch cap counts deliveries, so past ``cap`` the whole batch is refused."""
-    from app.mcp.default_account import label_for
+    from app.mcp.default_account import label
     from app.models.post import Post
 
     out: list = []
@@ -204,7 +204,7 @@ def expand_deliveries(db, user, items: list, cap: int) -> list:
             out.append(item)
             continue
         out.extend(
-            {**item, "connection_id": c.id, "label": label_for(c.platform, c.platform_username)}
+            {**item, "connection_id": c.id, "label": label(c)}
             for c in targets
         )
     if len(out) > cap:

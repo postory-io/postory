@@ -1,10 +1,11 @@
 "use client"
 
-import { useState } from "react"
 import { Clapperboard } from "lucide-react"
 import { useIntl } from "react-intl"
 import { withAudioCap, type MediaTarget } from "@/lib/networkLimits"
 import { AiVideoDialog } from "@/components/media/AiVideoDialog"
+import { PostVideoStatusLabel, usePostVideos } from "@/components/media/usePostVideos"
+import { Button } from "@/components/ui/button"
 import { RiImageAiLine } from "@/components/ui/reactIconsSubset"
 import { PartMediaMenu } from "@/components/post/PartCard"
 import { liveMedia } from "@/hooks/media/mediaUploadItems"
@@ -33,9 +34,8 @@ export function PostCardMediaMenu({
   generateDisabled?: boolean
 }) {
   const { formatMessage } = useIntl()
-  // Generate video with AI…: the dialog for this post, kept mounted once opened so a video still being made lands.
-  const [videoOpen, setVideoOpen] = useState(false)
-  const [videoMounted, setVideoMounted] = useState(false)
+  // Generate video with AI…: the dialog for this post, and the videos still being made for it.
+  const videos = usePostVideos(onGenerate ? mediaUpload.resolvedDbPostId : null)
   const live = liveMedia(mediaUpload.media)
   const count = live.length
   // A failed tile holds no file and takes no place: its Retry checks the limits itself.
@@ -72,10 +72,7 @@ export function PostCardMediaMenu({
       icon: <Clapperboard className="size-4" aria-hidden />,
       label: formatMessage({ id: "ai_video.chat.post_card_generate", defaultMessage: "Generate video with AI…" }),
       disabled: generateDisabled,
-      onSelect: () => {
-        setVideoMounted(true)
-        setVideoOpen(true)
-      },
+      onSelect: videos.show,
     },
   ] : undefined
 
@@ -102,11 +99,16 @@ export function PostCardMediaMenu({
         chat={postId ? { postId } : undefined}
         extras={generate}
       />
-      {videoMounted && (
+      {videos.status && (
+        <Button type="button" variant="ghost" size="sm" onClick={videos.show} data-testid="post-card-video-status"
+          className="h-8 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground has-[>svg]:px-2">
+          <PostVideoStatusLabel status={videos.status} />
+        </Button>
+      )}
+      {videos.mounted && (
         <AiVideoDialog
           source="chat_card"
-          open={videoOpen}
-          onOpenChange={setVideoOpen}
+          {...videos.window}
           target={{ kind: "post", ensurePostId: mediaUpload.ensureShadowPost }}
           freePlaces={videoFreePlaces(freePlaces, mediaUpload.media, mediaTargets)}
           onGenerated={(generation) => {

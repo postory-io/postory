@@ -523,6 +523,9 @@ export async function createPostFromSession(
   }
 }
 
+/** A library image that takes an attachment's picture (`services/posts/media_swap.py`). */
+export type MediaSwap = components["schemas"]["MediaSwap"]
+
 export interface UpdatePostInput extends PostPartsExtras {
   content?: string
   /** Replace-all: full new ordered list of parts (with per-part media). 1 entry converts a thread back to a single post. */
@@ -540,6 +543,8 @@ export interface UpdatePostInput extends PostPartsExtras {
   connectionPartsOverrides?: Record<string, Array<{ content: string }> | null>
   /** Per-account Threads/X publishing options. */
   connectionPlatformSettings?: Record<string, ConnectionPlatformSettingsInput>
+  /** Images that take an attachment's picture with this save; the attachment stays the same one. */
+  mediaSwaps?: MediaSwap[]
   /** Refuse (409 `post_status_changed`) unless the post is still in this status — a stale calendar card's guard. */
   expectStatus?: PostStatus
   /** Refuse (409 `post_changed`) unless the post's date is still this one — a calendar draft's move and Undo. */
@@ -562,6 +567,7 @@ export async function updatePost(
   if (input.shareWithFollowers !== undefined) body.share_with_followers = input.shareWithFollowers
   if (input.isGhost !== undefined) body.is_ghost = input.isGhost
   if (input.eventDate !== undefined) body.event_date = input.eventDate
+  if (input.mediaSwaps?.length) body.media_swaps = input.mediaSwaps
   if (input.expectStatus !== undefined) body.expect_status = input.expectStatus
   if (input.expectEventDate !== undefined) body.expect_event_date = input.expectEventDate
   if (input.expectEditVersion !== undefined) body.expect_edit_version = input.expectEditVersion
@@ -619,8 +625,8 @@ export async function deletePost(postId: string, opts?: { undeliveredOnly?: bool
   await apiRequest<void>(`/api/posts/${postId}${query}`, { method: "DELETE" })
 }
 
-/** Delete all posts with a given status */
-export async function deleteAllPostsByStatus(status: PostStatus): Promise<void> {
+/** Delete the whole Archive for good. It takes no filter: the server refuses any other parameter or status. */
+export async function deleteAllPostsByStatus(status: "archived"): Promise<void> {
   await apiRequest<void>(`/api/posts?status=${status}`, { method: "DELETE" })
 }
 

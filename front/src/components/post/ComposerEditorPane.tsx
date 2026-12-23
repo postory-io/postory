@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { MediaGallery } from "@/components/post/MediaGallery"
 import { pickReplacementMedia } from "@/components/post/pickReplacementMedia"
 import { MediaAltBadge } from "@/components/post/MediaAltBadge"
+import { MediaBackdropBadge } from "@/components/post/MediaBackdropBadge"
 import { MentionAutocomplete } from "@/components/mentions/MentionAutocomplete"
 import { ReadOnlyFirstComment } from "@/components/post/AccountTabExtras"
 import { chainsReplies } from "@/lib/deliveryPlanPreview"
@@ -61,7 +62,7 @@ export function ComposerEditorPane({ c, labels }: { c: ComposerView; labels: Pos
     activeComposerConnector, threadingAllowed, partMode, threadDisabledReason, activeThreadInitialParts, threadBlockedByGhost,
     threadSettingsTooltip, handleThreadChange, handleUnthread, handleAddPart, initialPost, sessionId,
     firstComment, setFirstComment, firstCommentDelaySeconds, setFirstCommentDelaySeconds,
-    effectivePartsFor, appendLibraryMedia, updateNewPostMedia, canonicalParts, commentOverrides,
+    effectivePartsFor, appendLibraryMedia, updateComposerMedia, stageMediaPicture, canonicalParts, commentOverrides,
     hasTargetPlatform, targetConnectors, sharedTextUnused, autoPlug, setAutoPlug,
     composerMaxVideos, mediaIsUploading, threadMedia, threadInitialParts,
   } = c
@@ -164,21 +165,29 @@ export function ComposerEditorPane({ c, labels }: { c: ComposerView; labels: Pos
   const addPartBlocked = !threadingAllowed || threadBlockedByGhost || assistantBusy || singleUploadRunning
   const hydrated = (!initialPost || draftPostId === initialPost.id) && c.planResolved
   const addPartFirst = c.initialStep === "add_part" && hydrated && !inherited && !addPartBlocked
+  // A new part takes the cursor, unless the user went elsewhere before it mounted.
+  const addPartAndFocus = () => {
+    const pane = document.querySelector("[data-testid='composer-editor-pane']")
+    const before = pane?.querySelectorAll("[data-testid='thread-part']").length ?? 0
+    const from = document.activeElement
+    handleAddPart()
+    // The new part mounts a frame or two later (a single post remounts as a thread).
+    let tries = 0
+    const focusNew = () => {
+      const now = document.activeElement
+      // The dialog itself holds the focus when the focused field was unmounted.
+      if (now && now !== from && !now.contains(pane)) return
+      const parts = pane?.querySelectorAll<HTMLElement>("[data-testid='thread-part']") ?? []
+      if (parts.length > before) parts[parts.length - 1].querySelector("textarea")?.focus()
+      else if (tries++ < 20) requestAnimationFrame(focusNew)
+    }
+    requestAnimationFrame(focusNew)
+  }
   useEffect(() => {
     if (!addPartFirst) return
     const frame = requestAnimationFrame(() => {
       if (!c.takeInitialStep("add_part")) return
-      const pane = document.querySelector("[data-testid='composer-editor-pane']")
-      const before = pane?.querySelectorAll("[data-testid='thread-part']").length ?? 0
-      handleAddPart()
-      // The new part mounts a frame or two later (a single post remounts as a thread).
-      let tries = 0
-      const focusNew = () => {
-        const parts = pane?.querySelectorAll<HTMLElement>("[data-testid='thread-part']") ?? []
-        if (parts.length > before) parts[parts.length - 1].querySelector("textarea")?.focus()
-        else if (tries++ < 20) requestAnimationFrame(focusNew)
-      }
-      requestAnimationFrame(focusNew)
+      addPartAndFocus()
     })
     return () => cancelAnimationFrame(frame)
     // Once, when the editor is ready: the handlers' later identities never re-run it.
@@ -188,14 +197,18 @@ export function ComposerEditorPane({ c, labels }: { c: ComposerView; labels: Pos
     && chainsReplies(activeComposerConnector?.platform) && chainTargets.length > 0
     && !!(commentOverrides[activeCopyTarget] ?? firstComment).trim()
   const pickedPart = c.assistantOpen ? c.assistantPart : null
-  const altBadge = (item: PostMedia) => mediaPostId && item.mediaType === "image" ? (
-    <MediaAltBadge
-      postId={mediaPostId}
-      media={item}
-      platforms={altPlatforms}
-      sessionId={sessionId}
-      onSaved={updateNewPostMedia}
-    />
+  const imageBadges = (item: PostMedia) => mediaPostId && item.mediaType === "image" ? (
+    <>
+      <MediaAltBadge
+        postId={mediaPostId}
+        media={item}
+        platforms={altPlatforms}
+        sessionId={sessionId}
+        onSaved={updateComposerMedia}
+      />
+      {/* The post's own picture, so where its files are changed: the shared tab, and not while the assistant works. */}
+      {activeCopyTarget === "shared" && !assistantBusy && <MediaBackdropBadge item={item} onChanged={stageMediaPicture} />}
+    </>
   ) : null
 
   return (
@@ -272,6 +285,8 @@ export function ComposerEditorPane({ c, labels }: { c: ComposerView; labels: Pos
               handleThreadChange(parts)
             }}
             onMediaChange={activeCopyTarget === "shared" ? setThreadMedia : undefined}
+            onMediaUpdated={updateComposerMedia}
+            onPictureStaged={activeCopyTarget === "shared" && !assistantBusy ? stageMediaPicture : undefined}
             // The shared parts' uploads outlive this editor: a tab switch
             // mid-upload lands the file in its part.
             uploads={activeCopyTarget === "shared" ? threadUploads : undefined}
@@ -394,7 +409,7 @@ export function ComposerEditorPane({ c, labels }: { c: ComposerView; labels: Pos
                       },
                     }}
                     isEditable={activeCopyTarget === "shared"}
-                    renderBadge={altBadge}
+                    renderBadge={imageBadges}
                     platform={mediaPlatform}
                     density="editor"
                   />
@@ -450,7 +465,7 @@ export function ComposerEditorPane({ c, labels }: { c: ComposerView; labels: Pos
                     variant="outline"
                     size="sm"
                     data-testid="composer-add-part"
-                    onClick={handleAddPart}
+                    onClick={addPartAndFocus}
                     disabled={addPartBlocked}
                     aria-describedby={threadDisabledReason ? "composer-add-part-reason" : undefined}
                     className="h-8 gap-1.5 px-2.5 text-xs"
@@ -531,12 +546,12 @@ export function ComposerEditorPane({ c, labels }: { c: ComposerView; labels: Pos
           />
         )}
         {!sessionId && labels.length > 0 && <div className="mt-3"><ComposerLabelChips labels={labels} /></div>}
-      </div>
-
-      {/* The channel's network settings (topic, community, reply controls…):
-          one collapsed block under the text, never above it. */}
-      <div className="shrink-0">
-        <ComposerNetworkSettings c={c} />
+        {/* The channel's network settings (topic, community, reply controls…):
+            one collapsed block under the text, never above it.
+            They scroll with the text: opened, a long form left it no height. */}
+        <div className="mt-3">
+          <ComposerNetworkSettings c={c} />
+        </div>
       </div>
 
       <ComposerToolbar c={c} />

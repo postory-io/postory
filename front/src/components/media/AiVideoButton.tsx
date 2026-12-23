@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useState } from "react"
+import { useCallback } from "react"
 import { Clapperboard } from "lucide-react"
 import { useIntl } from "react-intl"
 
@@ -11,10 +11,13 @@ import type { AttachedMedia } from "@/services/mediaLibrary"
 
 import { AiVideoDialog } from "./AiVideoDialog"
 import type { AiVideoSource } from "./useAiVideoForm"
+import { PostVideoStatusLabel, usePostVideos } from "./usePostVideos"
 
 interface AiVideoButtonProps {
   /** Makes (or returns) the post the video lands on. */
   ensurePostId: () => Promise<string>
+  /** The saved post whose videos still being made this part's window follows; none: only the ones it starts. */
+  postId?: string | null
   /** A thread part other than the first; omitted = part 1. */
   segmentId?: string | null
   /** A part only the composer has: on no part until the save lists it. */
@@ -40,12 +43,11 @@ interface AiVideoButtonProps {
  * take went to the library (the dialog says so).
  */
 export function AiVideoButton({
-  ensurePostId, segmentId, unplaced, postText, disabled = false, tooltip, onGenerated, source = "post_editor", label,
+  ensurePostId, postId, segmentId, unplaced, postText, disabled = false, tooltip, onGenerated, source = "post_editor", label,
   labelClassName = "max-sm:sr-only", freePlaces,
 }: AiVideoButtonProps) {
   const intl = useIntl()
-  const [open, setOpen] = useState(false)
-  const [mounted, setMounted] = useState(false)
+  const videos = usePostVideos(postId, segmentId ?? null)
   const name = intl.formatMessage({ id: "composer.media.generate_video", defaultMessage: "Generate video" })
 
   const handleGenerated = useCallback((generation: AiVideoGeneration) => {
@@ -64,24 +66,26 @@ export function AiVideoButton({
               data-testid="composer-ai-video"
               onClick={(e) => {
                 e.stopPropagation()
-                setMounted(true)
-                setOpen(true)
+                videos.show()
               }}
-              disabled={disabled}
+              disabled={disabled && !videos.status}
               className="h-8 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground has-[>svg]:px-2"
             >
-              <Clapperboard className="size-4" aria-hidden />
-              <span className={labelClassName}>{label}</span>
+              {videos.status ? <PostVideoStatusLabel status={videos.status} className={labelClassName} /> : (
+                <>
+                  <Clapperboard className="size-4" aria-hidden />
+                  <span className={labelClassName}>{label}</span>
+                </>
+              )}
             </Button>
           </span>
         </TooltipTrigger>
         <TooltipContent>{tooltip || name}</TooltipContent>
       </Tooltip>
-      {mounted && (
+      {videos.mounted && (
         <AiVideoDialog
           source={source}
-          open={open}
-          onOpenChange={setOpen}
+          {...videos.window}
           target={{ kind: "post", ensurePostId, segmentId, unplaced, postText }}
           onGenerated={handleGenerated}
           freePlaces={freePlaces}

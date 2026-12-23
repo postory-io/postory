@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AI_VIDEO_START_REFUSALS } from "@/components/media/aiVideoText";
-import { rateLimitedUntil } from "@/components/media/useAiImageGeneration";
+import { videoStartLimits, type VideoStartLimits } from "@/components/media/useAiVideoGeneration";
 import { reportClientError } from "@/lib/reportClientError";
 import { ApiError, apiRequest, isLimitError } from "@/services/api";
 import { getAiVideoGeneration, startUpscale, type AiVideoGeneration, type AiVideoReferenceRef } from "@/services/aiVideos";
@@ -118,7 +118,6 @@ export async function startCardVideo({ video, sessionId, offerId, override, repl
 
 /** A start refused before anything was paid: its code, for the card's words. */
 export function startRefusalCode(err: unknown): string {
-  if (rateLimitedUntil(err) !== undefined) return "rate_limited";
   if (err instanceof ApiError && err.code && AI_VIDEO_START_REFUSALS.has(err.code)) return err.code;
   return "start_failed";
 }
@@ -144,7 +143,13 @@ export const videoRunning = (g: ChatVideoGeneration | null | undefined) =>
 export type VideoCardRun =
   | { kind: "idle" }
   | { kind: "starting" }
-  | { kind: "refused"; code: string };
+  | ({ kind: "refused"; code: string } & VideoStartLimits);
+
+/** The limits a failed or refused card's words name (`aiVideoFailureText`): this press's, else the card's own. */
+export function cardLimits(run: VideoCardRun, generation: ChatVideoGeneration | null | undefined): VideoStartLimits {
+  if (run.kind === "refused") return { retryAt: run.retryAt, limit: run.limit };
+  return { retryAt: generation?.retryAt ? Date.parse(generation.retryAt) : null, limit: null };
+}
 
 /**
  * A card's click and its progress. `generation` is the newest one: the card's (read on
@@ -229,7 +234,7 @@ export function useVideoCardRun(cardGeneration: ChatVideoGeneration | null, onSe
       if (isLimitError(err)) return setRun({ kind: "idle" });
       const code = startRefusalCode(err);
       if (code === "start_failed") reportClientError("start chat video generation", err);
-      setRun({ kind: "refused", code });
+      setRun({ kind: "refused", code, ...videoStartLimits(err) });
     }
   }, []);
 

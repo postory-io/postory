@@ -21,7 +21,6 @@ import {
 import { backendIso } from "@/test/support/time"
 
 import {
-  claimsDeliverySlot,
   customizedConnectionIds,
   effectivePartsFor,
   firstPartOverride,
@@ -336,41 +335,5 @@ describe("isInFlightRow", () => {
     ).toBe(true)
     expect(isInFlightRow(makeScheduledPost({ status: "published" }), now)).toBe(false)
     expect(isInFlightRow(makeScheduledPost({ status: "failed" }), now)).toBe(false)
-  })
-})
-
-/**
- * The FE mirror of `back/app/services/publish/claims.py`. Getting the reminder
- * case wrong breaks "Remind to post" outright: the publish the reminder asks for
- * would be the one refused.
- */
-describe("claimsDeliverySlot", () => {
-  test("a queued AUTO row claims the slot — a second publish there is a 409", () => {
-    expect(
-      claimsDeliverySlot(makeScheduledPost({ status: "pending", mode: "auto" })),
-    ).toBe(true)
-  })
-
-  test("a queued REMINDER row does not — it never sends by itself", () => {
-    expect(
-      claimsDeliverySlot(makeScheduledPost({ status: "pending", mode: "reminder" })),
-    ).toBe(false)
-    expect(
-      claimsDeliverySlot(makeScheduledPost({ status: "reminded", mode: "reminder" })),
-    ).toBe(false)
-  })
-
-  test("a publishing row claims it in EITHER mode — it is at the platform now", () => {
-    for (const mode of ["auto", "reminder"] as const) {
-      expect(claimsDeliverySlot(makeScheduledPost({ status: "publishing", mode }))).toBe(
-        true,
-      )
-    }
-  })
-
-  test("a settled or failed row claims nothing", () => {
-    for (const status of ["published", "failed", "cancelled", "skipped"] as const) {
-      expect(claimsDeliverySlot(makeScheduledPost({ status }))).toBe(false)
-    }
   })
 })

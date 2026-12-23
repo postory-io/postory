@@ -6,6 +6,7 @@ import { useIntl } from "react-intl";
 import { StatCard } from "@/components/cards/StatCard";
 import { FAINT, FOCUS, HAIRLINES, HOVER_WELL } from "@/components/cards/cardStyles";
 import { PUBLIC_ONLY_TEXT } from "@/components/connectors/data/publicOnlyText";
+import { compactPluralBasis } from "@/components/connectors/connectorInsightsFormat";
 import { cn } from "@/lib/utils";
 import type { AnalyticsOverview, AnalyticsTopPost } from "@/services/analytics";
 
@@ -27,15 +28,15 @@ function PostRow({ post, rank, views, tz }: { post: AnalyticsTopPost; rank: numb
           {views && post.views != null && (
             <span>
               {intl.formatMessage(
-                { id: "analytics.top.views", defaultMessage: "{count} views" },
-                { count: compactNumber(intl, post.views) },
+                { id: "analytics.top.views", defaultMessage: "{count} {n, plural, one {view} other {views}}" },
+                { count: compactNumber(intl, post.views), n: compactPluralBasis(post.views) },
               )}
             </span>
           )}
           <span>
             {intl.formatMessage(
-              { id: "analytics.top.engagements", defaultMessage: "{count} engagements" },
-              { count: compactNumber(intl, post.engagement) },
+              { id: "analytics.top.engagements", defaultMessage: "{count} {n, plural, one {engagement} other {engagements}}" },
+              { count: compactNumber(intl, post.engagement), n: compactPluralBasis(post.engagement) },
             )}
           </span>
         </span>

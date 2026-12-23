@@ -4,8 +4,8 @@ The numbers are ``services/x_data/performance.py``'s; this module resolves the
 account and the user's clock, maps a bad period onto ``invalid_argument``, and
 adds what every archive read carries — the ``freshness`` block — plus one note
 when the counts are known to be low, and what the daily metric history says
-over the period (``services/analytics_overview``): ``followers`` (start, end,
-change; left out before any follower reading) and ``observed`` (the days
+over the period (``services/analytics_overview``): ``followers`` (start, end and
+the day it was read, change; left out before any follower reading) and ``observed`` (the days
 Postory read the counts, what each reading added, ``history_since``).
 
 Several accounts, none named and no default: every one at once, short
@@ -122,6 +122,17 @@ def _uncovered_previous(body: dict, stream: str, held: Optional[datetime]) -> Op
     )
 
 
+def _followers_note(body: dict) -> Optional[str]:
+    """Why ``followers.change`` is null: one reading is a count, not a change."""
+    followers = body.get("followers")
+    if not followers or followers["change"] is not None:
+        return None
+    return (
+        f"Followers: {followers['end']} is the count read on {followers['end_date']}; there is "
+        "no second reading to compare it with in this period, so the change is not known, not zero."
+    )
+
+
 def _platform_note(body: dict, platform: Optional[str], period) -> Optional[str]:
     """What the platform cannot count, said once (``x_data/platform_metrics``)."""
     if platform == "bluesky":
@@ -144,6 +155,7 @@ def _history(db, connection_id: UUID, period, stream: str, views: bool) -> dict:
         out["followers"] = {
             "start": account["start"],
             "end": account["end"],
+            "end_date": account["end_date"],
             "change": account["change"],
             "daily": [
                 {"date": d["date"], "followers": d["followers"]}
@@ -190,6 +202,7 @@ def _summary(db, caller: McpCaller, connection, period, stream: str, compare_pre
         n for n in (
             _platform_note(body, platform, period),
             _note(body, stream, has_import, rest=caller.transport == "rest"),
+            _followers_note(body),
             _thin_previous(body, stream),
             _uncovered_previous(
                 body, stream, history_coverage.held_since(db, connection, stream)
@@ -243,7 +256,7 @@ def _account_line(connection, body: dict) -> dict:
         entry["change_pct"] = change
     followers = body.get("followers")
     if followers:
-        entry["followers"] = {k: followers[k] for k in ("start", "end", "change")}
+        entry["followers"] = {k: followers[k] for k in ("start", "end", "end_date", "change")}
     if body.get("views_available") is False:
         entry["views_available"] = False
     no_metrics = (body.get("excluded") or {}).get("no_metrics")
@@ -277,7 +290,13 @@ def performance_accounts(
             "totals": {k: sum(a["totals"].get(k) or 0 for a in accounts) for k in ACCOUNT_COUNTS},
             "top": best[:BEST_POSTS],
         }
+        no_metrics = sum(a.get("no_metrics") or 0 for a in accounts)
         merged_archive.finish(out, accounts, skipped, [], ranked="one entry per account")
+        if no_metrics:
+            out["excluded"] = {"no_metrics": no_metrics}
+            out["accounts_note"] += (
+                f" {no_metrics} item(s) have no counts yet (`no_metrics` by account) and are left out, not counted as zero."
+            )
         out["accounts_note"] += " " + DETAIL_NOTE
         return out
     finally:

@@ -72,7 +72,7 @@ export interface NetworkPost {
   /** Part 1's time label ("4h", "now"); later parts add their wait ("in 5m"). None: no time shown. */
   time?: string | null
   /** The account's post type (an Instagram story or reel, a Facebook reel): its frame, caption and comments. */
-  postType?: NetworkPostType | null
+  postType?: Pick<NetworkPostType, "id" | "label" | "caption" | "comments" | "frame" | "image_aspect"> | null
   /** The post type's name, for a type that shows no caption. */
   postTypeLabel?: string | null
   /** Someone else's post in a feed (the gallery): LinkedIn's "+ Follow", TikTok's follow "+". Absent: the user's own post. */
@@ -85,6 +85,8 @@ export interface NetworkPost {
    * `spoiler_text` and `visibility`; Telegram's `disable_link_preview`). Absent: none drawn.
    */
   settings?: Record<string, unknown> | null
+  /** YouTube: the cover file's address, where the reader cannot open the library it is in (a public page). */
+  coverUrl?: string | null
   /** The settings' account choice by its name, once its list loads (a Pin's board). */
   choiceLabel?: string | null
 }

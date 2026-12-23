@@ -3,7 +3,8 @@
 A create, edit or setup turn whose post has blockers for its ticked accounts ends with ONE code-built line naming
 them — from ``services/sessions/card_issues`` (the card popover's verdict; the money gates, a plan pause and
 TikTok's preview consent are left out there), never from words. No blocker: no line. It ends on
-"say \"fix them\"", but when every issue is a reconnect, or every one no account
+"say \"fix them\"", but when every issue is a text too long (``fit_offer``: split into parts or shortened, the
+user picks), when every issue is a reconnect, or every one no account
 (a "fix them" turn was charged and fixed nothing), it names the user's own step: the Channels page,
 or, with accounts connected, the card's channel picker. The read is one ``card_issues`` per post (each account's
 preflight), in a worker thread with its own read-only session, at most :data:`MAX_POSTS` posts.
@@ -170,8 +171,8 @@ def _choose_step(state: Any, posts: int) -> str:
     return f"pick a channel on {'its card' if posts == 1 else 'their cards'}"
 
 
-def line_for(state: Any, named: list[tuple[str, list[dict]]]) -> str:
-    """The one line for ``[(post name, its issues)]`` ("post 2"), or "" when none is held back. Board posts held for
+def line_for(state: Any, named: list[tuple[str, list[dict]]], posts: Optional[list[dict]] = None) -> str:
+    """The one line for ``[(post name, its issues)]`` ("post 2"; ``posts``: those posts themselves), or "" when none is held back. Board posts held for
     the same reasons on the same accounts share one clause (three posts read as three identical
     clauses); the clauses go by post number, a post off the board last and on its own."""
     from app.agents.graph.pipeline.schedule_card_ops import _label
@@ -207,6 +208,10 @@ def line_for(state: Any, named: list[tuple[str, list[dict]]]) -> str:
         return f"Heads-up: {'; '.join(parts)} — reconnect {'it' if len(held) == 1 else 'them'} on the Channels page."
     if all(i.get("code") == NO_CHANNEL for i in named_issues):  # nor choose where a post goes
         return f"Heads-up: {'; '.join(parts)} — {_choose_step(state, len(named_issues))}."
+    from app.agents.graph.pipeline.fit_offer import heads_up_tail
+
+    if offer := heads_up_tail(state, [issues for _name, issues in named], posts or []):
+        return f"Heads-up: {'; '.join(parts)}. {offer}"
     from app.agents.graph.reply_language import FIX_THEM_SLOT  # the command in the words the user types
 
     return f"Heads-up: {'; '.join(parts)} — say {FIX_THEM_SLOT} and I'll fix what I can."
@@ -237,7 +242,7 @@ async def blockers_for(state: Any, posts: list[dict], names: Optional[list[str]]
         n = _board_number(state, post.get("id"))
         name = f"post {n}" if n else (names[index] if names and index < len(names) else "the new post")
         named.append((name, issues))
-    return line_for(state, named)
+    return line_for(state, named, posts)
 
 
 def record(state: Any, changed: Iterable[Any] = (), answered: Iterable[Any] = ()) -> bool:

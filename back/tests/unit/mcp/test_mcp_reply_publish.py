@@ -291,6 +291,29 @@ async def test_browser_token_before_the_decision_is_approval_pending(
     assert dispatched == []
 
 
+async def test_a_batch_whose_reply_changed_while_it_waits_asks_for_a_new_preview(
+    db, fake_redis, solo, dispatched
+):
+    from app.mcp.tools_reply import answer_replies
+
+    user, connection, _grant = solo
+    _browser_mode(db, user)
+    _received(db, connection, "5001")
+    _received(db, connection, "5002")
+    plan = await answer_replies(items=_items(("5001", "one"), ("5002", "two")))
+    # A newer preview rewrites the second reply's draft.
+    newer = await answer_replies(items=_items(("5002", "two, reworded")))
+
+    with pytest.raises(ToolError) as raised:
+        await answer_replies(confirmation_token=plan["confirmation_token"])
+    body = _error(raised)
+    assert body["code"] == "draft_changed" and "answer_replies again" in body["message"]
+    with pytest.raises(ToolError) as raised:
+        await answer_replies(confirmation_token=newer["confirmation_token"])
+    assert _error(raised)["code"] == "approval_pending"
+    assert dispatched == [] and _queued(db, user) == []
+
+
 async def test_the_same_reply_twice_in_one_batch_is_refused_before_anything_is_written(
     db, fake_redis, solo
 ):

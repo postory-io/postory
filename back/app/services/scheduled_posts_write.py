@@ -335,8 +335,8 @@ def _update_scheduled_post(
     # `live_publish_claim` reads `publish_tasks` only, so this row can never
     # refuse itself.
     # A mode flip only creates a claim out of a row that is already `pending`:
-    # that is the one status where `auto` means "the scheduler will deliver this"
-    # (`claims._scheduled_claim_clause`). Flipping a cancelled or reminded row
+    # that is the one status where `auto` means "the scheduler will deliver this".
+    # Flipping a cancelled or reminded row
     # arms nothing until it is also re-timed, which is the branch above.
     flips_to_auto = (
         body.mode == "auto" and sp.mode != "auto" and sp.status == "pending"

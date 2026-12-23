@@ -79,9 +79,22 @@ describe("attentionItems", () => {
       attention: [flag("reconnect")],
     });
     const [row] = attentionItems(read, quiet, t);
-    expect(row.title).toBe("Reconnect @janet — publishing paused");
-    expect(row.reason).toBe("Access was revoked on X.");
+    expect(row.title).toBe("Reconnect @janet to keep publishing");
+    expect(row.reason).toBe("Access was revoked on X. Posts due to auto-publish before you reconnect will fail; retry them after.");
     expect(row.action).toEqual({ kind: "reconnect", platform: "x" });
+  });
+
+  it("says due posts fail on an expired and an upgraded sign-in alike, never on a channel the plan suspends", () => {
+    const reasons = (over: Parameters<typeof homeAccount>[0]) =>
+      attentionItems(homeAttention({ accounts: [homeAccount({ needsReconnect: true, ...over })], attention: [flag("reconnect")] }), quiet, t)[0].reason;
+    expect(reasons({ reconnectReason: "expired" })).toMatch(/^The authorization expired\. .*will fail/);
+    expect(reasons({ reconnectReason: "reauth" })).toMatch(/^X sign-in was upgraded\. .*will fail/);
+    expect(reasons({ reconnectReason: "expired", suspended: true })).toBe("The authorization expired.");
+  });
+
+  it("opens failed posts on the Failed tab, where they are", () => {
+    const [row] = attentionItems(homeAttention({ attention: [flag("failed_posts", 2)] }), quiet, t);
+    expect(row.action).toEqual({ kind: "href", href: "/calendar?view=list&status=failed" });
   });
 
   it("paused channels: one text true on every plan, and the way to what makes room", () => {

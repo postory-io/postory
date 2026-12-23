@@ -196,7 +196,8 @@ def _no_dns(host):
 
 @pytest.mark.parametrize(
     ("url", "reason"),
-    [("https://nowhere.invalid/in", "host_unresolved"), ("https://user:pw@hooks.example.com/in", "bad_url")],
+    [("https://nowhere.invalid/in", "host_unresolved"), ("https://user:pw@hooks.example.com/in", "bad_url"),
+     ("https://[hooks.example.com/in", "bad_url")],
 )
 def test_a_refused_url_names_its_reason_on_both_transports(client, db, fastapi_app, fake_redis, monkeypatch, url, reason):
     """``code`` stays ``invalid_argument``; ``reason`` is what a client words the

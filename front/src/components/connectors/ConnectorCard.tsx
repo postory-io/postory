@@ -107,6 +107,7 @@ export function ConnectorCard({
   useNetworks();
   const hasData = hasAccountData(platform.id);
   const problem = connectorProblemKind(flags);
+  const canReconnect = !connection.manage_url && !flags.isSuspended;
 
   return (
     <Card
@@ -115,8 +116,8 @@ export function ConnectorCard({
       data-platform={platform.id}
       data-connection-id={connection.id}
     >
-      <CardHeader>
-        <div className="flex items-center justify-between gap-2">
+      <CardHeader className="grid-cols-[minmax(0,1fr)]">
+        <div className="flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <PlatformBadge platform={platform.iconSlug} size={20} />
             <CardTitle className="truncate text-base">
@@ -183,7 +184,7 @@ export function ConnectorCard({
                 {/* A paused (unpaid) account cannot be reconnected at all —
                     `SuspendedState` says so and offers the channel payment
                     instead. Offering it here would be a dead end. */}
-                {!connection.manage_url && !flags.isSuspended && (
+                {canReconnect && (
                   <ResponsiveDropdownItem
                     onClick={onReconnect}
                   >
@@ -235,7 +236,7 @@ export function ConnectorCard({
                   pushing past a narrow card; the badge stays visible. */}
               {connection.platform_username && (
                 <p className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
-                  <span className="truncate">{accountLabel(connection)}</span>
+                  <span className="ltr-run truncate">{accountLabel(connection)}</span>
                   <VerifiedBadge type={connection.verified_type} />
                 </p>
               )}
@@ -315,8 +316,8 @@ export function ConnectorCard({
       </CardContent>
       <ConnectorDisconnectDialog
         displayName={displayName}
-        platformName={platform.name}
-        isX={isX}
+        platform={platform.id}
+        canReconnect={canReconnect}
         connectionId={connection.id}
         onDisconnect={onDisconnect}
         pending={isDisconnecting}

@@ -11,9 +11,11 @@ export interface CalendarPostItem {
   /** ScheduledPost id. */
   id: string;
   postId: string;
-  date: string;                 // "YYYY-MM-DD" (local, from scheduledAt)
-  startTime: string | null;     // "HH:MM:SS" (local, from scheduledAt)
-  scheduledAt: string;          // ISO
+  date: string;                 // "YYYY-MM-DD" (local, from publishedAt, else scheduledAt)
+  startTime: string | null;     // "HH:MM:SS" (local, as `date`)
+  scheduledAt: string;          // ISO: the plan, what every action reads and writes
+  /** A scheduled row that went out: when it did (ISO). Its card sits there, not at the plan. */
+  publishedAt?: string;
   mode: "auto" | "reminder";
   status: "pending" | "publishing" | "published" | "failed" | "cancelled" | "skipped" | "reminded" | "superseded";
   /**
@@ -73,7 +75,7 @@ export interface CalendarPostItem {
   /** The post's labels (chips on the card); absent when it has none. */
   labels?: PostLabel[];
   /**
-   * Who wrote the row (`created_via`): `mcp` / `api` / `repeat` get the
+   * Who wrote the post (its own `created_via`, else its delivery's): `mcp` / `api` / `repeat` get the
    * card's source badge, `web` and the rest none. Absent on draft cards.
    */
   createdVia?: string | null;

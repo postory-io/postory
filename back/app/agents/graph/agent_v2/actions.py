@@ -26,6 +26,7 @@ from typing import Annotated, Any, Literal, Optional, Union
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, WithJsonSchema, field_validator, model_validator
 
 from app.agents.graph.agent_v2.edition_kinds import NOT_OFFERED
+from app.services.backdrops.presets import NAMES as _BACKDROPS
 from app.edition_text import sold
 
 MAX_ACTIONS = 8
@@ -210,6 +211,13 @@ class EditAction(_Action):
     char_limit_max: bool = Field(default=True, description="False when char_limit is the length to reach.")
     language: str = Field(default="", description="translate: the language of the copy; rewrite: of the post.")
     network: str = Field(default="", description="Change only this network's version of the post.")
+
+    @model_validator(mode="after")
+    def _translate_needs_no_words(self) -> "EditAction":
+        """A translation with its language is a whole instruction: left empty, it was refused and cost a second call."""
+        if self.mode == "translate" and self.language.strip() and not self.instruction.strip():
+            self.instruction = f"Translate this post into {self.language.strip()}."
+        return self
 
 
 class PartOp(BaseModel):
@@ -483,6 +491,7 @@ class VideoAction(_Action):
     aspect_from_skill: bool = Field(default=False, description=FROM_SKILL)
     seconds: int = 0
     resolution: str = ""
+    resolution_words: str = ""  # Theirs, when it is not the pill's (``named_settings.check_video_settings``).
     sound: Optional[bool] = None
     check_first: bool = Field(default=False, description="They ask to see it first: offered, not made.")
     start_now: bool = Field(default=False, description="They asked to skip confirming: made at once.")
@@ -571,6 +580,32 @@ class AudioAction(_Action):
                                     "cut there (\"make 30 s of it\").")
     fade_in: float = Field(default=0, ge=0, le=30)
     fade_out: float = Field(default=0, ge=0, le=30, description="Seconds of it at the end.")
+
+
+class BackdropAction(_Action):
+    """A picture put as it is on a background: margins around it, rounded corners, a shadow (free, at once, no AI:
+    never `image` for this). Each result is a new Photo N, in Media too; the original stays. A picture already on a
+    background: send only what changes; background "none" takes it off. Its own line says what was done."""
+
+    kind: Literal["backdrop"]
+    photos: list[int] = Field(default_factory=list, max_length=10, description="Chat photo numbers.")
+    from_images: list[int] = Field(default_factory=list, description="Or the pictures image or frame_at actions N of "
+                                   "this call make.")
+    target: Ref = Field(default="", description="A post: its picture is replaced by the one on the background, or a "
+                        "chat photo not on it yet joins it so. Empty: the chat only.")
+    media: list[str] = Field(default_factory=list, max_length=10, description="target: only these pictures of it, by "
+                             "media id from get_post_setup; empty with no photos: every picture on it.")
+    part: int = Field(default=0, description="A thread's part a joining photo goes on, from 1; 0: part 1.")
+    background: str = Field(default="", description="An Elements @slug (their brand backgrounds are there), a library "
+                            "image's id, or `preset:` and " + ", ".join(_BACKDROPS) + ".")
+    background_photo: int = Field(default=0, description="Or a chat photo as the background.")
+    background_image: int = Field(default=0, description="Or the background image action N of this call draws (chat_only; "
+                                  "an empty scene, no text).")
+    shape: Optional[Literal["auto", "background", "1:1", "4:5", "16:9", "9:16"]] = Field(
+        default=None, description="auto (as made): even margins around the picture; background: the background's own shape.")
+    padding: Optional[int] = Field(default=None, ge=0, le=30, description="Margin, % of the short side; as made 8.")
+    corners: Optional[int] = Field(default=None, ge=0, le=50, description="Rounding, % of the short side; as made 4.")
+    shadow: Optional[Literal["none", "soft", "strong"]] = None
 
 
 class MediaAction(_Action):
@@ -824,13 +859,13 @@ _ACTIONS = tuple(
           CreateAction, EditAction, ThreadAction, ScheduleAction, AccountsAction, PublishAction, ManageAction,
           ImageAction, VideoAction, MediaAction, DataAction, PostingTimesAction, RepeatAction, AutoPlugAction,
           ChoiceAction, LibraryAction, ShareAction, PublishedAction, FeedAction, LabelAction, SetAction,
-          NotificationsAction, RenewalAction, SupportAction, AudioAction)
+          NotificationsAction, RenewalAction, SupportAction, AudioAction, BackdropAction)
     if action.model_fields["kind"].annotation.__args__[0] not in NOT_OFFERED
 )
 Action = Annotated[Union[_ACTIONS], Field(discriminator="kind")]
 ACTION_KINDS = tuple(kind for kind in ("create", "edit", "thread", "schedule", "accounts", "publish", "manage", "image", "video", "media",
                 "data", "posting_times", "repeat", "auto_plug", "choice", "library", "share", "published", "feed",
-                "label", "set", "notifications", "renewal", "support", "audio") if kind not in NOT_OFFERED)
+                "label", "set", "notifications", "renewal", "support", "audio", "backdrop") if kind not in NOT_OFFERED)
 
 
 class Batch(BaseModel):
@@ -873,7 +908,7 @@ def batch_schema() -> dict:
     return inline(raw["properties"]["actions"])
 
 
-__all__ = ["ACTION_KINDS", "Action", "AudioAction", "AutoPlugAction", "Batch", "ChoiceAction", "CreateAction", "DataAction", "FeedAction", "LabelAction", "SetAction", "LibraryAction",
+__all__ = ["ACTION_KINDS", "Action", "AudioAction", "AutoPlugAction", "BackdropAction", "Batch", "ChoiceAction", "CreateAction", "DataAction", "FeedAction", "LabelAction", "SetAction", "LibraryAction",
            "MANAGE_POSTS", "MAX_ACTIONS",
            "MediaAction", "MAX_MESSAGE_CHARS", "MAX_POSTS", "NotificationsAction", "PostingTimesAction", "PublishedAction", "RenewalAction", "RepeatAction",
            "ShareAction", "SlotAsk", "SupportAction", "VideoAction",

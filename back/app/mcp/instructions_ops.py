@@ -63,14 +63,14 @@ def _page_values(conn) -> dict:
 
 
 def _account_row(db, user, conn, on_ids: set[str]) -> dict:
-    from app.mcp.default_account import label_for
+    from app.mcp.default_account import label
     from app.services.voice_profile import voice_ready
 
     return {
         "connection_id": str(conn.id),
         "platform": conn.platform,
         "handle": conn.platform_username,
-        "label": label_for(conn.platform, conn.platform_username),
+        "label": label(conn),
         "instructions": conn.writer_instructions or "",
         # As the account page shows its switch: on, with a profile to follow.
         "use_writing_profile": str(conn.id) in on_ids,

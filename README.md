@@ -66,7 +66,7 @@ cd postory
 docker compose up -d
 ```
 
-Press Enter to skip the optional Cloud key. Open [localhost:3000/register](http://localhost:3000/register) and enter the one-time owner code printed by `setup.sh`.
+Press Enter to skip the optional Cloud key. Open [localhost:3000/register](http://localhost:3000/register) and enter the one-time owner code printed by `setup.sh`. Port 3000 already in use? Run `./setup.sh http://localhost:3300` instead and open that port.
 
 [Self-hosting guide](SELF_HOSTING.md) · [Connect channels](docs/networks/README.md) · [Coolify](docs/deploy/coolify.md) · [Dokploy](docs/deploy/dokploy.md) · [Back up](SELF_HOSTING.md#back-up) · [Update](docs/updating.md)
 

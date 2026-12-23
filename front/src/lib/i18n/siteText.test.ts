@@ -15,3 +15,19 @@ describe("a right-to-left language", () => {
     expect(makeSiteText("fr", {}).t("$19.99")).toBe("$19.99");
   });
 });
+
+describe("a counted line", () => {
+  const { t } = makeSiteText("uk", {
+    "{n} credits": "{n, plural, one {# кредит} few {# кредити} many {# кредитів} other {# кредиту}}",
+    "On X, {n} posts, then {m} credits.": "В X {n, plural, one {# пост} few {# пости} many {# постів} other {# поста}}, далі {m, plural, one {# кредит} few {# кредити} many {# кредитів} other {# кредиту}}.",
+  });
+
+  it.each([[1, "1 кредит"], [3, "3 кредити"], [5, "5 кредитів"], [20, "20 кредитів"], [21, "21 кредит"], [23, "23 кредити"]])("%i takes its form", (n, text) => {
+    expect(t("{n} credits", { n })).toBe(text);
+  });
+
+  it("reads a number already written for the page, and two in one line", () => {
+    expect(t("{n} credits", { n: "1 003" })).toBe("1 003 кредити");
+    expect(t("On X, {n} posts, then {m} credits.", { n: "300", m: "3" })).toBe("В X 300 постів, далі 3 кредити.");
+  });
+});

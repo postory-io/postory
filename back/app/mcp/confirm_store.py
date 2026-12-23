@@ -351,18 +351,6 @@ APPROVAL_PENDING_MESSAGE = (
 )
 
 
-def refuse_if_pending(token: Optional[str]) -> None:
-    """``approval_pending`` when the record is still waiting on the browser.
-
-    Called BEFORE ``consume``. Peeking cannot leak anything: the token is the
-    256-bit secret the caller already holds, and ``peek`` neither burns the
-    record nor advances its state.
-    """
-    record = peek(token)
-    if record is not None and record.get("state") == "pending":
-        raise McpFailure(APPROVAL_PENDING_MESSAGE, code=APPROVAL_PENDING_CODE)
-
-
 def spend_token(caller, user, token: str, *, kind: str, preview_tool: str) -> dict:
     """Burn a batch token (``answer_replies``) and check it is this caller's,
     for this kind of batch.

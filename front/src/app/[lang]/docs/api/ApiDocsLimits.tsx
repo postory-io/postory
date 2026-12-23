@@ -105,7 +105,7 @@ export function RateLimitsGuide({ limits }: { limits: RateLimits }) {
     WRITE: intl.formatMessage({ id: "docs_api.class_write", defaultMessage: "Writes" }),
     MEDIA: intl.formatMessage({ id: "docs_api.class_media", defaultMessage: "Media" }),
     DELETE: intl.formatMessage({ id: "docs_api.class_delete", defaultMessage: "Deletes" }),
-    PUBLISH: intl.formatMessage({ id: "docs_api.class_publish", defaultMessage: "Publishes and schedules" }),
+    PUBLISH: intl.formatMessage({ id: "docs_api.class_publish_all", defaultMessage: "Publishes, schedules and replies" }),
     IMPORT: intl.formatMessage({ id: "docs_api.class_import", defaultMessage: "Imports" }),
   };
   const per = (window: string, limit: number) =>

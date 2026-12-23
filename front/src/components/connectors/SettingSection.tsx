@@ -164,8 +164,8 @@ export function SettingSection({
             placeholder={
               notDetected ??
               intl.formatMessage({
-                id: "connectors.setting_section.not_detected",
-                defaultMessage: "Not yet detected. Connect your channel and wait for analysis to complete.",
+                id: "connectors.setting_section.none_detected",
+                defaultMessage: "Nothing detected yet. Turn off Auto-detect to write your own.",
               })
             }
           />

@@ -43,7 +43,7 @@ function MessageCount({ message, limited, skillSlugs, elementSlugs }: {
       )}
     >
       {near
-        ? `${intl.formatNumber(count)} / ${intl.formatNumber(MAX_CHAT_MESSAGE_CHARS)}`
+        ? <span className="ltr-run">{`${intl.formatNumber(count)} / ${intl.formatNumber(MAX_CHAT_MESSAGE_CHARS)}`}</span>
         : count}
     </span>
   )

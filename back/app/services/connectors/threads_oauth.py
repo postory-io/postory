@@ -129,6 +129,29 @@ async def _threads_oauth_request(
     )
 
 
+def _log_exchange_refusal(what: str, response: httpx.Response) -> None:
+    """Log Meta's own code for a refused exchange: the status alone names no cause.
+
+    Meta answers ``{"error": {"code", "error_subcode", "type"}}`` or the flat
+    ``{"code", "error_type"}``. Only these fields are logged, never the body.
+    """
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+    body = body if isinstance(body, dict) else {}
+    nested = body.get("error")
+    error = nested if isinstance(nested, dict) else body
+    logger.error(
+        "%s failed (status=%d, code=%s, subcode=%s, type=%s)",
+        what,
+        response.status_code,
+        error.get("code"),
+        error.get("error_subcode"),
+        error.get("type") or error.get("error_type"),
+    )
+
+
 async def exchange_threads_token(code: str) -> dict:
     """Phase 1: Exchange authorization code for long-lived token + profile."""
     # 15s per attempt keeps the worst case (3 attempts + backoff ≈ 48s) well
@@ -150,7 +173,7 @@ async def exchange_threads_token(code: str) -> dict:
             },
         )
         if token_response.status_code != 200:
-            logger.error("Threads token exchange failed (status=%d)", token_response.status_code)
+            _log_exchange_refusal("Threads token exchange", token_response)
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Failed to exchange authorization code",
@@ -171,7 +194,7 @@ async def exchange_threads_token(code: str) -> dict:
             },
         )
         if refresh_response.status_code != 200:
-            logger.error("Threads token refresh failed (status=%d)", refresh_response.status_code)
+            _log_exchange_refusal("Threads long-lived token exchange", refresh_response)
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Failed to exchange for long-lived token",

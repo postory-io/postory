@@ -29,8 +29,8 @@ export type AiVideoPhase =
   | { kind: "working"; generation: AiVideoGeneration | null }
   | { kind: "done"; generation: AiVideoGeneration }
   /** `retryAt`: when the hourly limit frees a start; `issue`: a post's media rule, in the server's words;
-   * `replacement`: the model standing in for a retired one (`model_retired`). */
-  | { kind: "failed"; code: string; retryAt?: number | null; issue?: string | null; replacement?: string | null; generation?: AiVideoGeneration | null }
+   * `limit`: how many videos can be made at once; `replacement`: the model standing in for a retired one (`model_retired`). */
+  | { kind: "failed"; code: string; retryAt?: number | null; limit?: number | null; issue?: string | null; replacement?: string | null; generation?: AiVideoGeneration | null }
   /** The wait ran out with the video still being made: only a status check settles it, never a new start. */
   | { kind: "unknown"; id: string }
 
@@ -63,11 +63,25 @@ function loadCatalogue(signature: string): Promise<AiVideoModels> {
   return request
 }
 
+/**
+ * The generations some window of this page follows or has delivered: two windows of one post never bring the same
+ * clip. An unfinished one is let go when its window unmounts.
+ */
+const followed = new Set<string>()
+
 /** The account and every provider flag: turning a subscription on or off reads the models again. */
 function useCatalogueSignature(): string {
   const user = useContext(AuthContext)?.user
   const flags = Object.entries(user?.local_subscriptions ?? {}).filter(([, on]) => on === true).map(([key]) => key).sort().join(",")
   return `${user?.id ?? "guest"}:${!!user?.local_ai_available}:${flags}`
+}
+
+/** What a limit's refusal of a start says of itself: when the hourly one frees the next, how many run at once. */
+export interface VideoStartLimits { retryAt: number | null; limit: number | null }
+
+export function videoStartLimits(err: unknown): VideoStartLimits {
+  const limit = err instanceof ApiError && err.code === "too_many_running" ? err.body?.limit : null
+  return { retryAt: rateLimitedUntil(err) ?? null, limit: typeof limit === "number" ? limit : null }
 }
 
 /** A start the server refused with a code the dialog words: nothing was sent or paid. */
@@ -113,6 +127,14 @@ export function useAiVideoGeneration(open: boolean) {
   const pollTimers = useRef(new Set<ReturnType<typeof setTimeout>>())
   /** The start being followed; a reset or a new one stops the old loops. */
   const current = useRef(0)
+  /** The unfinished ones of `followed` that are this window's. */
+  const unfinished = useRef(new Set<string>())
+  // The start whose answer was lost: what was asked, and the key it was sent with.
+  const unanswered = useRef<{ ask: string; key: string } | null>(null)
+  const claim = useCallback((ids: string[]) => ids.forEach((id) => {
+    followed.add(id)
+    unfinished.current.add(id)
+  }), [])
 
   const fetchCatalogue = useCallback(() => {
     loadCatalogue(signature)
@@ -135,10 +157,13 @@ export function useAiVideoGeneration(open: boolean) {
 
   // Polling outlives a closed dialog (the video still lands where it goes); only unmounting stops it.
   useEffect(() => {
+    const own = unfinished.current
     alive.current = true
     return () => {
       alive.current = false
       clearTimers()
+      own.forEach((id) => followed.delete(id))
+      own.clear()
     }
   }, [clearTimers])
 
@@ -154,6 +179,7 @@ export function useAiVideoGeneration(open: boolean) {
   const settle = useCallback((id: string, generation: AiVideoGeneration): boolean => {
     const settled = settledPhase(generation)
     setTake(id, settled ?? { kind: "working", generation })
+    if (settled) unfinished.current.delete(id)
     if (settled?.kind === "done") notifyCreditsSpent()
     return settled !== null
   }, [setTake])
@@ -185,10 +211,16 @@ export function useAiVideoGeneration(open: boolean) {
     setTakes([])
     setHead({ kind: "working", generation: null })
     try {
-      const generation = await generateAiVideo({ ...input, idempotencyKey: crypto.randomUUID() })
+      // A start whose answer never came may be running and paid for: the same ask again carries the same key.
+      const ask = JSON.stringify(input)
+      if (unanswered.current?.ask !== ask) unanswered.current = { ask, key: crypto.randomUUID() }
+      const generation = await generateAiVideo({ ...input, idempotencyKey: unanswered.current.key })
+      unanswered.current = null
       if (!alive.current || current.current !== run) return generation
       const ids = takeIds(generation)
       const first = settledPhase(generation)
+      claim(ids)
+      if (first) unfinished.current.delete(generation.id)
       setTakes(ids.map((id) => ({
         id, phase: id === generation.id ? first ?? { kind: "working", generation } : { kind: "working", generation: null },
       })))
@@ -197,24 +229,39 @@ export function useAiVideoGeneration(open: boolean) {
       return generation
     } catch (err) {
       if (isLimitError(err)) {
+        unanswered.current = null
         setHead({ kind: "idle" })
         return null
       }
       const retryAt = rateLimitedUntil(err)
       if (retryAt !== undefined) {
+        unanswered.current = null
         setHead({ kind: "failed", code: "rate_limited", retryAt })
         return null
       }
       const refused = refusal(err)
       if (refused) {
-        setHead({ kind: "failed", code: refused.code, issue: refused.issue, replacement: refused.replacement })
+        unanswered.current = null
+        setHead({ kind: "failed", code: refused.code, issue: refused.issue, replacement: refused.replacement, limit: videoStartLimits(err).limit })
         return null
       }
       reportClientError("start AI video generation", err)
       setHead({ kind: "failed", code: "start_failed" })
       return null
     }
-  }, [follow, clearTimers])
+  }, [follow, clearTimers, claim])
+
+  /** Follow generations started elsewhere (before a reload, on another device, in the chat); false: none to follow. */
+  const adopt = useCallback((generations: AiVideoGeneration[]): boolean => {
+    const own = generations.filter((g) => settledPhase(g) === null && !followed.has(g.id))
+    if (!own.length) return false
+    const run = ++current.current
+    clearTimers()
+    claim(own.map((g) => g.id))
+    setTakes(own.map((generation) => ({ id: generation.id, phase: { kind: "working", generation } })))
+    own.forEach((g) => void follow(g.id, run))
+    return true
+  }, [follow, clearTimers, claim])
 
   /** Ask again about the takes still being made when the wait ran out (`id` alone when it is none of them). */
   const recheck = useCallback((id: string) => {
@@ -236,5 +283,5 @@ export function useAiVideoGeneration(open: boolean) {
   }, [clearTimers])
 
   const phase = takes.length ? summarizeTakes(takes.map((take) => take.phase)) : head
-  return { catalogue, catalogueError, retryCatalogue, phase, takes, start, recheck, reset }
+  return { catalogue, catalogueError, retryCatalogue, phase, takes, start, adopt, recheck, reset }
 }

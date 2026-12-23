@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { AutoPlugChip } from "@/components/post/AutoPlugChip"
 import { AUTO_PLUG_DEFAULT, AUTO_PLUG_MAX_LIKES as MAX_LIKES, AUTO_PLUG_WINDOWS, autoPlugToSave } from "@/components/post/autoPlug"
 import { composerErrorText } from "@/components/post/composerApiMessage"
-import { accountCharHardLimit, accountPublishCharLimit, strictestTextLimit } from "@/components/post/sessionPostLimits"
+import { accountCharHardLimit, accountPostLength, accountPublishCharLimit, strictestTextLimit } from "@/components/post/sessionPostLimits"
 import { xLongHint } from "@/components/post/NetworkCounters"
 import { Hint } from "@/components/ui/tooltip"
 import { networkName, type CapabilityGate } from "@/lib/capabilities"
@@ -66,7 +66,7 @@ export function AutoPlugField({ value, onChange, connectors, runs = [], postId, 
   const measure = strictestTextLimit(takesReply, [plug.reply], accountCharHardLimit)
   const limit = measure && Number.isFinite(measure.limit) ? measure.limit : null
   const count = measure?.count ?? postLength(null, plug.reply)
-  const over = takesReply.some((connector) => postLength(connector.platform, plug.reply) > accountPublishCharLimit(connector))
+  const over = takesReply.some((connector) => accountPostLength(connector, plug.reply) > accountPublishCharLimit(connector))
   const long = !over && limit !== null && count > limit
   const noAction = !plug.reply.trim() && !plug.repost
   const handleOf = (id: string) => {
@@ -201,7 +201,7 @@ export function AutoPlugField({ value, onChange, connectors, runs = [], postId, 
           <span
             data-testid="auto-plug-count"
             data-tone={over ? "over" : long ? "long" : "ok"}
-            className={cn("shrink-0 text-xs tabular-nums", over ? "font-medium text-block-text" : long ? "text-wait-text" : "text-muted-foreground")}
+            className={cn("ltr-run shrink-0 text-xs tabular-nums", over ? "font-medium text-block-text" : long ? "text-wait-text" : "text-muted-foreground")}
           >
             {limit !== null ? `${formatNumber(count)} / ${formatNumber(limit)}` : formatNumber(count)}
           </span>

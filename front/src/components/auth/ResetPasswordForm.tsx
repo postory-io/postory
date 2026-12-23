@@ -18,13 +18,15 @@ import { authErrorMessage } from "@/components/auth/authErrorMessage";
 
 interface ResetPasswordFormProps {
   token: string;
+  /** The new password is set: the card's title says so and the form gives way to signing in. */
+  done: boolean;
+  onDone: () => void;
 }
 
-export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
+export function ResetPasswordForm({ token, done, onDone }: ResetPasswordFormProps) {
   const intl = useIntl();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isSuccess, setIsSuccess] = useState(false);
   // The back refused the emailed token: the only way on is a new link.
   const [tokenInvalid, setTokenInvalid] = useState(false);
 
@@ -48,7 +50,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
         password: data.password,
         password_confirm: data.password_confirm,
       });
-      setIsSuccess(true);
+      onDone();
     } catch (err) {
       const invalidToken = intl.formatMessage({
         id: "auth.reset.link_invalid",
@@ -68,14 +70,11 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   };
 
   // Show success message after password reset
-  if (isSuccess) {
+  if (done) {
     return (
       <div data-testid="reset-success" className="space-y-6">
-        <div className="rounded-2xl border border-line2 border-l-2 border-l-run bg-panel p-4">
-          <h3 className="text-xs text-run-text">
-            {intl.formatMessage({ id: "auth.reset.success_title", defaultMessage: "Password reset successful!" })}
-          </h3>
-          <p className="mt-3 text-sm leading-6 text-dim">
+        <div role="status" className="rounded-2xl border border-line2 border-l-2 border-l-run bg-panel p-4">
+          <p className="text-sm leading-6 text-dim">
             {intl.formatMessage({
               id: "auth.reset.success_body",
               defaultMessage: "Your password has been updated. You can now sign in with your new password.",

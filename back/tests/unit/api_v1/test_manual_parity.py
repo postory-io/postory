@@ -95,6 +95,10 @@ MANUAL: dict[str, frozenset[str]] = {
         # Save frame's server fallback: Save to library, and Download (an AI app or a script saves it and gets its url).
         "POST /api/media-library/{asset_id}/frame": {"save_video_frame"},
         "POST /api/media-library/{asset_id}/frame/image": {"save_video_frame"},
+        # Put on a background: the window, and a composer save that puts the framed picture on the post (`replace`).
+        "POST /api/media-library/backdrop": {"put_image_on_background"},
+        # The same on a chat's post card, at once (`replace`).
+        "PUT /api/posts/{post_id}/media/{media_id}/picture": {"put_image_on_background"},
         # The Media page: a file straight into the library, folders, moves, order, a file's
         # alt and keep, Media settings, and the permanent deletes (API only).
         "POST /api/media-library/upload": {"upload_media"},

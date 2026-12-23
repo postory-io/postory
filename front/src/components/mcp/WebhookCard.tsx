@@ -66,8 +66,9 @@ export function WebhookCard({
   const offReason = {
     user: intl.formatMessage({ id: "mcp.webhooks.off.user", defaultMessage: "Turned off." }),
     revoked: intl.formatMessage({
-      id: "mcp.webhooks.off.revoked",
-      defaultMessage: "Turned off when the API key that created it was revoked.",
+      // Not who made it: a key or an agent that gives the webhook a new address takes it over.
+      id: "mcp.webhooks.off.access_ended",
+      defaultMessage: "Turned off when the AI agent or API key that set it up lost access.",
     }),
     gone: intl.formatMessage({
       id: "mcp.webhooks.off.gone",
@@ -106,9 +107,11 @@ export function WebhookCard({
                     ? intl.formatMessage({ id: "mcp.webhooks.on", defaultMessage: "On" })
                     : intl.formatMessage({ id: "mcp.webhooks.off", defaultMessage: "Off" })}
                 </Badge>
-                {webhook.created_via !== "web" && (
-                  <Badge variant="outline" size="sm">
-                    {intl.formatMessage({ id: "mcp.webhooks.via_key", defaultMessage: "API key" })}
+                {(webhook.created_via === "api" || webhook.created_via === "mcp") && (
+                  <Badge variant="outline" size="sm" data-testid="webhook-via">
+                    {webhook.created_via === "api"
+                      ? intl.formatMessage({ id: "mcp.webhooks.via_key", defaultMessage: "API key" })
+                      : intl.formatMessage({ id: "mcp.webhooks.via_agent", defaultMessage: "AI agent" })}
                   </Badge>
                 )}
               </div>

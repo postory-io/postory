@@ -76,6 +76,8 @@ export interface StudioPostsWorkspaceProps {
   mediaCount: number;
   /** A selector in the panel to scroll to (a receipt's item). */
   reveal?: string | null;
+  /** The post a finished turn added: `StudioWorkPanel`'s `newPost`. */
+  newPost?: string | null;
   /** Closes the docked column, from its bar's right end. None (a read-only chat, whose header has no way back): no button. */
   onHideColumn?: () => void;
 }
@@ -106,6 +108,7 @@ export function StudioPostsWorkspace({
   renderMedia,
   mediaCount,
   reveal,
+  newPost,
   onHideColumn,
 }: StudioPostsWorkspaceProps) {
   const { isOpen: historyOpen, peeking: historyPeeking, openHistory, closeHistory, hasArchivedPosts } = useHistory();
@@ -199,6 +202,8 @@ export function StudioPostsWorkspace({
         sheetPeek={sheetPeek}
         onSheetOpenChange={onSheetOpenChange}
         reveal={reveal}
+        newPost={newPost}
+        busy={isProcessing}
       />
 
       <HistorySheet

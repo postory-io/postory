@@ -58,8 +58,8 @@ export function CardGlyphs({
     ),
     state.variants && (
       <Hint key="variant" content={words ? null : variantLabel} tapToOpen={false}>
-        <span data-testid="card-variant-marker" className={GLYPH} aria-label={variantLabel}>
-          <PenLine className="size-3" aria-hidden />
+        <span data-testid="card-variant-marker" className={cn(GLYPH, "min-w-0 shrink")} aria-label={variantLabel}>
+          <PenLine className="size-3 shrink-0" aria-hidden />
           {words && <span className="truncate text-[10px]">{variantLabel}</span>}
         </span>
       </Hint>

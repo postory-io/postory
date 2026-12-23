@@ -52,6 +52,6 @@
   "reply.changed": "Изменения",
   "reply.added": "добавлено",
   "reply.removed": "удалено",
-  "reply.more": "и другие правки: {n}",
+  "reply.more": "и ещё правок: {n}",
   "reply.chars": "Символов: {a} → {b}"
 }

@@ -9,12 +9,13 @@ import { NetworkPostCard } from "@/components/post/network-card/NetworkPostCard"
 import { accountAuthor } from "@/components/post/network-card/oneAccount"
 import { CardReadOnly } from "@/components/post/network-card/readOnly"
 import { isCardPlatform } from "@/components/post/network-card/types"
+import { postTypeLabel } from "@/components/post/postTypeIssues"
 import { PlatformAvatar } from "@/components/ui/platform-avatar"
 import { atHandle } from "@/lib/platformNames"
 import { learnYouTubeData } from "@/lib/analyticsYouTubeData"
 import { cn } from "@/lib/utils"
 import { mediaKindOf } from "@/lib/mediaTypes"
-import type { SharedPostPreview } from "@/services/postShareLinks"
+import type { SharedAccount, SharedPostPreview } from "@/services/postShareLinks"
 import type { PostMedia } from "@/types/post"
 
 /** One medium of a public snapshot: `/p/`'s, or `/r/`'s, whose deleted file is `available: false` with no url. */
@@ -28,8 +29,11 @@ interface PreviewMedia {
   duration_seconds?: number | null
 }
 
-/** One account's version as the public pages (`/p/`, `/r/`) read it. */
-export interface PreviewAccount {
+/** How the network draws the post; a review made before these were kept has none. */
+type PreviewLook = Partial<Pick<SharedAccount, "handle_prefix" | "post_type" | "settings" | "cover_url">>
+
+/** One account's version as the public pages (`/p/`, `/r/`, `/share/`) read it. */
+export interface PreviewAccount extends PreviewLook {
   platform?: string | null
   handle?: string | null
   display_name?: string | null
@@ -62,6 +66,18 @@ function toPreviewPart(part: PreviewAccount["parts"][number]): ThreadPreviewPart
   }
 }
 
+/** The settings the card draws, by the names it reads: a link is its site alone, a file's id never comes. */
+function cardSettings({ settings }: PreviewAccount): Record<string, unknown> | null {
+  if (!settings) return null
+  const link = settings.link_domain ? `https://${settings.link_domain}` : undefined
+  return { ...settings, link, offer_redeem_url: link }
+}
+
+/** An account's one name on the public pages. */
+export function previewAccountName(account: PreviewAccount): string {
+  return atHandle(account.handle, account.platform, account.display_name, account.handle_prefix)
+}
+
 /**
  * One account's version, as its network shows it, its first comment under it:
  * the network's own card, the one the composer previewed and the calendar's peek
@@ -71,6 +87,10 @@ function toPreviewPart(part: PreviewAccount["parts"][number]): ThreadPreviewPart
 export function AccountVersion({ account }: { account: PreviewAccount }) {
   const intl = useIntl()
   if (isCardPlatform(account.platform)) {
+    const type = account.post_type
+    const postType = type
+      ? { id: type.kind, label: type.label, caption: type.caption, comments: type.comments, frame: type.frame, image_aspect: type.image_aspect }
+      : null
     return (
       <CardReadOnly>
         <NetworkPostCard
@@ -88,6 +108,10 @@ export function AccountVersion({ account }: { account: PreviewAccount }) {
             time: null,
             // `/api/link-preview` needs a login: a guest's read of it is a 401.
             link: null,
+            postType,
+            postTypeLabel: postType && postTypeLabel(intl, account.platform, postType),
+            settings: cardSettings(account),
+            coverUrl: account.cover_url,
           }}
         />
       </CardReadOnly>
@@ -114,10 +138,6 @@ export function AccountVersion({ account }: { account: PreviewAccount }) {
       )}
     </div>
   )
-}
-
-function accountName(account: PreviewAccount, fallback: string): string {
-  return atHandle(account.handle, account.platform) || fallback
 }
 
 /** One tab per account (none for one): the choice of which version to read. */
@@ -163,10 +183,11 @@ export function AccountTabs({
             platform={account.platform ?? null}
             avatarUrl={account.avatar_url ?? null}
             username={account.handle ?? null}
+            displayName={account.display_name ?? null}
             size={20}
             className="size-5"
           />
-          <span className="truncate">{accountName(account, fallback)}</span>
+          <span className="truncate">{previewAccountName(account) || fallback}</span>
         </button>
       ))}
     </div>

@@ -57,7 +57,6 @@ export function ChatPanel({ children }: { children: React.ReactNode }) {
       refreshProjects: projectsState.refetch,
       railHidden,
       setRailHidden,
-      getProjectTitle: (id) => projectsState.projects.find((project) => project.id === id)?.title,
     }}>
       <SidePanel
         state={panel}

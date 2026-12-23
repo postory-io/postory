@@ -1581,6 +1581,37 @@ describe("versions and refused batches", () => {
     expect((publishSpies.dispatchBatch.mock.calls as unknown[][])[1][1]).toEqual([a.id, b.id]);
   });
 
+  it("A scheduled post publishes now with one confirm; what can't be sent again stays out", async () => {
+    // Publish now… was off on a scheduled post. The server takes each
+    // queued delivery's place with the publish, so nothing is cancelled from here.
+    const user = setup();
+    const a = makeXConnector({ platform_username: "alice" });
+    const b = makeThreadsConnector({ platform_username: "bob" });
+    const c = makeBlueskyConnector({ platform_username: "carol" });
+    publishSpies.dispatchBatch.mockResolvedValue(true);
+    const requests = captureRequests();
+    const post = makePost({ status: "scheduled", content: "Out now", socialConnectionId: a.id });
+    openModal({
+      connectors: [a, b, c],
+      initialPost: post,
+      initialScheduledPosts: [
+        makeScheduledPost({ postId: post.id, socialConnectionId: a.id, status: "pending" }),
+        makeScheduledPost({ postId: post.id, socialConnectionId: b.id, status: "pending" }),
+        makeScheduledPost({ postId: post.id, socialConnectionId: c.id, status: "published" }),
+      ],
+    });
+    await planRead();
+
+    await menu(user, "Publish now…");
+    const confirm = await screen.findByRole("alertdialog");
+    expect(confirm).toHaveTextContent("This publishes immediately to 2 selected channels. The scheduled delivery is cancelled, so it goes out only once.");
+    await user.click(within(confirm).getByRole("button", { name: "Publish now" }));
+
+    await waitFor(() => expect(publishSpies.dispatchBatch).toHaveBeenCalledTimes(1));
+    expect([...(publishSpies.dispatchBatch.mock.calls as unknown[][])[0][1] as string[]].sort()).toEqual([a.id, b.id].sort());
+    expect((await requests.all()).filter((r) => r.path.includes("/scheduled-posts") && r.method !== "GET")).toEqual([]);
+  });
+
   // "signals the scheduled half when a mixed publish batch is accepted" and "calls a
   // mixed publish plus reminder a reminder" are gone: the composer has no
   // half-now, half-later plan any more — Publish now… sends every ticked channel

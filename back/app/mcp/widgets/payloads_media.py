@@ -200,6 +200,7 @@ BUILDERS: dict[str, Callable[[str, dict, Optional[dict]], Optional[dict]]] = {
     "save_media_to_library": saved_payload,
     "save_video_frame": saved_payload,
     "edit_audio": saved_payload,
+    "put_image_on_background": saved_payload,
 }
 
 __all__ = [

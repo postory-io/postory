@@ -59,9 +59,9 @@ def asked_upscaler(state: Any, action: VideoAction) -> str | None:
 
 def line(number: int, label: str, price: int, seconds: float) -> str:
     """The reply once the upscale started."""
-    minutes = max(1, round(seconds / 60))
-    when = f"about {round(seconds / 5) * 5 or 5} s" if seconds < 90 else f"about {minutes} min"
-    return f"Recreating Video {number} in 1080p with {label} · up to {price} credits · {when}"
+    from app.services.videos.models import about_time
+
+    return f"Recreating Video {number} in 1080p with {label} · up to {price} credits · {about_time(seconds)}"
 
 
 def split_line(number: int, label: str, price: int, part_seconds: int, parts: int, seconds: float) -> str:

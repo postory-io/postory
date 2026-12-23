@@ -3,7 +3,7 @@
  * does: from the Media page it opens here; from the post editor in a new tab opened in the click, the first turn
  * handed to that tab and the post's text sent as the chat's source unless the user took it off.
  */
-import { fireEvent, screen, waitFor } from "@testing-library/react"
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { http, HttpResponse } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -141,6 +141,28 @@ describe("Create image / Create video window", () => {
     expect(localStorage.getItem("postory.ai_video.composer")).toBe(remembered)
   })
 
+
+  it("a video's Change opens on the model that changes it, never on the video model remembered from before (MEDIA-07)", async () => {
+    const lite = {
+      id: "x-ai/grok-imagine-video-1.5-lite", key: "grok-imagine-lite", label: "Grok Imagine Lite", summary: "", badges: [], people_ok: true,
+      confirm_first: false, prompt_max: 2000, takes_reference_video: false, takes_reference_photos: false, takes_reference_audio: false,
+      frames: ["first_frame"], aspects: ["9:16"], durations: [4], ui_durations: [4], resolutions: ["480p"], sizes: {}, sound: "always",
+      defaults: { aspect: "9:16", duration: 4, resolution: "480p", sound: true }, prices: { "480p": { "9:16": { "4": { on: 15 } } } }, photo_extra: null,
+    }
+    const flux = { id: "black-forest-labs/flux-video-edit", key: "flux", label: "FLUX Video Edit", summary: "", maker: "flux", max_photos: 0, max_seconds: 15, min_seconds: 1, credits_per_second: 5 }
+    server.use(http.get(api("/api/videos/models"), () => HttpResponse.json({
+      default_aspect: "9:16", default_model: lite.id, models: [lite], upscalers: [], changers: [flux], prompt_max: 2000, ui_durations: [4],
+    })))
+    localStorage.setItem("postory.ai_video.composer", JSON.stringify({ model: lite.id, aspect: "9:16", duration: 4, resolution: "480p", sound: true }))
+    open({ kind: "video", from: "media", action: "change_video", text: "Change this video: ", videoChange: { seconds: 4 } })
+    const changers = await screen.findByTestId("ai-video-changers")
+    await waitFor(() => expect(within(changers).getByRole("radio", { name: /FLUX Video Edit/ })).toBeChecked())
+    // A pick made here still takes its place.
+    fireEvent.click(within(screen.getByTestId("ai-video-models")).getByRole("radio", { name: /Grok Imagine Lite/ }))
+    await waitFor(() => expect(within(changers).getByRole("radio", { name: /FLUX Video Edit/ })).not.toBeChecked())
+    expect(within(screen.getByTestId("ai-video-models")).getByRole("radio", { name: /Grok Imagine Lite/ })).toBeChecked()
+    expect(localStorage.getItem("postory.ai_video.composer")).toContain(lite.id)
+  })
 
   it("Create video opens saying it is a video", async () => {
     open({ kind: "video", from: "media", action: "create" })

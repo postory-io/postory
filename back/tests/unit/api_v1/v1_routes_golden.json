@@ -635,6 +635,12 @@
     "class": "MEDIA",
     "rate": "WRITE"
   },
+  "POST /api/v1/images/background": {
+    "operation": "put_image_on_background",
+    "scope": "postory:drafts",
+    "class": "MEDIA",
+    "rate": "MEDIA"
+  },
   "POST /api/v1/images/quote": {
     "operation": "generate_image",
     "scope": "postory:drafts",

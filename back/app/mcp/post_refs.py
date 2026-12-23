@@ -1,19 +1,10 @@
 """One reader for a post or a received reply the user names: an id, or a link.
 
 ``common.parse_tweet_id`` reads what decodes on its own: X and Threads digits,
-a Bluesky AT-URI, an X status link, a bsky.app link that names the DID. Two
-links a Threads or Bluesky user actually has do not decode, and resolve through
-Postory's archive of the account instead (the replies under any of the user's
-posts, by id or by permalink):
-
-* **a Threads permalink** (``threads.com`` or ``threads.net``,
-  ``/@user/post/<code>`` or ``/t/<code>``). The shortcode is NOT the Graph API
-  media id (a shortcode decodes to Instagram's internal pk, not the Graph media
-  id), so the link is matched by its shortcode against the ``permalink`` the
-  archive stored with each row;
-* **a bsky.app link by handle**: the record key is matched against the
-  AT-URIs the archive holds, the handle disambiguating; the user's own handle
-  needs no lookup (the DID is the connection's ``platform_user_id``).
+a Bluesky AT-URI, an X status link, a bsky.app link that names the DID. The
+links a Threads, Bluesky, Instagram or Facebook user actually has do not
+decode, and resolve through Postory's archive of the account instead
+(``services/networks/post_links``: each network's link and how it is matched).
 
 Which archive: ``kind="post"`` — the user's own posts and replies
 (``x_imported_posts`` / ``x_imported_replies``), what ``post_id`` and
@@ -34,39 +25,18 @@ from typing import Optional
 
 from app.mcp.common import PINTEREST_URL_RE, TIKTOK_URL_RE, invalid_argument, parse_tweet_id
 from app.mcp.errors import McpFailure
+from app.services.networks import post_links
 
-#: A Threads post link: ``threads.com/@user/post/<code>``, ``threads.net``
-#: too, and the short ``/t/<code>`` form.
-_THREADS_URL_RE = re.compile(
-    r"(?:^|[/.])threads\.(?:net|com)/(?:@([A-Za-z0-9._]{1,64})/post|t)/([A-Za-z0-9_-]{4,64})"
-)
-#: A bsky.app post link by HANDLE (the DID form is ``parse_tweet_id``'s).
-_BSKY_HANDLE_URL_RE = re.compile(
-    r"bsky\.app/profile/([A-Za-z0-9.-]{1,253})/post/([A-Za-z0-9._~:-]{1,32})"
-)
-_BSKY_POST = "/app.bsky.feed.post/"
 #: An X status link (``x.com`` or ``twitter.com``, any subdomain): it decodes
 #: on its own (``parse_tweet_id``), and names the platform all the same.
 _X_STATUS_URL_RE = re.compile(r"(?:^|[/.])(?:x|twitter)\.com/(?:[^/?#]+/)*status(?:es)?/\d")
-
 #: The shapes ``check_shape`` takes, as ``common.parse_tweet_id`` names them.
 _SHAPES = (
     "a post id (X, Threads or Instagram digits, a Facebook <page>_<post> id, "
     "a Bluesky at:// URI) or a link to the post "
-    "(x.com …/status/…, threads.com …/post/…, bsky.app …/post/…, tiktok.com …/video/…, pinterest.com/pin/…)"
+    "(x.com …/status/…, threads.com …/post/…, bsky.app …/post/…, tiktok.com …/video/…, pinterest.com/pin/…, "
+    "instagram.com/p/… or /reel/…, facebook.com …/posts/… or /reel/…)"
 )
-
-
-def _threads_link(raw: str) -> Optional[tuple[Optional[str], str]]:
-    found = _THREADS_URL_RE.search(raw)
-    return (found.group(1), found.group(2)) if found else None
-
-
-def _bsky_link(raw: str) -> Optional[tuple[str, str]]:
-    found = _BSKY_HANDLE_URL_RE.search(raw)
-    if not found or found.group(1).startswith("did:"):
-        return None
-    return found.group(1).lower(), found.group(2)
 
 
 def _decoded(raw: str, name: str) -> Optional[str]:
@@ -78,15 +48,11 @@ def _decoded(raw: str, name: str) -> Optional[str]:
 
 
 def link_platform(value: Optional[str]) -> Optional[str]:
-    """``threads`` / ``bluesky`` when ``value`` is a link only the archive resolves."""
+    """The network of ``value`` when it is a link only the archive resolves."""
     raw = (value or "").strip()
     if not raw or _decoded(raw, "post_id") is not None:
         return None
-    if _threads_link(raw):
-        return "threads"
-    if _bsky_link(raw):
-        return "bluesky"
-    return None
+    return post_links.platform_of(raw)
 
 
 def is_platform_ref(value: str) -> bool:
@@ -136,58 +102,6 @@ def check_shape(value: str, name: str) -> str:
     raise invalid_argument(f"{name} must be {_SHAPES}.")
 
 
-def _matches_code(permalink: Optional[str], code: str) -> bool:
-    found = _threads_link(permalink or "")
-    return bool(found) and found[1] == code
-
-
-def _archive(kind: str):
-    from app.models.x_import import XImportedPost, XImportedReply
-    from app.models.x_received_reply import XReceivedReply
-
-    return (XReceivedReply,) if kind == "reply" else (XImportedPost, XImportedReply)
-
-
-def _threads_id(db, connection, code: str, kind: str) -> Optional[str]:
-    for model in _archive(kind):
-        rows = (
-            db.query(model.platform_post_id, model.permalink)
-            .filter(
-                model.social_connection_id == connection.id,
-                model.permalink.contains(f"/{code}", autoescape=True),
-            )
-            .limit(20)
-            .all()
-        )
-        for pid, permalink in rows:
-            if _matches_code(permalink, code):
-                return str(pid)
-    return None
-
-
-def _bluesky_id(db, connection, handle: str, rkey: str, kind: str) -> Optional[str]:
-    own = (connection.platform_username or "").lower().lstrip("@")
-    if kind == "post" and handle == own and connection.platform_user_id:
-        return f"at://{connection.platform_user_id}{_BSKY_POST}{rkey}"
-    for model in _archive(kind):
-        rows = (
-            db.query(model.platform_post_id, model.permalink)
-            .filter(
-                model.social_connection_id == connection.id,
-                model.platform_post_id.endswith(f"{_BSKY_POST}{rkey}", autoescape=True),
-            )
-            .limit(20)
-            .all()
-        )
-        named = [
-            str(pid) for pid, permalink in rows
-            if f"/profile/{handle}/post/{rkey}" in (permalink or "").lower()
-        ]
-        if len(named) == 1 or (not named and len(rows) == 1):
-            return named[0] if named else str(rows[0][0])
-    return None
-
-
 def _not_found(name: str, kind: str, platform: str) -> McpFailure:
     if kind == "reply":
         return McpFailure(
@@ -220,12 +134,15 @@ def resolve(db, connection, value: str, name: str, *, kind: str = "post") -> str
             f"{name} is a {platform_name(platform)} link; this account is on "
             f"{platform_name(connection.platform)}."
         )
-    if platform == "threads":
-        found = _threads_id(db, connection, _threads_link(raw)[1], kind)
-    else:
-        handle, rkey = _bsky_link(raw)
-        found = _bluesky_id(db, connection, handle, rkey, kind)
+    found = post_links.saved_id(db, connection, raw, kind)
     if found is None:
+        if post_links.is_opaque(raw):
+            # A refresh would not help: the saved posts are kept by number.
+            raise McpFailure(
+                f"{name}: this link carries no post number and no saved post of this account "
+                "has it. Pass the post's id, or its permalink as the saved posts list gives it.",
+                code="not_found" if kind == "reply" else "post_not_found",
+            )
         raise _not_found(name, kind, platform_name(platform))
     return found
 

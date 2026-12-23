@@ -9,6 +9,7 @@ const preview: SharedPostPreview = {
       platform: "x",
       handle: "acme_x",
       display_name: "Acme",
+      handle_prefix: "@",
       avatar_url: null,
       verified_type: null,
       parts: [
@@ -21,6 +22,7 @@ const preview: SharedPostPreview = {
       platform: "threads",
       handle: "acme_threads",
       display_name: null,
+      handle_prefix: "@",
       avatar_url: null,
       verified_type: null,
       parts: [{ kind: "thread", text: "Threads own version", media: [] }],
@@ -58,5 +60,46 @@ describe("SharedPostView", () => {
     renderWithProviders(<SharedPostView preview={{ accounts: [preview.accounts[1]] }} />)
     expect(screen.queryByRole("tab")).not.toBeInTheDocument()
     expect(screen.getByText("Threads own version")).toBeInTheDocument()
+  })
+
+  const card = (account: Partial<SharedPostPreview["accounts"][number]>) =>
+    renderWithProviders(<SharedPostView preview={{ accounts: [{ ...preview.accounts[1], ...account }] }} />)
+
+  it("draws a YouTube video with its title and cover, and asks a visitor for no title", () => {
+    const parts = [{ kind: "thread" as const, text: "Description", media: [{ url: "https://cdn.test/v.mp4", media_type: "video", mime_type: "video/mp4", width: 1920, height: 1080 }] }]
+    const { unmount } = card({ platform: "youtube", parts, settings: { title: "How we brew", privacy_status: "unlisted" }, cover_url: "https://cdn.test/cover.png" })
+    expect(screen.getByTestId("network-card-yt-title")).toHaveTextContent("How we brew")
+    expect(screen.getByTestId("network-card-yt-privacy")).toHaveTextContent("Unlisted")
+    expect(document.querySelector('[poster="https://cdn.test/cover.png"], img[src="https://cdn.test/cover.png"]')).not.toBeNull()
+    unmount()
+    card({ platform: "youtube", parts, settings: { privacy_status: "unlisted" } })
+    expect(screen.queryByTestId("network-card-yt-title")).not.toBeInTheDocument()
+  })
+
+  it("draws a story as a story, with none of its text", () => {
+    card({
+      platform: "instagram", post_type: { kind: "story", label: "Story", caption: false, comments: false, frame: "vertical" },
+      parts: [{ kind: "thread", text: "Not on a story", media: [{ url: "https://cdn.test/a.jpg", media_type: "image", mime_type: "image/jpeg" }] }],
+    })
+    expect(screen.getByTestId("network-post-card")).toHaveAttribute("data-post-type", "story")
+    expect(screen.queryByText("Not on a story", { exact: true })).not.toBeInTheDocument()
+  })
+
+  it("shows a Pin's title and its site, and a toot behind its warning", () => {
+    const { unmount } = card({ platform: "pinterest", settings: { title: "Tea shelf", link_domain: "shop.example" } })
+    expect(screen.getByText("Tea shelf")).toBeInTheDocument()
+    expect(screen.getByText("shop.example")).toBeInTheDocument()
+    unmount()
+    card({ platform: "mastodon", settings: { spoiler_text: "Plot twist" } })
+    expect(screen.getByText("Plot twist")).toBeInTheDocument()
+  })
+
+  it("names a channel by its handle as its network writes it, else by its name", () => {
+    renderWithProviders(<SharedPostView preview={{ accounts: [
+      { ...preview.accounts[1], platform: "linkedin", handle: "Jane Doe", handle_prefix: "" },
+      { ...preview.accounts[1], platform: "discord", handle: "", display_name: "Tea Club" },
+    ] }} />)
+    expect(screen.getByRole("tab", { name: /Jane Doe/ })).not.toHaveTextContent("@")
+    expect(screen.getByRole("tab", { name: /Tea Club/ })).toBeInTheDocument()
   })
 })

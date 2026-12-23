@@ -102,7 +102,7 @@ def _frozen_media(db: Session, user: User, rows: Sequence[ScheduledPost]) -> dic
 
 
 def _delivery_facts(sp: ScheduledPost, frozen: dict[Any, list[dict]]) -> dict:
-    from app.services.mcp_client_names import client_identity_for_row, identity_fields
+    from app.services.mcp_client_names import author_fields
     from app.services.publish import async_delivery
     from app.services.publish.waiting import next_part
     from app.services.scheduled_posts_serialize import _platform_deleted, _superseded
@@ -119,9 +119,8 @@ def _delivery_facts(sp: ScheduledPost, frozen: dict[Any, list[dict]]) -> dict:
         "platform_deleted": _platform_deleted(sp),
         "superseded": _superseded(sp),
         "tiktok_inbox": sp.status == "published" and tiktok.get("phase") == "inbox",
-        "created_via": sp.created_via,
         "media": frozen[sp.id] if sp.id in frozen else _post_media(sp.post),
-        **identity_fields(client_identity_for_row(sp)),
+        **author_fields(sp.post, sp),
     }
 
 
@@ -164,7 +163,7 @@ def plan_group(
 
     prime_platform_deleted(db, rows)
     prime_superseded(db, rows)
-    prime_client_names(db, [row.mcp_grant_id for row in rows] + [post.mcp_grant_id for post in drafts])
+    prime_client_names(db, [who.mcp_grant_id for row in rows for who in (row, row.post) if who] + [post.mcp_grant_id for post in drafts])
     frozen = _frozen_media(db, user, rows)
     by_delivery = {str(row.id): row for row in rows}
     by_post = {str(post.id): post for post in drafts}

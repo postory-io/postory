@@ -85,3 +85,16 @@ describe.each(densities)("the %s density's client review mark", (_name, View, li
     expect(screen.queryByTestId("card-client-review")).toBeNull()
   })
 })
+
+describe.each(densities)("the %s density's repeat mark", (_name, View, line) => {
+  test("a series' origin says it repeats, once; a plain post does not", () => {
+    const repeats = { repeatInterval: "1w", repeatUntil: null }
+    const { unmount } = renderWithProviders(
+      <View post={makePost({ id: "p1", status: "scheduled" })} rows={[row({ id: "r1", ...repeats }), row({ id: "r2", ...repeats })]} tab="scheduled" />,
+    )
+    expect(within(line()).getAllByTestId("repeat-note")).toHaveLength(1)
+    unmount()
+    renderWithProviders(<View post={makePost({ id: "p1", status: "scheduled" })} rows={[row({ id: "r1" })]} tab="scheduled" />)
+    expect(within(line()).queryByTestId("repeat-note")).toBeNull()
+  })
+})

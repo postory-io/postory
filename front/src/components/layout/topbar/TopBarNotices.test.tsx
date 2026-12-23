@@ -50,7 +50,7 @@ describe("TopBarNotices", () => {
     );
     renderNotices();
     const chip = await screen.findByTestId("start-attention-chip");
-    expect(chip).toHaveTextContent("Reconnect @v — publishing paused");
+    expect(chip).toHaveTextContent("Reconnect @v to keep publishing");
     await userEvent.click(chip);
     const list = screen.getByTestId("start-attention-list");
     expect(within(list).getByRole("button", { name: "Reconnect" })).toBeInTheDocument();

@@ -158,6 +158,7 @@ export interface BackendActionCard {
     audio_n?: number | null;
     width?: number | null;
     height?: number | null;
+    large?: boolean;
   }[] | null;
   /** `connector_approval`. */
   connector?: {
@@ -264,6 +265,7 @@ export function videoCard(raw: RawVideoCard): ChatVideoCard {
     creditsCharged: raw.generation.credits_charged ?? 0,
     createdAt: raw.generation.created_at ?? null,
     expectedSeconds: raw.generation.expected_seconds ?? null,
+    retryAt: raw.generation.retry_at ?? null,
   } : null;
   return {
     prompt: raw.prompt ?? "",
@@ -480,7 +482,7 @@ export function transformActionCards(raw: BackendActionCard[] | null | undefined
       savedFiles: (card.saved_files ?? []).map((f) => ({
         assetId: f.asset_id, name: f.name, mediaType: f.media_type,
         durationSeconds: f.duration_seconds ?? null, url: f.url ?? null,
-        chatPhotoId: f.chat_photo_id ?? null, photoN: f.photo_n ?? null, audioN: f.audio_n ?? null, width: f.width ?? null, height: f.height ?? null,
+        chatPhotoId: f.chat_photo_id ?? null, photoN: f.photo_n ?? null, audioN: f.audio_n ?? null, width: f.width ?? null, height: f.height ?? null, large: f.large === true,
         voice: f.voice ?? null,
       })),
     } : {}),

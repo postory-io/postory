@@ -271,6 +271,28 @@ async def _sync_shadow_post(db, current_user: User, post: dict, data: UpdateSess
         raise ShadowSyncFailed()
 
 
+def _swap_card_media(db, current_user: User, post_id: str, swaps) -> None:
+    """The card's staged pictures (an image put on a background) onto the post its media lives on, in
+    the edit's own transaction, by the guards of a composer save (``posts.update.update_post``)."""
+    from app.services.posts import get_post
+    from app.services.posts.guards import refuse_if_mid_publish
+    from app.services.posts.media_swap import apply_swaps
+    from app.services.posts.update import refuse_undeliverable_schedule
+    from app.services.publish.copy_edit import capture, reconcile
+
+    try:
+        post, _connection = get_post(db, current_user, UUID(str(post_id)), for_update=True)
+        refuse_if_mid_publish(db, [post.id], current_user.id)
+        before = capture(db, post, current_user.id)
+        apply_swaps(db, current_user, post, swaps)
+        refuse_undeliverable_schedule(db, post, current_user.id)
+        reconcile(db, post, current_user.id, before, owner_edit=True)
+        db.flush()
+    except HTTPException:
+        db.rollback()
+        raise
+
+
 async def _mirror_saved_draft(db, current_user: User, state: dict, post: dict, draft,
                               session_id: str, edit_lease_token: str | None, event_date=None):
     """A saved card's edit onto its saved draft, live (:func:`card_draft`): the one
@@ -387,6 +409,9 @@ async def update_session_post(db, current_user: User, session_id: str, session, 
         await _mirror_saved_draft_accounts(
             db, current_user, session.state, post, draft, session_id, edit_lease_token, event_date=new_date,
         )
+
+    if data.media_swaps and media_post_id:
+        _swap_card_media(db, current_user, media_post_id, data.media_swaps)
 
     # History keeps a copy of the OLD version only when this save changed the
     # content (main text, thread parts, their media, any account's own text

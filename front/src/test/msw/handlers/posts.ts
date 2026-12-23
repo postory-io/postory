@@ -49,6 +49,10 @@ export function postHandlers({ posts = [], nextCursor = null }: PostHandlerOptio
     http.delete(api("/api/posts/:id"), () => new HttpResponse(null, { status: 204 })),
     // No client review asked: every send of a saved post reads it first.
     http.get(api("/api/posts/:id/review-request"), () => HttpResponse.json({ request: null })),
+    // No repeat saved: the composer reads it for every post it opens.
+    http.get(api("/api/posts/:id/repeat"), ({ params }) => HttpResponse.json({
+      post_id: String(params.id), interval: null, until: null, next_occurrence_at: null, source_post_id: null, warnings: [],
+    })),
     http.post(api("/api/posts/:id/duplicate"), () => HttpResponse.json(backendPost(), { status: 201 })),
     http.post(api("/api/posts/session-shadow"), () => HttpResponse.json({ db_post_id: uuid() })),
     http.post(api("/api/posts/from-session"), () => HttpResponse.json(backendPost(), { status: 201 })),

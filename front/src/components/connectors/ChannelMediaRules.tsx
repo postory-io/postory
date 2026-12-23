@@ -107,8 +107,6 @@ export function ChannelMediaRules({ platform }: { platform: string }) {
   if (media.max_video_seconds) videoFacts.push(duration(media.max_video_seconds))
   const gifFacts = [perPost(media.max_gifs)]
   if (media.max_gif_bytes) gifFacts.push(sizeEach(media.max_gif_bytes))
-  // A GIF goes alone: X's rule (`publish_media_preflight.collect_x_media_issues`),
-  // the one network whose catalog takes GIFs as their own kind.
   // An audio file goes alone, in the formats the network takes (Telegram: MP3, M4A); none: "No audio".
   const audioFacts = [
     <FormattedMessage key="count" id="connectors.rules.audio_alone"
@@ -121,7 +119,11 @@ export function ChannelMediaRules({ platform }: { platform: string }) {
   const mixFacts = [media.mix_images_and_video
     ? <FormattedMessage id="connectors.rules.mix_yes" defaultMessage="Photos and videos can go in one post" />
     : <FormattedMessage id="connectors.rules.mix_no" defaultMessage="Photos or a video, not both" />]
-  if (media.max_gifs > 0) mixFacts.push(<FormattedMessage id="connectors.rules.gif_alone" defaultMessage="a GIF goes alone" />)
+  // GIFs are a kind of their own (`networks/validation.py`): X takes one alone, Discord several together.
+  if (media.max_gifs === 1) mixFacts.push(<FormattedMessage id="connectors.rules.gif_alone" defaultMessage="a GIF goes alone" />)
+  if (media.max_gifs > 1) mixFacts.push(
+    <FormattedMessage id="connectors.rules.gifs_apart" defaultMessage="GIFs can't go with photos or videos" />,
+  )
 
   const typeFacts = (type: PostType) => {
     const facts: ReactNode[] = [<TypeCount key="count" type={type} media={media} />]

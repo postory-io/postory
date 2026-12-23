@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.middleware.rate_limit import limiter
+from app.schemas.public_post import PublicPostLook
 from app.services import post_share_links as service
 
 router = APIRouter(prefix="/public/share", tags=["Public share"])
@@ -39,7 +40,7 @@ class SharedPart(BaseModel):
     media: list[SharedMedia]
 
 
-class SharedAccount(BaseModel):
+class SharedAccount(PublicPostLook):
     platform: Optional[str] = None
     handle: Optional[str] = None
     display_name: Optional[str] = None

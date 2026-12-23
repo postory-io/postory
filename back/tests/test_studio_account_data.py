@@ -236,6 +236,16 @@ def test_summary_bounds_changes_by_the_recorded_history():
     assert "History: no daily counts recorded yet" in account_data.summary_text(none, False)
 
 
+def test_the_summary_never_gives_an_unread_number_as_a_measured_one():
+    zeros = dict.fromkeys(("items", "views", "likes", "replies", "reposts", "quotes", "engagement"), 0)
+    text = account_data.summary_text({
+        **_summary_body(), "totals": zeros, "excluded": {"no_metrics": 5},
+        "followers": {"start": 57, "end": 57, "end_date": "2026-11-22", "change": None, "daily": []},
+    }, False)
+    assert "Totals:" not in text and "5 post(s) in this period have no counts yet" in text
+    assert "Followers: 57, last read 2026-11-22" in text and "change None" not in text
+
+
 async def test_received_is_at_most_ten_replies_of_200_characters(monkeypatch):
     received = {"items": [{"text": LONG, "author": {"username": "a"}, "posted_at": "2026-11-10T00:00:00+00:00",
                            "in_reply_to": {"text": LONG}} for _ in range(30)]}
@@ -507,3 +517,26 @@ async def test_top_posts_replies_and_the_period_are_dated_in_the_users_zone(monk
     assert "Period: 2026-10-29 to 2026-11-24 (Europe/Warsaw)." in top["summary"]
     replies = await account_data.read_received(_state(), refresh=True)
     assert replies["replies"][0]["posted_at"] == "2026-11-24"
+
+
+@pytest.mark.db
+async def test_a_post_link_is_read_on_its_own_account_not_the_chats(db):
+    from app.models.x_import import XImportedPost
+    from tests.factories import make_connection, make_user
+
+    user = make_user(db, is_admin=True)  # no plan limit pausing the second channel
+    linkedin = make_connection(db, user, platform="linkedin", platform_user_id="li-1")
+    instagram = make_connection(db, user, platform="instagram", platform_user_id="ig-1")
+    db.add(XImportedPost(
+        user_id=user.id, social_connection_id=instagram.id, platform_post_id="17900000000000009",
+        text="a reel", posted_at=datetime.now(timezone.utc) - timedelta(days=2), likes=7,
+        permalink="https://www.instagram.com/p/DAbCdEfGh19/",
+    ))
+    db.flush()
+    state = _state(_user_id=str(user.id), social_connection_id=str(linkedin.id),
+                   social_connection_platform="linkedin")
+
+    result = await data_tools.get_post_stats(
+        SimpleNamespace(state=state), "https://www.instagram.com/p/DAbCdEfGh19/")
+
+    assert result["success"] and result["totals"]["likes"] == 7, result

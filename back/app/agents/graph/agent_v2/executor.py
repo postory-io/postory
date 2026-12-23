@@ -45,6 +45,7 @@ from app.agents.graph.agent_v2.automation_adapters import run_auto_plug, run_rep
 from app.agents.graph.agent_v2.actions import Batch
 from app.agents.graph.agent_v2.adapters import ActionResult, run_create
 from app.agents.graph.agent_v2.audio_edit_adapters import run_audio
+from app.agents.graph.agent_v2.backdrop_adapters import run_backdrop
 from app.agents.graph.agent_v2.calendar_adapters import run_image, run_manage, run_publish, run_schedule
 from app.agents.graph.agent_v2.generation_rules import REFUSED_LINE, run_refusal
 from app.agents.graph.agent_v2.library_adapters import run_library
@@ -71,7 +72,8 @@ ADAPTERS = {"create": run_create, "edit": run_edit, "thread": run_thread, "sched
             "media": run_media, "data": run_data, "posting_times": run_posting_times, "repeat": run_repeat,
             "auto_plug": run_auto_plug, "choice": run_choice, "library": run_library, "share": run_share,
             "published": run_published, "feed": run_feed, "label": run_label, "set": run_set,
-            "notifications": run_notifications, "video": run_video, "audio": run_audio, **edition_adapters.ADAPTERS}
+            "notifications": run_notifications, "video": run_video, "audio": run_audio, "backdrop": run_backdrop,
+            **edition_adapters.ADAPTERS}
 #: The chip shown as each kind starts (front ``toolInfo.ts``: today's branch chips; the writers' and the
 #: image model's own chips follow).
 ACTION_CHIPS = {"create": "hand_off_to_writer", "edit": "edit_planner", "thread": "thread_planner",
@@ -83,10 +85,10 @@ ACTION_CHIPS = {"create": "hand_off_to_writer", "edit": "edit_planner", "thread"
                 "published": "edit_planner", "feed": "manage_planner",
                 "label": "manage_planner", "set": "manage_planner", "notifications": "manage_planner", "renewal": "manage_planner",
                 "support": "manage_planner",
-                "video": "manage_planner", "audio": "manage_planner"}
+                "video": "manage_planner", "audio": "manage_planner", "backdrop": "manage_planner"}
 #: Kinds that change a post's text, parts or picture: a later save, schedule or publish of the same post
 #: waits on it (today's edit-first and image-first rule: nothing goes out without the change asked with it).
-CHANGES_POST = ("edit", "thread", "image")
+CHANGES_POST = ("edit", "thread", "image", "backdrop")
 #: Schedule ops that change a post's setup (its accounts, its network settings): a later send of the post
 #: waits on them too ("publish it in this community": never published outside it), as today's refused setup
 #: op skips its post's later ops (``schedule_setup_ops``).
@@ -114,7 +116,7 @@ def fixed_lines() -> set[str]:
     return {NOT_FOUND_LINE, PARTS_LINE, UNDO_OFF_BOARD_LINE}
 
 
-def answered_by_code(action: Any) -> bool:
+def answered_by_code(action: Any, state: Any = None) -> bool:
     """An action that runs nothing and whose reply is code's fixed answer: ``delete_forever`` (only the user deletes
     forever, in their Archive: the forever line with its link). The agent's message beside it can only say the same
     again, so a batch of these alone is answered by their line alone — one message (two bubbles, both
@@ -125,8 +127,13 @@ def answered_by_code(action: Any) -> bool:
     # account's disconnect: only the user, on the Channels page (its link). An AI video: the
     # agent writes its message before code knows whether it starts, waits on its card (a confirm_first model) or is
     # refused, so its own line alone says which (live 12-03: "Generating your video…" over a refusal).
-    # An audio edit the same: refused or done, its number is known only then.
-    return kind in ("video", "audio") or (kind, op) in (("manage", "delete_forever"), ("library", "delete_files"), ("published", "delete"),
+    # An audio edit and a picture put on a background the same: refused or done, its number is known only then.
+    # The Translate button's copies (``state``) too: the agent said one language was not needed above its new copy.
+    if state is not None and kind == "edit" and getattr(action, "mode", "") == "translate":
+        from app.agents.graph.pipeline.edit_planner_recovery import translate_click
+
+        return translate_click(state)
+    return kind in ("video", "audio", "backdrop") or (kind, op) in (("manage", "delete_forever"), ("library", "delete_files"), ("published", "delete"),
                           ("manage", "disconnect"))
 
 
@@ -183,6 +190,9 @@ def depends_on(action: dict, earlier: Optional[list[dict]] = None, made: Optiona
     # And an audio "$N" laid on a video or edited: what that action makes.
     audios = [*(action.get("audio") or []), *(p.get("audio") for p in action.get("parts") or [] if isinstance(p, dict))]
     out |= {made_by for a in audios if (made_by := file_ref(a)) is not None}
+    if action.get("kind") == "backdrop":  # the pictures it frames and the background it is drawn on
+        out |= {n for n in [*(action.get("from_images") or []), action.get("background_image")]
+                if isinstance(n, int) and n > 0}
     if action.get("kind") in SENDS_POST:
         names = _names(refs, made, state)
         for n, other in enumerate(earlier or [], 1):
@@ -550,7 +560,7 @@ async def _run_batch(ctx: Context, state: Any, turn: str, kept: dict, actions: l
     setup = list((state.get(LEDGER_KEY) or {}).get("setup") or []) if done else []
     search = {"result": state.get("_web_search_result"), "sources": state.get("_web_search_sources")}
     if not kept.get("said_beside") and kept.get("message") and not done \
-            and not all(answered_by_code(a) for a in actions):
+            and not all(answered_by_code(a, state) for a in actions):
         yield Event(message=str(kept["message"]))
     offers: list[dict] = []
     offer_kind: Optional[str] = None

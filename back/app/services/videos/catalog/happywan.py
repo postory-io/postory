@@ -14,8 +14,8 @@ _RATES = {"480p": Decimal("0.05"), "720p": Decimal("0.1"), "1080p": Decimal("0.2
 CARD = VideoModel(
     id="alibaba/happywan",
     label="HappyWan",
-    summary="Real people from their own photo, beside your product, place and voice. Up to 45 s in one take. Slower: 5-15 "
-            "minutes; small print can blur.",
+    summary="Real people from their own photo, beside your product, place and voice. Up to 45 s in one take. Slower: about "
+            "4 minutes for a short clip, up to 30 for a long 1080p one; small print can blur.",
     chat_key="happywan",
     short_label="HappyWan",
     maker="alibaba",
@@ -43,7 +43,7 @@ CARD = VideoModel(
            "itself, of one past 15 s its last 15 s, and those seconds are paid too; that clip goes "
            "alone and keeps its person, place and voice by itself: with a voice sample, a photo or an Element beside it "
            "the scene starts over instead of going on. Weak at small print and at fine work of the hands (keep the "
-           "label large, one hand action at a time). A clip takes 5-15 minutes, a long 1080p one up to half an hour."),
+           "label large, one hand action at a time). A short clip takes about 4 minutes, a long 1080p one up to half an hour."),
     # It takes 50 photos, 10 videos and 10 audios; our requests carry at most 12, 5 and 5 (``schemas/videos.py``).
     takes_reference_photos=True, max_reference_photos=12,
     takes_reference_video=True, max_reference_videos=5, max_reference_seconds=45,

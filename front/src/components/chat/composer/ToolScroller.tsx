@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useIntl } from "react-intl";
 
 import { cn } from "@/lib/utils";
-import { scrolledBy, towardEnd } from "@/lib/direction";
+import { isRtl, scrolledBy, towardEnd } from "@/lib/direction";
 
 /** The room an edge's arrow and fade take: a tool brought into view stands clear of it. */
 const EDGE = 60;
@@ -24,6 +24,7 @@ export function ToolScroller({ children, className }: { children: React.ReactNod
   const intl = useIntl();
   const scrollerRef = React.useRef<HTMLDivElement>(null);
   const contentRef = React.useRef<HTMLDivElement>(null);
+  // Along the line: `left` is its start, the right-hand side of a right-to-left page.
   const [more, setMore] = React.useState({ left: false, right: false });
   // Tight: the chevrons are shed. `natural` is the row's width with them, so it comes back
   // only once that fits again (no flicker at the edge).
@@ -82,12 +83,15 @@ export function ToolScroller({ children, className }: { children: React.ReactNod
     if (!scroller || !tool || !scroller.contains(tool)) return;
     const box = scroller.getBoundingClientRect();
     const own = tool.getBoundingClientRect();
-    if (more.left && own.left < box.left + EDGE) scrollBy(own.left - box.left - EDGE, instant);
-    else if (more.right && own.right > box.right - EDGE) scrollBy(own.right - box.right + EDGE, instant);
+    const [before, after] = isRtl()
+      ? [box.right - own.right, own.left - box.left]
+      : [own.left - box.left, box.right - own.right];
+    if (more.left && before < EDGE) scrollBy(towardEnd(before - EDGE), instant);
+    else if (more.right && after < EDGE) scrollBy(towardEnd(EDGE - after), instant);
   };
 
   const fade = more.left || more.right
-    ? `linear-gradient(to right, transparent ${more.left ? "30px" : "0"}, black ${more.left ? `${EDGE}px` : "0"}, black calc(100% - ${more.right ? EDGE : 0}px), transparent calc(100% - ${more.right ? 30 : 0}px))`
+    ? `linear-gradient(to ${isRtl() ? "left" : "right"}, transparent ${more.left ? "30px" : "0"}, black ${more.left ? `${EDGE}px` : "0"}, black calc(100% - ${more.right ? EDGE : 0}px), transparent calc(100% - ${more.right ? 30 : 0}px))`
     : undefined;
 
   return (

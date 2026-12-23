@@ -327,3 +327,74 @@ def test_images_for_different_posts_go_on_their_own_lines():
         "Wrote it.", f"{lines[0]}\n\n{lines[1]} More."]
     assert _with_lines({"notes": ["Wrote it."]}, lines)["notes"] == ["Wrote it.", *lines]
     assert _with_lines({"error": DRAW_SLOT}, lines)["error"] == "\n\n".join(lines)
+
+
+def _element(db, user, slug, *, text="", category="brand"):
+    from app.models.element import Element
+    from tests.unit.mcp._media_support import make_asset
+
+    asset = make_asset(db, user, width=100, height=100)
+    db.add(Element(user_id=user.id, name="Postory logo", slug=slug, text=text, category=category,
+                   asset_ids=[str(asset.id)]))
+    db.commit()
+    return asset
+
+
+@pytest.fixture()
+def element_photo(db, monkeypatch):
+    """An element's library file becomes a chat photo with no storage read."""
+    from app.services.chat_attachments import library
+
+    def copy(session, user, asset_id, audio=False):
+        row = ChatAttachment(
+            id=uuid.uuid4(), user_id=user.id, r2_key=f"{user.id}/chat/{asset_id}.jpg", incoming_key="i",
+            public_url="http://media/logo.jpg", mime_type="image/jpeg", file_size=10, width=100, height=100,
+            status="uploaded", source_asset_id=asset_id)
+        session.add(row)
+        session.commit()
+        return row
+
+    monkeypatch.setattr(library, "from_library", copy)
+    monkeypatch.setattr("app.services.r2_storage.read_range", lambda key, start, length, bucket=None: encoded(
+        "JPEG", (100, 100))[start:start + length])
+
+
+def test_an_element_the_agent_names_in_its_prompt_is_drawn_from_its_file(db, provider, store, element_photo):
+    """Its @slug went to the image model as text, which lettered "@postory" on the picture."""
+    user = _user(db)
+    asset = _element(db, user, "postory-logo")
+    state = _state(user)
+
+    _image_turn(state, {"images": [{"prompt": "The @postory-logo beside the TikTok logo"}]})
+
+    [row] = _rows(db, user)
+    photo = db.query(ChatAttachment).filter(ChatAttachment.source_asset_id == asset.id).one()
+    assert row.references == [{"kind": "chat_photo", "id": str(photo.id)}]
+    assert "@postory-logo" not in row.prompt and "Postory logo (reference image 1" in row.prompt
+    assert str(photo.id) in {str(e["id"]) for e in state[registry.REGISTRY_KEY]}
+
+
+def test_a_long_saved_text_never_stops_the_picture(db, provider, store, element_photo):
+    user = _user(db)
+    _element(db, user, "anna", text="a" * 1990, category="character")
+
+    _image_turn(_state(user), {"images": [{"prompt": "@anna drinks coffee by the window"}]})
+
+    [row] = _rows(db, user)
+    assert len(row.references) == 1 and row.prompt.endswith("drinks coffee by the window") and "aaa" not in row.prompt
+
+
+def test_more_element_images_than_a_picture_takes_is_told_to_the_agent():
+    from app.agents.graph.agent_v2.actions import ImageAction
+    from app.agents.graph.agent_v2.elements_index import ELEMENTS_KEY
+    from app.agents.graph.agent_v2.validate import check_image
+
+    state = {ELEMENTS_KEY: [{"slug": "a", "category": "prop", "images": 2, "photos": [1]},
+                            {"slug": "b", "category": "prop", "images": 2, "photos": []}],
+             registry.REGISTRY_KEY: [{"n": 1, "id": str(uuid.uuid4()), "url": "u"}]}
+
+    def codes(prompt, photos=()):
+        return [e["code"] for e in check_image(state, 1, ImageAction(kind="image", prompt=prompt, from_photos=list(photos)), [])]
+
+    assert codes("@a with @b") == ["too_many_images"]
+    assert codes("@a on a desk", [1]) == []

@@ -77,6 +77,8 @@ def test_ai_project_rename_is_owner_scoped(client, fake_adk, fake_redis, user, a
     assert renamed.status_code == 200
     assert renamed.json() == {"id": session_id, "type": "ai", "title": "New name"}
     assert fake_adk.raw_state(user.id, session_id)["session_name"] == "New name"
+    # The chat's own read carries the stored name: its header never depends on the list's page or search.
+    assert client.get(f"/api/sessions/{session_id}", headers=as_user).json()["title"] == "New name"
 
     foreign = client.patch(
         f"/api/studio/ai-projects/{session_id}/title",

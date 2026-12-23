@@ -15,12 +15,14 @@ interface Props {
   view: LibraryView
   /** No folder yet: General is the whole library. */
   generalOnly: boolean
+  /** The folder on screen by name (General too), when there are folders: a name search looks in it alone. */
+  searchedIn?: string
   uploadsPaused: boolean
   onUpload: () => void
 }
 
 /** What the library grid shows with no file to show: the load error, no filter or name match, or an empty folder. */
-export function LibraryGridEmpty({ library, view, generalOnly, uploadsPaused, onUpload }: Props) {
+export function LibraryGridEmpty({ library, view, generalOnly, searchedIn, uploadsPaused, onUpload }: Props) {
   const intl = useIntl()
   if (library.error) {
     return (
@@ -53,7 +55,9 @@ export function LibraryGridEmpty({ library, view, generalOnly, uploadsPaused, on
   }
   if (library.query.trim()) {
     return <EmptyState size="compact" icon={Search}
-      title={intl.formatMessage({ id: "media_library.no_match", defaultMessage: "No file matches that name" })} />
+      title={searchedIn
+        ? intl.formatMessage({ id: "media_library.no_match_in", defaultMessage: "No file in {folder} matches that name" }, { folder: searchedIn })
+        : intl.formatMessage({ id: "media_library.no_match", defaultMessage: "No file matches that name" })} />
   }
   return (
     <EmptyState

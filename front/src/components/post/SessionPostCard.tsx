@@ -23,8 +23,10 @@ import type { AIModelItem, DropdownOption } from "@/types/reference"
 import { usePublishTask } from "@/components/PublishTaskProvider"
 import { SessionPostHeaderActions, SessionPostPlacing } from "@/components/post/SessionPostCardHeader"
 import { SessionPostCardDialogs } from "@/components/post/SessionPostCardDialogs"
+import { PictureToolProvider } from "@/components/post/media/pictureTool"
+import { useCardBackdrop } from "@/components/post/useCardBackdrop"
 import { useSessionPostCardControls } from "@/components/post/useSessionPostCardControls"
-import { accountPublishCharLimit, sessionPostLimits, strictestTextLimit } from "@/components/post/sessionPostLimits"
+import { accountPublishCharLimit, sessionPostLimits, strictestTextLimit, withContentWarnings } from "@/components/post/sessionPostLimits"
 import { SessionPostLimitNotice } from "@/components/post/SessionPostLimitNotice"
 import { useAddPartOnExpand, usePostCardThread } from "@/components/post/usePostCardThread"
 import { usePostCardSettings, type PostCardSettingsPatch } from "@/components/post/usePostCardSettings"
@@ -138,7 +140,7 @@ export function SessionPostCard({
   userName,
   userAvatarUrl,
   platform,
-  connectors = [],
+  connectors: givenConnectors = [],
   boundConnectionId,
   onShadowCreated,
   onLogin,
@@ -156,6 +158,10 @@ export function SessionPostCard({
   const placedId = post.accountsCleared
     ? post.placement?.connectionIds?.[0] ?? Object.keys(post.placement?.sent ?? {})[0] ?? null : null
   const cardMainId = post.accountsCleared ? placedId : post.socialConnectionId ?? boundConnectionId ?? null
+  const connectors = useMemo(
+    () => withContentWarnings(givenConnectors, (id) => post.perConnectionSettings?.[id]?.networkSettings),
+    [givenConnectors, post.perConnectionSettings],
+  )
   const schedule = useSessionPostSchedule({ sessionId, post, connectors, primaryId: cardMainId, onPostUpdate })
   const { scheduledRows } = schedule
   const [editedContent, setEditedContent] = useState(post.post)
@@ -333,6 +339,14 @@ export function SessionPostCard({
     onReorder: (ids: string[]) => mediaUpload.reorderMedia([...ids, ...mediaUpload.media.map((m) => m.id).filter((id) => !ids.includes(id))]),
     onRemove: mediaUpload.deleteMedia,
   }
+
+  // A thread's parts hold their own copy of the media, for the card's reading.
+  const { putPicture: savePicture } = mediaUpload
+  const putPicture = useCallback(async (mediaId: string, assetId: string) => {
+    const saved = await savePicture(mediaId, assetId)
+    setHydratedParts((parts) => parts && parts.map((part) => ({ ...part, media: part.media?.map((m) => m.id === saved.id ? saved : m) })))
+    return saved
+  }, [savePicture])
 
   const versions = useSessionPostVersions({
     post, connectors, primaryId: postConnectionId, scheduledRows, sendingIds: activeDirectConnectionIds,
@@ -637,14 +651,15 @@ export function SessionPostCard({
   // An account's tab: media is the shared text's, changed on All (as the composer).
   const accountTab = !!versions.activeAccountId
   const mediaLocked = isProcessing || accountTab || readOnly
-  const { quickSlots, expiredMediaProps, editWithAiBadge } =
+  const cardBackdrop = useCardBackdrop({ off: accountTab || readOnly || !!versions.media?.length, busy: isProcessing, putPicture })
+  const { quickSlots, expiredMediaProps, imageBadges } =
     useSessionPostCardControls({
       activePlatform: versions.connector ? null : shownPlatform, showThreadBody, editedIsGhost: cardIsGhost, onGhostChange: handleGhostChange, mediaUpload, mediaTargets,
       onLogin, isProcessing, onRegenerate, onRegenerateWithModel, models,
       // An account's tab adds to its own version alone; where its text can't change the "+" is off, saying why.
       threadingAllowed: partsAllowed && !versions.addPartReason, noPartsReason: noPartsReason ?? versions.addPartReason, thread,
       addPart: versions.addPart, partPlatform: shownPlatform, accountTab, editedContent, postId: post.id, sessionId,
-      onFormat: onFormat && !onLogin ? () => onFormat(flushEdits) : undefined, hasText,
+      onFormat: onFormat && !onLogin ? () => onFormat(flushEdits) : undefined, hasText, backdropButton: cardBackdrop.button,
     })
 
   // The post's settings by account: a field its network needs and has no default
@@ -769,7 +784,10 @@ export function SessionPostCard({
     },
   } : undefined
   const noAccount = post.accountsCleared && !shownConnector // its header says so, never the chat's handle
-  const shownUserName = shownConnector?.platform_username ?? (noAccount ? formatMessage({ id: "posts.card.no_account", defaultMessage: "No channel" }) : userName)
+  // A Discord server has no handle: its name, never the signed-in user's.
+  const shownUserName = shownConnector
+    ? shownConnector.platform_username || shownConnector.platform_display_name || platformName(shownConnector.platform)
+    : (noAccount ? formatMessage({ id: "posts.card.no_account", defaultMessage: "No channel" }) : userName)
   const shownAvatarUrl = versions.connector ? versions.connector.platform_avatar_url : (shownConnector?.platform_avatar_url ?? (noAccount ? null : userAvatarUrl))
   const shownVerifiedType = shownConnector?.verified_type ?? null
   // One account: the body is drawn as that network shows it; several (version tabs) or none: our own card.
@@ -813,6 +831,7 @@ export function SessionPostCard({
       ensurePostId={sessionId && !readOnly ? mediaUpload.ensureShadowPost : undefined}
       chatPhotos={chatPhotos}
       onMediaChanged={mediaChanged}
+      pictureBadge={cardBackdrop.badge}
       alwaysExpanded
       expandable={threadEditable}
       network={cardNetwork}
@@ -855,7 +874,7 @@ export function SessionPostCard({
       open: {
         icon: <Pencil className="size-3.5" />,
         label: formatMessage({ id: "posts.card.open_in_editor", defaultMessage: "Open in editor" }),
-        onClick: () => void handleScheduleClick(null, true),
+        onClick: () => void handleScheduleClick(),
       },
     } : {}),
     ...(canSave ? {
@@ -977,6 +996,7 @@ export function SessionPostCard({
         data-testid="session-post-card" data-session-post-id={post.id}
         onBlur={thread.onCardBlur}
       >
+      <PictureToolProvider value={cardBackdrop.badge}>
       <ContentCard
         bodyTestId="session-post-body"
         content={versions.content ?? editedContent}
@@ -1082,7 +1102,7 @@ export function SessionPostCard({
               onCancel={mediaUpload.cancelUpload}
               {...(readOnly ? {} : expiredMediaProps)}
               isEditable={!mediaLocked}
-              renderBadge={accountTab ? undefined : editWithAiBadge}
+              renderBadge={accountTab ? undefined : imageBadges}
               platform={shownPlatform}
               videoPoster={coverUrl}
             />
@@ -1101,8 +1121,10 @@ export function SessionPostCard({
         createdAt={edited ? post.updatedAt : post.createdAt}
         createdLabel={edited ? formatMessage({ id: "post_card.edited", defaultMessage: "Edited" }) : undefined}
       />
+      </PictureToolProvider>
       </div>
 
+      {cardBackdrop.dialog}
       <SessionPostCardDialogs
         post={post}
         confirmConnector={confirmConnector}

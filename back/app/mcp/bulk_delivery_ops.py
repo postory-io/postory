@@ -310,11 +310,11 @@ def schedule_draft_accounts(db, caller, user, post, scheduled_at, idempotency_ke
     targets = draft_accounts.current_targets(db, post)
     if len(targets) < 2:
         return None
-    from app.mcp.default_account import label_for
+    from app.mcp.default_account import label
 
     items = [{
         "post_id": post.id, "scheduled_at": scheduled_at, "connection_id": target.id,
-        "label": label_for(target.platform, target.platform_username),
+        "label": label(target),
         "idempotency_key": schedule_ops.account_key(idempotency_key, target.id),
         "allow_republish": allow_republish,
     } for target in targets]

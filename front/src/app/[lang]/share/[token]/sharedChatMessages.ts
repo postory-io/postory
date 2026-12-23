@@ -69,7 +69,7 @@ function labelOf(action: SharedChatAction): ActionLabel | null {
   return action.current ?? action.action
 }
 
-const accountKey = (account: SharedChatAction["accounts"][number]) => `${account.platform}:${account.handle}`
+const accountKey = (account: SharedChatAction["accounts"][number]) => `${account.platform}:${account.handle || account.display_name}`
 
 /** A reply's actions as rows: one per published account (its live link), one per action otherwise. */
 export function actionRows(actions: SharedChatAction[]): ActionRow[] {

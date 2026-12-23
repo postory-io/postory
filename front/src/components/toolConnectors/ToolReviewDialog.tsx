@@ -40,7 +40,7 @@ export function ToolReviewDialog({ connection, onOpenChange, onApprove, onKeepDi
   return (
     <ResponsiveModal open={!!connection} onOpenChange={onOpenChange} variant="dialog">
       <ResponsiveModalContent className="md:max-w-2xl" data-testid="tool-review">
-        <ResponsiveModalHeader className="text-left md:px-6 md:pt-6">
+        <ResponsiveModalHeader className="px-0 text-left md:px-6 md:pt-6">
           <ResponsiveModalTitle className="text-lg">
             {intl.formatMessage({ id: "tool_connectors.review_title", defaultMessage: "Review tool changes in {name}" }, { name: connection?.name ?? "" })}
           </ResponsiveModalTitle>

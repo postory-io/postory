@@ -69,6 +69,7 @@ _TEXT_BY_CODE = {
         "before publishing it again."
     ),
     codes.CANCELLED: "The delivery was cancelled before its upload started, so nothing was posted.",
+    codes.PUBLISHED_NOW: "The user published this now, so its scheduled delivery was cancelled.",
     **codes.CLOUD_TEXT,
 }
 

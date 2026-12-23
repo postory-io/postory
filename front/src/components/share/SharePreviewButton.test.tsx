@@ -45,3 +45,16 @@ describe("SharePreviewButton Copy", () => {
     expect(screen.getByRole("textbox", { name: "Preview link" })).toHaveValue(URL);
   });
 });
+
+describe("SharePreviewButton with its words", () => {
+  it("shows no hint of the same words when the panel closes, so the next Escape is the parent's", async () => {
+    render(<SharePreviewButton postId="p1" withLabel />);
+    await userEvent.tab();
+    await userEvent.keyboard("{Enter}");
+    await screen.findByRole("button", { name: "Copy" });
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("textbox", { name: "Preview link" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Share preview" })).toHaveFocus();
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+});

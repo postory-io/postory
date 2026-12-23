@@ -187,6 +187,15 @@ describe("calendarFocusTarget", () => {
     expect(calendarFocusTarget(post, [row({ status: "failed" })], null)).toMatchObject({ status: "failed" })
   })
 
+  test("what went out sits when it did, not at its plan: the latest by that", () => {
+    const post = makePost({ id: "p", status: "archived" })
+    const out = [
+      row({ id: "1", status: "published", scheduledAt: "2026-11-20T10:00:00Z", publishedAt: "2026-11-25T10:00:00Z" }),
+      row({ id: "2", status: "published", scheduledAt: "2026-11-22T10:00:00Z", publishedAt: "2026-11-19T10:00:00Z", socialConnectionId: "conn-b" }),
+    ]
+    expect(calendarFocusTarget(post, out, null)).toEqual({ at: new Date("2026-11-25T10:00:00Z"), status: "published", connectionIds: ["conn-a"] })
+  })
+
   test("the filtered account's own delivery wins, so the filter can stay", () => {
     const post = makePost({ id: "p", status: "scheduled" })
     const rows = [row({ id: "1", scheduledAt: "2026-12-01T10:00:00Z" }), row({ id: "2", scheduledAt: "2026-12-04T10:00:00Z", socialConnectionId: "conn-b" })]

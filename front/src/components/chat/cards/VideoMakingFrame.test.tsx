@@ -38,9 +38,9 @@ describe("the video making frame", () => {
     expect(screen.getByTestId("p-leave").textContent).toBe("You can leave; it'll appear in your library");
   });
 
-  it("with no usual time keeps 1–5 min above and times against a minute; saving names where it goes", () => {
+  it("with no usual time names none above and times against a minute; saving names where it goes", () => {
     progress({ ago: 10, status: "finalizing", destination: "post" });
-    expect(screen.getByTestId("p-heading").textContent).toBe("Making your video… 1–5 min");
+    expect(screen.getByTestId("p-heading").textContent).toBe("Making your video…");
     expect(screen.getByTestId("p-step").textContent).toBe("Saving to the post…");
     expect(screen.getByTestId("p-elapsed").textContent).toBe("0:10 / ~1:00");
   });

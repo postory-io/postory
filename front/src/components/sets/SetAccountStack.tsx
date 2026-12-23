@@ -25,7 +25,7 @@ export function SetAccountAvatar({ account, size }: { account: PostSetAccount; s
 export function SetAccountStack({ accounts }: { accounts: PostSetAccount[] }) {
   return (
     <span className="flex shrink-0 items-center gap-1.5">
-      <span className="sr-only">{accounts.map((a) => atHandle(a.handle, a.platform)).join(", ")}</span>
+      <span className="sr-only">{accounts.map((a) => atHandle(a.handle, a.platform, a.display_name)).join(", ")}</span>
       {accounts.slice(0, SHOWN).map((a) => (
         <SetAccountAvatar key={a.connection_id} account={a} size={22} />
       ))}

@@ -97,11 +97,11 @@ class XProvider(NetworkProvider):
                                     "longer text (reconnect the account if it has Premium now)",
         ))
 
-    def part_text_issues(self, part, index, limit):
+    def part_text_issues(self, part, index, limit, account=None):
         from fastapi import HTTPException
         from app.services.post_delivery_validation import _where, issue_from_http
 
-        issues = super().part_text_issues(part, index, limit)
+        issues = super().part_text_issues(part, index, limit, account)
         if len(re.findall(r"(?<!\w)\$[A-Za-z][A-Za-z0-9_]*", part)) > 1:
             issues.append(issue_from_http(f"parts[{index}].text", "too_many_cashtags", HTTPException(
                 status_code=400, detail=f"X allows one cashtag per part ({_where(index, part)})",

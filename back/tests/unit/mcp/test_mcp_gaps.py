@@ -156,6 +156,33 @@ async def test_list_scheduled_rows_carry_card_facts_and_include_adds_drafts(db, 
     assert "drafts" not in await list_scheduled()
 
 
+async def test_a_range_with_no_draft_in_it_says_others_wait(db, fake_redis, one):
+    """An app asking for the days ahead was told "no drafts" while two undated ones waited
+    on the day they were made."""
+    from app.mcp.tools_publish import list_scheduled
+
+    user, connection = one
+    today = datetime.now(timezone.utc).date()
+    ahead = {"since": (today + timedelta(days=2)).isoformat(), "until": (today + timedelta(days=20)).isoformat()}
+    assert "drafts_outside_range" not in await list_scheduled(include=["drafts"], **ahead)
+
+    make_post(db, user, content="a draft", social_connection_id=connection.id)
+    db.commit()
+    page = await list_scheduled(include=["drafts"], **ahead)
+    assert page["drafts"] == [] and page["drafts_outside_range"] is True
+    # Said only where it is true and asked: a range that holds the draft, no range, no include, another label.
+    around = {"since": (today - timedelta(days=2)).isoformat(), "until": (today + timedelta(days=2)).isoformat()}
+    for args in ({"include": ["drafts"], **around}, {"include": ["drafts"]}, ahead,
+                 {"include": ["drafts"], "tag": "none", **ahead}):
+        assert "drafts_outside_range" not in await list_scheduled(**args), args
+
+    # Several accounts in one list: true when any of them has one.
+    make_x_connection(db, user, platform_user_id="2", platform_username="second")
+    db.commit()
+    merged = await list_scheduled(include=["drafts"], **ahead)
+    assert len(merged["accounts"]) == 2 and merged["drafts"] == [] and merged["drafts_outside_range"] is True
+
+
 # --------------------------------------------------------------------------- #
 # /api/v1
 # --------------------------------------------------------------------------- #

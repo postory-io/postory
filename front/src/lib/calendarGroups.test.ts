@@ -44,6 +44,30 @@ describe("groupCalendarItems", () => {
     expect(out).toHaveLength(1);
   });
 
+  test("accounts of one plan that went out minutes apart stay one card, beside one that failed", () => {
+    const out = groupCalendarItems([
+      row("x", { status: "published", publishedAt: "2026-07-15T13:00:20Z" }),
+      row("instagram", { status: "published", publishedAt: "2026-07-15T13:12:00Z" }),
+      row("threads", { status: "failed" }),
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0].status).toBe("failed");
+  });
+
+  test("a row that went out on another day than planned leaves its group, the plan kept", () => {
+    const early = row("x", { status: "published", publishedAt: "2026-07-12T09:05:00Z", date: "2026-07-12", startTime: "09:05:00" });
+    const out = groupCalendarItems([early, row("threads"), row("bluesky")]);
+    expect(out.map((it) => it.rows?.length ?? 1)).toEqual([1, 2]);
+    expect(out[0]).toMatchObject({ date: "2026-07-12", scheduledAt: AT });
+  });
+
+  test("a send that crossed the local midnight sits on its own day", () => {
+    const plan = new Date(2026, 6, 15, 23, 59).toISOString();
+    const same = row("x", { scheduledAt: plan, status: "published", publishedAt: new Date(2026, 6, 15, 23, 59, 20).toISOString() });
+    const next = row("threads", { scheduledAt: plan, status: "published", publishedAt: new Date(2026, 6, 16, 0, 1).toISOString() });
+    expect(groupCalendarItems([same, next])).toHaveLength(2);
+  });
+
   test("another post at the same time stays apart", () => {
     expect(groupCalendarItems([row("x"), row("threads", { postId: "p2" })])).toHaveLength(2);
   });

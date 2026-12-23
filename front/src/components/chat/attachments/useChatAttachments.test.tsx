@@ -53,6 +53,19 @@ describe("useChatAttachments", () => {
     expect(result.current.items.map((item) => [item.photo?.id, !!item.fromExample])).toEqual([["own", false], ["sample", true]]);
   });
 
+  it("puts another picture in a tile's place, the unsent copy of the first deleted", async () => {
+    vi.mocked(uploadChatPhoto).mockResolvedValueOnce(confirmed("bare")).mockResolvedValueOnce(confirmed("other"));
+    vi.mocked(chatPhotoFromLibrary).mockResolvedValueOnce(confirmed("framed"));
+    const { result } = mount();
+    await act(async () => { result.current.addFiles([jpegFile(1000, "a.jpg"), jpegFile(1000, "b.jpg")]); });
+    const { key } = result.current.items[0];
+    await act(async () => { result.current.putPicture(key, { id: "asset", file_name: "framed.jpg", url: "https://cdn.test/asset.jpg" }); });
+    expect(chatPhotoFromLibrary).toHaveBeenCalledWith("asset");
+    expect(deleteChatPhoto).toHaveBeenCalledWith("bare");
+    expect(result.current.items.map((item) => [item.status, item.photo?.id])).toEqual([["ready", "framed"], ["ready", "other"]]);
+    expect(result.current.items[0].key).toBe(key);
+  });
+
   it("uploads with progress, blocks send while uploading, then hands the photos to a send", async () => {
     const upload = deferred<ConfirmedChatPhoto>();
     let progress: ((p: number) => void) | undefined;

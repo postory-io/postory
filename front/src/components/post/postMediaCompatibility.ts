@@ -1,6 +1,6 @@
 import type { IntlShape } from "react-intl"
 import { audioFormatNames, threadsMaxVideoSeconds, threadsVideoTooLong, tiktokVideoSpecIssue } from "@/lib/mediaTypes"
-import { audioNetworkLabels, commentMediaRules, mediaPlatform, networkLabel, mediaRules, primaryPostType, type MediaTarget, type NetworkPostType } from "@/lib/networkLimits"
+import { audioNetworkLabels, commentMediaRules, mediaPlatform, networkLabel, mediaRules, postTypes, primaryPostType, type MediaTarget, type NetworkPostType } from "@/lib/networkLimits"
 import { platformName } from "@/lib/platformNames"
 import { networkName } from "@/lib/capabilities"
 import type { PostMedia } from "@/types/post"
@@ -180,6 +180,7 @@ export function mediaRulesError(
         { network, count: rules.max_images },
       ))
     }
+    if (images + videos > rules.max_items_per_part) return say(tooManyItems(intl, network, rules.max_items_per_part))
   } else if (!rules.mix_images_and_video) {
     if (still > rules.max_images || videos > rules.max_videos || (still > 0 && videos > 0)) {
       return say(intl.formatMessage(
@@ -188,29 +189,39 @@ export function mediaRulesError(
       ))
     }
   } else if (still + videos > rules.max_items_per_part) {
-    return say(intl.formatMessage(
-      { id: "composer.validation.media_max_items", defaultMessage: "{network} supports up to {count} media items per post" },
-      { network, count: rules.max_items_per_part },
-    ))
+    return say(tooManyItems(intl, network, rules.max_items_per_part))
   }
   return null
+}
+
+function tooManyItems(intl: MediaIntl, network: string, count: number): string {
+  return intl.formatMessage(
+    { id: "composer.validation.media_max_items", defaultMessage: "{network} supports up to {count} media items per post" },
+    { network, count },
+  )
 }
 
 /**
  * A network whose post type needs media (`media_required`; the account's chosen
  * type, else the network's first) with none attached: what it needs, from the
- * kinds it takes (a video, an image). Said under the account (its row, or the
- * issues list's "{network} {handle}:" prefix), so it names no network again.
+ * kinds it takes (a video, an image). `chosen` is the type the user picked: with
+ * none, the media decide the type, so any type's kinds will do (TikTok: a photo or
+ * a video). Said under the account (its row, or the issues list's
+ * "{network} {handle}:" prefix), so it names no network again.
  */
 export function mediaRequiredError(
   intl: MediaIntl,
   platform: string | null | undefined,
   { images, videos, audios }: AttachmentKinds,
   type: NetworkPostType | null = primaryPostType(platform),
+  chosen?: unknown,
 ): string | null {
   if (!type?.media_required || images + videos + (audios?.length ?? 0) > 0) return null
-  const kinds = type.media_kinds
-  const kind = type.required_kind === "video" || (kinds.length === 1 && kinds[0] === "video") ? "video"
+  const all = postTypes(platform)
+  const picked = all.length === 0 || all.some((item) => item.id === chosen)
+  // The kind of file each open type starts from: its required one, else any it takes.
+  const kinds = (picked ? [type] : all).flatMap((item) => item.required_kind ? [item.required_kind] : item.media_kinds)
+  const kind = kinds.every((item) => item === "video") ? "video"
     : kinds.every((item) => item !== "video") ? "image" : "any"
   return intl.formatMessage(
     { id: "composer.validation.media_required", defaultMessage: "Needs {kind, select, video {a video} image {an image} other {a photo or video}}" },

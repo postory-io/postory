@@ -5,7 +5,7 @@ then builds ``SharedChatResponse`` field by field. An allow-list: a message type
 or a field not named here is not shown, so a new one stays private until someone adds it.
 
 Never shown: thoughts, tool calls, errors, an unsent message, archived posts, plans, offers,
-refusals, prices, settings and instruction changes, connector calls, drafted replies to
+refusals, prices, settings (but what a post's own card prints: ``post_public_look``) and instruction changes, connector calls, drafted replies to
 comments, account data the agent read, a document's text, any id.
 
 * :func:`read` — the answer, or None when the chat is gone.
@@ -290,6 +290,7 @@ class _View:
     # --- posts ------------------------------------------------------------- #
     def post(self, number: int, post: SessionPost) -> SharedChatPost:
         """A board post as its card shows it: the board's text, its media by part position."""
+        from app.services.post_plan import network_settings_for
         from app.services.post_share_links import account_view, media_rows, plain_part
         from app.services.post_variants import draft_target_ids, effective_post_parts
         from app.services.threads_util import get_thread_parts_media
@@ -305,12 +306,15 @@ class _View:
         by_part = [ids for _, ids in get_thread_parts_media(self.db, row)] if row is not None else []
         media = media_rows(self.db, row, [i for ids in by_part for i in ids]) if row is not None else {}
 
-        def plan(parts: list[str]) -> list:
-            return [plain_part(text, by_part[i] if i < len(by_part) else []) for i, text in enumerate(parts)]
+        def plan(parts: list[str], conn=None) -> list:
+            planned = [plain_part(text, by_part[i] if i < len(by_part) else []) for i, text in enumerate(parts)]
+            if planned and conn is not None:
+                planned[0].network_settings = network_settings_for(shape, conn)
+            return planned
 
         targets = [self.connections[i] for i in draft_target_ids(shape, self.connections)]
-        views = [account_view(conn, plan(effective_post_parts(shape, conn)), media) for conn in targets]
-        return SharedChatPost(number=number, accounts=views or [account_view(None, plan(texts), media)])
+        views = [account_view(self.db, conn, plan(effective_post_parts(shape, conn), conn), media) for conn in targets]
+        return SharedChatPost(number=number, accounts=views or [account_view(self.db, None, plan(texts), media)])
 
     def _row(self, post: SessionPost):
         """The owner's post the card reads its media from (the web's ``cardMediaPostId``), else its others."""
@@ -382,18 +386,24 @@ class _View:
         }
 
     def _delivery(self, connection_id, platform, handle, status: str, url: Optional[str]) -> SharedChatDelivery:
+        from app.services.publish_failure_alert import handle_prefix_of
+
         conn = self.connections.get(str(connection_id))
-        account = _account(conn) if conn is not None else SharedChatAccount(platform=platform or None, handle=handle)
+        account = _account(conn) if conn is not None else SharedChatAccount(
+            platform=platform or None, handle=handle, handle_prefix=handle_prefix_of(platform))
         return SharedChatDelivery(account=account, status=status, url=url if _host(url or "") else None)
 
 
 def _account(conn) -> SharedChatAccount:
+    from app.services.publish_failure_alert import handle_prefix_of
+
     return SharedChatAccount(
         platform=conn.platform,
         handle=conn.platform_username,
         display_name=conn.platform_display_name,
         avatar_url=conn.platform_avatar_url,
         verified_type=conn.verified_type,
+        handle_prefix=handle_prefix_of(conn.platform),
     )
 
 

@@ -13,11 +13,13 @@ from app.models.post import Post
 from app.models.user import User
 from app.schemas.post_media import (
     MediaAltRequest,
+    MediaPictureRequest,
     MediaUploadRequest,
     PostMediaResponse,
     PresignedUploadResponse,
     ReorderMediaRequest,
 )
+from app.schemas.media_swap import MediaSwap
 from app.models.post_media import PostMedia
 from app.services.media import (
     confirm_upload,
@@ -251,6 +253,31 @@ def reorder_post_media(
     release_for_owner_edit(db, user_id=current_user.id, post_id=post_id)
     media_list = reorder_media(db, current_user.id, post_id, data.media_ids)
     return [_media_to_response(m) for m in media_list]
+
+
+@router.put("/{media_id}/picture", response_model=PostMediaResponse)
+def change_post_media_picture(
+    post_id: UUID,
+    media_id: UUID,
+    data: MediaPictureRequest,
+    current_user: CurrentUser,
+    db: DbSession,
+    edit_lease_token: StudioMediaEditToken,
+) -> PostMediaResponse:
+    """The image shows another library image at once (Put on a background on a chat card); its place,
+    its part and its alt text stay. The composer sends the same change with its save (``media_swaps``)."""
+    from app.services.posts.locking import lock_post
+    from app.services.posts.media_swap import apply_swaps
+
+    _refuse_if_media_mid_publish(db, current_user.id, media_id)
+    release_for_owner_edit(db, user_id=current_user.id, post_id=post_id)
+    if not lock_post(db, current_user.id, post_id) or (post := db.get(Post, post_id)) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Post not found")
+    apply_swaps(db, current_user, post, [MediaSwap(media_id=media_id, asset_id=data.asset_id)])
+    db.commit()
+    media = db.get(PostMedia, media_id)
+    db.refresh(media)
+    return _media_to_response(media)
 
 
 @router.patch("/{media_id}", response_model=PostMediaResponse)

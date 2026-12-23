@@ -253,7 +253,8 @@ def confirm_upload(db: Session, user: User, asset_id: UUID) -> tuple[MediaAsset,
 
 def save_file(
     db: Session, user: User, body: bytes | IO[bytes], *, file_name: str, mime_type: str,
-    source: library.Source, folder_id: UUID | None = None,
+    source: library.Source, folder_id: UUID | None = None, made_from: dict | None = None,
+    alt_text: str | None = None,
 ) -> tuple[MediaAsset, bool]:
     """Save a file the server already holds (bytes, or a seekable spooled file) into
     the user's library, kept: ``(asset, duplicate)``. The upload's own rules judge
@@ -262,7 +263,8 @@ def save_file(
     kept); a new file lands in ``folder_id`` or where new files land (Media
     settings), named ``file_name``, marked ``source``. An image is checked as one,
     an audio's length read from the bytes. No transaction stays open across the
-    upload. Commits."""
+    upload. ``made_from``: what the file was made from (``MediaAsset.made_from``), given to a file already
+    there with the same bytes and none of its own (it came by a sync). ``alt_text``: a new file's. Commits."""
     size = _body_size(body)
     media_type = media.validate_upload_file(user, mime_type, size)
     digest = _body_md5(body)
@@ -272,6 +274,8 @@ def save_file(
         if twin is not None:
             twin.keep_in_library = True
             twin.last_used_at = datetime.now(timezone.utc)
+            if made_from is not None and twin.made_from is None:
+                twin.made_from = made_from
             db.commit()
         return twin
 
@@ -310,6 +314,7 @@ def save_file(
             id=asset_id, user_id=user.id, folder_id=folder_id, r2_key=key, public_url=library._public_url(key),
             media_type=media_type, mime_type=mime_type, file_size=size, file_name=file_name, status="uploaded",
             keep_in_library=True, content_etag=digest, last_used_at=datetime.now(timezone.utc), source=source,
+            made_from=made_from, alt_text=alt_text,
         )
         if media_type == "image":
             asset.width, asset.height = media.checked_image_size(key, size) or (None, None)

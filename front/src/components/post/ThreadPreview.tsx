@@ -6,6 +6,7 @@ import { useIntl } from "react-intl"
 import { PlatformAvatar } from "@/components/ui/platform-avatar"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { MediaGallery } from "@/components/post/MediaGallery"
+import { usePictureTool } from "@/components/post/media/pictureTool"
 import type { MediaDensity } from "@/components/post/media/mediaLayout"
 import { cn } from "@/lib/utils"
 import { networkFold } from "@/lib/networkFold"
@@ -70,6 +71,7 @@ export function ThreadPreview({
   alwaysExpanded = false,
   density = "card",
 }: ThreadPreviewProps) {
+  const tool = usePictureTool()
   const total = parts.filter((part) => (part.kind ?? "thread") === "thread").length
   const intl = useIntl()
   const formatDelay = useFormatDelay()
@@ -147,7 +149,7 @@ export function ThreadPreview({
           <div className="flex items-center gap-1.5 text-sm">
             {(userName || userAvatarUrl) && (
               <span className="inline-flex items-center gap-0.5 truncate font-semibold text-foreground">
-                {displayName}
+                <span className="ltr-run">{displayName}</span>
                 <VerifiedBadge type={verifiedType} />
               </span>
             )}
@@ -178,7 +180,7 @@ export function ThreadPreview({
         )}
         {part.media.length > 0 && (
           <div className="clear-both mt-2">
-            <MediaGallery media={part.media} isEditable={false} platform={platform} density={density} />
+            <MediaGallery media={part.media} isEditable={false} platform={platform} density={density} renderBadge={tool ?? undefined} />
           </div>
         )}
       </div>

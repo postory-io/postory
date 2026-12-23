@@ -63,7 +63,7 @@ export function PublishedDeliveries({
           const stopped = stoppedPartwayMessage({ status: "published", ...d }, intl.formatMessage)
           const platform = platformLabel(d.platform)
           const when = intl.formatDate(new Date(d.publishedAt), {
-            month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+            month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
           })
           return (
             <li
@@ -118,7 +118,7 @@ export function PublishedDeliveries({
               {via === "scheduled" && (
                 <span data-testid="published-delivery-via" data-via="scheduled" className="inline-flex items-center gap-1 text-foreground-tertiary">
                   <CalendarClock className="size-3 shrink-0" aria-hidden />
-                  {intl.formatMessage({ id: "published_card.via_scheduled", defaultMessage: "On schedule" })}
+                  {intl.formatMessage({ id: "published_card.via_scheduler", defaultMessage: "Via scheduler" })}
                 </span>
               )}
               {via === "publish_now" && (

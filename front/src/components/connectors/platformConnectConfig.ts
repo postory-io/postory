@@ -345,6 +345,7 @@ export const PLATFORM_CONNECT_CONFIG: Record<ConnectKey, PlatformConnectConfig> 
           "Leave blank if you sign in at bsky.social. Enter your handle only if you're on a custom domain or self-hosted server.",
       },
     },
+    reconnectHandle: (username) => username,
     getAuthUrl: async (opts) => getBlueskyAuthUrl(opts?.handle?.trim() || undefined),
     parseCallback: (data, entryPoint) => {
       const code = str(data.code);

@@ -34,9 +34,24 @@ describe("PostMetrics", () => {
     expect(screen.getByText("4")).toBeInTheDocument();
   });
 
+  it("says a post never read yet has no numbers, not zeros", () => {
+    renderWithProviders(<PostMetrics post={{ ...BASE, likes: 0, views: 0, provisional: true }} platform="x" />);
+    expect(screen.getByTestId("post-metrics-unread")).toHaveTextContent("No numbers yet");
+    expect(screen.queryByText("0")).toBeNull();
+  });
+
+  it("gives Threads' reason on Threads alone", () => {
+    renderWithProviders(
+      <PostMetrics post={{ id: "x", timestamp: "2024-01-05T00:00:00Z", metrics_available: false } as ThreadsPost} platform="x" />,
+    );
+    expect(screen.getByTestId("post-metrics-unavailable")).toHaveTextContent("Counts unavailable for this post");
+    expect(screen.queryByText(/Threads/)).toBeNull();
+  });
+
   it("says an early Threads post has no counts", () => {
     renderWithProviders(
       <PostMetrics
+        platform="threads"
         post={{ id: "t", timestamp: "2024-01-05T00:00:00Z", metrics_available: false } as ThreadsPost}
       />,
     );

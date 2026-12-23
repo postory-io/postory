@@ -63,9 +63,14 @@ class FetchResult:
 
 
 def check_url(url: str) -> str:
-    """The URL a feed may have: http(s), a host, no user info. Raises ``invalid_url``."""
+    """The URL a feed may have: http(s), a host, no user info. Raises ``invalid_url``, or ``unsafe_url``
+    for one that starts right and is mistyped further on (its words: check the address)."""
     value = (url or "").strip()
-    parsed = urlparse(value)
+    try:
+        parsed = urlparse(value)
+        parsed.port  # raises on a port that is no number, or out of range
+    except ValueError as exc:  # an unclosed "[" in the host too
+        raise FeedFetchError("unsafe_url") from exc
     if (
         not value
         or len(value) > MAX_URL_LENGTH

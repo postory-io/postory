@@ -48,7 +48,7 @@ def over_limit(connection: SocialConnection, text: str) -> tuple[int, int] | Non
     limit = _limit_for(connection)
     if limit is None or not text:
         return None
-    count = post_length(connection.platform, text)
+    count = post_length(connection.platform, text, connection)
     return (limit, count) if count > limit else None
 
 

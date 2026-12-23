@@ -28,7 +28,7 @@ import type { ActionCard, ChatVideoCard } from "@/types/session";
 
 import { aspectRatio } from "./ImageDrawing";
 import { videoMakingProps, VideoProgress, videoName, videoPhoto, type VideoCardActions } from "./videoCardParts";
-import { showNewest, UPSCALE_LINE, useVideoCardRun, videoRunning } from "./videoCardRun";
+import { cardLimits, showNewest, UPSCALE_LINE, useVideoCardRun, videoRunning } from "./videoCardRun";
 import { changeVideoFill, realPersonFill, regenerateVideoFill, videoWritePostFill } from "./videoCardFills";
 import { DeleteEverywhereDialog } from "./DeleteEverywhereDialog";
 import { VideoViewerDialog } from "./VideoViewerDialog";
@@ -88,7 +88,7 @@ export function VideoResultCard({ card, disabled = false, actions }: VideoResult
       <div data-testid="action-video-result" data-status="failed" className="flex w-full max-w-[88%] flex-col gap-1.5 py-1">
         <p className="flex items-start gap-2 text-sm text-dim" data-testid="video-result-failed">
           <VideoOff className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          <span>{aiVideoFailureText(code, intl, { model: generation?.model ?? video.model, catalogue })}</span>
+          <span>{aiVideoFailureText(code, intl, { model: generation?.model ?? video.model, catalogue, ...cardLimits(run, generation) })}</span>
         </p>
         {actions && ((people && choice && price !== null) || personFill) && (
           <span className="flex flex-wrap items-center gap-2">

@@ -6,6 +6,7 @@
  * another tab, be hidden by the persisted account filter, or sit past the first
  * page — so the page resolves the post by id and acts on the answer.
  */
+import { rowShownAt } from "@/lib/calendarTimelineItems"
 import type { Post, PostStatus } from "@/types/post"
 import type { ScheduledPost } from "@/types/scheduled-post"
 
@@ -128,7 +129,7 @@ export function calendarFocusTarget(
   }
   const own = filterConnectionId ? rows.filter((r) => r.socialConnectionId === filterConnectionId) : []
   const pool = own.length > 0 ? own : rows
-  const by = (dir: 1 | -1) => (a: ScheduledPost, b: ScheduledPost) => dir * a.scheduledAt.localeCompare(b.scheduledAt)
+  const by = (dir: 1 | -1) => (a: ScheduledPost, b: ScheduledPost) => dir * (Date.parse(rowShownAt(a)) - Date.parse(rowShownAt(b)))
   const row =
     pool.filter((r) => LIVE_ROW.has(r.status)).sort(by(1))[0] ??
     pool.filter((r) => r.status === "published").sort(by(-1))[0] ??
@@ -142,10 +143,10 @@ export function calendarFocusTarget(
     }
     return { at: new Date(delivered.length > 0 ? post.updatedAt : post.eventDate), status: delivered.length > 0 ? "published" : null, connectionIds: delivered }
   }
-  const at = new Date(row.scheduledAt)
+  const at = new Date(rowShownAt(row))
   return {
     at,
     status: LIVE_ROW.has(row.status) ? "scheduled" : row.status === "published" ? "published" : row.status === "failed" ? "failed" : null,
-    connectionIds: [...new Set(rows.filter((r) => new Date(r.scheduledAt).getTime() === at.getTime()).map((r) => r.socialConnectionId))],
+    connectionIds: [...new Set(rows.filter((r) => Date.parse(r.scheduledAt) === Date.parse(row.scheduledAt)).map((r) => r.socialConnectionId))],
   }
 }

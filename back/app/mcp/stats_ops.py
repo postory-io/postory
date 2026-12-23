@@ -214,6 +214,8 @@ def post_stats(
         if post_id is not None:
             connection, pid = _by_post(db, caller, post_id, connection_id)
         else:
+            # A value that names no post is refused before any account is asked for.
+            post_refs.check_shape(platform_post_id, "platform_post_id")
             linked = post_refs.named_platform(platform_post_id)
             platforms = (linked,) if linked and connection_id is None else ARCHIVE_PLATFORMS
             connection = _holder(db, caller, platform_post_id, platforms) if connection_id is None else None

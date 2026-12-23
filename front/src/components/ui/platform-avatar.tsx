@@ -133,7 +133,7 @@ export function AccountIdentity({
             labelClassName,
           )}
         >
-          <span data-slot="account-handle" className="truncate">
+          <span data-slot="account-handle" className="ltr-run truncate">
             {handle}
           </span>
           <VerifiedBadge type={verifiedType} className="size-3.5" />

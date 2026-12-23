@@ -11,9 +11,9 @@ Two guarantees this adds for EVERY caller, web included:
   index plus ``locks.delivery_lock`` around guard-and-insert, so
   two concurrent dispatches with different idempotency keys cannot both queue a
   send. The loser gets :class:`AlreadyPublishing` carrying the winner's id.
-  **Across BOTH tables**: the same lock and the same guard also refuse a
-  dispatch while a delivery for that pair is queued in ``scheduled_posts``,
-  which the index cannot see (``claims.py`` states the rule);
+  **Across BOTH tables**: a delivery of that pair queued in ``scheduled_posts``,
+  which the index cannot see, is taken out of the queue in the insert's own
+  transaction (``takeover.py``); one already being sent refuses the dispatch;
 * **an attempt clock** — ``attempt_started_at`` is stamped on insert and
   re-stamped by every re-arm and every Celery execution, so the reaper can tell
   a live retry from a dead row (``tasks/publisher/reaper.py``).
@@ -41,8 +41,8 @@ from app.models.user import User
 from app.services import publish_failure_codes as failure_codes
 from app.services.publish_credits import priced_settings
 from app.services.coded_http_error import DELIVERY_CLAIMED, CodedHTTPException
-from app.services.publish.claims import live_schedule_claim
 from app.services.publish.locks import delivery_lock
+from app.services.publish.takeover import take_over_schedule
 
 #: Statuses that hold the active-delivery slot. Same set as the partial unique
 #: index's predicate and the reaper's filter.
@@ -57,21 +57,21 @@ class AlreadyPublishing(CodedHTTPException):
     poll instead of dispatching again (``mcp/publish_ops`` reads it).
 
     ``claim`` is what actually holds the slot (``publish/claims.DeliveryClaim``)
-    and carries its table: a delivery QUEUED for later blocks a publish-now just
-    as a dispatch in flight does, and the two need different words or the user
-    is told "already being published" about a post that has not gone anywhere.
+    and carries its table: a queued delivery whose thread is partly live, or whose
+    upload the network holds, is not replaced by a publish-now (``takeover.py``),
+    and that needs different words from a dispatch in flight.
     """
 
     def __init__(self, task_id, *, claim=None) -> None:
         self.task_id = task_id
         self.claim = claim
-        scheduled = claim is not None and claim.kind == "schedule"
+        resumable = claim is not None and claim.kind == "schedule" and claim.status != "publishing"
         super().__init__(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
-                "This post has a delivery scheduled for that account. Cancel "
-                "the schedule before publishing it now."
-                if scheduled
+                "Part of this post is already live on that account and the rest is "
+                "scheduled. Change that delivery's time to send the rest."
+                if resumable
                 else "This post is already being published to that account."
             ),
             code=DELIVERY_CLAIMED,
@@ -276,11 +276,12 @@ def dispatch_direct_publish(
         # (post, account) is invisible to every check above — and both would
         # reach X. The advisory lock this block holds is shared with
         # `schedule_post`, so the two writers see each other here rather than
-        # racing (`services/publish/claims.py`).
-        queued = live_schedule_claim(db, post.id, conn.id)
-        if queued is not None:
-            db.commit()
-            raise AlreadyPublishing(queued.id, claim=queued)
+        # racing. This publish replaces it, in this same transaction.
+        try:
+            take_over_schedule(db, user, post.id, conn.id)
+        except AlreadyPublishing:
+            db.rollback()
+            raise
 
         row = PublishTask(
             user_id=user.id,

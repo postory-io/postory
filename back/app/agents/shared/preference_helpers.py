@@ -62,6 +62,11 @@ def _get_writer_preferences_content(state: Any, *, own_only: bool = False) -> st
     return own or general
 
 
+def has_writer_instructions(state: Any) -> bool:
+    """The post's writer reads instructions of the creator's (general or the account's own)."""
+    return bool(_get_writer_preferences_content(state).strip())
+
+
 def general_writer_block(state: Any) -> str:
     """The general writer instructions, which hold for every account, as a block, or ""."""
     return creator_instructions_block(_get_preference_section(state, "writer_preferences"))

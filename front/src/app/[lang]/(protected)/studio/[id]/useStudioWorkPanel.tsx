@@ -29,6 +29,7 @@ import { requestCardFocus } from "@/components/post/cardFocus";
 import { ArrowLeft } from "lucide-react";
 import { accountHandle, type PlanViewMode, type StudioWorkTab } from "@/components/studio/workspace/types";
 import { platformName } from "@/components/connectors/processingIssue";
+import { bringIntoView } from "@/lib/bringIntoView";
 import { connectorNeedsReconnect } from "@/lib/connectorStatus";
 import { isPublishableNetwork } from "@/lib/networkLimits";
 import { platformName as networkDisplayName } from "@/lib/platformNames";
@@ -139,7 +140,7 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
   const intl = useIntl();
   const { formatMessage } = intl;
   const {
-    session, isProcessing, connectors, setIsDesktopPanelOpen, setPostsSheetOpen, handlePublishNow,
+    session, isProcessing, pendingMessage, connectors, setIsDesktopPanelOpen, setPostsSheetOpen, handlePublishNow,
     handlePlacePost, sessionId, setSession, sendImageTurn, handleDeletePhoto, chatInputState, handleReplySend,
     handleConnectorDecision, refresh, handleButtonMessage,
   } = controller;
@@ -288,6 +289,8 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
 
   const [tab, setTab] = useState<StudioWorkTab>("posts");
   const [reveal, setReveal] = useState<string | null>(null);
+  // The first post the last turn added: the column shows it unless the user is reading or has scrolled it.
+  const [newPost, setNewPost] = useState<string | null>(null);
   const [weekStart, setWeekStart] = useState(() => weekStartOf(new Date()));
   // A receipt, a calendar reply, the week arrows or the first open on the chat's
   // week set it: the Plan keeps it from then on (no jump to the chat's week again).
@@ -349,6 +352,8 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
     else setPostsSheetOpen(true);
   }, [setIsDesktopPanelOpen, setPostsSheetOpen]);
 
+  const stopShowing = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopShowing.current?.(), []);
   /** A post card in view and flashed once (an "Add to post…" landed); `open`: the posts panel opened first (the toast's Show). */
   const showPost = useCallback((postId: string, open: boolean) => {
     const selector = `[data-session-post-id="${CSS.escape(postId)}"]`;
@@ -356,7 +361,8 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
     window.setTimeout(() => {
       const card = document.querySelector<HTMLElement>(selector);
       if (!card || card.getBoundingClientRect().width === 0) return;
-      card.scrollIntoView({ block: "center", behavior: "smooth" });
+      stopShowing.current?.();
+      stopShowing.current = bringIntoView(() => document.querySelector(selector));
       card.animate?.([{ boxShadow: "0 0 0 3px var(--spot-text)" }, { boxShadow: "0 0 0 0 transparent" }], { duration: 1600, easing: "ease-out" });
     }, open ? 350 : 0);
   }, [openPanel]);
@@ -399,8 +405,13 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
   // the Plan tab. An effect, not a render-time update: opening the panel sets the
   // page's state (another component's), which React refuses during render.
   const lastTurnEnd = useRef(isProcessing);
+  // The board as a turn sent from this page began; null for one a load or another tab brought here.
+  const boardBefore = useRef<ReadonlySet<string> | null>(null);
   useEffect(() => {
     const ended = lastTurnEnd.current && !isProcessing;
+    if (isProcessing && !lastTurnEnd.current) {
+      boardBefore.current = pendingMessage && session ? new Set(session.posts.map((post) => post.id)) : null;
+    }
     lastTurnEnd.current = isProcessing;
     if (!ended || !session) return;
     setRefreshKey((key) => key + 1);
@@ -430,8 +441,13 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
       else if (target) openPlanAt(target.at, target.deliveryId, acted?.connectionIds);
       else if (acted?.at && acted.postId) openPlanAt(acted.at, `draft:${acted.postId}`, acted.connectionIds);
       else if (acted?.sessionPostId && session.posts.some((post) => post.id === acted.sessionPostId)) showPost(acted.sessionPostId, true);
+      else if (boardBefore.current?.size && tab === "posts" && postsColumnVisible()) {
+        // Written below the posts already there, where nothing would show it.
+        const added = session.posts.find((post) => !boardBefore.current?.has(post.id));
+        if (added) setNewPost(added.id);
+      }
     }
-  }, [isProcessing, session, openPlanRange, openPlanAt, showPost, peekHistory, focusSetup]);
+  }, [isProcessing, pendingMessage, session, tab, openPlanRange, openPlanAt, showPost, peekHistory, focusSetup]);
 
   const onOpenReceipt = useCallback((card: ActionCard) => {
     const target = card.action !== "cancelled" ? receiptPlanTarget(card) : null;
@@ -578,10 +594,11 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
     compose: composeImage,
   } : undefined), [sessionId, reloadSession, handleDeletePhoto, intl, formatMessage, composeImage]);
 
-  // What a viewer no card opens needs (an attached video's Recreate in 1080p): the chat and its re-read.
+  // What a viewer no card opens needs (an attached video's Recreate in 1080p): the chat, its re-read, and
+  // the composer, where its Change and a photo put on a background go.
   const viewerVideoActions = useMemo<VideoCardActions | null>(() => (sessionId ? {
-    sessionId, reload: () => { void reloadSession(); },
-  } : null), [sessionId, reloadSession]);
+    sessionId, reload: () => { void reloadSession(); }, compose: composeImage,
+  } : null), [sessionId, reloadSession, composeImage]);
 
   /** The chat brought to a file's message (the Media tab's Show in chat): a phone's sheet closes first, the file flashes once. */
   const showInChat = useCallback((photoId: string) => {
@@ -871,7 +888,7 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
   const planSlotUsed = useCallback(() => { refreshPlan(); void planChanged(); }, [refreshPlan, planChanged]);
 
   return {
-    tab, changeTab, emptyPostsAsked, reveal, weekStart, changeWeekStart, weekPicked, planView, changePlanView, planDay, changePlanDay, planChannels, setPlanChannels, highlightedId, planReveal, refreshKey,
+    tab, changeTab, emptyPostsAsked, reveal, newPost, weekStart, changeWeekStart, weekPicked, planView, changePlanView, planDay, changePlanDay, planChannels, setPlanChannels, highlightedId, planReveal, refreshKey,
     refreshPlan, planSlotUsed,
     /** A Plan move or edit landed: the board's placements and the receipts read it. */
     refreshSession: planChanged,
@@ -883,7 +900,7 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
     imageSettings: readOnly ? undefined : imageSettings,
     /** The post cards' way into it; none in a read-only view. */
     postImageActions: readOnly ? null : postImageActions,
-    /** The chat's video actions for a viewer no card opens (an attached video's Recreate in 1080p); none read-only. */
+    /** The chat's video actions for a viewer no card opens (an attached video's Recreate in 1080p and Change, a photo's background); none read-only. */
     videoActions: readOnly ? null : viewerVideoActions,
     /** A post card brought into view and flashed ("Add to post…"). */
     showPost,

@@ -46,6 +46,8 @@ DECLARED_RATE_LIMITS = frozenset(
         "app.api.routes.chat_attachments.chat_video_frame",
         "app.api.routes.media_library.save_library_video_frame",
         "app.api.routes.media_library.library_video_frame_image",
+        # Put on a background: two images decoded and drawn (a second or two of CPU).
+        "app.api.routes.media_backdrops.put_image_on_background",
         "app.api.routes.chat_attachments.attach_chat_photo_to_post",
         "app.api.routes.chat_attachments.replace_with_chat_photo",
         "app.api.routes.chat_attachments_library.chat_photo_from_library",

@@ -30,7 +30,7 @@ import { notifyCreditsSpent } from "@/services/usage"
 import { getVideoMakerIcon } from "@/utils/referenceIcons"
 
 import { aiVideoFailureText, aiVideoToolSummary, AI_VIDEO_START_REFUSALS, UPSCALE_TARGET_LABEL } from "./aiVideoText"
-import { useAiVideoGeneration } from "./useAiVideoGeneration"
+import { useAiVideoGeneration, videoStartLimits } from "./useAiVideoGeneration"
 import { upscaleStartLabel, UpscalePriceTag } from "@/components/media/videoToolPrice"
 
 /** "about 40 s", "about 5 min": an upscaler's usual time on this clip. */
@@ -119,7 +119,7 @@ export function UpscaleVideoDialog({ open, onOpenChange, video, previewUrl, sess
       if (isLimitError(err)) return
       const code = err instanceof ApiError ? err.code : null
       if (!code || !AI_VIDEO_START_REFUSALS.has(code)) reportClientError("start video upscale", err)
-      setRefusal(aiVideoFailureText(code ?? "", intl))
+      setRefusal(aiVideoFailureText(code ?? "", intl, videoStartLimits(err)))
     } finally {
       setStarting(false)
     }

@@ -18,6 +18,7 @@ import { PlatformAvatar } from "@/components/ui/platform-avatar"
 import { cn } from "@/lib/utils"
 import { approvedSendAhead, deliveryPartCount, isApprovedFrozen } from "@/lib/approvedDelivery"
 import { ApprovedDeliveryNotice } from "@/components/post/ApprovedDeliveryNotice"
+import { rowShownAt } from "@/lib/calendarTimelineItems"
 import { resolvePostStatus } from "@/lib/postStatusStyle"
 import {
   deleteScheduledPost,
@@ -233,7 +234,7 @@ export function ScheduleRowChip({
         <span className="text-ink">{statusLabel}</span>
         <span className="opacity-60">·</span>
         <span>
-          {intl.formatDate(new Date(row.scheduledAt), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+          {intl.formatDate(new Date(rowShownAt(row)), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
         </span>
       </button>
 

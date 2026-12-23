@@ -31,6 +31,7 @@ from app.schemas.videos import (
     VideoAudioUsed,
     VideoFrameRef,
     VideoGenerationResponse,
+    VideoGenerationsResponse,
     VideoModelsResponse,
     VideoQuotePhoto,
     VideoQuoteResponse,
@@ -205,6 +206,16 @@ def generate_video(
     if not created:
         response.status_code = status.HTTP_200_OK
     return _response(db, row).model_copy(update={"variant_ids": [r.id for r, _ in started]})
+
+
+@router.get("/generations", response_model=VideoGenerationsResponse)
+def list_post_video_generations(
+    current_user: CurrentUser, db: DbSession, post_id: Optional[UUID] = None,
+) -> VideoGenerationsResponse:
+    """The post videos still being made, and those of the last day their post could not take (in the library): what
+    a post's card and its window pick up after a reload or on another device. ``post_id``: that post's alone."""
+    return VideoGenerationsResponse(
+        generations=[_response(db, row) for row in jobs.of_posts(db, current_user.id, post_id)])
 
 
 @router.get("/generations/{generation_id}", response_model=VideoGenerationResponse)

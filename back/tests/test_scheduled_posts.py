@@ -125,6 +125,46 @@ class TestListScheduledPosts:
         data = resp.json()
         assert data["total"] >= 1
 
+    def test_a_window_lists_what_went_out_by_when_it_did(
+        self,
+        client: TestClient,
+        db: Session,
+        user_token: str,
+        test_user: User,
+        test_post: Post,
+        test_connection: SocialConnection,
+    ):
+        """The calendar draws a published row at its real time (review
+        CALENDAR-03): the window finds it there and not at its plan, in that
+        order; any other row, and one with no time recorded, stays at its plan."""
+        day = datetime(2026, 7, 10, tzinfo=timezone.utc)
+        far = day + timedelta(days=20)
+        noon = day + timedelta(hours=12)
+
+        def row(status: str, plan: datetime, out: datetime | None = None) -> str:
+            sp = ScheduledPost(
+                post_id=test_post.id, social_connection_id=test_connection.id, user_id=test_user.id,
+                scheduled_at=plan, published_at=out, status=status,
+            )
+            db.add(sp)
+            db.commit()
+            return str(sp.id)
+
+        marked_early = row("published", far, noon + timedelta(hours=1))
+        row("published", noon, far)
+        crossed_midnight = row("published", day - timedelta(minutes=1), day)
+        unrecorded = row("published", noon)
+        failed = row("failed", noon + timedelta(hours=2))
+
+        resp = client.get(
+            "/api/v1/scheduled-posts/",
+            params={"date_from": day.isoformat(), "date_to": (day + timedelta(days=1, seconds=-1)).isoformat()},
+            headers={"Authorization": f"Bearer {user_token}"},
+        )
+        assert resp.status_code == 200
+        assert [r["id"] for r in resp.json()["scheduled_posts"]] == [crossed_midnight, unrecorded, marked_early, failed]
+        assert resp.json()["total"] == 4
+
     def test_failed_row_carries_its_code_never_the_raw_error(
         self,
         client: TestClient,

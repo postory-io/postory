@@ -605,7 +605,33 @@ async def test_a_delivered_post_is_not_published_again_unless_asked(
     assert connection.id
 
 
-async def test_publish_refuses_while_a_schedule_is_queued(
+async def test_publish_replaces_the_accounts_queued_schedule_and_says_so_first(
+    db, fake_redis, solo, dispatched
+):
+    """No "cancel it first" — the preview says it, the publish does it."""
+    from app.mcp.tools_publish import preflight_publish, publish_draft
+
+    user, connection, _grant = solo
+    post = make_post(db, user, status="scheduled")
+    queued = make_scheduled_post(db, user, post=post, connection=connection, status="pending")
+    db.commit()
+
+    preview = await preflight_publish(post_id=str(post.id))
+    [warning] = preview["warnings"]
+    assert warning["code"] == "replaces_schedule"
+    assert warning["scheduled_post_id"] == str(queued.id)
+    db.expire_all()
+    assert db.query(ScheduledPost).count() == 1  # a preview cancels nothing
+
+    body = await publish_draft(
+        post_id=str(post.id), confirmation_token=preview["confirmation_token"]
+    )
+    assert dispatched == [body["task_id"]]
+    db.expire_all()
+    assert db.query(ScheduledPost).count() == 0
+
+
+async def test_publish_refuses_while_the_schedule_is_being_sent(
     db, fake_redis, solo, dispatched
 ):
     from app.mcp.tools_publish import publish_draft
@@ -613,14 +639,14 @@ async def test_publish_refuses_while_a_schedule_is_queued(
     user, connection, _grant = solo
     post = make_post(db, user, status="scheduled")
     token = await _token(post)
-    make_scheduled_post(db, user, post=post, connection=connection, status="pending")
+    sending = make_scheduled_post(db, user, post=post, connection=connection, status="publishing")
     db.commit()
 
     with pytest.raises(ToolError) as raised:
         await publish_draft(post_id=str(post.id), confirmation_token=token)
     body = _error(raised)
-    assert body["code"] == "conflict"
-    assert "cancel_scheduled" in (body.get("hint") or "")
+    assert body["code"] == "already_publishing"
+    assert body["scheduled_post_id"] == str(sending.id)
     assert dispatched == []
 
 

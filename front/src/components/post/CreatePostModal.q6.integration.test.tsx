@@ -30,6 +30,7 @@ import { http, HttpResponse } from "msw";
 import { CreatePostModal } from "@/components/post/CreatePostModal";
 import { resetPostLabelsCache } from "@/components/labels/usePostLabels";
 import { expiredConnector, makeBlueskyConnector, makeThreadsConnector, makeXConnector } from "@/test/factories/connectors";
+import { backendPost } from "@/test/factories/backend";
 import { makePost, makePostMedia, makePostSegment } from "@/test/factories/posts";
 import { makeScheduledPost } from "@/test/factories/scheduling";
 import { api } from "@/test/msw/base";
@@ -42,6 +43,7 @@ import type { Post } from "@/types/post";
 import type { ScheduledPost } from "@/types/scheduled-post";
 import { listPostRows } from "@/services/scheduled-posts";
 import { hintOf } from "@/test/support/hint";
+import { toast } from "sonner";
 
 function openModal(connectors: ConnectorResponse[], initialPost?: Post, rows: ScheduledPost[] = [], initialPublishNow = false) {
   vi.mocked(listPostRows).mockResolvedValue([...rows]);
@@ -110,6 +112,42 @@ describe("the media library and alt text", () => {
     expect(within(item).getByTestId("media-alt-badge")).toHaveAttribute("data-filled", "true");
     const [attach] = await requests.matching(`/api/posts/${post.id}/media/from-library`);
     expect(attach.jsonBody).toMatchObject({ asset_id: "a1" });
+  });
+
+  it("text typed after a file made the draft is saved into it, while it is still that draft", async () => {
+    const user = setup();
+    const x = makeXConnector({ platform_username: "alice" });
+    const draft = { ...backendPost({ id: "d1", content: " " }), edit_version: "v1" };
+    const requests = captureRequests();
+    server.use(
+      http.get(api("/api/media-library"), () => HttpResponse.json({
+        items: [{
+          id: "a1", url: "https://cdn.test/library/a1.jpg", media_type: "image", mime_type: "image/jpeg",
+          file_size: 2048, file_name: "beach.jpg", alt_text: "A beach", created_at: "2026-11-14T10:00:00Z",
+          last_used_at: null, used_in_posts: 0,
+        }],
+        total: 1, usage: { files: 1, bytes: 2048, max_files: 500, max_bytes: 5 * 1024 ** 3 },
+      })),
+      http.post(api("/api/posts"), () => HttpResponse.json(draft)),
+      http.post(api("/api/posts/d1/media/from-library"), () => HttpResponse.json(backendMedia("m-copy", { asset_id: "a1" }))),
+      http.put(api("/api/posts/d1"), () => HttpResponse.json({ ...draft, edit_version: "v2" })),
+      http.delete(api("/api/posts/d1"), () => new HttpResponse(null, { status: 204 })),
+    );
+    openModal([x]);
+    await user.click(await screen.findByTestId("composer-media-menu"));
+    await user.click(await screen.findByRole("menuitem", { name: "From library" }));
+    const dialog = await screen.findByRole("dialog", { name: "Media library" });
+    await user.click(await within(dialog).findByRole("button", { name: /^A beach/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Add 1 file" }));
+    await within(screen.getByTestId("composer-editor-pane")).findByTestId("media-item");
+
+    const puts = async () => (await requests.matching("/api/posts/d1")).filter((r) => r.method === "PUT").map((r) => r.jsonBody);
+    fireEvent.change(screen.getByPlaceholderText("Write your post..."), { target: { value: "typed after the photo" } });
+    await waitFor(async () => expect(await puts()).toHaveLength(1), { timeout: 5000 });
+    expect((await puts())[0]).toMatchObject({
+      content: "typed after the photo", expect_status: "draft", expect_edit_version: "v1",
+    });
+    expect(screen.getByTestId("composer-close")).toBeEnabled();
   });
 
   it("alt text saved from the badge fills it", async () => {
@@ -362,6 +400,17 @@ describe("Q1 qa follow-ups", () => {
   });
 });
 
+function openDraft(connectors: ConnectorResponse[], post: Post) {
+  vi.mocked(listPostRows).mockResolvedValue([]);
+  return renderWith(
+    <CreatePostModal
+      open onOpenChange={vi.fn()} connectors={connectors} filterConnectionId={null} onPostCreated={vi.fn()}
+      initialPost={post} initialScheduledPosts={[]} initialScheduleMode initialScheduledAt="2099-01-05T09:00:00Z"
+    />,
+    { auth: true, referenceData: true },
+  );
+}
+
 describe("a repeat chosen before the post is scheduled", () => {
   it("is set once the schedule is saved", async () => {
     const user = setup();
@@ -384,15 +433,105 @@ describe("a repeat chosen before the post is scheduled", () => {
     await user.click(await screen.findByTestId("composer-repeat-trigger"));
     await user.click(screen.getByRole("radio", { name: "Every day" }));
     const trigger = screen.getByTestId("composer-repeat-trigger");
-    expect(hintOf(trigger)).toContain("Copies start from the scheduled time.");
+    expect(hintOf(trigger)).toContain("Set when you schedule or add to queue. Save draft and Publish now don't keep it.");
     expect(hintOf(trigger)).toContain(X_DUPLICATE);
-    expect(await requests.count(`/api/posts/${post.id}/repeat`)).toBe(0);
+    const writes = async () => (await requests.matching(`/api/posts/${post.id}/repeat`)).filter((r) => r.method !== "GET");
+    expect(await writes()).toHaveLength(0);
 
     await user.click(screen.getByTestId("composer-primary"));
 
-    await waitFor(async () => expect(await requests.count(`/api/posts/${post.id}/repeat`)).toBe(1));
-    const [put] = await requests.matching(`/api/posts/${post.id}/repeat`);
+    await waitFor(async () => expect(await writes()).toHaveLength(1));
+    const [put] = await writes();
+    expect(put.method).toBe("PUT");
     expect(put.jsonBody).toEqual({ interval: "1d", until: null });
+  });
+
+  it("Save draft says the repeat was not kept", async () => {
+    const user = setup();
+    const x = makeXConnector({ platform_username: "alice" });
+    const post = makePost({ content: "every week", socialConnectionId: x.id });
+    openDraft([x], post);
+
+    await user.click(await screen.findByTestId("composer-repeat-trigger"));
+    await user.click(screen.getByRole("radio", { name: "Every day" }));
+    await user.click(screen.getByTestId("composer-split-menu"));
+    await user.click(await screen.findByTestId("composer-split-draft"));
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(
+      expect.stringMatching(/^Draft saved for /),
+      expect.objectContaining({
+        description: "The repeat wasn't kept. Set it when you schedule.",
+        action: expect.objectContaining({ label: "Open" }),
+      }),
+    ));
+  });
+});
+
+describe("a draft that still holds a repeat (its schedule was cancelled)", () => {
+  const held = (postId: string) => ({
+    post_id: postId, interval: "1w", until: null, next_occurrence_at: null, source_post_id: null, warnings: [],
+  });
+
+  it("shows it, says it starts again, and turns it off at once", async () => {
+    const user = setup();
+    const x = makeXConnector({ platform_username: "alice" });
+    const post = makePost({ content: "every week", socialConnectionId: x.id });
+    const requests = captureRequests();
+    server.use(
+      http.get(api(`/api/posts/${post.id}/repeat`), () => HttpResponse.json(held(post.id))),
+      http.delete(api(`/api/posts/${post.id}/repeat`), () => HttpResponse.json({ ...held(post.id), interval: null })),
+    );
+    openDraft([x], post);
+
+    const trigger = await screen.findByTestId("composer-repeat-trigger");
+    await waitFor(() => expect(trigger).toHaveTextContent("Repeats every week"));
+    expect(hintOf(trigger)).toContain("Starts again when you schedule this post.");
+
+    await user.click(trigger);
+    await user.click(screen.getByTestId("composer-repeat-clear"));
+    await waitFor(() => expect(screen.getByTestId("composer-repeat-trigger")).toHaveTextContent(/^Repeat$/));
+    expect((await requests.matching(`/api/posts/${post.id}/repeat`)).map((r) => r.method)).toEqual(["GET", "DELETE"]);
+  });
+
+  it("a new choice takes its place: the old one goes before the schedule, the new one after", async () => {
+    const user = setup();
+    const x = makeXConnector({ platform_username: "alice" });
+    const post = makePost({ content: "every week", socialConnectionId: x.id });
+    const requests = captureRequests();
+    server.use(
+      http.get(api(`/api/posts/${post.id}/repeat`), () => HttpResponse.json(held(post.id))),
+      http.delete(api(`/api/posts/${post.id}/repeat`), () => HttpResponse.json({ ...held(post.id), interval: null })),
+      http.put(api(`/api/posts/${post.id}/repeat`), () => HttpResponse.json({ ...held(post.id), interval: "1d" })),
+    );
+    openDraft([x], post);
+
+    const trigger = await screen.findByTestId("composer-repeat-trigger");
+    await waitFor(() => expect(trigger).toHaveTextContent("Repeats every week"));
+    // The same choice again changes nothing.
+    await user.click(trigger);
+    await user.click(screen.getByRole("radio", { name: "Every week" }));
+    await user.click(trigger);
+    await user.click(screen.getByRole("radio", { name: "Every day" }));
+    await waitFor(() => expect(trigger).toHaveTextContent("Repeats every day"));
+    await user.click(screen.getByTestId("composer-primary"));
+
+    await waitFor(async () => expect((await requests.matching(`/api/posts/${post.id}/repeat`)).map((r) => r.method))
+      .toEqual(["GET", "DELETE", "PUT"]));
+  });
+
+  it("a read that failed holds Schedule until Retry", async () => {
+    const user = setup();
+    const x = makeXConnector({ platform_username: "alice" });
+    const post = makePost({ content: "every week", socialConnectionId: x.id });
+    let calls = 0;
+    server.use(http.get(api(`/api/posts/${post.id}/repeat`), () => (calls++ === 0
+      ? new HttpResponse(null, { status: 500 })
+      : HttpResponse.json(held(post.id)))));
+    openDraft([x], post);
+
+    await user.click(await screen.findByTestId("composer-repeat-retry"));
+    await waitFor(() => expect(screen.getByTestId("composer-repeat-trigger")).toHaveTextContent("Repeats every week"));
+    await waitFor(() => expect(screen.getByTestId("composer-primary")).toBeEnabled());
   });
 });
 

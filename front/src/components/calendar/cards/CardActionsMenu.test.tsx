@@ -15,6 +15,7 @@ import { setNetworksCatalog } from "@/lib/networkLimits";
 import type { PlatformDelivery } from "@/services/platformDeletions";
 import type { CalendarPostItem } from "@/types/calendar";
 
+import { takePublishIntent } from "./publishIntent";
 import { CardActionsMenu } from "./CardActionsMenu";
 
 const api = vi.hoisted(() => ({ getPlatformDeletions: vi.fn(), getReviewRequest: vi.fn() }));
@@ -133,6 +134,19 @@ describe("Publish now on a scheduled card", () => {
     await userEvent.click(screen.getByRole("button", { name: "Not now" }));
     await waitFor(() => expect(onOpenChange).toHaveBeenLastCalledWith(false));
     expect(screen.queryByText("Publish now?")).toBeNull();
+  });
+
+  test("one post queued on several accounts opens its composer under Publish now", async () => {
+    const onOpen = vi.fn();
+    const first = scheduled();
+    const item = { ...first, rows: [first, { ...first, id: "sp-3", socialConnectionId: "conn-b" }] };
+    renderWithProviders(<CardActionsMenu item={item} onOpen={onOpen} onLabelsChange={vi.fn()} />);
+
+    await userEvent.click(screen.getByTestId("card-actions-trigger"));
+    await userEvent.click(await screen.findByTestId("card-menu-publish-now"));
+
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(takePublishIntent(item.postId)).toBe(true);
   });
 
   test("no review request: Publish now? opens at once", async () => {

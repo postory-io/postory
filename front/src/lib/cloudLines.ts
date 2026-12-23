@@ -16,6 +16,7 @@ export interface CloudLines {
   videoTrialLimit?: Line;
   videoPlanLimit?: Line;
   imageTrialLimit?: Line;
+  imageTrialPrice?: (format: Format, max: number) => string;
   replyTrialLimit?: Line;
   calendarGate?: (format: Format) => { title: string; message: string };
   deleteSubscriptionWarning?: Line;

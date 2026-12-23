@@ -31,7 +31,7 @@ from app.services.publish.account_prefs import FINISHER_FIELDS
 
 
 def _body(db, conn, prefs) -> dict:
-    from app.mcp.default_account import label_for
+    from app.mcp.default_account import label
     from app.services.publish.account_prefs import finisher_view
     from app.services.publish.queue import account_slots
 
@@ -40,7 +40,7 @@ def _body(db, conn, prefs) -> dict:
     return {
         "connection_id": str(conn.id),
         "platform": conn.platform,
-        "label": label_for(conn.platform, conn.platform_username),
+        "label": label(conn),
         "slots": {
             "enabled": found.enabled,
             "source": found.source,

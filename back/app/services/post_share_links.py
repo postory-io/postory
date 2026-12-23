@@ -11,9 +11,10 @@ frozen snapshot, not the still-editable draft, so its preview is that snapshot.
 
 **What the public answer may carry.** Anyone with the URL reads it, so it is
 built field by field here and never from a private serializer: per account the
-platform, the display handle, display name, avatar and verified badge; per part
-its kind, text and media (URL, type, size, a video's length). Never a user, post, connection or
-media id, the owner's email, a file name, a schedule or a delivery state.
+platform, the display handle, display name, avatar and verified badge, and how
+its network draws the post (``post_public_look``: the kind of post, a title, a
+warning); per part its kind, text and media (URL, type, size, a video's length).
+Never a user, post, connection or media id, the owner's email, a file name, a schedule or a delivery state.
 """
 
 from __future__ import annotations
@@ -184,7 +185,7 @@ def _accounts(db: Session, post: Post) -> list[dict[str, Any]]:
         # A draft with no account yet: its shared copy, as written.
         plans = [(None, [plain_part(text, ids) for text, ids in canonical])]
     media = media_rows(db, post, [mid for _, plan in plans for part in plan for mid in part[1] or []])
-    return [account_view(conn, plan, media) for conn, plan in plans]
+    return [account_view(db, conn, plan, media) for conn, plan in plans]
 
 
 def _confirmed_snapshots(db: Session, post: Post) -> dict:
@@ -236,13 +237,16 @@ def media_rows(db: Session, post: Post, media_ids: list) -> dict[str, Any]:
     return {str(row.id): row for row in rows}
 
 
-def account_view(conn, plan, media: dict) -> dict[str, Any]:
+def account_view(db: Session, conn, plan, media: dict) -> dict[str, Any]:
+    from app.services import post_public_look
+
     return {
         "platform": conn.platform if conn is not None else None,
         "handle": conn.platform_username if conn is not None else None,
         "display_name": conn.platform_display_name if conn is not None else None,
         "avatar_url": conn.platform_avatar_url if conn is not None else None,
         "verified_type": conn.verified_type if conn is not None else None,
+        **post_public_look.of(db, conn, plan, media),
         "parts": [
             {
                 "kind": getattr(part, "kind", "thread"),

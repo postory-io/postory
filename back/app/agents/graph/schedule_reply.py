@@ -246,13 +246,15 @@ def schedule_facts(state: Any, results: list[dict], summary: dict, uk: bool = Fa
     the reply writes them (``_when``, ``_nets``; Ukrainian times for a Ukrainian reply, so none is
     copied in English) — no raw timestamps, so no stray number."""
     from app.agents.graph.credit_refusals import merge_credit_refusals
+    from app.agents.graph.pipeline.fit_offer import merge_too_long
     from app.agents.graph.schedule_finalize import (  # finalize imports this module
         _merge_cancels, _nets, _when, merge_archived, merge_back_to_drafts, merge_needs_time, result_line)
 
     out = []
     # Merged as the draft's lines are: one fact per line, so a post cancelled account by account
     # reads as the post the turn left, never "still queued" beside "back in drafts".
-    for r in merge_credit_refusals(merge_archived(merge_needs_time(merge_back_to_drafts(_merge_cancels(results))))):
+    for r in merge_too_long(merge_credit_refusals(merge_archived(merge_needs_time(merge_back_to_drafts(
+            _merge_cancels(results)))))):
         if r.get("code") == "archive_offered":  # the offer is its own slot in the draft
             continue
         params = r.get("params") or {}

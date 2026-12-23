@@ -268,6 +268,7 @@ def for_image(db: Session, user, session_id: str, state: Optional[dict], prompt:
     with N its place as sent. More images than the model takes is refused
     (``too_many_references``) before any is attached."""
     from app.services.images import references as refs
+    from app.services.images.models import PROMPT_MAX
 
     text, images, _items, _missing = _in_prompt(db, user.id, prompt)
     if not images:
@@ -296,9 +297,10 @@ def for_image(db: Session, user, session_id: str, state: Optional[dict], prompt:
     brand = {n.asset_id: refs.Reference(refs.CHAT_PHOTO, uuid.UUID(photo_of[n.asset_id])) for n in images}
     sent = refs.ordered(refs.without_copies(db, user.id, [*own, *brand.values()]))
     place = {(r.kind, r.id): at for at, r in enumerate(sent, 1)}
-    text = element_text.expand(
-        db, user.id, prompt, references={a: place[(r.kind, r.id)] for a, r in brand.items()},
-    ).text
+    places = {a: place[(r.kind, r.id)] for a, r in brand.items()}
+    text = element_text.expand(db, user.id, prompt, references=places).text
+    if len(text) > PROMPT_MAX:  # its images say how it looks: the words asked are never lost to its saved text
+        text = element_text.expand(db, user.id, prompt, references=places, brief=True).text
     return ForImage(text, [r.as_json() for r in sent], (own[0].kind, own[0].id) if own else None, made)
 
 

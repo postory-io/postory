@@ -20,7 +20,7 @@ from app.schemas.scheduled_post import (
     ScheduledPostResponse,
 )
 from app.services.delivery_supersede import superseded_ids
-from app.services.mcp_client_names import client_identity_for_row, identity_fields
+from app.services.mcp_client_names import client_identity_for_row, identity_fields, prime_client_names
 from app.services.networks.catalog import delivery_post_type
 from app.services.post_labels import labels_for_row, prime_labels
 from app.services.publish import async_delivery
@@ -81,7 +81,8 @@ def prime_client_reviews(db: Session, rows: Iterable[ScheduledPost]) -> None:
 
 def prime_page(db: Session, rows: list[ScheduledPost]) -> None:
     """Everything a page of rows reads beyond the rows: labels, deletions,
-    superseded failures and client reviews."""
+    superseded failures, client reviews and who wrote each post and row."""
+    prime_client_names(db, {who.mcp_grant_id for r in rows for who in (r, r.post) if who is not None})
     prime_labels(db, {r.post_id for r in rows})
     prime_platform_deleted(db, rows)
     prime_superseded(db, rows)
@@ -378,6 +379,8 @@ def _scheduled_post_to_response(sp: ScheduledPost, *, retention_notes: bool = Fa
         approved_delivery=_approved_delivery(sp, retention_notes),
         reply_to=reply_to,
         **identity_fields(client_identity_for_row(sp)),
+        post_created_via=getattr(sp.post, "created_via", None),
+        **identity_fields(client_identity_for_row(sp.post), prefix="post_"),
         labels=labels,
         platform_deleted=_platform_deleted(sp),
         superseded=_superseded(sp),

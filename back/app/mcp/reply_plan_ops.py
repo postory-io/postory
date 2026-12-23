@@ -243,7 +243,7 @@ def _too_long(post, target) -> tuple[str, dict]:
     from app.mcp import networks
     from app.services.post_length import post_length
 
-    length = post_length(target.platform, post.content or "")
+    length = post_length(target.platform, post.content or "", target)
     provider = networks.provider(target.platform)
     limit = provider.text.publish_limit(target) if provider is not None else None
     name = networks.name(target.platform)

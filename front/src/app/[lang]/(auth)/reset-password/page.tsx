@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { useIntl } from "react-intl";
 import Link from "next/link";
 
@@ -20,6 +20,7 @@ function ResetPasswordContent() {
   // Reads the fragment first, falls back to `?token=` for links already sent,
   // and scrubs it from the address bar either way.
   const token = useUrlCredential("token");
+  const [done, setDone] = useState(false);
 
   // `undefined` means the client effect has not run yet — showing the invalid-link
   // card here would flash an error at someone holding a working link.
@@ -64,14 +65,18 @@ function ResetPasswordContent() {
     <Card>
       <CardHeader>
         <CardTitle className="text-2xl text-center">
-          {intl.formatMessage({ id: "auth.reset.title", defaultMessage: "Reset password" })}
+          {done
+            ? intl.formatMessage({ id: "auth.reset.success_title", defaultMessage: "Password reset successful!" })
+            : intl.formatMessage({ id: "auth.reset.title", defaultMessage: "Reset password" })}
         </CardTitle>
-        <CardDescription className="text-center">
-          {intl.formatMessage({ id: "auth.reset.subtitle", defaultMessage: "Enter your new password below" })}
-        </CardDescription>
+        {!done && (
+          <CardDescription className="text-center">
+            {intl.formatMessage({ id: "auth.reset.subtitle", defaultMessage: "Enter your new password below" })}
+          </CardDescription>
+        )}
       </CardHeader>
       <CardContent>
-        <ResetPasswordForm token={token} />
+        <ResetPasswordForm token={token} done={done} onDone={() => setDone(true)} />
       </CardContent>
     </Card>
   );

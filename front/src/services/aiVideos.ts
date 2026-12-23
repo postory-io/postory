@@ -232,6 +232,14 @@ export async function getAiVideoGeneration(id: string): Promise<AiVideoGeneratio
   return apiRequest<AiVideoGeneration>(`/api/videos/generations/${id}`)
 }
 
+/**
+ * The videos of the user's posts that are not on them: still being made, or made in the last day and kept in the
+ * library because the post could not take them.
+ */
+export async function getPostVideoGenerations(): Promise<AiVideoGeneration[]> {
+  return (await apiRequest<{ generations: AiVideoGeneration[] }>("/api/videos/generations")).generations
+}
+
 /** Recreate in 1080p: one upscaler on one video, priced on it; `refusal` the code it can't take it with. */
 export interface AiVideoUpscaler {
   /** The upscaler's key, as the catalogue's `upscalers` name it. */

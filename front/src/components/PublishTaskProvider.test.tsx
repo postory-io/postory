@@ -229,17 +229,17 @@ describe("a delivery that already claims this post and account", () => {
     return vi.mocked((await import("sonner")).toast);
   }
 
-  it("keeps the server's sentence and adds where to undo it", async () => {
+  it("keeps the server's sentence and adds where to see it", async () => {
     const toast = await clickPublish(
-      "This post has a delivery scheduled for that account. Cancel the schedule before publishing it now.",
+      "Part of this post is already live on that account and the rest is scheduled. Change that delivery's time to send the rest.",
       "delivery_claimed",
     );
 
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
-        "This post has a delivery scheduled for that account. Cancel the schedule before publishing it now.",
+        "Part of this post is already live on that account and the rest is scheduled. Change that delivery's time to send the rest.",
         expect.objectContaining({
-          description: "Cancel that delivery on this post first, then publish now.",
+          description: "It’s being sent now, or part of it is already live. Open the post to see where it stands.",
         }),
       ),
     );

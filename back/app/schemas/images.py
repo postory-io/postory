@@ -68,7 +68,7 @@ class ImageReference(BaseModel):
 #: card's Generate.
 ImageSource = Literal[
     "composer_start", "composer_chat", "post_card", "post_editor", "edit_with_ai", "offer_options",
-    "offer_card", "result_edit", "result_try_again", "result_regenerate", "media", "media_edit",
+    "offer_card", "result_edit", "result_try_again", "result_regenerate", "media", "media_edit", "backdrop",
 ]
 
 

@@ -129,12 +129,12 @@ describe("McpGrantCard permissions", () => {
     expect(onScopeChange).toHaveBeenCalledWith("postory:data", false);
   });
 
-  it("says which X accounts the app reaches, and nothing without any", () => {
-    renderCard(grant({ x_handles: ["alpha", "beta"] }));
-    expect(screen.getByTestId("mcp-grant-reach")).toHaveTextContent("Reaches: @alpha, @beta");
+  it("says which channels the app reaches, and nothing without any", () => {
+    renderCard(grant({ x_handles: ["@alpha · X", "Jane Doe · LinkedIn"] }));
+    expect(screen.getByTestId("mcp-grant-reach")).toHaveTextContent("Reaches: @alpha · X, Jane Doe · LinkedIn");
   });
 
-  it("shows no reach line without an X account", () => {
+  it("shows no reach line without a channel", () => {
     renderCard(grant());
     expect(screen.queryByTestId("mcp-grant-reach")).toBeNull();
   });

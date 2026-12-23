@@ -53,10 +53,11 @@ class Expanded:
 
 
 def expand(db: Session, user_id: uuid.UUID, text: str, *, limit: int | None = None,
-           references: Optional[Mapping[str, int]] = None) -> Expanded:
+           references: Optional[Mapping[str, int]] = None, brief: bool = False) -> Expanded:
     """``text`` with the user's own ``@slug``s put in; as it is when it names none.
     ``references`` (an image prompt): each image's place among those the image model gets; an
-    item with one reads "name (reference image 2 — its role; its text)" (:func:`_with_references`)."""
+    item with one reads "name (reference image 2 — its role; its text)" (:func:`_with_references`);
+    ``brief``: without its text."""
     slugs = token_slugs(text)
     rows = (
         db.query(Element).filter(Element.user_id == user_id, Element.slug.in_(slugs)).all() if slugs else []
@@ -67,7 +68,8 @@ def expand(db: Session, user_id: uuid.UUID, text: str, *, limit: int | None = No
     items = [by_slug[s] for s in slugs if s in by_slug]
     skills = _skills_named(db, user_id, items)
     values = {
-        item.slug: _with_references(item, _value(item, [s.slug for s in skills]), references or {}) for item in items
+        item.slug: _with_references(item, _value(item, [s.slug for s in skills]), references or {}, brief)
+        for item in items
     }
     titles = {slug: _title_value(by_slug[slug], value) for slug, value in values.items()}
     return Expanded(
@@ -108,7 +110,7 @@ IMAGE_ROLES = {
 }
 
 
-def _with_references(item: Element, value: str, references: Mapping[str, int]) -> str:
+def _with_references(item: Element, value: str, references: Mapping[str, int], brief: bool = False) -> str:
     """"Anna (reference image 2 — the character; her text)": the item's places among the images sent, the role its
     category gives them (:data:`IMAGE_ROLES`), its text."""
     places = sorted({references[str(a)] for a in item.asset_ids or [] if str(a) in references})
@@ -116,7 +118,7 @@ def _with_references(item: Element, value: str, references: Mapping[str, int]) -
         return value
     label = f"reference image{'s' if len(places) > 1 else ''} {', '.join(map(str, places))}"
     role = IMAGE_ROLES.get(item.category or "")
-    words = f"; {value}" if item.text.strip() and value.strip() else ""
+    words = f"; {value}" if not brief and item.text.strip() and value.strip() else ""
     return f"{item.name} ({label}{f' — {role}' if role else ''}{words})"
 
 

@@ -2,6 +2,7 @@
  * The Published card's strip: one line per copy that went out — when (the
  * viewer's time zone), how it went out, and a live link to it.
  */
+import { IntlProvider } from "react-intl"
 import { describe, expect, it } from "vitest"
 
 import { transformPost, type BackendPost } from "@/services/posts"
@@ -43,7 +44,7 @@ describe("PublishedDeliveries", () => {
     render(<PublishedDeliveries deliveries={[delivery()]} />)
 
     const when = new Intl.DateTimeFormat("en", {
-      month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+      month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
     }).format(new Date(AT))
     const [row] = rows()
     expect(within(row).getByText(`Published ${when}`)).toHaveAttribute("dateTime", AT)
@@ -52,6 +53,15 @@ describe("PublishedDeliveries", () => {
     expect(link).toHaveAttribute("href", "https://x.com/alice/status/1")
     expect(link).toHaveAttribute("target", "_blank")
     expect(link).toHaveAttribute("rel", "noopener noreferrer")
+  })
+
+  it("tells the time by the language's own clock, as the rest of the page", () => {
+    const { unmount } = render(<PublishedDeliveries deliveries={[delivery()]} />)
+    expect(rows()[0]).toHaveTextContent(/Published Aug \d+, \d{1,2}:05\s[AP]M/)
+    unmount()
+    render(<IntlProvider locale="de" messages={{ "published_card.published_at": "Am {date}" }} onError={() => {}}><PublishedDeliveries deliveries={[delivery()]} /></IntlProvider>)
+    expect(rows()[0]).toHaveTextContent(/Am \d+\. Aug\., \d{1,2}:05/)
+    expect(rows()[0]).not.toHaveTextContent(/[AP]M/)
   })
 
   it("says a TikTok upload went to the creator's inbox, with no link", () => {
@@ -88,7 +98,7 @@ describe("PublishedDeliveries", () => {
     )
 
     const [scheduled, now, claude, chatgpt, api, legacy] = rows()
-    expect(via(scheduled)).toHaveTextContent("On schedule")
+    expect(via(scheduled)).toHaveTextContent("Via scheduler")
     expect(via(now)).toHaveTextContent("Published now")
     expect(within(now).getByTestId("published-delivery-link")).toHaveTextContent("View on Threads")
     expect(via(claude)).toHaveTextContent("Claude")

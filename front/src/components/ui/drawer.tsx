@@ -4,6 +4,15 @@ import * as React from "react"
 import { Drawer as DrawerPrimitive } from "vaul"
 import { cn } from "@/lib/utils"
 
+/** A swipe that asked to close a drawer its owner kept open ("Discard changes?"): vaul leaves it where the finger let go. */
+function settleKeptDrawer(event: React.PointerEvent<HTMLDivElement>, open: boolean) {
+  if (open) return
+  const drawer = (event.target as HTMLElement).closest<HTMLElement>("[data-vaul-drawer]")
+  requestAnimationFrame(() => {
+    if (drawer?.dataset.state === "open") drawer.style.transform = "translate3d(0, 0, 0)"
+  })
+}
+
 function Drawer({
   shouldScaleBackground = true,
   ...props
@@ -11,6 +20,7 @@ function Drawer({
   return (
     <DrawerPrimitive.Root
       shouldScaleBackground={shouldScaleBackground}
+      onRelease={settleKeptDrawer}
       {...props}
     />
   )

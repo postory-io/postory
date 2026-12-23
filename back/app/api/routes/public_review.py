@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.middleware.rate_limit import limiter
+from app.schemas.public_post import PublicPostLook
 from app.schemas.storable_text import StorableTextModel
 from app.services import post_review as service
 
@@ -57,7 +58,7 @@ class ReviewPart(BaseModel):
     media: list[ReviewMedia]
 
 
-class ReviewAccount(BaseModel):
+class ReviewAccount(PublicPostLook):
     #: This snapshot's own account key (``a1``…): what a comment names.
     key: str
     platform: Optional[str] = None

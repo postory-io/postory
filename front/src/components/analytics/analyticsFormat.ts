@@ -100,6 +100,11 @@ export function overviewIsEmpty(overview: AnalyticsOverview): boolean {
   return historyStart(overview) === null && overview.totals.items === 0 && overview.top_posts.length === 0;
 }
 
+/** Posts of the period whose counts Postory never read: left out of every total, never a zero in it. */
+export function unreadPosts(overview: AnalyticsOverview): number {
+  return overview.excluded.no_metrics;
+}
+
 /** The period's first local day, from `period.since` (an ISO stamp in the user's zone). */
 export function periodStartDay(overview: AnalyticsOverview): string {
   return overview.period.since.slice(0, 10);

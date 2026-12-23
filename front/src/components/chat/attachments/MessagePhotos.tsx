@@ -7,7 +7,9 @@ import type { ChatPhoto } from "@/types/session"
 import { Hint } from "@/components/ui/tooltip"
 import { ElementsIcon } from "@/components/layout/app-nav"
 import { useAddAsElement } from "@/components/elements/useAddAsElement"
+import { BackdropButton } from "@/components/media/backdrop/BackdropButton"
 import { ChatPhotoDialog } from "./ChatPhotoDialog"
+import { useChatPhotoBackdrop } from "./useChatPhotoBackdrop"
 import { ChatAudioThumb } from "./ChatAudioThumb"
 import { chatPhotoLabel, chatPhotoName } from "./chatPhotoLabel"
 import { ChatVideoThumb } from "./ChatVideoThumb"
@@ -30,6 +32,7 @@ export function MessagePhotos({ photos, onDeletePhoto, deleteBlocked = false }: 
   const intl = useIntl()
   const [open, setOpen] = React.useState<ChatPhoto | null>(null)
   const addAsElement = useAddAsElement("chat_media")
+  const backdrop = useChatPhotoBackdrop()
   const [adding, setAdding] = React.useState<string | null>(null)
   if (photos.length === 0) return null
 
@@ -105,6 +108,12 @@ export function MessagePhotos({ photos, onDeletePhoto, deleteBlocked = false }: 
                   {adding === photo.id ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <ElementsIcon className="size-3.5" aria-hidden />}
                 </button>
               </Hint>
+              {/* Touch sees it too, small enough that a tap on the photo's middle still opens it; the viewer has the full-size one. */}
+              {backdrop.inChat && !photo.video && (
+                <BackdropButton testId="message-photo-backdrop" onClick={() => backdrop.start(photo)}
+                  wrapperClassName="absolute right-1 bottom-1 flex"
+                  className="size-6 rounded-full bg-black/65 opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/80 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/photo:opacity-100 [@media(hover:none)]:opacity-100" />
+              )}
             </li>
           )
         })}
@@ -118,6 +127,7 @@ export function MessagePhotos({ photos, onDeletePhoto, deleteBlocked = false }: 
         onNavigate={setOpen}
       />
       {addAsElement.dialog}
+      {backdrop.dialog}
     </>
   )
 }

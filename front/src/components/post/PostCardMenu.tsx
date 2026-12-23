@@ -34,6 +34,7 @@ import { LuGhost } from "@/components/ui/reactIconsSubset"
 import type { Post, PostStatus } from "@/types/post"
 import type { ConnectorResponse } from "@/types/connector"
 import { accountLabel } from "@/lib/platformNames"
+import { useAccessState } from "@/hooks/useAccessState"
 import { openPostInChat } from "@/lib/openPostInChat"
 import { useCopyPostLink } from "@/components/post/open-in-chat/useCopyPostLink"
 import { useState } from "react"
@@ -327,7 +328,7 @@ export function PostCardHeaderActions({
 
 /**
  * The posts list's card's and Compact row's "⋯": the shared
- * `PostCardMoreMenu` with the list's rows — Open in editor, Duplicate, Ghost
+ * `PostCardMoreMenu` with the list's rows — Open in editor, Publish now, Duplicate, Ghost
  * post (Threads), a post that went out's own rows, then Cancel schedule or Move
  * to Drafts, Move to Archive, and in the Archive Back to Draft and Delete
  * permanently. The card's `top` ones (Open in editor, Move to Archive or Delete
@@ -340,6 +341,7 @@ export function PostCardListMenu({
   order,
   top = [],
   actions,
+  publishNow,
   ghost,
   triggerClassName,
 }: {
@@ -348,6 +350,8 @@ export function PostCardListMenu({
   /** The card's top icon buttons (`postCardActions().top`); a Compact row has none. */
   top?: PostCardActionModel["top"]
   actions: PostCardActions
+  /** Publish now… (`actions.publishNow`); absent while it cannot go out (empty, no channel, on its way). */
+  publishNow?: () => void
   /** The card's ghost toggle (Threads); none on a Compact row. */
   ghost?: { on: boolean; disabledReason: string | null; onChange: (value: boolean) => void }
   triggerClassName?: string
@@ -355,6 +359,8 @@ export function PostCardListMenu({
   const intl = useIntl()
   const { duplicate } = useDuplicatePost(post.id)
   const link = useCopyPostLink()
+  // A view-mode account publishes nothing: the plans open instead, as from the primary's ▾.
+  const { planFirst } = useAccessState()
   // A curator of the site's examples: its posts can be featured on the site.
   const curator = useShowcaseCurator()
   const [featuring, setFeaturing] = useState(false)
@@ -370,6 +376,13 @@ export function PostCardListMenu({
       label: intl.formatMessage({ id: "posts.card.open_in_editor", defaultMessage: "Open in editor" }),
       onClick: () => actions.setIsScheduleOpen(true),
     },
+    ...(publishNow ? {
+      publish_now: {
+        icon: <Send className="size-3.5" />,
+        label: intl.formatMessage({ id: "posts.card.publish_now_menu", defaultMessage: "Publish now…" }),
+        onClick: () => { if (!planFirst()) publishNow() },
+      },
+    } : {}),
     open_in_chat: {
       icon: <MessageSquare className="size-3.5" />,
       label: intl.formatMessage({ id: "posts.open_in_chat.title", defaultMessage: "Open in chat" }),

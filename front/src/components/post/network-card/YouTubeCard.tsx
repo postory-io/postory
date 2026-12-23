@@ -67,11 +67,11 @@ export function YouTubeCard({ post, hideAuthor = false, hideEngagement = false, 
   // The cover: the account's setting (a library file), else a photo beside the video (older posts).
   const legacyCover = media.find((item) => item.mediaType === "image")
   const coverFile = useCoverFile(settings?.[COVER_FIELD])
-  const coverUrl = coverFile?.url ?? legacyCover?.publicUrl
+  const coverUrl = post.coverUrl ?? coverFile?.url ?? legacyCover?.publicUrl
   const sizeOf = useMediaSizes(video ? [video] : [])
   const title = typeof settings?.title === "string" ? settings.title.trim() : ""
-  // The placeholder asks for a title only where the settings are known; a host that passes none draws no title line.
-  const titleShown = title || (settings ? addTitleText(intl) : "")
+  // The placeholder asks for a title only of who can set it, where the settings are known; a host that passes none draws no title line.
+  const titleShown = title || (settings && !readOnly ? addTitleText(intl) : "")
   const privacy = settings?.privacy_status === "unlisted" || settings?.privacy_status === "private" ? settings.privacy_status : null
   const paid = settings?.has_paid_product_placement === true
   const short = firstMedia === undefined && !!video && isYouTubeShort(sizeOf(video), video.durationSeconds)
@@ -149,7 +149,7 @@ export function YouTubeCard({ post, hideAuthor = false, hideEngagement = false, 
                   <CardAvatar author={author} size={32} />
                   {/* The handle wins: Subscribe sits beside it only where the whole handle fits, else it wraps to a clipped second line. */}
                   <span className="flex h-[30px] min-w-0 flex-1 flex-wrap content-start items-center gap-x-2 overflow-hidden">
-                    <span className="max-w-full truncate leading-[30px]">@{author.handle || author.name}</span>
+                    <span className="ltr-run max-w-full truncate leading-[30px]">@{author.handle || author.name}</span>
                     <span aria-hidden className="shrink-0 rounded-full bg-white px-3 py-1.5 text-[12px] leading-[18px] font-medium text-[#0f0f0f] [text-shadow:none]">{t.subscribe}</span>
                   </span>
                 </p>

@@ -15,6 +15,7 @@ import { useAssistantCopyParts, type CopySnapshot } from "@/components/post/comp
 import type { PartInput } from "@/types/post"
 import { accountCharHardLimit, platformDisplayName } from "@/components/post/sessionPostLimits"
 import { accountLabel } from "@/lib/platformNames"
+import { sharedTextTargets } from "@/lib/accountParts"
 import { assistantOverLimitNote } from "@/components/post/assistantOverLimit"
 import { languageDisplayName } from "@/utils/languageName"
 import type {
@@ -26,6 +27,7 @@ import type {
 export function useComposerAssistantState(ctx: ComposerPlatformSettingsStage) {
   const {
     newPostConnectionId, selectedPublishAccounts, activeCopyTarget, selectedScheduleAccounts,
+    contentOverrides, partsOverrides,
   } = ctx
 
   /* ─── Post AI assistant (ephemeral — history wiped when the modal closes) ─── */
@@ -44,16 +46,18 @@ export function useComposerAssistantState(ctx: ComposerPlatformSettingsStage) {
   // Below 1280px the assistant is a bottom drawer instead of a column.
   const assistantDrawer = useAssistantDrawer()
 
-  // Account-specific versions use that account's voice context. The Original
-  // uses the sole delivery account when there is one, but stays account-neutral
-  // for a multi-account plan instead of inheriting an arbitrary primary bio.
-  const assistantConnectionId = useMemo(() => {
-    if (activeCopyTarget !== "shared") return activeCopyTarget
+  // The accounts the copy being edited goes to, as its counters measure it: an
+  // account's version that account, the Original every ticked one without its own
+  // version (none ticked: the composer's account).
+  const assistantRecipientIds = useMemo((): string[] => {
+    if (activeCopyTarget !== "shared") return [activeCopyTarget]
     const targetIds = new Set([...selectedPublishAccounts, ...selectedScheduleAccounts])
-    if (targetIds.size === 1) return targetIds.values().next().value ?? null
-    if (targetIds.size > 1) return null
-    return newPostConnectionId
-  }, [activeCopyTarget, selectedPublishAccounts, selectedScheduleAccounts, newPostConnectionId])
+    if (targetIds.size > 0) return sharedTextTargets(targetIds, contentOverrides, partsOverrides)
+    return newPostConnectionId ? [newPostConnectionId] : []
+  }, [activeCopyTarget, selectedPublishAccounts, selectedScheduleAccounts, contentOverrides, partsOverrides, newPostConnectionId])
+  // A sole recipient's voice context; a copy for several stays account-neutral
+  // instead of inheriting an arbitrary primary bio.
+  const assistantConnectionId = assistantRecipientIds.length === 1 ? assistantRecipientIds[0] : null
   const deliveryTargetSignature = useMemo(
     () => [...new Set([...selectedPublishAccounts, ...selectedScheduleAccounts])].sort().join(","),
     [selectedPublishAccounts, selectedScheduleAccounts],
@@ -84,7 +88,7 @@ export function useComposerAssistantState(ctx: ComposerPlatformSettingsStage) {
     assistantOpen, setAssistantOpen, assistantMessages, setAssistantMessages, assistantInput,
     setAssistantInput, assistantBusy, setAssistantBusy, assistantSelection, setAssistantSelection,
     assistantSessionRef, assistantCopyTargetRef, assistantDrawer, assistantConnectionId,
-    assistantContextSignature, assistantContextSnapshotRef, assistantKept, setAssistantKept,
+    assistantRecipientIds, assistantContextSignature, assistantContextSnapshotRef, assistantKept, setAssistantKept,
     aiVersionIds, setAiVersionIds, pendingCut, setPendingCut, assistantStarter, setAssistantStarter,
     assistantFocusSignal, setAssistantFocusSignal, assistantSource, setAssistantSource,
     assistantPart, setAssistantPart,
@@ -120,7 +124,7 @@ export function useComposerAssistant(ctx: ComposerLifecycleStage) {
     sessionId, assistantCaller, assistantRefId,
     activeCopyContent, setCopyContent, activeCopySnapshotRef, setAssistantOpen, assistantMessages,
     setAssistantMessages, setAssistantInput, setAssistantBusy, assistantBusy, setAssistantSelection,
-    assistantSelection, assistantSessionRef, assistantConnectionId, assistantContextSignature,
+    assistantSelection, assistantSessionRef, assistantConnectionId, assistantRecipientIds, assistantContextSignature,
     assistantContextSnapshotRef, connectors, selectedPublishAccounts, selectedScheduleAccounts,
     livePartsRevision, assistantInput, assistantStarter, setAssistantStarter, setAiVersionIds, assistantKept,
     mediaIsUploading, assistantSource, assistantPart, setAssistantPart,
@@ -220,17 +224,14 @@ export function useComposerAssistant(ctx: ComposerLifecycleStage) {
   const threadSplitBlocked = activeCopyTarget !== "shared" && partCount > 1
     && copyParts("shared").slice(1).some((part) => part.mediaIds.length > 0 || !!part.delaySeconds)
 
-  // The accounts the edited copy goes to: the one the assistant points at, else
-  // every delivery target. Their limits are the composer counters'.
-  const limitConnectors = useMemo(() => {
-    const ids = assistantConnectionId
-      ? new Set([assistantConnectionId])
-      : new Set([...selectedPublishAccounts, ...selectedScheduleAccounts])
-    return connectors.filter((item) => ids.has(item.id))
-  }, [connectors, assistantConnectionId, selectedPublishAccounts, selectedScheduleAccounts])
+  // The accounts the edited copy goes to. Their limits are the composer counters'.
+  const limitConnectors = useMemo(
+    () => connectors.filter((item) => assistantRecipientIds.includes(item.id)),
+    [connectors, assistantRecipientIds],
+  )
 
   // Each part's cap for a parts edit with no single account (the server reads an
-  // account's own): the strictest write-for limit across the delivery targets.
+  // account's own): the strictest write-for limit across the accounts it goes to.
   const strictestTargetLimit = useMemo(() => {
     if (assistantConnectionId) return null
     const limits = limitConnectors.map(accountCharHardLimit)

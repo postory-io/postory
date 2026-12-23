@@ -6,7 +6,7 @@ import { useIntl } from "react-intl"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-import type { UploadItem } from "./useLibraryUploads"
+import type { UploadItem, UploadStatus } from "./useLibraryUploads"
 import { Hint } from "@/components/ui/tooltip"
 
 interface Props {
@@ -19,15 +19,34 @@ interface Props {
   onClear: () => void
 }
 
-/** Each file of the upload batch: its progress, its failure, a cancel while it waits. */
+/** What needs a look first: the file going up, then the failed ones; the finished ones last. */
+const ORDER: Record<UploadStatus, number> = { uploading: 0, failed: 1, queued: 2, done: 3, cancelled: 4 }
+
+/** The batch in one line ("10 uploaded, 4 failed"), then each file: its progress, its failure, a cancel while it waits. */
 export function LibraryUploadQueue({ items, busy, onCancel, onRetry, onRemove, onCancelQueued, onClear }: Props) {
   const intl = useIntl()
   if (!items.length) return null
-  const queued = items.filter((item) => item.status === "queued").length
+  const count = (status: UploadStatus) => items.filter((item) => item.status === status).length
+  const queued = count("queued")
+  const duplicates = items.filter((item) => item.status === "done" && item.duplicate).length
+  const left = queued + count("uploading")
+  const summary = [
+    left && intl.formatMessage({ id: "media_library.uploads_left", defaultMessage: "{count} left to upload" }, { count: left }),
+    count("done") - duplicates && intl.formatMessage({ id: "media_library.uploads_done", defaultMessage: "{count} uploaded" }, { count: count("done") - duplicates }),
+    duplicates && intl.formatMessage({ id: "media_library.uploads_duplicate", defaultMessage: "{count} already in your library" }, { count: duplicates }),
+    count("failed") && intl.formatMessage({ id: "media_library.uploads_failed", defaultMessage: "{count} failed" }, { count: count("failed") }),
+    count("cancelled") && intl.formatMessage({ id: "media_library.uploads_cancelled", defaultMessage: "{count} cancelled" }, { count: count("cancelled") }),
+  ].filter((part): part is string => !!part)
+  const rows = [...items].sort((a, b) => ORDER[a.status] - ORDER[b.status])
   return (
     <div className="flex flex-col gap-1.5 rounded-xl border border-line2 p-2" data-testid="library-upload-queue">
+      {items.length > 1 && (
+        <p role="status" className="px-0.5 text-sm font-medium tabular-nums" data-testid="library-upload-summary">
+          {intl.formatList(summary, { type: "unit" })}
+        </p>
+      )}
       <ul className="flex max-h-40 flex-col gap-1 overflow-y-auto">
-        {items.map((item) => (
+        {rows.map((item) => (
           <li key={item.key} className="flex min-w-0 items-center gap-2 text-sm" data-status={item.status}>
             <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden>
               {item.status === "uploading" && <Loader2 className="size-4 animate-spin" />}

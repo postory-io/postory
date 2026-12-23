@@ -85,3 +85,25 @@ describe("the Generate video window's Variants", () => {
     expect(screen.queryByTestId("ai-variants")).toBeNull()
   })
 })
+
+describe("a reference video in the models' prices (MEDIA-11)", () => {
+  beforeEach(() => {
+    resetAiVideoModelsCache()
+    localStorage.clear()
+  })
+
+  it("each row counts what its model takes of it, the picked one as Generate, and one line says what it adds", async () => {
+    const wan = {
+      ...lite, id: "alibaba/happywan", chat_key: "happywan", label: "HappyWan", takes_reference_video: true, max_reference_videos: 5, max_reference_seconds: 45,
+      prices: { "480p": { "9:16": { "6": { on: 30 } } } }, reference_prices: { "480p": { "9:16": { "14": 90 } } },
+    } as unknown as AiVideoModel
+    server.use(http.get(api("/api/videos/models"), () => HttpResponse.json({ ...CATALOGUE, models: [wan, lite], default_model: wan.id })))
+    renderWindow({ prefill: { prompt: "a cat surfs", model: wan.id, references: [{ id: "r1", url: null, seconds: 8 }] } })
+    const models = within(await screen.findByTestId("ai-video-models"))
+    expect(models.getByRole("radio", { name: /HappyWan/ })).toHaveTextContent("90 credits")
+    // It follows no reference video, so it leaves it out and costs the clip alone.
+    expect(models.getByRole("radio", { name: /Grok Imagine Lite/ })).toHaveTextContent("20 credits")
+    expect(screen.getByTestId("ai-video-generate")).toHaveTextContent(/up to 90 credits$/)
+    expect(screen.getByTestId("ai-video-references-add")).toHaveTextContent("The reference video adds 60 credits.")
+  })
+})

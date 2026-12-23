@@ -388,7 +388,7 @@ export function PostAssistantPanel({
                     { id: "composer.assistant.max_reached", defaultMessage: "Maximum {max, plural, one {# character} other {# characters}} reached" },
                     { max: MAX_INSTRUCTION_LEN },
                   )
-                  : `${intl.formatNumber(input.length)} / ${intl.formatNumber(MAX_INSTRUCTION_LEN)}`}
+                  : <span className="ltr-run">{`${intl.formatNumber(input.length)} / ${intl.formatNumber(MAX_INSTRUCTION_LEN)}`}</span>}
               </span>
             ) : (
               <span />

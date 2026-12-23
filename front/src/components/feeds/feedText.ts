@@ -80,7 +80,7 @@ const errors = defineMessages({
     id: "feeds.error.private_address",
     defaultMessage: "That address points to a private or local network. Use a public feed address.",
   },
-  unsafe_url: { id: "feeds.error.unsafe_url", defaultMessage: "That address can't be read safely." },
+  unsafe_url: { id: "feeds.error.address_not_opened", defaultMessage: "Couldn't open that address. Check the address and try again." },
   timeout: { id: "feeds.error.timeout", defaultMessage: "The feed took too long to answer." },
   connect: { id: "feeds.error.connect", defaultMessage: "Couldn't connect to the feed's site." },
   too_large: { id: "feeds.error.too_large", defaultMessage: "The feed is larger than 2 MB." },

@@ -162,7 +162,12 @@ export function IdempotencyGuide() {
   const intl = useIntl();
   return (
     <DocsSection id="header" title={intl.formatMessage({ id: "docs_api.idempotency_title", defaultMessage: "Retry a write safely" })}>
-      <p>{intl.formatMessage({ id: "docs_api.idempotency_intro", defaultMessage: "Send an Idempotency-Key header with POST /posts, /drafts, /drafts/'{id}'/publish, /drafts/'{id}'/schedule, /replies, /webhooks and /media:" })}</p>
+      <p>
+        {intl.formatMessage(
+          { id: "docs_api.idempotency_where", defaultMessage: "Send an Idempotency-Key header with any endpoint that lists it in the {link}: posts, drafts, publishing, schedules, replies, uploads and most calls that create something." },
+          { link: <Link key="reference" href={pageHref("reference")}>{intl.formatMessage({ id: "docs_api.reference", defaultMessage: "API reference" })}</Link> }
+        )}
+      </p>
       <McpCopySnippet label={intl.formatMessage({ id: "docs_api.header", defaultMessage: "Header" })} body={IDEMPOTENCY_HEADER} />
       <ul>
         <li>{intl.formatMessage({ id: "docs_api.idempotency_replay", defaultMessage: "The same key with the same request answers the first answer again for 24 hours, with the header Idempotent-Replayed: true. Nothing runs twice." })}</li>

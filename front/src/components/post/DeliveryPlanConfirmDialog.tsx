@@ -17,6 +17,7 @@ import { PlatformBadge } from "@/components/ui/platform-badge"
 import { usePublicationPrice } from "@/components/post/usePublicationPrice"
 import { Hint } from "@/components/ui/tooltip"
 import { atHandle } from "@/lib/platformNames"
+import { ReplacesScheduleNote } from "@/components/post/ReplacesScheduleNote"
 import { publicationCost } from "@/lib/publicationCost"
 
 export interface ConfirmDeliveryTarget {
@@ -29,6 +30,8 @@ export interface ConfirmDeliveryTarget {
   /** The parts that go out to this account. */
   parts: readonly string[]
   isReply?: boolean
+  /** A delivery queued there gives way to this publish. */
+  replacesSchedule?: boolean
 }
 
 interface DeliveryPlanConfirmDialogProps {
@@ -44,7 +47,7 @@ function TargetRow({ target }: { target: ConfirmDeliveryTarget }) {
   return (
     <div className="flex items-center gap-2 rounded-md bg-muted/50 px-2.5 py-2 text-sm">
       <PlatformBadge platform={target.platform} size={16} />
-      <span className="min-w-0 flex-1 truncate">{atHandle(target.username, target.platform, target.name)}</span>
+      <span className="ltr-run min-w-0 flex-1 truncate">{atHandle(target.username, target.platform, target.name)}</span>
       {target.detail && (
         <Hint content={target.detail} clipped>
           <span className="max-w-[50%] shrink-0 truncate text-[11px] text-muted-foreground">
@@ -83,7 +86,10 @@ export function DeliveryPlanConfirmDialog({
           <AlertDialogTitle>
             {intl.formatMessage({ id: "calendar.post_actions.publish_now_title", defaultMessage: "Publish now?" })}
           </AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
+          <AlertDialogDescription>
+            {description}
+            {immediateTargets.some((target) => target.replacesSchedule) && <>{" "}<ReplacesScheduleNote /></>}
+          </AlertDialogDescription>
           <DeliveryPlanPriceNote total={totalCost} failed={failed} onRetry={retry} />
           {immediateTargets.length > 0 && (
             <div className="mt-3 space-y-1.5">

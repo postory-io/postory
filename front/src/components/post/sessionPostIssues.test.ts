@@ -136,6 +136,13 @@ describe("sessionPostIssues", () => {
     expect(sessionPostIssues(input({ connectors: [IG], sharedParts: ["Words"] })).map((issue) => issue.message)).toEqual([
       "Instagram @me_ig: Needs a photo or video",
     ])
+    // TikTok with no type picked takes either; a picked video, a video alone.
+    const TT = conn("k1", "tiktok", "me_tt")
+    const needs = (postType?: string) => sessionPostIssues(input({
+      connectors: [TT], sharedParts: ["Words"], settingsFor: () => ({ ...DEFAULT_PLATFORM_SETTINGS, networkSettings: { post_type: postType } }),
+    })).map((issue) => issue.message)
+    expect(needs()).toContain("TikTok @me_tt: Needs a photo or video")
+    expect(needs("video")).toContain("TikTok @me_tt: Needs a video")
   })
 
   it("the D9 case table: the same accounts blocked for the same kinds as the server's (back test_card_issues)", () => {

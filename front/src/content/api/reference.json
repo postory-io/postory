@@ -89,6 +89,14 @@
       "status": 404
     },
     {
+      "code": "background_not_found",
+      "status": 404
+    },
+    {
+      "code": "image_not_found",
+      "status": 404
+    },
+    {
       "code": "media_folder_not_found",
       "status": 404
     },
@@ -158,6 +166,10 @@
     },
     {
       "code": "auto_plug_unavailable",
+      "status": 409
+    },
+    {
+      "code": "background_gone",
       "status": 409
     },
     {
@@ -241,6 +253,10 @@
       "status": 409
     },
     {
+      "code": "media_swap_gone",
+      "status": 409
+    },
+    {
       "code": "network_paused",
       "status": 409
     },
@@ -254,6 +270,10 @@
     },
     {
       "code": "not_editable",
+      "status": 409
+    },
+    {
+      "code": "original_gone",
       "status": 409
     },
     {
@@ -429,6 +449,18 @@
       "status": 422
     },
     {
+      "code": "background_required",
+      "status": 422
+    },
+    {
+      "code": "background_unreadable",
+      "status": 422
+    },
+    {
+      "code": "background_which",
+      "status": 422
+    },
+    {
       "code": "bad_cursor",
       "status": 422
     },
@@ -522,6 +554,18 @@
     },
     {
       "code": "frame_with_references",
+      "status": 422
+    },
+    {
+      "code": "image_animated",
+      "status": 422
+    },
+    {
+      "code": "image_too_large",
+      "status": 422
+    },
+    {
+      "code": "image_unreadable",
       "status": 422
     },
     {
@@ -1142,6 +1186,10 @@
       "rate_class": "WRITE",
       "scope": "postory:publish"
     },
+    "put_image_on_background": {
+      "rate_class": "MEDIA",
+      "scope": "postory:drafts"
+    },
     "read_video": {
       "rate_class": "WRITE",
       "scope": "postory:drafts"
@@ -1336,6 +1384,12 @@
       },
       {
         "limit": 60,
+        "per": "day"
+      }
+    ],
+    "PUBLISH": [
+      {
+        "limit": 100,
         "per": "day"
       }
     ],

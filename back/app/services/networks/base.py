@@ -29,7 +29,7 @@ from app.services.networks.settings_models import (
 
 logger = logging.getLogger(__name__)
 
-Counting = Literal["x_weighted", "graphemes", "code_points", "utf16"]
+Counting = Literal["x_weighted", "graphemes", "mastodon_weighted", "code_points", "utf16"]
 CapState = Literal["available", "needs_reconnect", "not_available_yet", "unsupported"]
 #: How a post's later parts go out: a chained thread, comments under part 1, or not at all.
 ThreadMode = Literal["thread", "comment", "none"]
@@ -109,6 +109,10 @@ class TextRules:
     max_links: int | None = None
     #: Hashtags one post's first part takes (Instagram's 30); None: no cap.
     max_hashtags: int | None = None
+
+    @property
+    def unit(self) -> Literal["graphemes", "characters"]:
+        return "graphemes" if self.counting in ("graphemes", "mastodon_weighted") else "characters"
 
     def advise_limit(self, account: Any = None) -> int:
         if self.premium_limit is None:

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { AlertTriangle, Loader2, Repeat, RotateCw, X } from "lucide-react"
 import { useIntl, type IntlShape } from "react-intl"
 import { toast } from "sonner"
@@ -16,12 +16,11 @@ import {
   X_DUPLICATE_CONTENT,
   clearPostRepeat,
   firstRepeatCopyAt,
-  getPostRepeat,
   setPostRepeat,
-  type PostRepeat,
   type RepeatChoice,
   type RepeatInterval,
 } from "@/services/postRepeat"
+import type { SavedRepeat } from "@/components/post/useComposerSavedRepeat"
 import { Hint } from "@/components/ui/tooltip"
 
 /** "Every week" — the interval as the menu and the trigger say it. */
@@ -74,6 +73,9 @@ interface ComposerRepeatControlProps {
   /** It already has a delivery time: a change applies at once. Otherwise the
    *  choice waits and is set once the schedule is saved. */
   scheduled: boolean
+  /** The repeat the server holds for the post; one on an unscheduled post starts
+   *  again with its next schedule. */
+  saved: SavedRepeat
   /** An X account is among the deliveries (the duplicate-content note). */
   hasXTarget: boolean
   pending: RepeatChoice | null
@@ -97,54 +99,43 @@ interface ComposerRepeatControlProps {
  * the original owns the series.
  */
 export function ComposerRepeatControl({
-  postId, scheduled, hasXTarget, pending, onPendingChange, anchorAt = null, refused = null, inline = false, disabled = false,
+  postId, scheduled, saved, hasXTarget, pending, onPendingChange, anchorAt = null, refused = null, inline = false, disabled = false,
 }: ComposerRepeatControlProps) {
   const intl = useIntl()
   const live = scheduled && !!postId
-  const [state, setState] = useState<PostRepeat | null>(null)
   // The saved repeat is unknown until its read answers: loading and a failed
   // read never show as "no repeat", and nothing can change it meanwhile.
-  const [attempt, setAttempt] = useState(0)
-  const readKey = `${postId}:${attempt}`
-  const [read, setRead] = useState<{ key: string; ok: boolean } | null>(null)
-  const load = read?.key !== readKey ? "loading" : read.ok ? "ready" : "error"
+  const { state, load } = saved
+  const unknown = load !== "ready"
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!live || !postId) return
-    let cancelled = false
-    const key = `${postId}:${attempt}`
-    getPostRepeat(postId)
-      .then((repeat) => {
-        if (cancelled) return
-        setState(repeat)
-        setRead({ key, ok: true })
-      })
-      .catch(() => { if (!cancelled) setRead({ key, ok: false }) })
-    return () => { cancelled = true }
-  }, [live, postId, attempt])
-  const unknown = live && load !== "ready"
-
-  const current: RepeatChoice | null = live
-    ? state?.interval ? { interval: state.interval, until: state.until } : null
-    : pending
-  const isCopy = live && !!state?.source_post_id
+  const stored: RepeatChoice | null = state?.interval ? { interval: state.interval, until: state.until } : null
+  const current = live ? stored : pending ?? stored
+  const isCopy = !!state?.source_post_id
   const xWarning = live
     ? !!state?.warnings.some((w) => w.code === X_DUPLICATE_CONTENT)
-    : hasXTarget && !!pending
+    : hasXTarget && !!current
 
   const apply = async (next: RepeatChoice | null) => {
     setOpen(false)
     setError(null)
-    if (!live || !postId) {
+    if (!live && next?.interval === current?.interval && next?.until === current?.until) return
+    if (!postId || (!live && !stored)) {
       onPendingChange(next)
       return
     }
     setBusy(true)
     try {
-      setState(next ? await setPostRepeat(postId, next) : await clearPostRepeat(postId))
+      if (live) {
+        saved.store(next ? await setPostRepeat(postId, next) : await clearPostRepeat(postId))
+        return
+      }
+      // The stored repeat goes first: a new one is set only once the post has a
+      // time again, and one the user replaced must not start in its place.
+      saved.store(await clearPostRepeat(postId))
+      onPendingChange(next)
     } catch (err) {
       const tooEarly = repeatUntilTooEarlyText(err, intl)
       if (tooEarly) {
@@ -159,7 +150,7 @@ export function ComposerRepeatControl({
     }
   }
 
-  const summary = live && load === "error"
+  const summary = load === "error"
     ? intl.formatMessage({ id: "composer.repeat.load_failed", defaultMessage: "Couldn't load the repeat" })
     : current
     ? current.until
@@ -188,11 +179,18 @@ export function ComposerRepeatControl({
         )
       : intl.formatMessage({ id: "composer.repeat.copies_appear", defaultMessage: "Each copy shows on the calendar a day before it goes out." })
 
+  // What happens to a repeat while the post has no delivery time.
+  const waitingNote = !current || live || isCopy
+    ? null
+    : pending
+      ? intl.formatMessage({ id: "composer.repeat.pending_kept", defaultMessage: "Set when you schedule or add to queue. Save draft and Publish now don't keep it." })
+      : intl.formatMessage({ id: "composer.repeat.stored_draft", defaultMessage: "Starts again when you schedule this post." })
+
   const notes = [
     refused,
+    waitingNote,
     nextCopyNote,
     isCopy ? intl.formatMessage({ id: "composer.repeat.copy_note", defaultMessage: "This post is one copy of a repeating series. Change the repeat on the original post." }) : null,
-    current && !live ? intl.formatMessage({ id: "composer.repeat.pending_note", defaultMessage: "Copies start from the scheduled time." }) : null,
     current && xWarning ? intl.formatMessage({ id: "composer.repeat.x_duplicate", defaultMessage: "X may refuse a copy that repeats a recent post word for word." }) : null,
   ].filter((note): note is string => !!note)
 
@@ -219,9 +217,9 @@ export function ComposerRepeatControl({
                   current ? "bg-spot/10 text-spot-text hover:bg-spot/15" : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
-                {busy || (live && load === "loading")
+                {busy || load === "loading"
                   ? <Loader2 className="size-3.5 animate-spin" />
-                  : live && load === "error"
+                  : load === "error"
                     ? <AlertTriangle className="size-3.5 text-block-text" />
                     : <Repeat className="size-3.5" />}
                 {summary}
@@ -229,10 +227,10 @@ export function ComposerRepeatControl({
             </PopoverTrigger>
           </span>
         </Hint>
-        {live && load === "error" && (
+        {load === "error" && (
           <button
             type="button"
-            onClick={() => setAttempt((n) => n + 1)}
+            onClick={saved.retry}
             data-testid="composer-repeat-retry"
             className="inline-flex h-7 w-fit items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
           >
@@ -265,6 +263,11 @@ export function ComposerRepeatControl({
           )}
           {current && (
             <>
+              {waitingNote && (
+                <p className="mt-2 px-2 text-[11px] text-muted-foreground" data-testid="composer-repeat-waiting">
+                  {waitingNote}
+                </p>
+              )}
               {!refused && nextCopyNote && (
                 <p className="mt-2 px-2 text-[11px] text-muted-foreground" data-testid="composer-repeat-next-copy">
                   {nextCopyNote}
@@ -310,10 +313,8 @@ export function ComposerRepeatControl({
       {!inline && nextCopyNote && (
         <p className="text-xs text-muted-foreground">{nextCopyNote}</p>
       )}
-      {!inline && current && !live && (
-        <p className="text-xs text-muted-foreground">
-          {intl.formatMessage({ id: "composer.repeat.pending_note", defaultMessage: "Copies start from the scheduled time." })}
-        </p>
+      {!inline && waitingNote && (
+        <p className="text-xs text-muted-foreground">{waitingNote}</p>
       )}
       {!inline && current && xWarning && (
         <p className="flex items-start gap-1.5 text-xs text-wait-text" data-testid="composer-repeat-x-warning">

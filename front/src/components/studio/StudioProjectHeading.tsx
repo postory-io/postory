@@ -8,7 +8,6 @@ import { ShareChatButton } from "@/components/studio/ShareChatButton"
 
 export function studioProjectHeading(
   session: SessionDetail,
-  projectTitle: string | null | undefined,
   intl: IntlShape,
 ) {
   const { formatMessage } = intl
@@ -27,8 +26,8 @@ export function studioProjectHeading(
           : formatMessage({ id: "studio.project.source_idea", defaultMessage: "From an idea" })
   // A chat an AI app started (MCP generate_post) says so, in the chip's words.
   const via = viaAiAppText(intl, session.createdVia)
-  // An untitled chat's rail title is empty (studio_projects.py): the fallback labels it.
-  return { projectTitle: projectTitle || fallback, sourceLabel: via ? `${sourceLabel} · ${via.text}` : sourceLabel }
+  // An untitled chat has no stored name: the fallback labels it.
+  return { projectTitle: session.title || fallback, sourceLabel: via ? `${sourceLabel} · ${via.text}` : sourceLabel }
 }
 
 interface StudioProjectHeaderActionsProps {

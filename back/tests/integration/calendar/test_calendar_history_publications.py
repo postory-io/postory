@@ -11,6 +11,7 @@ from datetime import timedelta
 
 from starlette.testclient import TestClient
 
+from app.models.mcp_oauth import McpOAuthClient, McpOAuthGrant
 from app.models.platform_deletion import PlatformDeletion
 from app.models.post import Post
 from app.services.calendar_history import decode_cursor, list_publications
@@ -265,3 +266,43 @@ def test_the_feed_loads_only_the_accounts_display_columns(db):
                 "bluesky", bsky.platform_username)
         else:
             assert pub.scheduled_post.social_connection_username == x.platform_username
+
+
+def test_a_card_names_who_wrote_the_post_not_who_sent_it(db):
+    """The agent's post, scheduled or published now by the user, read "You"."""
+    with freeze():
+        user = make_user(db)
+        x = make_x_connection(db, user)
+        app = McpOAuthClient(client_id="app-1", client_data={"client_name": "Claude"})
+        db.add(app)
+        db.flush()
+        grant = McpOAuthGrant(user_id=user.id, client_id="app-1", scopes=["postory:read"], token_version=0)
+        db.add(grant)
+        db.flush()
+        by_agent = make_post(db, user, created_via="chat")
+        by_app = make_post(db, user, created_via="mcp", mcp_grant_id=grant.id)
+        by_user = make_post(db, user, created_via="web")
+        unknown = make_post(db, user, created_via=None)
+
+        def scheduled(post, day, **fields):
+            make_scheduled_post(db=db, user=user, post=post, connection=x, status="published",
+                                scheduled_at=NOW - timedelta(days=day), published_at=NOW - timedelta(days=day), **fields)
+
+        def direct(post, day, **fields):
+            make_publish_task(db, user, post=post, connection=x, status="success", created_at=NOW - timedelta(days=day),
+                              completed_at=NOW - timedelta(days=day), **fields)
+
+        scheduled(by_agent, 1, created_via="web")
+        scheduled(by_app, 2, created_via="web")
+        scheduled(by_user, 3, created_via="mcp", mcp_grant_id=grant.id)
+        direct(by_app, 4, created_via="web")
+        direct(unknown, 5, created_via="mcp", mcp_grant_id=grant.id)
+        page = list_publications(db, user.id)
+
+    rows = [p.scheduled_post or p.direct for p in page.publications]
+    assert [(r.post_created_via, r.post_client_kind, r.post_client_label) for r in rows[:3]] == [
+        ("chat", None, None), ("mcp", "ai_app", "Claude"), ("web", None, None)]
+    # Who scheduled it stays beside it: approvals read that one.
+    assert [(r.created_via, r.client_label) for r in rows[:3]] == [("web", None), ("web", None), ("mcp", "Claude")]
+    # A post from before provenance was kept: its delivery's own.
+    assert [(r.created_via, r.client_kind, r.client_label) for r in rows[3:]] == [("mcp", "ai_app", "Claude")] * 2

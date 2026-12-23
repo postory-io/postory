@@ -1,7 +1,7 @@
 "use client"
 
 import type { MediaTarget } from "@/lib/networkLimits"
-import { useEffect } from "react"
+import { useEffect, type ReactNode } from "react"
 import { Plus, Wand } from "lucide-react"
 import { useIntl } from "react-intl"
 import { RiImageAiLine } from "@/components/ui/reactIconsSubset"
@@ -49,6 +49,8 @@ interface SessionPostCardControlsOptions {
   sessionId?: string
   /** Format: the post fixed and formatted in place by a chat turn. */
   onFormat?: () => void
+  /** "Put on a background" for an image of the gallery (`useCardBackdrop`). */
+  backdropButton: (item: PostMedia) => ReactNode
   /** The post holds some text (its own, a part's or an account's version): Format has something to do. */
   hasText?: boolean
 }
@@ -56,7 +58,7 @@ interface SessionPostCardControlsOptions {
 export function useSessionPostCardControls({
   activePlatform, mediaTargets, showThreadBody, editedIsGhost, onGhostChange, mediaUpload,
   onLogin, isProcessing, onRegenerate, onRegenerateWithModel, models,
-  threadingAllowed, noPartsReason, thread, addPart, partPlatform, accountTab = false, editedContent, postId, sessionId, onFormat, hasText = true,
+  threadingAllowed, noPartsReason, thread, addPart, partPlatform, accountTab = false, editedContent, postId, sessionId, onFormat, hasText = true, backdropButton,
 }: SessionPostCardControlsOptions) {
   const { formatMessage } = useIntl()
   const ghostEligible = canGhost(activePlatform)
@@ -96,9 +98,9 @@ export function useSessionPostCardControls({
   const waitReason = isProcessing
     ? formatMessage({ id: "chat.attach.wait_for_agent", defaultMessage: "Available when the agent finishes" })
     : null
-  /** The gallery's badge on each image: "Edit with AI". */
-  const editWithAiBadge = (item: PostMedia) => aiImageEditable && item.mediaType === "image" && item.status === "uploaded" ? (
-    <Hint content={waitReason ?? editWithAiLabel} wrapperClassName="absolute bottom-1 right-1">
+  /** On each image of the gallery: "Edit with AI". */
+  const editWithAi = (item: PostMedia) => aiImageEditable && item.mediaType === "image" && item.status === "uploaded" ? (
+    <Hint content={waitReason ?? editWithAiLabel}>
       <button
         type="button"
         data-testid="media-edit-with-ai"
@@ -108,7 +110,7 @@ export function useSessionPostCardControls({
           imageActions?.forPost(postId as string, item)
         }}
         aria-label={editWithAiLabel}
-        className="inline-flex h-9 cursor-pointer items-center gap-1 bg-black/60 px-2 text-xs font-medium text-white opacity-100 transition-opacity hover:bg-black/80 disabled:cursor-not-allowed disabled:bg-black/40 disabled:text-white/60 sm:h-6 sm:opacity-0 sm:group-hover/media:opacity-100 @max-[10rem]:h-6 @max-[10rem]:px-1.5"
+        className="inline-flex h-9 cursor-pointer items-center gap-1 bg-black/60 px-2 text-xs font-medium text-white opacity-100 transition-opacity hover:bg-black/80 disabled:cursor-not-allowed disabled:bg-black/40 disabled:text-white/60 sm:h-6 sm:opacity-0 sm:group-hover/media:opacity-100 focus-visible:opacity-100 sm:[@media(hover:none)]:h-9 sm:[@media(hover:none)]:opacity-100 @max-[10rem]:h-6 @max-[10rem]:px-1.5"
       >
         <RiImageAiLine className="size-3.5" aria-hidden />
         {/* A small tile (a mosaic's corner on a phone) keeps the icon alone. */}
@@ -116,6 +118,13 @@ export function useSessionPostCardControls({
       </button>
     </Hint>
   ) : null
+
+  /** The gallery's badges on each image: "Put on a background" and "Edit with AI". */
+  const imageBadges = (item: PostMedia) => {
+    const onBackground = backdropButton(item)
+    const edit = editWithAi(item)
+    return onBackground || edit ? <span className="absolute right-1 bottom-1 flex gap-1">{onBackground}{edit}</span> : null
+  }
 
   const formatLabel = formatMessage({ id: "posts.card.format", defaultMessage: "Fix & Format" })
   // The card's quick buttons, each where it applies; `PostCardQuickBar` orders them.
@@ -167,5 +176,5 @@ export function useSessionPostCardControls({
     ) : null,
   }
 
-  return { ghostEligible, ghostDisabledReason, quickSlots, expiredMediaProps, editWithAiBadge }
+  return { ghostEligible, ghostDisabledReason, quickSlots, expiredMediaProps, imageBadges }
 }

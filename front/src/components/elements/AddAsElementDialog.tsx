@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useMemo, useState, type RefObject } from "react"
 import { Loader2 } from "lucide-react"
 import { useIntl } from "react-intl"
 import { toast } from "sonner"
@@ -8,6 +8,7 @@ import { toast } from "sonner"
 import { SegmentGroup } from "@/components/chat/composer/settings"
 import { SearchField } from "@/components/chat/composer/settings/SearchField"
 import { Button } from "@/components/ui/button"
+import { useDiscardGuard } from "@/components/ui/discard-guard"
 import {
   ResponsiveModal,
   ResponsiveModalContent,
@@ -57,21 +58,26 @@ export function AddAsElementDialog({ asset, voice, category, onSaved, onOpenChan
   source: ElementSource
 }) {
   const open = asset !== null
+  const guard = useDiscardGuard(onOpenChange)
   return (
-    <ResponsiveModal open={open} onOpenChange={onOpenChange} variant="dialog">
+    <>
+    <ResponsiveModal open={open} onOpenChange={guard.onOpenChange} variant="dialog">
       <ResponsiveModalContent className="md:max-w-xl" data-testid="add-as-element">
-        {asset && <AddAsElementBody key={asset.id} asset={asset} voice={voice} category={category} onSaved={onSaved} source={source} onDone={() => onOpenChange(false)} />}
+        {asset && <AddAsElementBody key={asset.id} asset={asset} voice={voice} category={category} onSaved={onSaved} source={source} dirtyRef={guard.dirty} onDone={() => onOpenChange(false)} />}
       </ResponsiveModalContent>
     </ResponsiveModal>
+    {guard.confirm}
+    </>
   )
 }
 
-function AddAsElementBody({ asset, voice, category, onSaved, source, onDone }: {
+function AddAsElementBody({ asset, voice, category, onSaved, source, dirtyRef, onDone }: {
   asset: MediaAsset
   voice?: ConnectorVoice | null
   category?: ElementCategory | null
   onSaved?: (item: Element) => void
   source: ElementSource
+  dirtyRef: RefObject<boolean>
   onDone: () => void
 }) {
   const intl = useIntl()
@@ -108,7 +114,7 @@ function AddAsElementBody({ asset, voice, category, onSaved, source, onDone }: {
   }
 
   const header = (
-    <ResponsiveModalHeader className="text-left md:px-6 md:pt-6">
+    <ResponsiveModalHeader className="px-0 text-left md:px-6 md:pt-6">
       <ResponsiveModalTitle className="text-lg">
         {added
           ? intl.formatMessage({ id: "elements.add_as.edit_title", defaultMessage: "Edit @{slug}" }, { slug: added.slug })
@@ -131,7 +137,7 @@ function AddAsElementBody({ asset, voice, category, onSaved, source, onDone }: {
               { slug: added.slug, count: added.images.length },
             )}
           </p>
-          <ElementFields item={added} skills={onSkills} takenSlugs={takenSlugs} elements={items} onCancel={onDone} onSubmit={async (draft) => {
+          <ElementFields item={added} skills={onSkills} takenSlugs={takenSlugs} elements={items} dirtyRef={dirtyRef} onCancel={onDone} onSubmit={async (draft) => {
             const saved = await update(added.id, draft)
             toast.success(intl.formatMessage({ id: "elements.add_as.saved", defaultMessage: "Saved @{slug}" }, { slug: saved.slug }))
             onDone()
@@ -163,7 +169,7 @@ function AddAsElementBody({ asset, voice, category, onSaved, source, onDone }: {
         isLoading ? (
           <div className="flex justify-center py-10"><Loader2 className="size-5 animate-spin text-faint" aria-hidden /></div>
         ) : (
-          <ElementFields item={null} start={start} skills={onSkills} takenSlugs={takenSlugs} elements={items} onCancel={onDone} onSubmit={createOne} />
+          <ElementFields item={null} start={start} skills={onSkills} takenSlugs={takenSlugs} elements={items} dirtyRef={dirtyRef} onCancel={onDone} onSubmit={createOne} />
         )
       ) : (
         <AddToExisting asset={asset} items={visual} onCancel={onDone} onAdd={async (item) => {

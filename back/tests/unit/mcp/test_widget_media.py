@@ -61,8 +61,8 @@ def _keys(payload: dict, allowed) -> None:
 def test_the_media_card_hosts_its_tools_and_the_writes_are_display_only():
     spec = WIDGETS["media"]
     assert spec.tools == ("get_post_media", "list_media_library", "save_media_to_library", "save_video_frame",
-                          "edit_audio")
-    assert spec.display_only == ("save_media_to_library", "save_video_frame", "edit_audio")
+                          "edit_audio", "put_image_on_background")
+    assert spec.display_only == ("save_media_to_library", "save_video_frame", "edit_audio", "put_image_on_background")
     assert not spec.connect
     for tool in spec.tools:
         assert TOOL_WIDGET[tool] is spec

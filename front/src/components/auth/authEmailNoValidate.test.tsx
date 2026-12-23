@@ -36,7 +36,7 @@ describe("auth email forms — zod is the one validation authority", () => {
   });
 
   it("ForgotPasswordForm: 'name@' shows our message and sends nothing", async () => {
-    renderWith(<ForgotPasswordForm />, { auth: true });
+    renderWith(<ForgotPasswordForm sent={false} onSent={vi.fn()} />, { auth: true });
     const email = screen.getByPlaceholderText("you@example.com");
     expect(email).toHaveAttribute("type", "email");
     expect(email.closest("form")).toHaveAttribute("novalidate");

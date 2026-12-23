@@ -22,7 +22,7 @@ export function ImpactSummary({ impact }: { impact: MediaImpact }) {
       { bytes: formatBytes(intl, impact.bytes) })}</p>
     {impact.posts.slice(0, NAMED).map(post => <p key={post.id}>{intl.formatMessage(
       { id: "media_storage.affected_post", defaultMessage: "Post: {post}" },
-      { post: <Link className={LINK} href={postsListPostUrl(post.id)}>{post.title || post.id}</Link> },
+      { post: <Link className={LINK} href={postsListPostUrl(post.id)}>{post.title || intl.formatMessage({ id: "media_storage.post_no_text", defaultMessage: "Post without text" })}</Link> },
     )}</p>)}
     {more(impact.posts.length - NAMED)}
     {impact.chats.slice(0, NAMED).map(chat => <p key={chat.id}>{intl.formatMessage(

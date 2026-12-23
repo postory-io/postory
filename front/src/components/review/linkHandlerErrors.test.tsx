@@ -17,6 +17,9 @@ vi.mock("@/services/postShareLinks", () => ({
 }))
 vi.mock("sonner", async () => (await import("@/test/fakes/toast")).sonnerMock())
 
+/** A request with no answer: never the browser's own words (`apiErrorText`). */
+const UNREACHED = "Couldn't reach Postory. Check your connection and try again."
+
 const approval: review.ReviewRequest = {
   status: "waiting", changed_since: false, comments: [],
   created_at: "2026-12-04T10:00:00Z", expires_at: "2026-12-18T10:00:00Z",
@@ -77,7 +80,7 @@ function linkHandlers<T extends { url?: string | null }>({ name, render, get, cr
       await act(async () => { read.reject(error) })
 
       expect(toast.error).toHaveBeenCalledWith(failed, {
-        description: error instanceof ApiError ? error.detail : error instanceof Error ? error.message : undefined,
+        description: error instanceof ApiError ? error.detail : error instanceof TypeError ? UNREACHED : error instanceof Error ? error.message : undefined,
       })
       await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument())
       expect(screen.queryByRole("button", { name: createLabel })).not.toBeInTheDocument()
@@ -125,7 +128,7 @@ function linkHandlers<T extends { url?: string | null }>({ name, render, get, cr
 
       await act(async () => { pending.reject(error) })
 
-      expect(toast.error).toHaveBeenCalledWith(failed, { description: error.message })
+      expect(toast.error).toHaveBeenCalledWith(failed, { description: UNREACHED })
       expect(log).toHaveBeenCalledTimes(1)
       expect(log).toHaveBeenCalledWith(expect.any(String), error)
       expect(button).toBeEnabled()

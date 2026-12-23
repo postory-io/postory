@@ -236,7 +236,9 @@ const pluralForms = (lang) => {
   return [...new Set(Array.from({ length: 200 }, (_, n) => rules.select(n)))].filter((form) => form !== "other" && form !== "zero");
 };
 const same = (a, b) => [...a].sort().join() === [...b].sort().join();
-const marks = (text) => [...text.matchAll(/\{(\w+)\}|<\/?(\w+)\s*\/?>/g)].map((m) => m[0]);
+/** A site line's plurals, `{n, plural, one {# …} other {# …}}` (lib/i18n/siteText.ts); one stands for its `{n}`. */
+const SITE_PLURAL = /\{(\w+), plural, ((?:\w+ \{[^{}]*\}\s*)+)\}/g;
+const marks = (text) => [...text.replace(SITE_PLURAL, "{$1}").matchAll(/\{(\w+)\}|<\/?(\w+)\s*\/?>/g)].map((m) => m[0]);
 
 function check() {
   const facts = FILES.length ? readFacts() : null;
@@ -270,6 +272,10 @@ function check() {
     for (const file of FILES) {
       for (const [text, translation] of Object.entries(readOr(sitePath(file, lang), {}))) {
         if (!same(marks(text), marks(translation))) fail(`site/${lang}/${file}: placeholders or tags differ in "${text.slice(0, 70)}"`);
+        for (const [, , list] of translation.matchAll(SITE_PLURAL)) {
+          const lacks = [...forms, "other"].filter((form) => !new RegExp(`(^|\\s)${form} \\{`).test(list));
+          if (lacks.length) fail(`site/${lang}/${file}: a plural without ${lacks.join(", ")} in "${text.slice(0, 70)}"`);
+        }
       }
     }
     // A line the code builds from a price or the trial's length is in no file as it stands, so the two lists above

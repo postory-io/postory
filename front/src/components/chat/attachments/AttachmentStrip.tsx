@@ -1,17 +1,19 @@
 "use client"
 
 import { AlertCircle, ImageOff, Loader2, RotateCcw, X } from "lucide-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useIntl } from "react-intl"
+import { BackdropButton } from "@/components/media/backdrop/BackdropButton"
+import { useBackdropWindow } from "@/components/media/backdrop/useBackdropWindow"
 import { cn } from "@/lib/utils"
-import { AttachmentPreviewDialog } from "./AttachmentPreviewDialog"
+import { AttachmentPreviewDialog, canPutOnBackground } from "./AttachmentPreviewDialog"
 import { ChatAudioThumb } from "./ChatAudioThumb"
 import { ChatVideoThumb } from "./ChatVideoThumb"
 import { DocumentFormatIcon } from "./DocumentFormatIcon"
 import { chatFileKind, chatFileName } from "./chatPhotoLabel"
 import type { AttachmentItem, ChatAttachmentsController } from "./useChatAttachments"
 
-type StripProps = Pick<ChatAttachmentsController, "items" | "notice" | "remove" | "retry"> & {
+type StripProps = Pick<ChatAttachmentsController, "items" | "notice" | "remove" | "retry"> & Partial<Pick<ChatAttachmentsController, "putPicture">> & {
   /** The number the chat gives the next file it numbers (`next_attachment_n`): a new tile shows its own before the send. */
   nextN?: number | null
 }
@@ -71,9 +73,20 @@ function TilePreview({ url, name, dim }: { url?: string | null; name: string; di
  * when trying again may help, Retry. Tiles wrap rather than scroll, so nothing
  * of a tile hangs outside a scrolling box.
  */
-export function AttachmentStrip({ items, notice, remove, retry, nextN = null }: StripProps) {
+export function AttachmentStrip({ items, notice, remove, retry, putPicture, nextN = null }: StripProps) {
   const intl = useIntl()
   const [viewing, setViewing] = useState<string | null>(null)
+  // The tile being put on a background: the result takes its place, before the message is sent.
+  const framing = useRef<string | null>(null)
+  const backdrop = useBackdropWindow("message_box", (image) => {
+    if (framing.current) putPicture?.(framing.current, image)
+  })
+  const putOnBackground = (item: AttachmentItem) => {
+    if (!item.photo || !item.previewUrl) return
+    framing.current = item.key
+    setViewing(null)
+    backdrop.start({ imageId: item.photo.id, url: item.previewUrl, width: item.photo.width, height: item.photo.height })
+  }
   const numbers = stripNumbers(items, nextN)
   const kindOf = (item: AttachmentItem) => chatFileKind({ video: item.video || item.photo?.video, audio: item.audio || item.photo?.audio })
   /** "Photo 5", "Audio 7": the name the words use for it, stamped on the tile. */
@@ -172,6 +185,11 @@ export function AttachmentStrip({ items, notice, remove, retry, nextN = null }: 
                     <AlertCircle className="size-4" aria-hidden />
                   </span>
                 )}
+                {putPicture && canPutOnBackground(item) && (
+                  <BackdropButton testId="chat-attachment-backdrop" onClick={() => putOnBackground(item)}
+                    wrapperClassName="absolute right-1 bottom-1 flex"
+                    className="size-5 rounded-full bg-black/60 opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/80 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 [@media(hover:none)]:size-6 [@media(hover:none)]:opacity-100" />
+                )}
                 <button
                   type="button"
                   onClick={(event) => {
@@ -221,7 +239,8 @@ export function AttachmentStrip({ items, notice, remove, retry, nextN = null }: 
           ))}
         </ul>
       )}
-      <AttachmentPreviewDialog items={items} openKey={viewing} onOpenKeyChange={setViewing} remove={remove} />
+      <AttachmentPreviewDialog items={items} openKey={viewing} onOpenKeyChange={setViewing} remove={remove} putOnBackground={putPicture && putOnBackground} />
+      {backdrop.dialog}
     </div>
   )
 }

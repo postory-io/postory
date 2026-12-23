@@ -8,6 +8,9 @@
 * ``POST /images`` starts it with that token and waits up to ~20 s; one still
   drawing answers ``pending``, and ``GET /images/{generation_id}`` follows it.
 
+* ``POST /images/background`` puts an image on a background: drawn by code, free, at once
+  (``put_image_on_background``).
+
 The charge is what the model cost plus 50%, never more than the quoted
 ``price_credits``, and only for an image that was stored
 (``services/images/jobs.run_generation``). Answers carry ids, a URL and the
@@ -30,6 +33,7 @@ from app.mcp.errors import McpFailure
 from app.mcp.skill_ops import require_ref
 from app.mcp.tools_media import MAX_PARTS
 from app.mcp.tools_images import READ_WAIT_MAX, Aspect, ImageModelId, Resolution
+from app.schemas.backdrop import BackdropSettings
 from app.services.images.models import PROMPT_MAX
 
 router = public_router("Images")
@@ -101,6 +105,36 @@ async def post_image(caller: ApiCaller, body: StartImageBody) -> Response:
     `pending`: follow it with `GET /images/{generation_id}`.[$ Charged only for an
     image that was stored, never more than the quote.$]"""
     return await invoke("generate_image", caller, confirmation_token=body.confirmation_token)
+
+
+class BackgroundBody(BackdropSettings, _Body):
+    image_id: str = Field(..., max_length=36, description="A library `asset_id` (`GET /media-library`), a draft `media_id` or a chat photo's id. One already on a background is changed from its original.")
+    replace: bool = Field(False, description="Put the result in the place of `image_id`, a draft's `media_id`, on that draft (its text, place and alt text stay). Drafts only.")
+    folder: Optional[str] = Field(None, max_length=100, description="A media library folder (id or name, or `root`). Omitted: the image's own folder.")
+
+
+class BackgroundAnswer(Answer):
+    asset: Optional[dict[str, Any]] = Field(None, description="The new library file (a JPEG), as `GET /media-library` lists it; with `background` \"none\", the original.")
+    duplicate: Optional[bool] = Field(None, description="The same image was put on the same background before: that file.")
+    original_id: Optional[str] = Field(None, description="The library file it was made from, never changed.")
+    backdrop: Optional[dict[str, Any]] = Field(None, description="What it was made with: `background`, `shape`, `padding`, `corners`, `shadow`; null when the background was taken off.")
+    draft: Optional[dict[str, Any]] = Field(None, description="With `replace`: `{post_id, media_id, url}` of the draft that shows it now.")
+
+
+@router.post(
+    "/images/background", response_model=BackgroundAnswer,
+    openapi_extra=op("put_image_on_background", errors=(404, 409), responses={"429": {
+        "description": "No room in the media library (`media_library_full`: `metric`, `current`, `limit`), "
+        "or rate limit spent; see Retry-After",
+        "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}},
+    }}),
+)
+async def post_image_background(caller: ApiCaller, body: BackgroundBody) -> Response:
+    """Put a screenshot or picture on a background with margins, round corners and a shadow: a new image in the media
+    library, the original stays. Free, at once, no AI. `background` is an element of yours (`GET /elements`, category
+    `brand`), a library image or a ready-made `preset:` (dusk, ocean, sunset, mint, lilac, peach, candy, aurora, forest, midnight, graphite, paper). On an image
+    already on a background send only what changes; `background` "none" takes it off."""
+    return await invoke("put_image_on_background", caller, **body.model_dump(exclude_none=True))
 
 
 @router.get(

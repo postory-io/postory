@@ -105,6 +105,7 @@ describe("transformSessionDetail", () => {
 
     expect(detail).toEqual({
       id: SESSION_ID,
+      title: null,
       createdAt: "2026-07-15T10:30:00Z",
       createdVia: null,
       toolConnectorsAvailable: false,

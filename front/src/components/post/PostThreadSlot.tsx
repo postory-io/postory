@@ -13,6 +13,7 @@ import { addPartMode } from "@/components/post/postCardActions"
 import { NetworkPostCard } from "@/components/post/network-card/NetworkPostCard"
 import type { CardPart, CardPlatform } from "@/components/post/network-card/types"
 import type { InitialPart } from "@/hooks/useThreadComposer"
+import type { PostMedia } from "@/types/post"
 import type { ConnectorResponse } from "@/types/connector"
 import type { usePostCardThread } from "@/components/post/usePostCardThread"
 
@@ -48,6 +49,7 @@ export function PostThreadSlot({
   ensurePostId,
   chatPhotos,
   onMediaChanged,
+  pictureBadge,
   alwaysExpanded,
   expandable,
   network = null,
@@ -83,6 +85,8 @@ export function PostThreadSlot({
   chatPhotos?: ThreadChatPhotos
   /** The chat card: a part's files changed on the server, so the chat's image cards are read again. */
   onMediaChanged?: () => void
+  /** The chat card: "Put on a background" on a part's image, saved at once; `onChanged` hands the editor the new picture. */
+  pictureBadge?: (item: PostMedia, onChanged?: (item: PostMedia) => void) => ReactNode
   /**
    * The chat card shows every part at once (composer and preview); the drafts
    * card shows a collapsed preview and a composer that can collapse itself.
@@ -134,6 +138,7 @@ export function PostThreadSlot({
         aiImageEnabled={Boolean(ensurePostId)}
         chatPhotos={chatPhotos}
         onMediaChanged={onMediaChanged}
+        pictureBadge={pictureBadge}
         alwaysExpanded={alwaysExpanded || undefined}
         counterConnectors={counterConnectors}
         mentionConnectionId={mentionConnectionId}

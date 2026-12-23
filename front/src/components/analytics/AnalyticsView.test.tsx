@@ -202,6 +202,39 @@ describe("AnalyticsView", () => {
     expect(screen.getByTestId("analytics-followers-delta")).toHaveTextContent(/^\+3up 3 followers over the period$/);
   });
 
+  it("says a post with no numbers yet, and draws dashes, never zeros, when every post waits for them", () => {
+    const nothingRead = { items: 0, views: 0, likes: 0, replies: 0, reposts: 0, quotes: 0, engagement: 0 };
+    const { unmount } = render(<AnalyticsView state={state(xOverview({ totals: nothingRead, excluded: { no_metrics: 1, no_views: 0 } }))} />);
+    expect(screen.getByTestId("analytics-unread-posts")).toHaveTextContent("1 post in this period has no numbers yet");
+    for (const key of ["posts", "views", "engagement"]) {
+      expect(screen.getByTestId(`analytics-tile-${key}`)).toHaveTextContent("—");
+      expect(screen.getByTestId(`analytics-tile-${key}`)).not.toHaveTextContent("0");
+    }
+    unmount();
+
+    // Some posts read: their figures stand, the others are named beside them.
+    const some = render(<AnalyticsView state={state(xOverview({ excluded: { no_metrics: 2, no_views: 0 } }))} />);
+    expect(screen.getByTestId("analytics-unread-posts")).toHaveTextContent("2 posts in this period have no numbers yet");
+    expect(screen.getByTestId("analytics-tile-posts")).toHaveTextContent("4");
+    some.unmount();
+
+    // A period with no posts at all is a measured zero.
+    render(<AnalyticsView state={state(xOverview({ totals: nothingRead }))} />);
+    expect(screen.getByTestId("analytics-tile-posts")).toHaveTextContent("0");
+    expect(screen.queryByTestId("analytics-unread-posts")).not.toBeInTheDocument();
+  });
+
+  it("dates a follower count that has no second reading instead of giving it a change", () => {
+    const once = xOverview({
+      account: { history_since: "2026-10-01", start: 58, end: 58, end_date: "2026-10-30", change: null, daily: [] },
+    });
+    render(<AnalyticsView state={state(once)} />);
+    const tile = screen.getByTestId("analytics-tile-followers");
+    expect(tile).toHaveTextContent("58");
+    expect(tile).toHaveTextContent("As of Oct 30");
+    expect(tile).not.toHaveTextContent(/previous period|\+0/);
+  });
+
   it("dates a top post on the user's calendar day (period.tz), not the UTC one", () => {
     const late = (tz: string) =>
       xOverview({

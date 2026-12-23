@@ -15,6 +15,7 @@ import { useStudioRail } from "@/components/studio/StudioRailContext";
 import { postsColumnVisible } from "@/components/chat/session/StudioPostsWorkspace";
 import { useHistory } from "@/contexts/HistoryContext";
 import { useReferenceData } from "@/hooks/useReferenceData";
+import { useChatRenames } from "@/hooks/useStudioProjects";
 import type { ConnectorResponse } from "@/types/connector";
 import type { ChatPhoto, SessionDetail } from "@/types/session";
 import { deleteChatPhoto } from "@/services/chatAttachments";
@@ -41,7 +42,7 @@ export function useStudioProject() {
     )
   ));
 
-  const { setRailHidden, getProjectTitle } = useStudioRail();
+  const { setRailHidden } = useStudioRail();
   const { chatMessage, setChatMessage, handleQuoteText } = useChatMessage();
   // The chat writes only for accounts on a network the user may use: one on a
   // network closed to them (a preview network after their access ended) is
@@ -146,6 +147,11 @@ export function useStudioProject() {
     refresh,
   } = useChatSession(sessionId, {
     expectedSurface: "posts", buildSendConfig, onTurnComplete: followTurnModel, fastFirstStatus: true, waitForTurnEnd: true,
+  });
+
+  // Renamed in the chats list: the header and the tab say so at once.
+  useChatRenames(({ sessionId: renamed, title }) => {
+    if (renamed === sessionId) setSession((prev) => (prev ? { ...prev, title } : prev));
   });
 
   // Connectors are offered where the agent can use them: the server's `connectors_available`
@@ -308,7 +314,7 @@ export function useStudioProject() {
     chatInputState: composerState, chatMessage, setChatMessage, handleQuoteText,
     toolConnectors,
     connectors, needsPlanAccount, refs, postsSheetOpen, setPostsSheetOpen, postsSheetPeek, isDesktopPanelOpen, setIsDesktopPanelOpen,
-    displayConnectionId, displayPlatform, displayUsername, displayAvatarUrl, getProjectTitle,
+    displayConnectionId, displayPlatform, displayUsername, displayAvatarUrl,
     ...selection, ...postActions,
   };
 }

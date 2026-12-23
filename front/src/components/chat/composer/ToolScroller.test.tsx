@@ -19,7 +19,10 @@ const mount = () => {
 const more = () => screen.queryByRole("button", { name: "Show more tools" });
 const previous = () => screen.queryByRole("button", { name: "Show previous tools" });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  document.documentElement.removeAttribute("dir");
+});
 
 describe("ToolScroller", () => {
   it("shows no arrow while everything fits", () => {
@@ -59,6 +62,29 @@ describe("ToolScroller", () => {
     expect(screen.getByRole("button", { name: "Image" })).toHaveFocus();
     await userEvent.tab();
     expect(document.body).toHaveFocus();
+  });
+
+  // Arabic, Hebrew: the line starts at the right, and a row scrolled from its start counts below zero.
+  it("steps toward the left in a right-to-left page", async () => {
+    document.documentElement.dir = "rtl";
+    sizes({ room: 300, content: 500 });
+    const scroller = mount();
+    const scrollBy = vi.fn();
+    scroller.scrollBy = scrollBy;
+    await userEvent.click(more()!);
+    expect(scrollBy).toHaveBeenLastCalledWith(expect.objectContaining({ left: -210 }));
+
+    const box = (left: number, right: number) => () => ({ left, right }) as DOMRect;
+    scroller.getBoundingClientRect = box(0, 300);
+    const [format, image] = [screen.getByRole("button", { name: "Format" }), screen.getByRole("button", { name: "Image" })];
+    image.getBoundingClientRect = box(-20, 80);
+    fireEvent.click(image);
+    expect(scrollBy).toHaveBeenLastCalledWith(expect.objectContaining({ left: -80 }));
+    scroller.scrollLeft = -200;
+    fireEvent.scroll(scroller);
+    format.getBoundingClientRect = box(250, 330);
+    fireEvent.click(format);
+    expect(scrollBy).toHaveBeenLastCalledWith(expect.objectContaining({ left: 90 }));
   });
 
   it("scrolls by a vertical wheel until its end, then lets the page scroll", () => {

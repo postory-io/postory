@@ -91,6 +91,52 @@ async def test_changed_content_and_revocation_refuse_approval(db, solo, fake_red
     assert mcp_approvals.get_approval(db, user, proposal_id)["state"] == "revoked"
 
 
+async def test_a_draft_edited_while_its_approval_waits_asks_for_a_new_preview(db, solo, fake_redis, dispatched):
+    """The approval page offers no Allow for it any more, so the app is never told to keep waiting."""
+    from app.mcp.tools_publish import publish_draft
+
+    user, conn, _ = solo
+    post, body, proposal_id = await proposal(db, solo)
+
+    async def refusal(of=post):
+        with pytest.raises(ToolError) as raised:
+            await publish_draft(post_id=str(of.id), confirmation_token=body["confirmation_token"])
+        return _error(raised)["code"]
+
+    # Another post handed the same token hears nothing of the change.
+    other = make_post(db, user, content="Another post", social_connection_id=conn.id)
+    post.content = "Edited while it waits"
+    db.commit()
+    assert await refusal(other) == "approval_pending"
+    assert await refusal() == "draft_changed"
+    assert mcp_approvals.get_approval(db, user, proposal_id)["state"] == "changed"
+
+    # The token was not spent: the draft as it was shown can still be approved, by the browser alone.
+    post.content = "Exactly this post"
+    db.commit()
+    assert await refusal() == "approval_pending"
+    assert not dispatched
+    assert mcp_approvals.decide_approval(db, user, proposal_id, allow=True)["state"] == "approved"
+
+
+async def test_another_apps_waiting_proposal_says_only_that_it_waits(db, solo, fake_redis, dispatched):
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from app.mcp import publish_ops
+    from app.mcp.errors import McpFailure
+
+    user, conn, _ = solo
+    post, body, _ = await proposal(db, solo)
+    post.content = "Edited while it waits"
+    db.commit()
+    stranger = SimpleNamespace(grant_id=uuid4(), created_via="mcp", in_app=False)
+    with pytest.raises(McpFailure) as raised:
+        publish_ops._refuse_if_pending(
+            db, stranger, user, post, conn, token=body["confirmation_token"], kind="publish")
+    assert raised.value.code == "approval_pending"
+
+
 async def test_redis_approval_cas_and_consume_each_have_one_winner(db, solo, fake_redis):
     _, body, proposal_id = await proposal(db, solo)
     loaded = confirm_store.load_proposal(proposal_id)

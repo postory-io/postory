@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 import { videoDefaults } from "@/lib/aiVideoMemory"
 import { useUnsentDraft, type UnsentComposer } from "@/hooks/chat/useUnsentDraft"
 import { useIsMobile } from "@/hooks/useIsMobile"
-import { TrialNote } from "@/components/billing/plans/TrialNote"
+import { TrialNote, useTrialImageCap } from "@/components/billing/plans/TrialNote"
 import { ExampleVideoCost } from "./videoMode/ExampleVideoCost"
 import { StudioFormatRow } from "./composer/StudioFormatRow"
 import { ComposerImageControls } from "./imageMode/ComposerImageControls"
@@ -652,6 +652,9 @@ export function ChatInput({
     setIsQuickActionsDrawerOpen(true)
   }, [])
 
+  // Only a picked image model is weighed against the plan: nothing is asked of the server without one.
+  const trialImageCap = useTrialImageCap(!!imageSettings?.model)
+
   if (isLoadingRefs || !referenceData) {
     return <ChatInputSkeleton simple={simple} footer={!!footer} rows={rows} className={className} />
   }
@@ -680,6 +683,9 @@ export function ChatInput({
   // The Create window names one kind: the other kind's pill would read as a second, competing setting.
   const attachedVideoId = attachments.items.find((item) => (item.video || item.photo?.video) && item.status === "ready")?.photo?.id ?? null
   const photoCount = attachments.items.filter((item) => !item.video && !item.photo?.video && !item.photo?.audio && !item.document && item.status !== "error").length
+  const imagePrice = imageSettings?.model ? aiImagePrice(imageSettings.model, photoCount > 0 || elementImages.withPhotos, imageSettings.resolution) : null
+  // In any chat the picked model goes with the message: one the trial never draws is said at the pick.
+  const imagePastTrial = !!imagePill && !withPosts && media !== "video" && imagePrice !== null && trialImageCap !== null && imagePrice > trialImageCap
   // With a post attached the agent makes its image or video right on that post: no pill of a place or a kind of its own.
   const imageControls = withPosts ? null : imagePill && videoSettings.catalogue && media !== "image" ? (
     <>
@@ -719,7 +725,7 @@ export function ChatInput({
         className={cn(!attached && (simple ? "size-12" : "size-12 sm:size-16"))}
       />
       <AttachedPostStrip posts={posts} />
-      <AttachmentStrip items={stripItems} notice={attachments.notice} remove={removeStripTile} retry={attachments.retry} nextN={nextN} />
+      <AttachmentStrip items={stripItems} notice={attachments.notice} remove={removeStripTile} retry={attachments.retry} putPicture={attachments.putPicture} nextN={nextN} />
     </div>
   ) : null
 
@@ -761,8 +767,8 @@ export function ChatInput({
         {!withPosts && (videoModel || videoSettings.changer || videoSettings.upscaler) && (
           <TrialNote kind="video" price={videoModel ? videoSettings.priceFor(photoCount > 0) : null} className="px-3 pt-2" />
         )}
-        {media === "image" && (
-          <TrialNote kind="image" price={imageSettings?.model ? aiImagePrice(imageSettings.model, photoCount > 0, imageSettings.resolution) : null} className="px-3 pt-2" />
+        {(media === "image" || imagePastTrial) && (
+          <TrialNote kind="image" price={imagePrice} className="px-3 pt-2" />
         )}
         {heldRequest && message.trim() && (
           <HeldImageChip

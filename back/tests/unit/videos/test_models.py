@@ -159,7 +159,7 @@ def test_each_summary_says_when_to_pick_it():
         DRAFT.id: "Seedance 2.5 as a cheap 480p draft: keep the take you like, then recreate it "
                                      "in 1080p and save most of the price.",
         HAPPYWAN.id: "Real people from their own photo, beside your product, place and voice. Up to 45 s in one take. "
-                     "Slower: 5-15 minutes; small print can blur.",
+                     "Slower: about 4 minutes for a short clip, up to 30 for a long 1080p one; small print can blur.",
     }
     assert max(SEEDANCE.durations) == 30
     assert max(GROK.durations) == 15 and not SEEDANCE.people_ok and GROK.people_ok

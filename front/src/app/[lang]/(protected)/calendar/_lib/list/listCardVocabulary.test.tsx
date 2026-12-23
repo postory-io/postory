@@ -187,7 +187,7 @@ describe("the list card is a preview, with the chat card's actions", () => {
   })
 
   // Open in editor and the remove are icons at the card's top; the "⋯" only for the rest.
-  test("a draft: Open in editor and Move to Archive as top icons, Open in chat, Duplicate and Copy link in its menu", async () => {
+  test("a draft: Open in editor and Move to Archive as top icons, Publish now, Open in chat, Duplicate and Copy link in its menu", async () => {
     const user = userEvent.setup()
     const post = makePost({ id: "p1", status: "draft", socialConnectionId: alice.id, socialConnectionPlatform: "x", content: "Hello" })
     renderWithProviders(<Card post={post} tab="draft" />)
@@ -195,7 +195,7 @@ describe("the list card is a preview, with the chat card's actions", () => {
     expect(screen.getByTestId("post-card-top-archive")).toHaveAccessibleName("Move to Archive")
     await user.click(screen.getByTestId("post-card-menu"))
     const rows = [...screen.getByTestId("post-card-menu-content").querySelectorAll("[data-testid^=post-card-menu-]")].map((el) => el.getAttribute("data-testid"))
-    expect(rows).toEqual(["post-card-menu-open_in_chat", "post-card-menu-duplicate", "post-card-menu-copy_link"])
+    expect(rows).toEqual(["post-card-menu-publish_now", "post-card-menu-open_in_chat", "post-card-menu-duplicate", "post-card-menu-copy_link"])
     // Copy and Customize are quick buttons now, Ghost only on Threads.
     expect(screen.queryByTestId("post-card-menu-ghost")).toBeNull()
   })
@@ -322,6 +322,12 @@ describe("a failure the account got later", () => {
     expect(listCardStatus([superseded, later], null, new Date()).kind).toBe("published")
   })
 
+  test("reads the moment it went out, not its plan (review CALENDAR-03)", () => {
+    const early = publishedScheduledPost({ scheduledAt: "2026-07-20T15:00:00Z", publishedAt: "2026-07-12T09:05:00Z" })
+    expect(listCardStatus([early], null, new Date()).at).toEqual(new Date("2026-07-12T09:05:00Z"))
+    expect(listCardStatus([{ ...early, status: "failed" }], null, new Date()).at).toEqual(new Date("2026-07-20T15:00:00Z"))
+  })
+
   test("after a Publish now reads Published at that moment", () => {
     const at = new Date(Date.now() - 60_000).toISOString()
     expect(listCardStatus([superseded], at, new Date())).toEqual({ kind: "published", at: new Date(at) })
@@ -363,5 +369,28 @@ describe("a failed Publish now on the Failed tab", () => {
     const post = makePost({ id: "p3", status: "draft" })
     const input = listCardStatusInput(post, [], "scheduled")
     expect(listCardStatus(input.rows, input.publishedAt, new Date(), input.archived).kind).toBe("draft")
+  })
+})
+
+describe("a repeating post", () => {
+  const series = [
+    row({ id: "r1", repeatInterval: "1w", repeatUntil: "2026-12-30T10:00:00Z" }),
+    row({ id: "r2", socialConnectionId: bob.id, repeatInterval: "1w", repeatUntil: "2026-12-30T10:00:00Z" }),
+  ]
+
+  const strip = (post: Parameters<typeof listCardVocabulary>[0], rows: Parameters<typeof listCardVocabulary>[1]) => {
+    const { topStrip } = listCardVocabulary(post, rows, connectors, "scheduled")
+    return <>{typeof topStrip === "function" ? topStrip({ ghost: false }) : topStrip}</>
+  }
+
+  test("its card says so once, however many accounts it goes to", () => {
+    renderWithProviders(strip(makePost({ id: "p1", status: "scheduled" }), series))
+    expect(screen.getAllByTestId("repeat-note")).toHaveLength(1)
+    expect(screen.getByTestId("repeat-note")).toHaveTextContent("Repeats weekly · until Dec 30")
+  })
+
+  test("a copy the series made carries no repeat of its own", () => {
+    renderWithProviders(strip(makePost({ id: "p2", status: "scheduled", createdVia: "repeat" }), [row({ id: "r3" })]))
+    expect(screen.queryByTestId("repeat-note")).toBeNull()
   })
 })

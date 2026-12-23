@@ -22,7 +22,7 @@ def reference(openapi: dict) -> dict:
     import app.main  # noqa: F401 — fills the operation registry
     from app.api.v1_invoke import PROBLEM_TYPE_BASE, STATUS_BY_CODE, operation_spec
     from app.config import Settings
-    from app.mcp.ratelimit import _WINDOW_NAMES, _WINDOWS
+    from app.mcp.ratelimit import _WINDOW_NAMES, _WINDOWS, RateClass
 
     operations = {}
     for item in openapi["paths"].values():
@@ -32,7 +32,8 @@ def reference(openapi: dict) -> dict:
                 spec = operation_spec(name)
                 operations[name] = {"scope": spec.scope, "rate_class": spec.rate_class.value}
     fields = Settings.model_fields
-    used = {entry["rate_class"] for entry in operations.values()}
+    # PUBLISH is no operation's own class: a publish, a schedule and a reply take it inside their call.
+    used = {entry["rate_class"] for entry in operations.values()} | {RateClass.PUBLISH.value}
     rate_limits = {
         cls.value: [
             {"per": _WINDOW_NAMES[window], "limit": fields[setting].default}

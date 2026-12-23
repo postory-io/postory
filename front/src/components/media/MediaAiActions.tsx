@@ -1,6 +1,6 @@
 "use client"
 
-import { FastForward, Pencil, Brush } from "lucide-react"
+import { FastForward, Frame, Pencil, Brush } from "lucide-react"
 import { useIntl } from "react-intl"
 
 import { RiImageAiLine, RiVideoAiLine, RiHdLine } from "@/components/ui/reactIconsSubset"
@@ -13,6 +13,8 @@ import { ViewerMenuItem } from "./MediaViewer"
 export interface MediaAiHandlers {
   /** An image into Generate image as the photo to change; the result is a new file. */
   editImage: (asset: MediaAsset) => void
+  /** An image put on a background: a new file beside it, by code (no AI, no credits). */
+  putOnBackground?: (asset: MediaAsset) => void
   /** An image as a new video's start photo. */
   animate: (asset: MediaAsset) => void
   /** A made video: its window again with what made it (and the clip as the reference where the model takes one). */
@@ -29,7 +31,7 @@ export interface MediaAiHandlers {
 
 /**
  * The Media viewer's AI actions on one file, as items of its ⋯ menu (one main button, the rest in ⋯):
- * an image — Change this image, Make a video from it; a made video — Edit (what made it, back in the
+ * an image — Put on a background, Change this image, Make a video from it; a made video — Edit (what made it, back in the
  * video window), Continue video; any video — Recreate in 1080p (below 1080p) and Change; an uploaded video — Make one
  * like it (a reference-capable model follows it). `referenceRefusal`: why the video can't be a reference.
  */
@@ -45,6 +47,10 @@ export function MediaAiMenuItems({ asset, ai, handlers, referenceRefusal }: {
   if (asset.media_type === "image") {
     return (
       <>
+        {handlers.putOnBackground && (
+          <ViewerMenuItem testId="media-put-on-background" icon={<Frame aria-hidden />} onSelect={() => handlers.putOnBackground?.(asset)}
+            label={t("backdrop.action", "Put on a background")} />
+        )}
         <ViewerMenuItem testId="media-ai-edit-image" icon={<RiImageAiLine aria-hidden />} onSelect={() => handlers.editImage(asset)}
           label={t("media_edit.edit_image", "Change this image")} />
         <ViewerMenuItem testId="media-ai-animate" icon={<RiVideoAiLine aria-hidden />} onSelect={() => handlers.animate(asset)}

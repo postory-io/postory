@@ -42,6 +42,8 @@ function mount(initialPost = opened, extra: Record<string, unknown> = {}) {
     isThread: false,
     newPostIsGhost: false,
     newPostMedia: [],
+    threadMedia: [],
+    threadInitialParts: [],
     threadPartsRef: { current: [] },
     serverIsThreadRef: { current: false },
     draftPostIdRef: { current: "p1" },
@@ -266,7 +268,7 @@ describe("a save edited from an older copy", () => {
     vi.mocked(updatePost).mockRejectedValueOnce(new ApiError(500, "Internal Server Error", {
       method: "PUT", endpoint: "/api/posts/p1", body: "Internal Server Error",
     }))
-    await act(async () => { await view.result.current.handleSavePost() })
+    await act(async () => { await view.result.current.handleSaveDraft() })
     expect(toast.error).toHaveBeenLastCalledWith("Couldn't save — your text is still here. Try again.")
     expect(given.onOpenChange).not.toHaveBeenCalled()
   })
@@ -382,5 +384,44 @@ describe("an emptied own caption (blank_root_allowed)", () => {
 
   it("still drops a caption equal to the shared text", async () => {
     expect(await saveWith({ ig: "Shared", fb: "Own" })).toEqual({ fb: "Own" })
+  })
+})
+
+describe("an autosave in a tab left open while the draft moved elsewhere", () => {
+  it("leaves the date and the Auto-plug out until they change here", async () => {
+    vi.useFakeTimers()
+    try {
+      vi.mocked(updatePost).mockReset()
+      const day = (date: string) => new Date(`${date}T10:00:00`).toISOString()
+      const created = makePost({ id: "p1", socialConnectionId: "x", perConnectionSettings: {}, eventDate: day("2030-01-07") })
+      vi.mocked(updatePost).mockResolvedValue({ ...created, eventDate: day("2030-02-01") })
+      const { view, given } = mount(undefined, {
+        initialPost: null, createdDraftRef: { current: created }, open: true, isEditMode: false, draftPostId: "p1",
+        isBusy: false, savedPost: null, mediaIsUploading: false,
+      })
+      const rest = async () => {
+        view.rerender()
+        await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+        return vi.mocked(updatePost).mock.lastCall![1]
+      }
+      const typed = await rest()
+      expect(typed.content).toBe("Shared")
+      expect(typed.eventDate).toBeUndefined()
+      expect(typed.autoPlug).toBeUndefined()
+
+      given.eventDate = { date: "2030-01-09", time: "10:00" }
+      given.autoPlug = { reply: "More here", minLikes: 5, repost: false }
+      const changed = await rest()
+      expect(changed.eventDate).toBe(day("2030-01-09"))
+      expect(changed.autoPlug).toMatchObject({ reply: "More here" })
+
+      given.newPostContent = "Shared, longer"
+      const later = await rest()
+      expect(later.content).toBe("Shared, longer")
+      expect(later.eventDate).toBeUndefined()
+      expect(later.autoPlug).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

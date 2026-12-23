@@ -241,7 +241,7 @@ async def test_the_list_returns_only_the_callers_live_proposals_without_text(
         "client_label": "Probe client",
         "kind": "publish",
         "count": 1,
-        "account_handle": "me",
+        "account_label": "@me · X",
         "expires_at": items[0]["expires_at"],
     }
     assert items[0]["expires_at"]
@@ -274,6 +274,17 @@ def test_the_list_is_owner_only(client, db, solo, fake_redis):
     # else's — the index is keyed by the caller's own id.
     response = client.get("/api/mcp/approvals", headers=auth_headers(stranger))
     assert response.status_code == 200 and response.json() == {"items": []}
+
+
+@pytest.mark.parametrize("account, label", [
+    ({"platform": "linkedin", "handle": "Jane Doe"}, "Jane Doe · LinkedIn"),
+    ({"platform": "discord", "handle": None, "display_name": "My Server"}, "My Server · Discord"),
+    ({}, None),
+])
+def test_a_waiting_row_names_an_account_as_its_network_does(account, label):
+    from app.services.publish.approval_notify import describe
+
+    assert describe({"kind": "publish", "preview": {"account": account}})["account_label"] == label
 
 
 @pytest.mark.parametrize("platform", ["bluesky", "threads"])

@@ -4,10 +4,9 @@ import { blankRootAllowed, blankRootCopyIds, partOverLimitMessage } from "@/comp
 import { audioRulesError, mediaRequiredError, threadsVideoSpecError, tiktokVideoSpecError } from "@/components/post/postMediaCompatibility"
 import { settingsValues } from "@/components/post/ComposerNetworkSettings"
 import type { ComposerPlatformSettings } from "@/components/post/useComposerPlatformSettings"
-import { accountPublishCharLimit } from "@/components/post/sessionPostLimits"
+import { accountPostLength, accountPublishCharLimit } from "@/components/post/sessionPostLimits"
 import { postTypeFor, settingsSchema } from "@/lib/networkLimits"
 import { settingIssue, type SettingsContext } from "@/components/post/networkSettingsSchema"
-import { postLength } from "@/lib/postLength"
 import type { ConnectorResponse } from "@/types/connector"
 import type { PartInput, PostMedia } from "@/types/post"
 
@@ -74,7 +73,7 @@ export function sessionPostIssues(input: SessionPostIssuesInput): SessionPostIss
   const textParts: Record<string, number> = {}
   for (const connector of connectors) {
     const limit = accountPublishCharLimit(connector)
-    const index = input.textsFor(connector).findIndex((text) => postLength(connector.platform, text) > limit)
+    const index = input.textsFor(connector).findIndex((text) => accountPostLength(connector, text) > limit)
     if (index < 0) continue
     textErrors[connector.id] = partOverLimitMessage(intl, connector, index + 1, limit)
     textParts[connector.id] = index + 1
@@ -130,7 +129,7 @@ export function sessionPostIssues(input: SessionPostIssuesInput): SessionPostIss
       continue
     }
     const type = postTypeFor(connector, values.post_type, images + videos)
-    const needsMedia = mediaRequiredError(intl, connector.platform, { ...input.media, gifs: 0 }, type)
+    const needsMedia = mediaRequiredError(intl, connector.platform, { ...input.media, gifs: 0 }, type, values.post_type)
     if (needsMedia) {
       issues.push({ key: `media:${connector.id}`, message: accountIssueMessage(intl, connector, needsMedia), accountId: connector.id, fix: { kind: "media", accountId: connector.id } })
     }

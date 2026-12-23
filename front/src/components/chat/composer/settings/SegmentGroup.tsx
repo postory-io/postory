@@ -198,15 +198,17 @@ function SegmentTrack({
               data-state={on ? "on" : "off"}
               className={cn(
                 "group/row relative flex min-w-0 cursor-pointer rounded-lg text-left transition-colors",
-                "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                "outline-none",
                 "disabled:cursor-not-allowed disabled:opacity-40",
                 row ? "min-h-14 items-center gap-3 px-2 py-2" : "flex-col gap-2.5 p-3",
-                // Room for the footer laid over its foot; the row stays lit while the pointer is on the footer.
-                footer && "w-full pb-9 [@media(pointer:coarse)]:pb-12",
-                footer && !on && !off && "group-hover/opt:bg-glass-hover",
-                on
-                  ? "bg-seg-on text-ink shadow-seg-on"
-                  : row ? "text-dim enabled:hover:bg-glass-hover" : "bg-seg-track text-dim enabled:hover:bg-glass-chip-hover",
+                // On a phone the name, the price and the line stack, each the width of the row.
+                row && "max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:gap-y-0.5",
+                // A row's fill, hover and focus ring are on the box round it and its footer.
+                row
+                  ? cn("w-full", footer && "pb-1", on ? "text-ink" : "text-dim")
+                  : cn("focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", on
+                    ? "bg-seg-on text-ink shadow-seg-on"
+                    : "bg-seg-track text-dim enabled:hover:bg-glass-chip-hover"),
               )}
             >
               {option.icon && (
@@ -214,50 +216,56 @@ function SegmentTrack({
                   aria-hidden
                   className={cn(
                     "flex shrink-0 items-center",
-                    row ? "size-9 justify-center rounded-lg bg-glass-chip text-ink [&_svg]:size-[18px]" : on ? "text-spot-text" : "text-faint",
+                    row ? "size-9 justify-center rounded-lg bg-glass-chip text-ink max-sm:row-span-3 [&_svg]:size-[18px]" : on ? "text-spot-text" : "text-faint",
                   )}
                 >
                   {option.icon}
                 </span>
               )}
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="min-w-0 truncate text-sm font-medium leading-5 text-ink">{option.label}</span>
+              <span className={cn("flex min-w-0 flex-1 flex-col gap-0.5", row && "max-sm:contents")}>
+                <span className={cn("flex min-w-0 items-center gap-2", row && "max-sm:col-start-2 max-sm:row-start-1")}>
+                  <span className={cn("min-w-0 truncate text-sm font-medium leading-5 text-ink", row && "max-sm:whitespace-normal")}>{option.label}</span>
                   {option.badge && (
                     <span id={`${baseId}-b${index}`} className="shrink-0 rounded-full bg-spot/30 px-2 text-[11px] font-medium leading-[18px] text-spot-text dark:bg-spot/15">
                       {option.badge}
                     </span>
                   )}
                 </span>
-                {option.hint && <span id={`${baseId}-h${index}`} className="text-[12.5px] leading-[17px] text-dim">{option.hint}</span>}
+                {option.hint && <span id={`${baseId}-h${index}`} className={cn("text-[12.5px] leading-[17px] text-dim", row && "max-sm:col-start-2 max-sm:row-start-3")}>{option.hint}</span>}
               </span>
-              {option.meta && <span id={`${baseId}-m${index}`} className={cn("shrink-0 text-right text-xs tabular-nums text-dim", !option.metaFit && "min-w-[8rem]")}>{option.meta}</span>}
+              {option.meta && <span id={`${baseId}-m${index}`} className={cn(
+                "shrink-0 text-right text-xs tabular-nums text-dim", !option.metaFit && "sm:min-w-[8rem]",
+                row && "max-sm:col-start-2 max-sm:row-start-2 max-sm:text-left",
+              )}>{option.meta}</span>}
               {row && (on && item.clearable ? (
                 // The chosen row, clearable: its check turns to × under the pointer, a click clears it.
-                <span aria-hidden className="relative size-4 shrink-0">
+                <span aria-hidden className="relative size-4 shrink-0 max-sm:col-start-3 max-sm:row-span-3 max-sm:row-start-1">
                   <Check className="absolute inset-0 size-4 text-spot-text transition-opacity group-hover/row:opacity-0" />
                   <X className="absolute inset-0 size-4 text-ink opacity-0 transition-opacity group-hover/row:opacity-100" />
                 </span>
               ) : (
-                <Check aria-hidden className={cn("size-4 shrink-0 text-spot-text transition-opacity", on ? "opacity-100" : "opacity-0")} />
+                <Check aria-hidden className={cn("size-4 shrink-0 text-spot-text transition-opacity max-sm:col-start-3 max-sm:row-span-3 max-sm:row-start-1", on ? "opacity-100" : "opacity-0")} />
               ))}
             </button>
           );
           // The chosen clearable row says what a click does in the app's hint (no native title); the
-          // tree is the same with or without it, so choosing a row never remounts it.
+          // tree is the same with or without it, or a footer, so choosing a row never remounts it nor drops its focus.
           const choice = (
-            <Hint key={footer ? undefined : item.key} content={on && item.clearable ? clearTitle : undefined} wrapperClassName="min-w-0">
+            <Hint key={row ? undefined : item.key} content={on && item.clearable ? clearTitle : undefined} wrapperClassName="min-w-0">
               {button}
             </Hint>
           );
-          if (!footer) return choice;
+          if (!row) return choice;
           return (
-            <div key={item.key} className="group/opt relative grid min-w-0">
+            <div key={item.key} className={cn(
+              "grid min-w-0 rounded-lg transition-colors has-[[data-state]:focus-visible]:ring-2 has-[[data-state]:focus-visible]:ring-inset has-[[data-state]:focus-visible]:ring-ring",
+              on ? "bg-seg-on shadow-seg-on" : !off && "hover:bg-glass-hover",
+            )}>
               {choice}
               {/* From the text column's left (the row's padding, mark and gap), the icons' own inset taken off. */}
-              <span id={`${baseId}-f${index}`} className={cn("absolute bottom-1.5 flex", option.icon ? "left-[51px] right-2" : "left-1 right-2", off && "opacity-40")}>
+              {footer && <span id={`${baseId}-f${index}`} className={cn("flex pr-2 pb-1.5", option.icon ? "pl-[51px]" : "pl-1", off && "opacity-40")}>
                 {footer(off || index === tabStop)}
-              </span>
+              </span>}
             </div>
           );
         }

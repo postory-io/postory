@@ -52,6 +52,6 @@
   "reply.changed": "Gewijzigd",
   "reply.added": "toegevoegd",
   "reply.removed": "verwijderd",
-  "reply.more": "en nog {n} bewerkingen",
+  "reply.more": "en nog {n}",
   "reply.chars": "{a} → {b} tekens"
 }

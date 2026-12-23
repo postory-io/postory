@@ -171,13 +171,15 @@ def offer_line(card: dict, label: str = "") -> str:
     subscription's clip (0 credits) says it is free, as the image and video menus do; a copy whose AI
     goes through Postory Cloud shows the price the server gives (``services/ai_prices``)."""
     from app.services.videos import subscription
+    from app.services.videos.models import about_time, expected_seconds
 
-    credits = card['video']['price_credits']
-    if credits:
-        return f"Making video · up to {credits} credits · 1–5 min"
+    video = card["video"]
+    credits = video["price_credits"]
     # 0 credits: free only on a local subscription; else this server's own AI key pays for it, and says no price.
-    return "Making video · free (subscription) · 1–5 min" if subscription.provider_of(card['video']['model']) \
-        else "Making video · 1–5 min"
+    price = f"up to {credits} credits" if credits \
+        else "free (subscription)" if subscription.provider_of(video["model"]) else None
+    seconds = expected_seconds(video["model"], video.get("duration_s") or 0, video.get("resolution"))
+    return " · ".join(part for part in ("Making video", price, about_time(seconds)) if part)
 
 
 __all__ = ["CONFIRM_LINE", "OFFER_PROMPT_CHARS", "build_card", "offer_line"]

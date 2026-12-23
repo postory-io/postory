@@ -363,10 +363,25 @@ export function useAiVideoForm(catalogue: AiVideoModels | null, prefill: AiVideo
   const addReferenceAudios = (more: AiVideoReferenceAudio[]) =>
     setReferenceAudios((now) => [...now, ...more.filter((a) => !now.some((b) => b.id === a.id))])
   const removeReferenceAudio = (id: string) => setReferenceAudios((now) => now.filter((a) => a.id !== id))
-  // A reference whose length Media does not know cannot be priced: no price, so no Generate. All of them are billed.
-  const price = pickedModel && choice && usedReferences.every((r) => r.seconds != null)
-    ? aiVideoPrice(pickedModel, choice, !!startRef || continuesBy === "frame", referenceSeconds(usedReferences))
-    : null
+  /**
+   * What this video costs with a model, everything it would take of the form counted: its start photo (`photo`), a
+   * continuation, the reference videos it follows. A reference whose length Media does not know cannot be priced: no
+   * price, so no Generate. All of them are billed.
+   */
+  const priceOn = (m: AiVideoModel, at: AiVideoChoice, photo = !!startRef): number | null => {
+    const used = takesReferenceVideo(m)
+      ? (continueVideo ? [continueVideo, ...references.filter((r) => r.id !== continueVideo.id)] : references) : []
+    if (used.some((r) => r.seconds == null)) return null
+    return aiVideoPrice(m, at, photo || (!!continueVideo && m.continues_by === "frame"), referenceSeconds(used))
+  }
+  const price = pickedModel && choice ? priceOn(pickedModel, choice) : null
+  /** What the reference videos add to that price (none: 0). */
+  const referencesAdd = (photo = !!startRef): number => {
+    if (!pickedModel || !choice || !usedReferences.length) return 0
+    const withThem = priceOn(pickedModel, choice, photo)
+    const without = aiVideoPrice(pickedModel, choice, photo)
+    return withThem === null || without === null ? 0 : Math.max(0, withThem - without)
+  }
 
   /** The user chose the model here: it is theirs from the Generate on; one a video was made with, or the default, is not. */
   const [modelPicked, setModelPicked] = useState(false)
@@ -469,7 +484,7 @@ export function useAiVideoForm(catalogue: AiVideoModels | null, prefill: AiVideo
     maxReferenceAudios, referenceAudioLeftOut,
     /** Every audio held, on any model (the composer's settings window hands them back to the pill). */
     keptReferenceAudios: referenceAudios,
-    replaceMediaId, setReplaceMediaId, load, remember, price, missing,
+    replaceMediaId, setReplaceMediaId, load, remember, price, priceOn, referencesAdd, missing,
     continueVideo, continuesBy, clearContinueVideo: () => setContinueVideo(null),
     trackUpload, framesToReferences,
   }

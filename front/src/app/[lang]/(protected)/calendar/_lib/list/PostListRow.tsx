@@ -6,14 +6,20 @@ import { useIntl } from "react-intl";
 import { CardAvatars } from "@/components/calendar/cards/CardAvatars";
 import { CardSourceMark } from "@/components/calendar/cards/CardSource";
 import { PostRow } from "@/components/calendar/cards/PostRow";
-import { cardStatusTitle } from "@/components/calendar/cards/cardStatus";
+import { RepeatNote } from "@/components/calendar/cards/RepeatNote";
+import { cardStatusTitle, type CardStatusKind } from "@/components/calendar/cards/cardStatus";
 import { AutoPlugChip } from "@/components/post/AutoPlugChip";
 import { PostCardDialogs } from "@/components/post/PostCardDialogs";
 import { ClientReviewBadge } from "@/components/review/ClientReviewBadge";
 import { PostCardListMenu } from "@/components/post/PostCardMenu";
 import { listCardPhase, postCardActions } from "@/components/post/postCardActions";
 import { usePostCardAccount, usePostCardActions } from "@/components/post/usePostCardActions";
-import { cardMediaRows } from "@/components/post/scheduleRowInsight";
+import { usePostCardSettings } from "@/components/post/usePostCardSettings";
+import { useXLinkPriceAcknowledgement } from "@/components/post/useXLinkPriceAcknowledgement";
+import { draftTargetConnectionIds } from "@/components/post/draftTargets";
+import { usePublishTask } from "@/components/PublishTaskProvider";
+import { containsLink } from "@/lib/xLinks";
+import { cardMediaRows, guardFirstPartFor, liveDeliveryRows } from "@/components/post/scheduleRowInsight";
 import { wentOutBesidesFailures } from "@/components/post/directFailureRows";
 import { useClientNow } from "@/hooks/useClientNow";
 import { frozenCardMedia } from "@/lib/approvedDelivery";
@@ -21,7 +27,7 @@ import type { ConnectorResponse } from "@/types/connector";
 import type { PartInput, Post, PostStatus } from "@/types/post";
 import type { ScheduledPost } from "@/types/scheduled-post";
 
-import { listCardAccounts, listCardNetworks, listCardReview, listCardStatus, listCardStatusInput, type ListTab } from "./listCardVocabulary";
+import { listCardAccounts, listCardNetworks, listCardRepeat, listCardReview, listCardStatus, listCardStatusInput, type ListTab } from "./listCardVocabulary";
 
 /** Events from the row's menus and dialogs (portalled, but bubbling through React) never open the row. */
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
@@ -43,7 +49,7 @@ interface PostListRowProps {
  * mark, the time, one line of its copy, its first media and its status icon
  * (the word on hover) — so a whole day scans at a glance. A click (or Enter)
  * opens the post in the editor, as a card's Open in editor does; its "⋯" is
- * the card's own (`PostCardListMenu`, Open in editor,
+ * the card's own (`PostCardListMenu`, Open in editor, Publish now,
  * Duplicate, a sent post's Stats and Delete from, Move to Drafts, Move to
  * Archive, Back to Draft, Delete permanently, through `usePostCardActions` and
  * its dialogs) — one menu per row.
@@ -71,6 +77,7 @@ export function PostListRow({ post, tab, currentStatus, rows, connectors, onPost
   const accounts = listCardNetworks(post, listCardAccounts(post, rows, connectors), connectors);
   const time = at ? intl.formatTime(at, { hour: "numeric", minute: "2-digit" }) : null;
   const fullTime = at ? intl.formatDate(at, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
+  const repeat = listCardRepeat(statusInput.rows);
   const text = post.content.trim() || intl.formatMessage({ id: "calendar.card.empty", defaultMessage: "No text" });
   // A frozen delivery's approved attachments in their approved order (one that went out too), else the draft's.
   const live = cardMediaRows(rows ?? []);
@@ -79,12 +86,13 @@ export function PostListRow({ post, tab, currentStatus, rows, connectors, onPost
   const media = (frozen ?? post.media)
     .filter((m) => m.status === "uploaded")
     .map((m) => ({ url: m.publicUrl, mediaType: m.mediaType, ...(m.mediaType === "audio" && { name: m.fileName }) }));
-  const actions = useListRowActions(post, currentStatus, rows, connectors, onPostChange);
+  const { actions, publishNow, rootTextFor, xLinkPrice, xLinkBlockOpen, setXLinkBlockOpen } = useListRowActions(post, currentStatus, rows, connectors, onPostChange);
   // The newest delivery's Auto-plug, while it watches or once it ended (a canceled one says nothing).
   const plugRun = post.autoPlugRuns?.find((run) => run.status !== "canceled" && !run.deleted);
   // The card's dialogs mount with the row's first one opened (a day of rows mounts none), then stay for their close.
   const anyOpen = actions.isScheduleOpen || actions.showArchiveWarning || actions.cancelSchedule.impact !== null
-    || actions.showDeleteWarning || actions.showPostWarning || actions.isCustomizeDrawerOpen || !!actions.confirmConnector;
+    || actions.showDeleteWarning || actions.showPostWarning || actions.isCustomizeDrawerOpen || !!actions.confirmConnector
+    || actions.reviewConfirmActive || xLinkBlockOpen;
   const [dialogsMounted, setDialogsMounted] = useState(false);
   if (anyOpen && !dialogsMounted) setDialogsMounted(true);
   const open = () => actions.setIsScheduleOpen(true);
@@ -101,19 +109,36 @@ export function PostListRow({ post, tab, currentStatus, rows, connectors, onPost
         data-testid="post-list-row"
         data-post-id={post.id}
         onOpen={open}
-        lead={<CardAvatars rows={accounts} size={24} max={3} />}
+        // On a narrow phone three accounts and more are one and "+N", closer together: with a time and a repeat
+        // they left the copy no room (320-390px).
+        className="max-[400px]:gap-1.5"
+        lead={accounts.length > 2 ? (
+          <>
+            <CardAvatars rows={accounts} size={24} max={3} className="max-[400px]:hidden" />
+            <CardAvatars rows={accounts} size={24} max={1} className="min-[401px]:hidden" />
+          </>
+        ) : <CardAvatars rows={accounts} size={24} max={3} />}
+        // On a phone only as wide as its accounts: the empty rest of the slot is the copy's room.
+        leadClassName="w-[4.75rem] max-sm:w-auto"
         source={<CardSourceMark item={source} size={16} />}
         // A draft has no time: no "—" in its place; the Drafts tab keeps no slot for one.
         time={time || tab !== "draft" ? time : undefined}
         fullTime={fullTime}
+        // On a phone the time shows only while the post is still to go out.
+        phoneTime={STILL_TO_GO.has(kind) && "fit"}
         text={text}
         media={media}
-        marks={plugRun && <AutoPlugChip run={plugRun} className="max-w-[40%] shrink-0 max-sm:hidden" />}
+        marks={(
+          <>
+            {plugRun && <AutoPlugChip run={plugRun} className="max-w-[40%] shrink-0 max-sm:hidden" />}
+            {repeat && <RepeatNote interval={repeat.interval} until={repeat.until} iconOnly />}
+          </>
+        )}
         badge={<ClientReviewBadge review={listCardReview(post, rows)} wordClassName="max-sm:hidden" />}
         status={{ kind, failureCode, title: statusTitle }}
         end={
           <span className="flex shrink-0 items-center" onClick={stop} onKeyDown={stop}>
-            <PostCardListMenu post={post} order={model.menu} actions={actions} />
+            <PostCardListMenu post={post} order={model.menu} actions={actions} publishNow={publishNow} />
           </span>
         }
       />
@@ -127,22 +152,29 @@ export function PostListRow({ post, tab, currentStatus, rows, connectors, onPost
           effectiveConnectionId={post.socialConnectionId}
           onPostChange={onPostChange}
           actions={actions}
-          xLinkBlockOpen={false}
-          setXLinkBlockOpen={NOOP}
+          rootTextFor={rootTextFor}
+          xLinkPrice={xLinkPrice}
+          xLinkBlockOpen={xLinkBlockOpen}
+          setXLinkBlockOpen={setXLinkBlockOpen}
+          onMoveLinkToReply={() => {
+            setXLinkBlockOpen(false);
+            actions.openComposerAt("move_link");
+          }}
         />
       </span>}
     </>
   );
 }
 
+const STILL_TO_GO: ReadonlySet<CardStatusKind> = new Set(["scheduled", "reminder", "overdue"]);
 const NOOP = () => {};
 const DONE = async () => true;
 
 /**
- * `PostCard`'s post-level actions for a row: the status moves, delete and the
- * editor, with their confirmations. A row edits nothing in place, so the
- * card's inline-editing inputs (its text, thread, settings) are its saved
- * post's, and the account and publish actions are never offered here.
+ * `PostCard`'s post-level actions for a row: Publish now, the status moves,
+ * delete and the editor, with their confirmations. A row edits nothing in
+ * place, so the card's inline-editing inputs (its text, thread, settings) are
+ * its saved post's, and the account switch is never offered here.
  */
 function useListRowActions(
   post: Post,
@@ -153,8 +185,27 @@ function useListRowActions(
 ) {
   const { account, setAccount } = usePostCardAccount(post);
   const pendingPartsRef = useRef<PartInput[] | null>(null);
-  const [, setIsSaving] = useState(false);
-  return usePostCardActions({
+  // Where the post goes, as `PostCard` reads it: what is queued or on its way, else its accounts.
+  const { activeConnectionIdsByPost } = usePublishTask();
+  const sending = [...(activeConnectionIdsByPost[post.id] ?? []), ...(post.publishingConnectionIds ?? [])];
+  const queued = [...new Set([...liveDeliveryRows(rows ?? []).map((r) => r.socialConnectionId), ...sending])];
+  const targets = queued.length > 0 ? queued
+    : post.deliveredConnectionIds?.length ? post.deliveredConnectionIds : draftTargetConnectionIds(post, connectors);
+  const accountIds = targets.length > 0 ? targets : account.id ? [account.id] : [];
+  const settings = usePostCardSettings({ source: post, effectiveConnectionId: null, save: null });
+  // The X link fee of the account being published to is asked about first, as on the card.
+  const [xLinkBlockOpen, setXLinkBlockOpen] = useState(false);
+  const confirmConnectorState = useState<ConnectorResponse | null>(null);
+  const target = confirmConnectorState[0];
+  const rootTextFor = (id: string) =>
+    guardFirstPartFor({ post, targetConnectionId: id, cardEditsConnectionId: null, onScreenFirstPart: post.content });
+  const xLinkPrice = useXLinkPriceAcknowledgement({
+    enabled: true, proactive: false, loadPrice: xLinkBlockOpen,
+    eligibleIds: target?.platform === "x" && !post.replyTo && containsLink(rootTextFor(target.id)) ? [target.id] : [],
+    targetCount: 1,
+    setOpen: setXLinkBlockOpen,
+  });
+  const actions = usePostCardActions({
     post,
     currentStatus,
     onPostChange,
@@ -167,13 +218,20 @@ function useListRowActions(
     singleDeliveryConnectionId: null,
     account,
     setAccount,
-    settingsMap: {},
+    settingsMap: settings.settingsMap,
     seedConnection: NOOP,
     mergeSettingsFromServer: NOOP,
-    setIsSaving,
-    setXLinkBlockOpen: NOOP,
+    setIsSaving: NOOP,
+    setXLinkBlockOpen,
+    xLinkNeedsAcknowledgement: xLinkPrice.needsAcknowledgement,
     saveThread: DONE,
     flushBody: DONE,
     pendingPartsRef,
+    confirmConnectorState,
   });
+  const canPublish = connectors.length > 0 && sending.length === 0 && (!!post.content.trim() || post.media.length > 0);
+  return {
+    actions, rootTextFor, xLinkPrice, xLinkBlockOpen, setXLinkBlockOpen,
+    publishNow: canPublish ? () => actions.publishNow(accountIds) : undefined,
+  };
 }

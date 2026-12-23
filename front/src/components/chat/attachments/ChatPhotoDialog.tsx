@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { usePlanGate } from "@/components/billing/plans/usePlanGate"
-import { BookmarkPlus, Brush, Download, Loader2 } from "lucide-react"
+import { BookmarkPlus, Brush, Download, Frame, Loader2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useIntl } from "react-intl"
 import { toast } from "sonner"
@@ -17,6 +17,7 @@ import { formatDuration } from "@/components/post/media/mediaLayout"
 import type { ImageCardDetails } from "@/components/chat/cards/imageCardDetails"
 import { AddToPostMenu, AddToPostNoPostsLine } from "./AddToPostMenu"
 import { GeneratedImageInfo } from "./GeneratedImageInfo"
+import { useChatPhotoBackdrop } from "./useChatPhotoBackdrop"
 import { chatFileKind, chatPhotoLabel, chatPhotoName } from "./chatPhotoLabel"
 import { ElementsIcon } from "@/components/layout/app-nav"
 import { useAddAsElement } from "@/components/elements/useAddAsElement"
@@ -107,6 +108,8 @@ export function ChatPhotoDialog({ photo, onOpenChange, onCloseAutoFocus, onDelet
   const offersUpscale = !!videoActions && !!photo?.video && !!photo.url && canUpscale(photo.width, photo.height)
   // Change: the clip into the composer with an edit model; the words are typed in the chat.
   const offersChange = !!videoActions?.compose && !!photo?.video && !!photo.url && !photo.audio
+  const backdrop = useChatPhotoBackdrop()
+  const offersBackdrop = !!photo?.url && !photo.video && !photo.audio
   useHoldsViewer(photo !== null)
   const openLibrary = {
     label: intl.formatMessage({ id: "chat.attach.open_library", defaultMessage: "Open library" }),
@@ -213,6 +216,11 @@ export function ChatPhotoDialog({ photo, onOpenChange, onCloseAutoFocus, onDelet
       more={photo && (extra || offersChange || offersUpscale || (photo.url && !inLibrary) || (photo.url && !photo.audio)) && (
         <>
           {extra}
+          {offersBackdrop && (
+            <ViewerMenuItem testId="chat-photo-put-on-background" icon={<Frame aria-hidden />}
+              onSelect={() => backdrop.start(photo, () => onOpenChange(false))}
+              label={intl.formatMessage({ id: "backdrop.action", defaultMessage: "Put on a background" })} />
+          )}
           {offersChange && (
             <ViewerMenuItem testId="chat-photo-change" icon={<Brush aria-hidden />}
               onSelect={() => { onOpenChange(false); if (!openUpgrade("video_editing")) videoActions?.compose?.(changeVideoFill(photo, photo.seconds ?? null)) }}
@@ -244,6 +252,7 @@ export function ChatPhotoDialog({ photo, onOpenChange, onCloseAutoFocus, onDelet
       )}
     >
       {addAsElement.dialog}
+      {backdrop.dialog}
       {offersUpscale && photo && videoActions && (
         <UpscaleVideoDialog
           open={upscaling}

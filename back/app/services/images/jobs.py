@@ -449,13 +449,23 @@ def request_variants(
 ) -> list[tuple[ImageGeneration, bool]]:
     """``variants`` takes of one ask (1 to :data:`MAX_VARIANTS`, else 422 ``variants_out_of_range``), each its own
     generation by :func:`request_generation`: ``[(row, created)]`` in order. The first checks the hourly room and
-    the credits for all of them; on a post only the first takes ``replace_media_id``, the others are added."""
+    the credits for all of them; on a post only the first takes ``replace_media_id``, the others are added.
+
+    The first take runs and is charged by then, so a later one refused is no refusal of the ask: answered as one,
+    the user would start the whole ask again and pay for the first twice. It is left out, or stands as failed."""
     if not 1 <= int(variants or 1) <= MAX_VARIANTS:
         raise _refuse("variants_out_of_range")
     keys = variant_keys(idempotency_key, int(variants or 1))
     out = [request_generation(db, user, idempotency_key=keys[0], batch=len(keys), **request)]
     for key in keys[1:]:
-        out.append(request_generation(db, user, idempotency_key=key, **{**request, "replace_media_id": None}))
+        try:
+            out.append(request_generation(db, user, idempotency_key=key, **{**request, "replace_media_id": None}))
+        except HTTPException as exc:
+            logger.warning("AI image: a further take of %s not started: %s", keys[0], exc.detail)
+            db.rollback()
+            failed = by_key(db, user.id, key)
+            if failed is not None:
+                out.append((failed, True))
     return out
 
 

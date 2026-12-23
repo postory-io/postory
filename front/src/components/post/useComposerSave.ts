@@ -7,17 +7,18 @@ import { blankRootAllowed } from "@/components/post/composerTextIssue"
 import { useRouter } from "next/navigation"
 import { sameScheduleInstant, scheduleToIso } from "@/components/post/composerScheduleDiff"
 import { isSendableVariantId, scopeForVariantPayload } from "@/components/post/composerVariantScope"
-import { createPost, updatePost, duplicatePost, getPost, type PostPartsExtras } from "@/services/posts"
+import { createPost, updatePost, duplicatePost, getPost, type MediaSwap, type PostPartsExtras } from "@/services/posts"
 import { deleteMedia, reorderMedia } from "@/services/media"
 import { ApiError } from "@/services/apiError"
 import { containsLink } from "@/lib/xLinks"
+import { useComposerDraftAutosave } from "@/components/post/useComposerDraftAutosave"
 import { useXLinkPriceAcknowledgement } from "@/components/post/useXLinkPriceAcknowledgement"
-import { isOnPostsList, openPostsList } from "@/lib/postsListUrl"
+import { isOnPostsList, openPostsList, postsListPostUrl } from "@/lib/postsListUrl"
 import {
   composerErrorText, isPostChangedElsewhere, isServerFailure, MediaEditsNotSavedError, postChangedText,
   saveFailedKeepTextText, scheduleChangedText, scheduleFailedRetryText,
 } from "@/components/post/composerApiMessage"
-import type { Post, PartInput } from "@/types/post"
+import type { Post, PartInput, PostMedia } from "@/types/post"
 import type { ComposerValidationStage } from "@/components/post/composerContext"
 
 export function useComposerSave(ctx: ComposerValidationStage) {
@@ -29,8 +30,9 @@ export function useComposerSave(ctx: ComposerValidationStage) {
     connectionPlatformSettingsPayload, selectedScheduleAccounts, schedules, eventDate, newPostMedia,
     mediaIsUploading, mediaHasUploadErrors, resetState, contentValid,
     firstComment, firstCommentDelaySeconds, autoPlug, commentOverrides, variantConnectionIds,
-    heldPostAccounts, membershipEdited, planResolved, ensureDraftPostPromiseRef, setContentOverrides,
-    setPartsOverrides, setVersionBases, pendingMediaRemovalsRef, setSavedPost,
+    heldPostAccounts, membershipEdited, planResolved, ensureDraftPostPromiseRef, createdDraftRef, setContentOverrides,
+    setPartsOverrides, setVersionBases, pendingMediaRemovalsRef, setSavedPost, threadMedia, threadInitialParts,
+    repeatChoice,
   } = ctx
   const intl = useIntl()
   const router = useRouter()
@@ -46,12 +48,11 @@ export function useComposerSave(ctx: ComposerValidationStage) {
   const persistedSettings = () => persistedRef.current?.perConnectionSettings ?? initialPost?.perConnectionSettings
   // The copy this opening edits: the last save's answer,
   // else the post as it opened. The save sends it, so a tab left open on an
-  // older copy is refused instead of overwriting a newer one. None for a draft
-  // this opening created (nothing else has it yet).
-  const editedFromVersion = (): string | undefined => {
-    const base = persistedRef.current ?? initialPost
-    return base && base.id === draftPostIdRef.current ? base.editVersion : undefined
-  }
+  // older copy is refused instead of overwriting a newer one; so is a draft a
+  // first file made here, once another tab or an AI app has changed it.
+  const editedFromVersion = (): string | undefined =>
+    [persistedRef.current, createdDraftRef.current, initialPost]
+      .find((base) => base && base.id === draftPostIdRef.current)?.editVersion
   // The date a save writes: only one this opening changed.
   // A date still the one the post opened on is left out, so a tab left open
   // never moves the post back from where another tab, the board or an AI app
@@ -62,6 +63,24 @@ export function useComposerSave(ctx: ComposerValidationStage) {
   const changedEventDate = (iso: string | undefined): string | undefined => {
     if (!iso || !initialPost || initialPost.id !== draftPostIdRef.current) return iso
     return sameScheduleInstant(iso, initialPost.eventDate) ? undefined : iso
+  }
+
+  // An autosave runs on its own: the date and the Auto-plug go with one only when they changed here since the last
+  // time, so typing in this tab never undoes what another tab, the calendar or an AI app set meanwhile (neither is
+  // in the edit version that refuses a stale text).
+  const autosavedRef = useRef<{ id: string; date?: string; plug: string } | null>(null)
+  const autosaveAside = (id: string, iso: string | undefined) => {
+    const created = createdDraftRef.current?.id === id ? createdDraftRef.current : null
+    const last = autosavedRef.current?.id === id ? autosavedRef.current
+      : created ? { id, date: created.eventDate, plug: JSON.stringify(created.autoPlug ?? null) } : null
+    const next = { id, date: iso, plug: JSON.stringify(autoPlugToSave(autoPlug) ?? null) }
+    return {
+      next,
+      fields: {
+        ...(last?.date && iso && sameScheduleInstant(iso, last.date) ? { eventDate: undefined } : {}),
+        ...(last?.plug === next.plug ? { autoPlug: undefined } : {}),
+      },
+    }
   }
 
   /* ─── Submit handlers ─── */
@@ -79,6 +98,18 @@ export function useComposerSave(ctx: ComposerValidationStage) {
           (p) => p.content.trim().length > 0 || p.mediaIds.length > 0,
         )
       : collapsedParts()
+  }
+
+  /** The kept files whose picture this save changes (`PostMedia.stagedAssetId`); one sent twice changes nothing more. */
+  const stagedSwaps = (parts: PartInput[] | undefined): MediaSwap[] => {
+    const items = new Map<string, PostMedia>(
+      [...threadInitialParts.flatMap((part) => part.media), ...threadMedia, ...newPostMedia].map((item) => [item.id, item]),
+    )
+    const kept = parts ? parts.flatMap((part) => part.mediaIds) : newPostMedia.map((item) => item.id)
+    return kept.flatMap((id) => {
+      const staged = items.get(id)?.stagedAssetId
+      return staged ? [{ media_id: id, asset_id: staged }] : []
+    })
   }
 
   const priceTargetIds = [...variantConnectionIds].filter((id) => ctx.selectedPublishAccounts.has(id) || ctx.scheduleModeForAccount(id) !== "reminder")
@@ -126,7 +157,7 @@ export function useComposerSave(ctx: ComposerValidationStage) {
     }
   }
 
-  const writeContent = async (useScheduleAsEventDate: boolean): Promise<Post> => {
+  const writeContent = async (useScheduleAsEventDate: boolean, onlyDraft = false): Promise<Post> => {
     // Ghost posts are single-part by definition — never persist thread parts
     // (but a stored thread still has to be collapsed back to one part).
     const submitParts = newPostIsGhost ? collapsedParts() : buildSubmitParts()
@@ -171,6 +202,8 @@ export function useComposerSave(ctx: ComposerValidationStage) {
       await ensureDraftPostPromiseRef.current.catch(() => null)
     }
 
+    const mediaSwaps = stagedSwaps(submitParts)
+
     if (sessionId && onApplyContent && draftPostIdRef.current) {
       // Studio's session post PUT synchronizes its shadow under one edit lease.
       // Updating the shadow first and the card second could lose the edit when
@@ -184,6 +217,7 @@ export function useComposerSave(ctx: ComposerValidationStage) {
         connectionPlatformSettings: connectionPlatformSettingsPayload,
         eventDate: eventDateIso,
         ...(membershipEdited ? { targetConnectionIds: buildExtras().targetConnectionIds } : {}),
+        mediaSwaps,
         connectors,
       })
       // The first comment is the card's saved draft's own field (the session PUT
@@ -207,6 +241,7 @@ export function useComposerSave(ctx: ComposerValidationStage) {
       const {
         connectionContentOverrides: overridePayload, connectionPartsOverrides: partsOverridePayload,
       } = versionPayload({ contentOverrides, partsOverrides, stored: persistedSettings(), connectors })
+      const aside = onlyDraft ? autosaveAside(draftPostIdRef.current, eventDateIso) : null
       const updated = await updatePost(draftPostIdRef.current, {
         content: part1Content,
         parts: submitParts,
@@ -222,8 +257,12 @@ export function useComposerSave(ctx: ComposerValidationStage) {
         connectionPartsOverrides: partsOverridePayload,
         connectionPlatformSettings: connectionPlatformSettingsPayload,
         ...buildExtras(),
+        ...aside?.fields,
+        mediaSwaps,
         expectEditVersion: editedFromVersion(),
+        ...(onlyDraft ? { expectStatus: "draft" as const } : {}),
       })
+      if (aside) autosavedRef.current = aside.next
       serverIsThreadRef.current = updated.isThread
       persistedRef.current = updated
       return updated
@@ -268,6 +307,22 @@ export function useComposerSave(ctx: ComposerValidationStage) {
       if (ensureDraftPostPromiseRef.current === createdId) ensureDraftPostPromiseRef.current = null
     }
   }
+
+  // Typed after a first file or a tag made the draft: the draft takes it too, so a closed or reloaded page keeps
+  // the text. Only that draft, and only until the user's own save: what follows one may be a schedule.
+  const typedParts = isThread ? threadPartsRef.current : [{ content: newPostContent, mediaIds: [] }]
+  const { settleAutosave, stopAutosave } = useComposerDraftAutosave({
+    draftId: ctx.open && !ctx.isEditMode && !sessionId ? ctx.draftPostId : null,
+    content: JSON.stringify([
+      typedParts, contentOverrides, partsOverrides, firstComment, firstCommentDelaySeconds, commentOverrides, autoPlug,
+      connectionPlatformSettingsPayload, newPostConnectionId, [...variantConnectionIds], newPostTopicTag, newPostCommunityId,
+      newPostShareWithFollowers, newPostIsGhost, eventDate,
+    ]),
+    // A thread's save names each part's files: one on its way would be left out.
+    paused: ctx.isBusy || !!ctx.savedPost || !typedParts.some((part) => part.content.trim())
+      || (mediaIsUploading && (isThread || serverIsThreadRef.current)),
+    write: () => writeContent(false, true),
+  })
 
   /**
    * What the save owes the post's files once it went through.
@@ -330,6 +385,7 @@ export function useComposerSave(ctx: ComposerValidationStage) {
     const submitParts = newPostIsGhost ? collapsedParts() : buildSubmitParts()
     const shared = (submitParts && submitParts.length > 0 ? submitParts : [{ content: newPostContent }])
       .map((part) => part.content.trim())
+    await settleAutosave()
     const written = await writeContent(useScheduleAsEventDate)
     // The text is on the server now, whatever a later step does.
     setSavedPost(written)
@@ -394,11 +450,15 @@ export function useComposerSave(ctx: ComposerValidationStage) {
     return false
   }
 
-  const handleSavePost = async () => {
+  // Persists the post content/media/eventDate without creating any
+  // scheduled_posts rows. The schedule UI (always visible) is ignored for this
+  // action; user can schedule the resulting draft later. Answers the draft's id
+  // once it is saved. With nothing said: the save before a checkout, which leaves the page.
+  const saveDraftQuietly = async (onSaved?: (saved: Post) => void): Promise<string | undefined> => {
     if (!ensureMediaUploadsFinished()) return
     if (!contentValid) return
     if (xLinkViolation()) {
-      xLinkPrice.guard(() => void handleSavePost())
+      xLinkPrice.guard(() => void saveDraftQuietly(onSaved))
       return
     }
     setIsCreating(true)
@@ -407,32 +467,7 @@ export function useComposerSave(ctx: ComposerValidationStage) {
       resetState()
       onOpenChange(false)
       onPostCreated(saved.id)
-    } catch (err) {
-      // Surface the failure — silently swallowing it left the user believing the
-      // draft saved while the modal stayed open with their content intact.
-      showSaveError(err, intl.formatMessage({ id: "composer.toast.save_post_failed", defaultMessage: "Failed to save post" }))
-    } finally {
-      setIsCreating(false)
-    }
-  }
-
-  // Explicit "Save as Draft": persists the post content/media/eventDate without
-  // creating any scheduled_posts rows. The schedule UI (always visible) is
-  // ignored for this action; user can schedule the resulting draft later. Answers the draft's id
-  // once it is saved.
-  const handleSaveDraft = async (): Promise<string | undefined> => {
-    if (!ensureMediaUploadsFinished()) return
-    if (!contentValid) return
-    if (xLinkViolation()) {
-      xLinkPrice.guard(() => void handleSaveDraft())
-      return
-    }
-    setIsCreating(true)
-    try {
-      const saved = await writeContentToServer(false)
-      resetState()
-      onOpenChange(false)
-      onPostCreated(saved.id)
+      onSaved?.(saved)
       return saved.id
     } catch (err) {
       showSaveError(err, intl.formatMessage({ id: "composer.toast.save_draft_failed", defaultMessage: "Failed to save draft" }))
@@ -440,6 +475,33 @@ export function useComposerSave(ctx: ComposerValidationStage) {
       setIsCreating(false)
     }
   }
+
+  // The user's own "Save draft" / "Save text only": it says what was saved, the
+  // draft's day (its card may be outside the week on screen), and that a repeat
+  // picked with no schedule was not kept.
+  const handleSaveDraft = () => saveDraftQuietly((saved) => {
+    const textOnly = saved.status !== "draft"
+    toast.success(
+      textOnly
+        ? intl.formatMessage({ id: "composer.toast.text_saved", defaultMessage: "Text saved" })
+        : intl.formatMessage(
+            { id: "composer.toast.draft_saved_for", defaultMessage: "Draft saved for {date}" },
+            { date: new Date(saved.eventDate).toLocaleDateString(intl.locale, { month: "short", day: "numeric" }) },
+          ),
+      {
+        ...(repeatChoice ? {
+          description: intl.formatMessage({ id: "composer.toast.repeat_not_kept", defaultMessage: "The repeat wasn't kept. Set it when you schedule." }),
+        } : {}),
+        // A Studio card's copy is hidden from the list.
+        ...(sessionId || isOnPostsList() ? {} : {
+          action: {
+            label: intl.formatMessage({ id: "composer.toast.open_draft", defaultMessage: "Open" }),
+            onClick: () => openPostsList(router.push, postsListPostUrl(saved.id, textOnly ? undefined : "drafts")),
+          },
+        }),
+      },
+    )
+  })
 
   // "Add to Drafts" (session context): the post being edited is a hidden
   // session_shadow, so saving it alone never reaches the Drafts list. Persist
@@ -516,8 +578,8 @@ export function useComposerSave(ctx: ComposerValidationStage) {
   }
 
   return {
-    buildSubmitParts, xLinkViolation, xLinkViolationForIds, xLinkPrice, writeContentToServer, handleSavePost,
-    handleSaveDraft, handleAddToDrafts, handleApplyChanges, ensureDeliveryMediaReady, showSaveError,
+    buildSubmitParts, xLinkViolation, xLinkViolationForIds, xLinkPrice, writeContentToServer,
+    handleSaveDraft, saveDraftQuietly, stopAutosave, handleAddToDrafts, handleApplyChanges, ensureDeliveryMediaReady, showSaveError,
     editedFromVersion, wroteRef,
   }
 }

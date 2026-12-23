@@ -331,3 +331,9 @@ function renderWithCard(card: SessionPost, xAccount: typeof x) {
   const view = renderWith(ui(card), { auth: true, referenceData: true })
   return { rerender: (next: SessionPost) => view.rerender(ui(next)) }
 }
+
+it("heads a Discord server's card with its name", () => {
+  const server = makeConnector({ id: "conn-d", platform: "discord", platform_username: "", platform_display_name: "Tea Club" })
+  renderCard({ ...post, socialConnectionId: server.id }, { connectors: [server], boundConnectionId: server.id })
+  expect(screen.getAllByText("Tea Club").length).toBeGreaterThan(0)
+})

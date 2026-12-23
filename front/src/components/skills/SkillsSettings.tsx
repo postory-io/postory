@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Plus, SquareSlash } from "lucide-react";
+import { Loader2, Plus, RotateCw, SquareSlash } from "lucide-react";
 import { useIntl } from "react-intl";
 import { toast } from "sonner";
 
@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useAccessState } from "@/hooks/useAccessState";
 import { useSkills } from "@/hooks/useSkills";
-import { ApiError } from "@/services/api";
+import { ApiError, isLimitError } from "@/services/api";
 import { SKILL_NAME_MAX, type CreateSkillRequest, type Skill } from "@/types/skill";
 
 import { SkillCard } from "./SkillCard";
@@ -32,7 +32,7 @@ import { SkillForm } from "./SkillForm";
  */
 export function SkillsSettings() {
   const intl = useIntl();
-  const { skills, limit, isLoading, create, update, remove } = useSkills();
+  const { skills, limit, isLoading, loaded, failed, refresh, create, update, remove } = useSkills();
   const { planFirst } = useAccessState();
   // The form: open on a skill (edit) or on null (create); closed when undefined.
   const [editing, setEditing] = useState<Skill | null | undefined>(undefined);
@@ -41,17 +41,17 @@ export function SkillsSettings() {
 
   const atLimit = skills.length >= limit;
 
-  // ?edit=<id> (the pencil in the chat's skills popup) opens that skill's editor once the list loads.
+  // ?edit=<id> (the pencil in the chat's skills popup) opens that skill's editor once the list is read (a failed read keeps it for the retry).
   const editParamDone = useRef(false);
   useEffect(() => {
-    if (editParamDone.current || isLoading) return;
+    if (editParamDone.current || !loaded) return;
     editParamDone.current = true;
     const id = new URLSearchParams(window.location.search).get("edit");
     const skill = id ? skills.find((s) => s.id === id) : undefined;
     if (skill) setEditing(skill);
     // Dropped from the address, so a reload after closing the editor does not open it again.
     if (id) window.history.replaceState(window.history.state, "", window.location.pathname);
-  }, [isLoading, skills]);
+  }, [loaded, skills]);
 
   // A refusal is thrown back to the form, which says it.
   const save = async (draft: CreateSkillRequest) => {
@@ -82,6 +82,7 @@ export function SkillsSettings() {
       });
       toast.success(intl.formatMessage({ id: "skills.toast.duplicated", defaultMessage: "Skill duplicated" }));
     } catch (err) {
+      if (isLimitError(err)) return; // Its own dialog is open already (services/api.ts).
       toast.error(err instanceof ApiError && err.code === "skill_limit_reached"
         ? intl.formatMessage({ id: "skills.form.limit", defaultMessage: "You have the most skills you can keep. Delete one to add another." })
         : intl.formatMessage({ id: "skills.toast.duplicate_failed", defaultMessage: "Couldn’t duplicate the skill. Try again." }));
@@ -92,8 +93,8 @@ export function SkillsSettings() {
   const toggleEnabled = async (skill: Skill, enabled: boolean) => {
     try {
       await update(skill.id, { enabled });
-    } catch {
-      toast.error(intl.formatMessage({ id: "skills.toast.update_failed", defaultMessage: "Couldn’t save the skill. Try again." }));
+    } catch (err) {
+      if (!isLimitError(err)) toast.error(intl.formatMessage({ id: "skills.toast.update_failed", defaultMessage: "Couldn’t save the skill. Try again." }));
     }
   };
 
@@ -101,8 +102,8 @@ export function SkillsSettings() {
   const toggleAuto = async (skill: Skill, autoApply: boolean) => {
     try {
       await update(skill.id, { autoApply });
-    } catch {
-      toast.error(intl.formatMessage({ id: "skills.toast.update_failed", defaultMessage: "Couldn’t save the skill. Try again." }));
+    } catch (err) {
+      if (!isLimitError(err)) toast.error(intl.formatMessage({ id: "skills.toast.update_failed", defaultMessage: "Couldn’t save the skill. Try again." }));
     }
   };
 
@@ -156,6 +157,18 @@ export function SkillsSettings() {
         <div className="flex items-center justify-center py-12">
           <Loader2 className="size-6 animate-spin text-muted-foreground" />
         </div>
+      ) : failed ? (
+        <EmptyState
+          icon={SquareSlash}
+          title={intl.formatMessage({ id: "skills.gallery.failed", defaultMessage: "Couldn’t load your skills" })}
+          action={
+            <Button variant="outline" onClick={() => void refresh()}>
+              <RotateCw className="size-4" aria-hidden />
+              {intl.formatMessage({ id: "skills.gallery.retry", defaultMessage: "Retry" })}
+            </Button>
+          }
+          data-testid="skills-failed"
+        />
       ) : skills.length === 0 ? (
         <EmptyState
           icon={SquareSlash}

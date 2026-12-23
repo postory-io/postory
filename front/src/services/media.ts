@@ -97,6 +97,19 @@ export async function deleteMedia(
   })
 }
 
+/** The attached image shows the library image `assetId` at once: its place, part and alt text stay. */
+export async function changeMediaPicture(
+  postId: string,
+  mediaId: string,
+  assetId: string,
+  sessionId?: string,
+): Promise<PostMediaResponse> {
+  return apiRequest<PostMediaResponse>(
+    `/api/posts/${postId}/media/${mediaId}/picture${sessionId ? `?session_id=${encodeURIComponent(sessionId)}` : ""}`,
+    { method: "PUT", body: { asset_id: assetId } },
+  )
+}
+
 /** Reorder media items */
 export async function reorderMedia(
   postId: string,

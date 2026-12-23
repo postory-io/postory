@@ -1,12 +1,15 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react"
 import { beforeEach, expect, it, vi } from "vitest"
 import { toast } from "sonner"
-import { getPost, updatePost } from "@/services/posts"
+import { getPost, updatePost, updatePostStatus } from "@/services/posts"
+import { cancelScheduledPost } from "@/services/scheduled-posts"
 import { makePost, makeThreadPost } from "@/test/factories/posts"
 import { makeConnector, makeXConnector } from "@/test/factories/connectors"
-import { renderWithProviders, userEvent, within } from "@/test/render"
+import { makeScheduledPost } from "@/test/factories/scheduling"
+import { act, IntlWrapper, renderHook, renderWithProviders, userEvent, within } from "@/test/render"
 import type { Post } from "@/types/post"
 import { PostCard } from "./PostCard"
+import { usePostCardActions } from "./usePostCardActions"
 
 const publish = vi.hoisted(() => ({ dispatchPublish: vi.fn<(...args: unknown[]) => Promise<boolean>>(async () => true) }))
 vi.mock("sonner", async () => (await import("@/test/fakes/toast")).sonnerMock())
@@ -196,6 +199,26 @@ it("asks before posting a one-account draft and says it goes out now, then to th
   expect(within(confirm).getByText("Publishes now. You'll find it under Published.")).toBeInTheDocument()
 })
 
+it("publishes a post scheduled on its one account with no question about that schedule", async () => {
+  const x = makeXConnector({ id: "conn-x", platform_username: "alice" })
+  const post = makePost({ id: "p5", status: "scheduled", content: "Just X", socialConnectionId: x.id })
+  vi.mocked(getPost).mockResolvedValue(post)
+  renderWithProviders(
+    <PostCard
+      post={post} currentStatus="scheduled" onPostChange={vi.fn()} connectors={[x]}
+      scheduledPosts={[makeScheduledPost({ postId: post.id, socialConnectionId: x.id, status: "pending" })]}
+      vocabulary={{ preview: true }}
+    />,
+  )
+
+  await userEvent.click(screen.getByRole("button", { name: "More ways to place this post" }))
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Publish now…" }))
+  const confirm = await screen.findByRole("alertdialog")
+  expect(within(confirm).getByText(/The scheduled delivery is cancelled, so it goes out only once\./)).toBeInTheDocument()
+  await userEvent.click(within(confirm).getByRole("button", { name: "Post" }))
+  await waitFor(() => expect(publish.dispatchPublish).toHaveBeenCalledTimes(1))
+})
+
 it("offers no Post to or Edit & Schedule on a draft still publishing (part 2 waiting), read on load", async () => {
   // The Drafts card kept both while its thread waited on part 2; the server refuses them (409).
   const connector = makeXConnector({ id: "conn-a", platform_username: "alice" })
@@ -212,3 +235,41 @@ it("offers no Post to or Edit & Schedule on a draft still publishing (part 2 wai
 })
 
 // "Post to" an X account the card is not for still asks about the X link fee first.
+
+it("says where an archived post went, and says so when it could not be archived (review CALENDAR-08)", async () => {
+  const post = makePost({ id: "p-arch", content: "Old idea" })
+  const onPostChange = vi.fn()
+  renderWithProviders(<PostCard post={post} currentStatus="draft" onPostChange={onPostChange} connectors={[]} />)
+  vi.mocked(updatePostStatus).mockRejectedValueOnce(new Error("down"))
+  await userEvent.click(screen.getByRole("button", { name: "Move to Archive" }))
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn’t archive", { description: undefined }))
+  expect(toast.success).not.toHaveBeenCalled()
+  expect(onPostChange).not.toHaveBeenCalled()
+
+  await userEvent.click(screen.getByRole("button", { name: "Move to Archive" }))
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Post moved to archive"))
+  expect(onPostChange).toHaveBeenCalledTimes(1)
+})
+
+it("publishes nothing and says so when the other deliveries could not be cancelled", async () => {
+  const alice = makeXConnector({ id: "conn-a", platform_username: "alice" })
+  const post = makePost({ id: "p-pc", content: "Launch", status: "scheduled", socialConnectionId: alice.id })
+  const onPostChange = vi.fn()
+  const { result } = renderHook(() => usePostCardActions({
+    post, currentStatus: "scheduled", onPostChange, connectors: [alice],
+    scheduledPosts: [makeScheduledPost({ id: "sp-b", postId: post.id, socialConnectionId: "conn-b", status: "pending" })],
+    displayPlatform: "x", editedContent: post.content, showThreadBody: false, hasDeliveryContext: true,
+    singleDeliveryConnectionId: null, account: { id: alice.id, username: "alice", avatarUrl: null, platform: "x" },
+    setAccount: vi.fn(), settingsMap: {}, seedConnection: vi.fn(), mergeSettingsFromServer: vi.fn(), setIsSaving: vi.fn(),
+    setXLinkBlockOpen: vi.fn(), saveThread: async () => true, flushBody: async () => true, pendingPartsRef: { current: null },
+  }), { wrapper: IntlWrapper })
+  await act(async () => result.current.handleConfirmConnector(alice))
+  await waitFor(() => expect(result.current.showPostWarning).toBe(true))
+  vi.mocked(cancelScheduledPost).mockRejectedValueOnce(new Error("down"))
+  await act(() => result.current.handlePostAndCancelSchedules())
+  expect(toast.error).toHaveBeenCalledWith(
+    "Couldn't cancel the deliveries, so nothing was published", { description: undefined },
+  )
+  // The question stays open to try again; nothing went on to the Post confirm.
+  expect(result.current).toMatchObject({ showPostWarning: true, confirmConnector: null, isWarningLoading: false })
+})

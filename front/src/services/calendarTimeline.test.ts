@@ -333,6 +333,36 @@ describe("getTimelineRange", () => {
     expect(items.truncated).toBe(true);
   });
 
+  it("draws what went out on its real day, the plan kept for actions; what failed stays at its slot", async () => {
+    const out = new Date(2026, 6, 10, 9, 5).toISOString();
+    serveTimeline({ scheduled: [
+      { ...scheduledRow(1), status: "published", scheduled_at: new Date(2026, 6, 14, 15).toISOString(), published_at: out },
+      { ...scheduledRow(2), status: "failed", scheduled_at: new Date(2026, 6, 14, 15).toISOString() },
+      { ...scheduledRow(3), status: "published", scheduled_at: new Date(2026, 6, 14, 15).toISOString(), published_at: null },
+    ] });
+
+    const [went, failed, unrecorded] = await getTimelineRange("2026-07-01", "2026-07-31", null);
+
+    expect(went).toMatchObject({ date: "2026-07-10", startTime: "09:05:00", publishedAt: out });
+    expect(new Date(went.scheduledAt)).toEqual(new Date(2026, 6, 14, 15));
+    expect(failed).toMatchObject({ date: "2026-07-14", startTime: "15:00:00" });
+    expect(unrecorded).toMatchObject({ date: "2026-07-14", startTime: "15:00:00" });
+  });
+
+  it("names who wrote the post, not who scheduled it, as one identity", async () => {
+    serveTimeline({ scheduled: [
+      { ...scheduledRow(1), created_via: "web", post_created_via: "chat" },
+      { ...scheduledRow(2), created_via: "mcp", client_kind: "ai_app", client_label: "Claude", post_created_via: "web" },
+      { ...scheduledRow(3), created_via: "mcp", client_kind: "ai_app", client_label: "Claude", post_created_via: null },
+    ] });
+
+    const [agent, own, legacy] = await getTimelineRange("2026-07-01", "2026-07-31", null);
+
+    expect(agent.createdVia).toBe("chat");
+    expect([own.createdVia, own.clientKind, own.clientLabel]).toEqual(["web", undefined, undefined]);
+    expect(legacy).toMatchObject({ createdVia: "mcp", clientLabel: "Claude" });
+  });
+
   it("draws the window's Publish now deliveries, which have no scheduled row", async () => {
     const world = serveTimeline({
       direct: [

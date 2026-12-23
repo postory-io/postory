@@ -298,7 +298,7 @@ export function MentionAutocomplete({ textareaRef, connectionId, disabled = fals
                 {candidate.verified && <VerifiedBadge type="blue" />}
               </span>
             )}
-            <span className="block truncate text-muted-foreground">@{candidate.handle}</span>
+            <span className="ltr-run block truncate text-muted-foreground">@{candidate.handle}</span>
           </span>
         </div>
       ))}

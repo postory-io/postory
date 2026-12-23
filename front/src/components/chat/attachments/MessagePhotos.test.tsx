@@ -2,6 +2,7 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
+import { ChatVideoActionsProvider } from "@/components/chat/cards/ChatVideoActionsContext";
 import { MessageList } from "@/components/chat/MessageList";
 import { useChatPhotoViewerOpen } from "@/components/chat/attachments/ChatPhotoDialog";
 import { api } from "@/test/msw/base";
@@ -71,6 +72,15 @@ describe("MessageList photos", () => {
 
     expect(onDeletePhoto).toHaveBeenCalledWith(expect.objectContaining({ id: "p1" }));
     await waitFor(() => expect(screen.queryByTestId("chat-photo-dialog")).not.toBeInTheDocument());
+  });
+
+  it("offers a background on a sent image where the message box can take it", () => {
+    const messages: ChatMessage[] = [{ type: "user", content: "hi", timestamp: TS, attachments: [photo(1)] }];
+    const { unmount } = renderWithAuth(<MessageList messages={messages} />);
+    expect(screen.queryByTestId("message-photo-backdrop")).not.toBeInTheDocument();
+    unmount();
+    renderWithAuth(<ChatVideoActionsProvider value={{ sessionId: "s1", reload: vi.fn(), compose: vi.fn() }}><MessageList messages={messages} /></ChatVideoActionsProvider>);
+    expect(screen.getByTestId("message-photo-backdrop")).toHaveAccessibleName(/Put on a background/);
   });
 
   it("has no Delete where the chat cannot be changed", async () => {

@@ -77,10 +77,10 @@ export function ComposerActionBar({
       data-testid="composer-footer"
       className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line2 bg-panel px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shrink-0"
     >
-      <div className="flex items-center gap-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
         {left}
       </div>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 md:flex-none md:flex-nowrap">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 max-sm:basis-full md:flex-none md:flex-nowrap">
         {deliveryMediaStatus && (
           <span
             data-testid="composer-media-status"

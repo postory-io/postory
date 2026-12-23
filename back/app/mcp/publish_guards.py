@@ -18,7 +18,10 @@ user's accounts (``posts_service.load_delivered_connection_ids``):
   "Post now, keep deliveries" shape and the settlement path already carries it:
   ``archive_post_if_settled`` keeps the post ``scheduled`` while A's row is
   live, and the scheduled publisher's reconcile archives it after the last
-  delivery. Only a live schedule for THIS account is a ``conflict``;
+  delivery. A schedule for THIS account is replaced by the publish
+  (``services/publish/takeover``, "…"),
+  said as a
+  warning beside the preview; one being sent now is ``already_publishing``;
 * an archived post that was NEVER delivered was put away by hand — post-wide,
   restored from the Archive, as before.
 
@@ -41,10 +44,11 @@ from app.services.publish import (
     live_publish_claim,
     live_schedule_for,
 )
+from app.services.publish.takeover import holds_live_parts
 
 #: Post statuses an MCP publish-now may start from. ``scheduled`` is here
-#: because a schedule for ANOTHER account does not block this one; the
-#: publisher owns every status transition, so a tool never flips one.
+#: because a schedule never blocks a publish: another account's stays, this one's
+#: gives way.
 PUBLISHABLE_STATUSES = ("draft", "scheduled", "archived")
 
 
@@ -70,23 +74,27 @@ def require_no_partial_delivery(db, post, target) -> None:
             model.published_part_count > 0,
         ).order_by(model.created_at.desc()).first()
         if row is not None:
-            raise McpFailure(
-                "This delivery already has live thread parts. A new delivery "
-                "would repeat them; resume the original delivery in Postory.",
-                code="partial_delivery",
-                task_id=str(row.id),
-                delivery_kind=kind,
-                published_part_count=row.published_part_count,
-                platform_post_ids=[str(value) for value in (row.platform_post_ids or [])],
-                permalink=row.platform_post_url,
-                recovery_url=draft_url(post.id),
-                hint=(
-                    "Open the post in Postory and retry its failed publish. "
-                    "For a scheduled delivery, change the existing delivery's time. "
-                    "The original row keeps the live parts and resumes the remaining thread. "
-                    "allow_republish cannot override this recovery requirement."
-                ),
-            )
+            raise _partial_delivery(post, row, kind)
+
+
+def _partial_delivery(post, row, kind: str) -> McpFailure:
+    return McpFailure(
+        "This delivery already has live thread parts. A new delivery "
+        "would repeat them; resume the original delivery in Postory.",
+        code="partial_delivery",
+        task_id=str(row.id),
+        delivery_kind=kind,
+        published_part_count=row.published_part_count,
+        platform_post_ids=[str(value) for value in (row.platform_post_ids or [])],
+        permalink=row.platform_post_url,
+        recovery_url=draft_url(post.id),
+        hint=(
+            "Open the post in Postory and retry its failed publish. "
+            "For a scheduled delivery, change the existing delivery's time. "
+            "The original row keeps the live parts and resumes the remaining thread. "
+            "allow_republish cannot override this recovery requirement."
+        ),
+    )
 
 
 def already_delivered_to(db, post, target) -> Optional[str]:
@@ -141,26 +149,23 @@ def may_be_live_on(db, post, target) -> bool:
 
 
 def _require_no_conflict(db, post, target) -> None:
-    """The refusals no flag overrides: wrong status, queued or in flight here."""
+    """The refusals no flag overrides: wrong status, or in flight here."""
     if post.status not in PUBLISHABLE_STATUSES:
         raise McpFailure(
             f"Only a draft can be published; this post is {post.status}.",
             code="conflict",
         )
-    if post.status == "scheduled":
-        queued = live_schedule_for(db, post.id, target.id)
-        if queued is not None:
-            raise McpFailure(
-                "This post has a delivery scheduled for that account, so it "
-                "cannot also be published to it now.",
-                code="conflict",
-                scheduled_post_id=str(queued.id),
-                hint=(
-                    "cancel_scheduled that account's delivery (scheduled_post_id) "
-                    "first, then publish. Deliveries to other accounts are unaffected."
-                ),
-                hint_id="cancel_then_publish",
-            )
+    queued = live_schedule_for(db, post.id, target.id)
+    if queued is not None and queued.status == "publishing":
+        raise McpFailure(
+            "The scheduled delivery of this post to that account is being sent now.",
+            code="already_publishing",
+            scheduled_post_id=str(queued.id),
+            hint="list_scheduled shows how it ended.",
+            hint_id="scheduled_sending",
+        )
+    if queued is not None and holds_live_parts(queued):
+        raise _partial_delivery(post, queued, "schedule")
     in_flight = active_task_for(db, post.id, target.id)
     if in_flight is not None:
         raise McpFailure(
@@ -245,11 +250,12 @@ def preflight_publish_warnings(db, post, target) -> list[dict]:
     after they approved.
     """
     _require_no_conflict(db, post, target)
+    warnings = _replaces_schedule(db, post, target)
     found = _republish_kind(db, post, target)
     if found is None:
-        return []
+        return warnings
     refusal = _refusal_of(*found)
-    return [{
+    return [*warnings, {
         "field": "post_id",
         "code": refusal.code,
         "message": (
@@ -257,6 +263,23 @@ def preflight_publish_warnings(db, post, target) -> list[dict]:
             "allow_republish=true is passed."
         ),
         "message_id": f"republish_warning.{found[0]}",
+    }]
+
+
+def _replaces_schedule(db, post, target) -> list[dict]:
+    """What this account's queued delivery meets: publishing now takes its place."""
+    from app.mcp.common import iso
+
+    queued = live_schedule_for(db, post.id, target.id)
+    if queued is None:
+        return []
+    at = iso(queued.scheduled_at)
+    return [{
+        "field": "scheduled_at",
+        "code": "replaces_schedule",
+        "message": f"This post is scheduled to that account for {at}. Publishing it now cancels that delivery.",
+        "scheduled_post_id": str(queued.id),
+        "scheduled_at": at,
     }]
 
 
@@ -337,9 +360,9 @@ def require_schedulable(db, post, target, *, allow_republish: bool = False) -> N
         return
     permalink = already_delivered_to(db, post, target)
     if permalink is not None:
-        from app.mcp.default_account import label_for
+        from app.mcp.default_account import label
 
-        account = label_for(target.platform, target.platform_username)
+        account = label(target)
         raise McpFailure(
             f"This post has already been published to {account or 'that account'}.",
             code="already_published",

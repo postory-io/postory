@@ -225,7 +225,7 @@ def media_origins() -> list[str]:
 
 def counting_unit(platform: Optional[str]) -> str:
     found = provider(platform)
-    return "graphemes" if found is not None and found.text.counting == "graphemes" else "characters"
+    return found.text.unit if found is not None else "characters"
 
 
 def can_thread(platform: Optional[str]) -> bool:
@@ -457,6 +457,7 @@ def viewless_platforms() -> tuple[str, ...]:
 COUNTING_NOTES = {
     "x_weighted": "weighs a link 23, an emoji or CJK 2",
     "graphemes": "counts graphemes",
+    "mastodon_weighted": "counts graphemes, a link 23 and @user@server as @user",
     "utf16": "counts an emoji 2 or more and a styled (math-bold) letter 2",
 }
 

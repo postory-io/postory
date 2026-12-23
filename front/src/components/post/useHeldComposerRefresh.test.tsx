@@ -63,6 +63,7 @@ function Card({ post, onPostChange }: { post: Post; onPostChange: () => void }) 
   const [isScheduleOpen, setIsScheduleOpen] = useState(true)
   const actions: Partial<PostCardActions> = {
     activeSchedules: [],
+    otherSchedules: [],
     confirmConnector: null,
     isScheduleOpen,
     setIsScheduleOpen,

@@ -43,6 +43,8 @@ RARE: dict[str, str] = {
     "support": "a message to the Postory team",
     "audio": "a song or other audio of Media taken into this chat as it is, or edited: trimmed, a part cut out, "
              "joined, repeated to a length, faded, made an MP3 (laid on a video: video edit_parts)",
+    "backdrop": "a photo or screenshot put as it is on a background (their brand one, a ready-made or a new one) with "
+                "margins, rounded corners and a shadow; those changed, or the background taken off",
     "data": "an account's data (X, Threads, Bluesky): its latest posts and numbers fetched or the fetch stopped, its "
             "writing profile rebuilt, automatic updates on or off",
 }

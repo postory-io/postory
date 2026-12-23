@@ -180,3 +180,5 @@ class ConnectionTextLimits(BaseModel):
     limit: int
     publish_limit: int
     tier: Optional[Literal["premium", "free", "unknown"]] = None
+    #: What a link counts as on the account's own server (Mastodon); None: the network's own rule.
+    url_chars: Optional[int] = None

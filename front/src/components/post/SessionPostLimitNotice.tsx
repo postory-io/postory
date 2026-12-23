@@ -9,7 +9,7 @@ import { studioMutationError } from "@/lib/studioMutationError"
 import { platformLabel } from "@/components/post/scheduleRowInsight"
 import { resolveAccountParts, sharedPartsOf } from "@/lib/accountParts"
 import { canThread } from "@/types/post"
-import { postLength } from "@/lib/postLength"
+import { accountPostLength } from "@/components/post/sessionPostLimits"
 import type { SessionDetail, SessionPost } from "@/types/session"
 import type { ConnectorResponse } from "@/types/connector"
 
@@ -66,7 +66,7 @@ export function SessionPostLimitNotice({
       const fittedParts = fitted
         ? resolveAccountParts(sharedPartsOf(fitted), { parts: own?.partsOverride, text: own?.contentOverride }, connector.platform)
         : []
-      if (fittedParts.length === 0 || fittedParts.some((part) => postLength(connector.platform, part) > accountLimit)) {
+      if (fittedParts.length === 0 || fittedParts.some((part) => accountPostLength(connector, part) > accountLimit)) {
         toast.error(formatMessage({ id: "post_studio.post.split_to_fit_failed", defaultMessage: "Couldn't split the post. Shorten it and try again." }))
         return
       }

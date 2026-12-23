@@ -15,7 +15,7 @@ import type { DraftsFeed } from "./useDraftsFeed";
 export function useDraftDeepLinks(filters: DraftFilters, feed: DraftsFeed) {
   const intl = useIntl();
   const { searchParams, statusParam, focusParam, repurposeParam, filterConnectionId, handleSelectFilterConnection } = filters;
-  const { posts, setPosts, isLoading, isRefetching, refreshRowsForPosts, isListLoadInFlight, listLoads } = feed;
+  const { posts, setPosts, isLoading, isRefetching, loadError, refreshRowsForPosts, isListLoadInFlight, listLoads } = feed;
   const [focusedPostId, setFocusedPostId] = useState<string | null>(null)
   const focusHandledRef = useRef<string | null>(null)
   const focusTimerRef = useRef<number | null>(null)
@@ -63,7 +63,8 @@ export function useDraftDeepLinks(filters: DraftFilters, feed: DraftsFeed) {
     // below for this very post) replaces the list when it lands: wait for it,
     // or the post prepended now is gone again. Its end (`listLoads`) re-runs
     // this effect.
-    if (isLoading || isRefetching || isListLoadInFlight()) return
+    // A list that failed to load waits for its Retry.
+    if (isLoading || isRefetching || loadError || isListLoadInFlight()) return
 
     const id = focusParam
     focusHandledRef.current = id
@@ -134,6 +135,7 @@ export function useDraftDeepLinks(filters: DraftFilters, feed: DraftsFeed) {
     focusParam,
     isLoading,
     isRefetching,
+    loadError,
     posts,
     statusParam,
     filterConnectionId,

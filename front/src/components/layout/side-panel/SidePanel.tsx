@@ -29,6 +29,8 @@ interface SidePanelProps {
   renderBody: (place: SidePanelPlace) => ReactNode;
   /** The panel's own action at its head's end, and in the Sheet's head (Media's New folder). */
   headEnd?: ReactNode;
+  /** What the page is narrowed to, on the collapsed toggle (`SidePanelHead`). */
+  marker?: ReactNode;
   /** No panel and no column (a read-only preview of a session). */
   hidden?: boolean;
   /** The page's wrapper, which carries `--side-panel-inset`: `contents` unless the page needs a box. */
@@ -54,7 +56,7 @@ interface SidePanelProps {
  * page's own edge.
  */
 export function SidePanel({
-  state, title, toggleLabels, testId, renderBody, headEnd, hidden = false, pageClassName = "contents", children,
+  state, title, toggleLabels, testId, renderBody, headEnd, marker, hidden = false, pageClassName = "contents", children,
 }: SidePanelProps) {
   const bodyId = useId();
   const { pinned, pinnedOpen, peek, expanded, ref: cardRef, toggleRef, onToggleClick, toggleAction, sheetOpen, setSheetOpen } = state;
@@ -101,6 +103,7 @@ export function SidePanel({
                   bodyId={bodyId}
                   testId={testId}
                   end={headEnd}
+                  marker={marker}
                 />
                 {expanded && (
                   // Its own width from the first frame, so rows never reflow while the panel unfolds.
@@ -141,20 +144,22 @@ export function SidePanel({
 /**
  * Opens a side panel's Sheet on phones, from the shell bar's start (the
  * page's `AppTopBar start`, shown below md only). `iconBelowSm`: its icon
- * alone below sm (its name stays the label).
+ * alone below sm (its name stays the label). `marker` beside the icon: what
+ * the page is narrowed to (an account's avatar), said in `name`.
  */
 export function SidePanelButton({
-  label, onClick, className, iconBelowSm,
-}: { label: string; onClick: () => void; className?: string; iconBelowSm?: boolean }) {
+  label, name = label, onClick, className, iconBelowSm, marker,
+}: { label: string; name?: string; onClick: () => void; className?: string; iconBelowSm?: boolean; marker?: ReactNode }) {
   return (
     <Button
       variant="ghost"
       size="sm"
       className={cn(iconBelowSm && "max-sm:has-[>svg]:px-2", className)}
       onClick={onClick}
-      aria-label={iconBelowSm ? label : undefined}
+      aria-label={iconBelowSm || name !== label ? name : undefined}
     >
       <PanelLeft className="size-4" strokeWidth={1.5} />
+      {marker != null && <span aria-hidden className="flex">{marker}</span>}
       <span className={cn(iconBelowSm && "max-sm:sr-only")}>{label}</span>
     </Button>
   );

@@ -90,10 +90,6 @@ def test_unknown_platform_never_skipped_by_cadence():
     assert pr._within_cadence(_conn("x", NOW), NOW) is False
 
 
-def test_active_user_window_is_seven_days():
-    assert pr.ACTIVE_USER_WINDOW_DAYS == 7
-
-
 # --------------------------------------------------------------------------- #
 # Mid-deploy schema mismatch
 # --------------------------------------------------------------------------- #
@@ -130,18 +126,8 @@ def test_sweep_swallows_mid_deploy_schema_mismatch(monkeypatch, caplog):
 
 
 def test_sweep_reports_completion_on_success(monkeypatch):
-    class _EmptySession:
-        def query(self, *_a, **_kw):
-            return SimpleNamespace(
-                join=lambda *a, **k: SimpleNamespace(
-                    filter=lambda *a, **k: SimpleNamespace(all=lambda: [])
-                )
-            )
-
-        def close(self):
-            pass
-
-    monkeypatch.setattr(pr, "SessionLocal", _EmptySession)
+    monkeypatch.setattr(pr, "SessionLocal", lambda: SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(pr, "_active_connections", lambda _db, _now: [])
     assert asyncio.run(pr.refresh_all_profiles()) is True
 
 

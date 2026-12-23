@@ -145,7 +145,7 @@ describe("Add as element", () => {
     expect(screen.queryByTestId("add-as-element")).toBeNull();
   });
 
-  it("a Media tile has it on hover and in its Create menu", async () => {
+  it("a Media tile has it in its Create menu", async () => {
     const onAddAsElement = vi.fn();
     const user = userEvent.setup();
     renderWithAuth(
@@ -154,11 +154,9 @@ describe("Add as element", () => {
           onDelete={vi.fn()} create={{ canCreatePost: true, onCreatePost: vi.fn(), onCreateInStudio: vi.fn(), onAddAsElement }} />
       </ul>,
     );
-    await user.click(screen.getByRole("button", { name: "Add as element: mia.jpg" }));
-    expect(onAddAsElement).toHaveBeenCalledTimes(1);
     await user.click(screen.getByTestId("media-tile-create"));
     await user.click(await screen.findByTestId("media-create-element"));
-    expect(onAddAsElement).toHaveBeenCalledTimes(2);
+    expect(onAddAsElement).toHaveBeenCalledTimes(1);
   });
 
   it("a video: a character, prop or location says Photos only, and only a brand or other element can take it", async () => {

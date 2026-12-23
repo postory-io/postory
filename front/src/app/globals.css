@@ -475,6 +475,10 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+  /* `text-left` on a table's head is `start` (scripts/css-logical.mjs), and a browser centres a `th` under `start`. */
+  :where(thead.text-left, thead tr.text-left) th {
+    text-align: inherit;
+  }
   /* Headings take the display face; a heading that sets its own font keeps it. */
   h1, h2, h3 {
     font-family: var(--disp);
@@ -511,6 +515,8 @@
 [dir="rtl"] :is(input[type="email"], input[type="url"], input[type="password"], input[type="tel"]) { text-align: right; }
 /* What a person wrote (a post, a message) takes its own direction, line by line, whatever the interface's. */
 [dir="rtl"] :is(textarea, input:not([type]), input[type="text"], input[type="search"], [contenteditable="true"], .whitespace-pre-wrap, .whitespace-pre-line, .whitespace-break-spaces) { unicode-bidi: plaintext; }
+/* An @handle or a "59 / 280" pair (class ltr-run) reads left to right, at the line's own start. */
+[dir="rtl"] .ltr-run { direction: ltr; unicode-bidi: isolate; text-align: right; }
 /* Arabic letters join and Thai marks stack: spacing made for Latin headings breaks them. */
 :is(:lang(ar), :lang(th)) * { letter-spacing: 0 !important; }
 /* Korean breaks between words, as it is written. */

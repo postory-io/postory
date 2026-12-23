@@ -191,15 +191,15 @@ async def preflight_publish(
     and `hint` to show the user. {creator_confirmed}: `tiktok_consent_required` is no
     fault: give the user its `preview_url`, where they confirm and that publishes
     it (no token). `warnings` never block: `already_published`
-    (to THIS account) means `publish_draft` needs `allow_republish=true`.
+    (to THIS account) means `publish_draft` needs `allow_republish=true`;
+    `replaces_schedule`: publishing now cancels its delivery queued there.
 
     **Posting pace, per account, no override:** 10 minutes apart, 30 per 24
     hours, no repeated text in 24 hours; a REPLY draft 1 minute apart, 50 per
     24 hours (a NEW reply: `answer_replies`). Every Postory delivery counts.
     Refused: `next_allowed_at`, when it may go or be scheduled.
 
-    Refused before any token: a schedule queued for THIS account
-    (`conflict`), a publish in progress (`already_publishing`), or the pace.
+    Refused before any token: a publish in progress (`already_publishing`), or the pace.
     Nothing is published[$,| or$] queued[$ or charged$] here.
     """
     refuse_retired("preflight_publish", scheduled_at=scheduled_at)
@@ -258,9 +258,9 @@ async def publish_draft(
     account: `already_publishing` with its `task_id`. Already delivered to it:
     `already_published` with the permalink, unless `allow_republish=true` posts
     it again deliberately. A failed partial thread is `partial_delivery` even
-    then; its `recovery_url` resumes without repeating live parts. A queued
-    schedule of this post for this account is `conflict` (cancel it first); other
-    accounts never block it. The posting pace is checked again. A dead token is
+    then; its `recovery_url` resumes without repeating live parts. This
+    account's queued schedule of the post is cancelled as it goes out now; other
+    accounts' stay. The posting pace is checked again. A dead token is
     refused with `reconnect_url` and `hint`: show both to the user.
     """
     caller = resolve_caller()
@@ -421,7 +421,8 @@ async def list_scheduled(
     the post in Postory; `get_draft` has the full parts.
 
     `include` (first page): `drafts` adds `drafts`, the listed accounts' drafts
-    whose `event_date` is in the range; `published` adds `published`, what went
+    whose `event_date` is in the range (`drafts_outside_range`: none is, but
+    others wait: `list_drafts`); `published` adds `published`, what went
     out in the range, publish-now too (no `since`: the 7 days before `until`).
 
     Page `next_cursor` as `cursor` while `has_more`, with the same status,

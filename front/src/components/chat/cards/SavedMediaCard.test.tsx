@@ -36,6 +36,16 @@ describe("SavedMediaCard", () => {
     expect(screen.getByTestId("saved-media-file").textContent).toContain("Cover.png");
   });
 
+  it("shows a picture put on a background at its own shape, opening as the chat's photo", () => {
+    mount([{
+      kind: "media_saved",
+      saved_files: [{ asset_id: "a3", name: "mrr on background.jpg", media_type: "image", url: "https://cdn.test/a3.jpg", chat_photo_id: "p2", photo_n: 2, width: 1790, height: 1190, large: true }],
+    }]);
+    expect(screen.queryByTestId("saved-media-file")).toBeNull();
+    const picture = screen.getByRole("button", { name: "Open Photo 2" });
+    expect(picture.querySelector("img")).toHaveAttribute("src", "https://cdn.test/a3.jpg");
+  });
+
   it("shows nothing for a card with no files", () => {
     mount([{ kind: "media_saved", saved_files: [] }]);
     expect(screen.queryByTestId("saved-media-card")).toBeNull();

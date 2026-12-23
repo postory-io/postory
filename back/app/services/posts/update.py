@@ -38,6 +38,7 @@ from .ownership import (
     prune_dead_variant_keys,
     resolve_variant_ids,
 )
+from .media_swap import apply_swaps
 from .parts import apply_thread_parts, resolve_thread_parts
 
 
@@ -274,6 +275,8 @@ def update_post(
                 detail="Ghost posts must be a single text post",
             )
         apply_thread_parts(db, post, new_parts, user.id)
+    if data.media_swaps:
+        apply_swaps(db, user, post, data.media_swaps)
 
     # The first comment, accounts' own comments and the composer's selected
     # accounts (``comment.py``); checked against each account's own limit below.

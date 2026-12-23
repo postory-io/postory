@@ -52,6 +52,6 @@
   "reply.changed": "שינויים",
   "reply.added": "נוסף",
   "reply.removed": "הוסר",
-  "reply.more": "ועוד {n} שינויים",
+  "reply.more": "ועוד {n}",
   "reply.chars": "{a} → {b} תווים"
 }

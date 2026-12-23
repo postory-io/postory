@@ -402,12 +402,19 @@ def run_send(caller, params: dict) -> dict:
             "kind": confirm_store.KIND_REPLIES,
             "grant_token_version": user.token_version or 0,
         }
-        consumed_here = (peeked is not None and peeked.get("state") == "consumed"
-                         and all(peeked.get(k) == v for k, v in expected.items()))
+        own = peeked is not None and all(peeked.get(k) == v for k, v in expected.items())
+        consumed_here = own and peeked.get("state") == "consumed"
         if peeked is None or consumed_here:
             replayed = _replay(db, caller, user, token)
             if replayed is not None:
                 return replayed
+        if own and peeked.get("state") == "pending":
+            # A reply that changed while its batch waits: the approval page offers no
+            # Allow for it any more, so "wait for the user" would wait for nothing.
+            for entry in peeked.get("items") or []:
+                post, target = post_and_target(
+                    db, caller, user, UUID(entry["post_id"]), UUID(entry["connection_id"]))
+                _reconfirm(db, caller, user, post, target, entry)
         record = spend_token(
             caller, user, token,
             kind=confirm_store.KIND_REPLIES, preview_tool=TOOL_NAME,

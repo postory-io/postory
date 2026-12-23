@@ -8,7 +8,7 @@ import type { PostMedia } from "@/types/post"
 type Intl = Pick<IntlShape, "formatMessage">
 
 /** A post type's name as the composer shows it: its words, else the catalog's label. */
-export function postTypeLabel(intl: Intl, platform: string, type: NetworkPostType): string {
+export function postTypeLabel(intl: Intl, platform: string, type: Pick<NetworkPostType, "id" | "label">): string {
   const words = NETWORK_SETTING_WORDS[`${platform}.post_type`]?.options?.[type.id]
   return words ? intl.formatMessage(words) : type.label
 }

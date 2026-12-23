@@ -33,7 +33,7 @@ class DraftsAnswer(Answer):
 
 
 class DraftAnswer(Answer):
-    post_id: Optional[str] = None
+    draft: dict[str, Any]
 
 
 @api_operation(scope=SCOPE_READ, tool_class=ToolClass.READ, title="Find a draft by its link")

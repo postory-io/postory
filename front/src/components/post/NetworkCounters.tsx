@@ -3,9 +3,8 @@
 import { useIntl, type IntlShape } from "react-intl"
 import { PlatformAvatar } from "@/components/ui/platform-avatar"
 import { cn } from "@/lib/utils"
-import { postLength } from "@/lib/postLength"
 import { useNetworks } from "@/contexts/NetworksContext"
-import { accountCharHardLimit, accountPublishCharLimit, platformDisplayName } from "@/components/post/sessionPostLimits"
+import { accountCharHardLimit, accountPostLength, accountPublishCharLimit, platformDisplayName } from "@/components/post/sessionPostLimits"
 import { GradientAiIcon } from "@/components/ui/gradient-ai-icon"
 import type { ConnectorResponse } from "@/types/connector"
 import { Hint } from "@/components/ui/tooltip"
@@ -19,7 +18,7 @@ export interface NetworkCounterItem {
 
 /** One account's count: its longest part, measured the way its network counts. */
 export function counterState({ connector, parts }: NetworkCounterItem) {
-  const count = Math.max(0, ...parts.map((text) => postLength(connector.platform, text)))
+  const count = Math.max(0, ...parts.map((text) => accountPostLength(connector, text)))
   // The account's own ceilings (`text_limits`): written for, and refused past.
   const soft = accountCharHardLimit(connector)
   const limit = accountPublishCharLimit(connector)
@@ -98,7 +97,12 @@ export function NetworkCounters({
             ? intl.formatMessage({ id: "composer.counters.x_premium_note", defaultMessage: "Longer needs X Premium" })
             : xPremium
               ? intl.formatMessage({ id: "composer.counters.x_premium_known", defaultMessage: "X Premium: up to {limit, number} characters" }, { limit: soft })
-              : undefined
+              : item.connector.contentWarningChars
+                ? intl.formatMessage(
+                  { id: "composer.counters.content_warning", defaultMessage: "The content warning takes {count, plural, one {# character} other {# characters}} of the limit" },
+                  { count: item.connector.contentWarningChars },
+                )
+                : undefined
         const Chip = onSelect ? "button" : "span"
         return (
           <li key={item.connector.id} className="contents">
@@ -122,7 +126,7 @@ export function NetworkCounters({
                 size={18}
                 badgeSize={18}
               />
-              <span aria-hidden="true" data-testid="network-counter-value">
+              <span aria-hidden="true" data-testid="network-counter-value" className="ltr-run">
                 {known
                   ? `${intl.formatNumber(count)} / ${intl.formatNumber(soft)}`
                   : intl.formatNumber(count)}

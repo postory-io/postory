@@ -255,7 +255,7 @@ def over_write_limit(db, user, state: Mapping[str, Any], session_post: Mapping[s
         if conn is None or conn.user_id != user.id or not can_thread(conn.platform):
             continue
         cap, texts = connection_limit(conn), account_texts(session_post, cid)[0]
-        longest = max((post_length(conn.platform, text or "") for text in texts), default=0)
+        longest = max((post_length(conn.platform, text or "", conn) for text in texts), default=0)
         if longest > cap:
             out.append({"account_id": cid, "length": longest, "limit": cap, "parts": len(texts)})
     return out

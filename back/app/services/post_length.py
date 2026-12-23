@@ -17,6 +17,9 @@
   assumes 280 for it.
 * **Threads** counts characters (code points), 500 per post.
 * **Bluesky** counts graphemes, 300 per post (``bluesky.core.grapheme_len``).
+* **Mastodon** counts graphemes too, a link with ``http(s)://`` as its server's
+  ``characters_reserved_per_url`` (23) and ``@user@server`` as ``@user``
+  (:func:`mastodon_length`), up to the server's own limit.
 * **LinkedIn** counts UTF-16 code units, 3,000 per post (its composer, measured
   11-21: an emoji is 2 or more — 👍 2, a family ZWJ emoji 8 —, a math-bold
   letter 2, a line break 1).
@@ -80,14 +83,19 @@ _EMOJI = regex.compile(
 
 
 @lru_cache(maxsize=1)
-def _url_re() -> "regex.Pattern":
+def _tld() -> str:
     lines = [
         line.split()
         for line in (Path(__file__).with_name("x_tlds.txt")).read_text("utf-8").splitlines()
         if line and not line.startswith("#")
     ]
     tlds = "|".join(sorted({t for line in lines for t in line}, key=len, reverse=True))
-    tld = f"(?:{tlds}|xn--[\\-0-9a-z]+)(?=[^0-9a-z@+\\-]|$)"
+    return f"(?:{tlds}|xn--[\\-0-9a-z]+)(?=[^0-9a-z@+\\-]|$)"
+
+
+@lru_cache(maxsize=1)
+def _url_re() -> "regex.Pattern":
+    tld = _tld()
     return regex.compile(
         r"(?<![a-z0-9@＠$#＃])"
         r"(?:"
@@ -145,6 +153,58 @@ def x_weighted_length(text: str) -> int:
     return total + _plain_weight(norm[pos:])
 
 
+#: What a server takes for a link when it names no ``characters_reserved_per_url`` of its own.
+MASTODON_URL_CHARS = 23
+#: Mastodon's ``Extractor::MAX_DOMAIN_LENGTH`` and longest link: past them the text counts as written.
+_MASTODON_MAX_DOMAIN = 253
+_MASTODON_MAX_URL = 4096
+_USERNAME = r"[a-z0-9_]+(?:[.\-]+[a-z0-9_]+)*"
+_HOST_LABEL = r"[\p{L}\p{M}\p{Nd}\p{Pc}]+"
+#: ``Account::MENTION_RE`` with a server named, and what makes ``Extractor`` drop one: what follows it.
+_MASTODON_MENTION = regex.compile(
+    rf"(?<![=/\w])@({_USERNAME})@({_HOST_LABEL}(?:[.\-]+{_HOST_LABEL})*)", regex.IGNORECASE)
+_NOT_AFTER_MENTION = regex.compile(rf"[@＠{_LATIN_ACCENTS}]|://", regex.IGNORECASE)
+
+
+@lru_cache(maxsize=1)
+def _mastodon_url_re() -> "regex.Pattern":
+    """Mastodon's ``valid_url`` (``config/initializers/twitter_regex.rb``) with the scheme required, as its
+    ``StatusLengthValidator`` reads it: X's domains, any character in the path but a space and a few signs."""
+    path = r"[^\p{White_Space}<>()?]"
+    paren = rf"\({path}+\)"
+    path_end = r"[^\p{White_Space}()?!*\"'「」<>;:=,.$%\[\]~&|@]"
+    uchars = r"\u00A0-\uD7FF\uF900-\uFDCF\uFDF0-\uFFEF\U00010000-\U000EFFFD"
+    return regex.compile(
+        rf"(?<![a-z0-9@＠$#＃])https?://(?:[\w\-]+\.)+{_tld()}(?::\d+)?"
+        rf"(?:/(?:(?:{path}|{paren})*(?:{path_end}|{paren}))?)?"
+        rf"(?:\?[a-z0-9!?*'();:&=+$/%#\[\]\-_.,~|@^{uchars}]*[a-z0-9_&=#/\-{uchars}])?",
+        regex.IGNORECASE,
+    )
+
+
+def mastodon_length(text: str, url_chars: int = MASTODON_URL_CHARS) -> int:
+    """``text``'s length as a Mastodon server counts it (``StatusLengthValidator``)."""
+    text = text or ""
+    out, pos = [], 0
+    urls = [m.span() for m in _mastodon_url_re().finditer(text)] if "://" in text else []
+    spans = [(start, end, "x" * url_chars) for start, end in urls if end - start <= _MASTODON_MAX_URL]
+    if "@" in text:
+        spans += [(m.start(), m.end(), f"@{m[1]}") for m in _MASTODON_MENTION.finditer(text)
+                  if len(m[2]) <= _MASTODON_MAX_DOMAIN and not _NOT_AFTER_MENTION.match(text, m.end())
+                  and not any(start < m.end() and m.start() < end for start, end in urls)]
+    for start, end, counted in sorted(spans):
+        out += [text[pos:start], counted]
+        pos = end
+    return grapheme_length("".join([*out, text[pos:]]))
+
+
+def mastodon_url_chars(account: Any) -> int:
+    """What the account's own server counts a link as."""
+    from app.services.networks.mastodon import instance_number
+
+    return instance_number(account, "characters_reserved_per_url") or MASTODON_URL_CHARS
+
+
 def grapheme_length(text: str) -> int:
     return len(regex.findall(r"\X", text or ""))
 
@@ -162,13 +222,16 @@ def _registry_counting(platform: Optional[str]) -> str:
     return provider.text.counting if provider is not None else "code_points"
 
 
-def post_length(platform: Optional[str], text: str) -> int:
-    """``text``'s length as ``platform`` counts it (its provider's ``text.counting``)."""
+def post_length(platform: Optional[str], text: str, account: Any = None) -> int:
+    """``text``'s length as ``platform`` counts it (its provider's ``text.counting``);
+    ``account``: the connection it goes to, whose Mastodon server says what a link counts as."""
     counting = _registry_counting(platform)
     if counting == "x_weighted":
         return x_weighted_length(text)
     if counting == "graphemes":
         return grapheme_length(text)
+    if counting == "mastodon_weighted":
+        return mastodon_length(text, mastodon_url_chars(account))
     if counting == "utf16":
         return utf16_length(text)
     return len(text or "")
@@ -230,6 +293,8 @@ _COUNTING_NOTES = {
                   "Latin/Cyrillic letters, digits, spaces and newlines 1.",
     "code_points": "Characters are Unicode code points. A link counts in full.",
     "graphemes": "Text counts in graphemes: an emoji is 1 and a link counts in full.",
+    "mastodon_weighted": f"Text counts in graphemes: an emoji is 1, a link with https:// {MASTODON_URL_CHARS} whatever its "
+                "length (a bare domain counts in full), @user@server only as @user; a content warning counts too.",
     "utf16": "Text counts in UTF-16 units: an emoji 2 or more, a Unicode-styled (math-bold) letter 2, "
              "plain letters, spaces and newlines 1.",
 }
@@ -256,6 +321,8 @@ __all__ = [
     "grapheme_length",
     "is_x_known_free",
     "is_x_premium",
+    "mastodon_length",
+    "mastodon_url_chars",
     "post_length",
     "publish_limit",
     "utf16_length",

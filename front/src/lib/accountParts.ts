@@ -33,6 +33,15 @@ export function resolveAccountParts<T>(
   return shared.length > 1 && postsOnePart(platform) ? shared.slice(0, 1) : shared
 }
 
+/** Of a post's accounts, the ones its shared text goes to: those with no version of their own. */
+export function sharedTextTargets(
+  accountIds: Iterable<string>,
+  contentOverrides: Record<string, unknown>,
+  partsOverrides: Record<string, unknown>,
+): string[] {
+  return [...accountIds].filter((id) => contentOverrides[id] === undefined && partsOverrides[id] === undefined)
+}
+
 /** Whether an account goes out with part 1 alone of the shared parts (no own version, a one-part network). */
 export function takesPartOneOnly(sharedCount: number, hasOwnVersion: boolean, platform: string | null | undefined): boolean {
   return sharedCount > 1 && !hasOwnVersion && postsOnePart(platform)

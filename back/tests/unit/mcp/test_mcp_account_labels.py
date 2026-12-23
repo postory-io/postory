@@ -97,6 +97,8 @@ def test_the_label_is_handle_and_network():
     assert label_for("threads", "postory.io") == "@postory.io · Threads"
     assert label_for("bluesky", "me.bsky.social") == "@me.bsky.social · Bluesky"
     assert label_for("x", None) is None and label_for("x", "  ") is None
+    assert label_for("discord", None, "Tea Club") == "Tea Club · Discord"
+    assert label_for("x", "acme", "Acme Inc") == "@acme · X"
 
 
 def test_an_account_without_a_handle_is_still_told_apart():

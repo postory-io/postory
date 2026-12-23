@@ -15,7 +15,7 @@ import type { PartInput, Post } from "@/types/post"
 import type { ConnectorResponse } from "@/types/connector"
 import type { ScheduledPost } from "@/types/scheduled-post"
 import type { SessionDetail, SessionPost } from "@/types/session"
-import type { ConnectionPlatformSettingsInput } from "@/services/posts"
+import type { ConnectionPlatformSettingsInput, MediaSwap } from "@/services/posts"
 
 export interface SessionPostUpdateOptions {
   /** A whole GET: its receipts and image cards (where each action and image stands now) too. */
@@ -189,6 +189,7 @@ export function useSessionPostSchedule({
       connectionPlatformSettings: Record<string, ConnectionPlatformSettingsInput>
       eventDate?: string
       targetConnectionIds?: string[]
+      mediaSwaps?: MediaSwap[]
       connectors?: readonly { id: string }[]
     },
   ) => {
@@ -227,6 +228,7 @@ export function useSessionPostSchedule({
       connectionPlatformSettings: scopeForVariantPayload(settings.connectionPlatformSettings, scope),
       eventDate: settings.eventDate,
       ...(targets !== undefined ? { targetConnectionIds: targets } : {}),
+      mediaSwaps: settings.mediaSwaps,
     } : {}
     const updatedSession = await updateSessionPost(
       sessionId,

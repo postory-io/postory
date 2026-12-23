@@ -220,7 +220,7 @@ def _makes_photo(actions: list, n: int, drawn: int) -> bool:
         return False
     before = actions[drawn - 1]
     kind = getattr(before, "kind", "")
-    return kind == "image" or (kind == "video" and getattr(before, "frame_at", None) is not None)
+    return kind in ("image", "backdrop") or (kind == "video" and getattr(before, "frame_at", None) is not None)
 
 
 async def run_video(ctx: Any, action: VideoAction, made: dict) -> AsyncIterator[ActionResult]:
@@ -1312,7 +1312,9 @@ async def _start(state: Any, card: dict, refused: str | None) -> tuple[bool, str
     _link_shadow(state, card, shadow)
     if generation is not None:
         card["video"]["price_credits"] = int(generation["price_credits"])  # the cap charged (a reference counted)
-    card["video"]["generation"] = generation if generation is not None else failed(code or "failed", card)
+        card["video"]["generation"] = generation
+    elif refused or not card["video"].get("generation"):  # else the refused start's own (its retry time)
+        card["video"]["generation"] = failed(code or "failed", card)
     return code is None, code
 
 

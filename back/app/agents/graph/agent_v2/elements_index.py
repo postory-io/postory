@@ -30,8 +30,8 @@ def _clean(value: Any) -> str:
 
 
 def load(user_id: Any, entries: list[dict]) -> list[dict]:
-    """``[{slug, name, category, text, photos, voice, places, props, not_for_seedance}]`` of the user's items, most
-    recently used first; ``not_for_seedance``: a character with a picture that is not Seedream's from words alone;
+    """``[{slug, name, category, text, photos, images, voice, places, props, not_for_seedance}]`` of the user's items,
+    most recently used first (``images``: how many files it has); ``not_for_seedance``: a character with a picture that is not Seedream's from words alone;
     ``photos``: the numbers of this chat's photos that are its files; a character's own ``voice`` slug and its
     ``places`` and ``props`` slugs (``elements.Links``)."""
     from app.database import SessionLocal
@@ -68,7 +68,7 @@ def load(user_id: Any, entries: list[dict]) -> list[dict]:
         photos = sorted({n for a in row.asset_ids or [] for n in numbers.get(str(a), [])})
         out.append({"slug": row.slug, "name": _clean(row.name), "category": row.category,
                     "text": _clean(row.text)[:TEXT_CHARS], "photos": photos,
-                    "voice": voices.get(row.id) or "", "places": places.get(row.id) or [],
+                    "images": len(row.asset_ids or []), "voice": voices.get(row.id) or "", "places": places.get(row.id) or [],
                     "props": props.get(row.id) or [],
                     "not_for_seedance": row.category == "character"
                     and any(str(a) not in drawn for a in row.asset_ids or [])})
@@ -123,8 +123,13 @@ def elements_block(state: Any) -> str:
         "What they saved to reuse (characters, places, props, brand, voices, other), as of this message. Someone or "
         "something they mean (\"this girl\", \"our room\", \"the avatar we made\", \"my voice\") is the item here — "
         "by its photo of this chat, its category or its text — named by its @slug in every prompt, script and reply "
-        "(an @slug in an image or video prompt brings its files); never a name you make up, nor an offer to save "
-        "what is already here. Its whole text and images: get_my_settings part elements with its slug.\n"
+        "(an @slug in an image or video prompt brings its files: the saved picture itself is drawn from, so never "
+        "describe its look instead); never a name you make up, nor an offer to save "
+        "what is already here. Messages are often dictated: a name may come misheard, misspelled, translated, inflected "
+        "or split in two (\"an a's voice\", \"голос Ані\" for @anna-voice) — take the item that sounds or means "
+        "closest, no question; ask only when two fit as well. Nothing here fits and more are saved: read them all "
+        "(get_my_settings part elements) before saying there is none. Its whole text and images: get_my_settings part "
+        "elements with its slug.\n"
         "A character's [own voice] is the voice it speaks in, in every video: never ask which voice, never put in "
         "another unless they name one; the video brings it by itself and the script names it where the character "
         "speaks. Its [places] only say where it belongs: none is used by default. A video of their character whose "

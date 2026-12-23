@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest"
 
 import {
   cancelledScheduledPost,
+  makeConnector,
   makePost,
   makeScheduledPost,
   makeThreadPost,
@@ -104,6 +105,14 @@ describe("delivery identity on the Scheduled tab", () => {
     expect(multiLabels().length).toBeGreaterThan(0)
     expect(body()).toHaveAttribute("readonly")
   })
+})
+
+test("a Discord server's card is headed by the server's name, never the signed-in user's", () => {
+  const server = makeConnector({ id: "conn-d", platform: "discord", platform_username: "", platform_display_name: "Tea Club" })
+  const post = makePost({ id: "p1", status: "draft", socialConnectionId: server.id, socialConnectionUsername: "", socialConnectionPlatform: "discord" })
+  renderWithProviders(<PostCard post={post} currentStatus="draft" onPostChange={vi.fn()} connectors={[server]} />)
+  expect(screen.getAllByText("Tea Club").length).toBeGreaterThan(0)
+  expect(screen.queryByText("Tester")).not.toBeInTheDocument()
 })
 
 describe("a draft an AI app made for several accounts", () => {
@@ -539,7 +548,7 @@ describe("a Published tab card (publishedAt set)", () => {
 
     const strip = screen.getByTestId("published-deliveries")
     expect(within(strip).getByTestId("published-delivery-link")).toHaveAttribute("href", "https://x.com/alice/status/9")
-    expect(within(strip).getByTestId("published-delivery-via")).toHaveTextContent("On schedule")
+    expect(within(strip).getByTestId("published-delivery-via")).toHaveTextContent("Via scheduler")
     expect(screen.getAllByTestId("published-delivery")).toHaveLength(1)
     expect(screen.queryByRole("button", { name: /posted/i })).toBeNull()
   })

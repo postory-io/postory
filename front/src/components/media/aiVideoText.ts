@@ -46,7 +46,7 @@ export function aiVideoToolSummary(kind: "model" | "upscaler" | "changer", tool:
     case "model:seedance-2.5-draft":
       return intl.formatMessage({ id: "ai_video.model_summary_seedance_draft", defaultMessage: "Seedance 2.5 as a cheap 480p draft: keep the take you like, then recreate it in 1080p and save most of the price." })
     case "model:happywan":
-      return intl.formatMessage({ id: "ai_video.model_summary_happywan", defaultMessage: "Real people from their own photo, beside your product, place and voice. Up to 45 s in one take. Slower: 5-15 minutes; small print can blur." })
+      return intl.formatMessage({ id: "ai_video.model_summary_happywan_times", defaultMessage: "Real people from their own photo, beside your product, place and voice. Up to 45 s in one take. Slower: about 4 minutes for a short clip, up to 30 for a long 1080p one; small print can blur." })
     case "model:grok-imagine-lite":
       return intl.formatMessage({ id: "ai_video.model_summary_grok", defaultMessage: "Real people from their photo, and the cheapest quick clip: up to 15 s." })
     case "changer:flux":
@@ -100,7 +100,7 @@ function subscriptionFailureText(code: string, name: string | null, intl: IntlSh
 export function aiVideoFailureText(
   code: string, intl: IntlShape,
   extra?: {
-    retryAt?: number | null; issue?: string | null; model?: string | null; subscription?: string | null; replacement?: string | null
+    retryAt?: number | null; limit?: number | null; issue?: string | null; model?: string | null; subscription?: string | null; replacement?: string | null
     /** Names the models by (none: the one this page read last). */
     catalogue?: AiVideoModels | null
   },
@@ -117,12 +117,16 @@ export function aiVideoFailureText(
         : intl.formatMessage({ id: "ai_video.failed_model_retired_any", defaultMessage: "This model is no longer offered. Pick another and try again." })
     }
     case "rate_limited":
+      if (extra?.retryAt && extra.retryAt <= Date.now())  // a chat's card read after the wait
+        return intl.formatMessage({ id: "ai_video.failed_rate_limited_over", defaultMessage: "That was the hourly limit of 10 videos. You can try again now." })
       return extra?.retryAt
         ? intl.formatMessage({ id: "ai_video.failed_rate_limited", defaultMessage: "That's 10 videos this hour — try again at {time}." },
           { time: intl.formatTime(extra.retryAt, { hour: "2-digit", minute: "2-digit" }) })
         : intl.formatMessage({ id: "ai_video.failed_rate_limited_later", defaultMessage: "That's 10 videos this hour — try again later." })
     case "too_many_running":
-      return intl.formatMessage({ id: "ai_video.failed_too_many_running", defaultMessage: "Two videos are already being made. Start this one when one is done." })
+      return extra?.limit
+        ? intl.formatMessage({ id: "ai_video.failed_running_limit", defaultMessage: "{limit, plural, one {# video} other {# videos}} at once is the most. Start this one when another is done." }, { limit: extra.limit })
+        : intl.formatMessage({ id: "ai_video.failed_running_limit_any", defaultMessage: "You already have the most videos being made at once. Start this one when another is done." })
     case "prompt_required":
       return intl.formatMessage({ id: "ai_video.failed_prompt_required", defaultMessage: "Say what should happen." })
     case "prompt_too_long":
@@ -246,6 +250,9 @@ export function aiVideoFailureText(
     case "session_not_found":
     case "target_not_supported":
       return intl.formatMessage({ id: "ai_video.failed_target_gone", defaultMessage: "That chat is gone. Open the dialog again from where you want the video." })
+    // The answer was lost: the video may be running and paid for, so no word on the charge. Asked again, it is the same.
+    case "start_failed":
+      return intl.formatMessage({ id: "backdrop.error.failed", defaultMessage: "Something went wrong. Try again." })
     default:
       return intl.formatMessage({ id: "ai_video.failed_generic", defaultMessage: "Something went wrong. Try again." })
   }

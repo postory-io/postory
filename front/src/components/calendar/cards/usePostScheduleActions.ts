@@ -13,7 +13,7 @@ import { isLimitError } from "@/services/api";
 import { PUBLISH_BATCH_FINISHED_EVENT, usePublishTask } from "@/components/post/publishing/publishingContext";
 import { deliveryIdOf } from "@/lib/calendarTimelineItems";
 import { apiErrorText } from "@/lib/apiErrorText";
-import { platformName } from "@/lib/platformNames";
+import { atHandle, platformName } from "@/lib/platformNames";
 import { useOptionalCalendarGate } from "@/contexts/CalendarGateContext";
 import { rowsOf } from "@/lib/calendarGroups";
 import { useClientReviewConfirm } from "@/components/review/useClientReviewConfirm";
@@ -111,7 +111,11 @@ export function usePostScheduleActions({ item, onChanged, onDuplicate, onResched
       // Never sends a draft edited since an AI app's approval in its place: the
       // server refuses (approved_copy_review) and the composer opens to review it.
       await publishNow(item.id, { keepApprovedCopy: true });
-      toast.success(intl.formatMessage({ id: "calendar.post_actions.published_toast", defaultMessage: "Post published!" }));
+      // Accepted, not out yet: the send can still fail, and the card shows its outcome (as the composer's toast).
+      const handle = atHandle(item.socialConnectionUsername, item.socialConnectionPlatform, item.socialConnectionDisplayName);
+      toast.success(handle
+        ? intl.formatMessage({ id: "composer.toast.publishing_to", defaultMessage: "Publishing to {handle}…" }, { handle })
+        : intl.formatMessage({ id: "composer.toast.publishing", defaultMessage: "Publishing…" }));
       onChanged?.({ id: item.id, status: "publishing" });
       announceDeliveryChange(item.postId);
       setPublishOpen(false);

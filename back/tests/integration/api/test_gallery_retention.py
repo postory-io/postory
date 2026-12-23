@@ -51,6 +51,36 @@ def test_a_deleted_draft_leaves_its_file_a_full_retention(client, db, user, as_u
     assert [a.id for a in eligible(db, user, now + timedelta(days=30, minutes=1))] == [asset.id]
 
 
+def test_an_archived_draft_keeps_its_files_like_a_draft(client, db, user, as_user, r2):
+    """The Archive promises a restore: a never-sent archived post's file follows
+    the drafts period, a sent or failed one's the published period."""
+    from app.services.media_retention import sweep_gallery
+    from tests.factories import make_connection, make_post, make_post_media, make_publish_task, make_scheduled_post
+
+    now = datetime.now(timezone.utc)
+    then = now - timedelta(days=40)
+    files = {}
+    for kind in ("unsent", "cancelled", "sent", "failed"):
+        asset = _released(db, r2, user, kind.encode(), days_ago=40)
+        post = make_post(db, user, status="archived", updated_at=then, created_at=then)
+        make_post_media(db, post, asset_id=asset.id, r2_key=asset.r2_key, file_size=asset.file_size, created_at=then)
+        if kind in ("cancelled", "sent"):
+            make_scheduled_post(db, user, post, make_connection(db, user), status="published" if kind == "sent" else "cancelled")
+        if kind == "failed":
+            make_publish_task(db, user, post=post, status="failed")
+        files[kind] = (asset.id, post.id)
+    user.media_draft_retention_from = then - timedelta(days=1)
+    db.commit()
+    assert _ids(db, user, now) == {files["sent"][0], files["failed"][0]}
+    assert sweep_gallery(db, now) == 2
+    db.expire_all()
+    restored = client.patch(f"/api/posts/{files['unsent'][1]}/status", headers=as_user, json={"status": "draft"})
+    assert restored.status_code == 200, restored.text
+    assert db.get(MediaAsset, files["unsent"][0]).deleted_at is None
+    # The drafts period still ends it: 90 days from the archived post's last edit.
+    assert files["cancelled"][0] in _ids(db, user, then + timedelta(days=91))
+
+
 def test_the_gallery_shows_when_a_file_goes_and_keeps_it_on_request(client, db, user, as_user, r2):
     from tests.factories import make_post, make_post_media
 

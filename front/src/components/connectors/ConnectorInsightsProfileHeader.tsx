@@ -70,7 +70,7 @@ export function ConnectorInsightsProfileHeader({
     // A network with no synced-engagement block ends on its counts line: room above the divider.
     <div className={cn("space-y-3 px-5 pt-0", hasSyncedProfile ? "pb-0" : "pb-4")}>
       <div className="flex items-start justify-between gap-4">
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
           <h2 className="font-display text-2xl font-title tracking-[-0.035em]">
             {data.platform_display_name || data.platform_username}
             {/* inline-block: preflight makes svg display:block, which would drop it out of the line box when the name wraps */}
@@ -80,7 +80,7 @@ export function ConnectorInsightsProfileHeader({
             />
           </h2>
           {data.platform_username && (
-            <p className="text-sm text-muted-foreground">
+            <p className="ltr-run text-sm text-muted-foreground">
               {accountLabel(data)}
             </p>
           )}

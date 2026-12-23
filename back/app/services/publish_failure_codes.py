@@ -75,6 +75,10 @@ AI_APP_NOT_AUTHORIZED = "ai_app_not_authorized"
 #: A pending direct delivery cancelled because its AI-app grant was revoked or
 #: lost its publish scope (``publish_tasks`` has no 'cancelled').
 AI_APP_REVOKED = "ai_app_revoked"
+#: A repeating post's queued delivery that Publish now replaced (``publish/takeover``),
+#: on a ``cancelled`` row: the account went out early and stays in the series
+#: (``posts/repeat``). No failure.
+PUBLISHED_NOW = "published_now"
 #: A direct AI-app reply still paced out after its last defer
 #: (``publish_tasks`` has no 'skipped').
 REPLY_PACED = "reply_paced"
@@ -122,6 +126,7 @@ FAILURE_CODES = frozenset({
     INTERNAL_ERROR, REAPED, DISPATCH_FAILED, AI_APP_NOT_AUTHORIZED,
     AI_APP_REVOKED, REPLY_PACED, CREDITS_EXHAUSTED, UNSUPPORTED_PLATFORM,
     MEDIA_UNAVAILABLE, OUTCOME_UNCONFIRMED, CANCELLED, PLAN_NEEDED, CHANNEL_PAUSED,
+    PUBLISHED_NOW,
     CLOUD_UNREACHABLE, CLOUD_KEY_STOPPED, CLOUD_PLAN_NEEDED, CLOUD_TOO_LATE, CLOUD_REFUSED,
 })
 

@@ -432,6 +432,10 @@ class VideoGenerationResponse(BaseModel):
     variant_ids: list[uuid.UUID] = Field(default_factory=list)
 
 
+class VideoGenerationsResponse(BaseModel):
+    generations: list[VideoGenerationResponse]
+
+
 # --------------------------------------------------------------------------- upscale
 
 

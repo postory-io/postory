@@ -17,6 +17,7 @@ import { PublishCostLine } from "@/components/post/PublishCostText"
 import { XLinkBlockedDialog } from "@/components/post/XLinkBlockedDialog"
 import { DeliveryPlanConfirmDialog } from "@/components/post/DeliveryPlanConfirmDialog"
 import { ArchiveScheduleWarning } from "@/components/post/ScheduleWarningDialogs"
+import { isQueuedDelivery } from "@/components/post/composerScheduleDiff"
 import type { ComposerView } from "@/components/post/composerContext"
 import { containsLink } from "@/lib/xLinks"
 import { publicationCost } from "@/lib/publicationCost"
@@ -105,6 +106,7 @@ export function ComposerConfirmDialogs({ c }: { c: ComposerView }) {
                 platform: connector.platform,
                 parts: c.effectivePartsFor(id).map((part) => part.content),
                 isReply: !!c.initialPost?.replyTo,
+                replacesSchedule: isQueuedDelivery(existingRows[id]?.status),
                 username: connector.platform_username ?? null,
                 name: connector.platform_display_name ?? accountFallback,
                 // An account's own version may live in partsOverrides alone (a

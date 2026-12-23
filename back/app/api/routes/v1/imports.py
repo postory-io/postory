@@ -39,7 +39,14 @@ class ImportRunsAnswer(Answer):
 
 
 class ImportRunAnswer(Answer):
+    id: Optional[str] = Field(None, description="The run, as a read or a cancel answers it.")
+    run_id: Optional[str] = Field(None, description="The run, as `POST /imports` answers it.")
+    kind: Optional[str] = None
     status: Optional[str] = None
+    new: Optional[dict[str, int]] = Field(None, description="What it saved, by stream; a stream with nothing new is left out.")
+    credits_charged: Optional[float] = Field(None, description=ALWAYS_ZERO)
+    created_at: Optional[str] = None
+    completed_at: Optional[str] = None
 
 
 @router.get("/imports", response_model=ImportRunsAnswer, openapi_extra=op("list_import_runs", errors=ACCOUNT_ERRORS))

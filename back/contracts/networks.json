@@ -2329,7 +2329,7 @@
       "caption_optional_with_media": true,
       "comment_media": null,
       "connect_page": null,
-      "counting": "graphemes",
+      "counting": "mastodon_weighted",
       "first_comment": true,
       "formatting": "unicode",
       "handle_prefix": "@",

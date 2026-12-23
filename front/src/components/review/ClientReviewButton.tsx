@@ -209,7 +209,8 @@ export function ClientReviewButton({ postId, summary, className, withLabel = fal
 
   return (
     <Popover open={open} onOpenChange={(next) => { void onOpenChange(next) }}>
-      <Tooltip>
+      {/* As Share preview's: words in sight need no hint, which would take the next Escape. */}
+      <Tooltip canOpen={() => !withLabel}>
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
             <button

@@ -38,6 +38,8 @@ def no_enqueue(monkeypatch):
 
 
 def _post(db, connection, post_id, posted_at, **kw):
+    # Every row a network gave has its link; one without is a legacy stub, its counts never read.
+    kw.setdefault("permalink", f"https://example.com/{post_id}")
     db.add(XImportedPost(
         user_id=connection.user_id, social_connection_id=connection.id,
         platform_post_id=post_id, text=f"post {post_id}", posted_at=posted_at,

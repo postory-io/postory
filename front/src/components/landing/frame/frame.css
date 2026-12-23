@@ -95,6 +95,10 @@
   box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--spot) 90%, transparent);
 }
 .pf-site .site-header a[data-slot="button"][href="/register"]:hover { background: var(--brand); border-color: var(--brand); color: var(--spot-ink); }
+/* 320px: the longest names of the button ("…") leave room for the menu's. */
+@media (max-width: 359px) {
+  .pf-site .site-header a[data-slot="button"][href="/register"] { padding-inline: 10px; font-size: 12px; }
+}
 .pf-site .site-header a[data-slot="button"][href="/login"] { border: 1px solid var(--line2); background: var(--card); color: var(--ink); }
 .pf-site .site-header a[data-slot="button"][href="/login"]:hover { border-color: color-mix(in srgb, var(--ink) 25%, var(--line2)); background: var(--card); }
 .pf-site .site-header .theme-toggle {

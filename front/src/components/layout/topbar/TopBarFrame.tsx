@@ -43,20 +43,20 @@ export function TopBarFrame({ className }: { className?: string }) {
     <header
       data-testid="app-header"
       className={cn(
-        "relative z-30 flex h-[var(--app-topbar-h)] shrink-0 items-center gap-2 border-b border-line2 px-4 pt-[env(safe-area-inset-top)] md:pt-0",
+        "relative z-30 flex h-[var(--app-topbar-h)] shrink-0 items-center gap-2 max-sm:gap-1 border-b border-line2 px-4 pt-[env(safe-area-inset-top)] md:pt-0",
         BAR_CONTROL_CLASS,
         className,
       )}
     >
       <MenuButton className="-ml-2 shrink-0 md:hidden" />
-      <div ref={api?.setTarget} className="flex min-w-0 flex-1 items-center gap-2" />
+      <div ref={api?.setTarget} className="flex min-w-0 flex-1 items-center gap-2 max-sm:gap-1" />
       <div
         data-testid="app-header-items"
         data-settled={shown ? "true" : "false"}
         className={cn("flex shrink-0 items-center gap-1 max-sm:gap-0.5", !shown && "invisible")}
       >
         <TopBarNotices onReady={setNoticesReady} />
-        <LanguageSwitcher />
+        <LanguageSwitcher iconBelowSm />
         <NotificationBell />
         {/* Last, after the icons. */}
         <OnboardingPopover />

@@ -153,6 +153,9 @@ export function composerErrorText(
 ): string {
   if (isServerFailure(err)) return fallback
   return mediaEditsNotSavedText(err, formatMessage)
+    ?? (err instanceof ApiError && err.code === "media_swap_gone"
+      ? formatMessage({ id: "backdrop.error.swap_gone", defaultMessage: "Couldn't save: an image on this post was changed or deleted elsewhere. Reload the post, or remove the image and add it again." })
+      : null)
     ?? firstCommentTooLongText(err, formatMessage)
     ?? autoPlugErrorText(err, formatMessage)
     ?? capabilityUnsupportedText(err, locale)

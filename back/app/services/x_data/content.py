@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from .classify import MODELS as _MODELS
 from .pages_bluesky import legacy_video_links
+from .placeholders import is_stub
 from .threads_media import live_urls
 
 
@@ -49,7 +50,8 @@ def serialize_post(row) -> dict:
     write-back of a post we just published, so its metrics are zeros, its
     vectors are still missing and its media links are our R2 URLs rather than
     X's — until the next import upgrades the row from the provider. Absent on
-    every ordinary row, so no existing consumer sees a new key.
+    every ordinary row, so no existing consumer sees a new key. A legacy stub
+    (``placeholders``) holds zeros nobody read either: ``metrics_available: false``.
     """
     media_urls = live_urls(row.media_urls, _conn(row))
     video_urls = live_urls(row.video_urls, _conn(row))
@@ -74,6 +76,8 @@ def serialize_post(row) -> dict:
     }
     if getattr(row, "provisional", False):
         item["provisional"] = True
+    elif is_stub(row):
+        item["metrics_available"] = False
     return item
 
 

@@ -115,8 +115,9 @@ WIDGET_WRITE_TOOLS = frozenset(WIDGET_START_TOOLS) | frozenset(WIDGET_ACT_ARGS)
 #: The tools that answer with the media card, and the mutating
 #: ones among them — hosted display-only: the card shows the saved file and
 #: never saves anything itself.
-MEDIA_TOOLS = ("get_post_media", "list_media_library", "save_media_to_library", "save_video_frame", "edit_audio")
-MEDIA_WRITES = ("save_media_to_library", "save_video_frame", "edit_audio")
+MEDIA_TOOLS = ("get_post_media", "list_media_library", "save_media_to_library", "save_video_frame", "edit_audio",
+               "put_image_on_background")
+MEDIA_WRITES = ("save_media_to_library", "save_video_frame", "edit_audio", "put_image_on_background")
 #: The tools that answer with the generation card: an AI image
 #: or video priced, being made (a ``pending`` answer is the card's own state),
 #: made or failed. ``edit_video`` is free and starts at once; the rest start from the card's button too.

@@ -11,6 +11,7 @@ with nothing generated or written. The ``video`` card sits under the message: ru
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timezone
 
 import pytest
 from sqlalchemy import text
@@ -184,6 +185,22 @@ def run(state, **action):
 def offers(state) -> list[dict]:
     return [c for e in state.get(ACTION_CARDS_LOG_KEY) or [] for c in e.get("cards") or []
             if c.get("kind") == "video_offer"]
+
+
+def test_a_video_over_the_hourly_limit_says_when_the_next_one_can_start(client, db, user, as_user, chat, dispatched, monkeypatch):
+    # MEDIA-08: the chat said "in a few minutes" while the server knew the wait was most of an hour.
+    from app.services.videos import jobs
+
+    sid = chat.seed()
+    asked(client, sid, as_user)
+    monkeypatch.setattr(jobs, "hourly_wait", lambda *_a, **_k: 45 * 60)
+    state = turn_state(chat, sid)
+    result = run(state, prompt="a cup of coffee", quote="create a 1 second video")
+    assert (result.ok, result.code) == (False, "rate_limited")
+    assert result.text == "You've reached the hourly limit on videos. The next one can start in about 45 minutes."
+    generation = offers(state)[-1]["video"]["generation"]
+    left = (datetime.fromisoformat(generation["retry_at"]) - datetime.now(timezone.utc)).total_seconds()
+    assert 44 * 60 < left <= 45 * 60 and rows(db, user) == []
 
 
 def test_the_words_beat_the_pill_and_the_pill_beats_the_model_s_defaults():
@@ -557,6 +574,25 @@ def test_start_now_never_runs_on_an_ai_apps_turn(client, as_user, chat: Chat):
     assert "start_now" not in {f for f, _ in codes(state)}
     state[TURN_RECORD_KEY] = {"mcp_run": True}
     assert ("start_now", "start_now_not_here") in codes(state)
+
+
+@pytest.mark.parametrize("settings", [{"duration_s": 4, "resolution": "720p"}, {}], ids=["picked", "model_only"])
+def test_the_resolution_picked_on_the_pill_is_not_lowered_by_the_agent(client, as_user, chat: Chat, settings):
+    """MEDIA-12: 720p picked, the agent wrote 480p by itself, and the clip was made at 480p with nothing said.
+    ``model_only``: a model kept with the account goes alone from a new browser; the pill shows its own 720p."""
+    from app.agents.graph.agent_v2.actions import VideoAction
+    from app.agents.graph.agent_v2.video_adapters import check_video
+
+    sid = chat.seed()
+    asked(client, sid, as_user, message=PARTS, pill={"model": GROK.id, **settings})
+    state = turn_state(chat, sid, PARTS)
+
+    def refused(**over):
+        action = VideoAction(kind="video", prompt="a cup", **over)
+        return [e["code"] for e in check_video(state, 0, action, [action]) if e["field"] == "resolution"]
+
+    assert refused(resolution="480p") == ["resolution_picked"]
+    assert refused(resolution="480p", resolution_words="in 480p") == [] == refused(resolution="720p") == refused()
 
 
 def test_a_later_part_keeps_its_earlier_parts_settings_over_the_pill(client, db, user, as_user, chat: Chat, dispatched):

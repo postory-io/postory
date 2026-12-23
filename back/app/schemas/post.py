@@ -3,11 +3,12 @@
 import uuid
 from datetime import datetime
 from enum import Enum
-from typing import Annotated, Optional, get_args
+from typing import Annotated, Literal, Optional, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, field_validator
 
 from app.schemas.auto_plug import AutoPlugFields, AutoPlugInput
+from app.schemas.media_swap import MediaSwap
 from app.schemas.mcp_activity import McpClientKind
 from app.schemas.post_delivery import (
     DeliveryPlanResponse as DeliveryPlanResponse, DeliveryPlansResponse as DeliveryPlansResponse,
@@ -366,6 +367,10 @@ class UpdatePostRequest(StorableTextModel, AutoPlugInput):
     # And only while the post's ``edit_version`` (``PostResponse``) is still the
     # one the caller edited from, else 409 ``post_changed``: a stale tab's save.
     expect_edit_version: Optional[str] = Field(default=None, max_length=64)
+    # Pictures that take an attachment's place with this save: the image put on a
+    # background, or back off it (``posts/media_swap``). A file on no part of the
+    # post any more is refused whole (409 ``media_swap_gone``).
+    media_swaps: Optional[list[MediaSwap]] = Field(default=None, max_length=80)
 
     @field_validator("topic_tag", mode="before")
     @classmethod
@@ -398,6 +403,18 @@ class UpdatePostStatusRequest(BaseModel):
     # Apply only while the post still has this status, else 409
     # ``post_status_changed`` (a calendar draft card's Archive).
     expect_status: Optional[PostStatus] = None
+
+
+class ClearArchiveQuery(BaseModel):
+    """What ``DELETE /api/posts`` may be asked: the whole Archive, nothing narrower or else.
+
+    A parameter it does not know is refused, never ignored: a clear asked for with a
+    search, an account or a date it cannot apply would delete posts the caller never saw.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["archived"]
 
 
 class CustomizePostRequest(BaseModel):

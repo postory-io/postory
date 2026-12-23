@@ -156,7 +156,7 @@ def request_review(caller, post_id: UUID) -> dict:
             raise _not_reviewable(db, post)
         live = reviews.live_request(db, post.id)
         answering = live is not None and live.expires_at > datetime.now(timezone.utc)
-        if answering and snapshots.fingerprint(db, post) == live.fingerprint:
+        if answering and not snapshots.changed_since(db, post, live):
             # A retry, or a second ask on the same draft: the link the user may
             # already have sent stays the one that opens.
             return _review_answer(db, post, live, existed=True, replaced=False)

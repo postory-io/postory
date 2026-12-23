@@ -33,7 +33,7 @@ function emptyCopy(intl: IntlShape, category: ElementCategory): { title: string;
     case "brand":
       return {
         title: intl.formatMessage({ id: "elements.empty.brand_title", defaultMessage: "No brand elements yet" }),
-        description: intl.formatMessage({ id: "elements.empty.brand", defaultMessage: "Anything that makes your company’s style: a logo, colors, fonts, a tagline, a tone of voice, a brand board. Images, videos and posts follow it." }),
+        description: intl.formatMessage({ id: "elements.empty.brand", defaultMessage: "Anything that makes your company’s style: a logo, colors, fonts, backgrounds for your screenshots, a tagline, a tone of voice, a brand board. Images, videos and posts follow it." }),
         add: intl.formatMessage({ id: "elements.empty.brand_add", defaultMessage: "Add a brand element" }),
       }
     case "voice":

@@ -237,7 +237,7 @@ describe("notificationCopy — falls back to the stored text", () => {
 describe("notificationCopy — dates and zones", () => {
   it("a reminder's time is shown in the zone the producer stored", () => {
     const n = row("scheduled_reminder", "scheduled_reminder", { scheduled_at: "2026-05-16T09:00:00+00:00", tz: "Europe/Kyiv" });
-    expect(notificationCopy(n, en)!.body).toBe("Scheduled for May 16, 12:00 — publish it now");
+    expect(notificationCopy(n, en)!.body).toMatch(/^Scheduled for May 16, 12:00\sPM — publish it now$/);
   });
 });
 

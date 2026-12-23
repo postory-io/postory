@@ -251,6 +251,20 @@ def _creator_confirms(body: dict) -> None:
         body.setdefault("hint", CREATOR_CONFIRMS_HINT)
 
 
+#: The two ways out of a text over one account's limit, for the user to pick (the chat's: ``graph/pipeline/fit_offer``).
+#: No tool name in it: MCP and REST alike.
+TOO_LONG_HINT = (
+    "Offer the user both ways and let them pick: split the text into parts for this account alone (its own entry in "
+    "the draft's versions, every word kept) where the network takes threads, or shorten it. Then repeat this call."
+)
+
+
+def _too_long(body: dict) -> None:
+    """The next step on a ``text_too_long`` issue."""
+    if body.get("code") == "text_too_long":
+        body.setdefault("hint", TOO_LONG_HINT)
+
+
 def public_issues(issues: Iterable[Any]) -> list[dict]:
     """Render nested preflight issues under this client's commerce policy.
 
@@ -265,6 +279,7 @@ def public_issues(issues: Iterable[Any]) -> list[dict]:
     for issue, body in rows:
         issue_hint(issue, body)  # a setting the user must pick: how to fill it
         _creator_confirms(body)
+        _too_long(body)
     if purchase_links_allowed():
         return [body for _, body in rows]
     from app.services.plan_limits import LimitExceeded

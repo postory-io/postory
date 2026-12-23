@@ -204,15 +204,10 @@ async def test_a_post_scheduled_for_one_account_publishes_now_to_the_other(
     body = await _publish(post, beta, await _token_for(post, beta))
     assert body["status"] == "pending"
 
-    # Publishing it now to ALPHA is still a conflict, and names alpha's row —
-    # never "cancel the schedule" in general. Refused in the preflight, so no
-    # token is ever minted for it.
-    with pytest.raises(ToolError) as raised:
-        await _preflight(post, alpha)
-    refused = _error(raised)
-    assert refused["code"] == "conflict"
-    assert refused["scheduled_post_id"] == str(queued.id)
-    assert "cancel_scheduled" in refused["hint"]
+    # Publishing it now to ALPHA replaces alpha's row, and the preview names it.
+    preview = await _preflight(post, alpha)
+    assert [w["code"] for w in preview["warnings"]] == ["replaces_schedule"]
+    assert preview["warnings"][0]["scheduled_post_id"] == str(queued.id)
 
     assert archive_post_if_settled(db, post.id, user.id) is False
     db.expire_all()
@@ -276,7 +271,7 @@ async def test_the_audit_records_the_resolved_account_and_the_view_shows_its_han
         db, user, limit=10, before=None, client_id=None, status=None,
         tool="preflight_publish",
     )
-    assert view["events"][0]["metadata"]["account_handle"] == "@beta"
+    assert view["events"][0]["metadata"]["account_handle"] == "@beta · X"
 
 
 # --------------------------------------------------------------------------- #

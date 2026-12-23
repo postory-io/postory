@@ -355,6 +355,12 @@ class ScheduledPostResponse(BaseModel):
     # a web row and when the grant no longer resolves.
     client_kind: Optional[McpClientKind] = None
     client_label: Optional[str] = None
+    # Who wrote the POST behind this delivery, which the calendar card names: the
+    # user may have scheduled what the agent or an AI app wrote. One unit; null on
+    # a post from before provenance was kept.
+    post_created_via: Optional[str] = None
+    post_client_kind: Optional[McpClientKind] = None
+    post_client_label: Optional[str] = None
     # The post's labels by name (``services/post_labels.labels_for_row``).
     labels: list[PostLabelResponse] = []
     # The delivery was deleted from its platform (its root part has a done

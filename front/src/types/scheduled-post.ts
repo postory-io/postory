@@ -151,6 +151,8 @@ export interface ScheduledPost {
   repeatUntil?: string | null
   clientKind?: McpClientKind | null
   clientLabel?: string | null
+  /** Who wrote the post, which a card names; `createdVia` and the client above say who scheduled it. Absent on a post from before it was kept. */
+  postAuthor?: { createdVia: string; clientKind: McpClientKind | null; clientLabel: string | null }
   /** The kind of post it sends where its network has several (catalog `post_types`). */
   postType?: string
   /** The post's latest client review; absent when none was asked. */

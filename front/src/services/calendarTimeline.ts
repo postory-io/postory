@@ -8,6 +8,7 @@ import {
   directPublicationToTimelineItem,
   draftPostToTimelineItem,
   scheduledPostToTimelineItem,
+  shownScheduledPostToTimelineItem,
   type DirectPublication,
 } from "@/lib/calendarTimelineItems";
 import type { Post } from "@/types/post";
@@ -64,7 +65,7 @@ export async function getTimelineRange(
 
   // Cancelled posts stay on the timeline (shown muted + struck through) until the
   // user removes them — only the card's status styling marks them cancelled.
-  const posts: CalendarPostItem[] = scheduled.rows.map(scheduledPostToTimelineItem);
+  const posts: CalendarPostItem[] = scheduled.rows.map(shownScheduledPostToTimelineItem);
 
   // A Publish now still going out is its post's card: the post is a draft until a copy is out.
   const going = new Set(direct.items.filter((item) => item.status === "publishing").map((item) => item.postId));

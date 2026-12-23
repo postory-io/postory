@@ -32,6 +32,7 @@ from app.schemas.scheduled_post import (
     UpdateDeliveryPlanRequest,
     UpdateScheduledPostRequest,
 )
+from app.services.calendar_history import scheduled_delivered_at
 from app.services.delivery_supersede import live_failure_clause
 from app.services.posts import not_a_reply
 from app.services.posts.delivery_tabs import delivery_tab_clause
@@ -171,10 +172,16 @@ def list_scheduled_posts(
 
     if post_status:
         query = query.filter(ScheduledPost.status == post_status)
+    # A row that went out is listed at the moment it did, as the calendar draws
+    # it and the Published feed dates it; every other row at its planned time.
+    shown_at = case(
+        (ScheduledPost.status == "published", scheduled_delivered_at()),
+        else_=ScheduledPost.scheduled_at,
+    )
     if date_from:
-        query = query.filter(ScheduledPost.scheduled_at >= date_from)
+        query = query.filter(shown_at >= date_from)
     if date_to:
-        query = query.filter(ScheduledPost.scheduled_at <= date_to)
+        query = query.filter(shown_at <= date_to)
     if connection_id:
         query = query.filter(ScheduledPost.social_connection_id == connection_id)
     if post_id:
@@ -208,7 +215,7 @@ def list_scheduled_posts(
 
     # The id breaks ties: rows at one instant keep one order across pages, so
     # an offset never skips or repeats one (the calendar pages past 500).
-    query = query.order_by(ScheduledPost.scheduled_at.asc(), ScheduledPost.id.asc())
+    query = query.order_by(shown_at.asc(), ScheduledPost.id.asc())
 
     # Compute total BEFORE applying limit/offset so the client can paginate.
     total = query.count()

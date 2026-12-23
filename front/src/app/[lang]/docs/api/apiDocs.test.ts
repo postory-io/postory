@@ -9,9 +9,11 @@ import { SALE_ONLY_ERRORS } from "@/content/api/editionDocs";
 import openapi from "@/content/api/openapi.v1.json";
 import { SELLS } from "@/edition/sells";
 
-import { REFERENCE, apiOperations, byTag, cleanText, errorsByStatus, prettyJson, typeOf } from "./apiDocs";
+import { REFERENCE, apiOperations, byTag, cleanText, errorsByStatus, exampleOf, prettyJson, typeOf, type OpenApi } from "./apiDocs";
 import { BODY_EXAMPLES, RESPONSE_EXAMPLES } from "./apiExamples";
 import { ERROR_HELP } from "./apiErrors";
+
+const contract = openapi as unknown as OpenApi;
 
 const contractRoutes = Object.entries(openapi.paths as Record<string, Record<string, Record<string, unknown>>>).flatMap(
   ([path, item]) =>
@@ -113,6 +115,54 @@ describe("apiOperations", () => {
     // contract cannot shape (free-form objects) gets a RESPONSE_EXAMPLES entry.
     const bare = ops.filter((op) => !op.responseExample).map((op) => `${op.method} ${op.path}`);
     expect(bare).toEqual([]);
+  });
+
+  // A field the contract does not describe (a free-form object) is left out of a shaped answer: a read that gives
+  // the draft, the files or the run's items must not be shown as paging and flags alone.
+  it("shows, in every answer, what the operation is for", () => {
+    const aside = new Set(["acting_as"]);
+    const bare: string[] = [];
+    for (const [path, item] of Object.entries(contract.paths)) {
+      for (const [method, op] of Object.entries(item)) {
+        if (!op["x-postory-operation"]) continue;
+        const success = Object.keys(op.responses ?? {}).find((code) => code.startsWith("2"))!;
+        const ref = op.responses?.[success].content?.["application/json"]?.schema?.$ref?.split("/").pop();
+        const model = ref ? contract.components?.schemas?.[ref] : undefined;
+        const id = `${method.toUpperCase()} ${path}`;
+        const answer = JSON.parse(ops.find((row) => `${row.method} ${row.path}` === id)!.responseExample ?? "{}");
+        const missing = Object.entries(model?.properties ?? {})
+          .filter(([name, field]) => exampleOf(field, contract, name, "response", 1) === undefined && !(name in answer))
+          // A hand-written answer may leave out what its case does not carry, never a required field.
+          .filter(([name]) => (RESPONSE_EXAMPLES[id] ? model?.required?.includes(name) : !aside.has(name)))
+          .map(([name]) => name);
+        if (missing.length) bare.push(`${id}: ${missing.join(", ")}`);
+      }
+    }
+    expect(bare).toEqual([]);
+  });
+
+  it.each([
+    ["GET /api/v1/drafts/{post_id}", "draft.id", "draft.parts.0.text"],
+    ["GET /api/v1/feeds", "feeds.0.url"],
+    ["GET /api/v1/feeds/{feed_id}", "feed.url", "items.0.post_id"],
+    ["GET /api/v1/webhooks", "webhooks.0.id", "webhooks.0.events"],
+    ["GET /api/v1/sets", "sets.0.parts"],
+    ["GET /api/v1/media-library", "items.0.id", "items.0.url", "usage.max_bytes"],
+    ["GET /api/v1/deliveries/published", "items.0.permalink", "items.0.post_id"],
+    ["GET /api/v1/imports", "items.0.id", "items.0.new"],
+    ["GET /api/v1/imports/{run_id}", "id", "new", "credits_charged"],
+    ["GET /api/v1/archive/posts", "items.0.text", "items.0.views"],
+    ["GET /api/v1/archive/replies", "items.0.text", "items.0.parent"],
+    ["GET /api/v1/archive/received-replies", "items.0.text", "items.0.author"],
+    ["GET /api/v1/replies-to-answer", "items.0.id", "items.0.text"],
+    ["GET /api/v1/platforms/{platform}/rules", "text.limit", "media.max_images"],
+    ["GET /api/v1/instructions", "writer.text", "accounts.0.instructions"],
+    ["GET /api/v1/mentions", "results.0.handle"],
+    ["GET /api/v1/accounts/{connection_id}/slots", "slots.0.at", "weekly.0.time"],
+    ["GET /api/v1/accounts/{connection_id}/publish-settings", "slots.weekly", "finisher.enabled"],
+  ])("%s shows its data, not only its paging", (id, ...fields) => {
+    const answer = JSON.parse(ops.find((op) => `${op.method} ${op.path}` === id)!.responseExample!);
+    for (const field of fields) expect(answer, field).toHaveProperty(field);
   });
 
   it("explains every code the errors page lists", () => {

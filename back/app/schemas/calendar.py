@@ -6,6 +6,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from app.schemas.mcp_activity import McpClientKind
 from app.schemas.post_delivery import NextPartResponse
 from app.schemas.post_label import PostLabelResponse
 from app.schemas.scheduled_post import ScheduledPostResponse
@@ -48,7 +49,10 @@ class DirectPublication(BaseModel):
     has_platform_ids: bool = False
     platform_deleted: bool = False
     preview_media: Optional[DirectPublicationMedia] = None
+    # Who wrote the post (``mcp_client_names.author_fields``), as its card names it.
     created_via: Optional[str] = None
+    client_kind: Optional[McpClientKind] = None
+    client_label: Optional[str] = None
     labels: list[PostLabelResponse] = Field(default_factory=list)
     # The kind of post it sent on a network with several (an Instagram reel,
     # story, …): the History card's badge; null on a network with one kind.

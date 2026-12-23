@@ -19,19 +19,21 @@ Scope is deliberately narrow to avoid wasted (and, for X, *billable*) API calls:
     XTokenRevoked, and publish 401).
   - Only **Threads/Instagram/Facebook Pages/LinkedIn** are swept (their calls are
     free), at most once per `_PLATFORM_CADENCE_DAYS` (a Meta avatar: when its link
-    is about to expire), and only for connections whose owner logged in
-    within the last `ACTIVE_USER_WINDOW_DAYS` — idle accounts don't burn calls.
+    is about to expire), and only for connections whose owner is active
+    (`_active_connections`) — idle accounts don't burn calls.
 """
 
 import logging
 from datetime import datetime, timedelta, timezone
 
 import httpx
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.exc import OperationalError, ProgrammingError
-from sqlalchemy.orm import object_session
+from sqlalchemy.orm import Session, object_session
 
+from app.config import settings
 from app.database import SessionLocal
+from app.models.post import Post
 from app.models.social_connection import SocialConnection
 from app.models.user import User
 from app.services.access import connection_maintenance_eligible
@@ -40,10 +42,6 @@ logger = logging.getLogger(__name__)
 
 THREADS_ME_URL = "https://graph.threads.net/v1.0/me"
 LINKEDIN_USERINFO_URL = "https://api.linkedin.com/v2/userinfo"
-
-# Only refresh connections whose owner has been active recently — refreshing a
-# dormant account's avatar is wasted work (and quota).
-ACTIVE_USER_WINDOW_DAYS = 7
 
 # Per-connection refresh cadence, via `profile_refreshed_at`. LinkedIn: monthly.
 # Meta networks: monthly only when the avatar link carries no expiry; a signed
@@ -145,9 +143,36 @@ def _within_cadence(conn: SocialConnection, now: datetime) -> bool:
     return conn.profile_refreshed_at > now - timedelta(days=cadence)
 
 
+def _active_connections(db: Session, now: datetime) -> list[tuple[SocialConnection, User]]:
+    """Live connections of the swept networks whose owner may be looking at them.
+
+    A sign-in lasts ``access_token_expire_days``, so that is how far back a login
+    still means a person in the app. ``last_login_at`` moves only on a sign-in,
+    never on use: it is empty on older Google sign-ups (their sign-up counts), and
+    someone who works through an AI app or the API never signs in at all (a post
+    made counts).
+    """
+    cutoff = now - timedelta(days=settings.access_token_expire_days)
+    made_a_post = db.query(Post.id).filter(Post.user_id == User.id, Post.created_at >= cutoff).exists()
+    return (
+        db.query(SocialConnection, User)
+        .join(User, User.id == SocialConnection.user_id)
+        .filter(
+            SocialConnection.platform.in_(tuple(_REFRESHERS.keys())),
+            SocialConnection.access_token.isnot(None),
+            or_(
+                SocialConnection.token_status.is_(None),
+                SocialConnection.token_status == "valid",
+            ),
+            or_(func.coalesce(User.last_login_at, User.created_at) >= cutoff, made_a_post),
+        )
+        .all()
+    )
+
+
 async def refresh_all_profiles() -> bool:
     """One sweep: refresh Meta/LinkedIn profile metadata for connections of
-    recently-active users, at most once per platform cadence.
+    active users, at most once per platform cadence.
 
     Per-connection commits so a single platform failure doesn't roll back the
     rest. Skips dead connections (refresh_failed/expired) — those need user
@@ -160,22 +185,7 @@ async def refresh_all_profiles() -> bool:
     db = SessionLocal()
     try:
         now = datetime.now(timezone.utc)
-        active_cutoff = now - timedelta(days=ACTIVE_USER_WINDOW_DAYS)
-        conns = (
-            db.query(SocialConnection, User)
-            .join(User, User.id == SocialConnection.user_id)
-            .filter(
-                SocialConnection.platform.in_(tuple(_REFRESHERS.keys())),
-                SocialConnection.access_token.isnot(None),
-                or_(
-                    SocialConnection.token_status.is_(None),
-                    SocialConnection.token_status == "valid",
-                ),
-                User.last_login_at.isnot(None),
-                User.last_login_at >= active_cutoff,
-            )
-            .all()
-        )
+        conns = _active_connections(db, now)
         refreshed = 0
         skipped_cadence = 0
         for conn, user in conns:

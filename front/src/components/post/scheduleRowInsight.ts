@@ -40,24 +40,6 @@ export function cardMediaRows(rows: ScheduledPost[]): ScheduledPost[] {
   return live.length ? live : rows.filter((row) => row.status === "published")
 }
 
-/**
- * This row CLAIMS the delivery slot for its (post, account) pair: a publish-now
- * to that account is refused with 409 while it stands.
- *
- * Mirrors `back/app/services/publish/claims.py`, and the difference from
- * `ACTIVE_ROW_STATUSES` is the reminder mode: the scheduler only ever picks up
- * `mode == "auto"`, so a pending reminder never sends by itself and counting it
- * would refuse exactly the publish it is nudging for. A `publishing` row of
- * EITHER mode is at the platform right now, so it is a claim.
- *
- * A mirror rather than a read off the wire because that 409 carries only a prose
- * `detail` — the API exposes no machine-readable code to branch on.
- */
-export function claimsDeliverySlot(row: ScheduledPost): boolean {
-  if (row.status === "publishing") return true
-  return row.status === "pending" && row.mode === "auto"
-}
-
 function earliestMs(rows: ScheduledPost[]): number {
   if (rows.length === 0) return Number.NaN
   return Math.min(...rows.map((row) => new Date(row.scheduledAt).getTime()))

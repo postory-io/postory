@@ -10,13 +10,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthContext } from "@/contexts/AuthContext";
 import { ApiError } from "@/services/apiError";
-import { deleteStudioProject, listStudioProjects } from "@/services/studio";
+import { deleteStudioProject, listStudioProjects, renameStudioProject } from "@/services/studio";
 import { makeUser } from "@/test/factories/user";
 import { makeAuthValue } from "@/test/render/providers";
 import type { UserResponse } from "@/types/auth";
 import type { StudioProjectSummary } from "@/types/studio";
 
-import { useStudioProjects } from "./useStudioProjects";
+import { useChatRenames, useStudioProjects } from "./useStudioProjects";
 
 vi.mock("@/services/studio", () => ({
   listStudioProjects: vi.fn(),
@@ -88,6 +88,21 @@ describe("useStudioProjects", () => {
     vi.mocked(deleteStudioProject).mockRejectedValueOnce(new ApiError(404, "Session not found"));
     await act(async () => { await result.current.remove("ai", "p1"); });
     expect(result.current.projects).toHaveLength(0);
+  });
+
+  it("says a rename to the open chat, and only one the server took", async () => {
+    list.mockResolvedValue({ projects: [{ id: "p1", kind: "ai", title: "Old" } as never], nextCursor: null, hasMore: false });
+    const heard = vi.fn();
+    const { result } = renderHook(() => { useChatRenames(heard); return useStudioProjects(""); }, { wrapper: withUser(makeUser()) });
+    await waitFor(() => expect(result.current.projects).toHaveLength(1));
+
+    vi.mocked(renameStudioProject).mockRejectedValueOnce(new ApiError(500, "boom"));
+    await expect(result.current.rename("ai", "p1", "New")).rejects.toBeInstanceOf(ApiError);
+    expect(heard).not.toHaveBeenCalled();
+
+    vi.mocked(renameStudioProject).mockResolvedValueOnce(undefined as never);
+    await act(async () => { await result.current.rename("ai", "p1", "New"); });
+    expect(heard).toHaveBeenCalledExactlyOnceWith({ sessionId: "p1", title: "New" });
   });
 
   it("refreshes durable activity and keeps loaded pages and rows across a temporary backend outage", async () => {

@@ -156,16 +156,13 @@ export function McpGrantCard({
                 intl.formatMessage({ id: "mcp.manage.group_not_used", defaultMessage: "not used yet" })
               )}
             </p>
-            {/* A grant reaches every account the user has (X, Threads, Bluesky, LinkedIn), not one of them. */}
+            {/* A grant reaches every account the user has, not one of them; each comes as its label ("@handle · X"). */}
             {handles.length > 0 && (
               <p className="mt-1 break-words text-xs text-muted-foreground" data-testid="mcp-grant-reach">
                 {intl.formatMessage(
                   { id: "mcp.manage.reaches", defaultMessage: "Reaches: {accounts}" },
                   {
-                    accounts: intl.formatList(
-                      handles.map((handle) => `@${handle}`),
-                      { type: "unit", style: "short" }
-                    ),
+                    accounts: intl.formatList(handles, { type: "unit", style: "short" }),
                   }
                 )}
               </p>

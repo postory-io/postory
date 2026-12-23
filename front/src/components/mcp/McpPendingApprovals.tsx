@@ -111,12 +111,12 @@ export function McpPendingApprovals() {
         id: "mcp.manage.waiting_app",
         defaultMessage: "An AI agent",
       });
-    const account = item.account_handle
-      ? `@${item.account_handle}`
-      : intl.formatMessage({
-          id: "mcp.manage.waiting_account",
-          defaultMessage: "your channel",
-        });
+    const account =
+      item.account_label ||
+      intl.formatMessage({
+        id: "mcp.manage.waiting_account",
+        defaultMessage: "your channel",
+      });
     if (item.kind === "publish") {
       return intl.formatMessage(
         {

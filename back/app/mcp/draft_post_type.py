@@ -34,7 +34,7 @@ def check(targets, value: Optional[str]) -> None:
         return
     if any(value in networks.post_types(c.platform) for c in targets):
         return
-    from app.mcp.default_account import label_for
+    from app.mcp.default_account import label
 
     offering = networks.post_type_platforms(value)
     choosers = _choosers(targets)
@@ -45,7 +45,7 @@ def check(targets, value: Optional[str]) -> None:
         else f"post_type {value} is not a kind of post on any network you post to"
     )
     mine = "; ".join(
-        f"{label_for(c.platform, c.platform_username)}: {', '.join(networks.post_types(c.platform))}"
+        f"{label(c)}: {', '.join(networks.post_types(c.platform))}"
         for c in choosers
     )
     raise McpFailure(

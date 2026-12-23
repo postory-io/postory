@@ -205,6 +205,7 @@ def draft_body(
             draft["auto_plug"] = plug
         # The Request approval panel: the review's expiry and the client's comments.
         review_link_ops.add_panel_facts(db, post, draft)
+        draft_extras.add_videos(db, post, draft)
     body = {"draft": draft}
     if replayed:
         # Only when true, like `provisional` on the archive lists: a key that is

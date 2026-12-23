@@ -7,6 +7,8 @@ import analytics from "@/lib/analytics";
 import { toast } from "sonner";
 
 import { useNextStep } from "@/components/billing/plans/useNextStep";
+import type { ReconnectedChannel } from "@/components/connectors/PlatformConnectModal";
+import { reconnectLine, reconnectTitle } from "@/components/connectors/reconnectText";
 import { StepTick } from "@/components/onboarding/OnboardingItemRow";
 import "@/components/onboarding/setup.css";
 import { Button } from "@/components/ui/button";
@@ -85,6 +87,8 @@ interface TelegramConnectModalProps {
   onOpenChange: (open: boolean) => void;
   onConnected?: (connection: ConnectorResponse) => void;
   entryPoint?: string;
+  /** The channel being reconnected, named in the title. */
+  reconnecting?: ReconnectedChannel | null;
 }
 
 /**
@@ -94,7 +98,7 @@ interface TelegramConnectModalProps {
  * and the code the bot sent that person connects it — a link handed to someone
  * else's chat never connects it to this account on Telegram's side alone.
  */
-export function TelegramConnectModal({ open, onOpenChange, onConnected, entryPoint }: TelegramConnectModalProps) {
+export function TelegramConnectModal({ open, onOpenChange, onConnected, entryPoint, reconnecting }: TelegramConnectModalProps) {
   const intl = useIntl();
   const [kind, setKind] = useState<TelegramChatKind>("channel");
   const [attempt, setAttempt] = useState(0);
@@ -335,14 +339,18 @@ export function TelegramConnectModal({ open, onOpenChange, onConnected, entryPoi
           <ResponsiveModalTitle>
             <span className="inline-flex items-center gap-2">
               <PlatformBadge platform="telegram" size={24} />
-              {intl.formatMessage({ id: "connectors.drawer.telegram.title", defaultMessage: "Connect Telegram" })}
+              {reconnecting
+                ? reconnectTitle(intl, reconnecting)
+                : intl.formatMessage({ id: "connectors.drawer.telegram.title", defaultMessage: "Connect Telegram" })}
             </span>
           </ResponsiveModalTitle>
           <ResponsiveModalDescription className="text-sm text-muted-foreground">
-            {intl.formatMessage({
-              id: "connectors.drawer.telegram.description",
-              defaultMessage: "Post to your Telegram channel or group through Postory's bot.",
-            })}
+            {reconnecting
+              ? reconnectLine(intl, reconnecting)
+              : intl.formatMessage({
+                  id: "connectors.drawer.telegram.description",
+                  defaultMessage: "Post to your Telegram channel or group through Postory's bot.",
+                })}
           </ResponsiveModalDescription>
         </ResponsiveModalHeader>
 

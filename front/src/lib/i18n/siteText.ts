@@ -44,6 +44,19 @@ const CODE_KEYS = new Set([
 const fill = (text: string, values?: Values) =>
   values ? text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in values ? String(values[name]) : whole)) : text;
 
+/** `…`: the form of the language for that number; `#` is the number. */
+const PLURAL = /\{(\w+), plural, ((?:\w+ \{[^{}]*\}\s*)+)\}/g;
+
+/** A line with its plural forms chosen; the number itself stays `{n}` for the filling. A count comes as a number or already written ("1 000"). */
+const counted = (text: string, values: RichValues | undefined, locale: Locale) =>
+  text.replace(PLURAL, (whole, name: string, list: string) => {
+    const value = values?.[name];
+    if (typeof value !== "number" && typeof value !== "string") return whole;
+    const forms = Object.fromEntries([...list.matchAll(/(\w+) \{([^{}]*)\}/g)].map(([, form, words]) => [form, words]));
+    const count = typeof value === "number" ? value : Number(value.replace(/\D/g, ""));
+    return (forms[new Intl.PluralRules(locale).select(count)] ?? forms.other).replaceAll("#", `{${name}}`);
+  });
+
 /** A price, a size or a ratio: in a right-to-left sentence its parts would swap sides ("19.99$", "1350 × 1080"). */
 const MEASURE = /\$\d[\d.,]*(?:[–-]\$?\d[\d.,]*)?|\d[\d.,]*(?:\s?[×÷]\s?\d[\d.,]*)+(?:\s?px)?/g;
 /** Such a piece set apart left to right (the marks are invisible). */
@@ -92,8 +105,8 @@ export function makeSiteText(locale: Locale, dictionary: SiteDictionary): SiteTe
   const plain = localeDir(locale) === "rtl" ? apart : asItIs;
   return {
     locale,
-    t: (text, values) => plain(fill(of(text), values)),
-    rich: (text, values) => keyed(richNodes(of(text), values, plain)),
+    t: (text, values) => plain(fill(counted(of(text), values, locale), values)),
+    rich: (text, values) => keyed(richNodes(counted(of(text), values, locale), values, plain)),
     tx: (content) => (english ? content : (translated(content, dictionary, plain) as typeof content)),
     headTx: (content) => (english ? content : (translated(content, dictionary, together) as typeof content)),
     href: (path) => localizeHref(path, locale),

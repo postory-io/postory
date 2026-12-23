@@ -15,9 +15,21 @@ def _copy(db, post, connection):
     from app.services.post_plan import effective_delivery_plan, plan_to_snapshot
     from app.services.post_variants import effective_connection_settings
 
-    return {"parts": plan_to_snapshot(effective_delivery_plan(db, post, connection)),
+    parts = plan_to_snapshot(effective_delivery_plan(db, post, connection))
+    return {"parts": parts,
+            # An attachment keeps its id when another picture takes its place (``posts.media_swap``).
+            "files": _files(db, parts),
             "settings": effective_connection_settings(post, connection.id),
             "reply_to": getattr(post, "reply_to_platform_post_id", None)}
+
+
+def _files(db, parts) -> dict:
+    from app.models.post_media import PostMedia
+
+    ids = {media_id for part in parts for media_id in part["media_ids"]}
+    if not ids:
+        return {}
+    return {str(row.id): row.r2_key for row in db.query(PostMedia.id, PostMedia.r2_key).filter(PostMedia.id.in_(ids))}
 
 
 def capture(db, post, user_id) -> dict:

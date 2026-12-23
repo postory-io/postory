@@ -9,8 +9,10 @@ opened with). Dates are the observation's UTC day.
 What is computed here and nowhere else:
 
 * **an account window** — followers/following/posts per observed day, and the
-  follower change over the window (start = the last reading on or before its
-  first day, else its first reading inside it; end = its last reading);
+  follower change over the window (start = the last reading before its first
+  day, else its first reading inside it; end = its last reading). A change
+  needs two readings, one of them inside the window: a count carried forward
+  is the last known one, never a measured "no change";
 * **observed growth** — per post, what each reading added since that post's
   previous reading (``LAG`` over the post's days), summed per day. The archive
   keeps only the latest counts, so this is the only "real change" there is;
@@ -63,9 +65,11 @@ def window_days(period: performance.Period) -> tuple[date, date]:
 def account_window(db: Session, connection_id: UUID, first: date, last: date) -> dict:
     """The account's readings from ``first`` to ``last`` and the follower change.
 
-    ``{history_since, start, end, change, daily[{date, followers, following,
-    posts}]}`` — ``start``/``end``/``change`` None when no follower count was
-    read by ``last``; ``daily`` holds only days with a reading.
+    ``{history_since, start, end, end_date, change, daily[{date, followers,
+    following, posts}]}`` — ``start``/``end`` None when no follower count was
+    read by ``last``; ``end_date`` is the day ``end`` was read, before
+    ``first`` when nothing was read inside; ``change`` None without two
+    readings to compare; ``daily`` holds only days with a reading.
     """
     t = AccountMetricDay
     rows = db.execute(
@@ -73,16 +77,18 @@ def account_window(db: Session, connection_id: UUID, first: date, last: date) ->
         .where(t.social_connection_id == connection_id, t.day <= last)
         .order_by(t.day)
     ).all()
-    before = [r.followers_count for r in rows if r.day < first and r.followers_count is not None]
+    before = [r for r in rows if r.day < first and r.followers_count is not None]
     inside = [r for r in rows if r.day >= first]
-    counted = [r.followers_count for r in inside if r.followers_count is not None]
+    counted = [r for r in inside if r.followers_count is not None]
     start = before[-1] if before else (counted[0] if counted else None)
     end = counted[-1] if counted else start
+    compared = end is not None and end is not start
     return {
         "history_since": _iso(rows[0].day) if rows else None,
-        "start": start,
-        "end": end,
-        "change": end - start if start is not None and end is not None else None,
+        "start": start.followers_count if start is not None else None,
+        "end": end.followers_count if end is not None else None,
+        "end_date": _iso(end.day) if end is not None else None,
+        "change": end.followers_count - start.followers_count if compared else None,
         "daily": [
             {
                 "date": r.day.isoformat(),

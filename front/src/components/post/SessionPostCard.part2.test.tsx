@@ -25,8 +25,8 @@ vi.mock("@/services/sessions", async (importOriginal) => ({
   getSession: vi.fn(async () => ({ posts: [] }) as unknown as SessionDetail),
 }))
 vi.mock("@/components/post/CreatePostModal", () => ({
-  CreatePostModal: (props: { initialCopyConnectionId?: string; initialActiveConnectionId?: string }) => (
-    <div data-testid="modal" data-copy={props.initialCopyConnectionId ?? "none"} data-active={props.initialActiveConnectionId ?? "none"} />
+  CreatePostModal: (props: { initialCopyConnectionId?: string; initialActiveConnectionId?: string; initialScheduleAll?: boolean }) => (
+    <div data-testid="modal" data-pick-time={String(!!props.initialScheduleAll)} data-copy={props.initialCopyConnectionId ?? "none"} data-active={props.initialActiveConnectionId ?? "none"} />
   ),
 }))
 
@@ -95,6 +95,8 @@ it("Open in editor saves the open version first and opens on that account's tab,
   expect(saves()[0]).toEqual({ connectionPartsOverrides: { [x.id]: asParts("X one typed.", "X two.") } })
   expect(modal).toHaveAttribute("data-copy", x.id)
   expect(modal).toHaveAttribute("data-active", "none")
+  // On the text: the date and time picker is Pick a time…'s.
+  expect(modal).toHaveAttribute("data-pick-time", "false")
 })
 
 it("the + adds a part to the shown version alone; an inherited tab's is off, saying why", async () => {

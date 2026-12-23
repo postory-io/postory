@@ -449,7 +449,7 @@ function McpConnectContent() {
             )}
             {handles.length > 0 && (
               // A grant is per user, not per account: with several accounts
-              // the app reaches every one, and any connected later. The handles
+              // the app reaches every one, and any connected later. The labels
               // may be on any publishing network; drafts and publishing work
               // on all, the archive reads on X, Threads, Bluesky, Instagram, Facebook, TikTok and Pinterest.
               <p className="text-sm" data-testid="consent-reach">
@@ -461,10 +461,7 @@ function McpConnectContent() {
                   },
                   {
                     count: handles.length,
-                    accounts: intl.formatList(
-                      handles.map((handle) => `@${handle}`),
-                      { type: "unit", style: "short" }
-                    ),
+                    accounts: intl.formatList(handles, { type: "unit", style: "short" }),
                   }
                 )}
               </p>

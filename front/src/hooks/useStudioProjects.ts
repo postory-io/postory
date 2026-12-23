@@ -11,6 +11,24 @@ import { useChatShareChanges } from "@/hooks/useChatShare";
 import { ApiError } from "@/services/api";
 import type { StudioProjectKind, StudioProjectSummary } from "@/types/studio";
 
+const CHAT_RENAMED_EVENT = "postory:chat-renamed";
+
+interface ChatRename {
+  sessionId: string;
+  title: string;
+}
+
+/** Calls `onRename` for every chat renamed on this page: the open chat's header follows its row. */
+export function useChatRenames(onRename: (rename: ChatRename) => void): void {
+  const latest = useRef(onRename);
+  useEffect(() => { latest.current = onRename; });
+  useEffect(() => {
+    const listen = (event: Event) => latest.current((event as CustomEvent<ChatRename>).detail);
+    window.addEventListener(CHAT_RENAMED_EVENT, listen);
+    return () => window.removeEventListener(CHAT_RENAMED_EVENT, listen);
+  }, []);
+}
+
 export function useStudioProjects(query: string) {
   // The route needs a verified email: an unverified account has nothing to list,
   // and asking would only earn a 401 ("Email not verified") on every visit.
@@ -126,6 +144,7 @@ export function useStudioProjects(query: string) {
     setProjects((current) => current.map((project) =>
       project.id === id ? { ...project, title } : project,
     ));
+    window.dispatchEvent(new CustomEvent<ChatRename>(CHAT_RENAMED_EVENT, { detail: { sessionId: id, title } }));
   }, []);
 
   return {

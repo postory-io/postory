@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect, useRef } from "react"
 import { toast } from "sonner"
 import { useIntl } from "react-intl"
 import { createSessionShadow } from "@/services/posts"
-import { uploadFile, deleteMedia, reorderMedia } from "@/services/media"
+import { changeMediaPicture, uploadFile, deleteMedia, reorderMedia } from "@/services/media"
 import { getPostMedia, type PostMediaResponse } from "@/services/media"
 import { studioMutationError } from "@/lib/studioMutationError"
 import { useAccessState } from "@/hooks/useAccessState"
@@ -267,6 +267,14 @@ export function useSessionMediaUpload(
     [setMedia]
   )
 
+  /** An attached image shows another library image from now on (Put on a background). Throws: its window says why. */
+  const putPicture = useCallback(async (mediaId: string, assetId: string): Promise<PostMedia> => {
+    const saved = uploadedMediaToPostMedia(await changeMediaPicture(resolvedPostIdRef.current ?? "", mediaId, assetId, sessionId))
+    setMedia((prev) => prev.map((m) => m.id === saved.id ? saved : m))
+    onChanged?.()
+    return saved
+  }, [sessionId, setMedia, onChanged])
+
   const isUploading = uploads.some((u) => u.status === "uploading")
 
   // As in useMediaUpload: the server numbers each file when its upload starts,
@@ -304,6 +312,7 @@ export function useSessionMediaUpload(
     reorderMedia: handleReorder,
     appendMedia,
     replaceMedia,
+    putPicture,
     /** Lazily create (or return) the shadow post id. Used by the thread composer. */
     ensureShadowPost,
     /** Currently-resolved shadow post id, if any. */

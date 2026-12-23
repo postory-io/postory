@@ -18,6 +18,7 @@ import {
   type DragStartEvent,
   type Modifier,
 } from "@dnd-kit/core";
+import { format } from "date-fns";
 import { useIntl } from "react-intl";
 import { toast } from "sonner";
 import type { CalendarPostItem } from "@/types/calendar";
@@ -155,7 +156,8 @@ export function CalendarMoveProvider({
     const slot = { date: el.dataset.date, hour };
     const { at, past, gap } = dropTime(slot, {
       minute: hour === null ? 0 : snapMinute(p.y - rect.top, rect.height),
-      keepTime: s.item.startTime,
+      // The plan's time of day: a card whose first account went out is drawn a little later.
+      keepTime: format(new Date(s.item.scheduledAt), "HH:mm:ss"),
       now: new Date(),
       // The card's own instant: an autumn repeated quarter keeps its occurrence.
       ref: new Date(s.item.scheduledAt),

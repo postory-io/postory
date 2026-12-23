@@ -13,6 +13,8 @@ import { server } from "@/test/msw/server";
 import { screen, userEvent, waitFor, within } from "@/test/render";
 import { renderWith } from "@/test/render/providers";
 
+import { toast } from "sonner";
+
 import { SkillsSettings } from "./SkillsSettings";
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
@@ -136,5 +138,67 @@ describe("deleting a skill", () => {
     await user.click(within(await cardOf("Fix & Format")).getAllByRole("button", { name: "Edit skill Fix & Format" })[0]);
     const form = await screen.findByTestId("skill-form");
     expect(within(form).getByTestId("skill-form-delete")).toBeDisabled();
+  });
+});
+
+describe("leaving the editor", () => {
+  const edit = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(within(await cardOf("Mine")).getAllByRole("button", { name: "Edit skill Mine" })[0]);
+    return screen.findByTestId("skill-form");
+  };
+  const closed = () => waitFor(() => expect(screen.queryByTestId("skill-form")).toBeNull());
+
+  it("asks before Escape drops what was typed; unchanged it closes", async () => {
+    const user = userEvent.setup();
+    mount();
+    await edit(user);
+    await user.keyboard("{Escape}");
+    await closed();
+    expect(screen.queryByTestId("discard-changes")).toBeNull();
+
+    await user.type(within(await edit(user)).getByDisplayValue("do it"), " slowly");
+    await user.keyboard("{Escape}");
+    const ask = await screen.findByTestId("discard-changes");
+    await user.click(within(ask).getByRole("button", { name: "Keep editing" }));
+    expect(screen.getByDisplayValue("do it slowly")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await user.click(await screen.findByTestId("discard-changes-confirm"));
+    await closed();
+  });
+});
+
+describe("a list that could not be read", () => {
+  it("says so with a Retry, never as an empty account, and keeps ?edit=<id> for it", async () => {
+    const user = userEvent.setup();
+    mount();
+    let down = true;
+    server.use(http.get(api("/api/skills"), () => down
+      ? HttpResponse.json({ detail: "down" }, { status: 500 })
+      : HttpResponse.json({ skills: [wireSkill("s-mine", "mine", "Mine")], limit: 50 })));
+    window.history.replaceState(null, "", "/settings/skills?edit=s-mine");
+    const failed = await screen.findByTestId("skills-failed");
+    expect(failed).toHaveTextContent("Couldn’t load your skills");
+    expect(window.location.search).toBe("?edit=s-mine");
+    down = false;
+    await user.click(within(failed).getByRole("button", { name: "Retry" }));
+    expect(within(await screen.findByTestId("skill-form")).getByDisplayValue("Mine")).toBeInTheDocument();
+    expect(window.location.search).toBe("");
+  });
+});
+
+describe("a refusal that opens its own dialog", () => {
+  it("adds no failure toast under it", async () => {
+    const user = userEvent.setup();
+    vi.mocked(toast.error).mockClear();
+    mount();
+    const asked = vi.fn();
+    server.use(http.put(api("/api/skills/:id"), () => {
+      asked();
+      return HttpResponse.json({ detail: { code: "credit_limit", message: "No credits left." } }, { status: 402 });
+    }));
+    await user.click(within(await cardOf("Mine")).getByTestId("skill-auto-toggle"));
+    await waitFor(() => expect(asked).toHaveBeenCalled());
+    await waitFor(() => expect(within(screen.getAllByTestId("skill-card")[1]).getByTestId("skill-auto-toggle")).toHaveAttribute("data-state", "checked"));
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

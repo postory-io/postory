@@ -33,7 +33,7 @@ export function StudioProjectView({ controller }: StudioProjectViewProps) {
     showConnectModal, setShowConnectModal, stop, isStopping, retry, discardFailed, refresh, refreshUser, handleDeletePhoto,
     chatInputState, chatMessage, setChatMessage, handleQuoteText,
     connectors, refs, postsSheetOpen, setPostsSheetOpen, postsSheetPeek, isDesktopPanelOpen, setIsDesktopPanelOpen,
-    displayConnectionId, displayPlatform, displayUsername, displayAvatarUrl, getProjectTitle,
+    displayConnectionId, displayPlatform, displayUsername, displayAvatarUrl,
     toggleSelect, clearSelection, handleSendMessage, handleArchiveOffer, handleDismissArchiveOffer,
     handleRemovePost, handleRemoveOtherPosts, handlePostToSocial, handleAddToPost, handleShadowCreated, handleFormatPost,
   } = controller;
@@ -60,7 +60,7 @@ export function StudioProjectView({ controller }: StudioProjectViewProps) {
   session.boardCovers?.forEach(rememberCover);
   // The ticked posts: none on a board of fewer than two, none shown read-only.
   const selectedPostIds = isReadOnly ? [] : boardSelection(session);
-  const { projectTitle, sourceLabel } = studioProjectHeading(session, getProjectTitle(sessionId), intl);
+  const { projectTitle, sourceLabel } = studioProjectHeading(session, intl);
 
   const postsPanelProps = {
     posts: session.posts,
@@ -222,6 +222,7 @@ export function StudioProjectView({ controller }: StudioProjectViewProps) {
         onTabChange={work.changeTab}
         emptyPostsAsked={work.emptyPostsAsked}
         reveal={work.reveal}
+        newPost={work.newPost}
         onHideColumn={isReadOnly ? undefined : () => setIsDesktopPanelOpen(false)}
         mediaCount={mediaCount}
         renderMedia={() => (

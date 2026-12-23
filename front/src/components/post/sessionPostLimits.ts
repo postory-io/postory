@@ -1,6 +1,6 @@
 import { postCharHardLimit, postCharLimit } from "@/types/post"
 import { platformName } from "@/lib/platformNames"
-import { postLength } from "@/lib/postLength"
+import { graphemeLength, postLength } from "@/lib/postLength"
 import type { SessionPost } from "@/types/session"
 import type { ConnectorResponse } from "@/types/connector"
 
@@ -26,6 +26,33 @@ export function accountPublishCharLimit(connector: LimitConnector): number {
   return connector.text_limits?.publish_limit ?? postCharHardLimit(connector.platform)
 }
 
+/** `text`'s length as the network, and the account's own server (Mastodon), counts it. */
+export function accountPostLength(connector: LimitConnector, text: string): number {
+  return postLength(connector.platform, text, connector.text_limits?.url_chars)
+}
+
+/**
+ * The accounts with their Mastodon content warning taken off their limits: every part carries it and the
+ * server counts it with the text, so it is the room left that counters, issues and the assistant write for.
+ */
+export function withContentWarnings<C extends LimitConnector & { id: string }>(
+  connectors: C[], networkSettingsOf: (id: string) => Record<string, unknown> | null | undefined,
+): C[] {
+  let changed = false
+  const out = connectors.map((connector) => {
+    const warning = connector.platform === "mastodon" ? networkSettingsOf(connector.id)?.spoiler_text : null
+    const chars = typeof warning === "string" ? graphemeLength(warning.trim()) : 0
+    if (!chars) return connector
+    changed = true
+    return { ...connector, contentWarningChars: chars, text_limits: {
+      ...connector.text_limits,
+      limit: Math.max(0, accountCharHardLimit(connector) - chars),
+      publish_limit: Math.max(0, accountPublishCharLimit(connector) - chars),
+    } }
+  })
+  return changed ? out : connectors
+}
+
 /** An X ceiling under X's Premium one is the free tier's: the notice says "without Premium". */
 export function isXFreeTierLimit(connector: LimitConnector, limit: number): boolean {
   return connector.platform === "x" && limit < postCharHardLimit("x")
@@ -42,7 +69,7 @@ export function strictestTextLimit(
     if (!connector) continue
     const platform = connector.platform
     const limit = limitFor(connector)
-    const count = Math.max(0, ...texts.map((text) => postLength(platform, text)))
+    const count = Math.max(0, ...texts.map((text) => accountPostLength(connector, text)))
     if (!best || limit - count < best.limit - best.count) best = { platform, limit, count }
   }
   return best
@@ -92,7 +119,7 @@ export function sessionPostLimits({
   }
   const overLimitForConnector = (connector: ConnectorResponse, justSavedParts?: string[]): number => {
     const limit = accountCharHardLimit(connector)
-    return Math.max(0, ...targetTexts(connector, justSavedParts).map((part) => postLength(connector.platform, part) - limit))
+    return Math.max(0, ...targetTexts(connector, justSavedParts).map((part) => accountPostLength(connector, part) - limit))
   }
   const overLimitBy = activeConnector
     ? overLimitForConnector(activeConnector)
@@ -105,7 +132,7 @@ export function sessionPostLimits({
   const activeTexts = activeConnector ? targetTexts(activeConnector) : []
   const overParts = activeConnector && activeTexts.length > 1
     ? activeTexts.flatMap((text, index) =>
-      postLength(activeConnector.platform, text) > accountCharHardLimit(activeConnector) ? [index + 1] : [])
+      accountPostLength(activeConnector, text) > accountCharHardLimit(activeConnector) ? [index + 1] : [])
     : []
   const accountLimit = activeConnector ? accountCharHardLimit(activeConnector) : null
   return { overLimitForConnector, overLimitBy, overParts, accountLimit, targetTexts }

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
-import { ArrowLeft, CalendarClock, CalendarX2, Copy, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowLeft, CalendarClock, CalendarX2, Copy, Pencil, RefreshCw, Send, Trash2 } from "lucide-react";
 import { useIntl } from "react-intl";
 import { scheduledFailureMessage, stoppedPartwayMessage } from "@/components/post/publishFailureMessage";
 import { MediaGallery } from "@/components/post/MediaGallery";
@@ -139,6 +139,7 @@ function useFrameFit(root: RefObject<HTMLDivElement | null>, active: boolean, fl
 export function PostPeek({
   item,
   onOpen,
+  onPublishNow,
   onReschedule,
   retry,
   onDuplicate,
@@ -147,6 +148,8 @@ export function PostPeek({
 }: {
   item: CalendarPostItem;
   onOpen: () => void;
+  /** The card's Publish now… (`useCardPublishNow`); absent when nothing of it can go out now. */
+  onPublishNow?: () => void;
   /** Absent when the card cannot move (published, a draft goes to the composer). */
   onReschedule?: () => void;
   /** A failed Publish now's Retry of the deliveries that failed; absent on every other card. */
@@ -191,7 +194,7 @@ export function PostPeek({
   }, [item.postId, deliveryId, direct]);
 
   const rows = unscheduled ? [] : rowsOf(item);
-  const at = new Date(item.scheduledAt);
+  const at = new Date(item.publishedAt ?? item.scheduledAt);
   const when = `${intl.formatDate(at, { weekday: "short", month: "short", day: "numeric" })} · ${formatClock(item.startTime, intl.locale)}`;
   const parts: ThreadPreviewPart[] = full ?? cardPartsOf(item);
   const platform = item.socialConnectionPlatform;
@@ -282,7 +285,7 @@ export function PostPeek({
             )}
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               {(item.socialConnectionUsername || item.socialConnectionDisplayName) && (
-                <span className="truncate text-sm font-semibold text-foreground">
+                <span className="ltr-run truncate text-sm font-semibold text-foreground">
                   {atHandle(item.socialConnectionUsername, item.socialConnectionPlatform, item.socialConnectionDisplayName)}
                 </span>
               )}
@@ -311,7 +314,7 @@ export function PostPeek({
                     displayName={r.socialConnectionDisplayName}
                     size={18}
                   />
-                  <span className="min-w-0 flex-1 truncate text-[12px] text-dim">
+                  <span className="ltr-run min-w-0 flex-1 truncate text-[12px] text-dim">
                     {atHandle(r.socialConnectionUsername, r.socialConnectionPlatform, r.socialConnectionDisplayName)}
                   </span>
                   <CardStatusBadge item={r} isDraft={false} overdue={isOverdue(r, now)} className="shrink-0" />
@@ -341,6 +344,12 @@ export function PostPeek({
           <Pencil />
           {intl.formatMessage({ id: "calendar.card_menu.open", defaultMessage: "Open" })}
         </button>
+        {onPublishNow && (
+          <button type="button" data-testid="post-peek-publish-now" onClick={onPublishNow} className={action}>
+            <Send />
+            {intl.formatMessage({ id: "posts.card.publish_now_menu", defaultMessage: "Publish now…" })}
+          </button>
+        )}
         {retry && (
           <button type="button" data-testid="post-peek-retry" disabled={retry.busy} onClick={retry.start} className={action}>
             <RefreshCw />

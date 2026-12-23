@@ -186,6 +186,8 @@ PARITY = _rows(
     save_video_frame=({"save_video_frame"}, {"POST /videos/frame"}),
     # Trim, cut, join or loop audio: free, at once.
     edit_audio=({"edit_audio"}, {"POST /audio/edit"}),
+    # A picture on a background: free, at once.
+    put_image_on_background=({"put_image_on_background"}, {"POST /images/background"}),
     # Archive and insights
     get_archive_summary=({"get_archive_summary"}, {"GET /archive/summary"}),
     list_posts=({"list_posts"}, {"GET /archive/posts"}),
@@ -452,6 +454,8 @@ CHAT = {
         save_video_frame={"video"},
         # The user's sounds trimmed, cut, joined or looped: its own `audio` action.
         edit_audio={"audio"},
+        # A chat photo or a post's picture on a background: its own `backdrop` action.
+        put_image_on_background={"backdrop"},
         # The card's Format and the agent's format: a board post (edit mode format) or the user's pasted
         # text made a post (create source format), one formatter.
         format_post={"edit.mode", "create.source"},

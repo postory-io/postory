@@ -3,7 +3,7 @@
  * (Arabic and Hebrew pages are `dir="rtl"`). The stylesheets need none of it: they are
  * start/end already (scripts/css-logical.mjs).
  */
-const isRtl = () => typeof document !== "undefined" && document.documentElement.dir === "rtl"
+export const isRtl = () => typeof document !== "undefined" && document.documentElement.dir === "rtl"
 
 /** A step toward the line's end as pixels on the screen's axis: `scrollBy({ left: towardEnd(200) })`. */
 export const towardEnd = (px: number): number => (isRtl() ? -px : px)

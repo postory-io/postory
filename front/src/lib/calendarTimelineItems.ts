@@ -11,6 +11,7 @@ import { approvedMedia, deliveryContent, deliveryIsThread, deliveryPartCount } f
 import { calendarMediaOf, firstPostMedia, firstScheduledMedia } from "@/lib/postMedia";
 import { postTypeFor, postTypes } from "@/lib/networkLimits";
 import { mediaKindOf } from "@/lib/mediaTypes";
+import type { McpClientKind } from "@/types/mcpClient";
 import type { FailedDelivery, Post } from "@/types/post";
 import type { NextPart, ScheduledPost } from "@/types/scheduled-post";
 import type { CalendarPostItem } from "@/types/calendar";
@@ -81,6 +82,18 @@ export function labelsOf(p: Post): PostLabel[] | undefined {
   return Array.isArray(labels) ? labels : undefined;
 }
 
+/** Who wrote it, for the card's header: only what is known. */
+function sourceOf(
+  createdVia: string | null | undefined,
+  clientKind: McpClientKind | null | undefined,
+  clientLabel: string | null | undefined,
+): Pick<CalendarPostItem, "createdVia" | "clientKind" | "clientLabel"> {
+  return {
+    ...(createdVia ? { createdVia } : {}),
+    ...(clientKind || clientLabel ? { clientKind: clientKind ?? null, clientLabel: clientLabel ?? null } : {}),
+  };
+}
+
 /** The draft's delivery targets, for a card that only has the timeline item. */
 export function draftTargetIds(item: CalendarPostItem): string[] {
   const ids = (item as CalendarPostItem & DraftTargets).draftTargetIds;
@@ -96,6 +109,8 @@ export function scheduledPostToTimelineItem(sp: ScheduledPost): CalendarPostItem
     ? { postMedia: frozen[0] ?? [], postSegments: frozen.slice(1).map((media) => ({ content: "", media })) }
     : { postMedia: sp.postMedia, postSegments: sp.postSegments };
   const media = calendarMediaOf(sent.postMedia, sent.postSegments);
+  // The card names who wrote the post, not who scheduled it: the row's own only where the post kept none.
+  const author = sp.postAuthor ?? sp;
   if (media?.[0] && sp.videoCoverTimestampMs != null) {
     media[0].coverTimestampMs = sp.videoCoverTimestampMs;
   }
@@ -140,10 +155,7 @@ export function scheduledPostToTimelineItem(sp: ScheduledPost): CalendarPostItem
     socialConnectionAvatarUrl: sp.socialConnectionAvatarUrl,
     // The calendar's own facts, each only when it says
     // something, so an ordinary row keeps exactly the keys it had.
-    ...(sp.createdVia ? { createdVia: sp.createdVia } : {}),
-    ...(sp.clientKind || sp.clientLabel
-      ? { clientKind: sp.clientKind ?? null, clientLabel: sp.clientLabel ?? null }
-      : {}),
+    ...sourceOf(author.createdVia, author.clientKind, author.clientLabel),
     ...(sp.labels?.length ? { labels: sp.labels } : {}),
     ...(sp.tiktokInbox ? { tiktokInbox: true } : {}),
     ...(sp.deliveryStage ? { deliveryStage: sp.deliveryStage } : {}),
@@ -162,17 +174,22 @@ export function scheduledPostToTimelineItem(sp: ScheduledPost): CalendarPostItem
 }
 
 /**
- * A scheduled row that went out, as the Published feed places it: on the day
- * and at the time it was delivered (`publishedAt`), not its planned slot — a
- * reminder marked published days early, or a send that crossed midnight, sits
- * on its real day. `scheduledAt` keeps the plan; a row with no
- * recorded delivery time keeps its slot.
+ * The moment a scheduled row is shown at: one that went out, when it did
+ * (`publishedAt`), not its planned slot — a reminder marked published days
+ * early, or a send that crossed midnight, reads and sits on its real day.
+ * Any other row, and one with no recorded delivery time, at
+ * its slot. Display and order only: every action reads `scheduledAt`.
  */
-export function deliveredScheduledPostToTimelineItem(sp: ScheduledPost): CalendarPostItem {
+export function rowShownAt(sp: Pick<ScheduledPost, "status" | "publishedAt" | "scheduledAt">): string {
+  return (sp.status === "published" && sp.publishedAt) || sp.scheduledAt;
+}
+
+/** A scheduled row where the calendar draws it (`rowShownAt`). */
+export function shownScheduledPostToTimelineItem(sp: ScheduledPost): CalendarPostItem {
   const item = scheduledPostToTimelineItem(sp);
-  if (!sp.publishedAt) return item;
+  if (sp.status !== "published" || !sp.publishedAt) return item;
   const { date, time } = splitLocal(sp.publishedAt);
-  return { ...item, date, startTime: time };
+  return { ...item, date, startTime: time, publishedAt: sp.publishedAt };
 }
 
 /**
@@ -234,7 +251,7 @@ export function draftPostToTimelineItem(p: Post): CalendarPostItem {
     ...draftTitle(p),
     ...(p.replyTo ? { replyTo: p.replyTo } : {}),
     ...(labelsOf(p)?.length ? { labels: labelsOf(p) } : {}),
-    ...(p.createdVia ? { createdVia: p.createdVia } : {}),
+    ...sourceOf(p.createdVia, p.mcpClientKind, p.mcpClientLabel),
     ...(p.clientReview ? { clientReview: p.clientReview } : {}),
     ...(p.mcpClientKind || p.mcpClientLabel
       ? { clientKind: p.mcpClientKind ?? null, clientLabel: p.mcpClientLabel ?? null }
@@ -285,7 +302,7 @@ export function directFailureToTimelineItem(p: Post, d: FailedDelivery): Calenda
     socialConnectionDisplayName: d.displayName,
     socialConnectionAvatarUrl: d.avatarUrl,
     ...(labelsOf(p)?.length ? { labels: labelsOf(p) } : {}),
-    ...(p.createdVia ? { createdVia: p.createdVia } : {}),
+    ...sourceOf(p.createdVia, p.mcpClientKind, p.mcpClientLabel),
     ...cardFacts(calendarMediaOf(p.media, p.segments), p.isThread ? 1 + p.segments.length : 1),
   };
 }
@@ -313,7 +330,10 @@ export interface DirectPublication {
   has_platform_ids: boolean;
   platform_deleted: boolean;
   preview_media: { url: string; media_type: string | null } | null;
+  /** Who wrote the post. */
   created_via: string | null;
+  client_kind?: McpClientKind | null;
+  client_label?: string | null;
   labels: PostLabel[];
   post_type?: string | null;
 }
@@ -356,7 +376,7 @@ export function directPublicationToTimelineItem(d: DirectPublication): CalendarP
     socialConnectionUsername: d.social_connection_username,
     socialConnectionDisplayName: d.social_connection_display_name ?? null,
     socialConnectionAvatarUrl: d.social_connection_avatar_url,
-    ...(d.created_via ? { createdVia: d.created_via } : {}),
+    ...sourceOf(d.created_via, d.client_kind, d.client_label),
     ...(d.labels?.length ? { labels: d.labels } : {}),
     ...(d.platform_deleted ? { platformDeleted: true } : {}),
     ...(d.has_platform_ids ? { hasPlatformIds: true as const } : {}),

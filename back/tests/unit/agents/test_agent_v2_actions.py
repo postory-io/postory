@@ -691,6 +691,9 @@ def test_an_edit_puts_a_chat_photo_on_one_post_with_no_text_change(chat_photos):
     assert ("media_one_post" in {c for _n, _f, c in _codes(state, [{**attach, "targets": ["1", "2"]}])})
     assert ("no_such_photo" in {c for _n, _f, c in _codes(state, [{**attach, "photos": [7]}])})
     assert ("needs_instruction" in {c for _n, _f, c in _codes(state, [{"kind": "edit", "targets": ["2"]}])})
+    assert _codes(state, [{"kind": "edit", "targets": ["2"], "mode": "translate", "language": "Hindi"}]) == []
+    assert ("needs_instruction" in {c for _n, _f, c in _codes(state, [
+        {"kind": "edit", "targets": ["2"], "mode": "translate"}])})
     plan = edit_plan(EditAction.model_validate(attach), ["p2"], {"referenced_position": 2, "photos_add": [3],
                                                                  "photo_to_post": True})
     assert plan["operations"] == [] and plan["photos_add"] == [3] and plan["referenced_position"] == 2
@@ -951,3 +954,15 @@ def test_a_create_cannot_take_more_document_text_than_its_writers_read():
         assert too_long in {(f, c) for _n, f, c in _codes(state, [{"kind": "create", "brief": "x", "documents": named}])}
     assert _codes(state, [{"kind": "create", "brief": "x", "documents": [1]},
                           {"kind": "create", "brief": "y", "documents": [2]}]) == []
+
+
+def test_the_translate_buttons_copies_are_answered_by_code():
+    """The agent said the post was already in one of the languages, above the copy code made in it."""
+    from app.agents.graph.agent_v2.executor import answered_by_code
+
+    state = {"_turn_button_intent": "translate", "_turn_button_translate_languages": ["English", "Hindi"]}
+    translate = EditAction(kind="edit", targets=["1"], mode="translate", language="English")
+    assert answered_by_code(translate, state)
+    assert not answered_by_code(translate, {**state, "selected_post_id": "p1"})
+    assert not answered_by_code(translate, {**state, "_turn_button_intent": None})
+    assert not answered_by_code(EditAction(kind="edit", targets=["1"], instruction="shorter"), state)

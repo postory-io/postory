@@ -152,7 +152,7 @@ async def request_platform_edit(db: Session, user, post_id, delivery_id, text: s
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Text cannot be empty")
     from app.services.post_length import post_length
 
-    if post_length(d.platform, text) > provider.text.publish_limit(d.connection):
+    if post_length(d.platform, text, d.connection) > provider.text.publish_limit(d.connection):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"The text is longer than {provider.network_name} allows.",

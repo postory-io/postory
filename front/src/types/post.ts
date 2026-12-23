@@ -37,6 +37,12 @@ export interface PostMedia {
   altText?: string
   /** The library file it came from or went into; absent: not in the library. */
   assetId?: string
+  /**
+   * The composer only: the library image that takes this attachment's picture with the next save (put on a background,
+   * or back off it). The fields above already show it; the post on the server keeps its own until then, so Discard
+   * has nothing to undo and a × drops it with its tile.
+   */
+  stagedAssetId?: string
   /** A `removed` attachment: "retention" when the user's media auto-delete took its file. */
   removedReason?: string
 }

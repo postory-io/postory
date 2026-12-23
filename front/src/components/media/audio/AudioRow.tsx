@@ -40,7 +40,7 @@ export function AudioRow({ src, name, durationSeconds, action, actionBeforeLengt
       <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{name}</span>
       {action && actionBeforeLength && <span className="shrink-0">{action}</span>}
       {total && (
-        <span data-testid="audio-duration" className="shrink-0 text-xs tabular-nums text-dim">
+        <span data-testid="audio-duration" className="ltr-run shrink-0 text-xs tabular-nums text-dim">
           {started ? `${formatDuration(Math.min(time, duration ?? time))} / ${total}` : total}
         </span>
       )}

@@ -1,20 +1,30 @@
 "use client";
 
 import { Eye, Heart, MessageCircle, Repeat2, type LucideIcon } from "lucide-react";
-import { useIntl, type MessageDescriptor } from "react-intl";
+import { useIntl, type IntlShape } from "react-intl";
 
 import type { AccountDataReceivedReply } from "@/types/accountData";
 
-import { formatNumber } from "../connectorInsightsFormat";
+import { compactPluralBasis, formatNumber } from "../connectorInsightsFormat";
 
 export type ReplyMetricCounts = AccountDataReceivedReply["metrics"];
 
-const METRIC_LABEL = {
-  likes: { id: "connectors.reply_metric.likes", defaultMessage: "likes" },
-  replies: { id: "connectors.reply_metric.replies", defaultMessage: "replies" },
-  reposts: { id: "connectors.reply_metric.reposts", defaultMessage: "reposts" },
-  views: { id: "connectors.reply_metric.views", defaultMessage: "views" },
-} satisfies Record<string, MessageDescriptor>;
+type MetricKind = "likes" | "replies" | "reposts" | "views";
+
+/** The noun after a shown count ("1 like", "2 likes", "1.2K likes"), for a screen reader. */
+function metricNoun(intl: IntlShape, kind: MetricKind, count: number): string {
+  const n = compactPluralBasis(count);
+  switch (kind) {
+    case "likes":
+      return intl.formatMessage({ id: "connectors.reply_metric.likes", defaultMessage: "{n, plural, one {like} other {likes}}" }, { n });
+    case "replies":
+      return intl.formatMessage({ id: "connectors.reply_metric.replies", defaultMessage: "{n, plural, one {reply} other {replies}}" }, { n });
+    case "reposts":
+      return intl.formatMessage({ id: "connectors.reply_metric.reposts", defaultMessage: "{n, plural, one {repost} other {reposts}}" }, { n });
+    case "views":
+      return intl.formatMessage({ id: "connectors.reply_metric.views", defaultMessage: "{n, plural, one {view} other {views}}" }, { n });
+  }
+}
 
 /**
  * The counts above zero, in display order. A row of zeroes says nothing, so a
@@ -23,14 +33,15 @@ const METRIC_LABEL = {
  */
 export function visibleMetrics(
   m: ReplyMetricCounts | null | undefined,
-): { icon: LucideIcon; value: number; label: MessageDescriptor }[] {
+): { icon: LucideIcon; value: number; kind: MetricKind }[] {
   if (!m) return [];
-  return [
-    { icon: Heart, value: m.likes ?? 0, label: METRIC_LABEL.likes },
-    { icon: MessageCircle, value: m.replies ?? 0, label: METRIC_LABEL.replies },
-    { icon: Repeat2, value: (m.reposts ?? 0) + (m.quotes ?? 0), label: METRIC_LABEL.reposts },
-    { icon: Eye, value: m.views ?? 0, label: METRIC_LABEL.views },
-  ].filter((metric) => metric.value > 0);
+  const all: { icon: LucideIcon; value: number; kind: MetricKind }[] = [
+    { icon: Heart, value: m.likes ?? 0, kind: "likes" },
+    { icon: MessageCircle, value: m.replies ?? 0, kind: "replies" },
+    { icon: Repeat2, value: (m.reposts ?? 0) + (m.quotes ?? 0), kind: "reposts" },
+    { icon: Eye, value: m.views ?? 0, kind: "views" },
+  ];
+  return all.filter((metric) => metric.value > 0);
 }
 
 /** The metric spans themselves — the caller owns the row around them. */
@@ -42,11 +53,11 @@ export function ReplyMetricItems({
   const intl = useIntl();
   return (
     <>
-      {metrics.map(({ icon: Icon, value, label }) => (
-        <span key={label.id} className="flex items-center gap-1 tabular-nums">
+      {metrics.map(({ icon: Icon, value, kind }) => (
+        <span key={kind} className="flex items-center gap-1 tabular-nums">
           <Icon className="size-3.5" aria-hidden />
           {formatNumber(value, intl.locale)}
-          <span className="sr-only">{intl.formatMessage(label)}</span>
+          <span className="sr-only">{metricNoun(intl, kind, value)}</span>
         </span>
       ))}
     </>

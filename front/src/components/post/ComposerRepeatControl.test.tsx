@@ -3,6 +3,7 @@
  * R01): loading and error are their own states, the error offers Retry, and the
  * repeat cannot be changed while it is unknown.
  */
+import { useMemo, type ComponentProps } from "react";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +11,7 @@ import { getPostRepeat, setPostRepeat, type PostRepeat, type RepeatChoice } from
 import { deferred } from "@/test/support/deferred";
 import { renderWith } from "@/test/render/providers";
 import { ComposerRepeatControl } from "./ComposerRepeatControl";
+import { useComposerSavedRepeat } from "./useComposerSavedRepeat";
 
 vi.mock("@/services/postRepeat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/postRepeat")>()),
@@ -24,8 +26,14 @@ const write = vi.mocked(setPostRepeat);
 const weekly: PostRepeat = {
   post_id: "post-1", interval: "1w", until: null, next_occurrence_at: null, source_post_id: null, warnings: [],
 };
+/** The control over the composer's own read of the saved repeat. */
+function Saved(props: Omit<ComponentProps<typeof ComposerRepeatControl>, "saved">) {
+  const initialPost = useMemo(() => (props.postId ? { id: props.postId, replyTo: null } : null), [props.postId]);
+  const { savedRepeat } = useComposerSavedRepeat({ open: true, initialPost });
+  return <ComposerRepeatControl {...props} saved={savedRepeat} />;
+}
 const mount = () => renderWith(
-  <ComposerRepeatControl postId="post-1" scheduled hasXTarget={false} pending={null} onPendingChange={() => {}} />,
+  <Saved postId="post-1" scheduled hasXTarget={false} pending={null} onPendingChange={() => {}} />,
 );
 
 beforeEach(() => { read.mockReset(); write.mockReset(); });
@@ -63,7 +71,7 @@ describe("ComposerRepeatControl saved-repeat read", () => {
 describe("ComposerRepeatControl on a network that takes no repeat", () => {
   const REFUSED = "YouTube doesn't allow repeating posts";
   const control = (pending: RepeatChoice | null, onPendingChange = vi.fn()) => {
-    renderWith(<ComposerRepeatControl postId={null} scheduled={false} hasXTarget={false} pending={pending}
+    renderWith(<Saved postId={null} scheduled={false} hasXTarget={false} pending={pending}
       onPendingChange={onPendingChange} refused={REFUSED} />);
     return onPendingChange;
   };

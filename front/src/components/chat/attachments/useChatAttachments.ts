@@ -80,6 +80,8 @@ export interface ChatAttachmentsController {
   requestSource: () => void
   remove: (key: string) => void
   retry: (key: string) => void
+  /** Another picture in a tile's place (Put on a background): the same tile, the library file `image` linked to the chat. */
+  putPicture: (key: string, image: LibraryPick) => void
   /** The ready photos, in order, for a send; the strip empties. */
   takeForSend: () => ChatPhoto[]
   /** A failed send's photos, back at the start of the strip (`editPhotoId`: the one still the edit). */
@@ -105,6 +107,7 @@ export const NO_ATTACHMENTS: ChatAttachmentsController = {
   requestSource: () => {},
   remove: () => {},
   retry: () => {},
+  putPicture: () => {},
   takeForSend: () => [],
   restore: () => {},
   posts: NO_ATTACHED_POSTS,
@@ -374,6 +377,19 @@ export function useChatAttachments({ enabled, videos = false, documents = false,
     else if (assetId) void copyFromLibrary(key, assetId)
   }, [update, upload, copyFromLibrary])
 
+  const putPicture = useCallback((key: string, image: LibraryPick) => {
+    const item = itemsRef.current.find((i) => i.key === key)
+    if (!item) return
+    // The picture it was made from stays in Media; an unsent copy of it here is done with.
+    if (item.photo && !item.kept) deleteChatPhoto(item.photo.id).catch(() => {})
+    forget(key)
+    libraryRef.current.set(key, image.id)
+    update(key, {
+      name: image.file_name, previewUrl: image.url, status: "uploading", progress: 0, linking: true, photo: undefined, kept: undefined, fromExample: undefined,
+    })
+    void copyFromLibrary(key, image.id)
+  }, [forget, update, copyFromLibrary])
+
   const takeForSend = useCallback((): ChatPhoto[] => {
     if (itemsRef.current.length === 0) return []
     const photos = itemsRef.current.flatMap((item) => (item.status === "ready" && item.photo ? [item.photo] : []))
@@ -411,8 +427,9 @@ export function useChatAttachments({ enabled, videos = false, documents = false,
     requestSource,
     remove,
     retry,
+    putPicture,
     takeForSend,
     restore,
     posts,
-  }), [enabled, items, notice, addFiles, addFromLibrary, addExisting, sourceRequest, requestSource, remove, retry, takeForSend, restore, posts])
+  }), [enabled, items, notice, addFiles, addFromLibrary, addExisting, sourceRequest, requestSource, remove, retry, putPicture, takeForSend, restore, posts])
 }

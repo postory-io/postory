@@ -247,8 +247,8 @@ function SetCard({ set, starting, disabled, onStart, onRename, onDelete }: SetCa
         {set.accounts.map((a) => (
           <li key={a.connection_id} className="flex min-w-0 max-w-full items-center gap-2 text-sm">
             <SetAccountAvatar account={a} size={24} />
-            <span className={cn("truncate", !a.connected && "text-muted-foreground")}>
-              {atHandle(a.handle, a.platform)}
+            <span className={cn("ltr-run truncate", !a.connected && "text-muted-foreground")}>
+              {atHandle(a.handle, a.platform, a.display_name)}
               {a.connected && <span className="sr-only">{` ${platformName(a.platform)}`}</span>}
             </span>
             {!a.connected && (

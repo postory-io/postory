@@ -136,7 +136,9 @@ export function useAssistantCopyParts(ctx: ComposerLifecycleStage) {
     if (target === "shared") {
       threadPartsRef.current = snap.threadParts
       setNewPostContent(snap.content)
-      syncNewPostMedia(snap.media)
+      // The files it had, as they are now: a picture put on a background since stays on it.
+      const now = new Map(newPostMedia.map((item) => [item.id, item]))
+      syncNewPostMedia(snap.media.map((item) => now.get(item.id) ?? item))
       if (snap.isThread) setThreadInitialParts(toInitialParts(snap.threadParts))
     } else {
       const put = <T,>(previous: Record<string, T>, value: T | undefined) => {
@@ -150,7 +152,7 @@ export function useAssistantCopyParts(ctx: ComposerLifecycleStage) {
     }
     setIsThread(snap.isThread)
     setThreadEditorRevision((value) => value + 1)
-  }, [toInitialParts, syncNewPostMedia])
+  }, [toInitialParts, syncNewPostMedia, newPostMedia])
 
   return { copyParts, snapshot, writeParts, restoreSnapshot }
 }

@@ -8,6 +8,7 @@ import { RemovedMediaNote } from "@/components/post/ExpiredMediaTile"
 import { useFormatDelay } from "@/components/post/useFormatDelay"
 import type { ThreadPreviewPart } from "@/components/post/ThreadPreview"
 import { MediaTile } from "@/components/post/media/MediaTile"
+import { usePictureTool } from "@/components/post/media/pictureTool"
 import { cn } from "@/lib/utils"
 import type { PostMedia } from "@/types/post"
 
@@ -42,6 +43,7 @@ export function PreviewMediaItem({
   /** contain only: the blurred copy behind it (MediaTile); off, plain black bars. */
   backdrop?: boolean
 }) {
+  const tool = usePictureTool()
   if (item.status === "removed" && item.removedReason !== "retention") {
     return null
   }
@@ -57,7 +59,12 @@ export function PreviewMediaItem({
       </div>
     )
   }
-  return <MediaTile item={item} fit={fit} player={player} frameAt={frameAt} badges={badges} backdrop={backdrop} className={className} style={style} />
+  const control = tool?.(item)
+  return (
+    <MediaTile item={item} fit={fit} player={player} frameAt={frameAt} badges={badges} backdrop={backdrop} className={cn(control && "group/picture", className)} style={style}>
+      {control}
+    </MediaTile>
+  )
 }
 
 /** A comment part's tag: a finisher or the first comment; a later part has none. */

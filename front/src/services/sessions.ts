@@ -13,7 +13,7 @@ import type { PostMediaResponse } from "./media";
 import type { ConnectorResponse } from "@/types/connector";
 import { cardDeliveryPostId, cardMediaPostId } from "@/lib/sessionPostMedia";
 import { transformScheduledPost, type BackendScheduledPost } from "./scheduled-posts";
-import type { ConnectionPlatformSettingsInput } from "./posts";
+import type { ConnectionPlatformSettingsInput, MediaSwap } from "./posts";
 import { networkSettingsOf, serializeConnectionPlatformSettings, type BackendPerConnectionSettings } from "./networks";
 import { transformAccountSources, type BackendAccountSource } from "@/services/accountSources";
 import { cardReferences, transformActionCards, type BackendActionCard } from "@/services/actionCards";
@@ -102,6 +102,7 @@ interface BackendArchiveOffer {
 export interface BackendSessionDetail {
   id: string;
   created_at: string;
+  title?: string | null;
   messages: BackendChatMessage[];
   /** The number the next sent file takes in this chat. */
   next_attachment_n?: number;
@@ -308,6 +309,7 @@ export function transformSessionDetail(d: BackendSessionDetail): SessionDetail {
   return {
     id: d.id,
     createdAt: d.created_at,
+    title: d.title ?? null,
     messages: d.messages.map((m) => ({
       ...(m.id ? { id: m.id } : {}),
       type: m.type,
@@ -612,6 +614,8 @@ export async function updateSessionPost(
     eventDate?: string;
     /** Replace-all: the accounts the card is for (its main one first or anywhere; the rest are marked). */
     targetConnectionIds?: string[];
+    /** Images that take an attachment's picture with this save. */
+    mediaSwaps?: MediaSwap[];
   },
 ): Promise<SessionDetail> {
   const body: Record<string, unknown> = {};
@@ -654,6 +658,7 @@ export async function updateSessionPost(
   }
   if (data.eventDate !== undefined) body.event_date = data.eventDate;
   if (data.targetConnectionIds !== undefined) body.target_connection_ids = data.targetConnectionIds;
+  if (data.mediaSwaps?.length) body.media_swaps = data.mediaSwaps;
   const response = await apiRequest<BackendSessionDetail>(`/api/sessions/${sessionId}/posts/${postId}`, {
     method: "PUT",
     body,

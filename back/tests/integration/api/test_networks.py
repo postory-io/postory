@@ -90,7 +90,7 @@ def test_accounts_carry_the_x_tier_text_limits(client, db, verified_type, subscr
 
     assert resp.status_code == 200
     row = next(c for c in resp.json()["connectors"] if c["id"] == str(conn.id))
-    assert row["text_limits"] == expected
+    assert row["text_limits"] == {**expected, "url_chars": None}
     assert row["capability_states"]["thread"] == "available"
     assert row["capability_states"]["reply_control"] == "available"
 
@@ -104,10 +104,10 @@ def test_accounts_carry_threads_and_bluesky_facts(client, db):
 
     rows = {c["id"]: c for c in resp.json()["connectors"]}
     t = rows[str(threads.id)]
-    assert t["text_limits"] == {"limit": 500, "publish_limit": 500, "tier": None}
+    assert t["text_limits"] == {"limit": 500, "publish_limit": 500, "tier": None, "url_chars": None}
     # A thread's later parts need threads_manage_replies: missing means reconnect.
     assert t["capability_states"]["thread"] == "needs_reconnect"
     assert t["capability_states"]["ghost"] == "available"
     b = rows[str(bluesky.id)]
-    assert b["text_limits"] == {"limit": 300, "publish_limit": 300, "tier": None}
+    assert b["text_limits"] == {"limit": 300, "publish_limit": 300, "tier": None, "url_chars": None}
     assert b["capability_states"]["ghost"] == "unsupported"

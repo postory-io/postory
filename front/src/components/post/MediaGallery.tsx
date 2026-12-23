@@ -47,7 +47,7 @@ const CONTROL = "flex shrink-0 size-9 sm:size-6 @max-[10rem]:size-6 items-center
 const ICON = "size-4 sm:size-3.5 @max-[10rem]:size-3.5"
 // A move arrow's hit zone: 44px on a phone (it may shrink on a narrow tile), the chip alone on a pointer.
 const ARROW = "group/arrow pointer-events-auto flex h-full w-11 min-w-0 cursor-pointer items-start pt-1 max-sm:@max-[6rem]:justify-center sm:size-auto sm:p-0"
-const ON_HOVER = "opacity-100 sm:opacity-0 transition-opacity sm:group-hover/media:opacity-100 focus-visible:opacity-100"
+const ON_HOVER = "opacity-100 sm:opacity-0 transition-opacity sm:group-hover/media:opacity-100 focus-visible:opacity-100 sm:[@media(hover:none)]:opacity-100"
 
 function UploadProgressItem({
   item,

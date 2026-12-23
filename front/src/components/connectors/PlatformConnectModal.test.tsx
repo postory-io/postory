@@ -102,6 +102,24 @@ async function openOnAndroid(
   return { location, popupCalls: calls, getAuthUrl };
 }
 
+it("a reconnect names the channel and says to choose the same one; Bluesky gets its handle filled in", async () => {
+  const getAuthUrl = vi.spyOn(PLATFORM_CONNECT_CONFIG.bluesky, "getAuthUrl").mockResolvedValue({ auth_url: "https://bsky.social/oauth" });
+  renderWithProviders(
+    <PlatformConnectModal
+      platform="bluesky"
+      open
+      onOpenChange={vi.fn()}
+      initialHandle={PLATFORM_CONNECT_CONFIG.bluesky.reconnectHandle?.("me.example.com")}
+      reconnecting={{ platform: "bluesky", platform_username: "me.example.com", platform_display_name: "Me" }}
+    />,
+  );
+  const drawer = await screen.findByRole("dialog");
+  expect(drawer).toHaveTextContent("Reconnect @me.example.com");
+  expect(drawer).toHaveTextContent("Make sure you choose @me.example.com on Bluesky.");
+  expect(within(drawer).getByRole("textbox")).toHaveValue("me.example.com");
+  getAuthUrl.mockRestore();
+});
+
 describe.each(["x", "threads"] as const)("on Android Chrome, %s (intent path)", (platform) => {
   const label = PLATFORM_CONNECT_CONFIG[platform].label;
   beforeEach(killFormLaunch);

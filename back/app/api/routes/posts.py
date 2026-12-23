@@ -27,6 +27,7 @@ from app.models.social_connection import SocialConnection
 from app.models.user import User
 from app.schemas.auto_plug import AutoPlugInput
 from app.schemas.post import (
+    ClearArchiveQuery,
     CreatePostRequest,
     PostListFilters,
     PostResponse,
@@ -374,9 +375,9 @@ def unschedule_post(
 def delete_all_posts_by_status(
     current_user: CurrentUser,
     db: DbSession,
-    status_filter: str = Query(alias="status"),
+    query: Annotated[ClearArchiveQuery, Query()],
 ) -> None:
-    """Delete all posts with a given status."""
+    """Delete every archived post for good. Takes no filter: any other parameter is refused (422)."""
     # One posts SELECT decides both which blobs die and which rows die, exactly
     # as the per-post loop did — no R2 round-trip (and no second snapshot) sits
     # between the two. Then one batched R2 delete for the whole set, before the
@@ -389,10 +390,12 @@ def delete_all_posts_by_status(
     # bulk: the cascade would take its delivery history out of Published too.
     posts = db.query(Post).filter(
         Post.user_id == current_user.id,
-        Post.status == status_filter,
+        Post.status == query.status,
         posts_service.not_a_reply(),
         ~ever_delivered_clause(),
-    ).all()
+        # Locked, its status read again under the lock: one restored in another tab meanwhile is no longer cleared.
+        # In id order, as every other lock of several posts (``media_locking.lock_posts``).
+    ).order_by(Post.id).with_for_update(of=Post).all()
     # ScheduledPost rows die by FK cascade, with no guard of their own. A row
     # mid-publish would then have its per-part commit update zero rows
     # (StaleDataError) with the post already live on the platform and no record

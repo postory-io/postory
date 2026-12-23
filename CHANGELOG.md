@@ -19,6 +19,37 @@ how to update: [docs/updating.md](docs/updating.md). A step you must take by han
 
 ## [Unreleased]
 
+## [1.7.0] — 2026-12-23
+
+### Added
+- Put a picture on a background: from Media, a post or the chat, place a photo or screenshot on your own background or a ready-made one (or one made with AI), with margins, rounded corners and a shadow, and take it off later. The Postory Agent, AI apps, the API and the n8n node can do it too.
+- Publish now works on a scheduled post and cancels its schedule by itself. It is also in the "⋯" menu of both list views and in the Month view.
+- A post over one network's limit: the Postory Agent offers to split it into parts there or to shorten it.
+- Instagram and Facebook post links work in post stats, the posts list and replies.
+
+### Changed
+- A published post stands on the calendar at the time it went out, and a post card names who wrote the post and how it repeats.
+- Shared and review pages show a post as its network will, and an approval goes out of date when a network setting changes.
+- Disconnect says what is deleted and what stays, and Analytics, Channel data, the Agent and AI apps no longer show a number that was never read as a measured one.
+- A post language named in your writing instructions now wins over the language you typed the message in.
+- AI apps and the API are told when drafts wait outside the calendar dates they asked for.
+- The API reference shows whole answers, the publish limit and where an idempotency key works, with media.example.com in place of our media address.
+- A new copy sends its install count a few minutes after it starts instead of an hour later.
+- The README says what to run when port 3000 is taken.
+
+### Fixed
+- Cleaning up old media no longer removes the files of archived drafts after 30 days: they are kept like a draft's files, so a restored post is whole. Update soon if you use the archive; files already removed do not come back.
+- Calendar and composer: an autosave never moves a post back, text typed after adding a file is saved, a repeat left by a cancelled schedule can be turned off, clearing the archive spares a post you have just restored, a list that did not load offers Retry, and many fixes on phones and tablets.
+- AI video and images: a lost answer no longer starts a video twice, a video is followed after its window closes, the chosen resolution is kept, and an image drawn by the Postory Agent uses the picture of the @element you name.
+- Channels: Mastodon counts a post the way your server does, Discord's files are counted together, profile pictures stay fresh for everyone who uses the copy, and a channel with no handle shows its name.
+- AI apps, webhooks and feeds: an edited draft answers at once that it changed, a webhook turned off says why, and a mistyped feed or webhook address is explained instead of failing.
+- Media and the chat: clearer upload results and folder search, forms ask before dropping what you typed, and layout fixes in the chat, Media and channel pages.
+- Arabic, Hebrew and other languages: text direction, @handles, plurals and missing translations.
+
+### Security
+- es-toolkit, a library the Analytics charts depend on, is updated to 1.54.0. Older versions have a known flaw (GHSA-mc5p-3gj7-h877) in a function that the charts do not call; updating removes it.
+- parse5, used only by the web app's tests, is updated to 8.1.1 (GHSA-wp8c-jm64-5g84).
+
 ## [1.6.0] — 2026-12-22
 
 ### Added

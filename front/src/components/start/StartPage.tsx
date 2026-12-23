@@ -133,7 +133,8 @@ export function StartPage({ media }: { media: BandMedia }) {
             </div>
           </section>
 
-          <div className={cn("flex flex-col gap-12 px-4 md:px-8", held)}>
+          {/* It scrolls under the collapsed Chats toggle: its left edge stays clear of it (SidePanel's --side-panel-inset). */}
+          <div className={cn("flex flex-col gap-12 px-4 md:pl-[var(--side-panel-inset,2rem)] md:pr-8", held)}>
             {/* A server of one's own with no AI yet: how to get one, before anything else. */}
             <AiSourceCard />
             {/* Under the hero: this user's next win — setup while it is open, then what's new. */}

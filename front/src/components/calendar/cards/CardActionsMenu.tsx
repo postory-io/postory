@@ -11,7 +11,7 @@ import { EditOnPlatformDialog } from "@/components/post/EditOnPlatformDialog";
 import { platformLabel } from "@/components/post/scheduleRowInsight";
 import { networkCapability } from "@/lib/networkLimits";
 import { getPlatformDeletions, isEditable, type PlatformDelivery } from "@/services/platformDeletions";
-import { deliveryIdOf, draftTargetIds } from "@/lib/calendarTimelineItems";
+import { deliveryIdOf } from "@/lib/calendarTimelineItems";
 import { PUBLISH_BATCH_FINISHED_EVENT } from "@/components/post/publishing/publishingContext";
 import { rowsOf } from "@/lib/calendarGroups";
 import { atHandle, platformCanDeletePublished, platformHasStats, platformName } from "@/lib/platformNames";
@@ -23,11 +23,10 @@ import { CardMenuAccounts, CardPostLinks } from "./CardMenuParts";
 import { PostStatsPanel } from "./PostStatsPanel";
 import { useDuplicatePost } from "./useDuplicatePost";
 import { isApprovedRearm } from "../move/dropTime";
-import { markPublishIntent } from "./publishIntent";
 import { PostScheduleDialogs } from "./PostScheduleDialogs";
+import { useCardPublishNow } from "./useCardPublishNow";
 import { usePostScheduleActions } from "./usePostScheduleActions";
 import type { PostFeedPatch } from "@/lib/calendarPostPatch";
-import { usePublishNowCheck } from "@/components/post/publishNowGuard";
 import type { CalendarPostItem } from "@/types/calendar";
 import type { PostLabel } from "@/types/postLabel";
 
@@ -79,9 +78,10 @@ type View = "main" | "labels" | "stats";
  *
  * One delivery's own moves sit here too, by name (they left
  * the Day card's row of icons): Publish now…, Retry, Mark as published, Skip
- * reminder — `usePostScheduleActions` and its confirms. A draft's Publish now…
- * opens the composer with its accounts under Publish now (`markPublishIntent`),
- * where the reconnect check runs before anything goes out.
+ * reminder — `usePostScheduleActions` and its confirms. A draft's Publish now…,
+ * and that of one post queued on several accounts, opens the composer with its
+ * accounts under Publish now (`useCardPublishNow`, the peek's too), where the
+ * reconnect check runs before anything goes out.
  */
 export function CardActionsMenu({
   item,
@@ -189,11 +189,9 @@ export function CardActionsMenu({
   const { busy: duplicating, duplicate } = useDuplicatePost(item, { onDuplicate, refresh, onDone: () => setOpen(false) });
   // One delivery's own moves and their confirms (a group's are its account lines').
   const delivery = usePostScheduleActions({ item, onChanged, onOpen, onDuplicate });
-  const checkPublishNow = usePublishNowCheck();
+  const { canPublishNow, publishNow: startPublishNow } = useCardPublishNow(item, delivery, onOpen);
   const single = !unscheduled && !group;
   const busy = duplicating || (single && delivery.busy);
-  // A draft goes out from the composer, on one account or several: it checks each first.
-  const draftCanPublish = isDraft && (!!item.socialConnectionId || draftTargetIds(item).length > 0);
   const act = (fn: () => void) => () => {
     setOpen(false);
     if (blockWrite()) return;
@@ -210,17 +208,8 @@ export function CardActionsMenu({
     if (was && !delivery.publishFlow) releaseMenu();
   }, [delivery.publishFlow]);
   const publishNow = () => {
-    if (isDraft) return act(() => {
-      markPublishIntent(item.postId);
-      onOpen();
-    })();
     setOpenState(false);
-    // An account that needs a reconnect says so instead of a confirm.
-    if (blockWrite() || !checkPublishNow(item.socialConnectionId)) {
-      onMenuOpenChange?.(false);
-      return;
-    }
-    delivery.openPublish();
+    if (!startPublishNow()) onMenuOpenChange?.(false);
   };
 
   const label = intl.formatMessage({ id: "calendar.card_menu.more", defaultMessage: "Post actions" });
@@ -287,7 +276,7 @@ export function CardActionsMenu({
                 setOpen(false);
                 onOpen();
               }, { testId: "card-menu-open" })}
-              {(draftCanPublish || (single && delivery.canPublish)) &&
+              {canPublishNow &&
                 row(
                   <Send className="size-3.5" />,
                   intl.formatMessage({ id: "posts.card.publish_now_menu", defaultMessage: "Publish now…" }),

@@ -41,7 +41,7 @@ export function ProtectedLayoutClient({ children }: ProtectedLayoutClientProps) 
 
   return (
     // A chat session's own header row is the card's top from md: no shell bar above it.
-    <AppShell fullBleed={agent} groundGrid={groundGrid} topBarPhoneOnly={isStudioSessionRoute(pathname)}>
+    <AppShell fullBleed={agent} groundGrid={groundGrid} topBarPhoneOnly={isStudioSessionRoute(pathname)} bannerPinned={isCalendar}>
       {title}
       <OpenInChatHost />
       {heldForVerification ? null : agent ? <ChatPanel>{children}</ChatPanel> : children}

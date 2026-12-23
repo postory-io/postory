@@ -123,6 +123,9 @@ export interface BackendScheduledPost {
   repeat_until?: string | null
   client_kind?: McpClientKind | null
   client_label?: string | null
+  post_created_via?: string | null
+  post_client_kind?: McpClientKind | null
+  post_client_label?: string | null
   /** The kind of post it sends on a network with several (Instagram reel, story, …). */
   post_type?: string | null
   /** The post's latest client review; null when none was asked. */
@@ -269,6 +272,9 @@ export function transformScheduledPost(raw: BackendScheduledPost): ScheduledPost
       : {}),
     ...(raw.client_kind || raw.client_label
       ? { clientKind: raw.client_kind ?? null, clientLabel: raw.client_label ?? null }
+      : {}),
+    ...(raw.post_created_via
+      ? { postAuthor: { createdVia: raw.post_created_via, clientKind: raw.post_client_kind ?? null, clientLabel: raw.post_client_label ?? null } }
       : {}),
     ...(raw.post_type ? { postType: raw.post_type } : {}),
     ...(raw.client_review ? { clientReview: raw.client_review } : {}),

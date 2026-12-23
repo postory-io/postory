@@ -57,13 +57,13 @@ export function toastDraftFromSet(intl: IntlLike, set: PostSet, dropped: Dropped
  * A new, untouched composer's "Start from a set" (only when the user has Sets and the opener can show another
  * post): the draft is made from the Set and the composer reopens on it, as a duplicate opens.
  */
-export function StartFromSet({ c }: { c: ComposerView }) {
+export function StartFromSet(props: { c: ComposerView; className?: string; ghost?: boolean }) {
   // An edit, or an opener that cannot show the new draft: no picker, and no read of the Sets either.
-  if (c.isEditMode || !c.onOpenPost) return null;
-  return <SetPicker c={c} />;
+  if (props.c.isEditMode || !props.c.onOpenPost) return null;
+  return <SetPicker {...props} />;
 }
 
-function SetPicker({ c }: { c: ComposerView }) {
+function SetPicker({ c, className, ghost = false }: { c: ComposerView; className?: string; ghost?: boolean }) {
   const intl = useIntl();
   const { sets } = usePostSets();
   const [busy, setBusy] = useState(false);
@@ -91,9 +91,9 @@ function SetPicker({ c }: { c: ComposerView }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" disabled={busy || c.isBusy} className="gap-1.5" data-testid="composer-start-from-set">
+        <Button variant={ghost ? "ghost" : "outline"} size="sm" disabled={busy || c.isBusy} className={className} data-testid="composer-start-from-set">
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Layers className="size-4" aria-hidden="true" />}
-          <span className="max-sm:sr-only">
+          <span>
             {intl.formatMessage({ id: "sets.start.button", defaultMessage: "Start from a set" })}
           </span>
         </Button>

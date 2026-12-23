@@ -70,13 +70,16 @@ def safe_metadata(summary: dict | None) -> dict:
 
 
 def _with_account_handles(db: Session, user: User, events: list[dict]) -> None:
-    """Stamp ``account_handle`` beside every recorded ``connection_id``.
+    """Stamp ``account_handle``, the account's one label (``default_account.label``),
+    beside every recorded ``connection_id``.
 
     The trail stores the id only (``mcp/audit.resolved_account``) — a handle
-    changes and is not the audit's to keep — so the handle is resolved here, at
+    changes and is not the audit's to keep — so the label is resolved here, at
     read time, from THIS user's own connections. A disconnected account has no
     row any more and keeps just its id.
     """
+    from app.mcp.default_account import label
+
     ids = set()
     for event in events:
         try:
@@ -85,16 +88,12 @@ def _with_account_handles(db: Session, user: User, events: list[dict]) -> None:
             continue
     if not ids:
         return
-    handles = dict(
-        db.query(SocialConnection.id, SocialConnection.platform_username)
-        .filter(SocialConnection.user_id == user.id, SocialConnection.id.in_(ids))
-        .all()
-    )
-    by_text = {str(key): value for key, value in handles.items() if value}
+    rows = db.query(SocialConnection).filter(SocialConnection.user_id == user.id, SocialConnection.id.in_(ids)).all()
+    labels = {str(row.id): label(row) for row in rows}
     for event in events:
-        handle = by_text.get(str(event["metadata"].get("connection_id")))
-        if handle:
-            event["metadata"]["account_handle"] = f"@{handle}"
+        found = labels.get(str(event["metadata"].get("connection_id")))
+        if found:
+            event["metadata"]["account_handle"] = found
 
 
 def list_activity(

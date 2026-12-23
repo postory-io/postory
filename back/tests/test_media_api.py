@@ -94,8 +94,13 @@ def test_studio_media_mutations_refuse_while_agent_owns_slot(
         f"/api/posts/{post.id}/media/reorder?session_id={sid}",
         json={"media_ids": [str(media.id)]}, headers=as_user,
     )
+    picture = client.put(
+        f"/api/posts/{post.id}/media/{media.id}/picture?session_id={sid}",
+        json={"asset_id": str(uuid.uuid4())}, headers=as_user,
+    )
 
-    assert [upload.status_code, remove.status_code, reorder.status_code] == [409, 409, 409]
+    assert [r.status_code for r in (upload, remove, reorder, picture)] == [409, 409, 409, 409]
+    assert "code" not in picture.json() or picture.json()["code"] != "media_swap_gone"
     assert len(_rows(db, post)) == before_count
 
 

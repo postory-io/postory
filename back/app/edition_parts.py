@@ -30,5 +30,6 @@ NOT_RUN: tuple[str, ...] = ()
 #: Added to the core's beat schedule.
 BEAT_SCHEDULE: dict[str, dict] = {
     "cloud-sync": {"task": "app.tasks.cloud_sync.sync_due", "schedule": 10.0, "options": {"expires": 10}},
-    "copy-ping": {"task": "app.tasks.copy_ping.ping", "schedule": 3600.0, "options": {"expires": 3600}},
+    # Beat first runs a task one interval after it starts: a copy somebody tries for minutes must still be counted.
+    "copy-ping": {"task": "app.tasks.copy_ping.ping", "schedule": 300.0, "options": {"expires": 300}},
 }

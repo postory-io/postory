@@ -11,7 +11,7 @@ import { useIntl } from "react-intl"
 import { toast } from "sonner"
 
 import { useBuyCredits } from "@/components/billing/BillingLimitProvider"
-import { expectedSecondsOf, VideoProgress } from "@/components/chat/cards/VideoMakingFrame"
+import { expectedSecondsOf, usualTime, VideoProgress } from "@/components/chat/cards/VideoMakingFrame"
 import { useDialogSkills } from "@/components/skills/useDialogSkills"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -33,6 +33,7 @@ import { quoteAiVideo, type AiVideoFrameRef, type AiVideoGeneration, type AiVide
 import { aiVideoFailureText, aiVideoPlaceText, aiVideoSubscriptionName, peopleVideoModel, videoLeftOutLines } from "./aiVideoText"
 import { AiVideoChargedLine, AiVideoChargeNote, AiVideoPriceTag, AiVideoSettingsPrice, AiVideoTakesCharged } from "@/components/media/aiVideoCharge"
 import { useAiVideoGeneration, type AiVideoTake } from "./useAiVideoGeneration"
+import type { PostVideoStatus } from "./usePostVideos"
 import { variantsCap, VariantsSection } from "./aiVariants"
 import { AI_BODY, AI_FOOTER, AI_HEADER, AI_RESULT_ACTIONS, AI_SETTINGS_GRID, AI_TITLE, AI_WINDOW_MOBILE, PROMPT_ACTION } from "./promptBar"
 import { VideoPromptBar } from "./VideoPromptBar"
@@ -86,6 +87,10 @@ export interface AiVideoDialogProps {
   onGenerated?: (generation: AiVideoGeneration) => void
   /** A post's places left for a new video: Variants offers no more (none: no cap, the library's). */
   freePlaces?: number
+  /** The post's own videos the server knows are not on it (`usePostVideos`): the ones being made are followed here. */
+  postVideos?: AiVideoGeneration[]
+  /** What its opener says while the window is closed. */
+  onStatus?: (status: PostVideoStatus) => void
   /** False: one take, no Variants (a chat card's window: the card shows the one video it made). */
   withVariants?: boolean
   /**
@@ -144,6 +149,12 @@ export function peopleFallback(catalogue: AiVideoModels | null, request: VideoRe
   }
 }
 
+/** When the server took this video's request (a video picked up after a reload counts from it). */
+function askedAt(phase: AiVideoTake["phase"]): number | null {
+  const at = phase.kind === "working" && phase.generation ? Date.parse(phase.generation.created_at) : NaN
+  return Number.isFinite(at) ? at : null
+}
+
 /** Generate is off, or "Buy credits" takes its place: the dialog's footer logic, tested on its own. */
 export function generateState(input: { price: number | null; balance: number | null; missing: string | null; busy: boolean }):
   { kind: "buy"; needed: number } | { kind: "generate"; disabled: boolean } {
@@ -157,15 +168,15 @@ export function generateState(input: { price: number | null; balance: number | n
 /**
  * The Generate video window, laid out as the chat's Video settings: the models beside their settings; the prompt bar is pinned under it — the frames,
  * the reference, the words and "Generate · up to N credits". The video is
- * made in 1–5 minutes; the dialog may close meanwhile (its opener keeps it mounted, so
+ * made in minutes; the dialog may close meanwhile (its opener keeps it mounted, so
  * the result still lands). Done: the clip plays, with Download and Edit settings &
  * regenerate (on a post the new one takes the old one's place). Nothing is charged
  * for a refused or failed video.
  */
-function AiVideoGenerateWindow({ open, onOpenChange, target, source, prefill = null, onGenerated, prefillKey, notes = [], freePlaces, withVariants = true }: AiVideoDialogProps) {
+function AiVideoGenerateWindow({ open, onOpenChange, target, source, prefill = null, onGenerated, prefillKey, notes = [], freePlaces, withVariants = true, postVideos, onStatus }: AiVideoDialogProps) {
   const intl = useIntl()
   const { formatMessage } = intl
-  const { catalogue, catalogueError, retryCatalogue, phase, takes, start, recheck, reset } = useAiVideoGeneration(open)
+  const { catalogue, catalogueError, retryCatalogue, phase, takes, start, adopt, recheck, reset } = useAiVideoGeneration(open)
   const form = useAiVideoForm(catalogue, prefill)
   const { nameOf } = useLocalAiProviders()
   /** The picked model's subscription by name ("Grok"), null for an API model. */
@@ -227,6 +238,16 @@ function AiVideoGenerateWindow({ open, onOpenChange, target, source, prefill = n
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, prefillKey])
 
+  // One already being made for this post is followed, never paid for again.
+  const idle = phase.kind === "idle" && !preparing
+  useEffect(() => {
+    if (!idle || !postVideos?.length || !adopt(postVideos)) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- its clock and words are its own, not the last Generate's
+    setStartedAt(null)
+    setLastRequest(null)
+    setRanOn(null)
+  }, [idle, postVideos, adopt])
+
   const done = phase.kind === "done" ? phase.generation : null
   const doneSubscription = done ? aiVideoSubscriptionName(done.model, nameOf) : null
   // The result's Done takes the focus once the set is settled (the form and the pressed Generate are gone).
@@ -257,6 +278,8 @@ function AiVideoGenerateWindow({ open, onOpenChange, target, source, prefill = n
   // A failure belongs to the model picked when Generate was pressed (a fallback runs on it too): another model
   // picked after it, its line and its fallback go.
   const failed = phase.kind === "failed" && (ranOn === null || ranOn === (form.pickedModel?.id ?? null)) ? phase : null
+  const outside = working || unknown ? "making" : failed ? "failed" : null
+  useEffect(() => { onStatus?.(outside) }, [onStatus, outside])
   const busy = working
   const variantCap = variantsCap(target.kind === "post" ? freePlaces : null, !!form.replaceMediaId)
   const takeCount = variantsOffered ? Math.min(variants, variantCap) : 1
@@ -355,7 +378,13 @@ function AiVideoGenerateWindow({ open, onOpenChange, target, source, prefill = n
         : formatMessage({ id: "ai_video.continue.none", defaultMessage: "{model} can't continue a video. Pick one that can: {models}." },
           { ...continueModel, models: intl.formatList((catalogue?.models ?? []).filter((m) => m.continues_by).map((m) => m.label), { type: "disjunction" }) }),
   ] : []
-  const extraNotes = [...retiredNotes, ...continueNotes, ...leftOutNotes, ...quoteNotes]
+  // Made for this post in the last day and kept in the library: said where the user looks for it.
+  const left = (postVideos ?? []).filter((g) => g.status === "succeeded" && g.placed === false).length
+  const leftNotes = left ? [formatMessage(
+    { id: "ai_video.post_left_in_library", defaultMessage: "{count, plural, one {A video made for this post is in your media library: the post couldn't take it.} other {# videos made for this post are in your media library: the post couldn't take them.}}" },
+    { count: left },
+  )] : []
+  const extraNotes = [...leftNotes, ...retiredNotes, ...continueNotes, ...leftOutNotes, ...quoteNotes]
   const notesNow = extraNotes.length ? [...shownNotes, ...extraNotes] : shownNotes
 
   const run = async (request: VideoRequest) => {
@@ -430,11 +459,17 @@ function AiVideoGenerateWindow({ open, onOpenChange, target, source, prefill = n
       prompt: request?.prompt ?? generation.prompt,
       model: request?.model ?? generation.model,
       aspect: generation.aspect, duration: generation.duration_s, resolution: generation.resolution, sound: generation.sound,
-      startPhoto: request?.startPhoto ?? null,
-      endPhoto: request?.endPhoto ?? null,
-      references: request?.references ?? [],
-      referencePhotos: request?.referencePhotos ?? [],
-      referenceAudios: request?.referenceAudios ?? [],
+      ...(request ? {
+        startPhoto: request.startPhoto, endPhoto: request.endPhoto, references: request.references,
+        referencePhotos: request.referencePhotos, referenceAudios: request.referenceAudios ?? [],
+      } : {
+        // Picked up as the window opened: what it was made from, as the server names it.
+        startPhoto: generation.start_frame ? { ref: generation.start_frame, url: null } : null,
+        endPhoto: generation.end_frame ? { ref: generation.end_frame, url: null } : null,
+        references: (generation.reference_videos ?? []).map((r) => ({ id: r.id, kind: r.kind, url: null, seconds: r.seconds ?? null })),
+        referencePhotos: (generation.reference_photos ?? []).map((ref) => ({ ref, url: null })),
+        referenceAudios: [],
+      }),
       // Several takes: the next ones go beside them (which one to replace is the user's, by the post's own remove).
       replaceMediaId: !multi && target.kind === "post" && generation.placed && generation.media ? generation.media.id : null,
     })
@@ -475,19 +510,26 @@ function AiVideoGenerateWindow({ open, onOpenChange, target, source, prefill = n
         ? formatMessage({ id: "ai_video.subtitle_post", defaultMessage: "Pick the model and its settings, then your words. It goes on this post when it's ready." })
         : formatMessage({ id: "ai_video.subtitle_chat", defaultMessage: "Pick the model and its settings, then your words. It appears in this chat when it's ready." })
 
+  const making = phase.kind === "working" ? phase.generation?.model ?? null : null
+  const makingLabel = catalogue?.models.find((m) => m.id === (making ?? lastRequest?.model))?.label ?? (lastRequest || preparing ? form.pickedModel?.label : null) ?? null
+
   const videoUrl = done?.video?.url ?? done?.media?.public_url ?? null
+
+  // The takes are made side by side: the slowest one's usual time, once the server says it.
+  const expected = Math.max(0, ...takes.map((take) => expectedSecondsOf(take.phase.kind === "working" ? take.phase.generation : null) ?? 0))
+  const usual = expected ? usualTime(expected, intl) : "none"
 
   const status = working ? (
     <p className="text-dim" data-testid="ai-video-progress">
       {multi
         ? formatMessage({
-          id: "ai_video.working_variants",
-          defaultMessage: "Making {count} videos. It takes 1–5 minutes; you can close this window.",
-        }, { count: takes.length })
+          id: "ai_video.working_takes",
+          defaultMessage: "Making {count} videos. {time, select, none {You} other {Usually about {time}; you}} can close this window.",
+        }, { count: takes.length, time: usual })
         : formatMessage({
-          id: "ai_video.working",
-          defaultMessage: "Making your video. It takes 1–5 minutes; you can close this window.",
-        })}
+          id: "ai_video.working_one",
+          defaultMessage: "Making your video. {time, select, none {You} other {Usually about {time}; you}} can close this window.",
+        }, { time: usual })}
     </p>
   ) : unknown ? (
     <p className="text-wait-text" data-testid="ai-video-unknown">
@@ -500,7 +542,7 @@ function AiVideoGenerateWindow({ open, onOpenChange, target, source, prefill = n
   ) : failed ? (
     <p className="text-destructive" data-testid="ai-video-failed" data-code={failed.code}>
       {aiVideoFailureText(failed.code, intl, {
-        retryAt: failed.retryAt, issue: failed.issue, replacement: failed.replacement, model: failed.generation?.model ?? lastRequest?.model ?? null, catalogue,
+        retryAt: failed.retryAt, limit: failed.limit, issue: failed.issue, replacement: failed.replacement, model: failed.generation?.model ?? lastRequest?.model ?? null, catalogue,
         subscription: aiVideoSubscriptionName(failed.generation?.model ?? lastRequest?.model, nameOf),
       })}
     </p>
@@ -588,7 +630,7 @@ function AiVideoGenerateWindow({ open, onOpenChange, target, source, prefill = n
               <VideoTakesGrid
                 takes={takes}
                 startedAt={startedAt}
-                model={catalogue?.models.find((m) => m.id === lastRequest?.model)?.label ?? form.pickedModel?.label ?? null}
+                model={makingLabel}
                 destination={target.kind}
                 failureText={(take) => aiVideoFailureText(take.code, intl, {
                   retryAt: take.retryAt, issue: take.issue, model: take.generation?.model ?? lastRequest?.model ?? null, catalogue,
@@ -614,16 +656,16 @@ function AiVideoGenerateWindow({ open, onOpenChange, target, source, prefill = n
               )}
               <AiVideoChargedLine done={done} subscription={doneSubscription} />
             </div>
-          ) : working && form.choice ? (
+          ) : working ? (
             // Being made: the clip's own frame coming to life, its step and time (the chat card's).
             <div className="flex h-full min-h-0 flex-col items-center justify-center" data-testid="ai-video-making">
               <VideoProgress
                 status={phase.kind === "working" ? phase.generation?.status ?? "queued" : "queued"}
-                startedAt={startedAt}
+                startedAt={startedAt ?? askedAt(phase)}
                 testId="ai-video-making-progress"
-                photoUrl={form.startRef ? form.start.url : null}
+                photoUrl={lastRequest?.startPhoto?.url ?? (preparing && form.startRef ? form.start.url : null)}
                 heading={false}
-                model={catalogue?.models.find((m) => m.id === lastRequest?.model)?.label ?? form.pickedModel?.label ?? null}
+                model={makingLabel}
                 destination={target.kind}
                 expectedSeconds={expectedSecondsOf(phase.kind === "working" ? phase.generation : null)}
               />
@@ -694,13 +736,15 @@ interface VideoTools {
 /** A settings panel: a soft fill and a hairline, so the models and their settings read as two blocks. */
 const SETTINGS_PANEL = "rounded-2xl border border-line2 bg-glass-chip/40 p-4"
 
-function VideoSettingsBody({ catalogue, form, disabled = false, clearable = false, compact = false, tools, variants }: {
+function VideoSettingsBody({ catalogue, form, disabled = false, clearable = false, compact = false, hasPhotos, tools, variants }: {
   catalogue: AiVideoModels
   form: AiVideoFormController
   disabled?: boolean
   clearable?: boolean
   /** Only the picked model's row says what it makes (the Create video window, where the list ran past the fold). */
   compact?: boolean
+  /** The chat message has a photo, priced as its start (the settings windows); unset: the form's own start photo. */
+  hasPhotos?: boolean
   /** The Generate window alone: how many takes one Generate makes (Variants). */
   variants?: { value: number; onChange: (n: number) => void; cap: number; onPost: boolean }
   /** The chat's settings alone: the changers and upscalers under the models — a video
@@ -712,6 +756,7 @@ function VideoSettingsBody({ catalogue, form, disabled = false, clearable = fals
   const changers = tools ? catalogue.changers ?? [] : []
   const upscaler = upscalers.find((u) => u.id === tools?.value) ?? null
   const changer = changers.find((c) => c.id === tools?.value) ?? null
+  const added = form.referencesAdd(hasPhotos)
   const pickModel = (id: string) => { tools?.pick(null); form.setModel(id) }
   const { openUpgrade } = usePlanGate()
   const pickTool = (id: string) => {
@@ -727,7 +772,15 @@ function VideoSettingsBody({ catalogue, form, disabled = false, clearable = fals
       {/* The models and the chosen model's settings, each on its own panel (the two read as one bare list). */}
       <fieldset disabled={disabled} className={cn(AI_SETTINGS_GRID, "gap-x-4")} data-testid="ai-video-settings-top">
         <div className={cn(SETTINGS_PANEL, "grid grid-cols-2 content-start gap-x-4 gap-y-3")}>
-          <VideoSettingsSections part="models" models={catalogue.models} model={form.pickedModel} heldId={form.heldSubscription} choice={form.choice} onModel={pickModel} onClearModel={clearable ? form.clearModel : undefined} onChoice={form.set} compact={compact} />
+          <VideoSettingsSections part="models" models={catalogue.models} model={form.pickedModel} heldId={form.heldSubscription} choice={form.choice} onModel={pickModel} onClearModel={clearable ? form.clearModel : undefined} onChoice={form.set} compact={compact} priceOn={(m, at) => form.priceOn(m, at, hasPhotos)} />
+          {added > 0 && (
+            <p className="col-span-2 text-xs text-dim" data-testid="ai-video-references-add">
+              {formatMessage(
+                { id: "ai_video.references_add", defaultMessage: "{count, plural, one {The reference video adds} other {The reference videos add}} {credits, plural, one {# credit} other {# credits}}." },
+                { count: form.references.length, credits: added },
+              )}
+            </p>
+          )}
           {tools && changers.length > 0 && (
             <VideoChangeSection
               changers={changers}
@@ -827,7 +880,7 @@ function VideoTakesGrid({ takes, startedAt, model, destination, failureText }: {
             ) : (
               <VideoProgress
                 status={phase.kind === "working" ? phase.generation?.status ?? "queued" : "queued"}
-                startedAt={startedAt}
+                startedAt={startedAt ?? askedAt(phase)}
                 testId="ai-video-variant-progress"
                 heading={false}
                 model={model}
@@ -893,10 +946,7 @@ function AiVideoSettingsWindow({ open, onOpenChange, value, onChange, hasPhotos,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
-  const usesPhoto = hasPhotos
-  const price = form.pickedModel && form.choice && form.references.every((r) => r.seconds != null)
-    ? aiVideoPrice(form.pickedModel, form.choice, usesPhoto, referenceSeconds(form.references))
-    : null
+  const price = form.pickedModel && form.choice ? form.priceOn(form.pickedModel, form.choice, hasPhotos) : null
   /** Something was held when it opened: closing with none picked clears it. */
   const held = !!(value || tools?.value)
   const finish = (next: boolean) => {
@@ -944,7 +994,7 @@ function AiVideoSettingsWindow({ open, onOpenChange, value, onChange, hasPhotos,
           ) : !catalogue ? (
             <div className="flex h-40 items-center justify-center" aria-hidden><Loader2 className="size-5 animate-spin text-dim" /></div>
           ) : (
-            <VideoSettingsBody catalogue={catalogue} form={form} clearable={!!onClear} tools={tools && { value: toolId, pick: setToolId, upscaleClip, changeClip }} />
+            <VideoSettingsBody catalogue={catalogue} form={form} hasPhotos={hasPhotos} clearable={!!onClear} tools={tools && { value: toolId, pick: setToolId, upscaleClip, changeClip }} />
           )}
         </div>
 
@@ -970,16 +1020,21 @@ function AiVideoSettingsWindow({ open, onOpenChange, value, onChange, hasPhotos,
  * "…"): each pick is the composer's setting at once (`onChange`),
  * so the pill under it and the chat it starts read the same; clicking the model off clears it (`onClear`).
  */
-export function AiVideoSettingsPanel({ value, onChange, onClear, tools }: {
+export function AiVideoSettingsPanel({ value, onChange, onClear, hasPhotos = false, tools }: {
   value: AiVideoComposerValue | null
   onChange: (value: AiVideoComposerValue) => void
   onClear: () => void
-  /** The changer or upscaler the composer holds (its model id) and the pick of one: listed under the models. */
-  tools?: { value: string | null; onChange: (id: string) => void }
+  /** The message has a photo: the prices count it. */
+  hasPhotos?: boolean
+  /** The changer or upscaler the composer holds (its model id) and the pick of one: listed under the models, priced
+   * for the message's attached video (`videoId`). */
+  tools?: { value: string | null; onChange: (id: string) => void; videoId?: string | null }
 }) {
   const { formatMessage } = useIntl()
   const { catalogue, catalogueError, retryCatalogue } = useAiVideoGeneration(true)
   const form = useAiVideoForm(catalogue, null, { pickOnly: true })
+  const upscaleClip = useAttachedUpscaleOptions(tools?.videoId ?? null)
+  const changeClip = useAttachedChangeOptions(tools?.videoId ?? null, hasPhotos ? 1 : 0)
   const { load } = form
   // A changer or upscaler picked here is the composer's at once (a Change opens with one); the models' sync below
   // then leaves it alone.
@@ -999,7 +1054,8 @@ export function AiVideoSettingsPanel({ value, onChange, onClear, tools }: {
   useEffect(() => {
     if (!catalogue || loaded.current) return
     loaded.current = true
-    load(value ? { model: value.model, ...value.choice } : { model: null })
+    // A tool picked as the window opened (a Change): the settings the composer held before it are not the pick.
+    load(value && !toolHeld.current ? { model: value.model, ...value.choice } : { model: null })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catalogue])
   const sent = useRef<string | null>(null)
@@ -1018,8 +1074,10 @@ export function AiVideoSettingsPanel({ value, onChange, onClear, tools }: {
     if (sent.current === null) { sent.current = next; return }
     if (next === sent.current) return
     sent.current = next
+    // The panel's own models give way to a tool picked outside; only a pick made here replaces it (`pickModel`).
+    if (toolHeld.current) return
     if (pickedModel && choice) onChange({ model: pickedModel.id, choice })
-    else if (!toolHeld.current) onClear()
+    else onClear()
   }, [pickedModel, choice, catalogue, onChange, onClear])
 
   if (catalogueError && !catalogue) {
@@ -1033,8 +1091,8 @@ export function AiVideoSettingsPanel({ value, onChange, onClear, tools }: {
   }
   if (!catalogue) return <div className="flex h-40 items-center justify-center" aria-hidden><Loader2 className="size-5 animate-spin text-dim" /></div>
   return (
-    <VideoSettingsBody catalogue={catalogue} form={form} clearable compact
-      tools={tools && { value: toolId, pick: pickTool, upscaleClip: null, changeClip: null }} />
+    <VideoSettingsBody catalogue={catalogue} form={form} clearable compact hasPhotos={hasPhotos}
+      tools={tools && { value: toolId, pick: pickTool, upscaleClip, changeClip }} />
   )
 }
 

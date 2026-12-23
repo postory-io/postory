@@ -49,10 +49,10 @@ export function cardDeleteKind(item: CalendarPostItem): CardDeleteKind | null {
   return rows.some((r) => UNSENT.has(r.status)) ? "drafts" : null;
 }
 
-export function useCardDelete(item: CalendarPostItem, onChanged?: (patch?: PostFeedPatch) => void) {
+export function useCardDelete(item: CalendarPostItem, onChanged?: (patch?: PostFeedPatch) => void, onOpen?: () => void) {
   const intl = useIntl();
   const blockDraft = useOptionalCalendarGate()?.blockDraft ?? NEVER_BLOCK;
-  const controller = usePostScheduleActions({ item, onChanged });
+  const controller = usePostScheduleActions({ item, onChanged, onOpen });
   const [busy, setBusy] = useState(false);
   const kind = cardDeleteKind(item);
   // Something still goes out: the act is "Cancel schedule", not a tidy-up.
@@ -87,6 +87,7 @@ export function useCardDelete(item: CalendarPostItem, onChanged?: (patch?: PostF
         to_status: "archived",
         platform: item.socialConnectionPlatform ?? undefined,
       });
+      toast.success(intl.formatMessage({ id: "composer.toast.moved_to_archive", defaultMessage: "Post moved to archive" }));
       changed({ id: item.id, removed: true });
     } catch (e) {
       if (isNoLongerDraft(e)) sayNoLongerDraft(intl);
@@ -183,7 +184,11 @@ export function useCardDelete(item: CalendarPostItem, onChanged?: (patch?: PostF
       </span>
     );
   } else if (kind && kind !== "archive") {
-    dialogs = <PostScheduleDialogs controller={controller} />;
+    dialogs = (
+      <span className="contents" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+        <PostScheduleDialogs controller={controller} />
+      </span>
+    );
   }
 
   return {
@@ -199,5 +204,7 @@ export function useCardDelete(item: CalendarPostItem, onChanged?: (patch?: PostF
         ? { label: intl.formatMessage({ id: "posts.card.back_to_draft", defaultMessage: "Back to Draft" }), start: restore }
         : null,
     dialogs,
+    /** The delivery's own moves, whose confirms `dialogs` draws: the peek's Publish now runs on them. */
+    delivery: controller,
   };
 }

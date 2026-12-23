@@ -287,7 +287,7 @@ def update_endpoint(
             if scopes is not None:
                 db.rollback()
                 raise WebhookError(
-                    "conflict", "This webhook was turned off when its API key was revoked; turn it on in Postory.",
+                    "conflict", "This webhook was turned off when the API key or AI app that set it up lost access; turn it on in Postory.",
                 )
             ep.mcp_grant_id = None
         ep.is_enabled, ep.disabled_reason, ep.consecutive_failures = True, None, 0

@@ -16,11 +16,16 @@ import { forgotPassword } from "@/services/auth";
 import { authErrorMessage } from "@/components/auth/authErrorMessage";
 import analytics from "@/lib/analytics";
 
-export function ForgotPasswordForm() {
+interface ForgotPasswordFormProps {
+  /** The link went out: the card's title says so and the form gives way to what to do next. */
+  sent: boolean;
+  onSent: () => void;
+}
+
+export function ForgotPasswordForm({ sent, onSent }: ForgotPasswordFormProps) {
   const intl = useIntl();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isSuccess, setIsSuccess] = useState(false);
 
   const {
     register,
@@ -37,7 +42,7 @@ export function ForgotPasswordForm() {
     try {
       await forgotPassword({ email: data.email });
       analytics.capture("password_reset_requested");
-      setIsSuccess(true);
+      onSent();
     } catch (err) {
       setError(
         authErrorMessage(
@@ -52,14 +57,11 @@ export function ForgotPasswordForm() {
   };
 
   // Show success message after request
-  if (isSuccess) {
+  if (sent) {
     return (
       <div data-testid="forgot-sent" className="space-y-6">
-        <div className="rounded-2xl border border-line2 border-l-2 border-l-run bg-panel p-4">
-          <h3 className="text-xs text-run-text">
-            {intl.formatMessage({ id: "auth.forgot.sent_title", defaultMessage: "Check your email" })}
-          </h3>
-          <p className="mt-3 text-sm leading-6 text-dim">
+        <div role="status" className="rounded-2xl border border-line2 border-l-2 border-l-run bg-panel p-4">
+          <p className="text-sm leading-6 text-dim">
             {intl.formatMessage({
               id: "auth.forgot.sent_body",
               defaultMessage: "If an account exists with that email address, we've sent instructions to reset your password. If you don't see it, check your Spam or Junk folder.",

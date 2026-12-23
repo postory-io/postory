@@ -19,6 +19,12 @@ describe("atHandle", () => {
     expect(atHandle("me", "twitter")).toBe("@me");
   });
 
+  it("takes the prefix a public answer carries, where no catalog is loaded", () => {
+    setNetworksCatalog(null);
+    expect(atHandle("Janet P", "linkedin", null, "")).toBe("Janet P");
+    expect(atHandle("me", "x", null, "@")).toBe("@me");
+  });
+
   it("names an account with no handle by its name (a Telegram chat), a handle still first", () => {
     expect(atHandle(null, "telegram", "Postory T043 group")).toBe("Postory T043 group");
     expect(atHandle("", "telegram", "  ")).toBe("Telegram");

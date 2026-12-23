@@ -209,6 +209,8 @@ for _blank in (
 # And the direct Gemini key: the chat agent model then runs on OpenRouter alone, as faked.
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["GEMINI_BASE_URL"] = ""
+# And a stack's media replay: the fakes answer for OpenRouter's own address.
+os.environ.pop("OPENROUTER_BASE_URL", None)
 # And a worktree stack's local AI bridge: a test that sets ENVIRONMENT=development would turn the local
 # subscription mode on (services/llm/local_ai); one that wants it on calls tests.support.local_ai_bridge.turn_on.
 os.environ["LOCAL_AI_BRIDGE_URL"] = ""

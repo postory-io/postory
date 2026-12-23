@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { formatDuration } from "@/components/post/media/mediaLayout"
 import { apiErrorText } from "@/lib/apiErrorText"
-import { getRetention, setLibraryKeep, updateLibraryAlt, type MediaAsset } from "@/services/mediaLibrary"
+import { getRetention, setLibraryKeep, updateLibraryAlt, type MediaAsset, type MediaRetention } from "@/services/mediaLibrary"
 
 import { AltTextEditor } from "./AltTextEditor"
 import { isVideoChange } from "./aiVideoText"
@@ -38,23 +38,25 @@ interface Props {
 }
 
 /**
- * What Keep in library does, true to `media_retention`, as a short line under its menu item: a kept file leaves the
- * post-file periods for the library's own (`libraryDays`, 0: never; null: not loaded yet).
+ * What the switch puts the file under, true to `media_retention`: a kept file goes by the library's period, a let go
+ * one by the two post-file periods (0: never); undefined until they are read.
  */
-function keepHint(intl: IntlShape, kept: boolean, libraryDays: number | null): string {
-  if (libraryDays === 0) {
-    return kept
-      ? intl.formatMessage({ id: "media_library.keep_hint_kept", defaultMessage: "Auto-delete is off for this file." })
-      : intl.formatMessage({ id: "media_library.keep_hint", defaultMessage: "Turns auto-delete off: it stays until you delete it." })
+function autoDeleteHint(intl: IntlShape, kept: boolean, periods: MediaRetention | null): string | undefined {
+  if (!periods) return undefined
+  if (!kept) {
+    return periods.library
+      ? intl.formatMessage({ id: "media_library.auto_delete_library", defaultMessage: "Deleted after {days, plural, one {# day} other {# days}} unused, never while a draft uses it." }, { days: periods.library })
+      : intl.formatMessage({ id: "media_library.auto_delete_library_off", defaultMessage: "Library auto-delete is off: it stays until you delete it." })
   }
-  if (libraryDays) {
-    return kept
-      ? intl.formatMessage({ id: "media_library.keep_hint_kept_days", defaultMessage: "Deleted only after {days} days unused." }, { days: libraryDays })
-      : intl.formatMessage({ id: "media_library.keep_hint_days", defaultMessage: "Then deleted only after {days} days unused." }, { days: libraryDays })
+  const { published, drafts } = periods
+  if (published && drafts) {
+    return intl.formatMessage({
+      id: "media_library.auto_delete_post", defaultMessage: "Deleted after {published, plural, one {# day} other {# days}} unused, or {drafts, plural, one {# day} other {# days}} after its draft was last edited.",
+    }, { published, drafts })
   }
-  return kept
-    ? intl.formatMessage({ id: "media_library.keep_hint_kept_any", defaultMessage: "Post-file auto-delete is off." })
-    : intl.formatMessage({ id: "media_library.keep_hint_any", defaultMessage: "Post-file auto-delete no longer applies." })
+  if (published) return intl.formatMessage({ id: "media_library.auto_delete_library", defaultMessage: "Deleted after {days, plural, one {# day} other {# days}} unused, never while a draft uses it." }, { days: published })
+  if (drafts) return intl.formatMessage({ id: "media_library.auto_delete_post_drafts", defaultMessage: "Deleted only {days, plural, one {# day} other {# days}} after its draft was last edited." }, { days: drafts })
+  return intl.formatMessage({ id: "media_library.auto_delete_post_off", defaultMessage: "Post auto-delete is off: it stays until you delete it." })
 }
 
 /** One library file at full size beside everything about it (type, size, source, AI model and
@@ -79,13 +81,13 @@ export function MediaPreviewDialog({ asset, onClose, onChanged, onDelete, onRena
     } finally { setKeeping(false) }
   }
   const kept = asset?.keep_in_library !== false
-  // The library's own period, for the Keep line (Media settings).
+  // The user's periods, for what the auto-delete switch says (Media settings).
   const open = asset !== null
-  const [libraryDays, setLibraryDays] = useState<number | null>(null)
+  const [periods, setPeriods] = useState<MediaRetention | null>(null)
   useEffect(() => {
     if (!open) return
     let live = true
-    getRetention().then((periods) => { if (live) setLibraryDays(periods.library) }, (err: unknown) => console.error("Media retention failed", err))
+    getRetention().then((read) => { if (live) setPeriods(read) }, (err: unknown) => console.error("Media retention failed", err))
     return () => { live = false }
   }, [open])
   const feature = useFeatureOnSite(asset)
@@ -146,13 +148,13 @@ export function MediaPreviewDialog({ asset, onClose, onChanged, onDelete, onRena
               source={{ id: asset.id, url: asset.url, name: asset.file_name.replace(/\.[^.]+$/, ""), library: { folderId: asset.folder_id ?? null } }} />
           )}
           {(ai || asset.media_type === "video") && <DropdownMenuSeparator />}
-          {/* Out of the library, the file lives as long as the posts using it: the post-file periods apply. */}
+          {/* Never a delete by itself: which of the two auto-delete settings the file goes by. */}
           <ViewerMenuItem testId="media-preview-keep" disabled={keeping} onSelect={() => void toggleKeep(asset)}
-            note={keepHint(intl, kept, libraryDays)}
+            note={autoDeleteHint(intl, kept, periods)}
             icon={kept ? <PinOff aria-hidden /> : <Pin aria-hidden />}
             label={kept
-              ? intl.formatMessage({ id: "media_library.move_out_of_library", defaultMessage: "Move out of library" })
-              : intl.formatMessage({ id: "media_library.keep_in_library", defaultMessage: "Keep in library" })} />
+              ? intl.formatMessage({ id: "media_library.use_post_auto_delete", defaultMessage: "Use post auto-delete settings" })
+              : intl.formatMessage({ id: "media_library.use_library_auto_delete", defaultMessage: "Use library auto-delete settings" })} />
           {/* A curator only, on the examples account's files. */}
           {feature.item}
         </>
