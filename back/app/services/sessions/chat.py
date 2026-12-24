@@ -33,7 +33,6 @@ from app.agents.shared.constants import (
     GENERATE_IMAGE_INTENT,
     GENERATE_VIDEO_INTENT,
     OFFER_PUBLISH_INTENT,
-    PUBLISH_NOW_INTENT,
     QUEUE_POST_INTENT,
     REPLY_SEND_INTENT,
     SAVE_POST_INTENT,
@@ -369,10 +368,10 @@ def build_turn_state_delta(
         [str(i) for i in data.connection_ids or [] if i]
         if data.intent in (QUEUE_POST_INTENT, OFFER_PUBLISH_INTENT, SAVE_POST_INTENT) else []
     )
-    # The offer a Publish now, Archive or Send click spends: its own card's id, so a
+    # The offer an Archive or Send click spends: its own card's id, so a
     # stale tab's button never spends the newer offer another tab's turn made.
     state_delta[TURN_OFFER_ID_KEY] = (
-        data.offer_id if data.intent in (PUBLISH_NOW_INTENT, ARCHIVE_POSTS_INTENT, REPLY_SEND_INTENT,
+        data.offer_id if data.intent in (ARCHIVE_POSTS_INTENT, REPLY_SEND_INTENT,
                                          CONNECTOR_APPROVAL_INTENT) else None
     )
     # A reply card's Send: the ticked comments and their texts (studio_replies.confirm).

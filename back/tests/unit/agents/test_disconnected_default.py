@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -20,7 +21,6 @@ from app.services.sessions.accounts import CONTEXTS_KEY, IDS_KEY
 from tests.factories import make_connection, make_credit_purchase, make_user, make_x_connection
 from tests.support.fakes.graph import FakeCtx, text_event
 from tests.support.fakes.redis import fake_redis  # noqa: F401  (fixture import)
-from tests.factories.credits import grant_channels
 
 pytestmark = pytest.mark.db
 
@@ -293,7 +293,7 @@ def board(db, fake_redis, monkeypatch):  # noqa: F811
     from app.mcp import pace_ops
     from app.services.publish import pacing
 
-    monkeypatch.setattr("app.tasks.publisher.publish_post_task.delay", lambda **kw: None)
+    monkeypatch.setattr("app.tasks.publisher.publish_post_task.delay", lambda **kw: SimpleNamespace(id="c1"))
     monkeypatch.setattr(pace_ops, "require_pace", lambda _db, _target, at, **_kw: pacing.PaceVerdict(1, at))
     user = make_user(db)
     make_credit_purchase(db, user, credits=100)
@@ -356,14 +356,13 @@ def test_a_schedule_goes_out_on_the_live_account_and_names_the_one_left_out(db, 
     assert any(line.startswith(LEFT_OUT) for line in _numbered(state, results)), _numbered(state, results)
 
 
-def test_a_publish_is_offered_on_the_live_account_and_names_the_one_left_out(board):
+def test_a_publish_goes_out_on_the_live_account_and_names_the_one_left_out(board):
     user, live, state = board
 
     results = _run(user, state, "publish it now", action="publish_now")
 
     assert {r["code"]: r["connection_ids"] for r in results} == {
-        "publish_offered": [str(live.id)], "account_not_found": [DEAD]}
-    assert results[0]["params"]["_offer"]["target_ids"] == [str(live.id)]
+        "publishing": [str(live.id)], "account_not_found": [DEAD]}
     assert any(line.startswith(LEFT_OUT) for line in _numbered(state, results)), _numbered(state, results)
 
 
@@ -388,48 +387,3 @@ def test_a_cleared_posts_media_shadow_is_on_no_account(db):
     assert new_shadow_post(db, user.id, state, cleared).social_connection_id is None
     assert new_shadow_post(db, user.id, state, {"id": "p2", "post": "t"}).social_connection_id == main.id
     assert new_shadow_post(db, user.id, state, {"id": "p3", "social_connection_id": DEAD}).social_connection_id is None
-
-
-# --- the Publish now click on an offer whose account was disconnected since -----------------------
-@pytest.mark.parametrize("which", ["main", "second"])
-def test_a_click_after_a_disconnect_says_nothing_went_out_never_that_the_post_is_gone(
-        db, fake_redis, monkeypatch, which):  # noqa: F811
-    from app.agents.graph.pipeline.schedule_targets import number_results
-    from app.mcp import pace_ops
-    from app.models.publish_task import PublishTask
-    from app.services import studio_publish
-    from app.services.publish import pacing
-    from tests.factories import make_post
-
-    monkeypatch.setattr(pace_ops, "require_pace", lambda _db, _target, at, **_kw: pacing.PaceVerdict(1, at))
-    user = make_user(db)
-    make_credit_purchase(db, user, credits=100)
-    grant_channels(db, user)
-    a, b = (make_x_connection(db, user, platform_user_id=str(i)) for i in (1, 2))
-    post = make_post(db, user, content="Tea", social_connection_id=a.id)
-    db.commit()
-    _results, made = studio_publish.offer(db, user, post, [a.id, b.id], session_post_id="p1")
-    assert len(made["targets"]) == 2
-    gone = str((a if which == "main" else b).id)
-    db.delete(a if which == "main" else b)
-    db.commit()
-
-    [refused] = studio_publish.confirm(db, user, made, made["offer_id"])
-
-    assert (refused.code, refused.connection_ids) == ("account_not_found", [gone])
-    assert db.query(PublishTask).count() == 0
-    state = {"posts": [{"id": "p1"}]}
-    rows = [refused.as_dict()]
-    number_results(state, rows)
-    assert result_line(state, rows[0], False) == (
-        "Nothing was published: one of post 1's channels is no longer connected. Ask me again to publish it.")
-
-
-def test_a_click_on_a_post_that_is_gone_still_says_so(db):
-    from app.services import studio_publish
-
-    user = make_user(db)
-    db.commit()
-    made = {"offer_id": "o", "post_id": DEAD, "targets": [], "expires_at": "2999-01-01T00:00:00+00:00"}
-
-    assert [r.code for r in studio_publish.confirm(db, user, made, "o")] == ["not_found"]

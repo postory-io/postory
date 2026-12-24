@@ -378,12 +378,9 @@ class SendMessageRequest(BaseModel):
     # "translate": Studio's Translate quick action with no post selected — one
     # translation of each original per `translate_languages` entry
     # (`agents/graph/pipeline/edit_planner_recovery._quick_translation_operations`).
-    # "publish_now": the Publish now button of a Studio publish confirmation — publish
-    # the post the previous reply offered (`offer_id`), re-checked; the only way a Studio
-    # turn publishes, a typed "yes" never does.
     # "queue_post" / "offer_publish" / "save_post": the Studio post card's placing button
-    # for the board post in `post_ids` — its accounts' next free slot, the publish
-    # confirmation, a draft.
+    # for the board post in `post_ids` — its accounts' next free slot, published
+    # now (the app asks first, naming the accounts), a draft.
     # "generate_image": the chat composer's Generate image — an image turn (`image`), the
     # one button turn that takes photos (`attachment_ids`, numbered in the user bubble).
     # "reply_send": the Send button of a `reply_offer` card — send the selected `replies`
@@ -399,7 +396,7 @@ class SendMessageRequest(BaseModel):
     intent: Optional[
         Literal[
             "recreate", "archive_posts", "translate",
-            "publish_now", "queue_post", "offer_publish", "save_post", "generate_image",
+            "queue_post", "offer_publish", "save_post", "generate_image",
             "reply_send", "format_post", "connector_approval", "generate_video",
         ]
     ] = None
@@ -418,9 +415,8 @@ class SendMessageRequest(BaseModel):
     # The accounts a placing-button turn acts on: the card's version tab when another
     # of its accounts is already placed or out; omitted, all the post's accounts.
     connection_ids: Optional[list[str]] = Field(default=None, max_length=20)
-    # The publish confirmation a "publish_now" click spends (its card's `offer_id`); the
-    # archive offer an "archive_posts" click spends; the reply offer a "reply_send" click
-    # answers from.
+    # The archive offer an "archive_posts" click spends; the reply offer a "reply_send"
+    # click answers from.
     offer_id: Optional[str] = Field(default=None, max_length=64)
     # A "reply_send" click's replies: the ticked comments of the card, each with its
     # (possibly edited) text; required with that intent, refused with any other.
@@ -1148,16 +1144,11 @@ class ActionCard(BaseModel):
       ``offer_id`` keys the click. Its button sends the
       image turn with these fields; "Options…" opens the AI image dialog prefilled.
       An older card has no ``target``: its ``session_post_id`` is the target.
-    * ``publish_offer`` — the confirmation before ``post_id`` goes out now to
-      ``connection_ids``: its ``preview`` text, ``credits`` in total, ``expires_at``;
-      its Publish now sends ``intent="publish_now"`` with ``offer_id``. When the
-      accounts get different versions, ``previews`` holds each version (its accounts,
-      full parts, media) and the card shows them all; else it is empty
-      (``services/studio_publish``). Live only under the newest reply. An account
-      posted to too recently is a ``pace_warnings`` entry — a warning, the button
-      still publishes — and ``next_allowed_at`` its "Schedule at" time;
-    * ``publish_status`` — the click dispatched its deliveries for the offer
-      ``offer_id``; ``task_ids`` are what ``GET /api/publish-tasks/status`` polls.
+    * ``publish_offer`` — only in chats from before 2026-12-23, when a publish asked first
+      by this card: what it offered (``preview`` or each version in ``previews``,
+      ``connection_ids``, ``credits``), read-only now;
+    * ``publish_status`` — the post went out to be published now
+      (``services/studio_publish``); ``task_ids`` are what ``GET /api/publish-tasks/status`` polls.
     * ``image`` — an image turn's result (the composer's Generate image,
       ``agents/graph/pipeline/image_run.py``): ``generation`` (re-read on the GET),
       the chat photo it became (``chat_photo_id``, ``photo_n``), ``prompt``, ``model``,
@@ -1216,8 +1207,8 @@ class ActionCard(BaseModel):
     * ``media_saved`` — files this reply saved to the user's Media from a connector (``saved_files``: a
       connector's own file, or ``save_file`` on a link it gave): an audio plays in the chat.
 
-    A ``failure`` with ``action="publish_now"`` is a refused offer or click (an
-    expired or spent offer, a post changed since the preview, a preflight, a pace);
+    A ``failure`` with ``action="publish_now"`` is a refused publish (a preflight, an account
+    to reconnect);
     with ``action="reply_send"``, a Send on an offer past its 10 minutes
     (``offer_expired``) or no longer live (``offer_spent``).
     """
@@ -1244,7 +1235,7 @@ class ActionCard(BaseModel):
     reconnect: bool = False
     # ``receipt``: where its post stands after the action.
     status: Optional[Literal["draft", "scheduled", "archived"]] = None
-    # ``publish_offer`` / ``publish_status``: the offer the card is / the click spent;
+    # ``publish_offer`` (and an older ``publish_status``): the offer it is or answered;
     # ``image_offer``: its id, the idempotency key of its click.
     offer_id: Optional[str] = None
     preview: Optional[str] = None

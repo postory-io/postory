@@ -39,6 +39,8 @@ BUSY, IDLE, STOPPED = 10, 60, 300
 STAYS_BUSY = timedelta(minutes=5)
 
 FAULT = "sync_failed"
+#: A record being tried again is looked at next then, should this run end under it (the cloud went away, a restart).
+HELD = timedelta(seconds=2 * BUDGET)
 
 
 class KeyStopped(Exception):
@@ -120,7 +122,7 @@ def _give(x: Exchange, kind: str, local_id) -> None:
 def _again(x: Exchange, row: SyncAlias) -> None:
     """A record put off: read there once more, then given."""
     kind, local_id, remote_id = row.kind, row.local_id, row.remote_id
-    row.retry_at = None
+    held = row.retry_at = datetime.now(timezone.utc) + HELD
     x.db.commit()
     if remote_id is not None:
         def read() -> None:
@@ -132,11 +134,15 @@ def _again(x: Exchange, row: SyncAlias) -> None:
 
         _guarded(x, kind, local_id, read, remote_id=remote_id)
         row = x.alias(kind, local_id)
-        if row is None or row.retry_at is not None and row.error_code:
+        if row is None or row.retry_at not in (None, held) and row.error_code:
             return
-        row.retry_at = None
+        held = row.retry_at = datetime.now(timezone.utc) + HELD
         x.db.commit()
     _give(x, kind, local_id)
+    row = x.alias(kind, local_id)
+    if row is not None and row.retry_at == held:  # nothing put it off again
+        row.retry_at = None
+        x.db.commit()
 
 
 def _due_first(x: Exchange) -> None:
@@ -184,7 +190,7 @@ def _pull(x: Exchange, until: float) -> tuple[bool, bool]:
     """``(anything changed, all of it read)``."""
     found = False
     while True:
-        cursor = x.link.pull_cursor
+        cursor, synced = x.link.pull_cursor, x.link.sync_content
         x.db.commit()  # no transaction across a call
         x.given.clear()
         answer = x.cloud.changes(cursor)
@@ -201,8 +207,9 @@ def _pull(x: Exchange, until: float) -> tuple[bool, bool]:
             if doc:
                 _take(x, doc)
             found = True
-        x.link.pull_cursor = answer["cursor"]
         x.db.commit()
+        if not x.move_cursor("pull_cursor", cursor, answer["cursor"], synced=synced):
+            return True, False
         if not answer["more"]:
             return found, True
 
@@ -228,7 +235,8 @@ def _put_off(x: Exchange, until: float) -> bool:
 def _push(x: Exchange, until: float) -> tuple[bool, bool]:
     found = False
     while True:
-        page = journal.read(x.db, x.user.id, x.link.push_cursor, PAGE)
+        cursor, synced = x.link.push_cursor, x.link.sync_content
+        page = journal.read(x.db, x.user.id, cursor, PAGE)
         x.db.commit()
         for change in sorted(page.changes, key=lambda c: journal.KINDS.index(c.kind)):
             _due_first(x)
@@ -236,8 +244,9 @@ def _push(x: Exchange, until: float) -> tuple[bool, bool]:
                 return True, False
             _give(x, change.kind, change.id)
             found = True
-        x.link.push_cursor = page.cursor
         x.db.commit()
+        if not x.move_cursor("push_cursor", cursor, page.cursor, synced=synced):
+            return True, False
         if not page.more:
             return found, True
 
@@ -295,6 +304,7 @@ def run(db: Session, user_id) -> bool:
             changed, finished = _exchange(x)
             pause, problem = _next(x, changed, finished), None
             link.synced_at = started
+            link.state = {**(link.state or {}), "behind": not finished}  # Settings: still bringing things over
         except Unreachable as no:
             db.rollback()
             logger.warning("Postory Cloud did not answer", extra={"failure_kind": "cloud_unreachable", "why": str(no)})

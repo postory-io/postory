@@ -408,9 +408,6 @@ def refusal_line(state: Any, r: dict, uk: bool) -> str:
                 "That network isn't available to your account yet.")
     if code == "account_not_found":  # a post's account disconnected since (``studio_actions.account_refusal``)
         post = f"post {n}" if n else "that post"
-        if params.get("offer_id"):  # the Publish now click, refused whole (``studio_publish.confirm``)
-            return (f"Nothing was published: one of {post}'s channels is no longer connected. "
-                    "Ask me again to publish it.")
         return (f"One of {post}'s channels is no longer connected, so it doesn't go out there — "
                 "take it off the post's card, or connect it again on the Channels page.")
     if code in ("not_found", "not_queued"):
@@ -455,19 +452,8 @@ def refusal_line(state: Any, r: dict, uk: bool) -> str:
                 "щоб зняти його з дошки." if uk
                 else "That post isn't saved anywhere yet — it's only in this chat. Say \"remove it\" "
                 "to take it off the board.")
-    # Publish now (studio_publish): its refusals.
-    if code in ("publish_offer_spent", "confirmation_mismatch", "confirmation_expired"):
-        return ("Ця кнопка вже не діє — попросіть опублікувати ще раз." if uk
-                else "That Publish button has expired — ask me again to publish.")
-    if code == "publish_offer_expired":
-        return ("Підтвердження діє 10 хвилин і вже минуло — попросіть опублікувати ще раз." if uk
-                else "That confirmation lasted 10 minutes and has expired — ask me again to publish.")
-    if code == "draft_changed":
-        return ("Пост змінився після превʼю, тож нічого не опубліковано — попросіть ще раз, щоб побачити нову версію." if uk
-                else "The post changed after the preview, so nothing was published — ask me again to see the new version.")
-    if code == "publish_one_at_a_time":
-        return ("Публікую по одному посту — попросіть наступний після цього." if uk
-                else "I publish one post at a time — ask for the next one after this.")
+    if code == "draft_changed":  # changed elsewhere in the moment between its check and its send
+        return "That post was being changed just then, so I left it as it is — ask me again."
     if code == "already_publishing" and op != "publish_now":  # a move or cancel of a row mid-publish
         return (f"Post {n} is publishing right now, so I can't move or cancel it." if n
                 else "That post is publishing right now, so I can't move or cancel it.")
@@ -514,10 +500,6 @@ def refusal_line(state: Any, r: dict, uk: bool) -> str:
         return f"Stopped. {not_done_line(params)}".strip()
     if code == "already_set":  # a repeat move to the time it has
         return f"{f'Post {n}' if n else 'That post'} is already set for {_when(state, r.get('at'), False)}."
-    if code == "publish_offered":  # "retry post 2" with no time: its Publish now offer
-        it = f"post {n}" if n else "it"
-        return f'Retry {it} now or at a time? Press Publish now below, or say "retry {it} at 18:00" to re-schedule.'
-
     if code == "reminder_only":
         return "That one is a reminder, not an auto-publish — re-time it in the Calendar."
     if code == "delivery_changed":

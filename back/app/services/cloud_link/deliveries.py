@@ -30,12 +30,12 @@ logger = logging.getLogger(__name__)
 #: Planned in the cloud, not here: nobody here asked for it, no app of this copy answers for it.
 VIA = "cloud"
 
-LIVE, CANCELLING = "live", "cancelling"
+LIVE, CANCELLING, FAILED = "live", "cancelling", "failed"
 IN_FLIGHT = ("pending", "publishing")
 
 GONE, ALREADY_OUT = "sync_delivery_gone", "sync_already_out"
 #: Not a no: the same ask is made again.
-TRANSIENT = ("sync_failed", "delivery_publishing", "sync_file_stuck")
+TRANSIENT = ("sync_failed", "delivery_publishing", "sync_file_stuck", "upload_bytes_daily_limit", "uploads_in_progress")
 
 #: Nobody answers for a post this long after its time: its user is told.
 PATIENCE = timedelta(minutes=15)
@@ -93,12 +93,24 @@ def _confirmed(x: Exchange, row) -> Optional[dict]:
             return None
     elif row.parts_confirmed_at is None:
         return None
-    settings = row.confirmed_settings or {}
-    files = [(MEDIA, settings[key]) for key in documents.FILE_SETTINGS if isinstance(settings.get(key), str)]
-    ids = x.ids_there(files)
+    return _named_there({"parts": row.resolved_parts, "settings": row.confirmed_settings or {}}, x.ids_there)
+
+
+def _named_there(confirmed: dict, ids_of) -> dict:
+    """An approved copy with its library files (a cover) under the other side's ids, wherever it names them:
+    its settings, and the network settings frozen with a part."""
+    parts, settings = confirmed["parts"], confirmed["settings"]
+    entries = [settings, *(part.get("network_settings") or {} for part in parts)]
+    ids = ids_of([
+        (MEDIA, entry[key]) for entry in entries for key in documents.FILE_SETTINGS if isinstance(entry.get(key), str)])
+
+    def named(entry: dict) -> dict:
+        return documents.translate_settings(entry, lambda value: ids.get((MEDIA, value), value))
+
     return {
-        "parts": row.resolved_parts,
-        "settings": documents.translate_settings(settings, lambda value: ids.get((MEDIA, value), value)),
+        **confirmed, "settings": named(settings),
+        "parts": [{**part, "network_settings": named(part["network_settings"])} if part.get("network_settings") else part
+                  for part in parts],
     }
 
 
@@ -126,11 +138,23 @@ def asks(x: Exchange, post_id, agreed: dict) -> dict:
             wanted.append({
                 "id": row_id, "account": str(row.social_connection_id), "at": now["at"],
                 "now": isinstance(row, PublishTask), "confirmed": _confirmed(x, row),
+                "since": documents.moment(x.began),
             })
-        elif before and before["status"] == LIVE and now["status"] in (CANCELLING, "cancelled", "skipped"):
+        elif before and before["status"] == LIVE and now["status"] in (CANCELLING, "cancelled", "skipped", FAILED):
+            # A failed one too: its user was told it did not go out, so what the cloud still holds of it must not.
             cancel.append(row_id)
     cancel += [row_id for row_id, before in agreed.items() if before["status"] == LIVE and row_id not in mine]
     return {"set": wanted, "cancel": cancel}
+
+
+def taken_back(agreed: dict, asked: dict, cancel: list, again: set[str]) -> None:
+    """What is agreed once the cloud heard these cancels. One that failed here keeps its failure and its reason,
+    whatever the cloud now says of it."""
+    for row_id in cancel:
+        if row_id not in again:
+            agreed.pop(row_id, None)
+            if row_id in asked and asked[row_id]["status"] != FAILED:
+                agreed[row_id] = asked[row_id]
 
 
 # Telling this copy ---------------------------------------------------------------
@@ -226,11 +250,7 @@ def _follow(x: Exchange, row, there: dict) -> None:
 def _add(x: Exchange, post_id: UUID, there: dict) -> None:
     confirmed = there["confirmed"]
     if confirmed:
-        settings = confirmed["settings"]
-        ids = x.ids_here([
-            (MEDIA, settings[key]) for key in documents.FILE_SETTINGS if isinstance(settings.get(key), str)])
-        confirmed = {**confirmed, "settings": documents.translate_settings(
-            settings, lambda value: ids.get((MEDIA, value), value))}
+        confirmed = _named_there(confirmed, x.ids_here)
     x.db.add(ScheduledPost(
         id=UUID(there["id"]), post_id=post_id, user_id=x.user.id, social_connection_id=UUID(there["account"]),
         scheduled_at=_moment(there["at"]), status=there["status"], mode="auto", created_via=VIA,
@@ -380,16 +400,19 @@ def stop_denied(x: Exchange, post_id) -> None:
             skip_denied(x.db, row, x.db.get(SocialConnection, row.social_connection_id), denial)
 
 
+def overdue(row) -> bool:
+    """Its time passed so long ago that its user is told."""
+    return datetime.fromisoformat(_time(row)) < datetime.now(timezone.utc) - PATIENCE
+
+
 def give_up(x: Exchange, code: str, why: str) -> None:
     """The cloud has not answered: a post whose time passed without reaching it fails here."""
-    late = datetime.now(timezone.utc) - PATIENCE
     for post_id, due in waiting(x, timedelta(0)).items():
         row_of = x.alias(POST, post_id)
         agreed = (row_of.deliveries if row_of else None) or {}
         for row in due:
-            time = datetime.fromisoformat(_time(row))
-            if time < late and agreed.get(str(row.id)) != state(x, row):
+            if overdue(row) and agreed.get(str(row.id)) != state(x, row):
                 fail(x, row, code, why)
 
 
-__all__ = ["add_missing", "asks", "fail", "give_up", "is_live", "refuse", "rows", "settle", "settle_post", "state", "stop_denied", "waiting"]
+__all__ = ["add_missing", "asks", "fail", "give_up", "is_live", "overdue", "refuse", "rows", "settle", "settle_post", "state", "stop_denied", "taken_back", "waiting"]

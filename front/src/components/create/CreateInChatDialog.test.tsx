@@ -177,6 +177,28 @@ describe("Create image / Create video window", () => {
     expect(await screen.findByTestId("chat-composer")).toHaveValue("Make an image: ")
   })
 
+  it.each(["image", "video"] as const)("Create %s sends nothing until something is asked past its opening words (chat d0b1e317)", async (kind) => {
+    open({ kind, from: "media", action: "create" })
+    const input = await screen.findByTestId("chat-composer")
+    await waitFor(() => expect(input).not.toHaveValue(""))
+    const opening = (input as HTMLTextAreaElement).value
+    await waitFor(() => expect(screen.getByTestId("chat-send")).toBeDisabled())
+    const requests = captureRequests()
+    fireEvent.keyDown(input, { key: "Enter" })
+    fireEvent.change(input, { target: { value: `${opening}a lime` } })
+    await waitFor(() => expect(screen.getByTestId("chat-send")).toBeEnabled())
+    expect((await requests.matching(/\/api\/sessions$/)).filter((r) => r.method === "POST")).toHaveLength(0)
+    fireEvent.click(screen.getByTestId("chat-send"))
+    expect((await created(requests)).jsonBody).toMatchObject({ message: `${opening}a lime` })
+  })
+
+  it("the post's text is enough to ask an image for, its opening words alone are not", async () => {
+    open({ kind: "image", from: "post", action: "create", post: { text: "Spring sale starts Monday.", media: [] } })
+    await waitFor(() => expect(screen.getByTestId("chat-send")).toBeEnabled())
+    fireEvent.click(await screen.findByTestId("create-in-chat-post-text-remove"))
+    await waitFor(() => expect(screen.getByTestId("chat-send")).toBeDisabled())
+  })
+
   it.each(["image", "video"] as const)("Create %s says its message is for that, whatever the box says", async (kind) => {
     open({ kind, from: "media", action: "create" })
     const requests = captureRequests()

@@ -370,7 +370,7 @@ class SetupOps:
 
 
 # -- the reply's lines (English only for now) --------------------------------------
-_VERBS = {"schedule_next_slot": "queue", "schedule": "schedule", "publish_now": "offer to publish",
+_VERBS = {"schedule_next_slot": "queue", "schedule": "schedule", "publish_now": "publish",
           "save_draft": "save", "move": "move", "cancel": "cancel", "set_accounts": "change the accounts of",
           "use_shared_text": "change the text of", "duplicate": "copy", "retry": "retry"}
 

@@ -261,6 +261,7 @@ export function StudioProjectView({ controller }: StudioProjectViewProps) {
 
       {/* One for the column and the sheet: it outlives the sheet a click in it may close. */}
       {planSlots.modal}
+      {work.publishDialog}
 
       <ConnectAccountsModal
         open={showConnectModal}

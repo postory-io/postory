@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.services.cloud_link.client import FILE_STUCK, Cloud, Refused
+from app.services.cloud_link.client import FILE_STUCK, Cloud, Refused, Unreachable
 
 
 @pytest.mark.parametrize("url", [
@@ -63,3 +63,26 @@ def test_an_address_with_no_copy_api_is_told_as_not_postory_cloud(monkeypatch):
     with pytest.raises(CodedHTTPException) as no:
         link._hello("https://cloud.example.com", "pst_x")
     assert no.value.code == "cloud_not_postory"
+
+
+def _answers(monkeypatch, status, body):
+    import httpx
+
+    from app.services.cloud_link import client
+
+    monkeypatch.setattr(client, "http_client", lambda **kw: httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(status, json=body)), **kw))
+    return Cloud("https://cloud.example.com", "pst_x")
+
+
+@pytest.mark.parametrize("body", [{"detail": "Slow down", "code": "rate_limited"}, {"detail": "Slow down"}])
+def test_asked_to_slow_down_every_call_waits(monkeypatch, body):
+    with pytest.raises(Unreachable):
+        _answers(monkeypatch, 429, body).call("POST", "/files")
+
+
+def test_a_full_library_is_about_that_file_alone(monkeypatch):
+    detail = {"code": "media_library_full", "upgrade_message": "Your media library is full."}
+    with pytest.raises(Refused) as no:
+        _answers(monkeypatch, 429, {"detail": detail}).call("POST", "/files")
+    assert (no.value.status, no.value.code, no.value.message) == (429, "media_library_full", "Your media library is full.")

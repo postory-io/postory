@@ -339,6 +339,7 @@ async def verify_email_route(
     return TokenResponse(
         access_token=access_token,
         requires_welcome=requires_signup_welcome(user),
+        needs_password=not (user.password_hash or user.google_id or user.x_user_id),
     )
 
 

@@ -8,7 +8,7 @@ runs through today's apply nodes; no router, no planner.
     START -> agent_entry -> AGENT -> agent_source -> agent_chat (START -> chat_agent) -> executor
                                                                                 -> agent_done
                         \\-> a card button or the dev stub's plan: today's branch nodes, as posts_wf
-                            wires them (image_run, archive_posts/publish_confirmed -> schedule_finalize,
+                            wires them (image_run, archive_posts -> schedule_finalize,
                             reply_send, format_post, schedule_context -> apply -> schedule_finalize)
 
 Memory: ``chat_agent`` is a chat-mode agent, so ADK gives it the chat itself — every earlier user
@@ -61,7 +61,6 @@ from app.agents.graph.pipeline.archive_offer import archive_confirmed_node
 from app.agents.graph.pipeline.image_run import IMAGE_RUN_ROUTE, image_run_node
 from app.agents.graph.pipeline.reply_send import REPLY_SEND_ROUTE, reply_send_node
 from app.agents.graph.pipeline.schedule import (
-    publish_confirmed_node,
     schedule_apply_node,
     schedule_context_node,
 )
@@ -173,7 +172,6 @@ def build_agent_workflow() -> Workflow:
 
     # A card button's or the dev stub's turn: today's nodes, wired as posts_wf wires them.
     archive_posts = FunctionNode(func=archive_confirmed_node, name="archive_posts")
-    publish_confirmed = FunctionNode(func=publish_confirmed_node, name="publish_confirmed")
     reply_send = FunctionNode(func=reply_send_node, name="reply_send")
     image_run = FunctionNode(func=image_run_node, name="image_run")
     format_post = FunctionNode(func=format_post_node, name="format_post")
@@ -192,7 +190,6 @@ def build_agent_workflow() -> Workflow:
             (agent_entry, {
                 AGENT_ROUTE: agent_source,
                 "ARCHIVE_POSTS": archive_posts,
-                "PUBLISH_CONFIRMED": publish_confirmed,
                 REPLY_SEND_ROUTE: reply_send,
                 "SCHEDULE": schedule_context,
                 IMAGE_RUN_ROUTE: image_run,
@@ -203,7 +200,6 @@ def build_agent_workflow() -> Workflow:
             (agent_source, {AGENT_ROUTE: agent_chat}),
             (agent_chat, executor),
             (executor, agent_done),
-            (publish_confirmed, schedule_finalize),
             (archive_posts, schedule_finalize),
             (schedule_context, {"APPLY": schedule_apply}),
             (schedule_apply, {"FIND": schedule_context, DEFAULT_ROUTE: schedule_finalize}),

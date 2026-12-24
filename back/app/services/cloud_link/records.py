@@ -88,7 +88,7 @@ def _download(x: Exchange, doc: dict) -> UUID:
     if twin:
         return twin[0]
     x.before_transfer()
-    with x.cloud.fetch_file(about["url"], about["size"]) as body:
+    with x.cloud.fetch_file(about["url"], about["size"], x.before_transfer) as body:
         asset, _duplicate = uploads.save_file(
             x.db, x.user, body, file_name=doc["content"]["name"], mime_type=about["mime"],
             source=doc["content"]["source"],
@@ -221,7 +221,7 @@ def _upload(x: Exchange, here: dict) -> dict:
         r2_storage.download_fileobj(key, body)
         body.seek(0)
         digest = hashlib.file_digest(body, "md5").hexdigest()
-        return x.cloud.send_file({**about, "md5": digest}, body)
+        return x.cloud.send_file({**about, "md5": digest}, body, x.before_transfer)
 
 
 __all__ = ["bring", "bring_needs", "give", "send", "send_needs", "take"]

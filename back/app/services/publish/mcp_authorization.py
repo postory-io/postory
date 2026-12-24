@@ -220,7 +220,7 @@ def mcp_delivery_denial(db: Session, row) -> str | None:
         # a network in preview for an admin or app reviewer only.
         SocialConnection.platform.in_(publish_platforms(owner)),
     ).first()
-    if connection is None:
+    if connection is None or cloud_copies.network_stopped(db, row.mcp_grant_id, connection.platform):
         return denied
     from app.services.publish_credits import (
         approved_maximum, delivery_row_cost, legacy_accepted_delivery, publication_price, publish_cost,

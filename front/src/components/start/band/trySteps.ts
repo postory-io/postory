@@ -61,7 +61,8 @@ export type TryArt =
 /** A step's chat settings: the format pill's post type (`back/app/services/post_formats.py`), the image shape. */
 export interface TrySettings {
   postType?: "thread" | "listicle" | "one_liner";
-  video?: { kind: "change" | "upscale" | "generate"; seconds: number };
+  /** `cheapest`: the model that makes it for the least, not the default one (a first video within a small balance). */
+  video?: { kind: "change" | "upscale" | "generate"; seconds: number; cheapest?: boolean };
   aspect?: "1:1" | "4:5" | "9:16" | "16:9";
 }
 
@@ -96,6 +97,24 @@ const OCEAN: readonly TryRef[] = [
   { url: "/try/barrel.jpg", name: "wave.jpg", type: "image/jpeg" },
   { url: "/try/reef.jpg", name: "reef.jpg", type: "image/jpeg" },
   { url: "/images/landing/blue-depths.webp", name: "whale.webp", type: "image/webp" },
+];
+
+/** What the composer takes from a step. */
+export type TryAsk = Pick<TryStep, "prompt" | "select" | "refs" | "settings"> & { id: string };
+
+/**
+ * Asks only a link opens (`/app?try=<id>`), on no board and in no list. `first-video`: a person who came for a video
+ * lands on one they can send as it is — no files, one press, the cheapest model.
+ */
+export const ARRIVAL_ASKS: readonly TryAsk[] = [
+  {
+    id: "first-video",
+    prompt: {
+      id: "start.arrival.first_video.prompt",
+      defaultMessage: "Make a 6-second vertical video: a golden retriever puppy runs toward the camera along a beach at sunset, in slow motion, with the sound of waves.",
+    },
+    settings: { video: { kind: "generate", seconds: 6, cheapest: true } },
+  },
 ];
 
 /** Ready-to-send briefs. A media example carries its own inputs into the composer. */

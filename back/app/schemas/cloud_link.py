@@ -48,6 +48,8 @@ class CloudLinkView(BaseModel):
     sync_content: bool = False
     linked_at: Optional[datetime] = None
     synced_at: Optional[datetime] = None
+    #: Content sync is on and what both sides hold is not all read yet.
+    catching_up: bool = False
     error: Optional[str] = None
     error_at: Optional[datetime] = None
     #: Records the cloud did not take, and the newest of them with why.

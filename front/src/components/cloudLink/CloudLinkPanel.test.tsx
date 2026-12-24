@@ -105,3 +105,34 @@ it("has no form while POSTORY_CLOUD_KEY sets the link, and names it when the ser
   await user.click(screen.getByTestId("cloud-link-submit"));
   expect(await screen.findByRole("alert")).toHaveTextContent("set by POSTORY_CLOUD_KEY");
 });
+
+it("takes a new key where the old one stopped, without unlinking", async () => {
+  vi.mocked(readCloudLink).mockResolvedValue(link({ error: "cloud_key_refused" }));
+  vi.mocked(makeCloudLink).mockReset().mockResolvedValue(link());
+  const user = userEvent.setup();
+  const view = renderWithProviders(<CloudLinkPanel />);
+  await user.type(await screen.findByTestId("cloud-key"), "pst_abcdefghijkl_x");
+  await user.click(screen.getByTestId("cloud-link-submit"));
+  expect(makeCloudLink).toHaveBeenCalledWith("pst_abcdefghijkl_x");
+  await vi.waitFor(() => expect(screen.queryByTestId("cloud-link-form")).toBeNull());
+  view.unmount();
+
+  vi.mocked(readCloudLink).mockResolvedValue(link({ error: "cloud_key_refused", from_env: true }));
+  renderWithProviders(<CloudLinkPanel />);
+  await screen.findByTestId("cloud-link");
+  expect(screen.queryByTestId("cloud-link-form")).toBeNull();
+});
+
+it("says it is in step only once everything is over, and promises nothing with sync off", async () => {
+  const status = async (over: Partial<CloudLink>) => {
+    vi.mocked(readCloudLink).mockResolvedValue(link(over));
+    const view = renderWithProviders(<CloudLinkPanel />);
+    const said = (await screen.findByRole("status")).textContent;
+    view.unmount();
+    return said;
+  };
+  expect(await status({})).toContain("In step");
+  expect(await status({ catching_up: true })).toContain("Bringing your posts and media over");
+  expect(await status({ synced_at: null })).toContain("Bringing your posts and media over");
+  expect(await status({ synced_at: null, sync_content: false })).toBe("Linked to Postory Cloud");
+});

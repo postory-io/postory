@@ -45,7 +45,7 @@ Everything else is in `.env`, each line explained there. After any change: `./se
 
 | | Your own keys | Linked to Postory Cloud | A mix |
 |---|---|---|---|
-| Social networks | an app you register at each network | channels connected on Postory Cloud, which publishes them | your apps where you have them, Postory Cloud for the rest |
+| Social networks | an app you register at each network | channels connected on Postory Cloud, which publishes them | your apps where you have them, Postory Cloud for the rest (TikTok always needs your own app) |
 | AI | your OpenRouter key (or others, or your own subscription) | your Postory Cloud plan's credits | your keys first, the cloud's credits for what they do not cover |
 | Cost | what the networks and AI providers charge you | a Postory Cloud plan | both, as you use them |
 
@@ -164,8 +164,10 @@ On Coolify or Dokploy, their proxy takes the place of this one's https: [docs/de
 Once a week this server tells Postory Cloud that it runs, so we know how many copies there are. It sends five things:
 a random id (made from this server's own secret, with no way back to it), the version, the edition (`open`), whether
 it is linked to Postory Cloud, and a rough count of its accounts (0, 1, 2-5, 6-20, 21+). No address, email, domain,
-name or content is sent, and Postory Cloud keeps no sender address. To turn it off, put `POSTORY_TELEMETRY=off` in
-`.env` and run `docker compose up -d`.
+name or content is sent, and Postory Cloud keeps no sender address. Once an hour it also asks Postory Cloud, with an
+empty request, which networks it could connect for people here, to show them greyed in Channels. To turn both off,
+put `POSTORY_TELEMETRY=off` in `.env` and run `docker compose up -d`: the server then calls Postory Cloud only when
+someone here links it or uses the link.
 
 ## Back up
 

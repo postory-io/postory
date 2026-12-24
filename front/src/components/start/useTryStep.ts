@@ -6,13 +6,13 @@ import { useIntl } from "react-intl";
 import { toast } from "sonner";
 
 import type { ComposerFill } from "@/components/chat/imageMode/useComposerImageSettings";
-import { choiceFor } from "@/components/media/useAiVideoForm";
+import { aiVideoPrice, choiceFor } from "@/components/media/useAiVideoForm";
 import { getAiVideoModels, type AiVideoModels } from "@/services/aiVideos";
 import { useAccessState } from "@/hooks/useAccessState";
 import type { ChatInputActions } from "@/hooks/useChatInputState";
 
 import { bandValues, partRange } from "./band/board";
-import { TRY_STEPS, type TryRef, type TrySettings, type TryStep } from "./band/trySteps";
+import { ARRIVAL_ASKS, TRY_STEPS, type TryAsk, type TryRef, type TrySettings } from "./band/trySteps";
 import type { BandOrigin } from "./useStartComposer";
 
 /** A step’s own files, attached just like the user’s. */
@@ -47,6 +47,14 @@ type ImageControls = { fill: (next: ComposerFill) => void; defaultModel: string 
 /** A tool is a model ID in video_defaults, without any generation settings. */
 export function videoExample(preset: NonNullable<TrySettings["video"]>, catalogue: AiVideoModels): Pick<Example, "video" | "videoTool"> | null {
   const { kind, seconds } = preset;
+  if (kind === "generate" && preset.cheapest) {
+    const wanted = { aspect: "9:16", duration: seconds, resolution: "720p", sound: true };
+    const [best] = catalogue.models
+      .filter((m) => !m.subscription && m.aspects.includes("9:16") && m.durations.includes(seconds))
+      .map((m) => ({ model: m.id, choice: choiceFor(m, wanted), price: aiVideoPrice(m, choiceFor(m, wanted), false) ?? Infinity }))
+      .sort((a, b) => a.price - b.price);
+    return best ? { video: { model: best.model, choice: best.choice } } : null;
+  }
   if (kind === "generate") {
     const fits = (m: AiVideoModels["models"][number]) =>
       m.takes_reference_photos && m.aspects.includes("9:16") && m.durations.includes(seconds);
@@ -78,7 +86,7 @@ export function useTryStep(pickScene: PickScene, images: ImageControls, format: 
     return () => { mounted.current = false; };
   }, []);
   return useCallback(
-    async (step: TryStep, prompt: string, select: [number, number] | null) => {
+    async (step: TryAsk, prompt: string, select: [number, number] | null) => {
       if (planFirst()) return;
       const request = ++selection.current;
       const { postType, aspect, video } = step.settings ?? {};
@@ -121,10 +129,10 @@ export function useTryStep(pickScene: PickScene, images: ImageControls, format: 
 }
 
 /**
- * `/app?try=<step>` (a step picked in the header's Setup panel on another page): that step into the composer once the
+ * `/app?try=<step>` (a step picked in the header's Setup panel on another page, or an `ARRIVAL_ASKS` link): that step into the composer once the
  * page is ready, and the address back to /app.
  */
-export function useTryArrival(run: (step: TryStep, prompt: string, select: [number, number] | null) => void, ready: boolean): void {
+export function useTryArrival(run: (step: TryAsk, prompt: string, select: [number, number] | null) => void, ready: boolean): void {
   const intl = useIntl();
   const params = useSearchParams();
   const router = useRouter();
@@ -135,7 +143,7 @@ export function useTryArrival(run: (step: TryStep, prompt: string, select: [numb
     if (!ready || done.current === id) return;
     done.current = id;
     router.replace("/app");
-    const step = TRY_STEPS.find((s) => s.id === id);
+    const step: TryAsk | undefined = [...TRY_STEPS, ...ARRIVAL_ASKS].find((s) => s.id === id);
     if (!step) return;
     const prompt = intl.formatMessage(step.prompt, bandValues(intl, step.prompt));
     run(step, prompt, step.select ? partRange(prompt, intl.formatMessage(step.select)) : null);

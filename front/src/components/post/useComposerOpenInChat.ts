@@ -14,21 +14,32 @@ export interface ComposerOpenInChat {
 /**
  * Open in chat from the post window. A new post becomes a draft, a scheduled one keeps its times (only the text is
  * written). In a chat's own window the post goes back to that chat. An ask about an empty new post goes without one.
+ *
+ * Files with no words yet are a post too, whatever its channels need to publish: "write a caption for this video" is
+ * asked before there is any text.
  */
 export function useComposerOpenInChat(c: ComposerView): ComposerOpenInChat {
   const { formatMessage } = useIntl()
   // A saved post with nothing unsaved has nothing to write: only files on their way hold it.
   const untouched = c.isEditMode && !c.hasPendingEdits
-  const blockedReason = (untouched ? c.mediaIsUploading : c.saveDraftDisabled)
+  const filesOnly = !c.isThread && !c.newPostContent.trim() && Object.keys(c.partsOverrides).length === 0
+    && c.newPostMedia.some((item) => item.status === "uploaded")
+  const blockedReason = (untouched || filesOnly ? c.mediaIsUploading : c.saveDraftDisabled)
     ? c.saveDraftReason ?? formatMessage({ id: "composer.footer.reason_no_text", defaultMessage: "Write your post first" })
     : null
   // The chat the window was opened in: its card's, or its Plan's.
   const chatId = c.sessionId ?? (c.assistantCaller === "studio_modal" ? c.assistantRefId : null) ?? null
 
+  /** Nothing of the user's is in the window: no words, in any version, and no file. */
+  const isEmpty = () => !c.hasMedia
+    && ![...c.canonicalParts(), ...Object.values(c.partsOverrides).flat()]
+      .some((part) => part.content.trim() || part.mediaIds?.length)
+    && !Object.values(c.contentOverrides).some((text) => text.trim())
+
   const start: ComposerOpenInChat["start"] = async (source, ask) => {
     if (c.isBusy) return
     if (blockedReason) {
-      if (!ask || c.isEditMode || c.mediaIsUploading) {
+      if (!ask || c.isEditMode || c.mediaIsUploading || !isEmpty()) {
         toast.info(blockedReason)
         return
       }

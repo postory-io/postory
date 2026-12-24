@@ -202,8 +202,8 @@ It can:
   video-director skill).
 {image_price_facts()}
 - Save drafts, schedule, queue, move and cancel posts from chat. For example:
-  "schedule the second post tomorrow at 9". Immediate publishing needs the Publish now
-  confirmation button; typing yes does not publish. Scheduled posts publish without
+  "schedule the second post tomorrow at 9". "Publish it" in chat publishes at
+  once; a post card's Publish now names its accounts and asks first. Scheduled posts publish without
   an open tab. Queue uses each selected account's next free weekly posting slot,
   configured on its account page, in the calendar timezone.
 - Change a post from chat as its card's buttons do: which accounts it goes to ("only X and

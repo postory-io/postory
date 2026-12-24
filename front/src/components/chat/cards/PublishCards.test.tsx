@@ -1,6 +1,5 @@
-/** Publish now in a Studio reply: the one confirmation card —
- * live only on the newest reply until it expires, gone once a click spent it —
- * the click's status lines polled to Published or why not, and a refusal line.
+/** Publish now in a Studio reply: its status lines polled to Published or why not, a
+ * refusal line, and an old chat's confirmation card, a closed record since 12-23.
  * Read from the session payload's `cards`, never from the reply's words. */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { IntlProvider } from "react-intl";
@@ -48,23 +47,21 @@ const [STATUS] = transformActionCards([{
 }])!;
 
 function mount(cards: ActionCard[], {
-  latest = true, spent = new Set<string>(), publishing = null as string | null, readOnly = false,
+  latest = true, spent = new Set<string>(), readOnly = false,
   onScheduleAt = vi.fn(), scheduledAt = undefined as ReadonlyMap<string, string> | undefined,
   onPublishSettled = undefined as (() => void) | undefined, goingPosts = undefined as ReadonlySet<string> | undefined,
   publishOutcomes = undefined as readonly PublishTaskStatus[] | undefined,
 } = {}) {
-  const onPublishNow = vi.fn();
   render(
     <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
       <StudioActionCards
         cards={cards} accounts={ACCOUNTS} latest={latest}
         onOpenReceipt={vi.fn()} onOpenPlan={vi.fn()} onCancel={vi.fn()} onScheduleAt={onScheduleAt} scheduledAt={scheduledAt}
-        onPublishNow={readOnly ? undefined : onPublishNow} spentOffers={spent} publishingOffer={publishing}
+        canRetryPublish={!readOnly} spentOffers={spent}
         onPublishSettled={onPublishSettled} goingPosts={goingPosts} publishOutcomes={publishOutcomes}
       />
     </IntlProvider>,
   );
-  return onPublishNow;
 }
 
 describe("Publish now cards", () => {
@@ -112,6 +109,15 @@ describe("Publish now cards", () => {
     expect(getScheduledPost).not.toHaveBeenCalled();
   });
 
+  it("an old chat's offer says what it was and is closed: nothing on it publishes", () => {
+    mount([OFFER]);
+    const offer = screen.getByTestId("publish-confirm-card");
+    expect(offer.textContent).toContain("Tea, brewed slowly.");
+    expect(offer.textContent).toContain("X, Bluesky");
+    expect(offer.textContent).toContain("2 credits");
+    expect(offer.textContent).toContain("no longer active");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
 
   it("a free publish names no price", () => {
     mount([{ ...OFFER, credits: 0 }]);
@@ -150,28 +156,9 @@ describe("Publish now cards", () => {
     expect(screen.queryByTestId("publish-preview-versions")).toBeNull();
   });
 
-  it("turns expired when its 10 minutes run out", () => {
-    mount([OFFER]);
-    act(() => { vi.advanceTimersByTime(10 * 60 * 1000); });
-    expect(screen.queryByRole("button", { name: "Publish now" })).toBeNull();
-    expect(screen.getByText("This offer expired. Ask again to publish.")).toBeTruthy();
-  });
-
-  it("has no live button on an older reply, which reads replaced — never expired", () => {
-    mount([OFFER], { latest: false });
-    expect(screen.queryByRole("button", { name: "Publish now" })).toBeNull();
-    expect(screen.getByText("This offer is no longer active. Use Publish now… on the post to offer again.")).toBeTruthy();
-    expect(screen.queryByText("This offer expired. Ask again to publish.")).toBeNull();
-  });
-
   it("is gone once a click spent it", () => {
     mount([OFFER], { spent: new Set(["o1"]) });
     expect(screen.queryByTestId("publish-confirm-card")).toBeNull();
-  });
-
-  it("disables its button while the click's turn runs", () => {
-    mount([OFFER], { publishing: "o1" });
-    expect((screen.getByRole("button", { name: "Publish now" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("polls the click's deliveries to Published with a link, or why one did not go out", async () => {
@@ -290,26 +277,6 @@ describe("Publish now cards", () => {
     await waitFor(() => expect(screen.getByTestId("action-publish-deleted").textContent).toContain("Deleted from X"));
     expect(screen.getByTestId("action-publish-status").textContent).toContain("Published · Bluesky");
     expect(screen.getAllByRole("link", { name: /View/ })).toHaveLength(1);
-  });
-
-  it("warns about an account posted to minutes ago, still publishes, and offers Schedule at as the gentler choice", () => {
-    const [paced] = transformActionCards([{
-      kind: "publish_offer", offer_id: "o2", post_id: "d1", session_post_id: "p1", connection_ids: ["acc-x", "acc-bsky"],
-      preview: "Tea, brewed slowly.", credits: 2, expires_at: "2026-11-15T10:10:00Z", next_allowed_at: "2026-11-15T10:07:00Z",
-      pace_warnings: [{ connection_id: "acc-x", code: "posting_too_often", next_allowed_at: "2026-11-15T10:07:00Z", minutes_ago: 3 }],
-    }])!;
-    const onScheduleAt = vi.fn();
-    const onPublishNow = mount([paced], { onScheduleAt });
-
-    expect(screen.getByTestId("publish-pace-warnings").textContent).toBe(
-      "X got a post 3 minutes ago — posting again this soon can hurt reach.",
-    );
-    const publish = screen.getByRole("button", { name: "Publish now" }) as HTMLButtonElement;
-    expect(publish.disabled).toBe(false);
-    fireEvent.click(publish);
-    expect(onPublishNow).toHaveBeenCalledWith(paced);
-    fireEvent.click(screen.getByRole("button", { name: /Schedule at Sun 10:07/ }));
-    expect(onScheduleAt).toHaveBeenCalledWith(paced);
   });
 
   it("shows no warning or Schedule at on an offer the pace allows, and a scheduled line once Schedule at was used", () => {

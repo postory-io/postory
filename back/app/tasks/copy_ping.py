@@ -23,13 +23,12 @@ WEEK = 7 * 24 * 3600 - 3600
 AFTER_FAILURE = 24 * 3600
 SENT_KEY = "copy-ping:sent"
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
-_OFF = {"off", "false", "0", "no"}
 
 
 def enabled() -> bool:
     from app import edition
 
-    return not edition.CLOUD and (settings.postory_telemetry or "").strip().lower() not in _OFF
+    return not edition.CLOUD and not settings.telemetry_off
 
 
 def install_id() -> str:

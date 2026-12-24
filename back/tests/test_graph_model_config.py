@@ -271,7 +271,7 @@ def test_unknown_slug_silently_falls_back_to_the_default_writer(monkeypatch):
 
 def test_unknown_slug_follows_anthropic_availability(monkeypatch):
     """The fallback is the chat default: Sonnet while a key is
-    left, ChatGPT 6.2 Sol while none is, the first enabled row when neither is enabled."""
+    left, Gemini Helium while none is, the first enabled row when neither is enabled."""
     from app.services.llm import direct_routes
 
     seed_model_configs(
@@ -279,14 +279,15 @@ def test_unknown_slug_follows_anthropic_availability(monkeypatch):
         {
             "gemini": ("google", "gemini-3-flash"),
             "sonnet": ("anthropic", "claude-sonnet-5.6"),
-            "chatgpt": ("openai", "gpt-6.2-sol"),
+            "chatgpt": ("openai", "gpt-6.3-astra"),
+            "gemini-helium": ("google", "gemini-helium"),
             "luna": ("openai", "gpt-6-luna"),
         },
     )
     monkeypatch.setattr(direct_routes, "claude_available", lambda: True)
     assert model_config._get_config("no-such-slug")["api_name"] == "claude-sonnet-5.6"
     monkeypatch.setattr(direct_routes, "claude_available", lambda: False)
-    assert model_config._get_config("no-such-slug")["api_name"] == "gpt-6.2-sol"
+    assert model_config._get_config("no-such-slug")["api_name"] == "gemini-helium"
 
     seed_model_configs(monkeypatch, {"gemini": ("google", "gemini-3-flash")})
     assert model_config._get_config("opus")["api_name"] == "gemini-3-flash"
@@ -380,8 +381,9 @@ def _resolve_with(monkeypatch, *, available: bool):
     from app.services.llm import direct_routes
     from app.services.sessions import modes
 
-    rows = [("sonnet", "anthropic"), ("chatgpt", "openai"), ("luna", "openai")]
-    names = {"sonnet": "Claude Sonnet 5.6", "chatgpt": "ChatGPT 6.2 Sol", "luna": "GPT-6 Luna"}
+    rows = [("sonnet", "anthropic"), ("chatgpt", "openai"), ("gemini-helium", "google"), ("luna", "openai")]
+    names = {"sonnet": "Claude Sonnet 5.6", "chatgpt": "ChatGPT 6.3 Astra", "gemini-helium": "Gemini Helium",
+             "luna": "GPT-6 Luna"}
     monkeypatch.setattr(modes, "_enabled_model_rows", lambda db: rows)
     monkeypatch.setattr(direct_routes, "claude_available", lambda: available)
     asked: list = []
@@ -396,23 +398,24 @@ def _resolve_with(monkeypatch, *, available: bool):
     return lambda option: modes._resolve_model_state(_Db(), option)
 
 
-def test_an_unpicked_claude_model_turns_to_sol_while_no_key_is_left(monkeypatch):
-    """The default is ChatGPT 6.2 Sol while the keys are spent; the chip names it."""
+def test_an_unpicked_claude_model_turns_to_helium_while_no_key_is_left(monkeypatch):
+    """The default is Gemini Helium while the keys are spent; the chip names it."""
     from app.schemas.session import ModelOption
 
     resolve = _resolve_with(monkeypatch, available=False)
 
-    sol = {"slug": "chatgpt", "name": "ChatGPT 6.2 Sol", "picked": False}
-    assert resolve(ModelOption(slug="sonnet", name="Claude Sonnet 5.6")) == sol
+    helium = {"slug": "gemini-helium", "name": "Gemini Helium", "picked": False}
+    assert resolve(ModelOption(slug="sonnet", name="Claude Sonnet 5.6")) == helium
     # A pick stays the user's: Claude through OpenRouter.
     assert resolve(ModelOption(slug="sonnet", name="Claude Sonnet 5.6", picked=True)) == {
         "slug": "sonnet", "name": "Claude Sonnet 5.6", "picked": True,
     }
-    # The default itself stays; an unpicked Luna (the twin's row, the default) is
-    # the system's and turns to it; a picked Luna stays.
-    assert resolve(ModelOption(slug="chatgpt", name="ChatGPT 6.2 Sol")) == sol
+    # The default itself stays; an unpicked ChatGPT (the default before it) or Luna (the
+    # twin's row, the default) is the system's and turns to it; a picked one stays.
+    assert resolve(ModelOption(slug="gemini-helium", name="Gemini Helium")) == helium
+    assert resolve(ModelOption(slug="chatgpt", name="ChatGPT 6.3 Astra")) == helium
     if edition.CLOUD:
-        assert resolve(ModelOption(slug="luna", name="GPT-6 Luna")) == sol
+        assert resolve(ModelOption(slug="luna", name="GPT-6 Luna")) == helium
     assert resolve(ModelOption(slug="luna", name="GPT-6 Luna", picked=True))["slug"] == "luna"
 
 
@@ -422,10 +425,10 @@ def test_an_unpicked_system_row_turns_back_to_sonnet_once_a_key_is_back(monkeypa
     resolve = _resolve_with(monkeypatch, available=True)
 
     sonnet = {"slug": "sonnet", "name": "Claude Sonnet 5.6", "picked": False}
-    assert resolve(ModelOption(slug="chatgpt", name="ChatGPT 6.2 Sol")) == sonnet
+    assert resolve(ModelOption(slug="chatgpt", name="ChatGPT 6.3 Astra")) == sonnet
     if edition.CLOUD:
         assert resolve(ModelOption(slug="luna", name="GPT-6 Luna")) == sonnet
-    assert resolve(ModelOption(slug="chatgpt", name="ChatGPT 6.2 Sol", picked=True))["slug"] == "chatgpt"
+    assert resolve(ModelOption(slug="chatgpt", name="ChatGPT 6.3 Astra", picked=True))["slug"] == "chatgpt"
     assert resolve(ModelOption(slug="luna", name="GPT-6 Luna", picked=True))["slug"] == "luna"
     assert resolve(ModelOption(slug="sonnet", name="Claude Sonnet 5.6"))["slug"] == "sonnet"
 
@@ -433,7 +436,7 @@ def test_an_unpicked_system_row_turns_back_to_sonnet_once_a_key_is_back(monkeypa
 def test_a_disabled_slug_falls_back_to_the_current_default(monkeypatch):
     from app.schemas.session import ModelOption
 
-    assert _resolve_with(monkeypatch, available=False)(ModelOption(slug="opus", name="Opus"))["slug"] == "chatgpt"
+    assert _resolve_with(monkeypatch, available=False)(ModelOption(slug="opus", name="Opus"))["slug"] == "gemini-helium"
     assert _resolve_with(monkeypatch, available=True)(ModelOption(slug="opus", name="Opus"))["slug"] == "sonnet"
 
 

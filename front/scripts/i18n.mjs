@@ -42,7 +42,7 @@ const clientFile = (area) => (area === "chrome" ? "chrome" : area.startsWith("to
 /** Fields that are never copy: lib/i18n/siteText.ts CODE_KEYS, and JSON-LD's and JSX's own. */
 const CODE_KEYS = new Set([
   "id", "key", "slug", "kind", "href", "src", "slot", "ref", "signupRef", "canonical", "icon", "mark", "mode", "type",
-  "platform", "network", "networks", "rowNetworks", "related", "brand", "className", "ratio", "placement", "code", "command",
+  "platform", "network", "networks", "rowNetworks", "related", "brand", "className", "ratio", "placement", "code", "command", "tool",
   "@type", "@id", "applicationCategory", "applicationSubCategory", "operatingSystem", "priceCurrency", "availability", "url", "image", "ogImage", "rel", "target", "variant", "size", "viewBox", "d", "fill", "stroke",
   "strokeWidth", "style", "background", "color", "data-testid",
 ]);

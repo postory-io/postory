@@ -58,8 +58,6 @@ ADK_SERVICE_IMPORT_SITES: tuple[str, ...] = (
     "app.services.adk_session.get_session_service",
     # the admin's reading of chats is the cloud edition's
     *(("app.services.admin_sessions.get_session_service",) if edition.CLOUD else ()),
-    # routes/admin_sessions.py no longer imports it: its transcript reads go
-    # through services/admin_sessions.load_session_messages (patched above).
 )
 
 

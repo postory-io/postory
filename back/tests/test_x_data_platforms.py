@@ -23,6 +23,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 import pytest
 
+import app.services.bluesky.feed  # noqa: F401  (its client subclasses httpx.AsyncClient: loaded before _serve patches that)
 from app.models.x_import import XImportedPost, XImportedReply, XImportRun
 from app.services.x_data import execute, pages_platform, runs
 from app.services.x_data.platform_metrics import shape_item, strip_views

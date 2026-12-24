@@ -133,6 +133,18 @@ export default function ConnectorsPage() {
     void loadUsage();
   }, [loadUsage]);
 
+  // Back on this tab: a channel connected in another one takes room here too, or a connect past
+  // the plan's channels is refused only after the provider's page (INFRA stuck-user-2994ffff).
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      void loadConnections();
+      void loadUsage();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [loadConnections, loadUsage]);
+
   useCreditPurchaseReturn({
     onCredited: loadUsage,
     onSettled: loadUsage,

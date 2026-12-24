@@ -20,7 +20,7 @@ from app.services.cloud_link import sync
 from app.services.sync import documents, journal
 from tests.factories import make_connection, make_post, make_post_media, make_publish_task, make_scheduled_post
 from tests.support.cloud_home import content, home, soon  # noqa: F401  (fixture import)
-from tests.support.concurrency import RACE_MARKS
+from tests.support.concurrency import RACE_MARKS, second_session
 from tests.support.fakes.postory_cloud import delivery
 from tests.support.fakes.r2 import r2  # noqa: F401  (fixture import)
 from tests.support.fakes.redis import fake_redis  # noqa: F401  (fixture import)
@@ -688,3 +688,132 @@ def test_an_edit_here_after_the_last_look_is_not_overwritten(home, monkeypatch):
     home.sync(3)
     words = {row.content for row in home.db.query(Post).filter_by(user_id=home.user.id)}
     assert home.get(Post, post).content == "typed meanwhile" and words == {"typed meanwhile", "there"}
+
+
+# The second look of 12-24 ------------------------------------------------------------------
+def test_a_file_the_clouds_library_has_no_room_for_stops_nothing_else(home):
+    home.cloud.refuses["big.png"] = ("media_library_full", "Your media library is full.")
+    _save(home, name="big.png")
+    kept, row = home.schedule(home.cloud.main, "for tomorrow", at=soon(1500))
+    home.sync()
+    assert home.link().error_code is None
+    assert [d["id"] for d in home.cloud.docs[("post", str(kept.id))]["deliveries"]] == [str(row.id)]
+    said = home.db.query(SyncAlias).filter_by(user_id=home.user.id, kind="media").one()
+    assert (said.error_code, said.error_message) == ("media_library_full", "Your media library is full.")
+    assert said.retry_at is not None
+    # A cancel here still reaches the cloud, so it does not go out after all.
+    home.db.execute(text("UPDATE scheduled_posts SET status = 'cancelled' WHERE id = :i"), {"i": str(row.id)})
+    home.db.commit()
+    home.sync()
+    assert home.cloud.docs[("post", str(kept.id))]["deliveries"] == []
+
+
+def test_content_sync_turned_on_while_an_exchange_runs_reads_everything_again(home, monkeypatch):
+    links.choose(home.db, home.user, sync_content=False)
+    label = home.cloud.put("label", {"name": "News", "color": "idle"})
+    real = home.cloud.changes
+
+    def meanwhile(cursor):
+        monkeypatch.setattr(home.cloud, "changes", real)
+        answer = real(cursor)
+        with second_session() as other:
+            links.choose(other, other.get(User, home.user.id), sync_content=True)
+        return answer
+
+    home.sync()
+    assert home.db.query(PostLabel).filter_by(user_id=home.user.id).count() == 0
+    home.cloud._note("label", label)
+    monkeypatch.setattr(home.cloud, "changes", meanwhile)
+    home.sync()
+    assert links.view(home.db, home.user)["catching_up"] is True
+    home.sync(2)
+    assert [row.name for row in home.db.query(PostLabel).filter_by(user_id=home.user.id)] == ["News"]
+    assert links.view(home.db, home.user)["catching_up"] is False
+
+
+def test_a_retry_the_cloud_drops_out_of_is_made_again(home):
+    home.cloud.refuses["a.png"] = ("media_library_full", "Your media library is full.")
+    _save(home)
+    home.sync()
+    home.cloud.refuses.clear()
+
+    def put_off():
+        return home.db.query(SyncAlias).filter_by(user_id=home.user.id, kind="media").populate_existing().one()
+
+    put_off().retry_at = datetime.now(timezone.utc)
+    home.db.commit()
+    send, home.cloud.send_file = home.cloud.send_file, _gone
+    home.sync()
+    home.cloud.send_file = send
+    assert home.link().error_code == "cloud_unreachable" and put_off().retry_at is not None
+    put_off().retry_at = datetime.now(timezone.utc)
+    home.db.commit()
+    home.sync()
+    assert put_off().remote_id is not None and put_off().retry_at is None and put_off().error_code is None
+
+
+def _gone(*a, **k):
+    from app.services.cloud_link.client import Unreachable
+
+    raise Unreachable("http 502")
+
+
+def test_a_post_that_failed_here_does_not_go_out_there_at_its_old_time(home):
+    post, row = home.schedule(home.cloud.main, at=soon(1500))
+    home.sync()
+    home.cloud.down = True
+    home.db.execute(text("UPDATE scheduled_posts SET scheduled_at = :t WHERE id = :i"), {"t": soon(-40), "i": str(row.id)})
+    home.db.commit()
+    home.sync()
+    assert home.get(ScheduledPost, row.id).status == "failed"
+    home.cloud.down = False
+    home.sync(2)
+    assert home.cloud.docs[("post", str(post.id))]["deliveries"] == []
+    failed = home.get(ScheduledPost, row.id)
+    assert (failed.status, failed.failure_code) == ("failed", "cloud_unreachable"), "and it still says why here"
+
+
+def test_publish_now_goes_between_the_parts_of_a_long_file(home, monkeypatch):
+    _save(home, name="long.png")
+    made = {}
+    send = home.cloud.send_file
+
+    def pressed_meanwhile(about, body, between):
+        if not made:
+            with second_session() as other:
+                user = other.get(User, home.user.id)
+                post = make_post(other, user, content="now", social_connection_id=uuid.UUID(home.cloud.main))
+                task = make_publish_task(other, user, post=post, connection=home.connection(home.cloud.main),
+                                         platform="threads", status="publishing", celery_task_id=uuid.uuid4().hex)
+                other.commit()
+                made.update(post=str(post.id), task=str(task.id))
+            between()
+            made["asked"] = [ask for change in home.pushes() for ask in change["deliveries"]["set"]]
+        return send(about, body)
+
+    monkeypatch.setattr(home.cloud, "send_file", pressed_meanwhile)
+    home.sync()
+    assert [ask["id"] for ask in made["asked"]] == [made["task"]]
+    assert made["asked"][0]["now"] is True and made["asked"][0]["since"] < made["asked"][0]["at"]
+
+
+def test_a_new_key_tells_the_cloud_which_one_it_replaces(home):
+    links.connect(home.db, home.user, "pst_other")
+    assert home.cloud.hellos[-1]["was"] == "pst_key"
+    links.connect(home.db, home.user, "pst_other")
+    assert "was" not in home.cloud.hellos[-1]
+
+
+def test_an_approved_copy_names_its_cover_by_the_clouds_id(home):
+    cover = home.cloud.file(PNG, "cover.png")
+    home.sync()
+    mine = str(home.db.query(SyncAlias).filter_by(user_id=home.user.id, kind="media").one().local_id)
+    assert mine != cover
+    post, row = home.schedule(home.cloud.main)
+    row.resolved_parts = [{"text": "hello", "media_ids": [], "network_settings": {"thumbnail_media_id": mine, "privacy": "public"}}]
+    row.confirmed_settings, row.parts_confirmed_at = {}, datetime.now(timezone.utc)
+    home.db.commit()
+    home.sync()
+    ask = home.pushes()[-1]["deliveries"]["set"][0]
+    assert ask["confirmed"]["parts"][0]["network_settings"] == {"thumbnail_media_id": cover, "privacy": "public"}
+    assert home.get(ScheduledPost, row.id).resolved_parts[0]["network_settings"]["thumbnail_media_id"] == mine

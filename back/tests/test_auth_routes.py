@@ -252,6 +252,7 @@ def test_register_then_verify_then_login(client, db, monkeypatch):
     assert vr.status_code == 200
     assert vr.json()["access_token"]
     assert vr.json()["requires_welcome"] is True
+    assert vr.json()["needs_password"] is False  # the registering browser keeps the password
 
     lr = client.post("/api/auth/login", data={"username": email, "password": PW})
     assert lr.status_code == 200
@@ -292,6 +293,16 @@ def test_a_link_opened_outside_the_registering_browser_keeps_no_sign_in_its_regi
     assert client.post("/api/auth/login", data={"username": email, "password": PW}).status_code != 200
     me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {opened.json()['access_token']}"})
     assert me.status_code == 200 and me.json()["has_password"] is False
+
+    # The page asks for a new one, and it signs them in anywhere.
+    assert opened.json()["needs_password"] is True
+    fresh = "An0ther-Passw0rd!"
+    put = client.put(
+        "/api/auth/set-password", json={"new_password": fresh, "new_password_confirm": fresh},
+        headers={"Authorization": f"Bearer {opened.json()['access_token']}"},
+    )
+    assert put.status_code == 200, put.text
+    assert client.post("/api/auth/login", data={"username": email, "password": fresh}).status_code == 200
 
 
 def test_registration_carries_checker_source_and_safe_post_verify_path(

@@ -6,8 +6,8 @@
   (``post_finder.post_items``); then ``schedule_apply`` -> ``schedule_finalize``. Every op names its post
   by id (``named_by="number"``: never switched to another post by the which-post guards) and says
   its fields are the agent's read of the chat (``turn_quotes.AGENT_READ``), which today's gates take: a day with no
-  hour is asked its time (``schedule_hour``), an X community is set only from its link (``schedule_settings_ops``). ``publish`` is today's ``publish_now`` op: an offer card
-  the user's click alone publishes (``publish_confirmed_node``). The undo record each run starts
+  hour is asked its time (``schedule_hour``), an X community is set only from its link (``schedule_settings_ops``). ``publish`` is today's ``publish_now`` op: it
+  goes out at once, no confirmation card. The undo record each run starts
   (``setup_undo.start_turn``) is the executor's to coalesce across actions.
 * **manage** — a board post's save or archive is the ``ManagePlan`` (``manage_apply`` -> ``manage_finalize``;
   an archive is an offer only its click archives); ``undo`` is its ``restore_last``; a calendar post's

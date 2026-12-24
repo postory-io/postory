@@ -109,6 +109,24 @@ it("still queues the whole post when none of its accounts is placed yet", async 
   expect(sends[0].connection_ids).toBeUndefined();
 }, 15000);
 
+it("publishes now from an account's tab to that account alone, though another of the card's needs a reconnect", async () => {
+  const deadX = makeConnector({ id: x.id, platform: "x", platform_username: "me", token_status: "expired" });
+  const sends = render(board({ state: "draft_saved", at: null, connection_ids: [], post_id: "d1" }));
+  server.use(...connectorHandlers([deadX, bsky]));
+  const user = userEvent.setup();
+
+  const view = await card();
+  await user.click(view.getByRole("tab", { name: /me\.bsky\.social version/ }));
+  await user.click(await view.findByRole("button", { name: "More ways to place this post" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Publish now…" }));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(dialog).toHaveTextContent("1 selected channel");
+  expect(dialog).toHaveTextContent("me.bsky.social");
+  await user.click(within(dialog).getByRole("button", { name: "Publish now" }));
+  await waitFor(() => expect(sends).toHaveLength(1));
+  expect(sends[0]).toMatchObject({ intent: "offer_publish", post_ids: ["p1"], connection_ids: [bsky.id] });
+}, 15000);
+
 it("heads the card with its channels and follows each tab's own account, not the one delivery queued on Bluesky", async () => {
   // After Bluesky was queued, the X tab showed Bluesky's name and avatar. The
   // header reads "2 channels"; the shown tab's account is its settings strip's.

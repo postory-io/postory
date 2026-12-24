@@ -13,7 +13,8 @@ import type { PostCardQuickAction } from "@/components/post/postCardActions"
  * A post card's quick buttons, bottom-left, in the model's order
  * (`postCardActions`: Add media · Recreate · Format · Copy · Add post/comment) — each
  * surface hands its own control per action, the bar draws them in that order.
- * 32px, 44px on a touch screen; every one says what it does on hover.
+ * 32px, 44px on a touch screen (on a phone 44 high and closer together, Media by its icon and count, so all five stay on
+ * one row); every one says what it does on hover.
  */
 export function PostCardQuickBar({
   order,
@@ -32,6 +33,7 @@ export function PostCardQuickBar({
       className={cn(
         "flex min-w-0 flex-wrap items-center gap-1",
         "pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11",
+        "max-sm:gap-0 max-sm:pointer-coarse:[&_button]:min-w-9 max-sm:[&_[data-media-label]]:sr-only",
         className,
       )}
     >

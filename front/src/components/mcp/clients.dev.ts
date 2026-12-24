@@ -140,7 +140,7 @@ export const DEV_CLIENTS: McpClient[] = [
         label: "Terminal command",
         body: "gemini extensions install https://github.com/postory-io/postory-agent --auto-update",
       },
-      signIn: "Gemini CLI opens your browser to sign in on first use; `/mcp auth postory` signs in again.",
+      signIn: "In Gemini CLI, run `/mcp auth postory` once to sign in: it opens your browser.",
       update: "`--auto-update` keeps it current; `gemini extensions update postory` updates it by hand.",
       updateCommands: ["gemini extensions update postory"],
       sources: [

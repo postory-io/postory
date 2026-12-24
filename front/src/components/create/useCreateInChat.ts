@@ -64,6 +64,10 @@ export function useCreateInChat(request: CreateInChatRequest, { onStarted }: { o
   const [blocked, setBlocked] = useState<CreateInChatBlocked | null>(null)
   const usePostRef = useRef(usePost)
   useEffect(() => { usePostRef.current = usePost })
+  // A window with no words of its own says what it makes (12-13: a scene alone was asked "image, video or post?").
+  const opening = request.kind === "video"
+    ? formatMessage({ id: "create_in_chat.text_video", defaultMessage: "Make a video: " })
+    : formatMessage({ id: "create_in_chat.text_image", defaultMessage: "Make an image: " })
 
   const started = ({ id }: StartedChat, tab: Window | null | undefined) => {
     analytics.capture("create_in_chat_sent", { kind: request.kind, from: request.from, action: request.action, with_post: usePostRef.current })
@@ -105,10 +109,7 @@ export function useCreateInChat(request: CreateInChatRequest, { onStarted }: { o
   useEffect(() => {
     if (seeded.current) return
     seeded.current = true
-    // A window with no words of its own says what it makes (12-13: a scene alone was asked "image, video or post?").
-    setMessage(request.text ?? (request.kind === "video"
-      ? formatMessage({ id: "create_in_chat.text_video", defaultMessage: "Make a video: " })
-      : formatMessage({ id: "create_in_chat.text_image", defaultMessage: "Make an image: " })))
+    setMessage(request.text ?? opening)
     const picks = request.picks ?? []
     if (picks.length) {
       if (request.editPick) {
@@ -123,7 +124,7 @@ export function useCreateInChat(request: CreateInChatRequest, { onStarted }: { o
     // pill, its video_defaults); this window holds none, and Home's remembered pick is left as it was.
     else if (request.kind === "image") holdVideo(null)
     analytics.capture("create_in_chat_opened", { kind: request.kind, from: request.from, action: request.action, picks: picks.length })
-  }, [request, setMessage, addFromLibrary, saveVideo, holdVideo, formatMessage])
+  }, [request, setMessage, addFromLibrary, saveVideo, holdVideo, opening])
 
   // A Change's changer, once the models are known (the pick reads their lengths).
   const changerSeeded = useRef(false)
@@ -147,5 +148,13 @@ export function useCreateInChat(request: CreateInChatRequest, { onStarted }: { o
       ? { ...options, imageDefaults: { ...options.imageDefaults, asked: true } }
       : { ...options, videoDefaults: { ...(options.videoDefaults ?? videoDefaults()), asked: true } })
 
-  return { chat, submit, videoSettings, usePost, setUsePost, addPostFile, addedPostFiles, blocked }
+  // The window's own opening words with nothing added ask for nothing: sent, they bought a paid "what should be in it?".
+  // Send waits for a description, a file or the post's text.
+  const nothingAsked = chat.chatInputState.state.message.trim() === opening.trim()
+    && chat.attachments.items.length === 0 && chat.attachments.posts.items.length === 0 && !(usePost && request.post?.text.trim())
+  const sendBlockedReason = chat.sendBlockedReason ?? (!nothingAsked ? null : request.kind === "video"
+    ? formatMessage({ id: "create_in_chat.describe_video", defaultMessage: "Describe the video first" })
+    : formatMessage({ id: "create_in_chat.describe_image", defaultMessage: "Describe the image first" }))
+
+  return { chat, submit, sendBlockedReason, videoSettings, usePost, setUsePost, addPostFile, addedPostFiles, blocked }
 }

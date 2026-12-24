@@ -422,7 +422,7 @@ export const TIPS: TipDefinition[] = [
     content: {
       text: {
         id: "chat_tips.chat_schedule.text",
-        defaultMessage: "Ask in chat: “Schedule the second post tomorrow at 9” or “Move it to Friday at 10”. Publishing immediately requires the Publish now confirmation button.",
+        defaultMessage: "Ask in chat: “Schedule the second post tomorrow at 9” or “Move it to Friday at 10”. Say “Publish it” and it goes out right away.",
       },
       link: {
         label: { id: "chat_tips.chat_schedule.link", defaultMessage: "Calendar" },

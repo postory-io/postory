@@ -133,7 +133,9 @@ export function StudioPostsWorkspace({
           data-testid="posts-clear-selection"
           className="gap-1 text-muted-foreground hover:text-foreground pointer-coarse:h-9"
         >
-          {formatMessage({ id: "post_studio.header.selected_count", defaultMessage: "{count} selected" }, { count: selectedPostIds.length })}
+          {/* A phone's bar has room for the number alone: the words ran its icons under the sheet's close. */}
+          <span className="tabular-nums sm:hidden" aria-hidden>{selectedPostIds.length}</span>
+          <span className="max-sm:sr-only">{formatMessage({ id: "post_studio.header.selected_count", defaultMessage: "{count} selected" }, { count: selectedPostIds.length })}</span>
           <X className="size-3.5" aria-hidden />
           <span className="sr-only">{formatMessage({ id: "chat.selected_posts.clear", defaultMessage: "Clear selection" })}</span>
         </Button>

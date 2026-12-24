@@ -316,7 +316,7 @@ def test_with_the_stub_on_buttons_and_stub_plans_run_the_graph(monkeypatch):
 
     assert schedule_mod.stub_plan({"_turn_message": message}) == {"operations": [{"action": "show_slots"}]}
     assert runs_graph(message, None) is True
-    for intent in ("publish_now", "archive_posts"):
+    for intent in ("offer_publish", "archive_posts"):
         assert runs_graph("", intent) is True
     assert runs_graph("write a post about tea", "recreate") is False
 

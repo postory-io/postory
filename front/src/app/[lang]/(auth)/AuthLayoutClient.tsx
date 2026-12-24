@@ -12,6 +12,13 @@ import type { LoopMedia } from "@/components/landing/home/homeMedia";
 import { needsSignupWelcome, rememberInterruptedPage } from "@/lib/signupWelcome";
 import { safeNextPath } from "@/hooks/useSafeNextPath";
 
+/**
+ * Pages that work signed in or not: the two an emailed link opens, and the one a dead reset link sends to for a
+ * new one. A reset link opened where its account was signed in went to /app and never showed the form, so a
+ * person who did not know the password could set none.
+ */
+const OPEN_TO_SIGNED_IN = ["/verify-email", "/reset-password", "/forgot-password"];
+
 function AuthLayoutInner({ children, loop }: { children: React.ReactNode; loop?: LoopMedia }) {
   const { user, isAuthenticated, isLoading, userStatus } = useAuth();
   const router = useRouter();
@@ -29,7 +36,7 @@ function AuthLayoutInner({ children, loop }: { children: React.ReactNode; loop?:
       isAuthenticated &&
       !userStatus &&
       !isAddAccountMode &&
-      pathname !== "/verify-email"
+      !OPEN_TO_SIGNED_IN.includes(pathname)
     ) {
       // Replace, never push: a pushed hop leaves /login or /register under the
       // app in history, and Back lands there only to be bounced forward again —

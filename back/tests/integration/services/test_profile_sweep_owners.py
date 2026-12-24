@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 
+import httpx
 import pytest
 
 from app.services import profile_refresh as pr
 from tests.factories import make_connection, make_post, make_user
+from tests.support.fakes.http import mock_http  # noqa: F401  (fixture import)
 
 NOW = datetime.now(timezone.utc)
 
@@ -46,3 +49,26 @@ def test_an_idle_owner_a_dead_token_and_x_are_not_swept(db):
     assert _swept(db, login_days=None) is False
     assert _swept(db, login_days=1, status="revoked") is False
     assert _swept(db, login_days=1, platform="x") is False
+
+
+@pytest.mark.parametrize("platform, status, body, marked", [
+    ("threads", 400, {"error": {"code": 190}}, "revoked"),
+    ("threads", 400, {"error": {"code": 102}}, "revoked"),
+    ("threads", 500, {"error": {"code": 2, "is_transient": True}}, "valid"),
+    ("threads", 502, None, "valid"),
+    ("linkedin", 401, {"serviceErrorCode": 65601}, "expired"),
+    ("linkedin", 403, {"serviceErrorCode": 100}, "valid"),
+])
+def test_a_token_the_network_refused_for_good_is_marked_dead(db, mock_http, platform, status, body, marked):
+    """Its owner hears it by the reconnect alert, not from the next post that fails; an outage marks nothing."""
+    url, refresh = {
+        "threads": (pr.THREADS_ME_URL, pr._refresh_threads),
+        "linkedin": (pr.LINKEDIN_USERINFO_URL, pr._refresh_linkedin),
+    }[platform]
+    answer = httpx.Response(status, json=body) if body else httpx.Response(status, text="bad gateway")
+    mock_http.get(url__startswith=url).mock(return_value=answer)
+    connection = make_connection(db, make_user(db), platform=platform, token_status="valid")
+
+    assert asyncio.run(refresh(connection)) is False
+    db.refresh(connection)
+    assert connection.token_status == marked

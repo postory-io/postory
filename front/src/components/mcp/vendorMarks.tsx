@@ -8,8 +8,8 @@
  * recolours it (an inline OpenClaw svg lost its body to both).
  * - OpenClaw: the lobster of its app favicon (`openclaw/openclaw`, `ui/public/favicon.svg`,
  *   read 2026-12-15), without its SMIL motion: the shapes and colours unchanged.
- * - Kimi: `kimi.com/pwa-512.png`; Hermes Agent: `NousResearch/hermes-agent`,
- *   `apps/bootstrap-installer/src-tauri/icons/128x128@2x.png`, read 2026-12-15.
+ * - Kimi: `kimi.com/pwa-512.png`, scaled to 256 px (every page's menu loads it: 18 KB, was 99 KB);
+ *   Hermes Agent: `NousResearch/hermes-agent`, `apps/bootstrap-installer/src-tauri/icons/128x128@2x.png`, read 2026-12-15.
  */
 import type { IconBaseProps } from "react-icons";
 

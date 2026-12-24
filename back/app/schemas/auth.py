@@ -296,6 +296,9 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
     is_new_user: bool = False
     requires_welcome: bool = False
+    #: The opened verification link left the account with no way to sign in again (``verify_email``
+    #: dropped the password): the page asks for a new one.
+    needs_password: bool = False
 
 
 class BrowserHandoffCreateRequest(BaseModel):

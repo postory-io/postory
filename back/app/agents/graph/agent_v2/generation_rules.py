@@ -388,7 +388,8 @@ def generation_block(state: Any) -> str:
     lines = [
         "## A request by an app (generate_post)",
         "The newest message is the user's, sent by an app: nobody is there to answer. Do it rather than ask; ask only "
-        "what it can't be done without. New posts are saved as drafts by code. Possible here: create (replacing "
+        "what it can't be done without. One new post, from a raw thought too, unless the message or the app's count "
+        "says more. New posts are saved as drafts by code. Possible here: create (replacing "
         "nothing), edit, thread, image or media on this request's drafts and those it replies to, their set-up, saving "
         f"and scheduling its own new posts. {queue} Anything else (publishing now, other posts, settings, library, "
         "feeds): don't; say it isn't done here.",

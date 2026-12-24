@@ -20,7 +20,7 @@ work was a link that could not be read (:func:`failed_link_only`). Else, for act
 Billing: a batch of format actions alone (``format_turn.is_format``) books one post-assistant reservation
 before it runs and settles it after, the turn ``noop`` (3 credits, none when nothing changed); any other mix
 bills as a turn. The end: ``_noop`` is true only when every executed action was a no-op; archive offers of several
-actions are one offer and a second publish is said, not carded (AV2-004); the text undo is the runner's
+actions are one offer (AV2-004); the text undo is the runner's
 (``post_undo.change_delta`` from the turn's start to its end: one record, each post's earliest
 before-state, AV2-003), the setup undo the executor's (:func:`coalesce_setup_undo`, one entry a post). The reply is the
 agent's ``message`` (unless its text beside the call was shown, or every action is one code answers itself:
@@ -99,8 +99,6 @@ BILLED_KINDS = ("create", "edit", "thread", "accounts")
 #: Kinds that save, schedule or publish a post.
 SENDS_POST = ("schedule", "publish", "manage")
 SKIPPED_LINE = "I skipped one step: it needed the step before it, which didn't work."
-#: A second publish in one batch: one publish card a reply (AV2-004).
-ONE_PUBLISH_LINE = "I can put up one post to publish at a time: confirm this one, then ask for the next."
 FAILED_LINE = "One step didn't work this time."
 #: An action ``apply_actions`` held for an account it could not tell (``apply_tool.held_on_accounts``).
 HELD_LINE = ("I didn't do one step: I couldn't tell which of your connected accounts it's for. Name the account by "
@@ -588,8 +586,6 @@ async def _run_batch(ctx: Context, state: Any, turn: str, kept: dict, actions: l
             result = ActionResult(ok=False, noop=True, text=HELD_LINE, code="held_account")
         elif failed and kept_refs is None:
             result = ActionResult(ok=False, noop=True, text=_skipped_line(failed), code="dependency_failed")
-        elif action.kind == "publish" and any(a.kind == "publish" for a in actions[:n - 1]):
-            result = ActionResult(ok=False, noop=True, text=ONE_PUBLISH_LINE, code="one_publish")
         elif n in confirm:
             result = ActionResult(ok=False, noop=True, text=click_gate.CLICK_LINE, code=CLICK_CODE)
         else:
@@ -653,7 +649,7 @@ async def _run_batch(ctx: Context, state: Any, turn: str, kept: dict, actions: l
     lines = []
     for entry in entries:
         text = str(entry.get("text") or "").strip()
-        if entry.get("code") in ("dependency_failed", "failed", "no_result", "unsupported", "one_publish",
+        if entry.get("code") in ("dependency_failed", "failed", "no_result", "unsupported",
                                  "held_account", "not_allowed", CLICK_CODE) \
                 or text in fixed_lines():
             text = await localize_reply(state, text)

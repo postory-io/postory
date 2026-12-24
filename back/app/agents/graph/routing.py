@@ -48,7 +48,6 @@ from app.agents.tools.post_limits import TURN_DESTINATION_ACCOUNT_KEY
 from app.agents.graph.pipeline.schedule_ops import SCHEDULE_FOUND_KEY
 from app.agents.graph.pipeline.schedule_restore_target import RESTORE_BOARD_N_KEY
 from app.agents.shared.constants import ARCHIVE_OFFER_KEY, PREV_ARCHIVE_OFFER_KEY, RECREATE_INTENT, TURN_INTENT_KEY
-from app.agents.shared.constants import PREV_PUBLISH_OFFER_KEY, PUBLISH_OFFER_KEY
 from app.agents.shared.constants import SETTINGS_TURNS_KEY, TURN_TAIL_FULL_KEY, VIDEO_READ_KEY
 from app.agents.shared.state_helpers import format_local_datetime_for_agent, is_assist_source, is_feed_item_turn
 from app.agents.shared.turn_skills import apply_router_skills
@@ -157,9 +156,6 @@ def domain_entry_node(ctx: Context, node_input: Any):
     state[SCHEDULE_FOUND_KEY] = None
     # So is a "restore post N" MANAGE hands on to SCHEDULE.
     state[RESTORE_BOARD_N_KEY] = None
-    # The publish-now confirmation too: its click spends only the reply's own offer.
-    state[PREV_PUBLISH_OFFER_KEY] = state.get(PUBLISH_OFFER_KEY)
-    state[PUBLISH_OFFER_KEY] = None
     # The reply cards the last turn made: a Recreate now redrafts them.
     reply_redraft.start_turn(state)
     state["_turn_actions"] = []

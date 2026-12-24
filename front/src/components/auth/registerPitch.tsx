@@ -1,19 +1,26 @@
-import type { ReactNode } from "react";
-import type { IntlShape } from "react-intl";
+import { useIntl, type IntlShape } from "react-intl";
 
-interface RegisterPitchArgs {
+interface RegisterWordsArgs {
+  /** The page's own heading. */
+  heading: string;
+  /** The promo code in play, judged yet or not. */
+  code: string | null;
+  /** An AI app sent them here to connect: the heading names that. */
+  connecting: boolean;
   /** The promo code's offer, when the link carried one. */
   offer: { kind: string } | null;
   /** The plan the sign-up link named (`?plan=`). */
   plan: string | null;
-  intl: IntlShape;
 }
 
-/** What sign-up offers under its heading: nothing to sell in this edition. */
-export function registerPitch(args: RegisterPitchArgs): ReactNode {
-  void args;
-  return undefined;
+/** What sign-up says: the page's heading and its button, with nothing to sell in this edition. */
+export function useRegisterWords({ heading }: RegisterWordsArgs) {
+  const intl = useIntl();
+  return { heading, pitch: undefined, submitLabel: registerSubmitLabel(true, intl), ready: true, markShown };
 }
+
+/** Nothing counts who saw it, here. */
+function markShown() {}
 
 /** Whether the new account starts with no trial to speak of: always, here. */
 export function registerWithoutTrial(offer: { kind: string } | null): boolean {

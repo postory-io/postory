@@ -194,9 +194,12 @@ function Linked({ link, onChange }: { link: CloudLink; onChange: (link: CloudLin
   const fault = link.error && (faultText(link.error, intl)
     ?? intl.formatMessage({ id: "cloud_link.fault.other", defaultMessage: "The last exchange did not finish. Trying again on its own." }));
   const account = link.account;
+  const inStep = !link.catching_up && link.synced_at;
 
   return (
     <>
+      {/* The key stopped: a new one goes in here, and what waits on Postory Cloud goes on under it. */}
+      {link.error === "cloud_key_refused" && !link.from_env && <LinkForm link={link} onLinked={onChange} />}
       <Card data-testid="cloud-link">
         <CardHeader>
           <CardTitle>{intl.formatMessage({ id: "cloud_link.account.title", defaultMessage: "Linked account" })}</CardTitle>
@@ -212,12 +215,14 @@ function Linked({ link, onChange }: { link: CloudLink; onChange: (link: CloudLin
           <p className="flex items-start gap-2 text-sm" role="status">
             <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", fault ? "bg-wait" : "bg-run")} />
             <span className={fault ? "text-wait-text" : undefined}>
-              {fault || (link.synced_at ? (
+              {fault || (inStep ? (
                 <>
                   {intl.formatMessage({ id: "cloud_link.synced", defaultMessage: "In step. Last checked" })}{" "}
-                  <TimeAgo date={link.synced_at} />
+                  <TimeAgo date={inStep} />
                 </>
-              ) : intl.formatMessage({ id: "cloud_link.first_sync", defaultMessage: "Linked. Bringing your posts and media over…" }))}
+              ) : link.sync_content
+                ? intl.formatMessage({ id: "cloud_link.first_sync", defaultMessage: "Linked. Bringing your posts and media over…" })
+                : intl.formatMessage({ id: "cloud_link.linked", defaultMessage: "Linked to Postory Cloud" }))}
             </span>
           </p>
           {link.from_env && (

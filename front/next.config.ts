@@ -36,6 +36,8 @@ const nextConfig: NextConfig = {
   // (1 GB) into standalone, and Dockerfile.prod copies public/ beside standalone anyway: two layers of it in
   // every image, each compressed and sent to the engine on each deploy.
   outputFileTracingExcludes: { "/*": ["./public/**/*"] },
+  // The translations are read from disk (src/lib/i18n/localeFile.ts), so the standalone server carries them.
+  outputFileTracingIncludes: { "/*": ["./src/locales/*.json", "./src/locales/public/**/*.json"] },
   // The `stale-while-revalidate` window on ISR responses: Next emits
   // `expireTime - revalidate` seconds of it. Left at Next's default (31536000)
   // the blog served `s-maxage=300, stale-while-revalidate=31535700` — a browser

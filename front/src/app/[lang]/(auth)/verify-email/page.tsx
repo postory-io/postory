@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { FormInput } from "@/components/auth/FormInput";
+import { SetPasswordForm } from "@/components/auth/SetPasswordForm";
 import {
   forgotPasswordSchema,
   type ForgotPasswordFormData,
@@ -33,7 +34,18 @@ import {
   isInvalidTokenError,
 } from "@/components/auth/authErrorMessage";
 
-type VerificationStatus = "loading" | "success" | "error" | "no-token";
+type VerificationStatus = "loading" | "needs-password" | "error" | "no-token";
+
+/**
+ * Arm the flag first, like every other hard navigation in the app (LoginForm, RegisterForm,
+ * AuthContext.logout/switchAccount, TopUpBalanceDialog): leaving the document is not a failure, so a request
+ * in flight must not be reported as one. replace, not a pushed href: the spent verification link must not be
+ * a Back target under /welcome or the app.
+ */
+function leaveTo(destination: string) {
+  markFullPageNavigation();
+  window.location.replace(destination);
+}
 
 function VerifyEmailContent() {
   const intl = useIntl();
@@ -53,6 +65,8 @@ function VerifyEmailContent() {
     linkSpent?: boolean;
     /** The account works unconfirmed: only its own session confirms it, and no new link is asked for here. */
     signInToConfirm?: boolean;
+    /** Where the verified account goes once its new password is set or skipped. */
+    destination?: string;
   } | null>(null);
   const status = token === null ? "no-token" : result && result.token === token ? result.status : "loading";
   const [isResending, setIsResending] = useState(false);
@@ -88,19 +102,16 @@ function VerifyEmailContent() {
         // stashed one comes back out of localStorage, which anything running on
         // this origin can write to.
         //
-        // Arm the flag first, like every other hard navigation in the app
-        // (LoginForm, RegisterForm, AuthContext.logout/switchAccount,
-        // TopUpBalanceDialog). Leaving the document is not a failure, so any
-        // request this page has in flight must not be reported as one — this
-        // was the last `window.location` call site that did not say so.
-        // replace, not a pushed href: the spent verification link must not be
-        // a Back target under /welcome or the app.
-        markFullPageNavigation();
-        window.location.replace(
-          response.requires_welcome
-            ? "/welcome"
-            : nextPath ?? safeNextPath(consumePendingAuthNext()) ?? "/app",
-        );
+        const destination = response.requires_welcome
+          ? "/welcome"
+          : nextPath ?? safeNextPath(consumePendingAuthNext()) ?? "/app";
+        // Opened outside the browser they signed up in: the password chosen there is gone (`verify_email`),
+        // and only this page can tell them before /login refuses it.
+        if (response.needs_password) {
+          setResult({ token, status: "needs-password", message: "", destination });
+          return;
+        }
+        leaveTo(destination);
       } catch (err) {
         verifyingRef.current = false;
         setResult({
@@ -186,8 +197,9 @@ function VerifyEmailContent() {
     );
   }
 
-  // Success state
-  if (status === "success") {
+  // Verified, but the password chosen at sign-up did not survive: a new one, or on without it
+  if (status === "needs-password") {
+    const go = () => leaveTo(result?.destination ?? "/app");
     return (
       <Card>
         <CardHeader>
@@ -195,23 +207,14 @@ function VerifyEmailContent() {
             {intl.formatMessage({ id: "auth.verify.success_title", defaultMessage: "Email verified!" })}
           </CardTitle>
           <CardDescription className="text-center">
-            {intl.formatMessage({ id: "auth.verify.success_subtitle", defaultMessage: "Your email has been successfully verified" })}
+            {intl.formatMessage({
+              id: "auth.verify.new_password_subtitle",
+              defaultMessage: "You signed up in another browser, so for your security the password you chose there no longer works. Set a new one to sign in with your email.",
+            })}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="space-y-6 text-center">
-            <div className="rounded-2xl border border-run/40 bg-run/[0.06] p-4">
-              <h3 className="text-xs text-run-text">
-                {intl.formatMessage({ id: "auth.verify.success_heading", defaultMessage: "Verification successful" })}
-              </h3>
-              <p className="mt-3 text-sm leading-6 text-dim">
-                {intl.formatMessage({ id: "auth.verify.success_body", defaultMessage: "Your email address has been verified. You can now access all features of the application." })}
-              </p>
-            </div>
-            <Link href="/login" className="inline-block w-full">
-              <Button variant="accent" className="h-12 w-full hover:bg-ink hover:text-background">{intl.formatMessage({ id: "auth.login.sign_in", defaultMessage: "Sign in" })}</Button>
-            </Link>
-          </div>
+          <SetPasswordForm onDone={go} onSkip={go} />
         </CardContent>
       </Card>
     );

@@ -19,6 +19,30 @@ how to update: [docs/updating.md](docs/updating.md). A step you must take by han
 
 ## [Unreleased]
 
+## [1.8.0] — 2026-12-24
+
+### Added
+- Gemini Helium is in the model picker, a fast and balanced writing model, and ChatGPT 6.3 Astra takes the place of 6.2 Sol (saved picks move to it). With no Anthropic key, chats where nobody picked a model now use Gemini Helium.
+- Grok Bot and Cursor can sign in to your server as AI apps: their two app addresses are now accepted.
+
+### Changed
+- "Publish it" in the chat publishes at once, with no second confirmation card, and Publish now on a post card asks once in a dialog that lists the accounts. A turn that read outside text (a page, a search, a reply, a connector) still waits for your Approve.
+- A text, a thought or a post idea sent to the Postory Agent with no request is written straight away: a finished post as one post, a rough idea as three.
+- The web app build no longer compiles the translation files, which are now read as files.
+
+### Fixed
+- `POSTORY_TELEMETRY=off` now also stops the hourly check of which networks Postory Cloud could connect for you, as the docs promised: the server sends nothing on its own.
+- Disconnect now says to remove Postory in your Threads, LinkedIn, Instagram, Facebook or Pinterest settings, as disconnecting cannot end its access there.
+- A copy linked to Postory Cloud: one file that does not fit no longer stops the whole sync, a post that failed in your copy is no longer sent by the cloud at its old time, a new key takes over your queue, series and auto-plugs, and other sync and "Publish now" fixes.
+- Publish now on one account's version tab publishes to that account alone.
+- Continue in chat keeps a new post's video or files when it has no text yet, and the Create image and Create video window waits for a description.
+- The post card and the panel bar in the chat fit a phone.
+- Sign-in: a password reset link works in a browser that is already signed in, a sign-up confirmed in another browser is asked for a new password right there, and deleting your account ends on "Account deleted."
+- A Threads or LinkedIn connection that the network refuses overnight now asks you to reconnect, and the Channels page reads your channels again when you return to its tab.
+- The Gemini CLI setup steps say to run `/mcp auth postory`.
+- TikTok docs: it always needs your own developer app, never Postory Cloud.
+- `/health` answers on the public address, for an uptime check.
+
 ## [1.7.0] — 2026-12-23
 
 ### Added

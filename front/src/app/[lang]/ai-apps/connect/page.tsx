@@ -9,7 +9,7 @@ import { useIntl } from "react-intl";
 
 import { useAuth } from "@/hooks/useAuth";
 import { signInForMcp } from "@/lib/mcpLogin";
-import { safeMcpCallback } from "@/lib/mcpCallback";
+import { isNativeCallback, safeMcpCallback } from "@/lib/mcpCallback";
 import { Logo } from "@/components/Logo";
 import { McpLogoTile } from "@/components/mcp/McpLogoTile";
 import { McpPermissionRow } from "@/components/mcp/McpPermissionRow";
@@ -66,7 +66,7 @@ interface McpOAuthConsentResponse {
 //: `verify`: signed in, email not confirmed yet — both consent routes answer 401
 //`email_not_verified` (get_current_active_user). Not a lost session: sending:
 //them to /login only signed them in again and back here, a loop.
-type Phase = "loading" | "ready" | "submitting" | "expired" | "error" | "verify";
+type Phase = "loading" | "ready" | "submitting" | "handoff" | "expired" | "error" | "verify";
 
 /**
  * Every optional row starts ticked (— replaces the earlier
@@ -109,6 +109,7 @@ function McpConnectContent() {
   const router = useRouter();
   const txnId = searchParams.get("txn");
   const viewToken = useRef<string | null>(null);
+  const [appCallback, setAppCallback] = useState("");
   const { user, isLoading: authLoading } = useAuth();
   const intl = useIntl();
 
@@ -221,7 +222,13 @@ function McpConnectContent() {
           approved: approve,
           approved_scopes: approvedScopes,
         });
-        markFullPageNavigation();
+        if (isNativeCallback(callback)) {
+          // The browser asks to open the app and this page stays: say where to go, with a second try.
+          setAppCallback(callback);
+          setPhase("handoff");
+        } else {
+          markFullPageNavigation();
+        }
         window.location.assign(callback);
       })
       .catch((error) => {
@@ -309,6 +316,8 @@ function McpConnectContent() {
                   })
                 : phase === "loading"
                   ? intl.formatMessage({ id: "mcp.connect.checking", defaultMessage: "Checking the connection request…" })
+                  : phase === "handoff"
+                  ? intl.formatMessage({ id: "mcp.connect.handoff", defaultMessage: "Go back to your app to finish. If it did not open, open it here." })
                   : intl.formatMessage(
                       {
                         id: "mcp.connect.intro",
@@ -511,6 +520,13 @@ function McpConnectContent() {
             )}
             <Button variant="link" className="h-auto p-0" onClick={() => signInForMcp(txnId)}>
               {intl.formatMessage({ id: "mcp.connect.switch_account", defaultMessage: "Use another account" })}
+            </Button>
+          </CardContent>
+        )}
+        {phase === "handoff" && (
+          <CardContent data-testid="consent-handoff">
+            <Button className="w-full" onClick={() => window.location.assign(appCallback)}>
+              {intl.formatMessage({ id: "mcp.connect.open_app", defaultMessage: "Open the app" })}
             </Button>
           </CardContent>
         )}

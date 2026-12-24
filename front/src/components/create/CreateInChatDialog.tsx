@@ -51,7 +51,7 @@ export function CreateInChatDialog({ request, onOpenChange, onStarted }: CreateI
 function CreateInChatContent({ request, onStarted }: { request: CreateInChatRequest; onStarted: (sessionId: string) => void }) {
   const intl = useIntl()
   const { formatMessage } = intl
-  const { chat, submit, videoSettings, usePost, setUsePost, addPostFile, addedPostFiles, blocked } = useCreateInChat(request, { onStarted })
+  const { chat, submit, sendBlockedReason, videoSettings, usePost, setUsePost, addPostFile, addedPostFiles, blocked } = useCreateInChat(request, { onStarted })
   const { imageSettings, attachments } = chat
   const video = request.kind === "video"
   const starting = chat.isCreating && !blocked
@@ -176,7 +176,7 @@ function CreateInChatContent({ request, onStarted }: { request: CreateInChatRequ
                 attachments={attachments}
                 imageSettings={imageSettings}
                 videoSettings={videoSettings}
-                sendBlockedReason={chat.sendBlockedReason}
+                sendBlockedReason={sendBlockedReason}
                 media={request.kind}
                 sendLabel={formatMessage({ id: "create_in_chat.send", defaultMessage: "Continue in chat" })}
               />

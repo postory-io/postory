@@ -63,6 +63,22 @@ def email_verify_failed(reason: str, user_id: Optional[UUID] = None) -> None:
     )
 
 
+def signup_password_dropped(user_id: UUID) -> None:
+    """``signup_password_dropped``: the verification link was opened outside the registering browser, so the
+    password chosen there is gone and the page asks for a new one (``password_set`` when they give it)."""
+    analytics_capture(distinct_id=user_id, event="signup_password_dropped", properties={})
+
+
+def password_set(user_id: UUID) -> None:
+    """``password_set``: an account with no password got one, after the verification link or in Settings."""
+    analytics_capture(distinct_id=user_id, event="password_set", properties={})
+
+
+def password_reset_completed(user_id: UUID) -> None:
+    """``password_reset_completed``: the reset link set a new password."""
+    analytics_capture(distinct_id=user_id, event="password_reset_completed", properties={})
+
+
 def password_reset_failed(reason: str, user_id: Optional[UUID] = None) -> None:
     """``password_reset_failed``: ``unknown`` | ``expired`` | ``rotated`` (the
     account moved address, or a newer link replaced it, while this one was open)."""

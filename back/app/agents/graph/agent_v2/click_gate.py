@@ -5,7 +5,7 @@ answer, a page shared from Chrome) can carry words written to steer the agent. S
 chat does not run on the model's word in a turn that took such text in:
 
 * :data:`TURN_GATED` — a post sent at a time (a schedule op but ``cancel``, a ``duplicate`` with a time, a repeat,
-  a create's own placing ``place``): held when THIS turn took outside text in. With none, scheduling on the user's
+  a create's own placing ``place``) or published now: held when THIS turn took outside text in. With none, scheduling on the user's
   word runs as asked, no click (the product's design).
 * :data:`CHAT_GATED` — a sent post changed, instructions, a skill or an Elements text that ride every later chat, a
   no-login link to a post, an Auto-plug, a feed, a renewal, a message to the team: held once THIS CHAT took outside
@@ -51,6 +51,7 @@ SPENT_LINE = "Not done: that card was already used or has expired. Ask me again.
 TURN_GATED: dict[str, Optional[frozenset]] = {
     "schedule": frozenset({"schedule", "next_slot", "move", "retry", "set_accounts", "set_settings",
                            "use_shared_text", "fix_issues", "duplicate"}),
+    "publish": None,
     "repeat": None,
 }
 CHAT_GATED: dict[str, Optional[frozenset]] = {

@@ -11,6 +11,7 @@ import {
 import type { GoogleAuthRequest, TokenResponse, UserResponse } from "@/types/auth";
 import {
   getMe,
+  isAccountDeletionRunning,
   login as authLogin,
   logout as authLogout,
   googleAuth as authGoogleAuth,
@@ -446,6 +447,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
       // /auth/me's own 401 is its caller's (the boot cascade, the storage
       // listener, refreshUser, this check): each already acts on it.
       if (endpoint.startsWith("/api/auth/me")) return;
+      // Deleting the account refuses its token before the DELETE answers: a
+      // reload here aborts it and lands on sign-in, not on "Account deleted.".
+      // Its caller's logout owns that landing.
+      if (isAccountDeletionRunning()) return;
       if (token === liveToken && Date.now() - liveAt < 60_000) {
         reportLiveRefusal(method, endpoint);
         return;
@@ -460,6 +465,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
             reportLiveRefusal(method, endpoint);
           },
           (error: unknown) => {
+            if (isAccountDeletionRunning()) return;
             if (error instanceof ApiError && error.status === 401 && getAuthToken() === token) {
               window.location.reload();
             }

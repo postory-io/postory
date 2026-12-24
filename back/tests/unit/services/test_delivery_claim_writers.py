@@ -248,7 +248,7 @@ def test_a_reconnect_never_sends_an_unconfirmed_post_again(db, unsure):
     assert (row.status, row.failure_code) == ("failed", "outcome_unconfirmed")
 
 
-def test_the_chat_never_retries_copies_or_offers_an_unconfirmed_post(db, unsure):
+def test_the_chat_never_retries_copies_or_publishes_an_unconfirmed_post(db, unsure):
     from app.services import studio_publish
     from app.services.publish.claims import refusal_for_copy
     from app.services.studio_post_ops import retry_delivery
@@ -259,8 +259,7 @@ def test_the_chat_never_retries_copies_or_offers_an_unconfirmed_post(db, unsure)
     assert retry_delivery(db, user, row.id, _soon()).code == "outcome_unconfirmed"
     assert row.status == "failed"
     assert refusal_for_copy(db, [post.id], [connection.id]) == ("outcome_unconfirmed", [account])
-    results, offer = studio_publish.offer(db, user, post, [connection.id])
-    assert offer is None
+    results = studio_publish.publish(db, user, post, [connection.id])
     assert [(r.code, r.connection_ids) for r in results] == [("outcome_unconfirmed", [account])]
 
 

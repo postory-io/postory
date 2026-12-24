@@ -2,7 +2,8 @@
 app of its own for that they could connect there, and the trial a new account there starts with.
 
 The cloud says it at ``GET /api/copy/offer`` (no key). The beat's tick (``tasks/cloud_sync``) asks at most hourly and
-keeps the answer in Redis; requests only read it. A cloud that cannot be reached, or takes no copies, offers nothing.
+keeps the answer in Redis; requests only read it. A cloud that cannot be reached, or takes no copies, offers nothing;
+nor does it with POSTORY_TELEMETRY=off, which promises the cloud hears nothing from this copy unasked.
 """
 
 import json
@@ -55,6 +56,9 @@ def refresh() -> None:
         return
     try:
         redis = get_redis()
+        if settings.telemetry_off:
+            redis.delete(KEY)  # an answer read before it was turned off is not shown for hours after
+            return
         if not redis.set(ASKED, "1", nx=True, ex=EVERY_S):
             return
         found = _ask()

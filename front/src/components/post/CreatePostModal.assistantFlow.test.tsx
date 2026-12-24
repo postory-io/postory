@@ -17,6 +17,7 @@ import { http, HttpResponse } from "msw"
 import { CreatePostModal } from "@/components/post/CreatePostModal"
 import { onOpenPostInChat, type OpenInChatRequest } from "@/lib/openPostInChat"
 import { makeBlueskyConnector, makeThreadsConnector, makeXConnector } from "@/test/factories/connectors"
+import { backendPost, type WirePost } from "@/test/factories/backend"
 import { makePost } from "@/test/factories/posts"
 import { api } from "@/test/msw/base"
 import { captureRequests } from "@/test/msw/record"
@@ -24,6 +25,7 @@ import { server } from "@/test/msw/server"
 import { renderWith } from "@/test/render/providers"
 import { act, screen, userEvent, waitFor, within } from "@/test/render"
 import type { AssistantEditRequest } from "@/services/assistant"
+import type { MediaAsset } from "@/services/mediaLibrary"
 import type { ConnectorResponse } from "@/types/connector"
 import type { Post } from "@/types/post"
 
@@ -247,6 +249,58 @@ describe("an ask only the chat can do", () => {
       postId: post.id, source: "assistant", ask: "draw me a cat",
     })))
     expect(singleEditor()?.value ?? "").not.toContain("cat")
+    off()
+  })
+
+  /** A new post's window; `asked` is what Continue in chat hands over. */
+  function openNew(assets?: MediaAsset[]) {
+    const asked = vi.fn<(request: OpenInChatRequest) => void>()
+    const off = onOpenPostInChat(asked)
+    renderWith(
+      <CreatePostModal open onOpenChange={vi.fn()} connectors={[threads]} filterConnectionId={threads.id} onPostCreated={vi.fn()} initialLibraryAssets={assets} />,
+      { auth: true, referenceData: true },
+    )
+    return { asked, off, user: userEvent.setup({ delay: null }) }
+  }
+  async function askForChat(user: ReturnType<typeof userEvent.setup>, ask: string) {
+    await user.click(screen.getByTestId("composer-assistant-toggle"))
+    const column = await screen.findByTestId("composer-assistant")
+    await user.type(within(column).getByPlaceholderText("Ask the assistant…"), `${ask}{Enter}`)
+    await user.click(await within(column).findByTestId("assistant-continue-in-chat"))
+  }
+
+  it("a new post of a video alone goes along too, on a network that needs words", async () => {
+    // It was taken for an empty post and deleted, and the ask went to the chat with no video.
+    const video = {
+      id: "v1", url: "https://cdn.test/v1.mp4", media_type: "video", mime_type: "video/mp4", file_size: 2048,
+      file_name: "v1.mp4", alt_text: null, created_at: "2026-12-14T10:00:00Z", last_used_at: null, used_in_posts: 0,
+    } as MediaAsset
+    server.use(
+      http.post(api("/api/posts"), async ({ request }) => HttpResponse.json(
+        backendPost({ ...(await request.json() as Record<string, unknown>), id: "draft-1" } as Partial<WirePost>), { status: 201 })),
+      http.post(api("/api/posts/draft-1/media/from-library"), () => HttpResponse.json({
+        id: "m-v1", public_url: video.url, media_type: "video", mime_type: "video/mp4", file_size: 2048, file_name: "v1.mp4",
+        status: "uploaded", position: 0, asset_id: "v1", uploaded_at: "2026-12-14T10:00:00Z", expires_at: null,
+      })),
+    )
+    const requests = answering({ reply: "The chat can watch it.", needs_chat: true })
+    const { asked, off, user } = openNew([video])
+    await waitFor(() => expect(screen.getAllByTestId("media-item").length).toBeGreaterThan(0))
+    await askForChat(user, "write a caption for this video")
+
+    await waitFor(() => expect(asked).toHaveBeenCalledWith(expect.objectContaining({
+      postId: "draft-1", ask: "write a caption for this video",
+    })))
+    expect((await requests.all()).filter((request) => request.method === "DELETE")).toEqual([])
+    off()
+  })
+
+  it("an empty new post still goes without one", async () => {
+    answering({ reply: "The chat can do that.", needs_chat: true })
+    const { asked, off, user } = openNew()
+    await planRead()
+    await askForChat(user, "draw me a cat")
+    await waitFor(() => expect(asked).toHaveBeenCalledWith(expect.objectContaining({ postId: null, ask: "draw me a cat" })))
     off()
   })
 })

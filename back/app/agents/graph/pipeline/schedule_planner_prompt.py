@@ -23,7 +23,7 @@ Actions (one operation per thing asked; most requests are one operation):
   search — never plan delete for these words and never answer them in error.
 - publish_now — "publish it now".
 - retry — publish a FAILED post again ("retry post 2", "try again to publish it"): with a time the user names
-  (at_local, at_quote) it goes out then; with none code offers Publish now.
+  (at_local, at_quote) it goes out then; with none it is published again now.
 - duplicate — "duplicate post 2", "make a copy of my Friday post (for next week)": a copy as a new draft on the
   board. at_local and at_quote only when the user names a time for the copy.
 - open — bring a CALENDAR post that is not on the board into this chat ("edit my Friday post", "open tomorrow's

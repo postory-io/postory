@@ -29,6 +29,8 @@ import re
 from typing import Any, Optional
 from urllib.parse import urlsplit
 
+from app.mcp.oauth_policy import NATIVE_CALLBACKS
+
 OTHER = "other"
 
 #: Products that redirect to localhost or a self-hosted origin: the name is
@@ -159,8 +161,8 @@ def redirect_identity(redirect_uri: Any, client_name: Any) -> tuple[Optional[str
     """Where an approval sends the authorization code, for the consent card:
     ``(host, local, name_verified)``.
 
-    ``host`` is the callback's hostname in ASCII; ``local`` is a loopback callback
-    (an app on the user's own computer). ``name_verified`` holds only when the
+    ``host`` is the callback's hostname in ASCII; ``local`` is a loopback callback or an
+    app's own scheme (``NATIVE_CALLBACKS``): an app on the user's own computer. ``name_verified`` holds only when the
     callback is a known AI app's own (``_CALLBACKS``) and the self-declared
     ``client_name`` names that same app: the code goes to whoever receives the
     callback, so a name it does not back is shown as unverified."""
@@ -171,7 +173,7 @@ def redirect_identity(redirect_uri: Any, client_name: Any) -> tuple[Optional[str
         raw = ""
     if not raw:
         return None, False, False
-    if raw in _LOOPBACK:
+    if raw in _LOOPBACK or str(redirect_uri) in NATIVE_CALLBACKS:
         return raw, True, False
     host = _display_host(raw)
     family = _callback_family(host, parts.path) if parts.scheme == "https" else None

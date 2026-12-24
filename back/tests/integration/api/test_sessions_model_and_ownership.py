@@ -31,7 +31,7 @@ from tests.support.fakes.redis import fake_redis  # noqa: F401  (fixture import)
 pytestmark = pytest.mark.integration
 
 #: The slug the route falls back to while Claude can serve
-#: (`chat_default.default_chat_model_slug`; ChatGPT 6.2 Sol while none is).
+#: (`chat_default.default_chat_model_slug`; Gemini Helium while none is).
 DEFAULT_SLUG = "sonnet"
 
 
@@ -186,11 +186,11 @@ def test_send_message_coerces_a_disabled_model_to_the_default(
     assert stored["name"] == _name_of(db, DEFAULT_SLUG)
 
 
-def test_send_message_turns_an_unpicked_sonnet_to_sol_while_no_key_is_left(
+def test_send_message_turns_an_unpicked_sonnet_to_helium_while_no_key_is_left(
     client, db, fake_adk, user, as_user, fake_redis, dispatched, monkeypatch
 ):
-    """With the keys spent the composer's default Sonnet runs as ChatGPT
-    6.2 Sol (the `chatgpt` row), and the session names it; a pick stays."""
+    """With the keys spent the composer's default Sonnet runs as Gemini
+    Helium (the `gemini-helium` row), and the session names it; a pick stays."""
     from app.services.llm import direct_routes
 
     monkeypatch.setattr(direct_routes, "claude_available", lambda: False)
@@ -202,7 +202,7 @@ def test_send_message_turns_an_unpicked_sonnet_to_sol_while_no_key_is_left(
     )
     assert resp.status_code == 200, resp.text
     assert fake_adk.raw_state(user.id, sid)["models"] == {
-        "slug": "chatgpt", "name": _name_of(db, "chatgpt"), "picked": False,
+        "slug": "gemini-helium", "name": _name_of(db, "gemini-helium"), "picked": False,
     }
 
 

@@ -532,7 +532,7 @@ export function ContentCard({
                   beside it, whole — never cut to "user_9d… > Add …". */}
               <div className={cn(
                 "flex h-6 min-w-0 flex-wrap content-start items-center gap-x-1.5 gap-y-4 overflow-clip py-0.5 text-sm",
-                inlineHeaderActions && !showsAccountBadge ? "max-sm:h-auto max-sm:flex-1 max-sm:gap-y-1" : "w-full sm:w-auto",
+                inlineHeaderActions && !showsAccountBadge ? "max-sm:h-auto max-sm:min-h-9 max-sm:flex-1 max-sm:content-center max-sm:gap-y-1" : "w-full sm:w-auto",
               )}>
                 {accountPicker ? (
                   accountPicker
@@ -648,6 +648,8 @@ export function ContentCard({
                 // The card's "⋯" keeps its own 32/40px target.
                 "flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 ml-auto [&_button:not([data-card-menu])]:size-9 sm:gap-1 sm:[&_button:not([data-card-menu])]:size-6",
                 !showsAccountBadge && "sm:ml-0",
+                // A phone's 44px targets on the avatar's and the name's 36px line, all on one centre.
+                inlineHeaderActions && !showsAccountBadge && "max-sm:gap-0 max-sm:pointer-coarse:-my-1",
               )}>
                 {threadBadge && <span className="mr-0.5 inline-flex">{threadBadge}</span>}
                 {isSaving && (

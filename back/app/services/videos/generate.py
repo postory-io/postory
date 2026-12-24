@@ -208,12 +208,12 @@ def request_body(
 
 
 def _base() -> str:
-    access = ai_access.openrouter()
+    access = ai_access.openrouter_media()
     return access.url if access else settings.openrouter_base_url.rstrip("/")
 
 
 def _headers() -> dict:
-    access = ai_access.openrouter()
+    access = ai_access.openrouter_media()
     if access is None:
         logger.error("AI video: OPENROUTER_API_KEY is not set", extra={"failure_kind": "ai_video_provider"})
         raise VideoFailure(PROVIDER_UNAVAILABLE)

@@ -22,8 +22,9 @@ const MODEL_HINTS: Record<string, MessageDescriptor> = {
   luna: { id: "studio.composer.model_hint_luna", defaultMessage: "Quick posts and small edits" },
   opus: { id: "studio.composer.model_hint_opus", defaultMessage: "Complex ideas and careful edits" },
   sonnet: { id: "studio.composer.model_hint_sonnet", defaultMessage: "Clear, polished everyday posts" },
-  chatgpt: { id: "studio.composer.model_hint_chatgpt", defaultMessage: "Natural tone for most posts" },
+  chatgpt: { id: "studio.composer.model_hint_chatgpt", defaultMessage: "Creative, high-quality writing" },
   "gemini-pro": { id: "studio.composer.model_hint_gemini_pro", defaultMessage: "Direct tone, strong on long sources" },
+  "gemini-helium": { id: "studio.composer.model_hint_gemini_helium", defaultMessage: "Fast and reliable, a balance of speed and quality" },
   grok: { id: "studio.composer.model_hint_grok", defaultMessage: "Works through detailed topics" },
 };
 const MODEL_MARKS: Record<string, MessageDescriptor> = {

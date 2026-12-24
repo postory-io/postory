@@ -125,6 +125,14 @@ vi.mock("next/navigation", () => ({
   notFound: vi.fn(),
 }));
 
+// --- A language's texts ----------------------------------------------------- //
+// A browser fetches them as static files of the build (lib/i18n/localeFile.ts); a test has no such files, so it
+// reads them from disk, as the server does.
+vi.mock("@/lib/i18n/localeFile", async () => {
+  const { readFile } = await import("node:fs/promises");
+  return { readLocaleFile: vi.fn(async (file: string) => JSON.parse(await readFile(`${process.cwd()}/src/locales/${file}`, "utf8"))) };
+});
+
 // --- product analytics --------------------------------------------------------------- //
 // Methods mirror what AnalyticsProvider / ErrorReporter / AuthContext actually
 // call: init, capture, __loaded, the consent opt-in/opt-out pair the consent

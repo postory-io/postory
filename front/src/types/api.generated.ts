@@ -9029,16 +9029,11 @@ export interface components {
          *       ``offer_id`` keys the click. Its button sends the
          *       image turn with these fields; "Options…" opens the AI image dialog prefilled.
          *       An older card has no ``target``: its ``session_post_id`` is the target.
-         *     * ``publish_offer`` — the confirmation before ``post_id`` goes out now to
-         *       ``connection_ids``: its ``preview`` text, ``credits`` in total, ``expires_at``;
-         *       its Publish now sends ``intent="publish_now"`` with ``offer_id``. When the
-         *       accounts get different versions, ``previews`` holds each version (its accounts,
-         *       full parts, media) and the card shows them all; else it is empty
-         *       (``services/studio_publish``). Live only under the newest reply. An account
-         *       posted to too recently is a ``pace_warnings`` entry — a warning, the button
-         *       still publishes — and ``next_allowed_at`` its "Schedule at" time;
-         *     * ``publish_status`` — the click dispatched its deliveries for the offer
-         *       ``offer_id``; ``task_ids`` are what ``GET /api/publish-tasks/status`` polls.
+         *     * ``publish_offer`` — only in chats from before 2026-12-23, when a publish asked first
+         *       by this card: what it offered (``preview`` or each version in ``previews``,
+         *       ``connection_ids``, ``credits``), read-only now;
+         *     * ``publish_status`` — the post went out to be published now
+         *       (``services/studio_publish``); ``task_ids`` are what ``GET /api/publish-tasks/status`` polls.
          *     * ``image`` — an image turn's result (the composer's Generate image,
          *       ``agents/graph/pipeline/image_run.py``): ``generation`` (re-read on the GET),
          *       the chat photo it became (``chat_photo_id``, ``photo_n``), ``prompt``, ``model``,
@@ -9097,8 +9092,8 @@ export interface components {
          *     * ``media_saved`` — files this reply saved to the user's Media from a connector (``saved_files``: a
          *       connector's own file, or ``save_file`` on a link it gave): an audio plays in the chat.
          *
-         *     A ``failure`` with ``action="publish_now"`` is a refused offer or click (an
-         *     expired or spent offer, a post changed since the preview, a preflight, a pace);
+         *     A ``failure`` with ``action="publish_now"`` is a refused publish (a preflight, an account
+         *     to reconnect);
          *     with ``action="reply_send"``, a Send on an offer past its 10 minutes
          *     (``offer_expired``) or no longer live (``offer_spent``).
          */
@@ -11607,6 +11602,11 @@ export interface components {
              * @default false
              */
             ai_choice: boolean;
+            /**
+             * Catching Up
+             * @default false
+             */
+            catching_up: boolean;
             /** Error */
             error?: string | null;
             /** Error At */
@@ -21072,7 +21072,7 @@ export interface components {
             image?: components["schemas"]["ImageTurnRequest"] | null;
             image_defaults?: components["schemas"]["ImageDefaults"] | null;
             /** Intent */
-            intent?: ("recreate" | "archive_posts" | "translate" | "publish_now" | "queue_post" | "offer_publish" | "save_post" | "generate_image" | "reply_send" | "format_post" | "connector_approval" | "generate_video") | null;
+            intent?: ("recreate" | "archive_posts" | "translate" | "queue_post" | "offer_publish" | "save_post" | "generate_image" | "reply_send" | "format_post" | "connector_approval" | "generate_video") | null;
             /** Languages */
             languages?: components["schemas"]["DropdownOption"][] | null;
             /** Message */
@@ -22892,6 +22892,11 @@ export interface components {
              * @default false
              */
             is_new_user: boolean;
+            /**
+             * Needs Password
+             * @default false
+             */
+            needs_password: boolean;
             /**
              * Requires Welcome
              * @default false

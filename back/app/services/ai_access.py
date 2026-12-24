@@ -79,12 +79,29 @@ def own_openrouter() -> bool:
     return bool(settings.openrouter_api_key)
 
 
+def media_standin() -> Optional[str]:
+    """The address of the stand-in that makes this server's pictures and videos (``AI_MEDIA_BASE_URL``, a development
+    stack's), None for the providers themselves — always in production."""
+    if not settings.ai_media_base_url or settings.environment.strip().lower() in {"production", "prod"}:
+        return None
+    return settings.ai_media_base_url.rstrip("/")
+
+
 def openrouter() -> Optional[Access]:
     return _access(settings.openrouter_api_key, settings.openrouter_base_url.rstrip("/"), "/v1")
 
 
+def openrouter_media() -> Optional[Access]:
+    """OpenRouter for a picture or a video: its stand-in's address where there is one."""
+    if standin := media_standin():
+        return Access(settings.openrouter_api_key or "stand-in", f"{standin}/api/v1")
+    return openrouter()
+
+
 def fal() -> Optional[Access]:
     """``url`` is the queue's."""
+    if standin := media_standin():
+        return Access(settings.fal_key or "stand-in", f"{standin}/fal")
     return _access(settings.fal_key, FAL_QUEUE_URL, "/fal/queue")
 
 
@@ -240,4 +257,4 @@ def renew(db: Session, *, now: bool = False) -> None:
         logger.error("The Postory Cloud AI pass could not be renewed", exc_info=True)
 
 
-__all__ = ["Access", "cloud_file", "cloud_files", "drop", "exa", "fal", "openrouter", "prices", "renew", "through_cloud"]
+__all__ = ["Access", "cloud_file", "cloud_files", "drop", "exa", "fal", "media_standin", "openrouter", "openrouter_media", "prices", "renew", "through_cloud"]

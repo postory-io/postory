@@ -48,6 +48,8 @@ export interface CloudLink {
   sync_content: boolean;
   linked_at: string | null;
   synced_at: string | null;
+  /** Content sync is on and not all of it is over yet. */
+  catching_up?: boolean;
   error: string | null;
   error_at: string | null;
   refused_count: number;

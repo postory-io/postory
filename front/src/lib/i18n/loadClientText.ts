@@ -1,6 +1,7 @@
 import { reportClientError } from "@/lib/reportClientError";
 
 import { DEFAULT_LOCALE, localeDir, type Locale } from "./config";
+import { readLocaleFile } from "./localeFile";
 import type { SiteDictionary } from "./siteText";
 import enMessages from "@/locales/en.json";
 
@@ -8,47 +9,122 @@ export type Messages = Record<string, string>;
 type Other = Exclude<Locale, "en">;
 
 /**
- * The texts a browser needs in a language other than English, each its own chunk loaded
- * once and only by its readers: the app's catalogue, and the site lines its client
+ * The texts a browser needs in a language other than English, each its own file (localeFile.ts)
+ * loaded once and only by its readers: the app's catalogue, and the site lines its client
  * components draw. English is in the bundle. Held as promises so React's `use()` reads
  * them in render: the server's HTML and the first client render are in one language.
  *
  * A public page loads only the app lines it can draw (`locales/public/`, written by
  * `scripts/i18n.mjs public`): a fifth of the catalogue, on the pages search visitors open.
  *
- * The app's catalogues are named one by one, never by a `locales/${locale}.json` template: a template's
- * variable matches nested folders too, so that one compiled every JSON under `locales/` for the browser
- * (the server-only `site/`, the glossary), and the prod build's memory went with it.
- * The type makes a new language add its line. `public/` holds nothing but what a browser loads.
+ * Every file is named in full, never by a template: Turbopack takes the first file a template's URL
+ * matches, so `public/${locale}.json` would give every language the Arabic one. The type makes
+ * a new language add its lines. `public/` holds nothing but what a browser loads.
  */
 export type TextScope = "app" | "public";
-const APP: Record<Other, () => Promise<{ default: Messages }>> = {
-  ar: () => import("../../locales/ar.json"),
-  cs: () => import("../../locales/cs.json"),
-  de: () => import("../../locales/de.json"),
-  es: () => import("../../locales/es.json"),
-  fr: () => import("../../locales/fr.json"),
-  he: () => import("../../locales/he.json"),
-  id: () => import("../../locales/id.json"),
-  it: () => import("../../locales/it.json"),
-  ja: () => import("../../locales/ja.json"),
-  ko: () => import("../../locales/ko.json"),
-  nl: () => import("../../locales/nl.json"),
-  pl: () => import("../../locales/pl.json"),
-  pt: () => import("../../locales/pt.json"),
-  ru: () => import("../../locales/ru.json"),
-  th: () => import("../../locales/th.json"),
-  tr: () => import("../../locales/tr.json"),
-  uk: () => import("../../locales/uk.json"),
-  vi: () => import("../../locales/vi.json"),
-  zh: () => import("../../locales/zh.json"),
+/** `site`: the client areas of `locales/site/<lang>/` in one file (`scripts/i18n.mjs public` writes it). */
+const FILES: Record<Other, Record<TextScope | "site", () => URL>> = {
+  ar: {
+    app: () => new URL("../../locales/ar.json", import.meta.url),
+    public: () => new URL("../../locales/public/ar.json", import.meta.url),
+    site: () => new URL("../../locales/public/site/ar.json", import.meta.url),
+  },
+  cs: {
+    app: () => new URL("../../locales/cs.json", import.meta.url),
+    public: () => new URL("../../locales/public/cs.json", import.meta.url),
+    site: () => new URL("../../locales/public/site/cs.json", import.meta.url),
+  },
+  de: {
+    app: () => new URL("../../locales/de.json", import.meta.url),
+    public: () => new URL("../../locales/public/de.json", import.meta.url),
+    site: () => new URL("../../locales/public/site/de.json", import.meta.url),
+  },
+  es: {
+    app: () => new URL("../../locales/es.json", import.meta.url),
+    public: () => new URL("../../locales/public/es.json", import.meta.url),
+    site: () => new URL("../../locales/public/site/es.json", import.meta.url),
+  },
+  fr: {
+    app: () => new URL("../../locales/fr.json", import.meta.url),
+    public: () => new URL("../../locales/public/fr.json", import.meta.url),
+    site: () => new URL("../../locales/public/site/fr.json", import.meta.url),
+  },
+  he: {
+    app: () => new URL("../../locales/he.json", import.meta.url),
+    public: () => new URL("../../locales/public/he.json", import.meta.url),
+    site: () => new URL("../../locales/public/site/he.json", import.meta.url),
+  },
+  id: {
+    app: () => new URL("../../locales/id.json", import.meta.url),
+    public: () => new URL("../../locales/public/id.json", import.meta.url),
+    site: () => new URL("../../locales/public/site/id.json", import.meta.url),
+  },
+  it: {
+    app: () => new URL("../../locales/it.json", import.meta.url),
+    public: () => new URL("../../locales/public/it.json", import.meta.url),
+    site: () => new URL("../../locales/public/site/it.json", import.meta.url),
+  },
+  ja: {
+    app: () => new URL("../../locales/ja.json", import.meta.url),
+    public: () => new URL("../../locales/public/ja.json", import.meta.url),
+    site: () => new URL("../../locales/public/site/ja.json", import.meta.url),
+  },
+  ko: {
+    app: () => new URL("../../locales/ko.json", import.meta.url),
+    public: () => new URL("../../locales/public/ko.json", import.meta.url),
+    site: () => new URL("../../locales/public/site/ko.json", import.meta.url),
+  },
+  nl: {
+    app: () => new URL("../../locales/nl.json", import.meta.url),
+    public: () => new URL("../../locales/public/nl.json", import.meta.url),
+    site: () => new URL("../../locales/public/site/nl.json", import.meta.url),
+  },
+  pl: {
+    app: () => new URL("../../locales/pl.json", import.meta.url),
+    public: () => new URL("../../locales/public/pl.json", import.meta.url),
+    site: () => new URL("../../locales/public/site/pl.json", import.meta.url),
+  },
+  pt: {
+    app: () => new URL("../../locales/pt.json", import.meta.url),
+    public: () => new URL("../../locales/public/pt.json", import.meta.url),
+    site: () => new URL("../../locales/public/site/pt.json", import.meta.url),
+  },
+  ru: {
+    app: () => new URL("../../locales/ru.json", import.meta.url),
+    public: () => new URL("../../locales/public/ru.json", import.meta.url),
+    site: () => new URL("../../locales/public/site/ru.json", import.meta.url),
+  },
+  th: {
+    app: () => new URL("../../locales/th.json", import.meta.url),
+    public: () => new URL("../../locales/public/th.json", import.meta.url),
+    site: () => new URL("../../locales/public/site/th.json", import.meta.url),
+  },
+  tr: {
+    app: () => new URL("../../locales/tr.json", import.meta.url),
+    public: () => new URL("../../locales/public/tr.json", import.meta.url),
+    site: () => new URL("../../locales/public/site/tr.json", import.meta.url),
+  },
+  uk: {
+    app: () => new URL("../../locales/uk.json", import.meta.url),
+    public: () => new URL("../../locales/public/uk.json", import.meta.url),
+    site: () => new URL("../../locales/public/site/uk.json", import.meta.url),
+  },
+  vi: {
+    app: () => new URL("../../locales/vi.json", import.meta.url),
+    public: () => new URL("../../locales/public/vi.json", import.meta.url),
+    site: () => new URL("../../locales/public/site/vi.json", import.meta.url),
+  },
+  zh: {
+    app: () => new URL("../../locales/zh.json", import.meta.url),
+    public: () => new URL("../../locales/public/zh.json", import.meta.url),
+    site: () => new URL("../../locales/public/site/zh.json", import.meta.url),
+  },
 };
-const MESSAGES: Record<TextScope, (locale: Other) => Promise<{ default: Messages }>> = {
-  app: (locale) => APP[locale](),
-  public: (locale) => import(`../../locales/public/${locale}.json`),
-};
-/** The client areas of `locales/site/<lang>/`, in one file (`scripts/i18n.mjs public` writes it). */
-const site = (locale: Other): Promise<{ default: SiteDictionary }> => import(`../../locales/public/site/${locale}.json`);
+const PATHS: Record<TextScope | "site", string> = { app: "", public: "public/", site: "public/site/" };
+
+function read<T>(kind: TextScope | "site", locale: Other): Promise<T> {
+  return readLocaleFile<T>(`${PATHS[kind]}${locale}.json`, FILES[locale][kind]);
+}
 
 const messages = new Map<string, Promise<Messages>>();
 const dictionaries = new Map<string, Promise<SiteDictionary>>();
@@ -81,13 +157,13 @@ export const setHandlesApart = (texts: Messages): Messages =>
 
 /** en under the language: a key its catalogue lacks shows its English. */
 export function loadMessages(locale: Other, scope: TextScope = "app"): Promise<Messages> {
-  return once(messages, `${scope} ${locale}`, () => MESSAGES[scope](locale).then((m) => ({
-    ...enMessages, ...(localeDir(locale) === "rtl" ? setHandlesApart(m.default) : m.default),
+  return once(messages, `${scope} ${locale}`, () => read<Messages>(scope, locale).then((m) => ({
+    ...enMessages, ...(localeDir(locale) === "rtl" ? setHandlesApart(m) : m),
   })), ENGLISH_MESSAGES);
 }
 
 export function loadSiteDictionary(locale: Other): Promise<SiteDictionary> {
-  return once(dictionaries, locale, () => site(locale).then((m) => m.default), {});
+  return once(dictionaries, locale, () => read<SiteDictionary>("site", locale), {});
 }
 
 /** Everything for a language, before switching a drawn page to it. */

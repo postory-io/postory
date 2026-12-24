@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
+import { useAuth } from "@/hooks/useAuth";
 import { useUrlCredential } from "@/hooks/useUrlCredential";
 
 function ResetPasswordContent() {
@@ -21,6 +22,13 @@ function ResetPasswordContent() {
   // and scrubs it from the address bar either way.
   const token = useUrlCredential("token");
   const [done, setDone] = useState(false);
+  const { refreshUser } = useAuth();
+  // The reset ended every session of its account. Ask again at once, so a browser that was signed in as it says
+  // so now: left stale, "Sign in" opened the app for a moment, every call refused, before landing on /login.
+  const onDone = () => {
+    setDone(true);
+    void refreshUser();
+  };
 
   // `undefined` means the client effect has not run yet — showing the invalid-link
   // card here would flash an error at someone holding a working link.
@@ -76,7 +84,7 @@ function ResetPasswordContent() {
         )}
       </CardHeader>
       <CardContent>
-        <ResetPasswordForm token={token} done={done} onDone={() => setDone(true)} />
+        <ResetPasswordForm token={token} done={done} onDone={onDone} />
       </CardContent>
     </Card>
   );

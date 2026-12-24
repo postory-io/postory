@@ -19,6 +19,7 @@ import { defaultImageTarget } from "@/components/chat/imageMode/imageWhere";
 import { useComposerImageSettings, type ComposerFill, type ComposerPhoto } from "@/components/chat/imageMode/useComposerImageSettings";
 import { postsColumnVisible } from "@/components/chat/session/StudioPostsWorkspace";
 import { apiErrorMessage } from "@/components/post/composerApiMessage";
+import { DeliveryPlanConfirmDialog } from "@/components/post/DeliveryPlanConfirmDialog";
 import { dayStartOf, weekStartOf } from "@/components/studio/workspace/planDates";
 import { formatSlotTime } from "@/components/studio/workspace/placementText";
 import { PlacementRetry } from "@/components/studio/workspace/PlacementRetry";
@@ -71,6 +72,14 @@ export function placingAccountIds(
     .filter(([, entry]) => entry?.target === true)
     .map(([id]) => id);
   return Array.from(new Set([...own, ...targeted]));
+}
+
+/** The parts of `post` that go out to account `id`: its own version, else the shared text. */
+export function accountParts(post: Pick<SessionPost, "post" | "parts" | "perConnectionSettings">, id: string): string[] {
+  const own = post.perConnectionSettings?.[id];
+  if (own?.partsOverride?.length) return own.partsOverride;
+  if (typeof own?.contentOverride === "string") return [own.contentOverride];
+  return post.parts?.length ? post.parts : [post.post];
 }
 
 /** Those of `ids` whose token needs a reconnect (by `token_status`, never by text). */
@@ -133,14 +142,14 @@ function lastAgentIndex(messages: ChatMessage[]): number {
  * reloads the week. A receipt's Cancel calls the REST cancel directly (no chat
  * turn); a pace refusal's "Schedule at …" schedules the draft at the time the
  * server named. A turn that acted on a post (a receipt naming it) opens the panel on
- * that post at its end. Publish now asks first: a card's placing button ("Queue ▾") sends a button
- * turn naming its post, and only the confirmation card's Publish now publishes.
+ * that post at its end. A card's placing button ("Queue ▾") sends a button turn naming its post; its
+ * Publish now asks first, in a dialog naming the accounts (`publishDialog`), and that turn publishes.
  */
 export function useStudioWorkPanel(controller: StudioProjectController) {
   const intl = useIntl();
   const { formatMessage } = intl;
   const {
-    session, isProcessing, pendingMessage, connectors, setIsDesktopPanelOpen, setPostsSheetOpen, handlePublishNow,
+    session, isProcessing, pendingMessage, connectors, setIsDesktopPanelOpen, setPostsSheetOpen,
     handlePlacePost, sessionId, setSession, sendImageTurn, handleDeletePhoto, chatInputState, handleReplySend,
     handleConnectorDecision, refresh, handleButtonMessage,
   } = controller;
@@ -324,8 +333,8 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
   // Refusals whose "Schedule at" was used: the time each account was scheduled for.
   const [scheduledAt, setScheduledAt] = useState<ReadonlyMap<string, string>>(new Map());
   const [busy, setBusy] = useState(false);
-  // The offer whose Publish now was pressed: its card reads Publishing until the turn ends.
-  const [publishingOffer, setPublishingOffer] = useState<string | null>(null);
+  // A card's Publish now waits for its dialog: the post and the accounts it names.
+  const [publishAsk, setPublishAsk] = useState<{ postId: string; accountIds: string[] } | null>(null);
   // The reply offer whose Send was pressed: its card reads Sending until the turn ends.
   const [sendingReplyOffer, setSendingReplyOffer] = useState<string | null>(null);
 
@@ -415,7 +424,6 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
     lastTurnEnd.current = isProcessing;
     if (!ended || !session) return;
     setRefreshKey((key) => key + 1);
-    setPublishingOffer(null);
     setSendingReplyOffer(null);
     const last = session.messages[lastAgentIndex(session.messages)];
     const planCard = last?.cards?.find((card) => card.kind === "plan");
@@ -516,12 +524,6 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
       void reloadSession();
     }
   }, [busy, formatMessage, intl, openPlanAt, reloadSession]);
-
-  const onPublishNow = useCallback((card: ActionCard) => {
-    if (!card.offerId) return;
-    setPublishingOffer(card.offerId);
-    handlePublishNow(card.offerId, formatMessage({ id: "studio.publish_card.confirm", defaultMessage: "Publish now" }));
-  }, [handlePublishNow, formatMessage]);
 
   // A reply card: Send is the click turn that spends its offer; Cancel drops
   // its drafts on the server; a sent card's Cancel takes its queued replies back as a
@@ -684,10 +686,9 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
         onCancel={(card) => { void onCancel(card); }}
         onScheduleAt={(card) => { void onScheduleAt(card); }}
         imageOffers={readOnly ? undefined : imageOffers}
-        onPublishNow={readOnly ? undefined : onPublishNow}
+        canRetryPublish={!readOnly}
         spentOffers={spentOffers}
         liveSeriesOffers={liveSeriesOffers}
-        publishingOffer={isProcessing ? publishingOffer : null}
         imageActions={readOnly ? undefined : imageActions}
         postCount={postCountNow}
         postIds={boardPostIds}
@@ -709,18 +710,18 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
     cardPublishes, showBoardPost,
     sessionId, videoActions,
     connectors, latestMessage, readOnly, isProcessing, busy, cancelled, scheduledAt, onOpenReceipt, onOpenPlan, onCancel, onScheduleAt,
-    imageOffers, onPublishNow, spentOffers, liveSeriesOffers, publishingOffer, imageActions, postCountNow, boardPostIds,
+    imageOffers, spentOffers, liveSeriesOffers, imageActions, postCountNow, boardPostIds,
     replyActions, sendingReplyOffer, onUndoSetting, onUndoSetup, focusSetup, reloadSession, goingPosts,
     onConnectorDecision, decidingConnectorOffer, publishOutcomes,
   ]);
 
   // A board card's placing button, its one primary: its unsaved edits
-  // are saved first, then one button turn names the post (queue, offer to publish,
-  // save as draft); "Pick a time…" opens its editor. Placed, it is "Reschedule ▾"
+  // are saved first, then one button turn names the post (queue, publish once the
+  // dialog is confirmed, save as draft); "Pick a time…" opens its editor. Placed, it is "Reschedule ▾"
   // (Publish now…, Move to Drafts); a post that went out (or is going) offers no Queue
   // or Publish any more. A card for several accounts acts for its shown version tab's
   // account: one not placed yet reads its own standing and offers the Queue, which then
-  // acts on that account alone.
+  // acts on that account alone. Its Publish now is that account's alone always.
   const posts = session?.posts;
   // The time a card's Queue takes is read again (CardQueueButton) once anything may have moved it:
   // a turn ended or the week changed (`refreshKey`), a card placed, a draft moved on the Plan tab.
@@ -779,6 +780,9 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
           { network: networkDisplayName(offNetwork[0].platform) },
         )
       : null;
+    // Publish now on an account's version tab is for that account alone, whatever the card's others are (their
+    // reconnect never holds it); on All, for every one. Queue there still takes the whole card until one is placed.
+    const publishing = actions.accountId && placing.includes(actions.accountId) ? [actions.accountId] : placing;
     const place = async (intent: "queue_post" | "offer_publish" | "save_post", label: string) => {
       if (intent !== "save_post" && unavailable) {
         toast.error(unavailable);
@@ -787,7 +791,7 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
       // Queue and Publish now on an account that needs reconnecting would only be
       // refused by the agent: say so here, with the way to fix it, and send nothing.
       if (intent !== "save_post") {
-        const dead = accountsNeedingReconnect(placing, connectors);
+        const dead = accountsNeedingReconnect(intent === "offer_publish" ? publishing : placing, connectors);
         if (dead.length > 0) {
           const values = {
             count: dead.length,
@@ -809,7 +813,9 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
           return;
         }
       }
-      if (await actions.flush()) handlePlacePost(intent, postId, label, scope);
+      if (!(await actions.flush())) return;
+      if (intent === "offer_publish") setPublishAsk({ postId, accountIds: publishing });
+      else handlePlacePost(intent, postId, label, scope);
     };
     // Failed: only its Retry, as the posts list card's — a Queue would
     // send a second copy; partly out (a thread that failed after part 1), it resumes the rest.
@@ -864,6 +870,33 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [posts, connectors, chatAccountIds, isProcessing, busy, handlePlacePost, formatMessage, intl, reloadSession, networks, sessionId, queueReadVersion]);
 
+  // The card's Publish now, confirmed here with every account it goes out to named; the turn it sends publishes to those, never to others.
+  const asked = publishAsk && posts?.find((post) => post.id === publishAsk.postId);
+  const publishDialog = (
+    <DeliveryPlanConfirmDialog
+      open={!!asked}
+      busy={!!isProcessing || busy}
+      immediateTargets={asked ? publishAsk.accountIds.flatMap((id) => {
+        const account = connectors.find((connector) => connector.id === id);
+        const queued = asked.placement?.state === "queued" || asked.placement?.state === "scheduled";
+        return account ? [{
+          id,
+          platform: account.platform,
+          username: account.platform_username ?? null,
+          name: account.platform_display_name,
+          parts: accountParts(asked, id),
+          replacesSchedule: queued && !!asked.placement?.connectionIds.includes(id),
+        }] : [];
+      }) : []}
+      onOpenChange={(open) => { if (!open) setPublishAsk(null); }}
+      onConfirm={() => {
+        if (!publishAsk) return;
+        setPublishAsk(null);
+        handlePlacePost("offer_publish", publishAsk.postId, formatMessage({ id: "studio.work.publish_now_message", defaultMessage: "Publish now" }), publishAsk.accountIds);
+      }}
+    />
+  );
+
   // Not saved yet: it is no draft until the user says so — the card's top icon between
   // Open in editor and Delete, shown while the card has no placement and no saved draft.
   const saveDraft = useCallback(async (postId: string, flush: () => Promise<boolean>) => {
@@ -893,6 +926,8 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
     /** A Plan move or edit landed: the board's placements and the receipts read it. */
     refreshSession: planChanged,
     renderMessageExtras,
+    /** A card's Publish now confirm, naming its accounts; none in a read-only view. */
+    publishDialog: readOnly ? null : publishDialog,
     renderPlacing: readOnly || connectors.length === 0 ? undefined : renderPlacing,
     /** A card not saved yet: its top Save as draft (none where it has no placing button). */
     saveDraft: readOnly || connectors.length === 0 ? undefined : saveDraft,

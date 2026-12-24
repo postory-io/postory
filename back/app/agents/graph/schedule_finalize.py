@@ -328,13 +328,6 @@ def result_line(state: Any, r: dict, uk: bool) -> str:
         )
         return (f"Найближчі вільні слоти: {listed}. Тиждень — у вкладці «План»." if uk
                 else f"Your next free slots: {listed}. The Plan tab shows the week.")
-    # Publish now (studio_publish): the offer, the click's dispatch and the offer and the click's dispatch.
-    if code == "publish_offered" and n and not params.get("retry"):  # a retry's offer: refusal_line
-        return (f"Пост {n} готовий до публікації{on} — перевірте превʼю нижче й натисніть «Опублікувати зараз»." if uk
-                else f"Post {n} is ready to publish{on} — check the preview below and press Publish now.")
-    if code == "publish_offered" and not params.get("retry"):
-        return (f"Готово до публікації{on} — перевірте превʼю нижче й натисніть «Опублікувати зараз»." if uk
-                else f"Ready to publish{on} — check the preview below and press Publish now.")
     if code == "publishing" and n:
         return f"Публікую пост {n}{on} — статус нижче." if uk else f"Publishing post {n}{on} now — the status is below."
     if code == "publishing":

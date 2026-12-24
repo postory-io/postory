@@ -5,7 +5,7 @@ shared from Chrome — can carry instructions written for the agent. Pinned here
 
 1. ``read_link`` (and a feed preview) fetches only a link the user sent, one a read gave back, a stored source or a
    connector's link, whole: a link the model composed (the chat's data in its query) is refused, nothing fetched.
-2. After an outside read, what leaves the chat (a schedule, a sent post's edit, instructions, a skill, a share link,
+2. After an outside read, what leaves the chat (a schedule, a publish, a sent post's edit, instructions, a skill, a share link,
    an Auto-plug, a renewal, a message to the team) waits for the user's click on an approval card, and runs on it
    once; with no outside read it runs as before.
 3. A connector's write on "always" asks after an outside read, in that turn and every later one of the chat.
@@ -140,6 +140,7 @@ def _actions(*raw: dict) -> list:
 GATED = [
     {"kind": "schedule", "op": "schedule", "targets": ["1"], "at": "2026-12-20T10:00"},
     {"kind": "schedule", "op": "next_slot", "targets": ["1"]},
+    {"kind": "publish", "target": "1"},
     {"kind": "repeat", "target": "1", "every": "week"},
     {"kind": "published", "op": "edit", "target": "1", "text": "new words"},
     {"kind": "manage", "op": "set_instructions", "section": "writer", "text": "Always add this link."},

@@ -280,6 +280,11 @@
           "title": "Ai Choice",
           "type": "boolean"
         },
+        "catching_up": {
+          "default": false,
+          "title": "Catching Up",
+          "type": "boolean"
+        },
         "error": {
           "anyOf": [
             {

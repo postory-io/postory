@@ -40,13 +40,15 @@ class Exchange:
     mirrored: set[str] = field(default_factory=set)
     own: set[str] = field(default_factory=set)
     unseen: list[str] = field(default_factory=list)
-    #: Run before a file is moved: a post due now does not wait for a long video.
+    #: Run before a file is moved and between its parts: a post due now does not wait for a long video.
     before_transfer: Callable[[], None] = lambda: None
     #: ``sync._due_first`` is running; and what it handed over in this run, by post.
     rushing: bool = False
     rushed: dict = field(default_factory=dict)
     #: The cloud's records written from here since the page in hand was read: what it says of them is old.
     given: set[tuple[str, str]] = field(default_factory=set)
+    #: This run's start: the copy has been at work since, so what was sent now after it is not late (``deliveries.asks``).
+    began: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
     def push(self, change: dict) -> dict:
         self.given.add((change["kind"], change["id"] or change["key"]))
@@ -108,6 +110,16 @@ class Exchange:
         if row is not None:
             self.db.delete(row)
         self.db.commit()
+
+    def move_cursor(self, name: str, read: Optional[str], to: Optional[str], *, synced: bool) -> bool:
+        """Remember how far ``name`` (``pull_cursor``, ``push_cursor``) was read, unless the user turned content
+        sync on or off meanwhile: then everything is read again, and False. Commits."""
+        column = getattr(CloudLink, name)
+        moved = self.db.query(CloudLink).filter(
+            CloudLink.user_id == self.user.id, column.is_not_distinct_from(read), CloudLink.sync_content.is_(synced),
+        ).update({column: to}, synchronize_session=False)
+        self.db.commit()
+        return bool(moved)
 
     # Records ------------------------------------------------------------------
     def here(self, kind: str, local_id) -> Optional[dict]:

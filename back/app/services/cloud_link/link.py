@@ -48,9 +48,11 @@ def _refuse_in_clear(url: str) -> None:
             422, "POSTORY_CLOUD_URL must start with https://, or the key would be sent unprotected.", code=IN_CLEAR)
 
 
-def _hello(url: str, key: str) -> dict:
+def _hello(url: str, key: str, was: Optional[str] = None) -> dict:
+    """``was``: the key this copy worked with until now. What it queued there goes on under the new one."""
+    about = {"url": settings.frontend_url, "version": settings.app_version, **({"was": was} if was else {})}
     try:
-        return Cloud(url, key).call("POST", "/link", json={"url": settings.frontend_url, "version": settings.app_version})
+        return Cloud(url, key).call("POST", "/link", json=about)
     except Unreachable as no:
         raise CodedHTTPException(502, "Postory Cloud could not be reached. Try again.", code=no.code) from no
     except Refused as no:
@@ -68,8 +70,9 @@ def connect(db: Session, user: User, key: str, *, from_env: bool = False) -> Clo
     link = get(db, user.id)
     if link is not None and link.from_env and not from_env:
         _refuse_settings()
+    was = link.key if link is not None and link.url == url and link.key != key else None
     db.commit()  # no transaction across the call
-    hello = _hello(url, key)
+    hello = _hello(url, key, was)
     link = get(db, user.id)
     if link is not None and (link.url != url or not _same_account((link.state or {}).get("account"), hello["account"])):
         _end(db, user, link)  # another account: nothing of the first is this one's
@@ -122,6 +125,7 @@ def choose(db: Session, user: User, *, use_ai: Optional[bool] = None, sync_conte
         link.sync_content = sync_content
         # What was passed over while it was off is read from the beginning.
         link.pull_cursor = link.push_cursor = None
+        link.state = {**(link.state or {}), "behind": sync_content}
     db.commit()
     ai_access.renew(db, now=True)
     kick(db, user.id)
@@ -172,7 +176,7 @@ def view(db: Session, user: User) -> dict:
             ({"id": row_id, **about} for row_id, about in (state.get("accounts") or {}).items()),
             key=lambda row: (row["platform"], row["username"] or "", row["id"])),
         "use_ai": link.use_ai, "sync_content": link.sync_content, "linked_at": link.linked_at,
-        "synced_at": link.synced_at, "error": link.error_code, "error_at": link.error_at,
+        "synced_at": link.synced_at, "catching_up": bool(link.sync_content and state.get("behind")), "error": link.error_code, "error_at": link.error_at,
         "refused_count": refused.count(), "refused": [_refused(db, user, row) for row in refused.limit(20)],
     }
 

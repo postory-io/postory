@@ -197,11 +197,6 @@ export function useStudioPostSelection({ sessionId, session, setSession, isProce
     });
   }, [sessionId, setSession, formatMessage, intl]);
 
-  // A publish confirmation's Publish now: spends that card's offer only.
-  const handlePublishNow = useCallback((offerId: string, label: string) => {
-    void sendButtonTurn({ message: label, model: chatInputState.state.selectedModel, intent: "publish_now", offerId });
-  }, [sendButtonTurn, chatInputState.state.selectedModel]);
-
   // A connector approval card's button: its click is the decision on that pending call only.
   const handleConnectorDecision = useCallback((offerId: string, decision: ConnectorDecision, label: string) => {
     void sendButtonTurn({
@@ -214,7 +209,7 @@ export function useStudioPostSelection({ sessionId, session, setSession, isProce
     void sendButtonTurn({ message: label, model: chatInputState.state.selectedModel, intent: "reply_send", offerId, replies });
   }, [sendButtonTurn, chatInputState.state.selectedModel]);
 
-  // The post card's placing button: queue it, offer to publish it now, save it as a draft
+  // The post card's placing button: queue it, publish it now, save it as a draft
   // (for `connectionIds`, its version tab's account alone).
   const handlePlacePost = useCallback((intent: "queue_post" | "offer_publish" | "save_post", postId: string, label: string, connectionIds?: string[]) => {
     void sendButtonTurn({ message: label, model: chatInputState.state.selectedModel, intent, postIds: [postId], connectionIds });
@@ -246,7 +241,7 @@ export function useStudioPostSelection({ sessionId, session, setSession, isProce
   return {
     sendImageTurn, toggleSelect, clearSelection, selectionSettled,
     handleSendMessage, handleArchiveOffer,
-    handleDismissArchiveOffer, handlePublishNow, handlePlacePost, handleReplySend, handleFormatPost, handleConnectorDecision,
+    handleDismissArchiveOffer, handlePlacePost, handleReplySend, handleFormatPost, handleConnectorDecision,
     handleButtonMessage,
   };
 }

@@ -34,6 +34,7 @@ class FakeCloud:
         self.refuses_deliveries, self.refuses_repeats = {}, None
         self.total, self.numbers = 0, {}
         self.passes = 0
+        self.hellos = []  # what each ``POST /link`` said
 
     # What a test does there --------------------------------------------------
     def account(self, platform="threads", **more):
@@ -118,6 +119,8 @@ class FakeCloud:
 
     def call(self, method, path, *, json=None, params=None, timeout=None):
         self._asked((method, path))
+        if path == "/link" and json:
+            self.hellos.append(json)
         if path == "/ai-token":
             self.passes += 1
             return {"token": f"pass-{self.passes}", "expires_at": int(time.time()) + 86400, "prices": {}}
@@ -203,8 +206,11 @@ class FakeCloud:
             answer["repeat"] = {"code": "repeat_not_allowed", "message": self.refuses_repeats}
         return {**answer, "doc": self.doc(kind, row_id)}
 
-    def send_file(self, about, body):
+    def send_file(self, about, body, between=lambda: None):
         self._asked(("send_file", about["name"]))
+        if about["name"] in self.refuses:
+            raise Refused(429, *self.refuses[about["name"]])
+        between()  # as between the parts of a large file
         body.seek(0)
         raw = body.read()
         assert len(raw) == about["size"]
@@ -221,7 +227,7 @@ class FakeCloud:
             "media", {"name": name, "alt": None, "folder": None, "keep": True, "source": "upload", **more},
             row_id=row_id, file={"url": f"https://cloud/{row_id}", "mime": mime, "size": len(raw), "etag": etag})
 
-    def fetch_file(self, url, size):
+    def fetch_file(self, url, size, between=lambda: None):
         self._asked(("fetch_file", url))
         if url in self.stuck:
             from app.services.cloud_link.client import _file_stuck

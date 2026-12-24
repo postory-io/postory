@@ -84,6 +84,18 @@ def test_a_cloud_that_takes_no_copies_or_cannot_be_read_offers_nothing(monkeypat
     assert offer.for_user(SOMEONE) is None and "cloud_offer" not in networks_catalog(SOMEONE)
 
 
+@pytest.mark.parametrize("word", ["off", "OFF", "false", "0", "no"])
+def test_postory_telemetry_off_never_asks_the_cloud(monkeypatch, word):
+    """"off sends nothing": not the weekly ping, and not this hourly read either (a reviewer of v1.7.0 saw it go on)."""
+    asked = cloud_says(monkeypatch, OFFER)
+    offer.refresh()  # read while it was on
+    monkeypatch.setattr(settings, "postory_telemetry", word)
+    offer.refresh()
+    offer.forget()
+    assert len(asked) == 1
+    assert offer.for_user(SOMEONE) is None  # the answer read before is dropped, not shown for hours
+
+
 def test_a_linked_user_and_a_server_linked_by_its_key_get_no_offer(monkeypatch):
     cloud_says(monkeypatch, OFFER)
     offer.refresh()

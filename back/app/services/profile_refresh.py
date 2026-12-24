@@ -51,6 +51,17 @@ _PLATFORM_CADENCE_DAYS = {"threads": 30, "instagram": 30, "facebook": 30, "linke
 AVATAR_EXPIRY_MARGIN = timedelta(hours=24)
 
 
+def _mark_dead_threads_token(conn: SocialConnection, response: httpx.Response) -> None:
+    """A token Meta refused for good (190/102) goes ``revoked``, as an Instagram or Page
+    one does, so its owner is asked to reconnect; any other refusal changes nothing."""
+    from app.services.connectors.meta_oauth import mark_token_dead, oauth_error_code
+    from app.services.token_refresh_long_lived import THREADS_TERMINAL_OAUTH_CODES
+
+    error_code = oauth_error_code(response)
+    if error_code in THREADS_TERMINAL_OAUTH_CODES:
+        mark_token_dead(object_session(conn), conn, error_code=error_code)
+
+
 async def _refresh_threads(conn: SocialConnection) -> bool:
     try:
         async with httpx.AsyncClient(timeout=15) as client:
@@ -66,6 +77,7 @@ async def _refresh_threads(conn: SocialConnection) -> bool:
                 "Threads profile refresh failed for %s: status=%d body=%s",
                 conn.id, r.status_code, r.text[:200],
             )
+            _mark_dead_threads_token(conn, r)
             return False
         p = r.json()
         if p.get("threads_profile_picture_url"):
@@ -94,6 +106,9 @@ async def _refresh_linkedin(conn: SocialConnection) -> bool:
                 "LinkedIn profile refresh failed for %s: status=%d body=%s",
                 conn.id, r.status_code, r.text[:200],
             )
+            if r.status_code == 401:  # the token itself is refused, as in linkedin_delete
+                conn.token_status = "expired"
+                object_session(conn).commit()
             return False
         p = r.json()
         if p.get("picture"):

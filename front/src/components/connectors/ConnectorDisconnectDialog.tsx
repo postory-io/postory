@@ -19,6 +19,10 @@ import { hasAccountData } from "@/lib/accountDataPlatforms";
 import { platformName } from "@/lib/platformNames";
 import { listScheduledPosts } from "@/services/scheduled-posts";
 
+/** Networks whose access Postory cannot end itself on a disconnect (back `services/connector_revoke.py`): no revoke
+ * endpoint for their tokens, so the user removes Postory there too. */
+const NO_PROVIDER_REVOKE = new Set(["threads", "linkedin", "instagram", "facebook", "pinterest"]);
+
 interface ConnectorDisconnectDialogProps {
   displayName: string;
   platform: string;
@@ -131,6 +135,15 @@ export function ConnectorDisconnectDialog({
                   values={{ platform: platformName(platform) }}
                 />
               </p>
+              {NO_PROVIDER_REVOKE.has(platform) && (
+                <p>
+                  <FormattedMessage
+                    id="connectors.disconnect.revoke_there"
+                    defaultMessage="{platform} doesn't let apps end their own access. To end it there too, remove Postory in your {platform} settings."
+                    values={{ platform: platformName(platform) }}
+                  />
+                </p>
+              )}
               {canReconnect && (
                 <p>
                   <FormattedMessage

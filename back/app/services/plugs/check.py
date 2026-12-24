@@ -43,7 +43,7 @@ from app.models.post_plug_run import (
     ACTION_DONE, ACTION_FAILED, ACTION_NONE, ACTION_PENDING, ACTION_SENDING, ACTION_UNKNOWN,
     CANCELED, FAILED, FIRED, FIRING, LIVE_STATUSES, NOT_REACHED, WATCHING, PostPlugRun,
 )
-from app.services import x_post_quota
+from app.services import cloud_copies, x_post_quota
 from app.services.plugs import codes, config, fire, schedule
 
 logger = logging.getLogger(__name__)
@@ -297,7 +297,7 @@ def _gate(db: Session, run: PostPlugRun, action: str) -> tuple:
             return None, _BUSY
         if denial == DENIAL_PAUSED:
             return post, codes.APP_PAUSED
-        if denial is not None:
+        if denial is not None or cloud_copies.network_stopped(db, grant_id, run.platform):
             return post, codes.APP_DENIED
     return post, _GO
 

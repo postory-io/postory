@@ -12,7 +12,7 @@ export type ChatSendOptions = Pick<ChatInputOptions, "message" | "model" | "phot
   slugs?: TurnSlugs;
   /** With `intent: "archive_posts"`: the posts the archive-offer button archives. */
   postIds?: string[];
-  /** With `intent: "publish_now"` / `"reply_send"`: the offer the click spends. */
+  /** With `intent: "archive_posts"` / `"reply_send"`: the offer the click spends. */
   offerId?: string;
   /** With `intent: "reply_send"`: the checked replies, edited text. */
   replies?: ReplySendItem[];

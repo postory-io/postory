@@ -16,7 +16,7 @@ import { longWait, nextWaitingPoll, transferStageMessage, waitMark } from "@/com
 import { StatusDot } from "@/components/studio/chassis";
 import { usePlanItemEditor } from "@/components/studio/workspace/usePlanItemEditor";
 import { placementNetworks } from "@/components/studio/workspace/placementText";
-import type { PublishOfferView, StudioAccountRef } from "@/components/studio/workspace/types";
+import type { StudioAccountRef } from "@/components/studio/workspace/types";
 import { partsOutLabel } from "@/lib/nextPart";
 import { getPublishFailures, getPublishTasksStatus, type PublishTaskStatus } from "@/services/publish-tasks";
 import { getScheduledPost } from "@/services/scheduled-posts";
@@ -31,62 +31,20 @@ const POLL_FOR_MS = 10 * 60 * 1000;
 const LINE = "flex w-full max-w-[88%] flex-wrap items-center gap-x-3 gap-y-1 py-1";
 const TEXT = "min-w-0 truncate text-[12.5px] text-dim";
 
-/**
- * A reply's publish confirmation ("Publish now"): live only on
- * the newest reply until its `expiresAt` (the server spends it with the next
- * turn, and its tokens last 10 minutes); an older one reads no longer active, a
- * lapsed one expired.
- */
-export function PublishOfferBlock({ card, accounts, live, publishing, disabled, onConfirm, onScheduleAt }: {
-  card: ActionCard;
-  accounts: StudioAccountRef[];
-  /** The newest reply's, and the chat is the viewer's. */
-  live: boolean;
-  /** Its Publish now was pressed and the click's turn is running. */
-  publishing?: boolean;
-  disabled?: boolean;
-  onConfirm?: (card: ActionCard) => void;
-  /** A pace warning's gentler choice: queue the post at the card's `nextAllowedAt`. */
-  onScheduleAt?: (card: ActionCard) => void;
-}) {
-  const expiresAt = card.expiresAt ? Date.parse(card.expiresAt) : NaN;
-  const [lapsed, setLapsed] = useState(false);
-  useEffect(() => {
-    if (!live || Number.isNaN(expiresAt)) return;
-    // The card turns to expired when its confirmation does, never on a stale clock read in render.
-    const timer = setTimeout(() => setLapsed(true), Math.max(0, expiresAt - Date.now()));
-    return () => clearTimeout(timer);
-  }, [live, expiresAt]);
-
-  const offer: PublishOfferView = {
-    offerId: card.offerId ?? "",
-    postId: card.postId ?? "",
-    accountIds: card.connectionIds,
-    previewText: card.preview ?? "",
-    previews: card.previews,
-    credits: card.credits ?? 0,
-    paceWarnings: card.paceWarnings,
-    scheduleAt: card.nextAllowedAt,
-  };
-  // Not the newest reply's: a later turn replaced or dropped it (never "expired" —
-  // that is its 10 minutes running out).
-  const state = !live ? "inactive" : lapsed ? "expired" : publishing ? "publishing" : "offered";
+/** What an old chat's publish confirmation offered (it asked by this card until 12-23): a closed record. */
+export function PublishOfferBlock({ card, accounts }: { card: ActionCard; accounts: StudioAccountRef[] }) {
   return (
     <div className="py-1.5" data-testid="action-publish-offer">
       <PublishConfirmCard
-        offer={offer}
+        offer={{ accountIds: card.connectionIds, previewText: card.preview ?? "", previews: card.previews, credits: card.credits ?? 0 }}
         accounts={accounts}
-        state={state}
-        disabled={disabled}
-        onConfirm={onConfirm ? () => onConfirm(card) : undefined}
-        onScheduleAt={live && onScheduleAt ? () => onScheduleAt(card) : undefined}
       />
     </div>
   );
 }
 
 /**
- * The deliveries a Publish now click dispatched, under the reply that says so:
+ * The deliveries a publish now dispatched, under the reply that says so:
  * "Publishing · X, Bluesky" until each settles — a thread between parts how far it
  * got and when its next part goes — then one line per account:
  * Published with its link, or why it did not go out. A read-only view

@@ -11,7 +11,7 @@
 {$SITE_ADDRESS} {
 	# The browser's policy reports land on a page of the front end, the rest of /api on the API.
 	@reports path /api/csp-report
-	@api path /api /api/* /mcp /mcp/* /.well-known/*
+	@api path /api /api/* /mcp /mcp/* /.well-known/* /health
 	@upload path /api/mcp/uploads /api/mcp/uploads/*
 
 	request_body @upload {

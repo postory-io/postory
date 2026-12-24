@@ -39,7 +39,8 @@ class Settings(EditionSettings):
     postory_cloud_url: str = "https://postory.io"
     postory_cloud_key: Optional[str] = None
     # A copy's weekly ping to Postory Cloud (tasks/copy_ping.py): an id made of this server's secret, the version,
-    # the edition, whether it is linked and about how many accounts it has. "off" sends nothing.
+    # the edition, whether it is linked and about how many accounts it has. "off" sends nothing: no ping, and no
+    # hourly read of what the cloud offers (services/cloud_link/offer.py) — only what a person here links or asks for.
     postory_telemetry: str = "on"
     app_version: str = "1.0.0"
     debug: bool = False
@@ -81,6 +82,10 @@ class Settings(EditionSettings):
     # fal.ai: the ByteDance video upscaler (services/videos/fal.py). Unset: its two upscale
     # options fail as provider_unavailable; Flux (OpenRouter) still works.
     fal_key: Optional[str] = None
+    # A stand-in on this machine that answers for the picture and video providers (OpenRouter's pictures and videos,
+    # fal.ai), so a development stack makes none it pays for; the chat models are not touched. Unset: the providers
+    # themselves. Production ignores it (services/ai_access.media_standin).
+    ai_media_base_url: Optional[str] = None
     # Shared single-call analysis runs on Haiku through services/llm/client.py.
     llm_default_model: str = Field("claude-haiku-5-5", validation_alias=AliasChoices("LLM_DEFAULT_MODEL", "ANALYZER_LLM_MODEL"))
     # Multimodal model used for shared image analysis.
@@ -97,6 +102,11 @@ class Settings(EditionSettings):
     mail_use_credentials: bool = True
     # Reply-To on every outgoing letter. Unset = fall back to support_email.
     mail_reply_to: str | None = None
+
+    @property
+    def telemetry_off(self) -> bool:
+        """POSTORY_TELEMETRY=off: this copy calls Postory Cloud only for what a person here links or asks for."""
+        return (self.postory_telemetry or "").strip().lower() in {"off", "false", "0", "no"}
 
     @property
     def reply_to_email(self) -> str:

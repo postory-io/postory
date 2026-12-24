@@ -62,7 +62,7 @@ class AllReferencesResponse(BaseModel):
     social_media_platforms: list[ReferenceItemResponse]
     translations: list[LanguageResponse]
     #: The model the chat composer opens on: Sonnet while Claude can serve,
-    #: else ChatGPT 6.2 Sol (`services/llm/chat_default.py`); None with no enabled row.
+    #: else Gemini Helium (`services/llm/chat_default.py`); None with no enabled row.
     default_model_slug: str | None = None
     #: The local subscription sections, in menu order; absent whenever no subscription mode runs.
     model_sections: list[ModelSectionResponse] = Field(default_factory=list)

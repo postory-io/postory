@@ -6,6 +6,7 @@ through Postory Cloud". After you add or change keys: `docker compose up -d`.
 
 Prefer not to register apps? Link this copy to Postory Cloud and publish through its apps instead ([SELF_HOSTING.md → Linked to Postory Cloud](../../SELF_HOSTING.md#linked-to-postory-cloud)).
 Each network can be set either way: your own app where you have one, Postory Cloud for the rest.
+TikTok is the exception: it always needs your own app ([tiktok.md](tiktok.md)).
 
 | Network | Needs an app | Needs a public https address | Guide |
 |---|---|---|---|

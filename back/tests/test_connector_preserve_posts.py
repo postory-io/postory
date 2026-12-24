@@ -490,8 +490,7 @@ async def test_x_refresh_returns_fresh_authenticated_protected_state(db, test_us
 async def test_run_x_background_analysis_never_trains_the_voice(db, test_user):
     """The X refresh is profile + posts + replies; the voice is the archive's.
 
-    `run_x_background_analysis` survives only for the scans and the admin
-    refetch-all. Its bio-rewrite and embedding stages are gone: X's voice is
+    `run_x_background_analysis` survives only for the scans. Its bio-rewrite and embedding stages are gone: X's voice is
     rebuilt from `x_imported_posts` by `x_data.voice`, so this runner must not
     spend an LLM or embedding call even when no caller asks it to skip.
     """

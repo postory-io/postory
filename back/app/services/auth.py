@@ -842,7 +842,7 @@ async def verify_email(
     proves the mailbox, never who chose the sign-in on the row: opened anywhere but the registering browser
     (``proof``, or ``viewer``), the password set at registration and every session leave the account, as
     they do when Google or a password reset proves such a row (:func:`drop_unproven_sign_ins`), and the
-    person who opened it is signed in; a password is theirs to set by "Forgot password". A row whose only
+    person who opened it is signed in and asked for a new password (the route's ``needs_password``). A row whose only
     sign-in is an X account someone typed this address for is confirmed only where that X is signed in.
 
     Args:
@@ -905,6 +905,7 @@ async def verify_email(
         )
 
     dropped_x: Optional[str] = None
+    dropped_password = False
     if not user.is_email_verified and not _opened_by_its_registrant(user, viewer, proof):
         if user.x_user_id and not user.password_hash:
             db.commit()  # nothing to write: releases the row lock now; the link stays good where that X is signed in
@@ -914,6 +915,7 @@ async def verify_email(
                 detail="Open this link in the browser where you are signed in to this account.",
                 code=SIGN_IN_TO_CONFIRM,
             )
+        dropped_password = user.password_hash is not None
         user.password_hash = None
         dropped_x = drop_unproven_sign_ins(db, user, reason="email_verified_elsewhere")
 
@@ -931,6 +933,8 @@ async def verify_email(
     db.commit()
     await disconnect_unproven_x_connection(db, user, dropped_x)
     db.refresh(user)
+    if dropped_password:
+        signup_refusals.signup_password_dropped(user.id)
     _settle_proven_mailbox(db, user, registered_by)
 
     return user
@@ -1104,6 +1108,7 @@ async def reset_password(db: Session, token: str, new_password: str) -> User:
     db.commit()
     await disconnect_unproven_x_connection(db, user, dropped_x)
     db.refresh(user)
+    signup_refusals.password_reset_completed(user.id)
 
     if was_unverified:
         _settle_proven_mailbox(db, user, registered_by)
@@ -1288,6 +1293,7 @@ async def set_user_password(db: Session, user: User, new_password: str) -> None:
         )
     user.password_hash = await hash_password_async(new_password)
     db.commit()
+    signup_refusals.password_set(user.id)
 
 
 async def revoke_all_sessions(db: Session, user: User) -> None:

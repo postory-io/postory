@@ -70,7 +70,7 @@ Press Enter to skip the optional Cloud key. Open [localhost:3000/register](http:
 
 [Self-hosting guide](SELF_HOSTING.md) · [Connect channels](docs/networks/README.md) · [Coolify](docs/deploy/coolify.md) · [Dokploy](docs/deploy/dokploy.md) · [Back up](SELF_HOSTING.md#back-up) · [Update](docs/updating.md)
 
-**Install count.** Postory sends a [weekly install report](SELF_HOSTING.md#install-count). Set `POSTORY_TELEMETRY=off` in `.env` to opt out.
+**Install count.** Postory sends a [weekly install report](SELF_HOSTING.md#install-count) and checks hourly which networks Postory Cloud could connect for you. Set `POSTORY_TELEMETRY=off` in `.env` to turn both off.
 
 ## Get your social network keys
 

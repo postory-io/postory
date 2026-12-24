@@ -21,7 +21,7 @@ meets hold here too, since a model picked the op and the time:
   ``RateClass.PUBLISH`` slot per delivery queued (both ``bulk_delivery_ops`` /
   ``schedule_ops``);
 * no confirmation: a schedule queues inside Postory and a cancel undoes it.
-  Only an immediate publish asks, by its own card (``studio_publish``).
+  An immediate publish asks nothing here either (``studio_publish``).
 
 What it does NOT run: the AI-app gates (``require_publisher``: the "pause AI
 access" switch, the MCP kill switches) — this is the user in their own app.

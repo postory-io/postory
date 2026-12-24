@@ -559,7 +559,7 @@ export function PartMediaMenu({
                   className="h-8 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground has-[>svg]:px-2"
                 >
                   <ImagePlus className="size-4" aria-hidden="true" />
-                  <span className={PART_NARROW_LABEL}>{label}</span>
+                  <span data-media-label="" className={PART_NARROW_LABEL}>{label}</span>
                   {/* Past the cap (a Reel holding two photos: 2/1) it reads as the
                       character counters do over their limit. */}
                   {mediaCount > 0 && (

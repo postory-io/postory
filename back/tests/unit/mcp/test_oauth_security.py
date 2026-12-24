@@ -43,6 +43,7 @@ async def test_dcr_rejects_hostile_callback_before_storage(db, callback):
 @pytest.mark.parametrize("callback", [
     "https://claude.ai/api/mcp/auth_callback", "https://chatgpt.com/connector_platform/oauth_redirect",
     "http://localhost:19999/callback", "http://127.0.0.1:1234/cb", "http://[::1]:4321/cb",
+    "cursor://anysphere.cursor-mcp/oauth/callback", "grokbot://mcp/oauth/callback",
 ])
 async def test_supported_callbacks_register_and_authorize(db, fake_redis, callback):
     provider = PostoryOAuthProvider()
@@ -287,3 +288,72 @@ def test_look_alike_unicode_host_is_shown_in_ascii():
 
     host, local, verified = redirect_identity("https://сlaude.ai/cb", "Claude")  # Cyrillic "…"
     assert host.isascii() and host.startswith("xn--") and not local and not verified
+
+
+#: What Cursor registers for its connectors, Grok Bot among them: all must pass or the client is refused whole.
+CURSOR_CALLBACKS = [
+    "cursor://anysphere.cursor-mcp/oauth/callback",
+    "https://www.cursor.com/agents/mcp/oauth/callback",
+    "http://localhost:8787/callback",
+]
+
+
+@pytest.mark.parametrize("callback", [
+    "cursor://anysphere.cursor-mcp/oauth/callbacks", "cursor://anysphere.cursor-mcp/oauth/callback?next=x",
+    "cursor://anysphere.cursor-mcp/oauth/callback/..", "cursor://evil/oauth/callback",
+    "cursor://anysphere.cursor-mcp.evil/oauth/callback", "cursor://Anysphere.cursor-mcp/oauth/callback",
+    "cursor://anysphere.cursor-mcp:80/oauth/callback", "cursor://u@anysphere.cursor-mcp/oauth/callback",
+    "grokbot://mcp/oauth/callback#x", "grokbot://mcp/oauth/Callback", "grokbot://mcp.evil/oauth/callback",
+    "grokbot://app/v1/plugin/add", "vscode://anysphere.cursor-mcp/oauth/callback",
+])
+async def test_only_the_two_exact_app_callbacks_pass(db, callback):
+    assert not safe_callback(callback)
+    with pytest.raises(AuthorizeError):
+        client = _client_info(redirect_uris=CURSOR_CALLBACKS)
+        await PostoryOAuthProvider().authorize(client, _params(redirect_uri=callback))
+
+
+async def test_a_scheme_in_capitals_is_stored_as_the_listed_address(db):
+    client = _client_info(redirect_uris=["CURSOR://anysphere.cursor-mcp/oauth/callback"])
+    await PostoryOAuthProvider().register_client(client)
+    assert oauth_store.get_client_data(client.client_id)["redirect_uris"] == [CURSOR_CALLBACKS[0]]
+
+
+async def test_one_unsafe_callback_still_refuses_the_whole_client(db, caplog):
+    client = _client_info(redirect_uris=[*CURSOR_CALLBACKS, "myapp://host/cb?secret=1"])
+    with caplog.at_level("INFO", logger="app.mcp.oauth_provider"), pytest.raises(RegistrationError):
+        await PostoryOAuthProvider().register_client(client)
+    assert oauth_store.get_client_data(client.client_id) is None
+    assert "myapp://host" in caplog.text and "secret" not in caplog.text
+
+
+async def test_app_callback_takes_its_code_only_with_the_pkce_verifier(db, fake_redis):
+    provider = PostoryOAuthProvider()
+    app = Starlette(routes=provider.get_routes(mcp_path="/"))
+    user = make_user(db)
+    client = _client_info(redirect_uris=CURSOR_CALLBACKS, client_name="Cursor")
+    await provider.register_client(client)
+    verifier = "v" * 48
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+    async def code() -> str:
+        url = await provider.authorize(client, _params(redirect_uri=CURSOR_CALLBACKS[0], code_challenge=challenge))
+        return _consent(oauth_store.consume_txn(url.split("txn=")[1]), user)[0]
+
+    form = {"grant_type": "authorization_code", "client_id": client.client_id, "redirect_uri": CURSOR_CALLBACKS[0]}
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as http:
+        # What a program that only caught the redirect could send: no verifier, or a guess.
+        for wrong in ({}, {"code_verifier": "w" * 48}):
+            refused = await http.post("/token", data={**form, "code": await code(), **wrong})
+            assert refused.status_code in (400, 401) and "access_token" not in refused.text, (wrong, refused.text)
+            assert "verifier" in refused.text, refused.text
+        answer = await http.post("/token", data={**form, "code": await code(), "code_verifier": verifier})
+        assert answer.status_code == 200, answer.text
+
+
+def test_app_callback_is_shown_as_an_app_on_this_computer():
+    from app.mcp.client_family import client_family, redirect_identity
+
+    assert redirect_identity(CURSOR_CALLBACKS[0], "Cursor")[1:] == (True, False)
+    assert redirect_identity("grokbot://mcp/oauth/callback", "Grok Bot")[1:] == (True, False)
+    assert client_family({"client_name": "Grok Bot", "redirect_uris": ["grokbot://mcp/oauth/callback"]}) == "grok"
+    assert client_family({"client_name": "Cursor", "redirect_uris": CURSOR_CALLBACKS}) == "cursor"

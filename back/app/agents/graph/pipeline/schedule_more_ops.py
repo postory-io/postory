@@ -216,14 +216,11 @@ class MoreOps:
         return True
 
     def op_publish_now(self, op, where, entry):
-        """Never publishes: the offer of a confirmation card (``studio_publish.offer``),
-        one per reply; only that card's click dispatches."""
+        """Publishes at once, no confirmation (``studio_publish.publish``): the user's words asked,
+        or the card's Publish now was confirmed in its dialog."""
         from app.services import studio_publish
         from app.services.studio_actions import _owned_post
 
-        if self.offer is not None:
-            self.add(_ops()._result("publish_now", "publish_one_at_a_time"))
-            return
         if where == "calendar":
             post = _owned_post(self.db, self.user, entry.get("post_id"))
             if post is None:
@@ -244,10 +241,7 @@ class MoreOps:
             _saved, post = self.draft_for("publish_now", entry, accounts)
             if post is None:
                 return
-        results, self.offer = studio_publish.offer(
-            self.db, self.user, post, accounts, session_post_id=session_post_id,
-        )
-        for result in results:
+        for result in studio_publish.publish(self.db, self.user, post, accounts, session_post_id=session_post_id):
             self.add(result)
 
     def _queued_accounts(self, op, entry) -> list[str]:
@@ -263,14 +257,14 @@ class MoreOps:
 
     def op_retry(self, op, where, entry):
         """A FAILED post published again: re-armed at the time the user names
-        (``studio_actions.retry_delivery``), else offered as Publish now."""
+        (``studio_actions.retry_delivery``), else published now."""
         from app.services import studio_actions
 
         if where == "calendar":
             if entry.get("status") != "failed":
                 self.add(_ops()._result("retry", "not_failed", post_id=entry.get("post_id")))
                 return
-            if self.off_accounts(op, entry):  # never re-armed or offered on an account not named
+            if self.off_accounts(op, entry):  # never re-armed or published on an account not named
                 return
             rows = self.entry_rows(op, entry)
         else:
@@ -279,12 +273,8 @@ class MoreOps:
                 self.add(_ops()._result("retry", "not_failed", session_post_id=str(entry.get("id"))))
                 return
         at = _ops().resolve_time(self.state, op, (where, entry))
-        if at is None:  # offered as Publish now, the reply saying a time re-schedules it
-            done = len(self.results)
+        if at is None:  # "retry post 2": again, now
             self.op_publish_now(op, where, entry)
-            for result in self.results[done:]:
-                if result.get("code") == "publish_offered":
-                    result.setdefault("params", {})["retry"] = True
             return
         for row_id in rows:
             self.add({**studio_actions.retry_delivery(self.db, self.user, row_id, at).as_dict(),

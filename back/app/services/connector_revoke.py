@@ -63,6 +63,13 @@ Per-provider support (verified against each provider's own docs, 2026-07):
 - **LinkedIn** — SKIPPED. LinkedIn's 3-legged OAuth documentation defines no
   revocation endpoint for a member token; it lapses at its 60 days, and the user
   removes Postory in LinkedIn → Settings → Data privacy → Permitted services.
+- **Instagram, Facebook Pages** — SKIPPED: no revoke call; the user removes Postory in Instagram or Facebook settings,
+  which reaches us through Meta's deauthorize callback.
+- **Pinterest** — SKIPPED: Pinterest gives apps no way to revoke a user's token; the user removes Postory at
+  pinterest.com/settings/apps.
+
+These five (Threads, LinkedIn, Instagram, Facebook, Pinterest) the Disconnect dialog names as ones to remove in the
+network's own settings too (front ``ConnectorDisconnectDialog`` ``NO_PROVIDER_REVOKE``).
 """
 
 from __future__ import annotations
@@ -205,7 +212,7 @@ def revoke_or_raise(target: RevokeTarget) -> None:
         from app.services.discord_servers.connect import leave_if_last as leave_server
 
         leave_server(target.platform_user_id, REVOKE_TIMEOUT_SECONDS)
-    # threads / linkedin / anything else: no provider endpoint — see module docstring.
+    # threads / linkedin / instagram / facebook / pinterest: no provider revoke — see module docstring.
 
 
 #: Their own revoke reads whether a live row still needs the grant (a consent's rows, a chat's).

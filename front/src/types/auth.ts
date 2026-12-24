@@ -111,6 +111,8 @@ export interface TokenResponse {
   token_type: string;
   is_new_user?: boolean;
   requires_welcome?: boolean;
+  /** The verification link dropped the account's only sign-in, its password: ask for a new one. */
+  needs_password?: boolean;
 }
 
 export type BrowserHandoffSurface = "welcome" | "accounts";

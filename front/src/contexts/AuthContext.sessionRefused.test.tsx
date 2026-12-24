@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { useAuth } from "@/hooks/useAuth";
 import { apiRequest } from "@/services/api";
+import { deleteAccount } from "@/services/auth";
 import { makeUser, seedAuthToken } from "@/test/factories/user";
 import { stubLocation, type LocationStub } from "@/test/fakes/browser";
 import { api } from "@/test/msw/base";
@@ -121,5 +122,30 @@ describe("a token refused while a user is shown", () => {
 
     expect(checks()).toBe(0);
     expect(location.reload).not.toHaveBeenCalled();
+  }, SLOW);
+
+  it("the account being deleted here: a poll's 401 before the DELETE answers never reloads", async () => {
+    const checks = await mountSignedIn();
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.delete(api("/api/auth/account"), async () => {
+        meAlive = false; // the row is gone; the answer is still on its way
+        await answered;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    const deletion = deleteAccount();
+    await waitFor(() => expect(meAlive).toBe(false));
+    await read("/api/home/setup");
+    await new Promise((r) => setTimeout(r, 50));
+    expect(checks()).toBe(0);
+    expect(location.reload).not.toHaveBeenCalled();
+
+    answer();
+    await deletion;
+    await read("/api/home/setup"); // over: a refusal is a dead session again
+    await waitFor(() => expect(location.reload).toHaveBeenCalledTimes(1), { timeout: 4000 });
   }, SLOW);
 });

@@ -72,7 +72,6 @@ export interface BackendActionCard {
   credits?: number | null;
   expires_at?: string | null;
   task_ids?: string[] | null;
-  pace_warnings?: { connection_id: string; code: string; next_allowed_at?: string | null; minutes_ago?: number | null }[] | null;
   prompt?: string | null;
   /** `image`: the exact text sent to the image model beyond the fixed template; none on an older card. */
   sent_prompt?: string | null;
@@ -394,11 +393,6 @@ export function transformActionCards(raw: BackendActionCard[] | null | undefined
     } : {}),
     expiresAt: card.expires_at ?? undefined,
     taskIds: card.task_ids ?? undefined,
-    ...(card.pace_warnings?.length ? {
-      paceWarnings: card.pace_warnings.map((w) => ({
-        connectionId: w.connection_id, code: w.code, nextAllowedAt: w.next_allowed_at ?? null, minutesAgo: w.minutes_ago ?? null,
-      })),
-    } : {}),
     prompt: card.prompt ?? null,
     // Only an image offer carries these: left out on every other card.
     ...(card.model ? { model: card.model, priceCredits: card.price_credits ?? null } : {}),

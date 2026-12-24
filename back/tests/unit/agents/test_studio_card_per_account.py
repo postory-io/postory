@@ -146,7 +146,7 @@ def test_the_account_it_went_out_on_is_still_refused(db, accounts):
     assert db.query(ScheduledPost).count() == 0
 
 
-def test_a_publish_offer_for_the_account_not_reached_uses_the_same_draft(db, accounts):
+def test_a_publish_to_the_account_not_reached_uses_the_same_draft(db, accounts):
     user, main, other = accounts
     draft = make_post(db, user, social_connection_id=main.id, status="draft", content="Hello")
     _went_out_on(db, user, draft, main)
@@ -158,20 +158,11 @@ def test_a_publish_offer_for_the_account_not_reached_uses_the_same_draft(db, acc
 
     results, saved = run_plan(str(user.id), _clicked(_state(user, main, other, card), other), plan)
 
-    assert [r["code"] for r in results] == ["publish_offered"], results
+    assert [r["code"] for r in results] == ["publishing"], results
     assert results[0]["connection_ids"] == [str(other.id)]
     assert results[0]["post_id"] == str(draft.id)
     db.expire_all()
     assert db.query(Post).count() == before
-
-    # Its Publish now click dispatches that draft to the account it never reached.
-    from app.agents.graph.pipeline.schedule_ops import take_offer
-    from app.services import studio_publish
-
-    offer = take_offer(results)
-    confirmed = studio_publish.confirm(db, user, offer, offer["offer_id"])
-    assert [r.code for r in confirmed] == ["publishing"], confirmed
-    assert confirmed[0].connection_ids == [str(other.id)]
 
 
 def test_the_get_names_each_account_already_out(db, accounts):

@@ -323,7 +323,7 @@ class AccountsAction(_Action):
 
 
 class PublishAction(_Action):
-    """Publish now: only a card the user confirms; never twice in one call."""
+    """Publish now, at once, with no card to confirm; one per post."""
 
     kind: Literal["publish"]
     target: Ref

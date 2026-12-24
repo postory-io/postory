@@ -61,8 +61,6 @@ SCHEDULE_ACCOUNTS_KEY = "_schedule_accounts"
 TURN_ACTIONS_KEY = "_turn_actions"
 DEFAULT_VIEW_DAYS = 7  #: Days a calendar or slots view shows when the user named no range.
 SLOTS_NAMED = 5  #: Free slots a "show my slots" reply names.
-#: Where a ``publish_offered`` result carries its offer until ``take_offer``.
-OFFER_PARAM = "_offer"
 #: Where a result carries the board posts its op added until ``take_board_posts``.
 BOARD_POST_PARAM = "_board_posts"
 #: Where an ``archive_offered`` result carries its post's offer entry until ``take_archive_entries``.
@@ -89,12 +87,6 @@ def drafts_only(state: Any) -> bool:
 def _schedules(state: Any, op: ScheduleOp) -> bool:
     """A generation's schedule of a board post (its own new one: ``agent_v2/generation_rules``)."""
     return generation_id(state) is not None and op.list == "board" and op.action in ("schedule", "schedule_next_slot")
-
-
-def take_offer(results: list[dict]) -> Optional[dict]:
-    """Pop the publish-now offer off this turn's results (``run_plan``)."""
-    found = [(r.get("params") or {}).pop(OFFER_PARAM) for r in results if OFFER_PARAM in (r.get("params") or {})]
-    return found[-1] if found else None
 
 
 def take_board_posts(results: list[dict]) -> list[dict]:
@@ -235,8 +227,6 @@ class _Run(MoreOps, CardOps, SetupOps, SettingsOps):
         self.results: list[dict] = []
         #: {session_post_id: draft id} saved this turn; finalize writes them back.
         self.saved: dict[str, str] = {}
-        #: The publish-now offer this turn made (one per reply), for PUBLISH_OFFER_KEY.
-        self.offer: Optional[dict] = None
         self.session_id = str(state.get("_session_id") or "")
         self._new_board: list[dict] = []
         self.untimed = False  #: no schedule op of the turn names a time (``run_plan``, ``MoreOps.op_schedule``)
@@ -561,11 +551,6 @@ def run_plan(user_id: str, state: Any, plan: SchedulePlan) -> tuple[list[dict], 
             run.add(_result("none", "too_many_ops", params={
                 "max": MAX_OPS, "op": operations[MAX_OPS].action,
                 "skipped": skipped_numbers(state, operations[MAX_OPS:])}))
-        if run.offer is not None:
-            # Carried to schedule_apply on its result (``take_offer``): never on a card or the reply.
-            for result in run.results:
-                if result.get("code") == "publish_offered":
-                    result["params"][OFFER_PARAM] = run.offer
         return run.results, run.saved
     finally:
         set_acting(str(state.get("_session_id") or ""), False)
@@ -582,5 +567,5 @@ def skipped_numbers(state: Any, ops: Sequence[ScheduleOp]) -> list[int]:
 __all__ = [
     "DRAFTS_ONLY_OPS", "SCHEDULE_ACCOUNTS_KEY", "SCHEDULE_FOUND_KEY", "SCHEDULE_LIST_KEY", "TURN_ACTIONS_KEY",
     "chat_zone", "drafts_only", "resolve_target", "resolve_time", "run_plan", "skipped_numbers",
-    "take_archive_entries", "take_board_posts", "take_offer", "view_range",
+    "take_archive_entries", "take_board_posts", "view_range",
 ]

@@ -125,10 +125,9 @@ export interface ChatDocument {
  * deleted) happened to `postId`; `plan` — the user asked to see their calendar or
  * free slots: the work panel's Plan tab opens at `rangeFrom`; `failure` — `code`
  * refused it, a pace refusal with `nextAllowedAt` (with `action: "publish_now"`: a
- * refused publish offer or click); `publish_offer` — the confirmation before
- * `postId` goes out now (`preview`, `credits`, `expiresAt`), whose Publish now sends
- * `intent: "publish_now"` with `offerId`; `publish_status` — that click's
- * deliveries, polled to Published by `taskIds`; `image_offer` — an image the
+ * refused publish); `publish_offer` — only in chats from before 12-23: the confirmation
+ * a publish asked for then (`preview`, `credits`), now a closed record;
+ * `publish_status` — the deliveries of a post published now, polled to Published by `taskIds`; `image_offer` — an image the
  * reply offers to make (`prompt`, `references`, `target`, `model`, at most
  * `priceCredits`): its Generate sends an image turn with these (`offerId`), its
  * Options… opens the chat's AI image dialog with them;
@@ -178,7 +177,7 @@ export interface ActionCard {
   reconnect?: boolean;
   /** `receipt`: where the acted-on post stands now — the chat shows it as a compact post card. */
   status?: "draft" | "scheduled" | "archived" | null;
-  /** `publish_offer` / `publish_status`: the offer the card is, or the click spent;
+  /** `publish_offer` / `publish_status` of an old chat: the offer the card is, or the click spent;
    * `image_offer`: its id, the idempotency key of its one click. */
   offerId?: string | null;
   preview?: string | null;
@@ -188,9 +187,6 @@ export interface ActionCard {
   expiresAt?: string | null;
   /** `publish_status`: what `GET /api/publish-tasks/status` polls. */
   taskIds?: string[];
-  /** `publish_offer`: accounts it would post to sooner than their pace — a warning;
-   * Publish now still publishes, and `nextAllowedAt` is its "Schedule at" time. */
-  paceWarnings?: StudioPaceWarning[];
   prompt: string | null;
   /** `image`: the exact text the image model got for this image beyond Postory's fixed template — the
    * prompt plus the skills and post words sent with it; none on an older card: `prompt`. */
@@ -543,15 +539,6 @@ export interface PublishPreview {
   parts: { text: string; kind: "finisher" | "comment" | null; media: { id: string; url: string | null; mimeType: string | null }[] }[];
 }
 
-/** One account a Studio publish now would post to sooner than its pace. */
-export interface StudioPaceWarning {
-  connectionId: string;
-  code: string;
-  nextAllowedAt: string | null;
-  /** How long ago the clashing post went out, when it is a past one. */
-  minutesAgo: number | null;
-}
-
 /** One account's queued delivery time, read from the calendar. */
 export interface DeliveryTime {
   connectionId: string;
@@ -762,14 +749,13 @@ export interface CreateSessionOptions {
  * `archive_posts` is the archive offer's "Archive N posts", archiving the posts of the
  * offer `offerId` names;
  * `translate` is the Translate quick action, one copy per `translateLanguages` entry;
- * `publish_now` is a publish confirmation's Publish now (its `offerId`) — the only way
- * a Studio turn publishes; `queue_post` / `offer_publish` / `save_post` are the post
- * card's placing button for the one board post in `postIds`; `reply_send` is a
+ * `queue_post` / `offer_publish` / `save_post` are the post card's placing button for the
+ * one board post in `postIds` (`offer_publish` publishes it: its dialog was confirmed); `reply_send` is a
  * reply card's Send (its `offerId` and the checked `replies`) — the only way a turn
  * answers comments. */
 export type TurnIntent =
   | "recreate" | "archive_posts" | "translate"
-  | "publish_now" | "queue_post" | "offer_publish" | "save_post" | "generate_image" | "reply_send"
+  | "queue_post" | "offer_publish" | "save_post" | "generate_image" | "reply_send"
   /** A post card's Format: fix and format the post in `postIds` in place. */
   | "format_post"
   /** A connector approval card's button: its `offerId` and `connectorDecision`. */
@@ -942,7 +928,7 @@ export interface SendMessageRequest {
   intent?: TurnIntent;
   /** The board post a placing-button turn acts on. */
   postIds?: string[];
-  /** The offer a `publish_now`, `archive_posts` or `reply_send` click spends. */
+  /** The offer an `archive_posts` or `reply_send` click spends. */
   offerId?: string;
   /** With `intent: "reply_send"`: the checked replies, edited text. */
   replies?: ReplySendItem[];

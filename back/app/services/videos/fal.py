@@ -9,6 +9,8 @@ upscale/video, read 12-06; real calls 12-06, video-draft-and-upscale.md).
   :class:`generate.JobStatus` with its cost (``duration`` × the upscaler's rate — fal returns no price);
 * :func:`download` — the result's bytes from fal's CDN (``*.fal.media`` only; no key is sent there).
 
+On a development stack with a media stand-in (``ai_access.media_standin``) all four go to its address instead.
+
 Auth is ``Authorization: Key <FAL_KEY>``. Every failure is a :class:`generate.VideoFailure` read from the HTTP status:
 401 / 403 / 402 ``provider_unavailable`` (our key), 422 / other 4xx ``request_rejected``, 408 / 504
 ``timeout``, 429 / 5xx / network ``provider_error``; a completed request with an ``error`` or no video
@@ -112,13 +114,16 @@ def upload(path: str, content_type: str = "video/mp4", *, client: Optional[httpx
     Cloud a file goes up by ``ai_access.cloud_file`` instead (``references.hosted``)."""
     from app.config import settings
 
-    if not settings.fal_key:
+    standin = ai_access.media_standin()
+    if not settings.fal_key and not standin:
         logger.error("AI video: FAL_KEY is not set for a file fal's storage", extra={"failure_kind": "ai_video_provider"})
         raise VideoFailure(PROVIDER_UNAVAILABLE)
-    slot = _call("POST", STORAGE_URL, what="upload", client=client, key=settings.fal_key,
+    slot = _call("POST", f"{standin}/storage/upload/initiate" if standin else STORAGE_URL, what="upload",
+                 client=client, key=settings.fal_key or "stand-in",
                  json={"content_type": content_type, "file_name": os.path.basename(path)})
     upload_url, file_url = slot.get("upload_url"), slot.get("file_url")
-    if not isinstance(upload_url, str) or not isinstance(file_url, str) or not file_url.startswith("https://"):
+    if not isinstance(upload_url, str) or not isinstance(file_url, str) \
+            or not (file_url.startswith("https://") or _from_standin(file_url)):
         logger.error("AI video: fal gave no upload slot", extra={"failure_kind": "ai_video_provider"})
         raise VideoFailure("provider_error")
     own = client is None
@@ -188,7 +193,14 @@ def status(endpoint: str, request_id: str, rate: Decimal, *, client: Optional[ht
     return JobStatus(status=COMPLETED, error=None, cost=cost, content_url=url)
 
 
+def _from_standin(url: str) -> bool:
+    standin = ai_access.media_standin()
+    return standin is not None and url.startswith(f"{standin}/files/")
+
+
 def _fal_host(url: str) -> bool:
+    if _from_standin(url):
+        return True
     parsed = urlparse(url)
     return parsed.scheme == "https" and bool(parsed.hostname) and parsed.hostname.endswith(RESULT_HOST_SUFFIX)
 

@@ -115,7 +115,8 @@ AI_CALLABLES = {
         "transcription", "atranscription", "speech", "aspeech", "rerank", "arerank")),
     "app.services.llm.openrouter.OpenRouterClient", "app.services.llm.openrouter_standin.openai_key",
     "app.services.llm.openrouter_limit.aembedding",
-    "app.services.ai_access.openrouter", "app.services.ai_access.fal", "app.services.ai_access.exa",
+    "app.services.ai_access.openrouter", "app.services.ai_access.openrouter_media", "app.services.ai_access.fal",
+    "app.services.ai_access.exa",
 }
 #: A model class of our own: it must be RetryingLiteLlm or live inside it.
 AI_BASES = {"google.adk.models.lite_llm.LiteLlm", "google.adk.models.google_llm.Gemini",
@@ -168,6 +169,8 @@ DIRECT_AI_CALLS = {
     ("app/services/llm/openrouter_limit.py", "aembedding"): "as post_embeddings._aembed",
     ("app/services/ai_access.py", "<module>"): "Exa's and fal's addresses; calls nothing",
     ("app/services/ai_access.py", "openrouter"): "whose key a call above goes out on; calls nothing",
+    ("app/services/ai_access.py", "openrouter_media"): "as openrouter, for a picture or a video (a dev stand-in's "
+        "address where there is one); calls nothing",
     ("app/services/ai_access.py", "own_openrouter"): "whether the server has its own key (Settings); calls nothing",
     ("app/services/ai_access.py", "exa"): "whose key a call above goes out on; calls nothing",
     ("app/services/ai_access.py", "through_cloud"): "reads whose key fal or OpenRouter would go out on; calls nothing",

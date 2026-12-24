@@ -168,7 +168,7 @@ def test_the_root_nests_agent_wf_for_v2_and_posts_wf_otherwise():
 def test_agent_wf_routes_each_button_to_todays_node_and_the_rest_to_the_agent():
     wf = v2_workflow.build_agent_workflow()
     assert _routes(wf, "agent_entry") == {
-        "AGENT": "agent_source", "ARCHIVE_POSTS": "archive_posts", "PUBLISH_CONFIRMED": "publish_confirmed",
+        "AGENT": "agent_source", "ARCHIVE_POSTS": "archive_posts",
         "REPLY_SEND": "reply_send", "SCHEDULE": "schedule_context", "IMAGE_RUN": "image_run",
         "FORMAT": "format_post", "HELD_RUN": "executor",  # a held card's Approve (click_gate)
     }
@@ -224,15 +224,6 @@ def test_the_v2_root_keeps_the_state_event_author():
 @pytest.fixture
 def no_board_read(monkeypatch):
     monkeypatch.setattr("app.services.sessions.board_view.turn_board", lambda state: {"gone": [], "drafts": {}})
-
-
-async def test_a_publish_click_takes_todays_branch_with_no_model(monkeypatch, no_board_read):
-    from app.agents.shared.constants import PUBLISH_NOW_INTENT, TURN_INTENT_KEY
-    from tests.support.fakes.graph import FakeCtx
-
-    ctx = FakeCtx({TURN_INTENT_KEY: PUBLISH_NOW_INTENT, "posts": []})
-    events = [e async for e in v2_nodes.agent_entry_node(ctx, None)]
-    assert [e.actions.route for e in events] == ["PUBLISH_CONFIRMED"]
 
 
 async def test_a_typed_turn_goes_to_the_agent_with_a_scoped_chip(monkeypatch, no_board_read):

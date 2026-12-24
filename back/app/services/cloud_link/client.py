@@ -2,7 +2,7 @@
 
 import os
 import tempfile
-from typing import IO, Optional
+from typing import IO, Callable, Optional
 
 from urllib.parse import urlsplit
 
@@ -12,12 +12,16 @@ import httpx
 TIMEOUT = httpx.Timeout(60.0, connect=10.0)
 FILE_TIMEOUT = httpx.Timeout(300.0, connect=10.0)
 CHUNK = 1024 * 1024
+#: So much of a file comes between two looks at what else is due.
+STRETCH = 16 * CHUNK
 #: The largest file a copy takes from the cloud (a long clip is a few GB).
 MAX_FILE = 8 * 1024 ** 3
 
 #: Codes the key itself earns: nothing works until the user acts.
 KEY_REFUSED = "cloud_key_refused"
 UNREACHABLE = "cloud_unreachable"
+#: A 429 that only asks to slow down: every call waits, and the same one is made again.
+TOO_FAST = ("rate_limited", "http_429")
 
 
 class Unreachable(Exception):
@@ -58,7 +62,8 @@ def _refusal(answer: httpx.Response) -> Refused:
         body = {**detail, **{k: v for k, v in body.items() if k != "detail"}}
         detail = detail.get("message")
     code = KEY_REFUSED if answer.status_code == 401 else str(body.get("code") or f"http_{answer.status_code}")
-    return Refused(answer.status_code, code, str(body.get("message") or detail or "Postory Cloud refused this."))
+    return Refused(answer.status_code, code, str(
+        body.get("message") or body.get("upgrade_message") or detail or "Postory Cloud refused this."))
 
 
 #: Cloud addresses on this machine: the key never leaves it, so plain http is safe there.
@@ -94,10 +99,13 @@ class Cloud:
                 )
         except httpx.HTTPError as exc:
             raise Unreachable(type(exc).__name__) from exc
-        if answer.status_code >= 500 or answer.status_code == 429:
+        if answer.status_code >= 500:
             raise Unreachable(f"http {answer.status_code}")
         if answer.status_code >= 400:
-            raise _refusal(answer)
+            no = _refusal(answer)
+            if no.status == 429 and no.code in TOO_FAST:
+                raise Unreachable("http 429")
+            raise no  # a 429 with a code of its own (a full library, a day's uploads) is about that record alone
         if answer.status_code == 204:
             return {}
         try:
@@ -117,15 +125,16 @@ class Cloud:
         the stored file, so this waits as long as a file's bytes may."""
         return self.call("POST", f"/files/{file_id}/url", timeout=FILE_TIMEOUT)["url"]
 
-    def send_file(self, about: dict, body: IO[bytes]) -> dict:
-        """Put one file into the account's library: its document there."""
+    def send_file(self, about: dict, body: IO[bytes], between: Callable[[], None] = lambda: None) -> dict:
+        """Put one file into the account's library: its document there. ``between`` runs between the parts of a
+        large one, so a post due now does not wait for all of it."""
         started = self.call("POST", "/files", json=about)
         if started.get("doc"):
             return started["doc"]
         try:
             with http_client(timeout=FILE_TIMEOUT) as client:
                 if started.get("multipart"):
-                    self._send_parts(client, started["id"], body)
+                    self._send_parts(client, started["id"], body, between)
                 else:
                     body.seek(0)
                     sent = client.put(
@@ -137,10 +146,11 @@ class Cloud:
             raise _file_stuck("upload") from exc
         return self.call("POST", f"/files/{started['id']}/confirm")["doc"]
 
-    def _send_parts(self, client: httpx.Client, file_id: str, body: IO[bytes]) -> None:
+    def _send_parts(self, client: httpx.Client, file_id: str, body: IO[bytes], between: Callable[[], None]) -> None:
         plan = self.call("GET", f"/files/{file_id}/parts")
         size = body.seek(0, os.SEEK_END)
         for number, url in plan["upload_urls"].items():
+            between()
             start = (int(number) - 1) * plan["part_size"]
             length = min(plan["part_size"], size - start)
             body.seek(start)
@@ -148,8 +158,8 @@ class Cloud:
                 self._storage(url), content=_chunks(body, length), headers={"Content-Length": str(length)},
             ).raise_for_status()
 
-    def fetch_file(self, url: str, size: Optional[int]) -> IO[bytes]:
-        """A file of the account's library, spooled. The caller closes it."""
+    def fetch_file(self, url: str, size: Optional[int], between: Callable[[], None] = lambda: None) -> IO[bytes]:
+        """A file of the account's library, spooled. The caller closes it. ``between``: as in :meth:`send_file`."""
         url = self._storage(url)
         most = min(size, MAX_FILE) if size else MAX_FILE
         held = tempfile.SpooledTemporaryFile(max_size=8 * CHUNK)
@@ -163,6 +173,8 @@ class Cloud:
                     if held.tell() + len(chunk) > most:
                         raise _file_stuck("it is larger than it says")
                     held.write(chunk)
+                    if held.tell() // STRETCH > (held.tell() - len(chunk)) // STRETCH:
+                        between()
         except httpx.HTTPError as exc:
             held.close()
             raise _file_stuck("download") from exc

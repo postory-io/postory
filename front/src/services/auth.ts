@@ -313,13 +313,27 @@ export async function setPassword(
   });
 }
 
+let accountDeletionRunning = false;
+
+/**
+ * True while this tab's own `deleteAccount` is unanswered. The account is gone
+ * on the server before the answer arrives, so a poll's 401 in between is that
+ * deletion, not a dead session (AuthContext's refused-session check).
+ */
+export function isAccountDeletionRunning(): boolean {
+  return accountDeletionRunning;
+}
+
 /**
  * Delete user account permanently
  */
 export async function deleteAccount(): Promise<void> {
-  return apiRequest<void>("/api/auth/account", {
-    method: "DELETE",
-  });
+  accountDeletionRunning = true;
+  try {
+    return await apiRequest<void>("/api/auth/account", { method: "DELETE" });
+  } finally {
+    accountDeletionRunning = false;
+  }
 }
 
 /**

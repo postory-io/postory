@@ -2,15 +2,14 @@
  * The Studio page's calendar actions: a turn that ends on a calendar view
  * opens the work panel's Plan tab at that week — the panel, never a feed card — and
  * a receipt's Cancel calls the REST cancel directly (no chat turn), a delivery
- * already gone reading as "no longer scheduled" rather than an error. Publish now
- * asks first: the card's placing button sends a button turn naming its post, and
- * only the confirmation card's Publish now sends the `publish_now` turn with that
- * card's offer id.
+ * already gone reading as "no longer scheduled" rather than an error. The card's
+ * Publish now asks first, in a dialog naming the accounts; only its confirm sends the
+ * turn that publishes, on those accounts.
  */
 import { http, HttpResponse } from "msw";
 import { toast } from "sonner";
 import { beforeEach, expect, it, vi } from "vitest";
-import { screen, userEvent, waitFor } from "@/test/render";
+import { screen, userEvent, waitFor, within } from "@/test/render";
 import { api } from "@/test/msw/base";
 import { server } from "@/test/msw/server";
 import { setRouteParams } from "@/test/setup";
@@ -129,24 +128,6 @@ function sendRecorder(session: ReturnType<typeof wireSession>) {
   };
 }
 
-it("publishes only by the confirmation card's button, which sends its offer id", async () => {
-  const x = makeConnector({ platform: "x", platform_username: "me" });
-  const offer = {
-    kind: "publish_offer", offer_id: "o1", post_id: "d1", session_post_id: null, connection_ids: [x.id],
-    preview: "Tea, brewed slowly.", credits: 1, expires_at: new Date(Date.now() + 5 * 60_000).toISOString(),
-  };
-  const session = wireSession({ messages: [wire.user("publish it now"), agentWithCards("Ready to publish on X.", [offer])] });
-  const sends = sendRecorder(session);
-  server.use(...sessionHandlers({ session }).handlers, planHandler().handler, ...connectorHandlers([x]), sends.handler);
-  const user = userEvent.setup();
-  renderChatPage(<PostDetailPage />);
-
-  expect(await screen.findByText("Tea, brewed slowly.")).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Publish now" }));
-  await waitFor(() => expect(sends.bodies).toHaveLength(1));
-  expect(sends.bodies[0]).toMatchObject({ message: "Publish now", intent: "publish_now", offer_id: "o1" });
-}, 15000);
-
 it("keeps the newest reply's offer cards live when hidden thoughts precede them", async () => {
   const bsky = makeConnector({ platform: "bluesky", platform_username: "me.bsky.social" });
   const replyOffer = {
@@ -171,7 +152,8 @@ it("keeps the newest reply's offer cards live when hidden thoughts precede them"
 
   expect(await screen.findByTestId("reply-offer-card")).toBeInTheDocument();
   expect(screen.queryByTestId("reply-offer-closed")).toBeNull();
-  expect(screen.getByRole("button", { name: "Publish now" })).toBeEnabled();
+  // A publish offer of an old chat is a closed record.
+  expect(screen.queryByRole("button", { name: "Publish now" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Send" }));
   await waitFor(() => expect(sends.bodies).toHaveLength(1));
   expect(sends.bodies[0]).toMatchObject({
@@ -179,23 +161,37 @@ it("keeps the newest reply's offer cards live when hidden thoughts precede them"
   });
 }, 15000);
 
-it("sends the post card's Publish now… as a button turn naming that post, never a publish", async () => {
+it("asks before the post card's Publish now…, naming its accounts, and publishes to them only once confirmed", async () => {
   const x = makeConnector({ platform: "x", platform_username: "me" });
-  // On an account: a card on none has nowhere to publish (its Queue says "Pick a channel").
-  const board = wireSession({ posts: [wirePost("p1", { social_connection_id: x.id })] });
+  const th = makeConnector({ platform: "threads", platform_username: "me_th" });
+  const other = makeConnector({ platform: "bluesky", platform_username: "other.bsky.social" });
+  const board = wireSession({ posts: [wirePost("p1", {
+    social_connection_id: x.id, per_connection_settings: { [th.id]: { target: true } },
+  })] });
   const sends = sendRecorder(board);
-  server.use(...sessionHandlers({ session: board }).handlers, planHandler().handler, ...connectorHandlers([x]), sends.handler);
+  server.use(...sessionHandlers({ session: board }).handlers, planHandler().handler, ...connectorHandlers([x, th, other]), sends.handler);
   const user = userEvent.setup();
   renderChatPage(<PostDetailPage />);
+  const ask = async () => {
+    await user.click((await screen.findAllByRole("button", { name: "More ways to place this post" }))[0]);
+    await user.click(await screen.findByRole("menuitem", { name: "Publish now…" }));
+    return screen.findByRole("alertdialog");
+  };
 
-  await user.click((await screen.findAllByRole("button", { name: "More ways to place this post" }))[0]);
-  await user.click(await screen.findByRole("menuitem", { name: "Publish now…" }));
+  const dialog = await ask();
+  expect(dialog).toHaveTextContent("me_th");
+  expect(dialog).toHaveTextContent("2 selected channels");
+  expect(dialog).not.toHaveTextContent("other.bsky.social");
+  await user.click(within(dialog).getByRole("button", { name: "Not now" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(sends.bodies).toHaveLength(0);
+
+  await user.click(within(await ask()).getByRole("button", { name: "Publish now" }));
   await waitFor(() => expect(sends.bodies).toHaveLength(1));
   // The bubble reads "Publish now", not the menu's "Publish now…".
-  expect(sends.bodies[0]).toMatchObject({ message: "Publish now", intent: "offer_publish", post_ids: ["p1"] });
-  expect(sends.bodies[0].offer_id).toBeUndefined();
+  expect(sends.bodies[0]).toMatchObject({ message: "Publish now", intent: "offer_publish", post_ids: ["p1"], connection_ids: [x.id, th.id] });
+  expect(screen.queryByRole("alertdialog")).toBeNull();
 }, 15000);
-
 
 it("lists what holds the card's Queue in the composer's issues badge, each row a way to its fix", async () => {
   const th = makeConnector({ platform: "threads", platform_username: "me_th" });

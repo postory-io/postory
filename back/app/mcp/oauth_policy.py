@@ -58,10 +58,25 @@ def valid_resource(resource: object) -> bool:
     return resource is None or resource in mcp_resources() or resource in directory_resources()
 
 
+#: The two apps that receive the code on an address of their own scheme, so not https: Cursor (which Grok Bot's
+#: connectors run on) and the Grok Bot app. A client that lists one among its callbacks was refused whole, since
+#: every callback must pass. These two addresses only — no other scheme, host, path or query. A scheme sent in
+#: capitals is the same address (RFC 3986 §3.1): the SDK lowercases it, and the code goes to the one listed here.
+#: Another program on the machine can claim such a scheme; the code alone is useless to it, for the token exchange
+#: needs the PKCE verifier (S256, required by the SDK). The consent page holds the same two
+#: (front/src/lib/mcpCallback.ts).
+NATIVE_CALLBACKS = frozenset({
+    "cursor://anysphere.cursor-mcp/oauth/callback",
+    "grokbot://mcp/oauth/callback",
+})
+
+
 def safe_callback(value: object) -> bool:
-    """HTTPS or exact loopback HTTP only; never normalize an unsafe raw URL."""
+    """HTTPS, exact loopback HTTP, or one of ``NATIVE_CALLBACKS``; never normalize an unsafe raw URL."""
     if not isinstance(value, str) or not value or len(value) > 4096:
         return False
+    if value in NATIVE_CALLBACKS:
+        return True
     if any(ord(char) <= 32 or ord(char) == 127 for char in value):
         return False
     if "\\" in value or "#" in value:
@@ -74,7 +89,7 @@ def safe_callback(value: object) -> bool:
             return False
         if url.scheme == "https":
             return True
-        # Literal loopback only; no alternate numeric IPs or native schemes.
+        # Literal loopback only; no alternate numeric IPs, no other native scheme.
         return url.scheme == "http" and url.hostname in {"localhost", "127.0.0.1", "::1"}
     except (ValueError, TypeError):
         return False

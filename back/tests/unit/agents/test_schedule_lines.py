@@ -86,11 +86,8 @@ def test_a_day_with_several_posts_asks_which_listing_them():
     assert "- c7\n- …and 6 more" in many and "c8" not in many
 
 
-def test_a_repeat_move_says_it_is_already_set_and_a_timeless_retry_offers_both():
+def test_a_repeat_move_says_it_is_already_set():
     assert line("already_set", ok=True, board_n=1, at=AT) == "Post 1 is already set for Mon Nov 23, 9:00."
-    assert line("publish_offered", ok=True, board_n=2, params={"retry": True}) == \
-        'Retry post 2 now or at a time? Press Publish now below, or say "retry post 2 at 18:00" to re-schedule.'
-    assert line("publish_offered", ok=True, board_n=2).startswith("Post 2 is ready to publish")
 
 
 def test_a_time_gone_today_proposes_tomorrow_at_that_time():

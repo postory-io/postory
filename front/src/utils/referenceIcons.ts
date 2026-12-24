@@ -80,6 +80,7 @@ export const aiModelIcons: Record<string, IconType | LucideIcon> = {
   chatgpt: RiOpenaiFill,
   luna: RiOpenaiFill,
   "gemini-pro": SiGoogle,
+  "gemini-helium": SiGoogle,
   "gemini-flash": SiGoogle,
   "gemini-flash-3-5": SiGoogle,
   "gemini-flash-lite": SiGoogle,

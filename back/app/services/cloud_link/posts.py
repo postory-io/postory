@@ -241,6 +241,7 @@ def give(x: Exchange, post_id) -> None:
     change = {"kind": POST, "id": str(post_id) if there else None, "key": str(post_id), "deliveries": asks}
     if changed:
         records.send_needs(x, POST, here["content"])
+        change["deliveries"] = deliveries.asks(x, post_id, agreed)  # by the ids its files have there now
         change.update(
             content=for_cloud(x, here["content"]), base_rev=(row.remote_rev or NEVER_READ) if there else None, unseen=x.unseen)
     change["status"] = here["status"]
@@ -258,11 +259,7 @@ def _cancel_there(x: Exchange, post_id: UUID, row: SyncAlias, here: dict, cancel
     answer = _push(x, change)
     # Only the deliveries are agreed: what the post says there was not taken here, so its version is not.
     again = deliveries.refuse(x, post_id, answer.get("deliveries") or {})
-    for row_id in cancel:
-        if row_id not in again:
-            agreed.pop(row_id, None)
-            if row_id in asked:
-                agreed[row_id] = asked[row_id]
+    deliveries.taken_back(agreed, asked, cancel, again)
     row = x.alias(POST, post_id)
     if row is not None:
         row.deliveries = agreed
@@ -291,11 +288,7 @@ def _read_answer(x: Exchange, post_id: UUID, change: dict, answer: dict, agreed:
     for ask in change["deliveries"]["set"]:
         if ask["id"] not in refusals:
             agreed[ask["id"]] = asked[ask["id"]]
-    for row_id in change["deliveries"]["cancel"]:
-        if row_id not in again:
-            agreed.pop(row_id, None)
-            if row_id in asked:
-                agreed[row_id] = asked[row_id]
+    deliveries.taken_back(agreed, asked, change["deliveries"]["cancel"], again)
     agreed = deliveries.settle(x, post_id, doc, agreed)
     agreed = deliveries.add_missing(x, post_id, doc, agreed)
     deliveries.settle_post(x, post_id, doc)
@@ -334,14 +327,15 @@ def _retire(x: Exchange, post_id: UUID, row: SyncAlias, here: dict) -> None:
 
 
 def refused(x: Exchange, post_id, no: Refused) -> None:
-    """The cloud did not take the post: what waits to go out from it fails here at once. Commits."""
+    """The cloud did not take the post: what waits to go out from it fails here at once, or, when the same
+    is asked again later, once its time is well past. Commits."""
     x.db.rollback()
-    if no.code not in deliveries.TRANSIENT:
-        row = x.alias(POST, post_id)
-        agreed = (row.deliveries if row else None) or {}
-        for row_id, delivery in deliveries.rows(x, post_id).items():
-            if deliveries.is_live(delivery) and agreed.get(row_id) != deliveries.state(x, delivery):
-                deliveries.fail(x, delivery, no.code, no.message)
+    row = x.alias(POST, post_id)
+    agreed = (row.deliveries if row else None) or {}
+    for row_id, delivery in deliveries.rows(x, post_id).items():
+        if deliveries.is_live(delivery) and agreed.get(row_id) != deliveries.state(x, delivery) \
+                and (no.code not in deliveries.TRANSIENT or deliveries.overdue(delivery)):
+            deliveries.fail(x, delivery, no.code, no.message)
     x.refused(POST, post_id, no.code, no.message)
 
 

@@ -1,15 +1,15 @@
 import { StrictMode } from "react";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { renderWith } from "@/test/render/providers";
 import { stubLocation } from "@/test/fakes/browser";
 import { makeUser } from "@/test/factories/user";
 import { ApiError } from "@/services/api";
-import { verifyEmail } from "@/services/auth";
+import { setPassword, verifyEmail } from "@/services/auth";
 import VerifyEmailPage from "./page";
 
-vi.mock("@/services/auth", () => ({ verifyEmail: vi.fn() }));
+vi.mock("@/services/auth", () => ({ verifyEmail: vi.fn(), setPassword: vi.fn() }));
 
 const spent = () => new ApiError(404, "Invalid or expired verification token");
 
@@ -95,4 +95,35 @@ it("tells anyone but the signed-in account itself where to open a confirmation l
   expect(await screen.findByText("Open this link in the browser where you are signed in to this account.")).toBeInTheDocument();
   expect(screen.queryByText("Request a new verification email")).not.toBeInTheDocument();
   expect(location.replace).not.toHaveBeenCalled();
+});
+
+it("asks for a new password where the link was opened outside the registering browser, then goes on", async () => {
+  const location = stubLocation("http://localhost:3000/verify-email#token=elsewhere");
+  vi.mocked(verifyEmail).mockResolvedValueOnce({
+    access_token: "t", token_type: "bearer", requires_welcome: true, needs_password: true,
+  });
+  vi.mocked(setPassword).mockResolvedValueOnce({ message: "ok" });
+
+  renderWith(<VerifyEmailPage />, { auth: true });
+
+  expect(await screen.findByTestId("verify-set-password")).toBeInTheDocument();
+  expect(location.replace).not.toHaveBeenCalled();
+  const typed = { new_password: "An0ther-Passw0rd!", new_password_confirm: "An0ther-Passw0rd!" };
+  fireEvent.change(screen.getByLabelText("New Password"), { target: { value: typed.new_password } });
+  fireEvent.change(screen.getByLabelText("Confirm Password"), { target: { value: typed.new_password_confirm } });
+  fireEvent.click(screen.getByRole("button", { name: "Set Password" }));
+
+  await waitFor(() => expect(location.replace).toHaveBeenCalledWith("/welcome"));
+  expect(vi.mocked(setPassword).mock.calls[0][0]).toEqual(typed);
+});
+
+it("lets them go on without a new password", async () => {
+  const location = stubLocation("http://localhost:3000/verify-email#token=elsewhere");
+  vi.mocked(verifyEmail).mockResolvedValueOnce({ access_token: "t", token_type: "bearer", needs_password: true });
+
+  renderWith(<VerifyEmailPage />, { auth: true });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Skip for now" }));
+  expect(location.replace).toHaveBeenCalledWith("/app");
+  expect(setPassword).not.toHaveBeenCalled();
 });

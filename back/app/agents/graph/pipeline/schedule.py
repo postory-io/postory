@@ -12,10 +12,8 @@ found once per turn: the planner fills ``SchedulePlan.find`` instead of an
 op, apply runs it over all the user's posts (``services/post_finder``), appends the
 candidates to the numbered list and routes back here (``FIND``) for the planner to pick
 by meaning. A delete never deletes: it offers the archive (``archive_offer``), and the
-offer's click archives. Publish now (``intent="publish_now"`` + ``offer_id``): a
-``publish_now`` op only offers it (``services/studio_publish.offer``, one card per reply),
-and the card's click alone dispatches (``publish_confirmed_node``) — a typed "yes" never
-does. The post card's placing button (``queue_post`` / ``offer_publish`` / ``save_post``)
+offer's click archives. A ``publish_now`` op publishes at once, with no confirmation card
+(``services/studio_publish.publish``). The post card's placing button (``queue_post`` / ``offer_publish`` / ``save_post``)
 is a plan built in code for that one board post (``button_plan``).
 
 **Dev stub** (``settings.studio_stub_turn``, a local stack's override only; a test
@@ -47,7 +45,6 @@ from app.agents.graph.pipeline.schedule_ops import (  # noqa: F401 — resolve_t
     run_plan,
     take_archive_entries,
     take_board_posts,
-    take_offer,
 )
 from app.agents.graph.pipeline.schedule_board import settle_board
 from app.agents.graph.pipeline.schedule_planner_prompt import _SCHEDULE_PLANNER_INSTRUCTION
@@ -75,13 +72,10 @@ from app.agents.shared.consultant_blocks import TURN_CLOCK_KEY
 from app.agents.shared.constants import (
     NO_REPLAN_KEY,
     OFFER_PUBLISH_INTENT,
-    PREV_PUBLISH_OFFER_KEY,
-    PUBLISH_OFFER_KEY,
     QUEUE_POST_INTENT,
     SAVE_POST_INTENT,
     TURN_CONNECTION_IDS_KEY,
     TURN_INTENT_KEY,
-    TURN_OFFER_ID_KEY,
     TURN_POST_IDS_KEY,
 )
 from app.agents.shared.event_authors import SCHEDULE_PLANNER_NAME
@@ -391,9 +385,6 @@ async def schedule_apply_node(ctx: Context, node_input: Any):
 
 def _settled(state: Any, results: list[dict], saved: dict[str, str]) -> Event:
     """The turn's results onto the board and state (offers, opened posts, numbers, placement), for finalize."""
-    made = take_offer(results)
-    if made is not None:
-        state[PUBLISH_OFFER_KEY] = made
     if board_posts := take_board_posts(results):  # an opened calendar post, a copy, a restored card: numbered below
         from app.services.post_restore_order import insert_restored_post
 
@@ -425,51 +416,11 @@ async def chat_account_names(state: Any) -> None:
     state[SCHEDULE_ACCOUNTS_KEY] = {cid: name.split(" ")[0] for cid, name in names.items()}
 
 
-def confirm_offer(user_id: str, made: Any, offer_id: Optional[str]) -> list[dict]:
-    """``studio_publish.confirm`` for the user (worker thread): the click's results."""
-    import uuid as uuid_mod
-
-    from app.database import SessionLocal
-    from app.models.user import User
-    from app.services import studio_publish
-
-    db = SessionLocal()
-    try:
-        user = db.get(User, uuid_mod.UUID(str(user_id)))
-        if user is None:
-            return []
-        return [r.as_dict() for r in studio_publish.confirm(db, user, made, offer_id)]
-    finally:
-        db.close()
-
-
-async def publish_confirmed_node(ctx: Context, node_input: Any):
-    """The Publish now click: publish exactly what the previous reply's card offered,
-    re-checked (``services/studio_publish.confirm``). No model runs; the click is the
-    request, and only the click — a typed "yes" goes through the router and at most
-    offers again."""
-    state = ctx.state
-    user_id = state.get("_user_id")
-    if user_id:
-        # The accounts' names, for the reply's "on X, Bluesky" (as schedule_context).
-        await chat_account_names(state)
-    results = await asyncio.to_thread(
-        confirm_offer, user_id, state.get(PREV_PUBLISH_OFFER_KEY), state.get(TURN_OFFER_ID_KEY),
-    ) if user_id else []
-    number_results(state, results)
-    settle_board(state, results)
-    state[TURN_ACTIONS_KEY] = results
-    logger.info("[GRAPH:schedule] publish click %s", [(r["op"], r["code"]) for r in results])
-    return Event(output={"actions": len(results)})
-
-
 __all__ = [
     "BUTTON_ACTIONS",
     "NOT_FOUND_ANYWHERE",
     "button_plan",
     "chat_account_names",
-    "confirm_offer",
-    "publish_confirmed_node",
     "create_schedule_planner",
     "run_search",
     "schedule_apply_node",

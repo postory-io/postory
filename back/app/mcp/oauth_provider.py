@@ -103,6 +103,15 @@ class PostoryRefreshToken(RefreshToken):
     grant_id: str = ""
 
 
+def _refused_callbacks(client) -> str:
+    """``scheme://host`` of each callback ``safe_callback`` turns away."""
+    out = []
+    for uri in client.redirect_uris or ():
+        if not safe_callback(str(uri)):
+            out.append(f"{getattr(uri, 'scheme', '')}://{getattr(uri, 'host', '') or ''}"[:80])
+    return ", ".join(out[:5]) or "none sent"
+
+
 class PostoryOAuthProvider(OAuthProvider):
     def __init__(self) -> None:
         super().__init__(
@@ -155,8 +164,12 @@ class PostoryOAuthProvider(OAuthProvider):
 
     async def register_client(self, client_info: OAuthClientInformationFull) -> None:
         if not safe_client(client_info):
+            # Scheme and host only (a callback can carry per-install tokens): what an app we turn away sent is
+            # the one thing that tells us which to support (was found in another server's bug report).
+            logger.info("mcp register refused: callback %s", _refused_callbacks(client_info))
             raise RegistrationError(
-                error="invalid_redirect_uri", error_description="Unsafe callback URL"
+                error="invalid_redirect_uri",
+                error_description="Unsafe callback URL: each redirect_uri must be https, or http on localhost or 127.0.0.1",
             )
         # /register is unauthenticated — cap what may reach the table.
         if (

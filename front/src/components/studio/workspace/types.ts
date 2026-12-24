@@ -8,7 +8,7 @@
 import type { ConnectorResponse } from "@/types/connector";
 import { accountLabel } from "@/lib/platformNames";
 import type { PlanRowFacts } from "@/services/studioPlan";
-import type { PublishPreview, StudioPaceWarning } from "@/types/session";
+import type { PublishPreview } from "@/types/session";
 
 export type StudioAccountRef = Pick<
   ConnectorResponse,
@@ -68,19 +68,13 @@ export interface ActionReceiptView {
   status?: "draft" | "scheduled" | "archived" | null;
 }
 
-/** The one big card in the chat: the confirmation before an immediate publish. */
+/** What an old chat's publish confirmation card offered. */
 export interface PublishOfferView {
-  offerId: string;
-  postId: string;
   accountIds: string[];
   previewText: string;
-  /** Each version when the accounts get different ones: shown block by block instead of `previewText`. */
+  /** Each version when the accounts got different ones: shown block by block instead of `previewText`. */
   previews?: PublishPreview[];
   credits: number;
-  /** Accounts posted to too recently: shown as a warning, Publish now still works. */
-  paceWarnings?: StudioPaceWarning[];
-  /** When every warned account is paced again: the gentler "Schedule at" button. */
-  scheduleAt?: string | null;
 }
 
 export type PlanItemKind = "slot" | "scheduled" | "draft";

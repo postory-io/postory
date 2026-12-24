@@ -273,6 +273,18 @@ describe("(auth) layout", () => {
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 
+  it.each(["/reset-password", "/forgot-password"])(
+    "keeps a signed-in person on %s: an emailed reset link, and the way to a new one",
+    async (path) => {
+      setPathname(path);
+
+      renderLayout(AuthLayout, { user: makeUser() });
+
+      await waitFor(() => expect(screen.getByText("protected content")).toBeInTheDocument());
+      expect(mockRouter.replace).not.toHaveBeenCalled();
+    },
+  );
+
 
   it("holds the form's place while loading, and the showcase never flashes", () => {
     renderLayout(AuthLayout, { user: null, isLoading: true });

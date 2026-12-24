@@ -65,7 +65,7 @@ export interface AllReferences {
   socialMediaPlatforms: ReferenceItem[];
   translations: LanguageItem[];
   /** The model the chat composer opens on, read live by the backend: Sonnet while an
-   * Anthropic key can serve it, else ChatGPT 6.2 Sol. */
+   * Anthropic key can serve it, else Gemini Helium. */
   defaultModelSlug?: string | null;
   /** The local subscription sections, in menu order; absent when there are none. */
   modelSections?: ModelSection[];

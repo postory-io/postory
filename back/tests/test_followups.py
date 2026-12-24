@@ -190,7 +190,7 @@ def test_a_restore_by_words_of_a_post_on_no_account_takes_its_deliverys_account(
 @pytest.mark.integration
 def test_publish_now_of_a_post_on_no_account_queued_on_one_takes_that_account(db, user, fake_redis, monkeypatch):
     """Minor: "publish it now" on a board post with no account of its own, queued on one
-    account, offers that account (the best guess), never "which X account?" nor the chat's own."""
+    account, goes to that account (the best guess), never "which X account?" nor the chat's own."""
     from app.agents.graph.pipeline.schedule_ops import _Run
     from app.agents.graph.pipeline.schedule_schemas import ScheduleOp
     from app.services import studio_publish
@@ -202,10 +202,10 @@ def test_publish_now_of_a_post_on_no_account_queued_on_one_takes_that_account(db
     db.commit()
     card["social_connection_id"] = None
     state = {"posts": [card], "_user_id": str(user.id), "social_connection_id": str(linkedin.id)}
-    offered: list = []
-    monkeypatch.setattr(studio_publish, "offer",
-                        lambda db, user, post, accounts, **kw: offered.append(list(accounts)) or ([], None))
+    went: list = []
+    monkeypatch.setattr(studio_publish, "publish",
+                        lambda db, user, post, accounts, **kw: went.append(list(accounts)) or [])
 
     _Run(db, user, state).op_publish_now(ScheduleOp(action="publish_now"), "board", card)
 
-    assert offered == [[str(x.id)]]  # was [linkedin]: the chat's account, the post never queued there
+    assert went == [[str(x.id)]]  # was [linkedin]: the chat's account, the post never queued there

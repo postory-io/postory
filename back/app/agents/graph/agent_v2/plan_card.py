@@ -74,7 +74,6 @@ async def plan_card_after_reads(callback_context: Any, llm_response: Any) -> Non
         return None
     result = await asyncio.to_thread(lambda: plan_result(state, reads, chat_clock(state)))
     if result is not None:
-        # No state: a publish offer kept from an earlier turn is not this reply's card.
         log_cards(state, build_cards({}, [result]))
     return None
 

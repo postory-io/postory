@@ -307,7 +307,7 @@ async def run_x_background_analysis(
 
     ``skip_enrichment=True`` is accepted for signature compatibility with the
     Threads/Bluesky runners and with this module's own callers (Profile
-    Audit, refetch-all). It is inert on X: the bio
+    Audit). It is inert on X: the bio
     rewrite and the voice embeddings moved out of this runner entirely — the
     voice is rebuilt from the X archive by ``x_data.voice.refresh_voice_if_due``
     after an ingestion, never by a scan refresh.

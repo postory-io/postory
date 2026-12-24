@@ -76,7 +76,7 @@ STUB_INTENTS = ("SCHEDULE", "CREATE", "EDIT")
 WRITER_INTENTS = ("CREATE", "EDIT")
 #: Button intents whose turn no model reads: with the stub on they still run the graph.
 GRAPH_BUTTON_INTENTS = (
-    "archive_posts", "publish_now", "queue_post", "offer_publish", "save_post",
+    "archive_posts", "queue_post", "offer_publish", "save_post",
     "generate_image", "format_post",
 )
 

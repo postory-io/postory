@@ -324,7 +324,7 @@ def call_provider(
     options = dict(images=images, resolution=resolution, client=client, examples=examples)
     if (instead := openrouter_standin.draw_instead(prompt, model, aspect, **options)) is not None:
         return instead
-    access = ai_access.openrouter()
+    access = ai_access.openrouter_media()
     if access is None:
         logger.error("AI image: OPENROUTER_API_KEY is not set", extra={"failure_kind": "ai_image_provider"})
         raise ImageFailure(PROVIDER_UNAVAILABLE)

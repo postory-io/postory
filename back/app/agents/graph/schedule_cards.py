@@ -1,7 +1,7 @@
 """The SCHEDULE reply's cards (split from ``schedule_finalize``, which re-exports them).
 
 What happened goes on the reply as cards (``ChatMessage.cards``: one receipt line each,
-the Plan tab for a calendar view, a failure's way out, the publish offer), logged with
+the Plan tab for a calendar view, a failure's way out), logged with
 the time they were made in ``ACTION_CARDS_LOG_KEY`` and bound to this reply by timestamp,
 as ``_kb_sources_log`` is (``services/sessions/detail.py``). Code alone builds them: the
 reply's words, whoever writes them (``schedule_reply``), never add or drop one.
@@ -12,7 +12,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from app.agents.shared.constants import ACTION_CARDS_LOG_KEY, PUBLISH_OFFER_KEY
+from app.agents.shared.constants import ACTION_CARDS_LOG_KEY
 from app.mcp.reconnect import RECONNECT_CODES
 
 #: How many replies' cards the log keeps (older replies lose their receipts).
@@ -83,7 +83,7 @@ def build_cards(state: Any, results: list[dict]) -> list[dict]:
                           "connection_ids": base["connection_ids"]})
         elif r.get("ok") and code == "publishing":
             params = r.get("params") or {}
-            cards.append({"kind": "publish_status", "action": "publish_now", "offer_id": params.get("offer_id"),
+            cards.append({"kind": "publish_status", "action": "publish_now",
                           "task_ids": [str(i) for i in params.get("task_ids") or [] if i], **base})
         elif not r.get("ok") and (code in _PACE and r.get("post_id") or r.get("op") == "publish_now"
                                   or _needs_reconnect(r)):
@@ -91,11 +91,6 @@ def build_cards(state: Any, results: list[dict]) -> list[dict]:
             cards.append({"kind": "failure", "action": r.get("op"), "code": code,
                           "next_allowed_at": r.get("next_allowed_at"), "issues": r.get("issues") or [],
                           **({"reconnect": True} if _needs_reconnect(r) else {}), **base})
-    from app.services import studio_publish
-
-    offer_card = studio_publish.card(state.get(PUBLISH_OFFER_KEY))
-    if offer_card is not None:
-        cards.append(offer_card)
     return cards
 
 

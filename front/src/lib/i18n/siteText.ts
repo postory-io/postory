@@ -36,7 +36,7 @@ export const midSentence = (label: string, locale: Locale): string => (locale ==
 /** Fields that name things for the code; the rest of a content object is text. */
 const CODE_KEYS = new Set([
   "id", "key", "slug", "kind", "href", "src", "slot", "ref", "signupRef", "canonical", "icon", "mark", "mode", "type",
-  "platform", "network", "networks", "rowNetworks", "related", "brand", "className", "ratio", "placement", "code", "command",
+  "platform", "network", "networks", "rowNetworks", "related", "brand", "className", "ratio", "placement", "code", "command", "tool",
   // schema.org's own words
   "@type", "@id", "applicationCategory", "applicationSubCategory", "operatingSystem", "priceCurrency", "availability",
 ]);

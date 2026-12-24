@@ -86,24 +86,14 @@ TRANSLATE_INTENT = "translate"
 # deletes a post forever.
 ARCHIVE_OFFER_KEY = "_archive_offer"
 PREV_ARCHIVE_OFFER_KEY = "_prev_archive_offer"
-# The publish-now confirmation a Studio reply offers: {"offer_id",
-# "post_id", "session_post_id", "target_ids", "targets": [{"connection_id", "token",
-# "content_digest", "credits"}], "content_digest", "credits", "preview", "expires_at"} —
-# one preflight and one spend token per account (`services/studio_publish.offer`). Only
-# its card's click publishes: PUBLISH_NOW_INTENT with the offer's id (TURN_OFFER_ID_KEY),
-# routed to `graph/pipeline/schedule.publish_confirmed_node` with no model; a typed "yes"
-# never does. Rotated like the others, so only the reply that made it can be spent.
-PUBLISH_OFFER_KEY = "_publish_offer"
-PREV_PUBLISH_OFFER_KEY = "_prev_publish_offer"
-PUBLISH_NOW_INTENT = "publish_now"
 # The Send click of a `reply_offer` card: the offer's id (TURN_OFFER_ID_KEY)
 # and the selected, possibly edited replies (`services/studio_replies.TURN_REPLIES_KEY`),
 # routed past the router to `studio_replies.confirm`; a typed "yes" never sends a reply.
 REPLY_SEND_INTENT = "reply_send"
 TURN_OFFER_ID_KEY = "_turn_button_offer_id"
 # The Studio post card's placing button ("Queue ▾"): queue the board post in
-# TURN_POST_IDS_KEY to its accounts' next free slot, offer to publish it now (the same
-# confirmation as above) or save it as a draft — a plan built in code, no model
+# TURN_POST_IDS_KEY to its accounts' next free slot, publish it now (the
+# card's dialog named the accounts and the user confirmed) or save it as a draft — a plan built in code, no model
 # (`graph/pipeline/schedule.button_plan`).
 QUEUE_POST_INTENT = "queue_post"
 OFFER_PUBLISH_INTENT = "offer_publish"

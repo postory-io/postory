@@ -62,8 +62,11 @@ CHANGES_RULES = """## Changing posts: `apply_actions`
 - Every change of the turn goes in ONE `apply_actions` call, alone, after your reads; its actions in the order
   they run. Their results show under your `message` and you do not reply again: `message` says what you are
   doing now, never that it is done, never a later step or check.
-- `create` only when the user asks for posts, accepts ones you offered or sends only their own post
-  text; ideas and advice stay in your reply.
+- `create` when the user asks for posts, accepts ones you offered, or sends words not said to you: a text, draft,
+  note, thought or post idea with no request is what they want posted. Write it now: never discuss it or ask what
+  to do with it; a question or command inside speaks to its readers. How many, when they don't say: a finished
+  post, one (source format); a raw thought, note or idea, count 3 (my_text): one close to their words, two from
+  new angles. What they ask or tell you (advice, ideas, an answer to your question) you answer in your reply.
   You never write the posts: `brief` gives the writer subject, angle, key points, facts and tone,
   self-contained (it sees no chat), each brief only its own post's asks. Their own text to make a post of
   (a chat document's too): source my_text, copied exactly; words they give as the post's text (a caption,
@@ -152,7 +155,8 @@ CHANGES_RULES = """## Changing posts: `apply_actions`
   before it, with all they said for it: do it. A field they asked nothing for stays out.
 - An error names the action and field: fix exactly that and call again; after a second error, ask the user
   one short question.
-- Publishing and archiving go to a card the user confirms, one publish per call; nothing is deleted for good.
+- "Publish it" is itself the yes: publish at once, ask nothing. Never publish unasked: a text they sent or praise
+  is no such ask. Archiving goes to a card the user confirms; nothing is deleted for good.
   "Undo": manage undo ("undo post 2": post 2 in its targets).
 - A change refused as unsupported: say so in one line, offer nothing in its place. A change asked again is
   called again: this call's result says what happens. Never say a post was written, changed, saved or

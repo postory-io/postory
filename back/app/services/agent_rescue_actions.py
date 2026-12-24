@@ -27,7 +27,7 @@ def rescue_actions(session_id: str, state: dict, delta: dict[str, Any], reason: 
     from app.agents.graph.pipeline.schedule_ops import SCHEDULE_ACCOUNTS_KEY, take_board_posts
     from app.agents.graph.pipeline.schedule_targets import number_results
     from app.agents.graph.schedule_finalize import build_cards, log_cards
-    from app.agents.shared.constants import ACTION_CARDS_LOG_KEY, PUBLISH_OFFER_KEY
+    from app.agents.shared.constants import ACTION_CARDS_LOG_KEY
     from app.agents.tools.in_progress import get_in_progress_actions, wait_until_idle
     from app.services.post_restore_order import insert_restored_post
 
@@ -54,7 +54,7 @@ def rescue_actions(session_id: str, state: dict, delta: dict[str, Any], reason: 
     settle_board(view, results)
     # A card the turn already logged (its finalize ran before it died) is not logged twice.
     logged = {_card_key(c) for e in view.get(ACTION_CARDS_LOG_KEY) or [] for c in e.get("cards") or []}
-    cards = [c for c in build_cards({**view, PUBLISH_OFFER_KEY: None}, results)
+    cards = [c for c in build_cards(view, results)
              if _card_key(c) not in logged]
     log_cards(view, cards)
     for key in keys:

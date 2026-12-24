@@ -48,14 +48,12 @@ export interface StudioActionCardsProps {
   onScheduleAt: (card: ActionCard) => void;
   /** An image offer's Generate (the image turn) and Options… (the chat's AI image dialog); none = read-only. */
   imageOffers?: ImageOfferActions;
-  /** A publish confirmation's Publish now: the click turn that spends its offer. */
-  onPublishNow?: (card: ActionCard) => void;
+  /** A failed publish line offers its Retry; off = read-only. */
+  canRetryPublish?: boolean;
   /** Offers a later click spent (their status shows under that reply): the card is gone. */
   spentOffers?: ReadonlySet<string>;
   /** The newest offer of each part of a video in parts: still live after later replies. */
   liveSeriesOffers?: ReadonlySet<string>;
-  /** The offer whose Publish now was just pressed: its card shows Publishing while the turn runs. */
-  publishingOffer?: string | null;
   /** An image turn's result (`kind: "image"`): its Edit, Regenerate, Try again; none = read-only. */
   imageActions?: ImageCardActions;
   /** Posts on the board now (an image card with none offers to write one). */
@@ -109,9 +107,8 @@ export function receiptKey(card: ActionCard): string {
  * reply offers is an `ImageOfferLine`: its Generate sends the image turn, Options…
  * opens the chat's AI image dialog. An image turn's result (`image`) is its own card
  * (`ImageResultCard`).
- * Publish now asks first: the reply's one confirmation card (preview, price,
- * Publish now) is the only thing that publishes; its click's reply shows each
- * account's delivery until it settles.
+ * A post published now shows each account's delivery until it settles; an old chat's
+ * publish offer (it asked by a card until 12-23) is a closed record.
  */
 export function StudioActionCards({
   sessionId,
@@ -126,10 +123,9 @@ export function StudioActionCards({
   onCancel,
   onScheduleAt,
   imageOffers,
-  onPublishNow,
+  canRetryPublish = false,
   spentOffers,
   liveSeriesOffers,
-  publishingOffer,
   imageActions,
   postCount = 0,
   postIds,
@@ -277,17 +273,12 @@ export function StudioActionCards({
               key={key}
               card={card}
               accounts={accounts}
-              live={latest && !!onPublishNow}
-              publishing={publishingOffer === card.offerId}
-              disabled={disabled}
-              onConfirm={onPublishNow}
-              onScheduleAt={onPublishNow ? onScheduleAt : undefined}
             />
           );
         }
         if (card.kind === "publish_status") {
           const boardGoing = !!goingPosts && [card.sessionPostId, card.postId].some((id) => !!id && goingPosts.has(id));
-          return <PublishStatusLine key={key} card={card} accounts={accounts} sessionId={sessionId} boardGoing={boardGoing} onSettled={onPublishSettled} canRetry={!!onPublishNow} disabled={disabled} onReview={() => onOpenReceipt(card)} outcomes={publishOutcomes} />;
+          return <PublishStatusLine key={key} card={card} accounts={accounts} sessionId={sessionId} boardGoing={boardGoing} onSettled={onPublishSettled} canRetry={canRetryPublish} disabled={disabled} onReview={() => onOpenReceipt(card)} outcomes={publishOutcomes} />;
         }
         if (card.kind === "failure" && (card.action === "publish_now" || card.reconnect)) {
           return <PublishRefusalLine key={key} card={card} accounts={accounts} />;

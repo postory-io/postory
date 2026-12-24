@@ -605,12 +605,12 @@ async def test_the_next_turn_reads_the_batch_it_made_as_text(v2_root):
     assert any("Here is your post." in t for t in flat)                     # the batch's result, quoted
 
 
-async def test_a_second_publish_in_one_batch_is_said_not_carded(monkeypatch):
+async def test_every_publish_of_a_batch_runs(monkeypatch):
     ran: list = []
 
     async def publish(ctx, action, made=None):
         ran.append(action.target)
-        yield ActionResult(ok=True, noop=False, text="Confirm to publish.")
+        yield ActionResult(ok=True, noop=False, text=f"Publishing post {action.target} now.")
 
     async def english(state, text, **kw):
         return text
@@ -619,8 +619,8 @@ async def test_a_second_publish_in_one_batch_is_said_not_carded(monkeypatch):
     monkeypatch.setattr("app.agents.graph.reply_language.localize_reply", english)
     state = _batch_state([{"kind": "publish", "target": "1"}, {"kind": "publish", "target": "2"}])
     events = [e async for e in executor.executor_node(FakeCtx(state, invocation_id="i1"), None)]
-    assert ran == ["1"]
-    assert _texts(events)[-1] == "Confirm to publish.\n\n" + executor.ONE_PUBLISH_LINE
+    assert ran == ["1", "2"]
+    assert _texts(events)[-1] == "Publishing post 1 now.\n\nPublishing post 2 now."
 
 
 @pytest.mark.parametrize("instructed, reply", [("Ukrainian", "Ukrainian"), ("", "English"), ("Russian", "English")])

@@ -66,7 +66,6 @@ from app.agents.graph.pipeline.planner import create_post_planner
 from app.agents.graph.pipeline.schedule import (
     button_intent_of,
     create_schedule_planner,
-    publish_confirmed_node,
     schedule_apply_node,
     schedule_context_node,
     stub_plan,
@@ -83,7 +82,7 @@ from app.agents.graph.routing import ASSIST_ROUTE, route_mapper_node
 from app.agents.graph.intent_router import create_intent_router
 from app.agents.graph.summaries import build_conversation_tail, build_posts_summary
 from app.agents.shared.constants import (
-    ARCHIVE_POSTS_INTENT, FORMAT_POST_INTENT, GENERATE_IMAGE_INTENT, PUBLISH_NOW_INTENT,
+    ARCHIVE_POSTS_INTENT, FORMAT_POST_INTENT, GENERATE_IMAGE_INTENT,
     REPLY_SEND_INTENT,
 )
 from app.agents.shared import turn_skills
@@ -151,10 +150,6 @@ async def entry_shortcut(ctx: Context) -> Optional[Event]:
         # The archive offer's button: the click is the whole request, no model reads it.
         state["_turn_intent"] = "SCHEDULE"
         return Event(route="ARCHIVE_POSTS")
-    if button_intent(state) == PUBLISH_NOW_INTENT:
-        # A publish confirmation's Publish now: the click alone publishes.
-        state["_turn_intent"] = "SCHEDULE"
-        return Event(route="PUBLISH_CONFIRMED")
     if button_intent(state) == REPLY_SEND_INTENT:
         # A reply card's Send: the click alone sends, re-checked.
         state["_turn_intent"] = "CONSULT"
@@ -345,7 +340,6 @@ def build_posts_workflow(model_slug: Optional[str] = None, model_picked: bool = 
     schedule_apply = FunctionNode(func=schedule_apply_node, name="schedule_apply", rerun_on_resume=True)
     # rerun_on_resume: a copy's network version is written here (copy_versions, a writer child node).
     schedule_finalize = FunctionNode(func=schedule_finalize_node, name="schedule_finalize", rerun_on_resume=True)
-    publish_confirmed = FunctionNode(func=publish_confirmed_node, name="publish_confirmed")
     # A reply card's Send (pipeline/reply_send.py): terminal, its own reply and card.
     reply_send = FunctionNode(func=reply_send_node, name="reply_send")
     # The composer's Generate image (image_run.py): terminal, its own reply and card.
@@ -398,7 +392,6 @@ def build_posts_workflow(model_slug: Optional[str] = None, model_picked: bool = 
             (posts_entry, {
                 "CLASSIFY": intent_router,
                 "ARCHIVE_POSTS": archive_posts,
-                "PUBLISH_CONFIRMED": publish_confirmed,
                 REPLY_SEND_ROUTE: reply_send,
                 "SCHEDULE": schedule_context,
                 "CREATE": link_context,
@@ -406,7 +399,6 @@ def build_posts_workflow(model_slug: Optional[str] = None, model_picked: bool = 
                 IMAGE_RUN_ROUTE: image_run,
                 FORMAT_ROUTE: format_post,
             }),
-            (publish_confirmed, schedule_finalize),
             (archive_posts, schedule_finalize),
             (intent_router, chat_photos),
             (chat_photos, route_map),

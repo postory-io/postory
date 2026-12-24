@@ -16,7 +16,7 @@ from google.genai import types
 
 from app.agents.graph.agent_v2 import apply_tool, workflow as v2_workflow
 from app.agents.graph.agent_v2.plan_card import plan_result
-from app.agents.shared.constants import ACTION_CARDS_LOG_KEY, PUBLISH_OFFER_KEY, TURN_RECORD_KEY
+from app.agents.shared.constants import ACTION_CARDS_LOG_KEY, TURN_RECORD_KEY
 from app.agents.tools import account_data, data_tools
 from app.agents.tools.account_data import AccountDataError
 from app.schemas.session import ChatMessage, MessageType
@@ -161,12 +161,6 @@ async def test_a_turn_whose_batch_ran_has_no_plan_card_and_a_refused_one_still_h
                                    [[CALENDAR], [types.Part(text="On it"), batch]])
     assert state[apply_tool.BATCH_KEY]["message"] == "On it"  # the second turn's batch was accepted
     assert [len(c) for c in _cards(messages)] == [1, 0]
-
-
-async def test_a_publish_offer_of_an_earlier_turn_is_not_carded_again(monkeypatch):
-    offer = {"offer_id": "o1", "kind": "publish", "items": [], "expires_at": "2099-01-01T00:00:00+00:00"}
-    messages, _ = await _turns(monkeypatch, [[CALENDAR], SAY], **{PUBLISH_OFFER_KEY: offer})
-    assert [c.kind for c in messages[0].cards] == ["plan"]
 
 
 def test_a_spring_clock_change_keeps_the_range_on_local_midnights():

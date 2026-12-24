@@ -8,7 +8,7 @@ import { useIntl } from "react-intl";
 import { AuthLoading } from "@/components/auth/AuthFrame";
 import { AuthPanel } from "@/components/auth/AuthPanel";
 import { RegisterForm } from "@/components/auth/RegisterForm";
-import { registerPitch, registerWithoutTrial } from "@/components/auth/registerPitch";
+import { registerWithoutTrial, useRegisterWords } from "@/components/auth/registerPitch";
 import { PromoBanner } from "@/components/promo/PromoBanner";
 import { useAuth } from "@/hooks/useAuth";
 import { usePromoCode } from "@/hooks/usePromoCode";
@@ -79,6 +79,21 @@ export default function RegisterPage() {
   const plan = searchParams.get("plan");
   useEffect(() => rememberSignupPlan(plan), [plan]);
 
+  const says = useRegisterWords({
+    heading: connecting
+      ? intl.formatMessage({ id: "auth.register.connect_heading", defaultMessage: "Sign up to connect your AI app" })
+      : intl.formatMessage({ id: "auth.register.heading", defaultMessage: "Run your social media with AI" }),
+    code: promo.code,
+    connecting,
+    offer: promo.offer,
+    plan,
+  });
+  const { markShown } = says;
+  const open = !leaving && !isLoading && isRegistrationEnabled !== false && says.ready;
+  useEffect(() => {
+    if (open) markShown();
+  }, [open, markShown]);
+
   // A closed sign-up on our site sends the visitor to sign in; a server of one's own says it is closed and why.
   useEffect(() => {
     if (moved || !PUBLIC_SITE) return;
@@ -107,19 +122,16 @@ export default function RegisterPage() {
     );
   }
 
+  if (!says.ready) return <AuthLoading />;
+
   return (
     <AuthPanel
       title={
         registered
           ? intl.formatMessage({ id: "auth.register.success_heading", defaultMessage: "Check your email" })
-          : connecting
-          ? intl.formatMessage({ id: "auth.register.connect_heading", defaultMessage: "Sign up to connect your AI app" })
-          : intl.formatMessage({
-              id: "auth.register.heading",
-              defaultMessage: "Run your social media with AI",
-            })
+          : says.heading
       }
-      description={registered ? undefined : registerPitch({ offer: promo.offer, plan, intl })}
+      description={registered ? undefined : says.pitch}
     >
       <div className="space-y-4">
         {!registered && (
@@ -132,6 +144,7 @@ export default function RegisterPage() {
         )}
         <RegisterForm
           withoutTrial={registerWithoutTrial(promo.offer)}
+          submitLabel={says.submitLabel}
           needsOwnerCode={needsOwnerCode}
           onRegistered={() => setRegistered(true)}
           onEditEmail={() => setRegistered(false)}

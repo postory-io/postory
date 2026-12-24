@@ -101,7 +101,7 @@ function usePluginText(id: CodingAgentId, updateCommands: string[]) {
       return {
         adds: withoutCommands,
         signIn: intl.formatMessage(
-          { id: "mcp.connect.plugin_signin_gemini", defaultMessage: "Start Gemini CLI: it opens your browser to sign in on first use. <c>/mcp auth postory</c> signs in again." },
+          { id: "mcp.connect.plugin_signin_gemini", defaultMessage: "Start Gemini CLI, then run <c>/mcp auth postory</c> to sign in: it opens your browser." },
           { c: code },
         ),
         update: intl.formatMessage(

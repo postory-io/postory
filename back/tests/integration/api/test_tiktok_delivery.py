@@ -166,8 +166,8 @@ def test_chat_gallery_video_to_draft_and_creator_preview(client, db, setup, mock
     line = result_line({}, actions[0].as_dict(), False)
     assert actions[0].params["preview_url"] in line and "at=" in line
     with acting_for(user):
-        results, offer = studio_publish.offer(db, user, draft, [connection.id])
-    assert results[0].code == "tiktok_consent_required" and offer is None
+        results = studio_publish.publish(db, user, draft, [connection.id])
+    assert [r.code for r in results] == ["tiktok_consent_required"]
     creator(mock_http)
     preview = client.get(f"/api/posts/{draft.id}/tiktok/{connection.id}/preview", headers=headers)
     assert preview.status_code == 200 and preview.json()["media"][0]["id"] == str(media.id)

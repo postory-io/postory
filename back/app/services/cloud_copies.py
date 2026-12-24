@@ -31,6 +31,11 @@ def delivery_denial(db, row) -> Optional[str]:
     return None
 
 
+def network_stopped(db, grant_id, platform: str) -> bool:
+    """Whether what this grant set may not go out to this network: a copy's, where copies may not publish."""
+    return False
+
+
 def queued_counts(db, user_id, grant_ids: Iterable) -> dict:
     """Per grant, how many deliveries :func:`cancel_deliveries` would take out now."""
     return {}

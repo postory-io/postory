@@ -54,6 +54,8 @@ interface RegisterFormProps {
   hideXSignup?: boolean;
   /** The visitor's code gives a plan free: the button offers no trial. */
   withoutTrial?: boolean;
+  /** What the button says instead: the page tests its words. */
+  submitLabel?: string;
   /** The first account of an own server: it takes the setup code, and Google and X cannot make it. */
   needsOwnerCode?: boolean;
   /** `?next` / `?ref` for a page whose URL lost them (the X callback carries
@@ -70,6 +72,7 @@ interface RegisterFormProps {
 export function RegisterForm({
   hideXSignup = false,
   withoutTrial = false,
+  submitLabel,
   needsOwnerCode = false,
   nextOverride = null,
   refOverride = null,
@@ -471,7 +474,7 @@ export function RegisterForm({
         <Button type="submit" variant="accent" className="h-12 w-full hover:bg-ink hover:text-background" disabled={isLoading}>
           {isSubmitting
             ? intl.formatMessage({ id: "auth.register.creating", defaultMessage: "Creating account..." })
-            : registerSubmitLabel(withoutTrial, intl)}
+            : (submitLabel ?? registerSubmitLabel(withoutTrial, intl))}
         </Button>
       </form>
 
