@@ -99,19 +99,8 @@ def plaintext_crypto(monkeypatch):
 @given(s=_crypto_payloads)
 def test_encrypt_decrypt_round_trips_with_key(configured_crypto, s):
     enc = configured_crypto.encrypt_value(s)
+    assert enc is None if s is None else enc != s
     assert configured_crypto.decrypt_value(enc) == s
-
-
-@_FIXTURE_OK
-@given(s=_crypto_payloads)
-def test_ciphertext_differs_from_plaintext_with_key(configured_crypto, s):
-    enc = configured_crypto.encrypt_value(s)
-    if s is None:
-        assert enc is None
-    else:
-        # A real Fernet token is never equal to its cleartext.
-        assert enc != s
-        assert isinstance(enc, str)
 
 
 @_FIXTURE_OK

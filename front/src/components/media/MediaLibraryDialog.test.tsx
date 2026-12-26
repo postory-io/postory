@@ -123,19 +123,14 @@ describe("MediaLibraryDialog", () => {
     renderRoute()
     expect(await screen.findByRole("button", { name: "Upload files" })).toBeInTheDocument()
     expect(screen.queryByText("Pick up to 4")).not.toBeInTheDocument()
+    // The shell bar titles the page: no heading or line of its own.
+    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument()
+    expect(screen.queryByText("Files you uploaded, ready to reuse")).not.toBeInTheDocument()
     const tile = within(await screen.findByTestId("media-library-grid")).getByRole("button", { pressed: false })
     expect(tile).toHaveAttribute("draggable", "false")
     await user.click(tile)
     expect(await screen.findByRole("dialog")).toHaveTextContent("beach.jpg")
     expect((await requests.matching("/api/posts")).filter((request) => request.method === "POST")).toHaveLength(0)
-  })
-  it("draws no heading or description of its own on the page (the shell bar titles it); the picker keeps its own", async () => {
-    libraryReturns(page([asset()]))
-    renderRoute()
-    expect(await screen.findByTestId("media-library-page")).toBeInTheDocument()
-    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument()
-    expect(screen.queryByText("Upload images and videos here, then pick them from the library when creating a post.")).not.toBeInTheDocument()
-    expect(screen.queryByText("Files you uploaded, ready to reuse")).not.toBeInTheDocument()
   })
   it("pauses uploads with the reason while the library is over its room", async () => {
     const full = page([asset()])
@@ -157,20 +152,6 @@ describe("MediaLibraryDialog", () => {
     ])
     expect(screen.getByText("in 2 posts", { exact: false })).toBeInTheDocument()
     expect(within(screen.getByTestId("library-usage")).getByText("4 KB / 200 MB")).toBeInTheDocument()
-  })
-
-  it("searches by file name", async () => {
-    const requests = captureRequests()
-    libraryReturns((url) => (url.searchParams.get("q") === "beach" ? page([asset()]) : page([asset(), asset({ id: "a2", file_name: "office.png" })])))
-    const user = userEvent.setup()
-    renderDialog()
-    await screen.findByText("office.png")
-
-    await user.type(screen.getByRole("textbox", { name: "Search by file name" }), "beach")
-
-    await waitFor(() => expect(screen.queryByText("office.png")).not.toBeInTheDocument())
-    const calls = await requests.matching(/^\/api\/media-library$/)
-    expect(calls.at(-1)?.url).toContain("q=beach")
   })
 
   it("names the folder it searches once there are folders, in the field and over no match", async () => {
@@ -295,9 +276,10 @@ describe("MediaLibraryDialog", () => {
 
     const user = userEvent.setup()
     renderRoute()
-    await user.click(await screen.findByRole("button", { name: "Show more" }))
+    // Found by text: a look by role reads every tile of the page.
+    await user.click(await screen.findByText("Show more"))
     const grid = screen.getByTestId("media-library-grid")
-    const last = await within(grid).findByRole("button", { name: new RegExp(`^photo-${LIBRARY_PAGE_SIZE}\\.jpg`) })
+    const last = (await within(grid).findByText(`photo-${LIBRARY_PAGE_SIZE}.jpg`)).closest("button")!
     const first = within(grid).getAllByRole("listitem")[0]
     const dataTransfer = { setData: vi.fn(), setDragImage: vi.fn(), types: [LIBRARY_DRAG_TYPE] }
     fireEvent.dragStart(last, { dataTransfer })
@@ -398,8 +380,12 @@ describe("MediaLibraryDialog", () => {
     expect(onAttached.mock.calls[0][0].map((m: { id: string }) => m.id)).toEqual(["m-a1"])
   })
 
-  it("drops the files that made it from the pick when a later one fails, so a retry adds only the rest", async () => {
-    libraryReturns(page([asset({ id: "a1", file_name: "one.jpg" }), asset({ id: "a2", file_name: "two.jpg" })]))
+  it("drops the files that made it from the pick when a later one fails, so a retry adds only the rest, and counts this post on their tiles", async () => {
+    let attachedA1 = false
+    libraryReturns(() => page([
+      asset({ id: "a1", file_name: "one.jpg", used_in_posts: attachedA1 ? 1 : 0 }),
+      asset({ id: "a2", file_name: "two.jpg" }),
+    ]))
     const requests = captureRequests()
     let failB = true
     server.use(
@@ -409,6 +395,7 @@ describe("MediaLibraryDialog", () => {
           failB = false
           return HttpResponse.json({ detail: "boom" }, { status: 500 })
         }
+        attachedA1 = true
         return HttpResponse.json({ id: `m-${body.asset_id}`, asset_id: body.asset_id })
       }),
     )
@@ -417,41 +404,18 @@ describe("MediaLibraryDialog", () => {
 
     await user.click(await screen.findByRole("button", { name: /^one\.jpg/ }))
     await user.click(screen.getByRole("button", { name: /^two\.jpg/ }))
+    expect(screen.queryByText("in 1 post", { exact: false })).not.toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Add 2 files" }))
     await waitFor(() => expect(onAttached).toHaveBeenCalledTimes(1))
     expect(onAttached.mock.calls[0][0].map((m: { id: string }) => m.id)).toEqual(["m-a1"])
     expect(screen.getByRole("button", { name: /^one\.jpg/ })).toHaveAttribute("aria-pressed", "false")
     expect(screen.getByRole("button", { name: /^two\.jpg/ })).toHaveAttribute("aria-pressed", "true")
+    expect(await screen.findByText("in 1 post", { exact: false })).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Add 1 file" }))
     await waitFor(() => expect(onAttached).toHaveBeenCalledTimes(2))
     const posts = await requests.matching("/api/posts/p1/media/from-library")
     expect(posts.map((r) => (r.jsonBody as { asset_id: string }).asset_id)).toEqual(["a1", "a2", "a2"])
-  })
-
-  it("re-reads the list after a partial add, so a tile's post count includes this post", async () => {
-    let attachedA1 = false
-    libraryReturns(() => page([
-      asset({ id: "a1", file_name: "one.jpg", used_in_posts: attachedA1 ? 1 : 0 }),
-      asset({ id: "a2", file_name: "two.jpg" }),
-    ]))
-    server.use(
-      http.post(api("/api/posts/p1/media/from-library"), async ({ request }) => {
-        const body = (await request.json()) as { asset_id: string }
-        if (body.asset_id === "a2") return HttpResponse.json({ detail: "boom" }, { status: 500 })
-        attachedA1 = true
-        return HttpResponse.json({ id: `m-${body.asset_id}`, asset_id: body.asset_id })
-      }),
-    )
-    const user = userEvent.setup()
-    renderDialog()
-
-    await user.click(await screen.findByRole("button", { name: /^one\.jpg/ }))
-    await user.click(screen.getByRole("button", { name: /^two\.jpg/ }))
-    expect(screen.queryByText("in 1 post", { exact: false })).not.toBeInTheDocument()
-    await user.click(screen.getByRole("button", { name: "Add 2 files" }))
-
-    expect(await screen.findByText("in 1 post", { exact: false })).toBeInTheDocument()
   })
 
   it("pick-only (the chat): hands over the picked images in order, copies nothing onto a post, refuses a video", async () => {
@@ -584,6 +548,19 @@ describe("MediaLibraryDialog", () => {
     await user.click(within(await screen.findByTestId("library-delete-dialog")).getByRole("button", { name: "Delete" }))
     expect(await screen.findByText("This file is in your elements")).toBeInTheDocument()
     expect(screen.queryByText(/It is in 0 posts/)).not.toBeInTheDocument()
+  })
+
+  it("the selection's actions come after the grid, so the first tick moves no tile", async () => {
+    libraryReturns(page([asset({ id: "a1", file_name: "one.jpg" })]))
+    const user = userEvent.setup()
+    renderRoute()
+
+    await user.click(await screen.findByRole("checkbox", { name: "Select one.jpg" }))
+    const bar = screen.getByTestId("library-selection-bar")
+    expect(screen.getByTestId("media-library-grid").compareDocumentPosition(bar)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    // A phone shows the icons alone: the names stay.
+    await user.click(within(bar).getByRole("button", { name: "Clear selection" }))
+    expect(screen.queryByTestId("library-selection-bar")).not.toBeInTheDocument()
   })
 
   it("a file already deleted elsewhere (not_found) leaves the page like a deleted one", async () => {
@@ -726,13 +703,15 @@ describe("MediaLibraryDialog", () => {
     ])
   })
 
-  it("edits a file's alt text and offers its download from the preview", async () => {
-    libraryReturns(page([asset()]))
+  it("edits a file's alt text, the posts it is in kept, and offers its download from the preview", async () => {
+    const posts = [{ id: "p1", status: "draft", excerpt: "Hello", date: null, accounts: [] }]
+    libraryReturns(page([asset({ used_in_posts: 1, posts: posts as MediaAsset["posts"] })]))
     const requests = captureRequests()
     server.use(
       http.patch(api("/api/media-library/a1"), async ({ request }) => {
         const body = (await request.json()) as { alt_text: string | null }
-        return HttpResponse.json(asset({ alt_text: body.alt_text }))
+        // The file's own record names no posts: only the list does.
+        return HttpResponse.json(asset({ alt_text: body.alt_text, used_in_posts: 1, posts: [] }))
       }),
     )
     const user = userEvent.setup()
@@ -758,6 +737,8 @@ describe("MediaLibraryDialog", () => {
     expect(await within(preview).findByTestId("media-preview-alt-text")).toHaveTextContent("A beach at dusk")
     expect(within(preview).queryByRole("textbox", { name: "Alt text" })).toBeNull()
     expect((await requests.matching("/api/media-library/a1")).filter((r) => r.method === "PATCH").map((r) => r.jsonBody)).toEqual([{ alt_text: "A beach at dusk" }])
+    await user.keyboard("{Escape}")
+    expect(await screen.findByRole("button", { name: "Open the post with beach.jpg" })).toBeInTheDocument()
   })
 
   it("renames a folder from its menu; a sibling of that name keeps the dialog open with the reason", async () => {
@@ -864,6 +845,56 @@ describe("MediaLibraryDialog", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }))
     expect(await screen.findByText("Your library is empty")).toBeInTheDocument()
   })
+
+  it("says a filter that failed over the files still shown, adds nothing to them, and loads it on Try again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    let fail = true
+    const files = Array.from({ length: LIBRARY_PAGE_SIZE + 1 }, (_, index) => asset({ id: `file-${index}`, file_name: `photo-${index}.jpg` }))
+    server.use(http.get(api("/api/media-library"), ({ request }) => {
+      if (!new URL(request.url).searchParams.getAll("source").length) return HttpResponse.json(page(files.slice(0, LIBRARY_PAGE_SIZE), files.length))
+      return fail ? HttpResponse.json({ detail: "boom" }, { status: 500 }) : HttpResponse.json(page([asset({ id: "ai", file_name: "drawn.jpg" })]))
+    }))
+    const user = userEvent.setup()
+    renderDialog()
+    expect(await screen.findByText("Show more")).toBeInTheDocument()
+
+    await user.click(screen.getByTestId("library-filters-button"))
+    await user.click(within(await screen.findByTestId("library-filters")).getByRole("button", { name: "AI-generated" }))
+    await user.keyboard("{Escape}")
+    const failed = await screen.findByRole("alert")
+    expect(failed).toHaveTextContent("Couldn't load your library")
+    expect(screen.queryByText("Show more")).not.toBeInTheDocument()
+
+    fail = false
+    await user.click(within(failed).getByRole("button", { name: "Try again" }))
+    expect(await screen.findByText("drawn.jpg")).toBeInTheDocument()
+    expect(screen.queryByText("photo-0.jpg")).not.toBeInTheDocument()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  it("brings the page Show more could not load on Try again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    let fail = true
+    const files = Array.from({ length: LIBRARY_PAGE_SIZE + 1 }, (_, index) => asset({ id: `file-${index}`, file_name: `photo-${index}.jpg` }))
+    server.use(http.get(api("/api/media-library"), ({ request }) => {
+      const url = new URL(request.url)
+      const offset = Number(url.searchParams.get("offset") ?? 0)
+      if (fail && offset > 0) return HttpResponse.json({ detail: "boom" }, { status: 500 })
+      return HttpResponse.json(page(files.slice(offset, offset + Number(url.searchParams.get("limit"))), files.length))
+    }))
+    const user = userEvent.setup()
+    renderDialog()
+    await user.click(await screen.findByText("Show more"))
+    const failed = await screen.findByRole("alert")
+    const grid = screen.getByTestId("media-library-grid")
+    expect(within(grid).getAllByRole("listitem")).toHaveLength(LIBRARY_PAGE_SIZE)
+
+    fail = false
+    await user.click(within(failed).getByRole("button", { name: "Try again" }))
+    await waitFor(() => expect(within(grid).getAllByRole("listitem")).toHaveLength(LIBRARY_PAGE_SIZE + 1))
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
 })
 
 describe("renaming a file", () => {

@@ -77,28 +77,6 @@ def _settings_schema(schema: Optional[dict]) -> Optional[dict]:
     return schema_for_apps(schema) or None
 
 
-def _creator_choices(p: NetworkProvider, schema: Optional[dict]) -> Optional[dict]:
-    """The settings the account's owner picks on Postory's review screen for each
-    delivery (``x-postory-creator-preview``), left out of ``settings_schema``: their
-    names and where they are picked; None for a network with none."""
-    from app.services.networks.settings_models import CREATOR_PREVIEW
-
-    props = (schema or {}).get("properties")
-    keys = [k for k, v in props.items() if isinstance(v, dict) and v.get(CREATOR_PREVIEW)] if isinstance(props, dict) else []
-    if not keys:
-        return None
-    return {
-        "fields": keys,
-        "note": (
-            f"Not in settings_schema and not settable through network_settings: {', '.join(keys)}. "
-            f"The account's owner picks them on Postory's {p.label} review screen for each delivery; "
-            "the draft's page does not show them. That screen's link (preview_url) comes in the "
-            "schedule_draft, publish_draft or preflight_publish answer."
-        ),
-        "hint_id": "creator_choices",
-    }
-
-
 def rules(platform: str, account: Any = None) -> dict:
     """The answer for ``platform`` (one of ``publish_platforms``), for ``account`` when given."""
     from app.services.post_delivery_validation import MAX_PARTS
@@ -106,7 +84,6 @@ def rules(platform: str, account: Any = None) -> dict:
     p = get_provider(platform)
     media_limit = p.media_item_limit(account)
     capabilities = {f.name: p.capability_state(account, f.name) for f in fields(Capabilities)}
-    schema = _raw_schema(p)
     out: dict = {
         "platform": p.platform,
         "label": p.label,
@@ -121,11 +98,8 @@ def rules(platform: str, account: Any = None) -> dict:
         "media": _media(p, media_limit),
         "post_types": [asdict(kind) for kind in p.post_types_for_limit(media_limit)],
         "capabilities": capabilities,
-        "settings_schema": _settings_schema(schema),
+        "settings_schema": _settings_schema(_raw_schema(p)),
     }
-    creator = _creator_choices(p, schema)
-    if creator is not None:
-        out["creator_choices"] = creator
     if account is not None:
         out["account"] = account_ref(account)
     return out

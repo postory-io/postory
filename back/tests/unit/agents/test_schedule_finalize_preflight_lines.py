@@ -85,3 +85,17 @@ def test_another_issue_keeps_the_composer_line(op, en, uk):
     r = _refusal(op, ["content_too_long"])
     assert result_line(STATE, r, False) == en
     assert result_line(STATE, r, True) == uk
+
+
+def test_a_tiktok_post_with_no_audience_asks_who_can_view_it():
+    """The audience has no default on a first TikTok post: the reply asks for it by the card's own
+    words, on the board and off it, so the answer in the chat is enough."""
+    from app.services.studio_actions import _refusal as refused
+
+    body = {"code": "preflight_failed", "issues": [{"code": "setting_required", "field": "settings.privacy_level"}]}
+    state = {**STATE, SCHEDULE_ACCOUNTS_KEY: {CID: "tiktok"}}
+    r = refused("schedule", body, connection_ids=[CID]).as_dict()
+    for row in ({**r, "board_n": 1}, {**r, "post_id": "p1"}):
+        line = result_line(state, row, False)
+        assert "“Who can view this post” (Everyone, Friends, Followers, Only me)" in line and "TikTok" in line
+        assert "Who can view this post" in result_line(state, row, True)

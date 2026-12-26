@@ -1,7 +1,8 @@
 import { useIntl } from "react-intl"
-import { composerIssues, focusIssue } from "@/components/post/composerIssues"
-import { publishNowTakes, scheduleToIso } from "@/components/post/composerScheduleDiff"
+import { composerIssues, focusIssue, type IssueFocus } from "@/components/post/composerIssues"
+import { goesAgain, isSettledDelivery, publishNowTakes, scheduleToIso } from "@/components/post/composerScheduleDiff"
 import type { ComposerChannelsStage } from "@/components/post/composerContext"
+import { isBranded } from "@/components/post/tiktokAccount"
 
 /**
  * The footer's one primary action and what it says. Its label is stable —
@@ -12,17 +13,18 @@ import type { ComposerChannelsStage } from "@/components/post/composerContext"
  */
 export function useComposerFooter(ctx: ComposerChannelsStage) {
   const {
-    addToDraftsMode, onApplyContent, isEditMode, isCreating, isPublishing, initialPublishNow,
+    onApplyContent, isEditMode, isCreating, isPublishing, initialPublishNow,
     selectedPublishAccounts, scheduleMode, selectedScheduleAccounts, schedules, existingRows,
     conflictingScheduleRows, isSubmittingSchedule, mediaIsUploading, mediaHasUploadErrors,
     deliveryMediaReady, scheduleMediaValid, contentValid, scheduledDeliveryContentValid,
     allScheduleEntriesValid, handleApplyChanges, handleCreateAndSchedule, handleSaveSchedule,
     connectors, canonicalParts, partsOverrides, contentOverrides, publishTargetErrors,
     publishTargetParts, scheduleTargetErrors, scheduleTargetParts, activeCopyTarget,
-    setActiveCopyTarget, setSharedCopyPinned, setWhenOpen, variantConnectionIds,
+    setActiveCopyTarget, setSharedCopyPinned, setWhenOpen, postConnectionIds, variantConnectionIds,
     scheduleModeForAccount, preserveExistingScheduleModes, firstComment, commentOverrides, setPhoneView,
     planResolved, planRowsFailed, initialPost, blankRootCopies, nothingToSchedule, settledState,
     publishTargetCodes, scheduleTargetCodes, autoPlug, repeatChoice, savedRepeat, convertLinkToThread,
+    settingsForConnection,
   } = ctx
   const intl = useIntl()
 
@@ -36,22 +38,27 @@ export function useComposerFooter(ctx: ComposerChannelsStage) {
   const heldRepeat = savedRepeat.state?.interval
     ? { interval: savedRepeat.state.interval, until: savedRepeat.state.until } : null
 
+  // Only the channels the post still goes to can hold it back, never one it already went to.
+  const toSend = (id: string) => variantConnectionIds.has(id) || !postConnectionIds.has(id)
   const issues = composerIssues({
-    intl, connectors, canonicalParts: canonicalParts(), partsOverrides, contentOverrides,
+    intl, connectors, canonicalParts: canonicalParts(), contentOverrides,
+    partsOverrides: Object.fromEntries(Object.entries(partsOverrides).filter(([id]) => toSend(id))),
     publishIds: selectedPublishAccounts, publishErrors: publishTargetErrors, publishParts: publishTargetParts,
-    scheduleIds: selectedScheduleAccounts, scheduleErrors: scheduleTargetErrors, scheduleParts: scheduleTargetParts,
+    scheduleIds: new Set([...selectedScheduleAccounts].filter(toSend)), scheduleErrors: scheduleTargetErrors, scheduleParts: scheduleTargetParts,
     schedules, existingRows, modeFor: scheduleModeForAccount, conflictingRows: conflictingScheduleRows.length,
     firstComment, commentOverrides, blankRootCopies, publishCodes: publishTargetCodes, scheduleCodes: scheduleTargetCodes,
     autoPlugReply: autoPlug?.reply, pendingRepeat: repeatHeld ? repeatChoice ?? heldRepeat : null,
   })
+  const focusAt = (focus: IssueFocus) => focusIssue(focus, {
+    activeCopyTarget, setActiveCopyTarget, setSharedCopyPinned, openWhen: () => setWhenOpen(true),
+    showEditor: () => setPhoneView("editor"),
+  })
   const focusOn = (key: string) => {
     const issue = issues.find((item) => item.key === key)
-    if (!issue) return
-    focusIssue(issue.focus, {
-      activeCopyTarget, setActiveCopyTarget, setSharedCopyPinned, openWhen: () => setWhenOpen(true),
-      showEditor: () => setPhoneView("editor"),
-    })
+    if (issue) focusAt(issue.focus)
   }
+  /** The preview's "Add a photo or video": part 1's Media menu, opened in the editor (media is the shared text's). */
+  const openMediaMenu = () => focusAt({ kind: "media", target: "shared" })
 
   // "Move link to a reply": the link leaves part 1 of the copy the issue is about.
   const moveLinkFor = (key: string) => {
@@ -59,6 +66,13 @@ export function useComposerFooter(ctx: ComposerChannelsStage) {
     if (issue?.focus.kind !== "part") return
     convertLinkToThread(issue.focus.target)
   }
+
+  // A post on its way to TikTok says what posting there agrees to, beside the button that does it.
+  const tiktokIds = connectors.filter((connector) => connector.platform === "tiktok" && variantConnectionIds.has(connector.id))
+    .map((connector) => connector.id)
+  const tiktokTerms = tiktokIds.length > 0
+    ? { branded: tiktokIds.some((id) => isBranded(settingsForConnection(id).networkSettings)) }
+    : null
 
   // Chat, a post for no channel yet: its primary applies the text to the in-chat card.
   const showApplyMode = !!onApplyContent && !hasChannels && !hasExistingSchedule
@@ -68,12 +82,15 @@ export function useComposerFooter(ctx: ComposerChannelsStage) {
   // that, through its confirm; Schedule moves to the menu. Not once every
   // channel's delivery is out or on its way.
   const publishIntent = !!initialPublishNow &&
-    (!hasExistingSchedule || [...variantConnectionIds].some((id) => publishNowTakes(existingRows[id])))
+    (!hasExistingSchedule || [...variantConnectionIds].some((id) => publishNowTakes(existingRows[id], schedules[id])))
 
   const reminder = scheduleMode === "reminder" && !preserveExistingScheduleModes
   // While its deliveries load, a scheduled post is labelled by its own state.
   const scheduledPostLoading = !planResolved && initialPost?.status === "scheduled"
-  const scheduleLabel = hasExistingSchedule || scheduledPostLoading
+  // Every delivery so far is out and new channels are ticked, or one of those again: this schedules them, it updates nothing.
+  const onlyNewChannels = Object.values(existingRows).every((row) => isSettledDelivery(row.status))
+    && [...variantConnectionIds].some((id) => !existingRows[id] || goesAgain(existingRows[id], schedules[id]))
+  const scheduleLabel = (hasExistingSchedule && !onlyNewChannels) || scheduledPostLoading
     ? intl.formatMessage({ id: "composer.footer.update", defaultMessage: "Update" })
     : reminder
       ? intl.formatMessage({ id: "composer.footer.set_reminder", defaultMessage: "Set reminder" })
@@ -140,15 +157,11 @@ export function useComposerFooter(ctx: ComposerChannelsStage) {
     : { label: scheduleLabel, handler: handleSchedule, disabled: scheduleDisabled, reason: scheduleDisabled ? primaryReason : null }
 
   const saveDraftLabel = mediaHasUploadErrors
-    ? addToDraftsMode
-      ? intl.formatMessage({ id: "composer.footer.add_without_failed_media", defaultMessage: "Add without failed media" })
-      : intl.formatMessage({ id: "composer.footer.save_without_failed_media", defaultMessage: "Save without failed media" })
-    : addToDraftsMode
-      ? intl.formatMessage({ id: "composer.footer.add_to_drafts", defaultMessage: "Add to Drafts" })
-      // A sent post (a published row, a Publish now) saves its text only: nothing is armed again.
-      : hasExistingSchedule || scheduledPostLoading || nothingToSchedule
-        ? intl.formatMessage({ id: "composer.footer.save_text_only", defaultMessage: "Save text only" })
-        : intl.formatMessage({ id: "composer.footer.save_draft", defaultMessage: "Save draft" })
+    ? intl.formatMessage({ id: "composer.footer.save_without_failed_media", defaultMessage: "Save without failed media" })
+    // A sent post (a published row, a Publish now) saves its text only: nothing is armed again.
+    : hasExistingSchedule || scheduledPostLoading || nothingToSchedule
+      ? intl.formatMessage({ id: "composer.footer.save_text_only", defaultMessage: "Save text only" })
+      : intl.formatMessage({ id: "composer.footer.save_draft", defaultMessage: "Save draft" })
   // Why Save draft is off, said on it: a draft saves any text but an empty part
   // (the first such issue names it), never while media uploads.
   const saveDraftDisabled = mediaIsUploading || !contentValid
@@ -165,8 +178,8 @@ export function useComposerFooter(ctx: ComposerChannelsStage) {
       : undefined
 
   return {
-    issues, focusOn, moveLinkFor, showApplyMode, publishIntent, primaryButton, scheduleLabel, scheduleDisabled,
+    issues, focusOn, openMediaMenu, moveLinkFor, showApplyMode, publishIntent, primaryButton, scheduleLabel, scheduleDisabled,
     handleSchedule, saveDraftLabel, saveDraftDisabled, saveDraftReason, mediaActionStatus, hasExistingSchedule,
-    settledReason, repeatUnknown,
+    settledReason, repeatUnknown, tiktokTerms,
   }
 }

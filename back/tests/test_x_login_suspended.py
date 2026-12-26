@@ -151,11 +151,6 @@ async def test_connect_callback_is_unchanged_and_tracked_as_suspended(
     assert failed["properties"]["attempt_id"] == "a1"
 
 
-def test_account_suspended_is_in_the_closed_vocabulary():
-    assert oauth_attempts.REASON_ACCOUNT_SUSPENDED == "account_suspended"
-    assert "account_suspended" in oauth_attempts.REASONS
-
-
 # --------------------------------------------------------------------------- #
 # The sign-in route, end to end (only X itself is faked)
 # --------------------------------------------------------------------------- #

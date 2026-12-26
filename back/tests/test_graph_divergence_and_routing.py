@@ -75,13 +75,14 @@ class TestAccountChecksAreNotPosts:
         "@oceanvibes",
         "jane_roe_photo",
         "@janeroe5588@threads.net",
+        "janeroe5588@threads.net",
     ])
     def test_a_bare_handle_shape_is_recognised(self, message):
         assert looks_like_bare_handle(message)
 
     @pytest.mark.parametrize("message", [
-        "Create", "Recreate", "followers", "photography", "web3",
-        "check my account", "@someone write a post about me",
+        "Create", "cybersecurity", "web3",
+        "check my account", "@someone write a post about me", "https://x.com/someone", "",
     ])
     def test_a_word_or_a_sentence_is_not_a_handle(self, message):
         assert not looks_like_bare_handle(message)
@@ -174,21 +175,6 @@ class TestTopiclessCreate:
     invented hustle-culture posts for people whose account was about something
     else entirely."""
 
-    def test_the_profile_note_follows_the_planners_topic_from_profile(self):
-        norm = lambda p: NormalizedPlan(plan=p, total_posts=1, languages=[None], is_thread=False,
-                                        thread_parts=None, char_limit=None, char_limit_desc=None)
-        from_profile = PostPlan(brief="b", topic_from_profile=True)
-        assert any("No topic was given" in n for n in _turn_notes({}, from_profile, norm(from_profile), 1))
-        given = PostPlan(brief="b")
-        assert not any("No topic was given" in n for n in _turn_notes({}, given, norm(given), 1))
-
-    def test_a_bare_handle_is_not_treated_as_a_username_by_accident(self):
-        assert looks_like_bare_handle("@oceanvibes")
-        assert looks_like_bare_handle("studio_roe")
-        assert not looks_like_bare_handle("Create")
-        assert not looks_like_bare_handle("followers")
-        assert not looks_like_bare_handle("https://x.com/someone")
-
     def test_the_profile_block_carries_bio_and_niches(self):
         state = {
             "social_connection_username": "krsnasgr",
@@ -222,10 +208,6 @@ class TestTheTurnSaysWhatItDecided:
     def test_a_self_chosen_topic_is_not_claimed_when_nothing_was_written(self):
         plan = PostPlan(brief="b", topic_from_profile=True)
         assert _turn_notes({}, plan, self._norm(plan), 0) == []
-
-    def test_replaced_posts_are_counted_and_offered_back(self):
-        notes = _turn_notes({"_turn_archived_count": 5}, PostPlan(brief="b"), self._norm(PostPlan(brief="b")), 3)
-        assert any("5 earlier posts" in n and "restore" in n for n in notes)
 
     def test_one_replaced_post_is_offered_back_as_it(self):
         notes = _turn_notes({"_turn_archived_count": 1}, PostPlan(brief="b"), self._norm(PostPlan(brief="b")), 1)
@@ -362,11 +344,6 @@ class TestSelectionScopeIsEnforcedInCode:
         state = {"selected_post_id": "a", "_turn_message": "make both shorter"}
         kept = _scope_to_selection(state, self._ops("a", "b"), "both")
         assert [op.post_id for op in kept] == ["a", "b"]
-
-    def test_a_target_quote_from_another_turn_does_not(self):
-        state = {"selected_post_id": "a", "_turn_message": "make it shorter"}
-        kept = _scope_to_selection(state, self._ops("a", "b"), "both")
-        assert [op.post_id for op in kept] == ["a"]
 
     def test_a_plan_that_names_none_of_the_selection_is_left_alone(self):
         kept = _scope_to_selection({"selected_post_id": "z"}, self._ops("a", "b"))

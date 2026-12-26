@@ -27,7 +27,7 @@ function stateText(intl: ReturnType<typeof useIntl>, state: ChannelState, platfo
     case "reconnect":
       return intl.formatMessage({ id: "composer.channels.state_reconnect", defaultMessage: "Needs a reconnect to auto-publish (a reminder still works)" })
     case "published":
-      return intl.formatMessage({ id: "composer.channels.state_published", defaultMessage: "Published — stays part of this post" })
+      return intl.formatMessage({ id: "composer.channels.state_published", defaultMessage: "Already published there" })
     case "deleted":
       return intl.formatMessage(
         { id: "calendar.post_card.deleted_from_platform", defaultMessage: "Deleted from {platform}" },
@@ -47,14 +47,16 @@ function stateText(intl: ReturnType<typeof useIntl>, state: ChannelState, platfo
 /**
  * The channels on top: every account the post
  * can go to as an avatar; a click ticks or unticks it, and the ticked ones are
- * where the post goes. Up to two lines, then "+N" opens the full list with a
+ * where the post goes. One it already went to keeps its check: with no ring it
+ * is not sent there again, ticked it is, and a line under the row says so.
+ * Up to two lines, then "+N" opens the full list with a
  * search and Select all; "+" connects another channel in a new tab.
  */
 export function ComposerChannelBar({ c }: { c: ComposerView }) {
   const intl = useIntl()
   const {
-    channels, channelStateOf, variantConnectionIds, toggleChannel, selectChannels, openReconnect,
-    openConnectChannel, isChannelLocked, isBusy, connectors, pendingChannelIds, nothingToSchedule, maxChannels,
+    channels, channelStateOf, postConnectionIds, variantConnectionIds, toggleChannel, selectChannels, openReconnect,
+    openConnectChannel, isChannelLocked, isChannelSent, channelGoesAgain, isBusy, connectors, pendingChannelIds, nothingToSchedule, maxChannels,
   } = c
   const { planFirst } = useAccessState()
   const connectChannel = () => {
@@ -63,7 +65,7 @@ export function ComposerChannelBar({ c }: { c: ComposerView }) {
   // Over the plan's channel limit the extra accounts are suspended: off the
   // row, but said, so a missing channel is never a mystery.
   const overLimitCount = connectors.filter((connector) =>
-    connector.suspended && isPublishableNetwork(connector.platform) && !variantConnectionIds.has(connector.id)).length
+    connector.suspended && isPublishableNetwork(connector.platform) && !postConnectionIds.has(connector.id)).length
   const rowRef = useRef<HTMLDivElement>(null)
   const [perLine, setPerLine] = useState(12)
   useLayoutEffect(() => {
@@ -80,8 +82,10 @@ export function ComposerChannelBar({ c }: { c: ComposerView }) {
   // cut is shown anyway, so a destination is never hidden.
   const room = perLine * LINES - 1
   const cut = channels.length > room ? room - 1 : channels.length
-  const visible = channels.filter((channel, index) => index < cut || variantConnectionIds.has(channel.id))
+  const visible = channels.filter((channel, index) => index < cut || postConnectionIds.has(channel.id) || isChannelLocked(channel.id))
   const hiddenCount = channels.length - visible.length
+  // A copy deleted from its network is what posting again is for: nothing to warn of.
+  const again = channels.filter((channel) => channelGoesAgain(channel.id) && channelStateOf(channel) !== "deleted")
 
   return (
     <div className="flex flex-col gap-1.5" data-testid="composer-channels">
@@ -91,9 +95,9 @@ export function ComposerChannelBar({ c }: { c: ComposerView }) {
           <ChannelAvatar
             key={connector.id}
             connector={connector}
-            selected={variantConnectionIds.has(connector.id) || isChannelLocked(connector.id) || pendingChannelIds.has(connector.id)}
+            selected={!isChannelSent(connector.id) && (variantConnectionIds.has(connector.id) || pendingChannelIds.has(connector.id))}
             state={channelStateOf(connector)}
-            locked={isChannelLocked(connector.id)}
+            sent={isChannelSent(connector.id)}
             pending={pendingChannelIds.has(connector.id)}
             disabled={isBusy || pendingChannelIds.has(connector.id)}
             onToggle={() => toggleChannel(connector.id)}
@@ -104,7 +108,8 @@ export function ComposerChannelBar({ c }: { c: ComposerView }) {
           <ChannelOverflow
             channels={channels}
             hiddenCount={hiddenCount}
-            selectedIds={variantConnectionIds}
+            selectedIds={new Set([...variantConnectionIds].filter((id) => !isChannelSent(id)))}
+            sentIds={new Set(channels.filter((channel) => isChannelSent(channel.id)).map((channel) => channel.id))}
             onToggle={toggleChannel}
             onSelectAll={(ids) => selectChannels(ids)}
             max={maxChannels}
@@ -131,16 +136,25 @@ export function ComposerChannelBar({ c }: { c: ComposerView }) {
           <button
             type="button"
             onClick={connectChannel}
-            className="text-sm text-spot-text hover:underline underline-offset-2 cursor-pointer"
+            className="tap-target text-sm text-spot-text hover:underline underline-offset-2 cursor-pointer"
           >
             {intl.formatMessage({ id: "composer.channels.connect_first", defaultMessage: "Connect a channel to post" })}
           </button>
         )}
       </div>
+      {again.length > 0 && (
+        <p role="status" className="flex items-start gap-1.5 text-xs text-wait-text" data-testid="composer-channels-again">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          {intl.formatMessage(
+            { id: "composer.channels.again_warning", defaultMessage: "This post already went to {channels}. It will be published there again. Click the channel to leave it out." },
+            { channels: intl.formatList(again.map((channel) => `${platformName(channel.platform, "account")} (${accountLabel(channel)})`)) },
+          )}
+        </p>
+      )}
       {overLimitCount > 0 && cloudLines.composerChannelsHidden && (
         <p className="text-xs text-muted-foreground" data-testid="composer-channels-hidden">
           {cloudLines.composerChannelsHidden(intl.formatMessage, overLimitCount)}{" "}
-          <button type="button" onClick={() => openChannelSettings()} className="cursor-pointer text-spot-text underline-offset-2 hover:underline">
+          <button type="button" onClick={() => openChannelSettings()} className="tap-target cursor-pointer text-spot-text underline-offset-2 hover:underline">
             {intl.formatMessage({ id: "composer.channels.manage", defaultMessage: "Manage channels" })}
           </button>
         </p>
@@ -156,12 +170,13 @@ export function ComposerChannelBar({ c }: { c: ComposerView }) {
 }
 
 function ChannelAvatar({
-  connector, selected, state, locked, pending = false, disabled, onToggle, onReconnect,
+  connector, selected, state, sent, pending = false, disabled, onToggle, onReconnect,
 }: {
   connector: ConnectorResponse
   selected: boolean
   state: ChannelState
-  locked: boolean
+  /** The post already went there, or is going: its check says so, and nothing more is sent unless ticked. */
+  sent: boolean
   /** The post's saved channel while its deliveries load: ticked, no action yet. */
   pending?: boolean
   disabled: boolean
@@ -174,10 +189,12 @@ function ChannelAvatar({
   const name = `${accountLabel(connector)} · ${channelKindName(connector.platform, "account")}`
   const action = pending
     ? intl.formatMessage({ id: "composer.footer.reason_plan_loading", defaultMessage: "Loading this post's deliveries…" })
-    : selected
-      ? locked
+    : sent
+      ? state === "publishing"
         ? null
-        : intl.formatMessage({ id: "composer.channels.click_remove", defaultMessage: "Click to remove" })
+        : intl.formatMessage({ id: "composer.channels.click_again", defaultMessage: "Click to publish there again" })
+      : selected
+      ? intl.formatMessage({ id: "composer.channels.click_remove", defaultMessage: "Click to remove" })
       : intl.formatMessage({ id: "composer.channels.click_add", defaultMessage: "Click to post here" })
   return (
     <span className="relative inline-flex">
@@ -197,8 +214,8 @@ function ChannelAvatar({
               // Exactly the avatar's circle (block, 40px): an inline button grew
               // by a line box, and its ring wrapped the badges off-centre.
               "relative block size-10 rounded-full transition-[opacity,filter] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-spot-text focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-              !selected && "opacity-45 grayscale hover:opacity-80 hover:grayscale-0",
-              locked && "cursor-default",
+              !selected && !sent && "opacity-45 grayscale hover:opacity-80 hover:grayscale-0",
+              state === "publishing" && "cursor-default",
               pending && "cursor-progress opacity-70",
             )}
           >
@@ -231,7 +248,7 @@ function ChannelAvatar({
                 { id: "composer.channels.reconnect_handle", defaultMessage: "Reconnect {handle}" },
                 { handle: accountLabel(connector) },
               )}
-              className="absolute -top-1 -right-1 flex size-[18px] items-center justify-center rounded-full bg-wait text-white ring-2 ring-background cursor-pointer"
+              className="absolute -top-1 -right-1 flex size-[18px] items-center justify-center rounded-full bg-wait text-white ring-2 ring-background cursor-pointer pointer-coarse:-top-2 pointer-coarse:-right-2 pointer-coarse:size-6"
             >
               <AlertTriangle className="size-2.5" />
             </button>
@@ -262,11 +279,13 @@ function ChannelAvatar({
 }
 
 function ChannelOverflow({
-  channels, hiddenCount, selectedIds, onToggle, onSelectAll, max, disabled,
+  channels, hiddenCount, selectedIds, sentIds, onToggle, onSelectAll, max, disabled,
 }: {
   channels: ConnectorResponse[]
   hiddenCount: number
   selectedIds: ReadonlySet<string>
+  /** Channels the post already went to, not picked again. */
+  sentIds: ReadonlySet<string>
   onToggle: (id: string) => void
   onSelectAll: (ids: string[]) => void
   /** The post's channel cap: the API's 20, a Studio draft's 10. */
@@ -326,7 +345,13 @@ function ChannelOverflow({
         <ChannelChecklist
           className="max-h-64"
           onToggle={onToggle}
-          rows={shown.map((connector) => ({ account: connector, checked: selectedIds.has(connector.id) }))}
+          rows={shown.map((connector) => ({
+            account: connector,
+            checked: selectedIds.has(connector.id),
+            note: sentIds.has(connector.id)
+              ? { text: intl.formatMessage({ id: "composer.channels.state_published", defaultMessage: "Already published there" }) }
+              : undefined,
+          }))}
           empty={(
             <li className="px-2 py-3 text-center text-xs text-muted-foreground">
               {intl.formatMessage({ id: "composer.channels.none_found", defaultMessage: "No channel matches" })}

@@ -177,7 +177,7 @@
       "status": 409
     },
     {
-      "code": "channels_not_active",
+      "code": "comment_not_possible",
       "status": 409
     },
     {
@@ -349,10 +349,6 @@
       "status": 409
     },
     {
-      "code": "tiktok_consent_required",
-      "status": 409
-    },
-    {
       "code": "unsupported_platform",
       "status": 409
     },
@@ -514,10 +510,6 @@
     },
     {
       "code": "cover_unsupported_type",
-      "status": 422
-    },
-    {
-      "code": "creator_preview",
       "status": 422
     },
     {
@@ -881,6 +873,10 @@
     "check_feed": {
       "rate_class": "WRITE",
       "scope": "postory:drafts"
+    },
+    "comment_on_published_post": {
+      "rate_class": "WRITE",
+      "scope": "postory:publish"
     },
     "confirm_media_upload": {
       "rate_class": "NONE",

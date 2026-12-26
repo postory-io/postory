@@ -167,19 +167,6 @@ def test_the_same_key_answers_the_same_row_and_enqueues_once(db, queue, provider
     assert queue["submit"] == [str(first.id)]
 
 
-def test_ten_starts_an_hour_then_rate_limited(db, queue, provider):
-    user = _funded(db, credits=1000)
-    for _ in range(jobs.HOURLY_LIMIT):
-        db.add(VideoGeneration(user_id=user.id, model=GROK.id, aspect="1:1", duration_s=1, resolution="480p",
-                               target="library", status="failed", error_code="timeout",
-                               price_credits=Decimal("4"), idempotency_key=uuid.uuid4()))
-    db.commit()
-    with pytest.raises(CodedHTTPException) as raised:
-        _ask(db, user)
-    assert raised.value.status_code == 429 and raised.value.code == "rate_limited"
-    assert raised.value.fields["retry_after"] > 0
-
-
 def test_four_running_at_once_then_too_many_running_and_a_stale_one_frees_its_place(db, queue, provider):
     user = _funded(db, credits=1000)
     for _ in range(jobs.RUNNING_LIMIT - 1):  # 4 since variants

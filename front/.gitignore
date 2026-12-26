@@ -34,11 +34,6 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
-# ...opted in: .env.e2e is mounted into front-e2e as its .env.local and holds
-# nothing private (public client id, Cloudflare's published always-pass
-# Turnstile key, and a deliberately EMPTY product analytics token). Committing it is what
-# makes `make e2e-up` work on a fresh checkout.
-!.env.e2e
 
 # vercel
 .vercel

@@ -2,12 +2,13 @@
 
 import { Suspense, useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { useAccessState } from "@/hooks/useAccessState";
+import { useMoreChannels } from "@/components/billing/plans/useMoreChannels";
 import { useCreditPurchaseReturn } from "@/components/billing/useCreditPurchaseReturn";
-import { AccountSlotPurchaseDialog } from "@/components/connectors/AccountSlotPurchaseDialog";
 import { ChannelPlanPanel } from "@/components/connectors/ChannelPlanPanel";
 import { PlatformConnectModal } from "@/components/connectors/PlatformConnectModal";
 import { reconnectHandleFor } from "@/components/connectors/platformConnectConfig";
 import {
+  CONNECTORS_CHANGED_EVENT,
   listConnectors,
   disconnectConnection,
   retryAnalysis,
@@ -17,8 +18,8 @@ import {
 import type { ConnectorResponse } from "@/types/connector";
 import { getUsage, type ChannelPlanSummary } from "@/services/usage";
 import { offerFailedDeliveryRetry as offerFailedDeliveryRetryFor } from "@/components/connectors/failedDeliveryRetry";
-import { ApiError, notifyLimitError, isXReauthError } from "@/services/api";
-import { hasAccountData } from "@/lib/accountDataPlatforms";
+import { ApiError, isXReauthError } from "@/services/api";
+import { canRetryAnalysis } from "@/lib/accountDataPlatforms";
 import { slotUsingCount } from "@/lib/networkLimits";
 import { toast } from "sonner";
 import { useIntl } from "react-intl";
@@ -30,16 +31,9 @@ import { AddChannelDialog } from "@/components/connectors/AddChannelDialog";
 import { CloudOfferCards } from "@/components/cloudLink/CloudOfferCards";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useAccountSlotPurchase } from "@/components/connectors/useAccountSlotPurchase";
-import {
-  BUY_SLOT_PARAM,
-  NO_SLOT_RETURN,
-  readSlotReturn,
-} from "@/lib/slotReturn";
 import { TRAINING_TOAST_ID, useConnectionsLive } from "./useConnectionsLive";
 import { useNetworks } from "@/contexts/NetworksContext";
 import { CONNECT_KEYS, connectKeyPlatform, isConnectKey, offeredConnectKeys, type ConnectKey } from "@/lib/connectablePlatforms";
-import { cloudLines } from "@/lib/cloudLines";
 
 /**
  * Reports the `?connect=` query whenever it changes. A same-route `<Link>` (the
@@ -78,29 +72,19 @@ export default function ConnectorsPage() {
   // (the live count is `slotUsingCount(connections)`, the backend's count).
   const [socialLimit, setSocialLimit] = useState<number | null>(null);
   const [enforcementEnabled, setEnforcementEnabled] = useState(false);
-  const [planSlug, setPlanSlug] = useState<string | undefined>(undefined);
-  const [accountSlots, setAccountSlots] = useState<ChannelPlanSummary | null>(
-    null,
-  );
+  const [channelPlan, setChannelPlan] = useState<ChannelPlanSummary | null>(null);
+  const openMoreChannels = useMoreChannels();
   const [usageLoaded, setUsageLoaded] = useState(false);
   // The live `?connect=` query: re-runs the handoff on a same-route arrival.
   const [connectQuery, setConnectQuery] = useState("");
 
-  // Returns the fresh list so callers that must act on it (the slot purchase,
-  // which changes server-DERIVED suspension) don't read the stale render's state.
   // Every state write sits in a promise callback, so the mount effect below
   // sets nothing synchronously (`react-hooks/set-state-in-effect`).
   const loadConnections = useCallback(
     () =>
       listConnectors({ includePaused: true })
-        .then((response) => {
-          setConnections(response.connectors);
-          return response.connectors;
-        })
-        .catch((err) => {
-          console.error("Failed to load connections:", err);
-          return null;
-        })
+        .then((response) => setConnections(response.connectors))
+        .catch((err) => console.error("Failed to load connections:", err))
         .finally(() => setIsLoading(false)),
     [],
   );
@@ -109,22 +93,16 @@ export default function ConnectorsPage() {
     loadConnections();
   }, [loadConnections]);
 
-  // Fetch effective account capacity (the free channel + paid ones) and the balance
-  // used by the proactive purchase dialog before OAuth begins.
+  // How many channels the account holds: a connect past them is stopped before OAuth begins.
   const loadUsage = useCallback(() => {
     return getUsage()
       .then((usage) => {
         setSocialLimit(usage.metrics.social_accounts.limit);
         setEnforcementEnabled(usage.enforcement_enabled);
-        setPlanSlug(usage.plan.slug);
-        setAccountSlots(usage.channels);
-        // Returned so a CTA clicked before the first load finishes can await
-        // capacity instead of guessing (and wrongly reporting a failure).
-        return usage.channels;
+        setChannelPlan(usage.channels);
       })
       .catch((err) => {
         console.error("Failed to load usage:", err);
-        return null;
       })
       .finally(() => setUsageLoaded(true));
   }, []);
@@ -135,14 +113,22 @@ export default function ConnectorsPage() {
 
   // Back on this tab: a channel connected in another one takes room here too, or a connect past
   // the plan's channels is refused only after the provider's page (INFRA stuck-user-2994ffff).
+  // And one reconnected over this page (ReconnectHost) shows as connected, a plan changed over it opens or
+  // pauses channels.
   useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState !== "visible") return;
+    const onChanged = () => {
       void loadConnections();
       void loadUsage();
     };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") onChanged();
+    };
     document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
+    window.addEventListener(CONNECTORS_CHANGED_EVENT, onChanged);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener(CONNECTORS_CHANGED_EVENT, onChanged);
+    };
   }, [loadConnections, loadUsage]);
 
   useCreditPurchaseReturn({
@@ -159,24 +145,6 @@ export default function ConnectorsPage() {
   const openConnectModal = useCallback((platformId: string) => {
     if (isConnectKey(platformId) && offered.includes(platformId)) setConnectKey(platformId);
   }, [offered]);
-
-  const {
-    slotDialogOpen,
-    slotIntent,
-    buyingSlot,
-    openSlotPurchase,
-    closeSlotDialog,
-    handlePurchaseSlot,
-    handleFundSlot,
-  } = useAccountSlotPurchase({
-    connections,
-    accountSlots,
-    setAccountSlots,
-    setSocialLimit,
-    loadUsage,
-    loadConnections,
-    openConnectModal,
-  });
 
   const startAdding = () => {
     if (!planFirst()) setAdding(true);
@@ -195,66 +163,39 @@ export default function ConnectorsPage() {
       socialLimit !== null &&
       slotUsingCount(connections) >= socialLimit;
 
-    if (overPlanCap && cloudLines.channelsPlanFull) {
-      if (accountSlots && accountSlots.reason !== "limit_bypassed") {
-        void openSlotPurchase(platformId);
-        return;
-      }
-      notifyLimitError({
-        code: "social_account_limit",
-        metric: "social_accounts",
-        current: slotUsingCount(connections),
-        limit: socialLimit,
-        plan: planSlug,
-        localized: true,
-        upgrade_message: cloudLines.channelsPlanFull(intl.formatMessage, socialLimit),
-      });
+    if (overPlanCap) {
+      void openMoreChannels(channelPlan);
       return;
     }
 
     openConnectModal(platformId);
   };
 
-  // Consume connect/purchase handoffs only after BOTH account count and usage
+  // Consume a connect handoff only after BOTH account count and usage
   // capacity are loaded. Opening OAuth on mount used null defaults and bypassed
-  // the proactive slot wall for a Free user already at capacity.
+  // the plan's channel limit for a user already at it.
   //
   // A real mount, and a same-route `<Link>` to `?connect=` (no remount; the
-  // query arrives through `ConnectQueryWatch`). Slot CTAs already on this page
-  // go through `setAccountSlotHandler` instead.
+  // query arrives through `ConnectQueryWatch`).
   useEffect(() => {
     if (isLoading || !usageLoaded) return;
     const url = new URL(window.location.href);
     const requested = url.searchParams.get("connect");
-    // `?buy-slot=threads` (a credit top-up back from checkout, a CTA on another
-    // page): that network's slot dialog, its connect drawer after the buy;
-    // `?buy-slot=1` a bare slot.
-    const slotReturn = readSlotReturn(url.search);
-    const buySlot = slotReturn !== NO_SLOT_RETURN;
-    const connectable = isConnectKey(requested);
-    const selected = connectable ? requested : isConnectKey(slotReturn) ? slotReturn : null;
-    if (selected && !catalog && !offered.includes(selected)) return;
-    if (!connectable && !buySlot) return;
-    if (connectable) {
-      // `&reconnect=1` (MCP get_connect_link for a revoked or expired account):
-      // the flow the card's Reconnect button opens, past the plan's account cap
-      // — the account is already counted, and the callback updates it.
-      // `&account=<connection id>`: which account it reconnects.
-      const reconnect = url.searchParams.get("reconnect") === "1";
-      const account = url.searchParams.get("account") ?? undefined;
-      url.searchParams.delete("connect");
-      url.searchParams.delete("reconnect");
-      url.searchParams.delete("account");
-      // One handoff from the URL (an external system) once both loads land; the
-      // query is scrubbed below, so it never re-fires.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      handleConnect(requested as ConnectKey, reconnect, account);
-    } else {
-      // Scrub unconditionally: a non-purchasable account used to keep the marker
-      // in the URL forever AND say nothing — openSlotPurchase now explains why.
-      url.searchParams.delete(BUY_SLOT_PARAM);
-      if (!selected || offered.includes(selected)) void openSlotPurchase(slotReturn);
-    }
+    if (!isConnectKey(requested)) return;
+    if (!catalog && !offered.includes(requested)) return;
+    // `&reconnect=1` (MCP get_connect_link for a revoked or expired account):
+    // the flow the card's Reconnect button opens, past the plan's account cap
+    // — the account is already counted, and the callback updates it.
+    // `&account=<connection id>`: which account it reconnects.
+    const reconnect = url.searchParams.get("reconnect") === "1";
+    const account = url.searchParams.get("account") ?? undefined;
+    url.searchParams.delete("connect");
+    url.searchParams.delete("reconnect");
+    url.searchParams.delete("account");
+    // One handoff from the URL (an external system) once both loads land; the
+    // query is scrubbed below, so it never re-fires.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    handleConnect(requested, reconnect, account);
     // `null`, not `window.history.state`: Next skips its router sync for its own
     // state object, so `useSearchParams` kept the consumed `?connect=` and a
     // second same-route Reconnect changed nothing ConnectQueryWatch could see.
@@ -273,7 +214,7 @@ export default function ConnectorsPage() {
     try {
       await disconnectConnection(connectionId);
       // social_account_disconnected is fired server-side from DELETE /accounts/{id}.
-      // The channel plan's renewal line counts connections: re-read it too.
+      // The panel over the list counts connections: re-read it too.
       await Promise.all([loadConnections(), loadUsage()]);
       toast.success(
         intl.formatMessage({
@@ -319,9 +260,9 @@ export default function ConnectorsPage() {
 
   const handleRetryAnalysis = async (connectionId: string) => {
     const connection = connections.find((c) => c.id === connectionId);
-    // Only a network with a data import has an analysis to retry: another id
-    // sent to the Threads retry ran Threads analysis on a LinkedIn token.
-    if (!hasAccountData(connection?.platform)) return;
+    // Another network has no analysis to retry: its id sent to the Threads
+    // retry ran Threads analysis on a LinkedIn token.
+    if (!canRetryAnalysis(connection?.platform)) return;
     setRetrying(connectionId);
     // Enter the server's accepted state immediately. FastAPI's background task
     // keeps the proxied request open until analysis finishes, so waiting for
@@ -409,9 +350,8 @@ export default function ConnectorsPage() {
       }
     >
       <ChannelPlanPanel
-        summary={accountSlots}
-        onChange={setAccountSlots}
-        onRestore={() => void openSlotPurchase(null)}
+        summary={channelPlan}
+        onMore={() => void openMoreChannels(channelPlan)}
       />
       <AccountsGrid
         connections={connections}
@@ -449,19 +389,10 @@ export default function ConnectorsPage() {
           reconnecting={reconnecting}
           onOpenChange={(open) => { if (!open) setConnectKey(null); }}
           entryPoint="accounts_page"
-          // An account held by Postory Cloud has no posts read here: nothing to wait for.
-          onConnected={(connection) => handleConnected(connection, !connection.manage_url && hasAccountData(connection.platform))}
+          // An account held by Postory Cloud has no posts read here, and only an analysis that runs is waited for.
+          onConnected={(connection) => handleConnected(connection, !connection.manage_url && connection.processing_status === "processing")}
         />
       )}
-      <AccountSlotPurchaseDialog
-        open={slotDialogOpen}
-        slots={accountSlots}
-        busy={buyingSlot}
-        mode={slotIntent === "add" ? "connect" : "reactivate"}
-        onClose={closeSlotDialog}
-        onConfirm={handlePurchaseSlot}
-        onBuyCredits={handleFundSlot}
-      />
     </SettingsSection>
   );
 }

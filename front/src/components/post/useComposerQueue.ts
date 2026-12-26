@@ -11,6 +11,7 @@ import { blueskyVideoLimit } from "@/lib/mediaTypes"
 import { wholeMb } from "@/lib/mediaLimitLabels"
 import { accountLabel } from "@/lib/platformNames"
 import { queueOffered } from "@/lib/postingSlots"
+import { goesAgain } from "@/components/post/composerScheduleDiff"
 
 /**
  * "Add to queue": each selected account takes its next free posting slot
@@ -26,13 +27,13 @@ export function useComposerQueue(ctx: ComposerScheduleSubmitStage) {
     contentOverrides, partsOverrides, existingRows, setIsSubmittingSchedule, resetState,
     hasBlueskyVideoBlock, invalidPublishTargetIds, scheduleTargetErrors, contentValid,
     buildSubmitParts, xLinkViolationForIds, writeContentToServer, ensureDeliveryMediaReady,
-    variantConnectionIds, applyPendingRepeat, heldPostAccounts, planResolved,
+    variantConnectionIds, applyPendingRepeat, schedules, planResolved,
   } = ctx
 
   // The ticked channels: one with a delivery already planned keeps it, one the
-  // post went to directly is not sent again. Nothing goes out until an opened
-  // post's plan is read (its accounts are unknown till then).
-  const queueIds = [...variantConnectionIds].filter((id) => !existingRows[id] && !heldPostAccounts.has(id))
+  // post already went to is queued only when picked again. Nothing goes out until
+  // an opened post's plan is read (its accounts are unknown till then).
+  const queueIds = [...variantConnectionIds].filter((id) => !existingRows[id] || goesAgain(existingRows[id], schedules[id]))
   // A ticked channel with its posting slots off: no queue at all, only a picked time.
   const queueAllowed = queueOffered(variantConnectionIds, connectors)
   const canQueue = planResolved && queueIds.length > 0 && queueAllowed

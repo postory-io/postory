@@ -15,7 +15,7 @@ import {
 import { processingIssueText } from "@/components/connectors/processingIssue";
 import { localizedStageLabel } from "@/components/connectors/processingStages";
 import { useOptionalCalendarGate } from "@/contexts/CalendarGateContext";
-import { MAX_ACTIVE_POLL_MS } from "@/hooks/useAccountDataRun";
+import { MAX_ACTIVE_POLL_MS } from "@/lib/pollCeiling";
 import {
   defaultAccountDataApi,
   subscribeAccountDataChanges,
@@ -104,7 +104,11 @@ export function useConnectionsLive({
     const processing = connections.filter(
       (c) => c.processing_status === "processing",
     );
-    if (processing.length === 0) return;
+    if (processing.length === 0) {
+      // Also an analysis that failed: its card says so.
+      toast.dismiss(TRAINING_TOAST_ID);
+      return;
+    }
 
     const conn = processing[0];
     const stage = conn.processing_stage;
@@ -318,10 +322,8 @@ export function useConnectionsLive({
       }
       if (visibleSince === null) visibleSince = Date.now();
       if (visibleMsRef.current + (Date.now() - visibleSince) > MAX_ACTIVE_POLL_MS) {
-        // The same 30-minute ceiling `useAccountDataRun` uses, for the same
-        // reason: a run that never reaches a terminal status must not leave a
-        // tab asking for the whole accounts list every three seconds forever.
-        // That hook owns the telemetry for the case; this one just stops.
+        // A run that never reaches a terminal status must not leave a tab
+        // asking for the whole accounts list every three seconds forever.
         stopped = true;
         return;
       }

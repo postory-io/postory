@@ -43,6 +43,21 @@ def _actions(*raw: dict) -> list:
     return list(Batch.model_validate({"actions": list(raw)}).actions)
 
 
+async def test_posts_a_named_model_writes_are_counted_at_its_price(db, monkeypatch):
+    """The message stays the chat's, 7; each post is its own writer's: ChatGPT's 6, Luna's 1 (code)."""
+    from app.agents.graph.agent_v2 import named_settings
+
+    monkeypatch.setattr(named_settings, "text_models", lambda: {"chatgpt": "ChatGPT", "luna": "Luna"})
+    user = _funded(db, 20)
+    state = {"_user_id": str(user.id)}
+    with tc.metered(user.id):
+        [short] = await over_credits_errors(state, _actions(_create(3, model="chatgpt")))
+        assert (short["fits"], short["cost"], short["rest"], short["rest_cost"]) == (2, 25, 1, 13)
+        assert await over_credits_errors(state, _actions(_create(10, model="luna"))) == []
+        [mixed] = await over_credits_errors(state, _actions(_create(5, model="luna"), _create(2, model="chatgpt")))
+        assert (mixed["fits"], mixed["cost"], mixed["rest_cost"]) == (6, 24, 13)
+
+
 async def test_an_apps_request_keeps_its_count_and_an_unlimited_user_theirs(db, monkeypatch):
     from app.config import settings
 

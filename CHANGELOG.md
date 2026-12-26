@@ -19,6 +19,35 @@ how to update: [docs/updating.md](docs/updating.md). A step you must take by han
 
 ## [Unreleased]
 
+## [1.9.0] — 2026-12-26
+
+### Added
+- Gemini 4 Hydrogen and ChatGPT 6.1 Terra join the models.
+- Snapchat, still being finished: Stories, Saved Stories and Spotlights to your own Public Profile, with your own Snap app ([docs/networks/snapchat.md](docs/networks/snapchat.md)).
+- Comment under a post that is already published, at once or up to two hours later, from the app, the chat, MCP, the API or the n8n node.
+- Stop a "Publish now" that is still waiting (a delayed thread part, a YouTube or Snapchat upload not sent yet) from the app, the chat, MCP or the API.
+- Social Scraper is the first connector in the catalog, to read social media from the chat; a connector's own cards (player, subtitles, posts) show in the chat.
+- Send a post again to a channel it already went to; a line warns it will be there twice.
+
+### Changed
+- The model you pick in the chat now runs the whole conversation, not only the post writing, at medium effort. With nothing picked it is Claude Sonnet 5.6 when Claude is available, else Gemini 4 Hydrogen; a failed call falls back to Sonnet, Hydrogen or Terra, and a long chat is summarized by a cheap model. Grok runs at low effort.
+- With a ChatGPT, Claude, Gemini or Grok subscription the picked model runs the chat too. Rebuild the AI bridge when you update (`docker compose build ai-bridge`, the usual step in [docs/updating.md](docs/updating.md); for the development bridge, `docker compose -f local_ai/compose.yml up -d --build`): an older bridge cannot run Claude Opus.
+- AI apps and the API do what you ask without a second yes: `POST /api/v1/posts` with mode `now` publishes in that call (`confirm: false` only previews). "Manually approve publishing in Postory" still holds a publish for your click.
+- TikTok is set up in the composer like other networks and remembers your last choice; the separate confirmation page is gone.
+- No hourly limit on starting AI videos; Seedance 2.6 Flash replaces Seedance 2.5 Draft.
+- Every page fits phones and tablets better, with larger touch targets and keyboard-safe layouts.
+- A frame cut from a video is temporary unless you ask to keep it.
+- Ollama models stay in memory as long as your Ollama server decides (5 minutes by default); set `OLLAMA_KEEP_ALIVE` for longer.
+
+### Fixed
+- `./restore.sh` no longer refuses a good backup on Alpine and other BusyBox servers, and restoring under a new `.env` no longer leaves the app unable to reach the database.
+- Publishing: no second Discord post after a worker dies, no publish with a removed file, a refused "Publish now" keeps the schedule, repeats keep their local hour over a clock change and say when they stop, and Duplicate keeps the first comment, waits and Auto-plug.
+- The chat: "undo", "retry" and edits of several posts or accounts change only what you meant, a message that could not be sent comes back to the box, and drawn backgrounds look like the ready-made ones.
+- Channels: reconnecting, TikTok, Pinterest, Mastodon, X and Bluesky video and connect problems, and failed loads that now say so and offer Retry.
+- Media: an AI image or video whose start got no answer is not made and charged twice by your provider, and uploads say why they cannot be used yet.
+- Stability: several actions that could freeze the API or chat worker under load no longer do, and deleting an account also revokes its connectors' access.
+- Many smaller fixes in the calendar, composer, keyboard use and Arabic and Hebrew layouts.
+
 ## [1.8.0] — 2026-12-24
 
 ### Added

@@ -44,7 +44,7 @@ def get_analytics_overview(
         .filter(SocialConnection.id == connection_id, SocialConnection.user_id == current_user.id)
         .one_or_none()
     )
-    # A channel paused until paid for does not exist outside Settings → Channels:
+    # A channel paused past the plan's channels does not exist outside Settings → Channels:
     # 404, like a foreign id.
     if connection is None or connection.id in paused_connection_ids(db, current_user.id):
         raise HTTPException(status_code=404, detail="Connection not found")

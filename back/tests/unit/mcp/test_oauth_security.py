@@ -31,46 +31,48 @@ HOSTILE = [
 ]
 
 
-@pytest.mark.parametrize("callback", HOSTILE)
-async def test_dcr_rejects_hostile_callback_before_storage(db, callback):
+async def test_dcr_rejects_hostile_callback_before_storage(db):
     provider = PostoryOAuthProvider()
-    client = _client_info(redirect_uris=[callback])
-    with pytest.raises(RegistrationError):
-        await provider.register_client(client)
-    assert oauth_store.get_client_data(client.client_id) is None
+    for callback in HOSTILE:
+        client = _client_info(redirect_uris=[callback])
+        with pytest.raises(RegistrationError):
+            await provider.register_client(client)
+        assert oauth_store.get_client_data(client.client_id) is None, callback
 
 
-@pytest.mark.parametrize("callback", [
+SUPPORTED = [
     "https://claude.ai/api/mcp/auth_callback", "https://chatgpt.com/connector_platform/oauth_redirect",
     "http://localhost:19999/callback", "http://127.0.0.1:1234/cb", "http://[::1]:4321/cb",
     "cursor://anysphere.cursor-mcp/oauth/callback", "grokbot://mcp/oauth/callback",
-])
-async def test_supported_callbacks_register_and_authorize(db, fake_redis, callback):
+]
+
+
+async def test_supported_callbacks_register_and_authorize(db, fake_redis):
     provider = PostoryOAuthProvider()
-    client = _client_info(redirect_uris=[callback])
-    await provider.register_client(client)
-    assert await provider.get_client(client.client_id)
-    assert "/ai-apps/connect?txn=" in await provider.authorize(client, _params(redirect_uri=callback))
+    for callback in SUPPORTED:
+        client = _client_info(redirect_uris=[callback])
+        await provider.register_client(client)
+        assert await provider.get_client(client.client_id), callback
+        assert "/ai-apps/connect?txn=" in await provider.authorize(client, _params(redirect_uri=callback)), callback
 
 
-@pytest.mark.parametrize("callback", HOSTILE)
-@pytest.mark.parametrize("approve", [False, True])
-async def test_legacy_parked_transaction_cannot_redirect_or_mint(db, fake_redis, callback, approve):
+async def test_legacy_parked_transaction_cannot_redirect_or_mint(db, fake_redis):
+    """Parked before callbacks were checked: neither read nor decided (every unsafe one:
+    ``test_an_unsafe_callback_is_no_safe_callback``)."""
     user = make_user(db)
     app = FastAPI()
     app.include_router(router)
     app.dependency_overrides[get_current_active_user] = lambda: user
     txn_id = oauth_store.create_txn({
-        "client_id": "old-hostile-client", "redirect_uri": callback, "scopes": MCP_SCOPES,
+        "client_id": "old-hostile-client", "redirect_uri": HOSTILE[0], "scopes": MCP_SCOPES,
     })
-    # Keep the real route throttle; each case gets an isolated source address
-    # so earlier parameter cases cannot exhaust this case's ten-request bucket.
     transport = httpx.ASGITransport(app, client=(f"legacy-{user.id}", 12345))
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         assert (await client.get(f"/mcp/oauth/txn/{txn_id}")).status_code == 404
-        response = await client.post("/mcp/oauth/consent", json={"txn_id": txn_id, "approve": approve})
-    assert response.status_code == 404
-    assert "redirect_url" not in response.json()
+        for approve in (False, True):
+            response = await client.post("/mcp/oauth/consent", json={"txn_id": txn_id, "approve": approve})
+            assert response.status_code == 404, approve
+            assert "redirect_url" not in response.json(), approve
     assert db.query(McpOAuthGrant).filter_by(user_id=user.id).count() == 0
 
 
@@ -160,15 +162,16 @@ async def test_only_the_grant_moves_a_rotation_chain_never_the_client(db, fake_r
     assert child.scopes == ["postory:drafts", "postory:read"]
 
 
-@pytest.mark.parametrize("claims", [
-    {"aud": None}, {"iss": None}, {"aud": "https://elsewhere.example/api/mcp"},
-    {"iss": "https://elsewhere.example/api/mcp"}, {"aud": [mcp_resource(), "https://elsewhere.example"]},
-    {"scp": None}, {"scp": ["postory:read"]},
-])
-async def test_legacy_or_wrongly_bound_mcp_tokens_fail_closed(db, claims):
+async def test_legacy_or_wrongly_bound_mcp_tokens_fail_closed(db):
     user = make_user(db)
     grant = _make_grant(db, user)
-    assert await verify_postory_token(_mcp_token(user, grant, extra=claims)) is None
+    assert await verify_postory_token(_mcp_token(user, grant)) is not None
+    for claims in (
+        {"aud": None}, {"iss": None}, {"aud": "https://elsewhere.example/api/mcp"},
+        {"iss": "https://elsewhere.example/api/mcp"}, {"aud": [mcp_resource(), "https://elsewhere.example"]},
+        {"scp": None}, {"scp": ["postory:read"]},
+    ):
+        assert await verify_postory_token(_mcp_token(user, grant, extra=claims)) is None, claims
 
 
 def test_normal_login_decode_unchanged(db):
@@ -179,9 +182,14 @@ def test_normal_login_decode_unchanged(db):
     assert "aud" not in claims and "iss" not in claims and "use" not in claims
 
 
-@pytest.mark.parametrize("url", [" javascript:alert(1)", "java\nscript:alert(1)", "https:\\evil.example/cb", "https://example.com/cb\x00", "http://127.1/cb", "http://0x7f000001/cb"])
-def test_raw_callback_parser_ambiguities_rejected(url):
-    assert not safe_callback(url)
+def test_an_unsafe_callback_is_no_safe_callback():
+    for url in (
+        *HOSTILE,
+        # What a parser may read two ways.
+        " javascript:alert(1)", "java\nscript:alert(1)", "https:\\evil.example/cb", "https://example.com/cb\x00",
+        "http://127.1/cb", "http://0x7f000001/cb",
+    ):
+        assert not safe_callback(url), url
 
 
 async def test_metadata_resource_matches_code_and_refresh_token_audience(db, fake_redis):
@@ -269,18 +277,25 @@ async def test_live_grant_reduction_stops_existing_token_and_expansion_cannot_wi
     ("Claude Code (postory)", "http://localhost:19999/callback", "localhost", True, False),
     ("Codex", "http://[::1]:4321/cb", "::1", True, False),
 ])
-async def test_consent_card_names_where_the_code_goes(db, fake_redis, name, callback, host, local, verified):
+def test_a_callback_is_named_by_its_host_and_verified_only_for_its_own_app(name, callback, host, local, verified):
+    from app.mcp.client_family import redirect_identity
+
+    assert redirect_identity(callback, name) == (host, local, verified)
+
+
+async def test_consent_card_names_where_the_code_goes(db, fake_redis):
+    """The phishing case as the card reads it: a self-declared name its callback host does not back."""
     user = make_user(db)
     app = FastAPI()
     app.include_router(router)
     app.dependency_overrides[get_current_active_user] = lambda: user
     txn_id = oauth_store.create_txn({
-        "client_id": "c1", "client_name": name, "redirect_uri": callback, "scopes": MCP_SCOPES,
+        "client_id": "c1", "client_name": "Claude", "redirect_uri": "https://evil.example/cb", "scopes": MCP_SCOPES,
     })
     transport = httpx.ASGITransport(app, client=(f"host-{user.id}", 12345))
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         body = (await client.get(f"/mcp/oauth/txn/{txn_id}")).json()
-    assert (body["redirect_host"], body["redirect_local"], body["name_verified"]) == (host, local, verified)
+    assert (body["redirect_host"], body["redirect_local"], body["name_verified"]) == ("evil.example", False, False)
 
 
 def test_look_alike_unicode_host_is_shown_in_ascii():
@@ -298,19 +313,19 @@ CURSOR_CALLBACKS = [
 ]
 
 
-@pytest.mark.parametrize("callback", [
+async def test_only_the_two_exact_app_callbacks_pass(db):
+    for callback in [
     "cursor://anysphere.cursor-mcp/oauth/callbacks", "cursor://anysphere.cursor-mcp/oauth/callback?next=x",
     "cursor://anysphere.cursor-mcp/oauth/callback/..", "cursor://evil/oauth/callback",
     "cursor://anysphere.cursor-mcp.evil/oauth/callback", "cursor://Anysphere.cursor-mcp/oauth/callback",
     "cursor://anysphere.cursor-mcp:80/oauth/callback", "cursor://u@anysphere.cursor-mcp/oauth/callback",
     "grokbot://mcp/oauth/callback#x", "grokbot://mcp/oauth/Callback", "grokbot://mcp.evil/oauth/callback",
     "grokbot://app/v1/plugin/add", "vscode://anysphere.cursor-mcp/oauth/callback",
-])
-async def test_only_the_two_exact_app_callbacks_pass(db, callback):
-    assert not safe_callback(callback)
-    with pytest.raises(AuthorizeError):
-        client = _client_info(redirect_uris=CURSOR_CALLBACKS)
-        await PostoryOAuthProvider().authorize(client, _params(redirect_uri=callback))
+]:
+        assert not safe_callback(callback)
+        with pytest.raises(AuthorizeError):
+            client = _client_info(redirect_uris=CURSOR_CALLBACKS)
+            await PostoryOAuthProvider().authorize(client, _params(redirect_uri=callback))
 
 
 async def test_a_scheme_in_capitals_is_stored_as_the_listed_address(db):

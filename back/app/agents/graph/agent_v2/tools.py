@@ -174,8 +174,8 @@ async def find_calendar_posts(
       network: x, threads, bluesky, linkedin…: only their accounts' posts there; "" for any.
 
     Up to 12 posts, newest first: `ref` (how to name it later), `preview`, `time`, `status`, `accounts`, `edited`
-    (last saved: "my latest draft" is the draft edited last), `links` (a sent post's address per account). `matched`
-    false: the words matched nothing; these are the filters' newest posts (`note`).
+    (last saved: "my latest draft" is the draft edited last), `failed_on` (accounts it failed on),
+    `links` (a sent post's addresses). `matched` false: no post has the words; these are the filters' newest (`note`).
     """
     from app.agents.graph.pipeline.schedule_ops import chat_zone
     from app.services.post_finder import STATUSES
@@ -209,6 +209,7 @@ async def find_calendar_posts(
         state_name = "failed" if item.get("status") == "failed" else item.get("kind")
         if item.get("kind") == "scheduled" and item.get("status") == "publishing":
             state_name = "publishing"
+        missed = item.get("failed_connection_ids") or []
         links = [{"account": names.get(entry["connection_id"], "an account no longer connected"),
                   **{k: v for k, v in entry.items() if k != "connection_id"}} for entry in item.get("links") or []]
         posts.append({
@@ -218,6 +219,7 @@ async def find_calendar_posts(
             "status": state_name,
             "edited": _local_label(item.get("edited_at"), zone),
             "accounts": [names.get(str(c), "an account no longer connected") for c in item.get("connection_ids") or []],
+            **({"failed_on": [names.get(str(c), "an account no longer connected") for c in missed]} if missed else {}),
             **({"links": links} if links else {}),
         })
     return {"success": True, "note": DATA_NOTE if matched else f"{UNMATCHED_NOTE} {DATA_NOTE}", "matched": matched,
@@ -457,9 +459,9 @@ async def _covers(user_id: str, accounts: list[dict], by_id: dict) -> dict[str, 
 
 async def get_post_setup(tool_context: ToolContext, post: int) -> dict[str, Any]:
     """A board post's whole text (`text`; a thread: `parts`) and its card: its accounts (network, own text,
-    non-default settings, a YouTube cover, queued or published), its issues (what would stop it going out), a
+    non-default settings, a YouTube cover, queued, published, failed (why)), its issues (what stops it going out), a
     Pinterest account's boards (`can_make`: a new one) or a Discord server's channels, its media and the newest library files (ids for an
-    edit's media fields). Read it before you edit or split a post the board shows cut.
+    edit's media). Read it before you edit or split a post the board shows cut.
 
     Args:
       post: the post's number on the board.
@@ -513,6 +515,7 @@ async def get_post_setup(tool_context: ToolContext, post: int) -> dict[str, Any]
             **({"lock": a["lock"]} if a.get("lock") else {}),
             **({"at": a["at"]} if a.get("at") else {}),
             **({"failed": True} if a.get("failed") else {}),
+            **({"error": a["error"]} if a.get("error") else {}),
         })
     if any(a.get("can_make") for a in accounts):
         from app.agents.graph.agent_v2.rare_kinds import load_kinds
@@ -635,7 +638,7 @@ def _library(body: dict) -> dict:
 
 
 # The renewals part is the selling edition's alone (``edition_kinds.PARTS_NOT_OFFERED``).
-@model_facts.doc(renewals=sold('; "renewals" (plan, space, channels)'))
+@model_facts.doc(renewals=sold('; "renewals" (plan, its channels, space)'))
 async def get_my_settings(tool_context: ToolContext, part: str = "", account: str = "",
                           folder: str = "", search: str = "", page: str = "", feed: str = "",
                           item: str = "") -> dict[str, Any]:

@@ -46,8 +46,8 @@ class UpdateNotificationsBody(BaseModel):
 @router.get("/me", response_model=MeAnswer, openapi_extra=op("get_me"))
 # The plan, channels and storage parts are the selling edition's alone (``me_edition``).
 @model_facts.doc(sold=sold(""", `plan`: the monthly plan or trial with the credits
-    and X posts left in it (`credits_available`: every credit the account can spend now), `channels`: connected, paid and paused channels
-    and the next monthly charge,
+    and X posts left in it (`credits_available`: every credit the account can spend now), `channels`: connected and paused channels
+    and how many the plan holds,
     and `storage`: media library space and its renewal"""))
 async def get_me(caller: ApiCaller) -> Response:
     """The Postory account, its timezone, the scopes and the name of the key

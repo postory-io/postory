@@ -357,8 +357,18 @@ def test_the_block_lists_our_facts_only_and_is_absent_with_none():
         assert server_text not in block
 
 
-def test_the_instruction_carries_the_block():
-    assert "connectors_block" in prompt.chat_agent_instruction.__code__.co_names
+def test_social_media_is_offered_until_its_connector_is_on_and_said_nowhere_when_unread():
+    link = "(/settings/connectors?connect=socialscraper)"
+    assert link in prompt.social_reader_block(turn_state(**{tc.SOCIAL_KEY: False}))
+    on = prompt.social_reader_block(turn_state(**{tc.SOCIAL_KEY: True}))
+    assert "get_media" in on and link not in on
+    assert prompt.social_reader_block(turn_state()) == ""
+
+
+def test_the_instruction_carries_the_block(monkeypatch):
+    monkeypatch.setattr("app.agents.model_config.model_configs_snapshot", lambda: {})  # the model list: no DB here
+    state = {tc.CONNECTORS_KEY: _entries(conn(A)), "posts": []}
+    assert "- Notion (@notion)" in prompt.chat_agent_instruction(SimpleNamespace(state=state))
 
 
 # --- the approval click --------------------------------------------------------------------------

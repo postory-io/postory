@@ -34,5 +34,8 @@ machine or another — with no subscription and no bridge. Text only: pictures a
    `http://host.docker.internal:11434` for this machine (the default), or another server's `http(s)://host:port`.
 3. **Check server**, tick the models to offer in your menus, **Save**, and pick one in the chat's model menu.
 
+A model stays in memory for 5 minutes after its last call, Ollama's default. Where memory allows, set
+`OLLAMA_KEEP_ALIVE=30m` on the Ollama server so the first message after a pause does not wait for it to load.
+
 A server behind a key: set `OLLAMA_URL` and `OLLAMA_API_KEY` in `.env`; the key is sent only to that address and is
 never stored in the database. Ollama's own cloud (`https://ollama.com`) is not supported yet.

@@ -329,7 +329,7 @@ async def run_bluesky_background_analysis(
         if persist and not skip_enrichment and posts_snapshot.status == "complete":
             connection.processing_stage = "analyzing_style"
             db.commit()
-            await enrich_bio_best_effort(connection, original[:50])
+            await enrich_bio_best_effort(connection, original[:50], db=db)
 
             # The voice profile came with the bio above; no embeddings any more.
             connection.processing_stage = "building_voice"

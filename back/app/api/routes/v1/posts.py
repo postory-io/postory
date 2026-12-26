@@ -14,14 +14,16 @@ every step):
   ``scheduled_at: "next_slot"``: each account's next free posting slot, found
   by the operation itself (``services/publish/queue``), named in the answer's
   ``schedule``;
-* ``mode: now`` — ``create_draft`` then ``preflight_publish``. Publishing now
-  takes ``"confirm": true``, which spends the preflight's token in the same
-  request (``publish_draft`` per account); without it the answer is the
-  preview, price and token with ``needs_confirmation`` (publish with
-  ``POST /drafts/{post_id}/publish``). No approval step: the key's publish
+* ``mode: now`` — ``create_draft`` then ``preflight_publish``, whose token is
+  spent in the same request (``publish_draft`` per account). ``"confirm": false``
+  stops at the preview, price and token with ``needs_confirmation`` (publish with
+  ``POST /drafts/{post_id}/publish``); that was the default until 2026-12-24, so a
+  script that asked for ``now`` published nothing. No approval step: the key's publish
   permission is the consent. A thread with
   part delays answers once part 1 is live, with the remaining parts and their
-  times (decision 2, the publish answer's own ``waiting`` shape).
+  times (decision 2, the publish answer's own ``waiting`` shape). With several
+  accounts, one account's refusal is its own ``deliveries`` line and the others
+  go on; all of them refused is the refusal.
 
 A step that refuses after the draft was saved answers its problem with the
 ``post_id``, so the client continues on ``/drafts/{post_id}`` instead of
@@ -32,7 +34,7 @@ Without a key, a call that leaves its draft unfinished (a refused step, the
 ``now`` preview) is remembered for 24 hours by its
 content: the same post sent again reuses that draft while it is untouched
 (still a draft, nothing scheduled or delivered, not edited since), so a retry
-or the ``confirm: true`` call after a preview saves no second draft (live QA
+or the publishing call after a preview saves no second draft (live QA
 11-16: every refused or preview call had left its own draft).
 
 ``/replies`` is the MCP ``answer_replies``: the first call (no token) checks,
@@ -50,7 +52,7 @@ from typing import Annotated, Any, Literal, Optional
 from uuid import UUID
 
 import anyio.to_thread
-from fastapi import Request, Response
+from fastapi import HTTPException, Request, Response
 from pydantic import Field, model_validator
 
 from app.api.api_key_auth import ApiCaller
@@ -69,12 +71,12 @@ from app.edition_text import sold
 from app.mcp import drafts_ops, networks, set_ops
 from app.mcp.auth import McpCaller
 from app.mcp.common import parse_datetime
-from app.mcp.errors import McpFailure
+from app.mcp.errors import McpFailure, error_body
 from app.mcp.reply_publish_ops import MAX_ITEMS as MAX_REPLIES
 from app.mcp.registry import SCOPE_PUBLISH, ToolClass, require_scope
 from app.mcp.registry import _check_kill_switch as check_kill_switch
 from app.mcp.user_time import zone_for
-from app.services.publish.schedule import check_mcp_horizon
+from app.services.publish.schedule import mcp_time
 from app.services.publish.queue import NEXT_SLOT
 from app.mcp.tools_reply import ReplyItem
 
@@ -87,9 +89,21 @@ _ACCEPTED = {"202": {
     "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PostAnswer"}}},
 }}
 
+#: One account of a several-account ``now`` whose call ended without an answer.
+_UNKNOWN = "unknown"
 #: Publish answers that are not yet an outcome: the client polls
-#: ``GET /deliveries/{task_id}``.
-_IN_FLIGHT = {"pending", "publishing", "queued", "waiting"}
+#: ``GET /deliveries/{task_id}`` (``unknown``: reads the draft, :data:`_UNKNOWN_NOTE`).
+_IN_FLIGHT = {"pending", "publishing", "queued", "waiting", _UNKNOWN}
+_REFUSED_NOTE = (
+    "This call did not publish to this account: see `error`. The other accounts are not affected. To publish it, "
+    "POST /api/v1/drafts/{post_id}/preflight with this connection_id for a fresh confirmation_token, then "
+    "POST /api/v1/drafts/{post_id}/publish with both."
+)
+_UNKNOWN_NOTE = (
+    "Postory does not know yet whether the post went out on this account: it may be live or still on its way. "
+    "Read `delivered_to` in GET /api/v1/drafts/{post_id} first; publish it again only once it is certain "
+    "it did not go out there."
+)
 
 
 class PostBody(DraftFields):
@@ -99,17 +113,16 @@ class PostBody(DraftFields):
         "draft",
         description="`draft` (default) saves it; `schedule` also queues it for `scheduled_at` on every account; "
         "`queue` queues it in each account's next free posting slot (`409 slots_off` when an account's posting "
-        "slots are off: use `schedule`); `now` previews a publish now, and publishes "
-        "with `confirm: true`.",
+        "slots are off: use `schedule`); `now` publishes it in this call (`confirm: false`: only the preview).",
     )
     scheduled_at: Annotated[Optional[str], Field(max_length=40)] = Field(
         None,
         description="`mode: schedule` only, and required there: ISO 8601 (in your Postory time zone when it has no offset), 2 minutes "
-        "to 30 days from now.",
+        "to 30 days from now; a time up to 2 hours past goes out in 2 minutes.",
     )
     confirm: bool = Field(
-        False,
-        description="`mode: now`: `true` publishes in this call. `false` (default) answers "
+        True,
+        description="`mode: now`: `true` (default) publishes in this call. `false` publishes nothing and answers "
         f"the preview{sold(', the price')} and a `confirmation_token` (`needs_confirmation: true`).",
     )
 
@@ -130,7 +143,12 @@ class PostAnswer(Answer):
     schedule: Optional[dict[str, Any]] = None
     preflight: Optional[dict[str, Any]] = None
     publish: Optional[dict[str, Any]] = None
-    deliveries: Optional[list[dict[str, Any]]] = None
+    deliveries: Optional[list[dict[str, Any]]] = Field(
+        None,
+        description="`mode: now` with several accounts: one line per account. A refused one is `ok: false`, `status: "
+        "failed` with its `error`, and the others still go out (`status` is then `mixed`); `status: unknown` may be "
+        "live. `note` says how to publish the rest: sending the whole request again would post twice where it went out.",
+    )
     needs_confirmation: Optional[bool] = None
     connection_ids: Optional[list[str]] = None
     dropped_accounts: Optional[list[dict[str, Any]]] = None
@@ -153,9 +171,9 @@ class RepliesBody(_Body):
         description=f"Omitted: the batch is checked{sold(', priced', '')} and previewed, nothing is sent. Then the token that "
         "answer gave (single-use, 10 minutes): the batch is sent.",
     )
-    idempotency_key: Annotated[Optional[str], Field(default=None, max_length=36)] = Field(
+    idempotency_key: Annotated[Optional[str], Field(default=None, max_length=128)] = Field(
         None,
-        description="A UUID you choose: a retry of the sending call with the same key answers its first result "
+        description="A UUID or any text you choose, up to 128 characters: a retry of the sending call with the same key answers its first result "
         "instead of sending again.",
     )
 
@@ -179,7 +197,7 @@ def _refuse_before_draft(caller: McpCaller, body: PostBody, zone=None) -> Option
     """A refusal the later step would give for sure, found before ``create_draft``
     so a knowable failure leaves no orphan draft: the publish scope (and the
     publishing kill switch) for every mode but ``draft``, and ``scheduled_at``'s
-    format and window (2 minutes to 30 days) for ``schedule``. The step still
+    format and window (``mcp_time``) for ``schedule``. The step still
     runs its own checks; this only moves the certain refusals first."""
     if body.mode == "draft":
         return None
@@ -189,7 +207,7 @@ def _refuse_before_draft(caller: McpCaller, body: PostBody, zone=None) -> Option
         if body.mode == "schedule":
             when = parse_datetime(body.scheduled_at, "scheduled_at", zone)
             try:
-                check_mcp_horizon(when)
+                mcp_time(when)
             except ValueError as exc:
                 raise McpFailure(
                     str(exc), code="invalid_argument",
@@ -348,6 +366,34 @@ def _publish_status(results: list[dict]) -> str:
     return statuses.pop() if len(statuses) == 1 else "mixed"
 
 
+async def _publish_each(caller: McpCaller, post_id: str, entries: list[dict]) -> list[dict]:
+    """Publish to every account of a several-account draft, one line each: a
+    refusal (or a lost answer) on one never hides those already live nor strands
+    the rest. Every account refused raises the first refusal."""
+    from app.services.plan_limits import LimitExceeded
+
+    results: list[dict] = []
+    refusals: list[Exception] = []
+    for entry in entries:
+        line = {"connection_id": entry.get("connection_id"), "label": entry.get("label"), "ok": False}
+        try:
+            results.append(await run_operation(
+                "publish_draft", caller, post_id=post_id, connection_id=entry.get("connection_id"),
+                confirmation_token=entry["confirmation_token"],
+            ))
+        except (McpFailure, HTTPException, LimitExceeded) as exc:
+            refusals.append(exc)
+            results.append({
+                **line, "status": "failed", "error": error_body(exc),
+                "note": _REFUSED_NOTE.format(post_id=post_id),
+            })
+        except Exception:  # noqa: BLE001 — a timeout or a crash, maybe after the dispatch; the guard logged it
+            results.append({**line, "status": _UNKNOWN, "note": _UNKNOWN_NOTE.format(post_id=post_id)})
+    if len(refusals) == len(entries):
+        raise refusals[0]
+    return results
+
+
 async def _now(caller: McpCaller, body: PostBody, base: dict, account: Optional[str] = None) -> Response:
     """``account``: a Set's one account, named so that a disconnected one is refused."""
     post_id = base["post_id"]
@@ -360,19 +406,18 @@ async def _now(caller: McpCaller, body: PostBody, base: dict, account: Optional[
             "The post was saved as a draft but cannot be published as it is: see `preflight`.",
             code="preflight_failed", preflight=preflight,
         )
-    entries = deliveries if deliveries is not None else [preflight]
     if not body.confirm:
         return json_answer({
             **base, "status": "needs_confirmation", "needs_confirmation": True,
             "preflight": preflight,
         }, 201)
-    results = []
-    for entry in entries:
-        results.append(await run_operation(
-            "publish_draft", caller, post_id=post_id,
-            connection_id=entry.get("connection_id") if deliveries is not None else account,
-            confirmation_token=entry["confirmation_token"],
-        ))
+    if deliveries is None:
+        results = [await run_operation(
+            "publish_draft", caller, post_id=post_id, connection_id=account,
+            confirmation_token=preflight["confirmation_token"],
+        )]
+    else:
+        results = await _publish_each(caller, post_id, deliveries)
     status = _publish_status(results)
     answer = {**base, "status": status}
     if deliveries is None:
@@ -390,15 +435,14 @@ async def _now(caller: McpCaller, body: PostBody, base: dict, account: Optional[
 async def post_post(request: Request, caller: ApiCaller, body: PostBody) -> Response:
     """Create a post and, by `mode`, keep it as a draft, schedule it
     (`scheduled_at`), queue it in each account's next free posting slot
-    (`queue`) or publish it now (`confirm: true`;
-    without it you get the preview and token). `Idempotency-Key` replays the
+    (`queue`) or publish it now (`now`; `confirm: false`
+    answers the preview and token instead). `now` with several accounts:
+    one refused account does not stop the others (`status: mixed`, a line per
+    account in `deliveries`). `Idempotency-Key` replays the
     first answer for 24 hours. A call that leaves its draft unfinished (a
     refused step, the preview) is remembered: the same post sent again
     within 24 hours continues on that draft (the same `post_id`) while it is
-    untouched, instead of saving a second one. A {creator_confirmed} post is
-    saved and answered with the issue `tiktok_consent_required` and a `preview_url`:
-    the account's owner opens it, signed in to Postory, chooses who sees the post
-    and confirms, which schedules or publishes it."""
+    untouched, instead of saving a second one."""
 
     async def answer(progress: IdempotencyProgress) -> Response:
         if body.mode == "schedule" and not body.scheduled_at:

@@ -49,15 +49,16 @@ export function ChatPanel({ children }: { children: React.ReactNode }) {
   const onLayerOpenChange = useCallback((open: boolean) => (open ? lock("layer") : unlock("layer")), [lock, unlock]);
   const onSearchHold = useCallback((held: boolean) => (held ? lock("soft") : unlock("soft")), [lock, unlock]);
 
+  const { refetch } = projectsState;
+  const rail = useMemo(
+    () => ({ openProjects: () => setSheetOpen(true), refreshProjects: refetch, railHidden, setRailHidden }),
+    [setSheetOpen, refetch, railHidden],
+  );
+
   const listProps = { query, onQueryChange: setQuery, groups, ...projectsState };
 
   return (
-    <StudioRailProvider value={{
-      openProjects: () => setSheetOpen(true),
-      refreshProjects: projectsState.refetch,
-      railHidden,
-      setRailHidden,
-    }}>
+    <StudioRailProvider value={rail}>
       <SidePanel
         state={panel}
         title={title}

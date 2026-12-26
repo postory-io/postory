@@ -1,6 +1,6 @@
 /**
  * The networks a user can connect, and the connect tiles that start them. A
- * leaf, so a URL marker (`?buy-slot=`) is checked without loading every
+ * leaf, so a URL marker (`?connect=`) is checked without loading every
  * network's connect config and its services.
  *
  * A network is a `PlatformId` (a connection's `platform`); a tile is a
@@ -22,6 +22,7 @@ const TILES = [
   { key: "tiktok", flow: "drawer" },
   { key: "youtube", flow: "direct" },
   { key: "pinterest", flow: "direct" },
+  { key: "snapchat", flow: "direct" },
   { key: "google_business", flow: "callback" },
   { key: "mastodon", flow: "drawer" },
   { key: "telegram", flow: "drawer" },

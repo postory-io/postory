@@ -5,8 +5,11 @@ import json
 from typing import Any, Mapping, Optional
 
 from app.plans import SUBSCRIPTION_PART
+from app.services.llm.local_ai_contracts import PROVIDER_OF
 
 SUB = "sub"
+#: What a turn's parts are priced by, never an act of its own (``plans.turn_price``).
+PRICE_KEYS = frozenset({"model", "post_models"})
 BILLING_KEY = "_turn_billing"
 
 
@@ -51,13 +54,16 @@ def read_checkpoint(task_id: str, user_id: str, session_id: str) -> Optional[dic
 def parts_of(charges: Optional[Mapping[str, Any]], versions: int = 0, *, free_versions: int = 0,
              chat_sub: Optional[str] = None, calls: Optional[Mapping[str, int]] = None,
              provider: Optional[str] = None, call_providers: Optional[Mapping[str, Mapping[str, int]]] = None,
-             ) -> dict[str, Any]:
+             model: Optional[str] = None) -> dict[str, Any]:
     """Priced acts beside the explicit providers, acts and answered calls that cost nothing.
 
     ``calls`` without a provider is a legacy fact: retain it without guessing from its model id.
     Single-provider records keep their legacy shape; multiple providers have ``providers``.
+    ``model`` prices the message, and each written post whose act names no writer of its own (:data:`PRICE_KEYS`).
     """
     parts: dict[str, Any] = {"network_versions": versions} if versions else {}
+    if model and model not in PROVIDER_OF:  # a subscription's own model has no price: its paid acts cost the default's
+        parts["model"] = model
     free: dict[str, Any] = {"chat": 1} if chat_sub else {}
     providers: list[str] = []
 
@@ -75,6 +81,8 @@ def parts_of(charges: Optional[Mapping[str, Any]], versions: int = 0, *, free_ve
             parts.setdefault("youtube", []).append(float(entry.get("seconds") or 0))
         elif part:
             parts[part] = int(parts.get(part) or 0) + 1
+            if part == "posts" and entry.get("model"):
+                parts.setdefault("post_models", []).append(entry["model"])
     if free_versions:
         free["network_versions"] = free_versions
     if calls:
@@ -118,7 +126,8 @@ def stopped_parts(photos: int, model_slug: Optional[str], calls: Optional[Mappin
     for n in range(len(read), photos):
         read[f"photo:read-{n}"] = {"part": "photos", **({SUB: sub} if sub else {})}
     return parts_of(read, chat_sub=sub, calls=calls or facts.get("calls"),
-                    call_providers=call_providers or facts.get("call_providers"))
+                    call_providers=call_providers or facts.get("call_providers"),
+                    model=model_slug or facts.get("model_slug"))
 
 
 def history(state: Any, model_slug: Optional[str] = None, *,
@@ -126,8 +135,6 @@ def history(state: Any, model_slug: Optional[str] = None, *,
     """Saved provenance for this task, else a legacy effective model captured before restoration."""
     from app.agents.shared.constants import TURN_RECORD_KEY
     from app.agents.slug_compat import turn_model_slug
-    from app.services.llm.local_ai_contracts import PROVIDER_OF
-
     state = state or {}
     record = state.get(TURN_RECORD_KEY) or {}
     task_id = record.get("task_id")

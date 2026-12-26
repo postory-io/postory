@@ -134,20 +134,6 @@ def test_twenty_one_entries_is_rejected():
     assert any(e["loc"][-1] == "entries" or "entries" in e["loc"] for e in exc.value.errors())
 
 
-def test_mode_defaults_to_auto():
-    """An omitted mode auto-publishes — the historical default."""
-    req = CreateScheduledPostsRequest(post_id=uuid.uuid4(), entries=[_entry()])
-    assert req.mode == "auto"
-
-
-def test_mode_reminder_is_accepted():
-    """Reminder mode is a first-class value, not auto."""
-    req = CreateScheduledPostsRequest(
-        post_id=uuid.uuid4(), entries=[_entry()], mode="reminder"
-    )
-    assert req.mode == "reminder"
-
-
 def test_mode_bogus_is_rejected():
     """The mode is a closed set — an unknown value must not fall through to auto."""
     with pytest.raises(ValidationError):

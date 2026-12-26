@@ -107,6 +107,7 @@ describe("clearAuthToken", () => {
     // The delete stays even though nothing writes the cookie any more: users who
     // logged in before the fix still have a 30-day one in their browser.
     expect(cookieWrites[0]).toContain("auth_token=;");
+    expect(cookieWrites[0]).toContain("path=/");
     expect(cookieWrites[0]).toContain("max-age=0");
   });
 

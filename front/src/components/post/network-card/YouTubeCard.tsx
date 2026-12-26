@@ -14,6 +14,7 @@ import { CardAvatar, CardRoot, CardText, Verified, compact } from "./parts"
 import type { NetworkCardProps } from "./types"
 import { cappedFrameWidth, useCardMediaCap } from "./mediaCap"
 import { useCardReadOnly } from "./readOnly"
+import { MEDIA_ASK_BUTTON, useMediaAskAction } from "./MediaAsk"
 
 /** The first three hashtags of the description: YouTube prints them beside the views, unless the title has its own. */
 function descriptionTags(description: string, title: string): string[] {
@@ -58,6 +59,7 @@ function ShortsStat({ icon, label }: { icon: LucideIcon; label?: string }) {
 export function YouTubeCard({ post, hideAuthor = false, hideEngagement = false, firstText, firstMedia, titleField, onOpen, bleed = false, className }: NetworkCardProps) {
   const intl = useIntl()
   const readOnly = useCardReadOnly()
+  const onAddMedia = useMediaAskAction()
   const [started, setStarted] = useState(false)
   const [broken, setBroken] = useState(false)
   const { author, stats, settings } = post
@@ -109,11 +111,17 @@ export function YouTubeCard({ post, hideAuthor = false, hideEngagement = false, 
       {t.paid}
     </span>
   )
-  const emptyFrame = (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/70">
+  const emptyLook = "absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/70"
+  const emptyWords = (
+    <>
       <Video aria-hidden className="size-8" />
       {!readOnly && <span className="text-xs">{t.addVideo}</span>}
-    </div>
+    </>
+  )
+  const emptyFrame = onAddMedia && !readOnly ? (
+    <button type="button" data-testid="network-card-media-ask" onClick={onAddMedia} className={cn(emptyLook, "w-full rounded-xl", MEDIA_ASK_BUTTON)}>{emptyWords}</button>
+  ) : (
+    <div className={emptyLook}>{emptyWords}</div>
   )
 
   if (short && video) {

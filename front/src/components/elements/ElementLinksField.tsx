@@ -209,7 +209,7 @@ function ChipsPicker({ testId, label, hint, none, options, value, max, error, on
                   data-testid={`${testId}-option`}
                   data-slug={option.slug}
                   className={cn(
-                    "flex h-8 max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] text-ink outline-none transition-colors",
+                    "tap-target flex h-8 max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] text-ink outline-none transition-colors",
                     "focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
                     on ? "border-spot-text bg-spot-text/[0.07]" : "border-line2 bg-card hover:border-line",
                   )}

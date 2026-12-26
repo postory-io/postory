@@ -129,19 +129,19 @@ def credit_params(parts: Sequence[Mapping[str, Any]]) -> dict:
 
 def _refusal(op: str, body: Mapping[str, Any], **base) -> ActionResult:
     """A refusal from an MCP error body (``mcp.errors.error_body``): its code, its
-    ``next_allowed_at``, its issue codes and a credit refusal's numbers — never its sentence."""
-    for issue in [body, *(body.get("issues") or [])]:
-        if isinstance(issue, dict) and issue.get("code") == "tiktok_consent_required" and issue.get("preview_url"):
-            return ActionResult(op=op, ok=False, code="tiktok_consent_required",
-                                params={"preview_url": issue["preview_url"]}, **base)
+    ``next_allowed_at``, its issue codes, a credit refusal's numbers and the settings only the user can choose
+    (``unset``: TikTok's audience on a first post) — never its sentence."""
     issues = [
         str(issue.get("code")) for issue in body.get("issues") or []
         if isinstance(issue, dict) and issue.get("code")
     ]
+    unset = list(dict.fromkeys(
+        str(issue.get("field") or "").removeprefix("settings.") for issue in body.get("issues") or []
+        if isinstance(issue, dict) and issue.get("code") == "setting_required"))
     return ActionResult(
         op=op, ok=False, code=str(body.get("code") or "failed"),
         next_allowed_at=body.get("next_allowed_at"), issues=issues,
-        params=credit_params([body, *(body.get("issues") or [])]), **base,
+        params={**credit_params([body, *(body.get("issues") or [])]), **({"unset": unset} if unset else {})}, **base,
     )
 
 

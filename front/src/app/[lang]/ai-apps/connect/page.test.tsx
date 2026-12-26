@@ -201,6 +201,25 @@ describe("MCP consent page permissions", () => {
     expect(screen.queryByTestId("consent-first-ask")).toBeNull();
   });
 
+  it("shows a directory connection nothing paid and no refresh row, and never sends that scope", async () => {
+    api.apiRequest.mockImplementation((url: string) =>
+      url.startsWith("/api/mcp/oauth/txn/")
+        ? Promise.resolve({ client_name: "Claude", scopes: ALL, x_handles: [], listing: true, user_id: "u1", email: "owner@example.com", is_reconnect: false, queued_deliveries: 0 })
+        : Promise.resolve({ redirect_url: "http://localhost:1/cb?code=x" })
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<McpConnectPage />);
+
+    await screen.findByText("Postory drafts");
+    expect(screen.queryByTestId("consent-scope-postory:import")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/AI work uses|credits? a refresh|make images|Auto-plug|RSS/i);
+    await user.click(screen.getByRole("button", { name: /allow/i }));
+    expect(api.apiRequest).toHaveBeenLastCalledWith("/api/mcp/oauth/consent", {
+      method: "POST",
+      body: { txn_id: "t1", approve: true, approved_scopes: ["postory:publish", "postory:data"], expected_user_id: "u1" },
+    });
+  });
+
   it("offers no row for a permission the client did not ask for", async () => {
     answerTxn(["postory:read", "postory:drafts", "postory:data"]);
     renderWithProviders(<McpConnectPage />);

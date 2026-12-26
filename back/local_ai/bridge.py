@@ -320,8 +320,9 @@ def video_ack(provider: str, job_id: str) -> bool:
 
 
 def writer_field(tier: str, writer: Optional[str]) -> dict:
-    """``{"writer": …}`` for a writing-tier call a named writer takes, else {}: the bridge's own."""
-    return {"writer": writer} if writer and tier == "writing" else {}
+    """``{"writer": …}`` for a call the row's own model takes, its chat and its writing (the
+    picked model runs the whole conversation), else {}: the bridge's own (the fast helpers, a row that names none)."""
+    return {"writer": writer} if writer and tier != "fast" else {}
 
 
 def effort_of(effort: Optional[str]) -> Optional[str]:

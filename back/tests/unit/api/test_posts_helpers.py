@@ -78,8 +78,9 @@ def test_strings_to_parts_drops_blanks_and_empties_media():
 
 
 def test_strings_to_parts_none_content_and_none_parts():
-    """U9: (None, None) collapses to a single empty part."""
+    """U9: (None, None) collapses to a single empty part; no parts at all fall back to the content."""
     assert _contents(_strings_to_parts(None, None)) == [""]
+    assert _contents(_strings_to_parts(None, "fallback")) == ["fallback"]
 
 
 def test_strings_to_parts_drops_none_entries():

@@ -18,7 +18,6 @@ import pytest
 
 from app.agents.graph.progress import parse_progress_marker
 from app.agents.shared.event_authors import INTENT_ROUTER_NAME
-from app.agents.slug_compat import normalize_model_slug
 from app.api.routes import sessions
 from app.models.user import User
 from app.schemas.session import ChatMessage, MessageType
@@ -539,13 +538,6 @@ def test_surface_and_mode_are_reconciled_both_ways(db, surface, mode_slug, expec
 def test_parse_progress_marker_matches_only_a_whole_lowercase_marker(text, expected):
     """A loose match would swallow user text that merely mentions the sentinel."""
     assert parse_progress_marker(text) == expected
-
-
-@pytest.mark.parametrize(
-    "slug,expected", [(None, None), ("grok-4-5", "grok"), ("opus-4-6", "opus"), ("unknown", "unknown")]
-)
-def test_normalize_model_slug_maps_versioned_slugs_and_passes_the_rest(slug, expected):
-    assert normalize_model_slug(slug) == expected
 
 
 # --- the history cache ------------------------------------ #

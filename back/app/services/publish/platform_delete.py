@@ -96,6 +96,8 @@ class Delivery:
         provider = PROVIDERS.get(self.platform)
         if provider is None or self.connection is None:
             return "unsupported"
+        if self.ids and not any(provider.takes_delete(pid) for pid in self.ids):
+            return "unsupported"
         return provider.capability_state(self.connection, "delete")
 
 
@@ -254,6 +256,11 @@ def _record(db: Session, d: Delivery, index: int, pid: str, status: str,
 
 
 async def _delete_delivery(db: Session, d: Delivery) -> None:
+    from app.services.publish import added_comment
+    from app.services.publish.cancel import _stop_if_waiting
+
+    if added_comment.is_open(d.row) and not _stop_if_waiting(db, d.row):
+        return  # its added comment is going out this moment: nothing is deleted under it
     provider = PROVIDERS[d.platform]
     for index in range(len(d.ids) - 1, -1, -1):
         pid = d.ids[index]

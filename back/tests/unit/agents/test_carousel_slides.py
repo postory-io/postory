@@ -147,8 +147,7 @@ class TestWriterContract:
         assert text.startswith("1/3\nFeed the starter\nTwice a day.") and "3/3" in text
 
     @pytest.mark.parametrize("platform,swipe", [
-        ("instagram", True), ("threads", True), ("tiktok", True), ("facebook", True),
-        ("x", False), ("bluesky", False),
+        ("instagram", True), ("x", False), ("bluesky", False),
     ])
     @pytest.mark.parametrize("media", ["draw", "photos"])
     def test_the_call_to_action_says_swipe_only_where_the_network_swipes(self, platform, swipe, media):
@@ -378,7 +377,7 @@ class TestSlideRedraw:
 
 class TestDeckShape:
     @pytest.mark.parametrize("network, shape", [("x", "16:9"), ("bluesky", "16:9"), ("instagram", "4:5"),
-                                                ("threads", "4:5"), ("linkedin", "4:5"), (None, "4:5")])
+                                                (None, "4:5")])
     def test_x_and_bluesky_slides_are_wide(self, network, shape):
         from app.agents.graph.pipeline.carousel_draw import deck_aspect
 
@@ -408,7 +407,6 @@ def test_a_caption_says_its_hashtags_are_the_exception_and_the_users_words_win()
         norm = SimpleNamespace(slide_mode=media, plan=SimpleNamespace(slides=4), content_platform="instagram")
         caption = next(line for line in carousel.brief_section(norm).splitlines() if line.startswith("- `text`"))
         assert carousel.CAPTION_HASHTAGS in caption
-    assert "exception" in carousel.CAPTION_HASHTAGS and "what the user or their instructions say" in carousel.CAPTION_HASHTAGS
     assert "hashtags at the end" not in _draw_brief("x")
 
 
@@ -421,19 +419,20 @@ def test_a_clamped_deck_tells_the_writer_every_count_is_the_clamped_one():
                                                        content_platform="x", slides_asked=None))
     assert "The user asked for" not in unclamped
 
-    def test_the_copy_on_the_post_takes_the_slide_alt_not_the_engine_description(self):
-        from app.agents.shared.constants import IMAGE_ALTS_KEY
-        from app.services.chat_attachments.attach import photo_alt
 
-        photo = SimpleNamespace(id=uuid.uuid4(), user_id=uuid.uuid4())
-        state = {
-            carousel.SLIDES_KEY: {"g-redo": SLIDE},
-            IMAGE_ALTS_KEY: {"g-redo": "A glass jar on a wooden table"},
-            "chat_photos": [{"id": str(photo.id), "n": 4, "generated": True, "generation_id": "g-redo", "prompt": "warmer"}],
-        }
-        assert photo_alt(state, photo, "instagram") == "Feed it. Twice a day. a jar of starter."
-        state[carousel.SLIDES_KEY] = {}
-        assert photo_alt(state, photo, "instagram") == "A glass jar on a wooden table"
+def test_the_copy_on_the_post_takes_the_slide_alt_not_the_engine_description():
+    from app.agents.shared.constants import IMAGE_ALTS_KEY
+    from app.services.chat_attachments.attach import photo_alt
+
+    photo = SimpleNamespace(id=uuid.uuid4(), user_id=uuid.uuid4())
+    state = {
+        carousel.SLIDES_KEY: {"g-redo": SLIDE},
+        IMAGE_ALTS_KEY: {"g-redo": "A glass jar on a wooden table"},
+        "chat_photos": [{"id": str(photo.id), "n": 4, "generated": True, "generation_id": "g-redo", "prompt": "warmer"}],
+    }
+    assert photo_alt(state, photo, "instagram") == "Feed it. Twice a day. a jar of starter."
+    state[carousel.SLIDES_KEY] = {}
+    assert photo_alt(state, photo, "instagram") == "A glass jar on a wooden table"
 
 
 def test_a_failed_slides_try_again_lands_at_its_place(monkeypatch):

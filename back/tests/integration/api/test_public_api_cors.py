@@ -8,7 +8,7 @@ allowlisted policy exactly. Against the real ``app.main`` wiring: the middleware
 order is only real there.
 """
 
-import pytest
+import itertools
 
 from app.config import settings
 
@@ -37,26 +37,24 @@ def _preflight(client, path, origin):
     )
 
 
-@pytest.mark.parametrize("origin", [APP_ORIGIN, FOREIGN_ORIGIN])
-@pytest.mark.parametrize("path", PUBLIC_PATHS)
-def test_public_preflight_is_wildcard_without_credentials(client, path, origin):
-    resp = _preflight(client, path, origin)
-    assert resp.status_code == 200, resp.text
-    assert resp.headers.get("access-control-allow-origin") == "*"
-    assert "access-control-allow-credentials" not in resp.headers
-    assert "authorization" in resp.headers.get("access-control-allow-headers", "").lower()
-    assert "GET" in resp.headers.get("access-control-allow-methods", "")
+def test_public_preflight_is_wildcard_without_credentials(client):
+    for path, origin in itertools.product(PUBLIC_PATHS, (APP_ORIGIN, FOREIGN_ORIGIN)):
+        resp = _preflight(client, path, origin)
+        assert resp.status_code == 200, (path, origin, resp.text)
+        assert resp.headers.get("access-control-allow-origin") == "*", (path, origin)
+        assert "access-control-allow-credentials" not in resp.headers, (path, origin)
+        assert "authorization" in resp.headers.get("access-control-allow-headers", "").lower()
+        assert "GET" in resp.headers.get("access-control-allow-methods", "")
 
 
-@pytest.mark.parametrize("origin", [APP_ORIGIN, FOREIGN_ORIGIN])
-@pytest.mark.parametrize("path", PUBLIC_PATHS)
-def test_public_request_is_wildcard_without_credentials(client, path, origin):
-    resp = client.get(path, headers={"Origin": origin})
-    # No key: the key routes answer their 401 problem; openapi.json answers 200.
-    assert resp.status_code in (200, 401), resp.text
-    assert resp.headers.get("access-control-allow-origin") == "*"
-    assert "access-control-allow-credentials" not in resp.headers
-    assert "retry-after" in resp.headers.get("access-control-expose-headers", "").lower()
+def test_public_request_is_wildcard_without_credentials(client):
+    for path, origin in itertools.product(PUBLIC_PATHS, (APP_ORIGIN, FOREIGN_ORIGIN)):
+        resp = client.get(path, headers={"Origin": origin})
+        # No key: the key routes answer their 401 problem; openapi.json answers 200.
+        assert resp.status_code in (200, 401), (path, origin, resp.text)
+        assert resp.headers.get("access-control-allow-origin") == "*", (path, origin)
+        assert "access-control-allow-credentials" not in resp.headers, (path, origin)
+        assert "retry-after" in resp.headers.get("access-control-expose-headers", "").lower()
 
 
 def test_app_route_keeps_credentialed_cors_for_the_app_origin(client):

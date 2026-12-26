@@ -40,8 +40,10 @@ from app.mcp.id_kinds import wrong_kind_fields
 from app.mcp.reconnect import reconnect_for_delivery
 from app.mcp.superseded import delivery_superseded
 from app.mcp.user_time import localize
+from app.models.post import Post
 from app.services.publish import (
     ACTIVE_DELIVERY_STATUSES,
+    added_comment,
     cancel_scheduled_post,
     delivery_status,
     lock_for_cancel,
@@ -87,6 +89,25 @@ def _session():
     return SessionLocal()
 
 
+def _stop_waiting_parts(db, user, task_id: UUID) -> Optional[dict]:
+    """A publish-now delivery whose next part waits (a thread's, or a comment added to the
+    live post: ``live_comment``): that part and the ones after it never go out, what is live
+    stays. None: the id is no such delivery."""
+    from app.models.publish_task import PublishTask
+    from app.services.publish.cancel import cancel_publish_task
+
+    try:
+        done = cancel_publish_task(db, user, task_id)
+    except (LookupError, ValueError):
+        return None
+    post_id = db.query(PublishTask.post_id).filter(PublishTask.id == task_id).scalar()
+    post = db.get(Post, post_id) if post_id else None
+    return {
+        "status": done["status"], "post_status": post.status if post is not None else None,
+        "scheduled_post_id": str(task_id), "post_id": str(post_id) if post_id else None, "scheduled_at": None,
+    }
+
+
 def run_cancel(caller, params: dict) -> dict:
     from app.models.scheduled_post import ScheduledPost
 
@@ -107,6 +128,8 @@ def run_cancel(caller, params: dict) -> dict:
             )
             .first()
         )
+        if sp is None and (stopped := _stop_waiting_parts(db, user, params["scheduled_post_id"])) is not None:
+            return stopped
         if sp is None:
             raise McpFailure(
                 _CANCEL_NOT_FOUND, code="not_found", message_id="delivery_not_found",
@@ -224,7 +247,7 @@ def _scheduled_item(
     # one changes what a cancel does.
     item["mode"] = sp.mode
     last_error = public_delivery_error(
-        sp.failure_code, sp.last_error, sp.status, sp.media_reason,
+        sp.failure_code, sp.last_error, sp.status, sp.media_reason, comment=added_comment.failed(sp),
     )
     if last_error is not None:
         item["last_error"] = last_error
@@ -562,6 +585,10 @@ def run_get_status(caller, task_id: UUID) -> dict:
             )
         if delivery_superseded(db, row):  # before the reconnect read (``mcp/superseded``)
             body["superseded"] = True
+        if body.get("delivery_note"):  # it went out, but not all of it: say what the user should know
+            from app.mcp.publish_outcome import DELIVERY_NOTES
+
+            body["note"] = DELIVERY_NOTES.get(body["delivery_note"])
         # Only the user can fix a dead token: the link and what to click —
         # on the connection's state OR a row that failed on the token
         # (`reconnect.reconnect_for_delivery`). `publish_outcome` reads its

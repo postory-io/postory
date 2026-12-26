@@ -24,7 +24,7 @@ const read = vi.mocked(getPostRepeat);
 const write = vi.mocked(setPostRepeat);
 
 const weekly: PostRepeat = {
-  post_id: "post-1", interval: "1w", until: null, next_occurrence_at: null, source_post_id: null, warnings: [],
+  post_id: "post-1", interval: "1w", until: null, next_occurrence_at: null, source_post_id: null, paused_by_post_id: null, warnings: [],
 };
 /** The control over the composer's own read of the saved repeat. */
 function Saved(props: Omit<ComponentProps<typeof ComposerRepeatControl>, "saved">) {
@@ -65,6 +65,30 @@ describe("ComposerRepeatControl saved-repeat read", () => {
     expect(read).toHaveBeenCalledTimes(2);
     expect(screen.queryByTestId("composer-repeat-retry")).toBeNull();
     expect(screen.getByTestId("composer-repeat-trigger")).toBeEnabled();
+  });
+});
+
+describe("ComposerRepeatControl on a paused series", () => {
+  it("says it is paused and links to the copy it waits on, with no next date", async () => {
+    read.mockResolvedValue({ ...weekly, paused_by_post_id: "copy-1" });
+    mount();
+    const trigger = screen.getByTestId("composer-repeat-trigger");
+    await waitFor(() => expect(trigger).toHaveTextContent("Repeats every week"));
+    await userEvent.click(trigger);
+    const note = screen.getByTestId("composer-repeat-next-copy");
+    expect(note).toHaveTextContent("Paused: the latest copy is an unscheduled draft.");
+    expect(note).not.toHaveTextContent("shows on the calendar");
+    expect(screen.getByTestId("composer-repeat-paused-link"))
+      .toHaveAttribute("href", "/calendar?view=list&status=drafts&focus=copy-1");
+  });
+
+  it("a running series shows no pause", async () => {
+    read.mockResolvedValue({ ...weekly, next_occurrence_at: "2099-01-12T09:00:00Z" });
+    mount();
+    await waitFor(() => expect(screen.getByTestId("composer-repeat-trigger")).toBeEnabled());
+    await userEvent.click(screen.getByTestId("composer-repeat-trigger"));
+    expect(screen.getByTestId("composer-repeat-next-copy")).toHaveTextContent("Next copy goes out");
+    expect(screen.queryByTestId("composer-repeat-paused-link")).toBeNull();
   });
 });
 

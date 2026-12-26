@@ -1,6 +1,7 @@
 import type { IntlShape } from "react-intl";
 
 import { API_ERROR_LINES } from "@/lib/apiErrorCodes";
+import { FileChangedError } from "@/lib/fileChanged";
 import { ApiError, isApiNetworkFailure } from "@/services/api";
 import { atHandle } from "@/lib/platformNames";
 
@@ -32,7 +33,10 @@ function readsEnglish(intl: Pick<IntlShape, "locale">): boolean {
  * else as `fallback`, the failed action's own translated line. Never the server's English.
  */
 export function refusalText(err: unknown, intl: IntlLike, english: string, fallback: string): string {
-  return readsEnglish(intl) ? english : (localizedRefusal(err, intl) ?? fallback);
+  if (!readsEnglish(intl)) return localizedRefusal(err, intl) ?? fallback;
+  // A structured refusal's `detail` is its JSON, never a sentence: a caller that hands it over gets the refusal's line.
+  if (err instanceof ApiError && err.detailData && english === err.detail) return knownOrServerText(err, intl) || fallback;
+  return english;
 }
 
 /** The catalogue's line for a refusal, for a reader of another language; null when only its action can say it. */
@@ -68,6 +72,16 @@ export function failedActionText(err: unknown, intl: IntlLike, fallback: string)
   return apiErrorText(err, intl) ?? fallback;
 }
 
+/** A picked file that changed before it was uploaded: what to do, in every language; undefined for any other error. */
+export function fileChangedText(err: unknown, intl: Pick<IntlLike, "formatMessage">): string | undefined {
+  return err instanceof FileChangedError
+    ? intl.formatMessage({
+        id: "api_error.file_changed",
+        defaultMessage: "This file changed or is still being saved. Wait until it's ready, then choose it again.",
+      })
+    : undefined;
+}
+
 /**
  * The half of an API error a user should read, in the app's language — the line under a
  * "Couldn't …" toast.
@@ -81,6 +95,8 @@ export function failedActionText(err: unknown, intl: IntlLike, fallback: string)
  */
 export function apiErrorText(err: unknown, intl: IntlLike): string | undefined {
   const english = readsEnglish(intl);
+  const changed = fileChangedText(err, intl);
+  if (changed) return changed;
   if (!(err instanceof ApiError)) {
     if (!(err instanceof Error)) return undefined;
     // A request that never got an answer: the browser's own words ("Failed to fetch") say nothing.

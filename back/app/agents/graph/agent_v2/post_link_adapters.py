@@ -13,6 +13,7 @@ the chat does what MCP and ``/api/v1`` do, by the same bodies).
   only an immediate publish asks). A model-written text never replaces a post longer than the preview
   ``find_calendar_posts`` showed (:data:`SEEN_CHARS`): the rest of its words would be lost, so the user is
   asked for the whole text instead.
+* **published comment / stop** — ``published_comment``.
 * **published delete** — nothing runs (the agent and MCP never delete from a network): the
   reply gives the post's link in Postory, whose menu deletes it, and its link on each network.
 
@@ -399,11 +400,43 @@ def edit_line(body: dict, where: str) -> tuple[str, dict]:
     return (f"{text} {_LINK}" if permalink else text), ({_LINK: permalink} if permalink else {})
 
 
+def _sent_card_post(user_id: str, card: dict) -> Optional[str]:
+    """The DB post a board card went out as — its saved draft or its shadow, whichever holds a live delivery, or one
+    going out now that can still be stopped (worker thread); None when neither does."""
+    from app.database import SessionLocal
+    from app.services.publish.platform_delete import load_deliveries
+    from app.services.publish.stop_waiting import has_waiting
+    from app.services.sessions.card_issues import _delivery_post_ids
+
+    db = SessionLocal()
+    try:
+        owner = uuid.UUID(user_id)
+        return next((str(i) for i in _delivery_post_ids(card)
+                     if load_deliveries(db, owner, i) or has_waiting(db, owner, i)), None)
+    finally:
+        db.rollback()
+        db.close()
+
+
+async def _published_post(ctx: Any, ref: str, made: dict) -> tuple[Optional[str], str, str]:
+    """``automation_adapters._post``, a board card read as the post it went out as."""
+    from app.agents.graph.agent_v2.refs import resolve
+
+    post_id, where, code = await _post(ctx, ref, made)
+    targets = await resolve(ctx.state, [ref], made, on_board=False)
+    if targets.code or len(targets.board) != 1 or targets.calendar:
+        return post_id, where, code
+    card = next((p for p in ctx.state.get("posts") or [] if isinstance(p, dict)
+                 and str(p.get("id")) == targets.board[0]), {})
+    sent = await asyncio.to_thread(_sent_card_post, str(ctx.state.get("_user_id")), card)
+    return (sent, where, "") if sent else (post_id, where, code)
+
+
 async def run_published(ctx: Any, action: PublishedAction, made: dict) -> AsyncIterator[Union[Event, ActionResult]]:
     from app.agents.tools.account_data import chat_caller
 
     state = ctx.state
-    post_id, where, code = await _post(ctx, action.target, made)
+    post_id, where, code = await _published_post(ctx, action.target, made)
     where = where or "that post"
     if action.op == "delete":
         post_url, live = await asyncio.to_thread(_links, str(state.get("_user_id")), post_id or "")
@@ -417,6 +450,11 @@ async def run_published(ctx: Any, action: PublishedAction, made: dict) -> AsyncI
         return
     if not post_id:
         yield ActionResult(ok=False, noop=True, text=NOT_FOUND_LINE, code=code or "not_found")
+        return
+    if action.op in ("comment", "stop"):
+        from app.agents.graph.agent_v2.published_comment import run_comment
+
+        yield await run_comment(ctx, action, post_id, where)
         return
     try:
         body = await asyncio.wait_for(asyncio.to_thread(

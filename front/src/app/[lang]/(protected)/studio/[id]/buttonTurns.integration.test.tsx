@@ -31,9 +31,9 @@ afterEach(() => {
   process.off("unhandledRejection", onUnhandled);
 });
 
-const GENERATING = "This chat is still finishing its last reply. Try again in a moment.";
+const SAVING = "Saving your last change. Try again in a moment.";
 
-/** `POST …/messages` refusing every turn with `chat_generating`; counts the attempts. */
+/** `POST …/messages` refusing every turn with a code no retry waits on (`chat_generating` has its own: useChatSession.test). */
 function busySend() {
   const sends = { count: 0 };
   return {
@@ -41,7 +41,7 @@ function busySend() {
     handler: sendResolver(() => {
       sends.count += 1;
       return HttpResponse.json(
-        { detail: "busy", code: "chat_generating" },
+        { detail: "busy", code: "save_in_progress" },
         { status: 409 },
       );
     }),
@@ -50,16 +50,15 @@ function busySend() {
 
 /** The card's Recreate…: its words land in the composer, nothing is sent; then the user's Send. */
 async function openCardRecreate(user: ReturnType<typeof userEvent.setup>, index = 0) {
-  // A full suite's load can hold the menu past the 1 s default (the open copy's gate went red on it).
-  await user.click((await screen.findAllByRole("button", { name: "Recreate post" }, { timeout: 3000 }))[index]);
-  await user.click(await screen.findByRole("menuitem", { name: "Recreate…" }, { timeout: 3000 }));
+  await user.click((await screen.findAllByRole("button", { name: "Recreate post" }))[index]);
+  await user.click(await screen.findByRole("menuitem", { name: "Recreate…" }));
 }
 
 async function sendComposer(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: "Send message" }));
 }
 
-it("says the chat is busy when the selected card's Recreate is refused", async () => {
+it("says why when the selected card's Recreate is refused", async () => {
   const busy = busySend();
   const selected = wireSession({ posts: [wirePost("p1")], selected_post_id: "p1" });
   server.use(
@@ -73,10 +72,10 @@ it("says the chat is busy when the selected card's Recreate is refused", async (
   await openCardRecreate(user);
   await waitFor(() => expect(screen.getByTestId("chat-composer")).toHaveValue("Recreate post 1"));
   await sendComposer(user);
-  await waitFor(() => expect(toast).toHaveBeenCalledWith(GENERATING), { timeout: 6000 });
-  expect(busy.sends.count).toBe(3);
+  await waitFor(() => expect(toast).toHaveBeenCalledWith(SAVING));
+  expect(busy.sends.count).toBe(1);
   expect(unhandled).toEqual([]);
-}, 15000);
+});
 
 it("says a turn is running when the unselected card's select is refused, and sends nothing", async () => {
   const busy = busySend();
@@ -98,7 +97,7 @@ it("says a turn is running when the unselected card's select is refused, and sen
   expect(unhandled).toEqual([]);
 });
 
-it("says the chat is busy when the archive offer is refused", async () => {
+it("says why when the archive offer is refused", async () => {
   const busy = busySend();
   server.use(
     ...sessionHandlers({
@@ -116,9 +115,9 @@ it("says the chat is busy when the archive offer is refused", async () => {
   renderChatPage(<PostDetailPage />);
 
   await user.click(await screen.findByRole("button", { name: "Archive 2 posts" }));
-  await waitFor(() => expect(toast).toHaveBeenCalledWith(GENERATING), { timeout: 6000 });
+  await waitFor(() => expect(toast).toHaveBeenCalledWith(SAVING));
   expect(unhandled).toEqual([]);
-}, 15000);
+});
 
 const STALE = "This post is no longer in this chat. Restore it from Post history to select it.";
 

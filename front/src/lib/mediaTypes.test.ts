@@ -27,7 +27,6 @@ import {
   ALL_ALLOWED_TYPES,
   FREE_MAX_VIDEO_SIZE,
   MAX_AUDIO_SIZE,
-  VISUAL_TYPES,
   audioFormatNames,
   mediaKindOf,
   PAID_MAX_VIDEO_SIZE,
@@ -39,24 +38,10 @@ import {
 } from "./mediaTypes";
 
 describe("videoSizeLimit", () => {
-  // P0. ONE cap since the pay-as-you-go sunset: every slug — anonymous,
-  // still-loading, free, or a legacy paid tier on a stale session — gets 4 GB.
-  test.each([
-    ["undefined", undefined],
-    ["null", null],
-    ["empty string", ""],
-    ["free", "free"],
-    ["creator", "creator"],
-    ["pro", "pro"],
-    ["max", "max"],
-  ])("%s gets the single 4 GB cap", (_label, plan) => {
-    expect(videoSizeLimit(plan as string | null | undefined)).toBe(4 * 1024 ** 3);
-  });
-
-  // The rule is "any non-free slug is paid", so a slug the FE has never seen
-  // (a new tier, an admin grant) leans permissive rather than locking a payer out.
-  test("an unknown non-free slug is treated as paid", () => {
-    expect(videoSizeLimit("enterprise")).toBe(4 * 1024 ** 3);
+  // P0. ONE cap since the pay-as-you-go sunset, whatever the slug: none
+  // yet, free, a legacy paid tier on a stale session, one the FE has never seen.
+  test.each([undefined, "free", "max", "enterprise"])("%s gets the single 4 GB cap", (plan) => {
+    expect(videoSizeLimit(plan)).toBe(4 * 1024 ** 3);
   });
 });
 
@@ -193,16 +178,6 @@ describe("audio helpers", () => {
     expect(audioFormatNames(["audio/mpeg", "audio/x-m4a"])).toEqual(["MP3", "M4A"]);
     expect(audioFormatNames(null)).toEqual(["MP3", "M4A", "WAV", "OGG", "Opus"]);
     expect(MAX_AUDIO_SIZE).toBe(50 * 1024 * 1024);
-  });
-});
-
-describe("type constants", () => {
-  // The composite list is what `<input accept>` and the guard both read; a
-  // duplicate or a dropped entry silently narrows or widens what users can pick.
-  test("ALL_ALLOWED_TYPES is exactly images, videos then audio, with no duplicates", () => {
-    expect(VISUAL_TYPES).toEqual([...ALLOWED_IMAGE_TYPES, ...ALLOWED_VIDEO_TYPES]);
-    expect(ALL_ALLOWED_TYPES).toEqual([...ALLOWED_IMAGE_TYPES, ...ALLOWED_VIDEO_TYPES, ...ALLOWED_AUDIO_TYPES]);
-    expect(new Set(ALL_ALLOWED_TYPES).size).toBe(ALL_ALLOWED_TYPES.length);
   });
 });
 

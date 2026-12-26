@@ -33,7 +33,7 @@ vi.mock("@/contexts/CalendarGateContext", () => ({
 let chatPrice: number | null | undefined = 5;
 vi.mock("@/hooks/useCreditCosts", () => ({
   useCreditCosts: (enabled: boolean) =>
-    enabled && typeof chatPrice === "number" ? { chat: chatPrice } : enabled ? chatPrice : undefined,
+    enabled && typeof chatPrice === "number" ? { chat: chatPrice, chat_models: [{ slug: "chatgpt", name: "ChatGPT", message: 39, post: 6 }] } : enabled ? chatPrice : undefined,
 }));
 
 beforeEach(() => {
@@ -80,6 +80,13 @@ describe("UnsentMessageNotice", () => {
     chatPrice = 3;
     rerender(<UnsentMessageNotice message="Write a post" reason="plan_limit" isReadOnly={false} />);
     expect(screen.queryByTestId("chat-unsent-buy-credits")).not.toBeInTheDocument();
+  });
+
+  it("sizes the gap to the chat's own model", async () => {
+    creditBalance = 20;
+    renderWithProviders(<UnsentMessageNotice message="Write a post" reason="plan_limit" isReadOnly={false} model="chatgpt" />);
+    await userEvent.click(screen.getByTestId("chat-unsent-buy-credits"));
+    expect(openBuyCredits).toHaveBeenCalledWith(expect.objectContaining({ neededCredits: 19 }));
   });
 
   // With GET /api/plans down, 3 credits read as enough and "send it again" was refused again.

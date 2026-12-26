@@ -5,11 +5,11 @@ import { ChevronDown } from "lucide-react"
 import { useIntl, type IntlShape } from "react-intl"
 import { YouTubeSettingsNote } from "@/components/connectors/YouTubeLegalNote"
 import { AccountChoiceSelect, choicesPath, useChoiceLabel } from "@/components/post/AccountChoiceSelect"
-import { extractCommunityId } from "@/components/post/CommunityIdInput"
 import { CoverSettingInput } from "@/components/post/CoverSettingInput"
 import { postTypeLabel } from "@/components/post/postTypeIssues"
-import { sanitizeTopic } from "@/components/post/TopicTagInput"
 import { SELECT_TRIGGER, SettingRow, SettingRows, SettingTextInput } from "@/components/post/settingsForm"
+import { TikTokSettings } from "@/components/post/TikTokSettings"
+import { extractCommunityId, sanitizeTopic } from "@/components/post/topicAndCommunity"
 import { UsernamesInput } from "@/components/post/UsernamesInput"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils"
 import type { ConnectorResponse } from "@/types/connector"
 import { NETWORK_SETTING_WORDS, PANEL_WORDS, REQUIREMENT_WORDS } from "@/components/post/networkSettingsMessages"
 import { accountLabel } from "@/lib/platformNames"
-import type { MediaKind } from "@/types/post"
+import type { MediaKind, PostMedia } from "@/types/post"
 import {
   breaksPattern,
   changeWithDependents,
@@ -51,6 +51,8 @@ interface NetworkSettingsPanelProps {
   /** Part 1's attachments: what an unset post type follows (Instagram's 2+ a carousel). */
   itemCount?: number
   mediaKind?: MediaKind
+  /** Part 1's attachments themselves (TikTok's cover is one of them). */
+  media?: PostMedia[]
   defaultOpen?: boolean
   /** Bumped to open the panel (an issue sends the user to a field inside it). */
   openRequest?: number
@@ -69,6 +71,9 @@ function optionLabel(intl: IntlShape, platform: string, field: SettingField, opt
   return words ? intl.formatMessage(words) : option
 }
 
+/** The fields TikTok's own block draws together (`TikTokSettings`): what one allows depends on the others and the account. */
+const TIKTOK_WIDGETS = "tiktok_"
+
 /** A network's own line under its settings: what its API's policies have us say where a post is made. */
 const PANEL_NOTES: Partial<Record<string, ComponentType>> = { youtube: YouTubeSettingsNote }
 
@@ -86,7 +91,7 @@ function panelTitle(intl: IntlShape, platform: string): string {
  * block; its header names what differs from the network's defaults.
  */
 export function NetworkSettingsPanel({
-  connector, values, onChange, context, hiddenFields, lockedFields, itemCount = 0, mediaKind, defaultOpen = false, children,
+  connector, values, onChange, context: given, hiddenFields, lockedFields, itemCount = 0, mediaKind, media = [], defaultOpen = false, children,
   extraSummary = [], openRequest = 0,
 }: NetworkSettingsPanelProps) {
   const intl = useIntl()
@@ -102,6 +107,8 @@ export function NetworkSettingsPanel({
   const platform = connector.platform
   const Note = PANEL_NOTES[platform]
   const fields = settingFields(platform, settingsSchema(platform))
+  const goesOutAs = postTypeFor(platform, values.post_type, itemCount, mediaKind)?.id
+  const context = { ...given, postType: goesOutAs }
   const shown = fields.filter((field) => !hiddenFields?.has(field.name))
   const visible = shown.filter((field) => !fieldState(field, fields, values, context).hidden)
   // A field the user must pick (no default) opens the block, once per account.
@@ -129,7 +136,7 @@ export function NetworkSettingsPanel({
     }
     if (field.widget === "usernames" && Array.isArray(value)) return value.map((name) => `@${String(name)}`).join(", ")
     if (field.widget === "tags" && Array.isArray(value)) return value.map(String).join(", ")
-    if (field.widget === "cover") return intl.formatMessage({ id: "posts.platform_settings.cover_set", defaultMessage: "Cover set" })
+    if (field.widget === "cover" || field.widget === "tiktok_cover") return intl.formatMessage({ id: "posts.platform_settings.cover_set", defaultMessage: "Cover set" })
     if (field === choiceField) return choiceLabel ?? String(value)
     if (field.kind === "enum") return `${fieldLabel(intl, platform, field)}: ${optionLabel(intl, platform, field, String(value))}`
     if (field.kind === "multi" && Array.isArray(value)) {
@@ -177,7 +184,7 @@ export function NetworkSettingsPanel({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="flex w-full min-w-0 items-center gap-2 px-3 py-2 text-left"
+        className="flex w-full min-w-0 items-center gap-2 px-3 py-2 text-left pointer-coarse:min-h-11"
       >
         <AccountIdentity
           platform={platform}
@@ -202,7 +209,7 @@ export function NetworkSettingsPanel({
       </button>
       {open && (
         <SettingRows className="border-t border-border/60 px-3 py-3">
-          {visible.map((field) => (
+          {visible.filter((field) => !field.widget?.startsWith(TIKTOK_WIDGETS)).map((field) => (
             <SettingControl
               key={field.name}
               intl={intl}
@@ -222,6 +229,16 @@ export function NetworkSettingsPanel({
               onSet={(value) => set(field.name, value)}
             />
           ))}
+          {platform === "tiktok" && (
+            <TikTokSettings
+              connectionId={connector.id}
+              values={values}
+              onChange={onChange}
+              media={media}
+              photo={goesOutAs === "photo"}
+              disabled={lockedFields?.has("privacy_level") ?? false}
+            />
+          )}
           {children}
           {Note && <Note />}
         </SettingRows>

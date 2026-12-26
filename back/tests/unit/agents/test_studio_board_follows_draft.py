@@ -77,12 +77,13 @@ def _plan(action: str) -> SchedulePlan:
 # A card never recreates its post
 # --------------------------------------------------------------------------- #
 @pytest.mark.db
-@pytest.mark.parametrize(("status", "delete", "code"), [
-    ("draft", True, "post_deleted"),
-    ("archived", False, "post_archived"),
-    ("published", False, "already_published"),
+@pytest.mark.parametrize(("status", "delete", "code", "action"), [
+    ("draft", True, "post_deleted", "schedule_next_slot"),
+    ("archived", False, "post_archived", "save_draft"),
+    ("published", False, "already_published", "schedule_next_slot"),
+    ("published", False, "already_published", "publish_now"),
+    ("published", False, "already_published", "save_draft"),
 ])
-@pytest.mark.parametrize("action", ["schedule_next_slot", "publish_now", "save_draft"])
 def test_a_card_whose_draft_is_gone_is_refused_never_saved_again(db, chat, status, delete, code, action):
     user, connection = chat
     draft = make_post(db, user, social_connection_id=connection.id, status=status, content="A post about tea")

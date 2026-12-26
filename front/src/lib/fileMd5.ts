@@ -1,5 +1,7 @@
 import { createMD5 } from "hash-wasm"
 
+import { readPicked } from "@/lib/fileChanged"
+
 /** Read this much at a time: a 1 GB video never sits in memory whole. */
 const CHUNK_BYTES = 8 * 1024 * 1024
 
@@ -13,7 +15,7 @@ export async function fileMd5(file: Blob, signal?: AbortSignal): Promise<string>
   md5.init()
   for (let start = 0; start < file.size; start += CHUNK_BYTES) {
     signal?.throwIfAborted()
-    md5.update(new Uint8Array(await file.slice(start, start + CHUNK_BYTES).arrayBuffer()))
+    md5.update(new Uint8Array(await readPicked(file.slice(start, start + CHUNK_BYTES))))
   }
   return md5.digest("hex")
 }

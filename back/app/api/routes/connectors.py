@@ -166,8 +166,8 @@ async def list_connectors(
     db: DbSession,
     include_paused: bool = False,
 ) -> ConnectorsListResponse:
-    """List the current user's social connections. A channel paused until paid
-    for is left out unless ``include_paused`` (Settings → Channels alone asks)."""
+    """List the current user's social connections. A channel paused past the plan's
+    channels is left out unless ``include_paused`` (Settings → Channels alone asks)."""
     connections = await get_user_connections_for_list(db, current_user.id, include_paused=True)
     # Read-repair: a connect-time analysis orphaned by a backend restart leaves
     # its row on "processing" forever (the task runs in-process). Flip stale
@@ -514,7 +514,7 @@ async def linkedin_publish(
 
 
 def _404_if_paused(db: Session, user_id: UUID, connection_id: UUID) -> None:
-    """A channel paused until paid for does not exist outside Settings → Channels'
+    """A channel paused past the plan's channels does not exist outside Settings → Channels'
     list: its own pages answer 404, like a foreign id."""
     if connection_id in plan_limits.paused_connection_ids(db, user_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connection not found")
@@ -663,6 +663,10 @@ router.include_router(_mastodon_router)
 from app.api.routes.connectors_google_business import router as _google_business_router  # noqa: E402
 
 router.include_router(_google_business_router)
+
+from app.api.routes.connectors_snapchat import router as _snapchat_router  # noqa: E402
+
+router.include_router(_snapchat_router)
 
 from app.api.routes.connectors_telegram import router as _telegram_router  # noqa: E402
 

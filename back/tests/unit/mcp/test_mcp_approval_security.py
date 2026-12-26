@@ -221,7 +221,7 @@ async def test_default_chat_mode_has_no_approval_page_and_spends_once(
     assert body["ok"], body
     assert "approval_url" not in body
     assert body["approval_required"] is False
-    assert body["approval_status"] == "needs_chat_yes"
+    assert body["approval_status"] == "not_required"
     assert "approved_via" not in body
     assert body["expires_in"] == confirm_store.CONFIRM_TTL_SECONDS
     token = body["confirmation_token"]
@@ -255,7 +255,7 @@ async def test_chat_token_is_refused_once_browser_approval_is_turned_on(
     user, conn, _ = solo
     post = make_post(db, user, content="Approved in chat", social_connection_id=conn.id)
     body = await preflight_publish(post_id=str(post.id))
-    assert body["approval_status"] == "needs_chat_yes"
+    assert body["approval_status"] == "not_required"
     assert "approved_via" not in body
     user.mcp_require_browser_approval = True
     db.commit()

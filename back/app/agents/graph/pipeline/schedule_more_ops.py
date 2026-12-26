@@ -14,6 +14,7 @@ from typing import Any, Optional
 from app.agents.graph.pipeline.op_accounts import (
     delivery_accounts, named_accounts, op_ask, op_network, resolve_accounts,
 )
+from app.agents.shared.turn_quotes import within_quote
 
 
 #: A planner-list line that is a card of this chat's archive (:func:`chat_archive_items`), its ``post_id``
@@ -78,6 +79,13 @@ def _aware(value) -> Optional[datetime]:
     except (TypeError, ValueError):
         return None
     return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+
+
+def _time_given(op) -> bool:
+    """Whether the op carries a time at all, usable or not (``schedule_ops.resolve_time``) — the words naming which
+    post are none."""
+    named_post = op.pick_quote and within_quote(op.at_quote, op.pick_quote)
+    return bool(op.at_local or op.at_quote or op.hour_quote) and not named_post
 
 
 def _ops():
@@ -215,9 +223,10 @@ class MoreOps:
                                 at=entry.get("at"), params={"on": own}))
         return True
 
-    def op_publish_now(self, op, where, entry):
+    def op_publish_now(self, op, where, entry, accounts: Optional[list[str]] = None):
         """Publishes at once, no confirmation (``studio_publish.publish``): the user's words asked,
-        or the card's Publish now was confirmed in its dialog."""
+        or the card's Publish now was confirmed in its dialog. ``accounts``: exactly these (a retry's failed ones),
+        never the post's own."""
         from app.services import studio_publish
         from app.services.studio_actions import _owned_post
 
@@ -226,11 +235,14 @@ class MoreOps:
             if post is None:
                 self.add(_ops()._result("publish_now", "not_found", post_id=entry.get("post_id")))
                 return
-            accounts, session_post_id = resolve_accounts(self.state, op, item=entry), None
-            if self._asks_account(op, accounts, entry):
-                return
+            session_post_id = None
+            if accounts is None:
+                accounts = resolve_accounts(self.state, op, item=entry)
+                if self._asks_account(op, accounts, entry):
+                    return
         else:
-            accounts = self._queued_accounts(op, entry) or resolve_accounts(self.state, op, session_post=entry)
+            if accounts is None:
+                accounts = self._queued_accounts(op, entry) or resolve_accounts(self.state, op, session_post=entry)
             session_post_id = str(entry.get("id"))
             if not accounts:
                 self.add(_ops()._result("publish_now", "needs_account", session_post_id=session_post_id,
@@ -255,30 +267,120 @@ class MoreOps:
         queued = list(dict.fromkeys(str(r.social_connection_id) for r in self._board_deliveries(op, entry)))
         return _on_network(self.state, op, queued) if queued else []
 
+    def failed_accounts(self, post_ids) -> dict[str, Optional[str]]:
+        """``{account: its failed scheduled delivery, or None when only a direct publish failed there}`` of
+        ``post_ids``: the failures nothing replaced (``delivery_supersede``; the card's other copy published there
+        replaces it too), each account once. One queued or going out again is no failure; one a direct publish is on
+        its way to counts only when every failed one is (its retry then says so)."""
+        from app.models.publish_task import PublishTask
+        from app.models.scheduled_post import ScheduledPost
+        from app.services.delivery_supersede import live_failure_clause, live_task_failure_clause
+        from app.services.publish.claims import _uuids, delivered_accounts, publishing_accounts
+
+        ids = _uuids(post_ids)
+        if not ids:
+            return {}
+        found = [(str(cid), post_id, None) for cid, post_id in self.db.query(
+            PublishTask.social_connection_id, PublishTask.post_id).filter(
+                PublishTask.user_id == self.user.id, PublishTask.post_id.in_(ids), live_task_failure_clause())]
+        found += [(str(cid), post_id, str(row_id)) for cid, post_id, row_id in self.db.query(
+            ScheduledPost.social_connection_id, ScheduledPost.post_id, ScheduledPost.id).filter(
+                ScheduledPost.user_id == self.user.id, ScheduledPost.post_id.in_(ids),
+                ScheduledPost.social_connection_id.isnot(None), live_failure_clause(),
+            ).order_by(ScheduledPost.scheduled_at.asc())]
+        failed: dict[str, Optional[str]] = {
+            cid: row_id for cid, post_id, row_id in found
+            if delivered_accounts(self.db, [i for i in ids if i != post_id], [cid]).get(cid) != "published"}
+        for post_id in ids if failed else ():
+            for row in _ops()._live_deliveries(self.db, self.user, post_id, ("pending", "reminded", "publishing")):
+                failed.pop(str(row.social_connection_id), None)
+        sending = publishing_accounts(self.db, ids, failed)
+        return {cid: row_id for cid, row_id in failed.items() if cid not in sending} or failed
+
+    def _post_ids(self, where, entry) -> list:
+        """The DB posts ``entry``'s deliveries hang on: a board card's shadow and saved draft."""
+        if where == "calendar":
+            return [entry.get("post_id")]
+        return [entry.get("db_post_id"), self.saved.get(str(entry.get("id"))) or entry.get("saved_draft_id")]
+
+    def _failed_on(self, op, where, entry) -> dict[str, Optional[str]]:
+        """:meth:`failed_accounts` of ``entry`` the op is about: the accounts or network it names, and a failed
+        calendar line picked by its number only its own."""
+        failed = self.failed_accounts(self._post_ids(where, entry))
+        if where == "calendar" and op.position is not None and entry.get("status") == "failed":
+            own = {str(r.get("connection_id")) for r in entry.get("deliveries") or [entry]}
+            failed = {cid: row_id for cid, row_id in failed.items() if cid in own}
+        named = delivery_accounts(self.state, op)
+        return failed if named is None else {cid: row_id for cid, row_id in failed.items() if cid in named}
+
+    def _retryable(self, op, where, entry) -> dict[str, Optional[str]]:
+        """:meth:`_failed_on` a retry takes: with no account named, only those the post is still for — a failure
+        stays on an account the user took off it since. A failed line picked by its number is its own account."""
+        from app.agents.tools.post_limits import card_account_ids
+        from app.services.studio_actions import _accounts, _owned_post
+
+        failed = self._failed_on(op, where, entry)
+        by_number = where == "calendar" and op.position is not None and entry.get("status") == "failed"
+        if not failed or by_number or delivery_accounts(self.state, op) is not None:
+            return failed
+        if where == "board":
+            on = card_account_ids(self.state, entry)
+        else:
+            if (post := _owned_post(self.db, self.user, entry.get("post_id"))) is None:
+                return failed  # gone: the retry's own refusal says so
+            on = _accounts(post)
+        return {cid: row_id for cid, row_id in failed.items() if cid in on}
+
     def op_retry(self, op, where, entry):
-        """A FAILED post published again: re-armed at the time the user names
-        (``studio_actions.retry_delivery``), else published now."""
+        """A FAILED post published again on the accounts it failed on, its queued and published ones untouched: at
+        the time the user names (a failed scheduled delivery re-armed, ``studio_actions.retry_delivery``; an account
+        only a direct publish failed on scheduled), else published now. A time given but not usable is asked."""
         from app.services import studio_actions
 
-        if where == "calendar":
-            if entry.get("status") != "failed":
-                self.add(_ops()._result("retry", "not_failed", post_id=entry.get("post_id")))
-                return
-            if self.off_accounts(op, entry):  # never re-armed or published on an account not named
-                return
-            rows = self.entry_rows(op, entry)
-        else:
-            rows = [row.id for row in self._board_deliveries(op, entry, ("failed",))]
-            if not rows:
-                self.add(_ops()._result("retry", "not_failed", session_post_id=str(entry.get("id"))))
-                return
-        at = _ops().resolve_time(self.state, op, (where, entry))
-        if at is None:  # "retry post 2": again, now
-            self.op_publish_now(op, where, entry)
+        base = {"session_post_id": str(entry.get("id"))} if where == "board" else {"post_id": entry.get("post_id")}
+        failed = self._retryable(op, where, entry)
+        if not failed and (off := self._failed_on(op, where, entry)):
+            self.add(_ops()._result("retry", "failed_off_post", connection_ids=list(off), **base))
             return
-        for row_id in rows:
-            self.add({**studio_actions.retry_delivery(self.db, self.user, row_id, at).as_dict(),
-                      **({"session_post_id": str(entry.get("id"))} if where == "board" else {})})
+        if not failed:
+            # Never re-armed or published on an account not named.
+            if not (where == "calendar" and entry.get("status") == "failed" and self.off_accounts(op, entry)):
+                self.add(_ops()._result("retry", "not_failed", **base))
+            return
+        at = _ops().resolve_time(self.state, op, (where, entry))
+        if at is None and _time_given(op):
+            self.add(_ops()._result("retry", "needs_time", **base))
+            return
+        if at is None:  # "retry post 2": again, now
+            self.op_publish_now(op, where, entry, accounts=list(failed))
+            return
+        for row_id in filter(None, failed.values()):
+            self.add({**studio_actions.retry_delivery(self.db, self.user, row_id, at).as_dict(), **base})
+        if direct := [cid for cid, row_id in failed.items() if row_id is None]:
+            self._schedule_failed(where, entry, direct, at)
+
+    def _schedule_failed(self, where, entry, accounts: list[str], at: datetime) -> None:
+        """``entry`` scheduled at ``at`` on ``accounts``, where only a direct publish failed: no row to re-arm, and
+        its queued deliveries keep their times (``_schedule`` would move them)."""
+        from app.agents.graph.pipeline.schedule_queue import schedule_post
+        from app.services.publish.claims import refusal_for_copy
+        from app.services.studio_actions import _owned_post
+
+        if where == "board":
+            if self.already_out("retry", entry, accounts):
+                return
+            _saved, post = self.draft_for("retry", entry, accounts)
+            if post is None:
+                return
+        else:
+            post = _owned_post(self.db, self.user, entry.get("post_id"))
+            refusal = refusal_for_copy(self.db, [entry.get("post_id")], accounts) if post is not None else ("not_found", [])
+            if refusal:
+                self.add(_ops()._result("retry", refusal[0], post_id=entry.get("post_id"), connection_ids=refusal[1]))
+                return
+        for result in schedule_post(self.db, self.user, post, accounts, at,
+                                    session_post_id=str(entry.get("id")) if where == "board" else None):
+            self.add(result)
 
     def op_duplicate(self, op, where, entry):
         """A copy of the post as a new board post (the calendar's Duplicate:
@@ -365,13 +467,35 @@ class MoreOps:
             return ids.index(str(entry.get("id"))) + 1 if str(entry.get("id")) in ids else None
         return board_refs(self.state).get(str(entry.get("post_id")))
 
+    def stop_rest(self, op, where, entry) -> bool:
+        """A cancel of a post going out now, or one already out: what of it still waits (a thread's next parts, an
+        upload, a comment added to it) never goes out (``publish/stop_waiting``). True: that was
+        the whole cancel; False: nothing waits, or it has queued deliveries for ``op_cancel`` to cancel too."""
+        from app.services.publish import stop_waiting
+        from app.services.sessions.card_issues import _delivery_post_ids
+
+        ids = _delivery_post_ids(entry) if where == "board" else [entry["post_id"]] if entry.get("post_id") else []
+        body = stop_waiting.stop(self.db, self.user, ids, connection_ids=delivery_accounts(self.state, op))
+        if not body["stopped"] and not body["sending"]:
+            return False
+        ids_of = {"session_post_id": str(entry.get("id"))} if where == "board" else {"post_id": entry.get("post_id")}
+        faces = body["stopped"] + body["sending"]
+        self.add({**_ops()._result("cancel", "rest_stopped", params=body, **ids_of,
+                                   connection_ids=[f["connection_id"] for f in faces if f["connection_id"]]),
+                  "ok": bool(body["stopped"])})
+        named = delivery_accounts(self.state, op)
+        return not any(named is None or str(row.social_connection_id) in named
+                       for post_id in ids for row in _ops()._live_deliveries(self.db, self.user, post_id))
+
     def not_for(self, op, entry) -> bool:
         """A found post that went out or sits in the archive, asked what it cannot take: its honest
-        answer — when and where it went out (a copy is possible), or restore it first."""
+        answer — when and where it went out (a copy is possible), or restore it first. One that went out to some
+        accounts and failed on others is retried there."""
         kind = entry.get("kind")
         base = {"post_id": entry.get("post_id"), "connection_ids": list(entry.get("connection_ids") or []),
                 "at": entry.get("at"), "params": {"preview": entry.get("preview") or ""}}
-        if kind == "published" and op.action in _ops()._NOT_FOR_PUBLISHED:
+        if kind == "published" and op.action in _ops()._NOT_FOR_PUBLISHED and not (
+                op.action == "retry" and self._retryable(op, "calendar", entry)):
             self.add(_ops()._result(op.action, "went_out", **base))
             return True
         if kind == "archived" and op.action in _ops()._NOT_FOR_ARCHIVED:

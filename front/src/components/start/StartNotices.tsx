@@ -111,7 +111,7 @@ export function StartNotices({
               stashStartDraft(draft);
               step.freeTrial?.act();
             }}
-            className={cn(BTN_INK, BTN_SM)}
+            className={cn(BTN_INK, BTN_SM, "tap-target")}
           >
             {step.freeTrial.label}
           </button>
@@ -122,7 +122,7 @@ export function StartNotices({
             stashStartDraft(draft);
             openBuyCredits({ returnPath: START_RETURN_PATH });
           }}
-          className={cn(BTN_INK, BTN_SM)}
+          className={cn(BTN_INK, BTN_SM, "tap-target")}
         >
           <NextStepLabel />
         </button>

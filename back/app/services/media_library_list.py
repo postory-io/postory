@@ -64,7 +64,7 @@ def _on_accounts(account_ids: list[UUID]):
 
 def owned_accounts(db: Session, user_id: UUID, account_ids: Iterable[UUID]) -> list[UUID]:
     """The ids among ``account_ids`` that are the user's connections: another's filters to
-    nothing, and so does a channel paused until paid for."""
+    nothing, and so does a channel paused past the plan's channels."""
     ids = list(dict.fromkeys(account_ids))
     if not ids:
         return []

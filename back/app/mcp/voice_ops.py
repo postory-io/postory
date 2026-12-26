@@ -62,6 +62,7 @@ def _examples(db, connection_id: UUID, count: int) -> list[dict]:
     from sqlalchemy import not_
 
     from app.models.x_import import XImportedPost
+    from app.services.x_data.content import decoded_text
     from app.services.x_data.performance import engagement_of
     from app.services.x_data.placeholders import upgradable_clause
 
@@ -81,6 +82,7 @@ def _examples(db, connection_id: UUID, count: int) -> list[dict]:
     )
     out = []
     for post_id, text, posted_at, engagement in rows:
+        text = decoded_text(text)
         item = {
             "id": post_id,
             "text": text[:EXAMPLE_CAP],

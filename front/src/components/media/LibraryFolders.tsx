@@ -115,16 +115,16 @@ export function LibraryFolderNav({
                 aria-current={current ? "true" : undefined}
                 className={cn(
                   panel
-                    ? cn(sidePanelRowClass(current && !isDropTarget), "h-9 shrink-0")
+                    ? cn(sidePanelRowClass(current && !isDropTarget), "h-9 shrink-0 pointer-coarse:h-11")
                     : cn(
-                      "flex w-full min-w-0 items-center gap-2 rounded-lg py-2 pr-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                      "flex w-full min-w-0 items-center gap-2 rounded-lg py-2 pr-2 text-left text-sm pointer-coarse:min-h-11 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                       current && "bg-muted font-semibold",
                     ),
                   isDropTarget && "bg-spot/30 font-semibold ring-2 ring-spot-text ring-inset",
-                  // The menu takes the count's place on hover, focus and while open (always shown below md: room for both).
-                  withMenu && "max-md:pr-9 md:group-hover:pr-9 md:group-has-[[aria-haspopup]:focus-visible]:pr-9 md:group-has-data-[state=open]:pr-9",
-                  // General has no menu: below md its count lines up with the folders' beside theirs.
-                  editable && !withMenu && "max-md:pr-9",
+                  // The menu takes the count's place on hover, focus and while open (always shown below md and on touch: room for both).
+                  withMenu && "max-md:pr-9 [@media(hover:none)]:pr-9 md:group-hover:pr-9 md:group-has-[[aria-haspopup]:focus-visible]:pr-9 md:group-has-data-[state=open]:pr-9",
+                  // General has no menu: there its count lines up with the folders' beside theirs.
+                  editable && !withMenu && "max-md:pr-9 [@media(hover:none)]:pr-9",
                 )}
                 style={{ paddingInlineStart: 8 + Math.min(depth, 5) * (panel ? 14 : 10) }}
                 onClick={() => onOpen(id)}
@@ -213,7 +213,7 @@ export function LibraryBreadcrumb({ entries, activeId, onOpen }: Destinations & 
               </span>
             ) : (
               <button type="button" onClick={() => onOpen(step.id)}
-                className="truncate rounded-md px-1 text-dim outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                className="truncate rounded-md px-1 text-dim pointer-coarse:-my-2.5 pointer-coarse:py-2.5 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
                 {step.name}
               </button>
             )}
@@ -237,17 +237,18 @@ export function LibraryMoveMenu({ entries, activeId, count, busy, onMove, onMove
   const rootName = intl.formatMessage({ id: "media_library.folder_root", defaultMessage: "General" })
   const hasFolderDestination = activeId !== null || entries.length > 0
   const showReorder = !!(onMoveEarlier || onMoveLater)
+  const label = intl.formatMessage({ id: "media_library.move_selected", defaultMessage: "Move selected ({count})" }, { count })
   if (!hasFolderDestination && !showReorder) return null
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" disabled={busy}>
+        <Button variant="outline" disabled={busy} aria-label={label}>
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <FolderInput className="size-4" aria-hidden />}
-          {intl.formatMessage({ id: "media_library.move_selected", defaultMessage: "Move selected ({count})" }, { count })}
+          <span className="max-sm:hidden">{label}</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-w-[min(75vw,20rem)]">
+      <DropdownMenuContent align="start" collisionPadding={12} className="max-w-[min(75vw,20rem)]">
         {activeId !== null && <DropdownMenuItem onSelect={() => onMove(null, rootName)}><Images aria-hidden />{rootName}</DropdownMenuItem>}
         {entries.filter(({ folder }) => folder.id !== activeId).map(({ folder, depth }) => (
           <DropdownMenuItem key={folder.id} style={{ paddingInlineStart: 12 + Math.min(depth, 5) * 10 }}

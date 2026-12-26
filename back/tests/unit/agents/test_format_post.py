@@ -28,6 +28,9 @@ from tests.factories import make_credit_purchase, make_post, make_user, make_x_c
 from tests.factories.connections import make_threads_connection
 from tests.support.fakes.graph import FakeCtx
 
+#: The chat's graph runs on a catalogue row.
+pytestmark = pytest.mark.usefixtures("model_rows")
+
 UPDATED = "2026-11-29T08:00:00+00:00"
 
 
@@ -38,12 +41,6 @@ def test_a_format_click_names_exactly_one_post():
     for ids in (None, [], ["p1", "p2"]):
         with pytest.raises(ValidationError):
             SendMessageRequest(message="Fix & format", intent="format_post", post_ids=ids)
-
-
-def test_the_turn_keeps_the_clicked_post_and_the_stub_runs_its_graph():
-    from app.services.sessions.stub_turn import GRAPH_BUTTON_INTENTS
-
-    assert FORMAT_POST_INTENT in GRAPH_BUTTON_INTENTS
 
 
 # --- the route -------------------------------------------------------------------------------- #

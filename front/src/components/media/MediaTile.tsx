@@ -118,7 +118,9 @@ export function MediaTile({ asset, selected, order, checked, onCheck, selecting,
         data-unavailable={unavailable || undefined}
       >
         {audio ? (
-          <AudioTileFace name={asset.file_name} durationSeconds={asset.duration_seconds} size="grid" />
+          <AudioTileFace name={asset.file_name} durationSeconds={asset.duration_seconds} size="grid"
+            // Touch keeps the page's round buttons shown at the right: the name stands beside them, never under.
+            className={create && "[@media(hover:none)]:pr-10"} />
         ) : video ? (
           <MediaTileVideoFrame url={asset.url} durationSeconds={asset.duration_seconds} playing={hovered && !dragging}
             onPlayingChange={setVideoPlaying} onDuration={setOwnSeconds}
@@ -135,7 +137,7 @@ export function MediaTile({ asset, selected, order, checked, onCheck, selecting,
         )}>
           <span className="block truncate text-xs font-medium">{asset.file_name}</span>
           <span className="block truncate text-[11px] text-white/70" data-testid="media-tile-specs">
-            {[formatBytes(intl, asset.file_size), specs.quality, specs.aspect].filter(Boolean).join(" · ")}
+            <bdi dir="ltr">{[formatBytes(intl, asset.file_size), specs.quality, specs.aspect].filter(Boolean).join(" · ")}</bdi>
           </span>
         </span>}
         {selected && (

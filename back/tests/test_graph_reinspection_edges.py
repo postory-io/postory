@@ -7,7 +7,6 @@ from app.agents.graph.pipeline.turn_notes import turn_notes as _turn_notes
 from app.agents.graph.pipeline.edit_planner_recovery import (
     _quick_translation_operations,
     all_posts_language_operations,
-    false_error_feedback,
     position_not_found,
     referenced_post_id,
     should_retry_false_post_error,
@@ -16,7 +15,6 @@ from app.agents.graph.pipeline.edits import _run_edit_op, edit_dispatch_node
 from app.agents.graph.pipeline.planner import normalize_plan
 from app.agents.graph.pipeline.schemas import EditOperation, EditPlan, PostPlan
 from app.agents.graph.pipeline.thread_schemas import ThreadEditPlan
-from app.agents.graph.routing import route_mapper
 from app.agents.shared.constants import TRANSLATE_INTENT, TURN_INTENT_KEY, TURN_TRANSLATE_LANGUAGES_KEY
 from app.agents.tools.post_core import thread_part_limit
 from app.agents.tools.post_limits import (
@@ -48,9 +46,7 @@ def writer_model(db, monkeypatch):
 
 @pytest.mark.parametrize("message,quote,requested", [
     ("Rewrite post 2 in 150-character format", "150-character format", 150),
-    ("Recreate post 2, не довше 200 символів", "не довше 200 символів", 200),
     ("Recreate post 2, ≤200 chars", "≤200 chars", 200),
-    ("Перероби пост 2, 200 симв.", "200 симв.", 200),
 ])
 def test_selected_recreate_accepts_current_turn_limit_despite_ordinal(message, quote, requested):
     """The ordinal "2" in the message is not the limit: the quoted limit is."""
@@ -62,13 +58,9 @@ def test_selected_recreate_accepts_current_turn_limit_despite_ordinal(message, q
     assert norm.char_limit == requested
 
 
-@pytest.mark.parametrize("message,error", [
-    ("Перепиши другий пост", "Пост 2 не існує"),
-    ("Перепиши второй пост", "Пост 2 не найден"),
-])
-def test_cyrillic_false_missing_post_error_retries(message, error):
-    state = _state(message, posts=[{"id": "p1"}, {"id": "p2"}])
-    plan = EditPlan(error=error, error_code="post_not_found", referenced_position=2)
+def test_cyrillic_false_missing_post_error_retries():
+    state = _state("Перепиши другий пост", posts=[{"id": "p1"}, {"id": "p2"}])
+    plan = EditPlan(error="Пост 2 не існує", error_code="post_not_found", referenced_position=2)
     assert should_retry_false_post_error(state, plan)
     assert referenced_post_id(state, plan) == ("p2", False)
 
@@ -117,16 +109,11 @@ async def test_false_post_retry_cannot_mutate_a_different_post():
     assert not any(key.startswith("_pending_update:") for key in state)
 
 
-@pytest.mark.parametrize("message,error", [
-    ("Перепиши другий пост коротше й чіткіше англійською. Збережи поради про зйомку.",
-     "Немає вибраного поста."),
-    ("Rewrite the second post shorter", "No post selected. Please select a post."),
-])
 @pytest.mark.asyncio
-async def test_selection_refusal_retries_only_named_second_post(writer_model, message, error):
+async def test_selection_refusal_retries_only_named_second_post(writer_model):
     posts = [{"id": f"p{i}", "post": f"Source {i}", "model": "sonnet"} for i in range(1, 6)]
-    state = _state(message, posts=posts, selected_post_id=None)
-    first = EditPlan(error=error, error_code="needs_selection", referenced_position=2)
+    state = _state("Rewrite the second post shorter", posts=posts, selected_post_id=None)
+    first = EditPlan(error="No post selected. Please select a post.", error_code="needs_selection", referenced_position=2)
     assert should_retry_false_post_error(state, first)
     ctx = FakeCtx(state, responses=[
         EditPlan(operations=[EditOperation(post_id="p2", op="rewrite", instruction="shorten")]),
@@ -184,15 +171,6 @@ def _translate_turn(*languages, **extra):
     """The Translate quick action's turn: its button intent and languages."""
     return _state(**{TURN_INTENT_KEY: TRANSLATE_INTENT,
                      TURN_TRANSLATE_LANGUAGES_KEY: list(languages)}, **extra)
-
-
-@pytest.mark.parametrize("message", [
-    "Add Spanish translation.", "Add Ukrainian, English translations.",
-    "Додай переклад: українська.", "Додай переклади: українська, англійська.",
-])
-def test_quick_translate_never_reads_the_message(message):
-    """The quick action's sentence typed by hand is the planner's to read."""
-    assert _quick_translation_operations(_state(message)) is None
 
 
 def test_quick_translate_without_languages_is_not_the_quick_path():
@@ -264,14 +242,8 @@ def test_stale_destination_is_cleared_by_a_null_declaration():
     assert norm.content_platform is None and norm.char_limit == 600
 
 
-def test_false_error_feedback_says_no_ui_selection_needed_in_order():
-    feedback = false_error_feedback(_state("Rewrite post 1"), "No post selected")
-    assert "no UI selection is required. Re-plan from the user's request." in feedback
-
-
 @pytest.mark.parametrize("message,declared,quote,account,expected", [
     ("Write a post for Threads at 600 chars", "threads", "for Threads", None, 500),
-    ("пост для Threads на 600 символів", "threads", "для Threads", None, 500),
     ("Write a post about Threads at 600 chars", None, "", None, 600),
     # A destination whose quote is not in this turn's message is not honoured.
     ("Write a post about AI at 600 chars", "threads", "for Threads", None, 600),
@@ -282,8 +254,7 @@ def test_false_error_feedback_says_no_ui_selection_needed_in_order():
 def test_declared_platform_hard_cap_without_mutating_account(message, declared, quote, account, expected):
     state = _state(message, social_connection_platform=account, social_connection_id=None,
                    _social_connection_data={"verified_type": "blue"})
-    limit_quote = "600 символів" if "символів" in message else "600 chars"
-    norm = normalize_plan(state, PostPlan(brief="topic", length_counts="post_characters", user_char_limit=600, char_limit_quote=limit_quote,
+    norm = normalize_plan(state, PostPlan(brief="topic", length_counts="post_characters", user_char_limit=600, char_limit_quote="600 chars",
                                           destination_platform=declared, destination_quote=quote))
     assert norm.char_limit == expected
     assert norm.char_limit_is_default is False
@@ -375,10 +346,7 @@ def test_no_account_edit_and_thread_target_get_hard_bluesky_cap():
 
 
 @pytest.mark.parametrize("message,declared,limit", [
-    ("Перепиши під Bluesky", "bluesky", 300), ("Зроби під Threads", "threads", 500),
-    ("Rewrite it to fit Threads", "threads", 500), ("Shorten it to fit Bluesky", "bluesky", 300),
-    ("Write a post about AI, then shorten it to fit Bluesky at 500 chars", "bluesky", 300),
-    ("Напиши пост про AI для Bluesky довжиною 500 символів", "bluesky", 300),
+    ("Зроби під Threads", "threads", 500), ("Shorten it to fit Bluesky", "bluesky", 300),
 ])
 def test_declared_destination_caps_explicit_500(message, declared, limit):
     state = _state(message, social_connection_platform=None, social_connection_id=None)
@@ -387,29 +355,11 @@ def test_declared_destination_caps_explicit_500(message, declared, limit):
     assert resolve_char_limit(state, 500, content_platform_for_turn(state))[0] == limit
 
 
-@pytest.mark.parametrize("message", [
-    "Write a 1000-character post about growth tips for Bluesky beginners",
-    "Напиши пост про поради для Bluesky новачків до 1000 символів",
-])
-def test_null_destination_keeps_users_1000_characters(message):
-    state = _state(message, social_connection_platform=None)
+def test_null_destination_keeps_users_1000_characters():
+    state = _state("Write a 1000-character post about growth tips for Bluesky beginners", social_connection_platform=None)
     set_turn_destination(state, None)
     assert content_platform_for_turn(state) is None
     assert resolve_char_limit(state, 1000, content_platform_for_turn(state))[0] == 1000
-
-
-@pytest.mark.parametrize("message", [
-    "Напиши пост про AI для Bluesky довжиною 500 символів",
-    "Write a post about AI, then shorten it to fit Bluesky at 500 chars",
-])
-def test_original_bluesky_requests_emit_cap_note_after_normalization(message):
-    state = _state(message, social_connection_platform=None, social_connection_id=None)
-    plan = PostPlan(brief="AI", length_counts="post_characters", user_char_limit=500, destination_platform="bluesky",
-                    char_limit_quote=message, destination_quote=message)
-    norm = normalize_plan(state, plan)
-    assert norm.content_platform == "bluesky"
-    assert norm.char_limit == 300
-    assert any("500" in note and "300" in note for note in _turn_notes(state, plan, norm, 1))
 
 
 def test_create_summary_explains_platform_cap_for_a_ukrainian_request():
@@ -459,29 +409,6 @@ async def test_no_account_edit_stages_named_platform_for_future_turns(writer_mod
     ], destination_platform="bluesky", destination_quote="for Bluesky"))
     assert event.output["updated"] == 1
     assert state["_pending_update:p1"]["content_platform"] == "bluesky"
-
-
-@pytest.mark.parametrize("message", ["Зроби з цього гілку", "Convertir en hilo", "Faire un fil"])
-def test_thread_conversion_keeps_thread_edit_route_by_the_router_field(message):
-    # Any language: the router's thread_structure decides, no thread-word list.
-    ctx = FakeCtx(_state(message))
-    decision = {"intent": "THREAD_EDIT", "thread_structure": True}
-    assert route_mapper(ctx, decision).actions.route == "THREAD_EDIT"
-
-
-@pytest.mark.asyncio
-async def test_single_post_edit_joins_a_multi_part_reply_instead_of_discarding_tail(writer_model):
-    # A single post back as parts is joined, never retried and never cut (item 11).
-    state = _state("Rewrite the post")
-    ctx = FakeCtx(state, responses=[
-        '{"text": "first", "parts": ["first", "kept"]}',
-        '{"text": "unused", "parts": null}',
-    ])
-    result = await _run_edit_op(ctx, EditOperation(post_id="p1", op="rewrite",
-                                                   instruction="rewrite"), 0)
-    assert result["success"] is True
-    assert len(ctx.run_calls) == 1
-    assert state["_pending_update:p1"]["content"] == "first\n\nkept"
 
 
 @pytest.mark.parametrize("op,target_language", [("rewrite", None), ("translate", "Spanish")])

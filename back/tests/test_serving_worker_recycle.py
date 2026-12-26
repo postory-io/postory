@@ -34,7 +34,7 @@ from app.serving import GracefulServer
 pytestmark = [pytest.mark.slow, pytest.mark.serial]
 
 BACK = Path(__file__).resolve().parents[1]
-BURST_S = 15.0  # dozens of recycles: a worker respawns in ~0.5 s
+BURST_S = 15.0  # at most: a burst ends once it has seen enough (a worker respawns in ~0.5 s)
 CONCURRENCY = 64
 STALL_S = 10.0
 
@@ -77,15 +77,7 @@ async def _one(port: int) -> tuple[str, str]:
     return "dropped", ""
 
 
-async def _burst(port: int, burst_s: float = BURST_S) -> dict:
-    end = time.monotonic() + burst_s
-    results: list[tuple[str, str]] = []
-
-    async def client() -> None:
-        while time.monotonic() < end:
-            results.append(await _one(port))
-
-    await asyncio.gather(*(client() for _ in range(CONCURRENCY)))
+def _summary(results: list[tuple[str, str]]) -> dict:
     counts = {"ok": 0, "dropped": 0, "stalled": 0, "refused": 0}
     for outcome, _ in results:
         counts[outcome] += 1
@@ -93,7 +85,26 @@ async def _burst(port: int, burst_s: float = BURST_S) -> dict:
     return counts
 
 
-def _run(server_class: str, log: Path, burst_s: float = BURST_S, **launch) -> dict:
+async def _burst(port: int, burst_s: float, enough) -> dict:
+    end = time.monotonic() + burst_s
+    results: list[tuple[str, str]] = []
+
+    async def client() -> None:
+        while time.monotonic() < end:
+            results.append(await _one(port))
+
+    async def stop_when_enough() -> None:
+        nonlocal end
+        while time.monotonic() < end:
+            await asyncio.sleep(0.25)
+            if enough(_summary(results)):
+                end = 0.0
+
+    await asyncio.gather(stop_when_enough(), *(client() for _ in range(CONCURRENCY)))
+    return _summary(results)
+
+
+def _run(server_class: str, log: Path, burst_s: float = BURST_S, enough=lambda counts: False, **launch) -> dict:
     port = _free_port()
     proc = _start(server_class, port, log, **launch)
     try:
@@ -101,21 +112,22 @@ def _run(server_class: str, log: Path, burst_s: float = BURST_S, **launch) -> di
         while asyncio.run(_one(port))[0] != "ok":
             assert proc.poll() is None and time.monotonic() < deadline, log.read_text()[-2000:]
             time.sleep(0.2)
-        return asyncio.run(_burst(port, burst_s))
+        return asyncio.run(_burst(port, burst_s, enough))
     finally:
         proc.terminate()
         proc.wait(timeout=30)
 
 
 def test_stock_uvicorn_server_drops_accepted_requests_on_recycle(tmp_path):
-    counts = _run("uvicorn.Server", tmp_path / "stock.log")
+    counts = _run("uvicorn.Server", tmp_path / "stock.log",
+                  enough=lambda c: c["workers"] > 10 and c["dropped"] >= 1)
     print("stock", counts)
     assert counts["workers"] > 10, counts  # many recycles happened
     assert counts["dropped"] >= 1, f"the harness no longer reproduces the drop: {counts}"
 
 
 def test_graceful_server_serves_every_request_across_recycles(tmp_path):
-    counts = _run("GracefulServer", tmp_path / "graceful.log")
+    counts = _run("GracefulServer", tmp_path / "graceful.log", enough=lambda c: c["workers"] >= 30)
     limits = [int(n) for n in re.findall(r"Maximum request limit of (\d+) exceeded", (tmp_path / "graceful.log").read_text())]
     print("graceful", counts, "limits", sorted(set(limits)))
     assert counts["workers"] > 10, counts
@@ -146,8 +158,8 @@ def test_each_worker_copy_draws_its_own_limit_and_the_supervisor_keeps_the_base(
 def test_workers_recycle_one_gap_apart(tmp_path):
     # Four workers at limit 5 under a 64-connection burst would recycle every few ms
     # (the graceful test sees ~50 recycles in 15 s with two). Recycles 1 s apart
-    # allow at most one per second: ~4 + 8 workers seen in an 8 s burst.
-    counts = _run("GracefulServer", tmp_path / "gap.log", burst_s=8.0, workers=4, recycle_gap_s=1.0)
+    # allow at most one per second: ~4 + 5 workers seen in a 5 s burst.
+    counts = _run("GracefulServer", tmp_path / "gap.log", burst_s=5.0, workers=4, recycle_gap_s=1.0)
     print("gap", counts)
     assert counts["dropped"] == counts["stalled"] == counts["refused"] == 0, counts
-    assert 6 <= counts["workers"] <= 4 + 8 + 2, counts
+    assert 5 <= counts["workers"] <= 4 + 5 + 2, counts

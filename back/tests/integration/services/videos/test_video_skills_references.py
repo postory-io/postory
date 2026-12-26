@@ -37,7 +37,7 @@ from tests.support.fakes.r2 import r2  # noqa: F401  (fixture import)
 pytestmark = pytest.mark.integration
 
 GROK = VIDEO_MODELS["x-ai/grok-imagine-video-1.5-lite"]
-SEEDANCE = VIDEO_MODELS["bytedance/seedance-2.5-draft"]  # the Seedance that makes 480p
+SEEDANCE = VIDEO_MODELS["bytedance/seedance-2.6-flash"]
 
 
 @pytest.fixture()
@@ -101,7 +101,8 @@ def _video(db, r2, user, seconds=5.0, *, media_type="video") -> MediaAsset:
 
 
 def _ask(db, user, **over):
-    args = dict(model=GROK.id, prompt="a cat on a desk", aspect="1:1", duration_s=1, resolution="480p",
+    args = dict(model=GROK.id, prompt="a cat on a desk", aspect="1:1", duration_s=1,
+                resolution="720p" if "seedance" in str(over.get("model")) else "480p",
                 idempotency_key=uuid.uuid4())
     args.update(over)
     return jobs.request_generation(db, user, **args)
@@ -216,14 +217,14 @@ def test_the_generation_answers_its_skills_and_references(client, db, queue, pro
     _skill(db, user, "slow-zoom", "video")
     clip = _video(db, r2, user, 3.2)
     resp = client.post("/api/videos/generate", headers=auth_headers(user), json={
-        "model": SEEDANCE.id, "prompt": "/slow-zoom a cat", "aspect": "9:16", "duration_s": 4, "resolution": "480p",
+        "model": SEEDANCE.id, "prompt": "/slow-zoom a cat", "aspect": "9:16", "duration_s": 4, "resolution": "720p",
         "idempotency_key": str(uuid.uuid4()), "reference_videos": [{"kind": "library", "id": str(clip.id)}],
     })
     assert resp.status_code == 202, resp.text
     body = resp.json()
     assert [s["slug"] for s in body["skills"]] == ["slow-zoom"]
     assert body["reference_videos"] == [{"kind": "library", "id": str(clip.id), "seconds": 3.2}]
-    assert body["price_credits"] == price_credits(SEEDANCE, resolution="480p", aspect="9:16", seconds=4, sound=True,
+    assert body["price_credits"] == price_credits(SEEDANCE, resolution="720p", aspect="9:16", seconds=4, sound=True,
                                                   reference_seconds=4)
     again = client.get(f"/api/videos/generations/{body['id']}", headers=auth_headers(user)).json()
     assert again["skills"] == body["skills"] and again["reference_videos"] == body["reference_videos"]
@@ -235,7 +236,7 @@ def test_the_window_picks_only_when_no_skill_is_named(client, db, queue, provide
     _skill(db, user, "slow-zoom", "video")
     for prompt in ("a cat", "/slow-zoom a cat"):
         resp = client.post("/api/videos/generate", headers=auth_headers(user), json={
-            "model": SEEDANCE.id, "prompt": prompt, "aspect": "9:16", "duration_s": 4, "resolution": "480p",
+            "model": SEEDANCE.id, "prompt": prompt, "aspect": "9:16", "duration_s": 4, "resolution": "720p",
             "idempotency_key": str(uuid.uuid4())})
         assert resp.status_code == 202, resp.text
     assert [kw for _gid, kw in queue["submit"]] == [{"auto_skills": True}, {}]
@@ -265,7 +266,7 @@ def test_a_element_slug_brings_its_video_to_a_seedance_clip_only(db, queue, prov
     db.commit()
     row, _ = _flash(db, user, prompt="@promo a cat")
     assert row.reference_videos == [{"kind": "library", "id": str(clip.id), "seconds": 5.0}]
-    assert row.price_credits == price_credits(SEEDANCE, resolution="480p", aspect="9:16", seconds=4, sound=True,
+    assert row.price_credits == price_credits(SEEDANCE, resolution="720p", aspect="9:16", seconds=4, sound=True,
                                               reference_seconds=5)
     # A model that takes none ignores an item's video (the words still bring its text).
     grok, _ = _ask(db, user, prompt="@promo a cat")
@@ -312,11 +313,11 @@ def test_the_reference_refusals(db, queue, provider, r2):
 
 
 def test_request_body_carries_the_references_and_a_model_without_them_refuses():
-    body = generate.request_body(SEEDANCE, prompt="p", aspect="9:16", seconds=4, resolution="480p", sound=True,
+    body = generate.request_body(SEEDANCE, prompt="p", aspect="9:16", seconds=4, resolution="720p", sound=True,
                                  references=["https://r2.example/a.mp4"])
     assert body["input_references"] == [{"type": "video_url", "video_url": {"url": "https://r2.example/a.mp4"}}]
     assert "input_references" not in generate.request_body(SEEDANCE, prompt="p", aspect="9:16", seconds=4,
-                                                           resolution="480p", sound=True)
+                                                           resolution="720p", sound=True)
     with pytest.raises(ValueError):
         generate.request_body(GROK, prompt="p", aspect="1:1", seconds=1, resolution="480p", sound=True,
                               references=["https://r2.example/a.mp4"])

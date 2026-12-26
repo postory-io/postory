@@ -6,7 +6,8 @@ import { ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { RiImageAiLine } from "@/components/ui/reactIconsSubset"
 import { aspectRatio, ImageDrawing, imageBoxWidth } from "./cards/ImageDrawing"
-import { chipText, drawingAspect, getToolInfo } from "./toolInfo"
+import { ToolConnectorLogo } from "@/components/toolConnectors/ToolConnectorLogo"
+import { chipText, connectorLogoOfTool, drawingAspect, getToolInfo } from "./toolInfo"
 
 /** Whether a tool call shows a chip: its list wrapper is skipped when not, or
  * the list's gap stacks an empty row per hidden chip. */
@@ -38,6 +39,7 @@ export function ToolCallBubble({ toolName, modelNames, isActive, failed: isFaile
 
   // The image model is drawing: the dot field stands where the image will come (ChatGPT-like).
   const drawing = image && isActive
+  const logo = connectorLogoOfTool(toolName)
   const text = (
     <span className={cn("text-[12.5px]", !isActive && isFailed ? "text-block-text" : "text-dim", isActive && "shimmer-text")} aria-live={isActive ? "polite" : undefined}>
       {chipText(!isActive && finished ? finished : label, intl)}
@@ -49,13 +51,14 @@ export function ToolCallBubble({ toolName, modelNames, isActive, failed: isFaile
         {image && (
           <RiImageAiLine aria-hidden className={cn("size-3 shrink-0", isActive ? "text-wait animate-pulse" : isFailed ? "text-block" : "text-run")} />
         )}
+        {logo && <ToolConnectorLogo logo={logo} name={logo} size="xs" />}
         {onToggle ? (
           <button
             type="button"
             onClick={onToggle}
             aria-expanded={!!expanded}
             aria-label={toggleLabel}
-            className="group flex cursor-pointer items-center gap-1 rounded-sm hover:[&>span]:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="tap-target group flex cursor-pointer items-center gap-1 rounded-sm hover:[&>span]:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {text}
             <ChevronRight aria-hidden className={cn("size-3.5 shrink-0 text-faint transition-transform duration-200 group-hover:text-dim", expanded && "rotate-90")} />

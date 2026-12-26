@@ -34,12 +34,12 @@ RARE: dict[str, str] = {
     "library": "their media library: folders, files moved or described, auto-delete days, chat photos or a "
                "connector's files saved to it",
     "share": "a post's preview or client approval link and its status; this chat public or private",
-    "published": "a post that went out: its text edited, or deleted",
+    "published": "a post that went out: a comment added under it now or later (or stopped), its text edited, or deleted",
     "feed": "an RSS feed followed, changed, checked or dropped",
     "label": "a post label made, renamed, recoloured or deleted",
     "set": "a Set (saved accounts and setup) made, changed, saved from a post or deleted",
     "notifications": "their Postory emails and Telegram alerts",
-    "renewal": "a storage or channels renewal cancelled or resumed",
+    "renewal": "a plan or storage renewal cancelled or resumed",
     "support": "a message to the Postory team",
     "audio": "a song or other audio of Media taken into this chat as it is, or edited: trimmed, a part cut out, "
              "joined, repeated to a length, faded, made an MP3 (laid on a video: video edit_parts)",

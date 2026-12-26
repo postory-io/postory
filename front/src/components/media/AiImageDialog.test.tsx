@@ -8,6 +8,7 @@ import { api } from "@/test/msw/base"
 import { captureRequests } from "@/test/msw/record"
 import { server } from "@/test/msw/server"
 import { renderWithProviders, screen, userEvent, waitFor, within } from "@/test/render"
+import { deferred } from "@/test/support/deferred"
 
 import analytics from "@/lib/analytics"
 import { uploadChatPhoto } from "@/services/chatAttachments"
@@ -84,6 +85,13 @@ function renderDialog(props: Partial<AiImageDialogProps> = {}, models: AiImageMo
     <AiImageDialog open onOpenChange={vi.fn()} ensurePostId={ensurePostId} onGenerated={onGenerated} {...props} />,
   )
   return { onGenerated, ensurePostId }
+}
+
+/** The 2000 ms before a poll, cut to a few; every other timer runs as it is. */
+function pollSoon() {
+  const real = globalThis.setTimeout
+  vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, ms?: number) =>
+    real(run, ms === 2000 ? 10 : ms)) as typeof setTimeout)
 }
 
 /** The model rows of the list (the window's left column). */
@@ -213,6 +221,7 @@ describe("AiImageDialog", () => {
 
 
   it("sends the part's current text; the result shows the prompt the writer drew, Regenerate the user's words", async () => {
+    pollSoon()
     const drawn = "The Saturn V lifting off from Launch Pad 39A at dawn, no text"
     server.use(
       http.post(api("/api/images/generate"), () => HttpResponse.json(generation(), { status: 202 })),
@@ -229,7 +238,7 @@ describe("AiImageDialog", () => {
     await user.type(screen.getByTestId("ai-image-prompt"), "a fitting image for this post")
     await user.click(screen.getByTestId("ai-image-generate"))
 
-    expect(await screen.findByTestId("generated-image-prompt", {}, { timeout: 5000 })).toHaveTextContent(drawn)
+    expect(await screen.findByTestId("generated-image-prompt")).toHaveTextContent(drawn)
     expect(screen.getByRole("heading", { name: "Prompt sent" })).toBeInTheDocument()
     // Read at each Generate: an edit of the post since goes with the next one.
     text = "Apollo 11, edited."

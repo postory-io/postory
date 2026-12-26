@@ -10,8 +10,7 @@ holds, ``_setup_set_settings``). Code is the authorization:
   does not go to adds the user's one account there to the post first, in the same all-or-nothing write
   (several → ``needs_account``; none connected → how to connect). No account and no network: the post's
   accounts whose network has that key.
-* **the key** must be in that account's network schema (``unknown_setting``; a TikTok creator-preview field
-  ``creator_preview``); its ``x-postory-requires`` must hold on the post as the change leaves it
+* **the key** must be in that account's network schema (``unknown_setting``); its ``x-postory-requires`` must hold on the post as the change leaves it
   (``requires_unmet``: ghost on a thread or with media is the Threads gate's own refusal).
 * **the value**: the user's words this turn (``value_quote``, ``turn_quotes.quoted_this_turn``) — a declaration
   (``schedule_settings.DECLARATIONS``, an account's own choice — a Pinterest board, a Discord channel — with several) from this turn's words or an answer only,
@@ -186,9 +185,6 @@ class SettingsOps:
         cids = targets["ids"]
         for cid in cids:
             platform = net_of.get(cid) or ""
-            if specs.creator_preview(platform, key):
-                return {"ok": False, "code": "creator_preview", "connection_ids": [cid],
-                        "params": {"key": key, "network": platform}}
             if key not in specs.field_specs(platform):
                 return {"ok": False, "code": "unknown_setting", "connection_ids": [cid],
                         "params": {"key": key, "network": platform, "value": change.value}}
@@ -247,6 +243,22 @@ class SettingsOps:
             return stored[key]
         if key in _LEGACY_KEYS and str(entry.get("social_connection_id") or "") == cid and entry.get(key) is not None:
             return entry.get(key)
+        return self._starts_at(cid, platform, key)
+
+    def _starts_at(self, cid: str, platform: Optional[str], key: str) -> Any:
+        """What a setting the post leaves unset goes out with: the account's last choice for one that
+        remembers it (TikTok's audience, ``services/publish/remembered``), else the network's default."""
+        import uuid as uuid_mod
+
+        from app.models.social_connection import SocialConnection
+        from app.services.publish.remembered import last_choices
+
+        provider = specs.provider(platform)
+        if provider is not None and key in provider.remembered_keys():
+            conn = self.db.get(SocialConnection, uuid_mod.UUID(str(cid)))
+            last = last_choices(self.db, conn) if conn is not None else {}
+            if key in last:
+                return last[key]
         return specs.default(platform, key)
 
     def _targets(self, op, change, current: list[str], net_of: dict) -> dict:
@@ -403,12 +415,25 @@ class SettingsOps:
                     return gate
                 continue
             field, _, wanted = item.partition("=")
-            have = stored.get(field, specs.default(platform, field))
+            if field == "post_type" and not stored.get(field):
+                if (have := self._media_type(entry, platform)) is None:
+                    continue  # no media yet: the post's own checks ask for it
+            else:
+                have = stored[field] if field in stored else self._starts_at(cid, platform, field)
             if wanted and str(have) not in wanted.split("|"):
                 return item
             if not wanted and have in (None, "", []):
                 return item
         return None
+
+    def _media_type(self, entry: Mapping, platform: str) -> Optional[str]:
+        """The kind of post its media makes on ``platform`` while the user picked none."""
+        from app.services.publish_media_preflight import media_by_part, sendable_and_expired_media
+        from app.services.sessions.card_issues import card_post
+
+        post = card_post(self.db, self.user, self.state, entry)
+        first = media_by_part(post, sendable_and_expired_media(self.db, post)[0])[0]
+        return specs.provider(platform).effective_post_type(None, len(first), first[0].media_type) if first else None
 
     def _post_gate(self, entry: Mapping, sim: dict, cid: str) -> Optional[str]:
         """The network's own gates over the whole post (a ghost post: one part, no media): a settings or media
@@ -551,7 +576,9 @@ def settings_line(state: Any, r: dict, uk: bool) -> Optional[str]:
         moved = {True: " I took it off the post's media, so your other networks won't get it.",
                  False: " It's still in the post's media too — remove it there, or your other networks get it."
                  }.get(params.get("moved"), "")
-        return "\n\n".join(f"{post} — {shown} on {who(c)}: {value(c)}{made}{cut(c)}." for c in ids) + moved
+        bare = specs.captionless(platform).get(str(params.get("value"))) if key == "post_type" else None
+        no_caption = f" A {bare} shows no caption: only the photo or video goes out there, not the post's text." if bare else ""
+        return "\n\n".join(f"{post} — {shown} on {who(c)}: {value(c)}{made}{cut(c)}." for c in ids) + moved + no_caption
     if code == "setting_unchanged":
         return f"{post} — {shown} on {whom} is already {value(ids[0] if ids else '')}{cut(ids[0] if ids else '')}."
     if code == "unknown_setting":
@@ -560,9 +587,6 @@ def settings_line(state: Any, r: dict, uk: bool) -> Optional[str]:
             return f"None of your networks has a setting called {key.replace('_', ' ')!r}."
         return (f"{net} has no {key.replace('_', ' ')} setting — its settings are {', '.join(keys)}." if keys
                 else f"{net} posts take no network settings.")
-    if code == "creator_preview":
-        return (f"TikTok asks you to choose its {name} yourself on TikTok's own preview screen when the post goes "
-                "out, so I can't set it here.")
     if code == "settings_invalid":
         return f"{whom} doesn't take that {name} — it takes {specs.allowed_text(platform, key, labels=True)}."
     if code == "needs_value":

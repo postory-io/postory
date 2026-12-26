@@ -126,10 +126,54 @@ def test_a_malformed_post_is_refused_before_any_lookup(plumbing):
 
 
 def test_without_a_post_every_selected_channel_is_read_as_before(plumbing):
-    _ask(plumbing, [X, BSKY], "")
+    out = _ask(plumbing, [X, BSKY], "")
 
     assert plumbing.calls["owners"] == []
-    assert [op["connection_id"] for op in plumbing.calls["op"]] == ["x1", "b1"]
+    assert sorted(op["connection_id"] for op in plumbing.calls["op"]) == ["b1", "x1"]
+    assert [c["id"] for c in out["channels"]] == ["x1", "b1"]
+
+
+def test_channels_are_read_three_at_once_in_their_order_and_a_refusal_drops_none(plumbing):
+    """Six stale channels waited for one refresh after another, 25 s each."""
+    channels = [{**THREADS, "id": f"c{n}", "label": f"Threads @{n}"} for n in range(6)]
+    running, most = 0, 0
+
+    async def read(state, caller, chan, *, post, limit):
+        nonlocal running, most
+        running += 1
+        most = max(most, running)
+        await asyncio.sleep(0.03 if chan["id"] == "c0" else 0.01)  # the first ends after the second
+        running -= 1
+        if chan["id"] == "c1":
+            return {"channel": chan["label"], "error": "credit_limit", "message": "No credits."}
+        return {"channel": chan["label"], "id": chan["id"], "comments": []}
+
+    plumbing.monkeypatch.setattr(reply_tools, "_read_channel", read)
+
+    out = _ask(plumbing, channels, "", channel="all")
+
+    assert most == 3
+    assert [c["channel"] for c in out["channels"]] == [c["label"] for c in channels]
+    assert [c.get("error") for c in out["channels"]] == [None, "credit_limit", None, None, None, None]
+
+
+def test_channels_read_at_once_each_log_their_source_and_their_charge(plumbing):
+    async def run_op(name, caller, *, connection_id, **kwargs):
+        await asyncio.sleep(0.01)
+        return {"items": [{"id": f"r-{connection_id}", "text": "How much?", "author": {"username": "ann"}}], "total": 1,
+                "freshness": {"stale": False, "last_refreshed_at": REFRESHED.isoformat(),
+                              "refreshed": {"run_id": f"run-{connection_id}", "credits_charged": 1}}}
+
+    plumbing.monkeypatch.setattr(account_data, "run_op", run_op)
+    plumbing.monkeypatch.setattr(reply_tools, "_channels", lambda *_a: [X, THREADS, BSKY])
+    state: dict = {}
+
+    out = asyncio.run(reply_tools.get_replies_to_answer(SimpleNamespace(state=state), channel="all"))
+
+    assert ["1 credit" in c["freshness"]["tell_user"] for c in out["channels"]] == [True, True, True]
+    logged = [s["account_id"] for entry in state[account_data.SOURCES_LOG_KEY] for s in entry["sources"]]
+    assert sorted(logged) == ["b1", "t1", "x1"]
+    assert sorted(state[account_data.CHARGED_LOG_KEY]) == ["run-b1", "run-t1", "run-x1"]
 
 
 # --------------------------------------------------------------------------- #

@@ -96,7 +96,7 @@ def chat_connections(db: Session, user: User, ids: Iterable) -> list[SocialConne
     )
     from app.services.plan_limits import paused_connection_ids
 
-    paused = paused_connection_ids(db, user.id)  # paused until paid for: not the user's here
+    paused = paused_connection_ids(db, user.id)  # paused past the plan's channels: not the user's here
     by_id = {row.id: row for row in rows if row.id not in paused}
     return [by_id[cid] for cid in dict.fromkeys(wanted) if cid in by_id]
 

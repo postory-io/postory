@@ -770,7 +770,6 @@ def test_select_post_refuses_while_a_run_is_active(
     assert response.status_code == 409
     assert len(fake_adk.append_calls) == before
     assert fake_adk.raw_state(user.id, sid)["selected_post_id"] is None
-    assert fake_redis.lrange(f"adk:session:deltas:{sid}", 0, -1) == []
 
 
 def test_select_post_404s_for_another_users_session(
@@ -819,6 +818,7 @@ _ROUTES = [
     ("POST", "/api/sessions/{sid}/setup-changes/o1/undo", None),
     # A tool chip's content; its 404 over a chat holding that call: test_session_tool_sources.
     ("GET", "/api/sessions/{sid}/tool-sources/c1", None),
+    ("GET", "/api/sessions/{sid}/tool-sources/c1/widget", None),
     # A reply's media refs resolved; another chat's ref: test_session_media_refs.
     ("GET", "/api/sessions/{sid}/media-refs?refs=1a2b3c4d:1", None),
     # A connector file a reply shows, saved to Media by the user's click.
@@ -899,6 +899,7 @@ _TENANT_ROUTES = [
     ("POST", "/api/sessions/{sid}/setup-changes/o1/undo", None),
     # A tool chip's content; its 404 over a chat holding that call: test_session_tool_sources.
     ("GET", "/api/sessions/{sid}/tool-sources/c1", None),
+    ("GET", "/api/sessions/{sid}/tool-sources/c1/widget", None),
     # A reply's media refs resolved; another chat's ref: test_session_media_refs.
     ("GET", "/api/sessions/{sid}/media-refs?refs=1a2b3c4d:1", None),
     # A connector file a reply shows, saved to Media by the user's click.

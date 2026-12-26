@@ -10,6 +10,7 @@ import { renderWithProviders } from "@/test/render";
 import GoogleBusinessCallback from "./[lang]/accounts/google_business/callback/page";
 import MastodonCallback from "./[lang]/accounts/mastodon/callback/page";
 import PinterestCallback from "./[lang]/accounts/pinterest/callback/page";
+import SnapchatCallback from "./[lang]/accounts/snapchat/callback/page";
 import TikTokCallback from "./[lang]/accounts/tiktok/callback/page";
 import YouTubeCallback from "./[lang]/accounts/youtube/callback/page";
 import McpApprovePage from "./[lang]/ai-apps/approve/page";
@@ -22,6 +23,7 @@ describe("what the server sends for a page that reads the URL", () => {
     ["/auth/x/callback", XSignInCallback, "Signing you in with X..."],
     ["/accounts/mastodon/callback", MastodonCallback, "Connecting Mastodon…"],
     ["/accounts/pinterest/callback", PinterestCallback, "Connecting Pinterest…"],
+    ["/accounts/snapchat/callback", SnapchatCallback, "Connecting Snapchat…"],
     ["/accounts/tiktok/callback", TikTokCallback, "Connecting TikTok…"],
     ["/accounts/youtube/callback", YouTubeCallback, "Connecting YouTube…"],
     ["/accounts/google_business/callback", GoogleBusinessCallback, /^Connecting Google Business/],

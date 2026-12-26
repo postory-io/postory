@@ -30,6 +30,7 @@ def test_each_provider_says_its_order_parts_first_comment_and_formatting():
         "tiktok": (60, "none", False, "plain"),
         "youtube": (65, "none", False, "plain"),
         "pinterest": (70, "none", False, "plain"),
+        "snapchat": (75, "none", False, "plain"),
         "google_business": (80, "none", False, "plain"),
         "mastodon": (90, "thread", True, "unicode"),
         "telegram": (100, "thread", True, "unicode"),
@@ -41,7 +42,7 @@ def test_each_provider_says_what_goes_before_its_handle():
     """A Facebook Page and a LinkedIn member are named bare; a handle gets "@"."""
     assert {name: describe(name)["handle_prefix"] for name in PROVIDERS} == {
         "x": "@", "threads": "@", "bluesky": "@", "linkedin": "", "instagram": "@", "facebook": "", "tiktok": "@",
-        "pinterest": "@", "google_business": "",
+        "pinterest": "@", "snapchat": "@", "google_business": "",
         "mastodon": "@",
         "youtube": "@",
         "telegram": "@",
@@ -50,7 +51,7 @@ def test_each_provider_says_what_goes_before_its_handle():
 
 
 def test_the_catalog_lists_the_networks_in_their_order():
-    # No user: the public networks; Google Business Profile is in preview.
+    # No user: the public networks; Google Business Profile and Snapchat are in preview.
     # Mastodon is public from the start (no app review), Telegram and Discord too;
     # YouTube since Google verified its scopes; Instagram and Facebook since Meta's approval;
     # TikTok since its app review.
@@ -64,7 +65,7 @@ def test_the_catalog_lists_the_networks_in_their_order():
     admin = type("Admin", (), {"is_admin": True})()
     assert [n["platform"] for n in networks_catalog(admin)["networks"]] == [
         "x", "threads", "bluesky", "linkedin", "instagram", "facebook", "tiktok", "youtube",
-        "pinterest", "google_business",
+        "pinterest", "snapchat", "google_business",
         "mastodon",
         "telegram",
         "discord",
@@ -117,7 +118,7 @@ def test_each_network_says_its_preview_layout():
     layouts = {name: describe(name)["preview_layout"] for name in PROVIDERS}
     assert layouts == {"x": "feed_text", "threads": "feed_text", "bluesky": "feed_text",
                        "linkedin": "feed_text", "instagram": "media_first", "facebook": "feed_text", "tiktok": "media_first",
-                       "pinterest": "media_first", "google_business": "feed_text",
+                       "pinterest": "media_first", "snapchat": "media_first", "google_business": "feed_text",
                        "mastodon": "feed_text", "telegram": "feed_text", "discord": "feed_text", "youtube": "media_first"}
     assert NetworkProvider.preview_layout == "feed_text"
 

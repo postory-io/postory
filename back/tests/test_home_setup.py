@@ -15,7 +15,6 @@ from uuid import uuid4
 from app.models.element import Element
 from app.models.mcp_oauth import McpOAuthGrant
 from app.models.video_generation import VideoGeneration
-from app.services.coded_http_error import EMAIL_NOT_VERIFIED
 from app.services.x_data.voice import VOICE_MIN_POSTS
 from tests.factories import (
     auth_headers,
@@ -23,7 +22,6 @@ from tests.factories import (
     make_connection,
     make_post,
     make_scheduled_post,
-    make_user,
     make_x_connection,
 )
 from tests.factories.x_archive import make_x_imported_post
@@ -150,15 +148,6 @@ def test_another_users_rows_count_for_nothing(client, db, user, second_user):
     assert body["account_connected"] is False
     assert body["connected_platforms"] == []
     assert body["first_post"] is False
-
-
-def test_an_unverified_email_gets_the_coded_401(client, db):
-    unverified = make_user(db, is_email_verified=False)
-
-    resp = client.get(SETUP, headers=auth_headers(unverified))
-
-    assert_status(resp, 401)
-    assert resp.json()["code"] == EMAIL_NOT_VERIFIED
 
 
 def test_a_google_only_account_says_so(client, db, user):

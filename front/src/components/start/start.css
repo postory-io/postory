@@ -19,6 +19,13 @@
   min-height: 0;
 }
 
+/* On a touch screen a long text left in it would cover half the examples: three lines until it is tapped. */
+@media (pointer: coarse) {
+  .start-composer-box[data-floating="true"] [data-testid="chat-composer"]:not(:focus) {
+    max-height: 4.5rem;
+  }
+}
+
 .start-composer-box[data-floating="true"] [data-attach-row] {
   margin-bottom: 0.6875rem;
 }

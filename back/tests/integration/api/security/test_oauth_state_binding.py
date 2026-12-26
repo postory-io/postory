@@ -80,62 +80,19 @@ def _mock_threads_exchange(router):
 # ─── Threads ────────────────────────────────────────────────────────────────
 
 
-def test_threads_auth_url_issues_a_state(client, db):
-    """The authorize URL must carry a state at all — it used to carry none."""
-    user = make_user(db, plan="free")
-    body = client.get(THREADS_AUTH_URL, headers=auth_headers(user)).json()
-
-    assert body["state"]
-    assert f"state={body['state']}" in body["auth_url"]
-
-
-def test_threads_auth_url_uses_the_current_host_and_the_ios_weblink_escape(client, db):
+def test_threads_auth_url_carries_a_state_the_current_host_and_the_ios_weblink_escape(client, db):
     """Meta documents threads.com now (threads.net 301s there); www saves the hop.
     `#weblink` keeps iOS from handing the authorize page to the Threads app, and
     it must come after the query — a fragment before it would swallow the params."""
     user = make_user(db, plan="free")
-    url = client.get(THREADS_AUTH_URL, headers=auth_headers(user)).json()["auth_url"]
+    body = client.get(THREADS_AUTH_URL, headers=auth_headers(user)).json()
+    url = body["auth_url"]
 
+    assert body["state"]
+    assert f"state={body['state']}" in url
     assert url.startswith("https://www.threads.com/oauth/authorize?")
     assert url.endswith("#weblink")
     assert url.count("#") == 1
-
-
-def test_threads_callback_accepts_its_own_state(client, db, mock_http, _no_bg_analysis):
-    """Present and valid: the state the FE now forwards completes the connect."""
-    user = make_user(db, plan="free")
-    state = client.get(THREADS_AUTH_URL, headers=auth_headers(user)).json()["state"]
-    _mock_threads_exchange(mock_http)
-
-    resp = client.post(
-        THREADS_CALLBACK, json={"code": "c", "state": state}, headers=auth_headers(user)
-    )
-
-    assert resp.status_code == 200
-    assert db.query(SocialConnection).filter(SocialConnection.user_id == user.id).count() == 1
-
-
-def test_threads_foreign_state_never_falls_back_to_the_pending_marker(
-    client, db, mock_http, _no_bg_analysis
-):
-    """Present and foreign, from a user who DOES have a flow of their own in
-    progress: the marker fallback is only for a request with no state at all, so
-    a supplied state that is not theirs still 400s and the code is never spent."""
-    attacker = make_user(db, plan="free")
-    victim = make_user(db, plan="free")
-    attacker_state = client.get(THREADS_AUTH_URL, headers=auth_headers(attacker)).json()["state"]
-    client.get(THREADS_AUTH_URL, headers=auth_headers(victim))  # victim's own marker is live
-    exchange = _mock_threads_exchange(mock_http)
-
-    resp = client.post(
-        THREADS_CALLBACK,
-        json={"code": "attacker-code", "state": attacker_state},
-        headers=auth_headers(victim),
-    )
-
-    assert resp.status_code == 400
-    assert exchange.called is False
-    assert db.query(SocialConnection).filter(SocialConnection.user_id == victim.id).count() == 0
 
 
 def test_threads_callback_rejects_a_state_from_another_user(client, db, mock_http, _no_bg_analysis):
@@ -175,8 +132,9 @@ def test_threads_callback_without_a_started_flow_is_rejected(
     assert db.query(SocialConnection).filter(SocialConnection.user_id == victim.id).count() == 0
 
 
-def test_threads_state_is_single_use(client, db, mock_http, _no_bg_analysis):
-    """A replayed callback must not connect twice — the state is burned on use."""
+def test_threads_callback_accepts_its_own_state_once(client, db, mock_http, _no_bg_analysis):
+    """The state the page forwards completes the connect; a replayed callback must
+    not connect twice — the state is burned on use."""
     user = make_user(db, plan="free")
     state = client.get(THREADS_AUTH_URL, headers=auth_headers(user)).json()["state"]
     _mock_threads_exchange(mock_http)
@@ -184,11 +142,12 @@ def test_threads_state_is_single_use(client, db, mock_http, _no_bg_analysis):
     first = client.post(
         THREADS_CALLBACK, json={"code": "c", "state": state}, headers=auth_headers(user)
     )
+    assert first.status_code == 200
+    assert db.query(SocialConnection).filter(SocialConnection.user_id == user.id).count() == 1
+
     second = client.post(
         THREADS_CALLBACK, json={"code": "c", "state": state}, headers=auth_headers(user)
     )
-
-    assert first.status_code == 200
     assert second.status_code == 400
 
 

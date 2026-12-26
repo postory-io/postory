@@ -53,7 +53,7 @@ export function PostRow({ post }: { post: MediaAssetPost }) {
   const when = post.date ? intl.formatDate(post.date, { month: "short", day: "numeric" }) : null
   return (
     <Link href={postsListPostUrl(post.id, tabOf(post))} data-testid="media-tile-post-link"
-      className="flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 outline-none hover:bg-muted focus-visible:bg-muted">
+      className="flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 pointer-coarse:py-2.5 outline-none hover:bg-muted focus-visible:bg-muted">
       {account
         ? <PlatformAvatar platform={account.platform} avatarUrl={account.avatar_url} username={account.username}
           displayName={account.display_name} size={28} />
@@ -98,7 +98,7 @@ export function MediaTileChip({ asset, linked, className }: { asset: MediaAsset;
   ) : posts.length === 1 && count === 1 ? (
     <button type="button" data-testid="media-tile-used" draggable={false} {...stop}
       onClick={(event) => { event.stopPropagation(); router.push(postsListPostUrl(posts[0].id, tabOf(posts[0]))) }}
-      className="rounded-sm underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-white/80"
+      className="tap-target rounded-sm underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-white/80"
       aria-label={intl.formatMessage({ id: "media_library.open_post", defaultMessage: "Open the post with {name}" }, { name: asset.file_name })}>
       {usedLabel}
     </button>
@@ -106,7 +106,7 @@ export function MediaTileChip({ asset, linked, className }: { asset: MediaAsset;
     <Popover>
       <PopoverTrigger asChild>
         <button type="button" data-testid="media-tile-used" draggable={false} {...stop}
-          className="rounded-sm underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-white/80"
+          className="tap-target rounded-sm underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-white/80"
           aria-label={intl.formatMessage({ id: "media_library.show_posts", defaultMessage: "Posts with {name}" }, { name: asset.file_name })}>
           {usedLabel}
         </button>

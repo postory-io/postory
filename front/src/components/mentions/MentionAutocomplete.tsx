@@ -7,7 +7,7 @@ import { AccountAvatar } from "@/components/ui/account-avatar"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { cn } from "@/lib/utils"
 import { searchMentions, type MentionCandidate } from "@/services/mentions"
-import { caretOffset, insertMention, mentionQueryAt, typeInto, type MentionQuery } from "./mentionText"
+import { caretListSide, caretOffset, insertMention, mentionQueryAt, typeInto, type MentionQuery } from "./mentionText"
 
 export interface MentionAutocompleteProps {
   /** The textarea to watch. Its owner keeps the value: an insert is typed
@@ -46,13 +46,14 @@ export function wantsExactLookup(answer: Answer, query: string, checked: Readonl
 /** One empty list, so an unanswered query keeps the key handler's dependencies stable. */
 const NO_RESULTS: MentionCandidate[] = []
 const POPOVER_WIDTH = 288
-const POPOVER_ROOM = 260
+const POPOVER_HEIGHT = 256
 
 interface Placement {
   container: HTMLElement
   top: number
   left: number
   above: boolean
+  maxHeight: number
 }
 
 function placeAt(el: HTMLTextAreaElement, at: MentionQuery): Placement {
@@ -67,10 +68,10 @@ function placeAt(el: HTMLTextAreaElement, at: MentionQuery): Placement {
     ? dialog.getBoundingClientRect()
     : { top: -window.scrollY, left: -window.scrollX, width: document.documentElement.clientWidth }
   const scrollTop = dialog ? dialog.scrollTop : 0
-  const above = caretBottom + POPOVER_ROOM > window.innerHeight && caretTop > POPOVER_ROOM
+  const { above, maxHeight } = caretListSide(caretTop, caretBottom, POPOVER_HEIGHT)
   const left = Math.max(8, Math.min(box.left + caret.left - frame.left, frame.width - POPOVER_WIDTH - 8))
   const top = (above ? caretTop - 4 : caretBottom + 4) - frame.top + scrollTop
-  return { container, top, left, above }
+  return { container, top, left, above, maxHeight }
 }
 
 /** `@` + a handle's first characters in the textarea opens a list of
@@ -264,9 +265,9 @@ export function MentionAutocomplete({ textareaRef, connectionId, disabled = fals
       id={listId}
       role="listbox"
       aria-label={intl.formatMessage({ id: "mentions.list_label", defaultMessage: "Accounts to mention" })}
-      style={{ top: placement.top, left: placement.left, width: POPOVER_WIDTH }}
+      style={{ top: placement.top, left: placement.left, width: POPOVER_WIDTH, maxHeight: placement.maxHeight }}
       className={cn(
-        "absolute z-50 max-h-64 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md",
+        "absolute z-50 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md",
         placement.above && "-translate-y-full",
       )}
       // Keep the textarea focused: a click picks without blurring it.

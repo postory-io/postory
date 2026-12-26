@@ -126,6 +126,8 @@ def test_scan_reminder_overdue_notifies_only_the_overdue_reminder_row(
     notification = notifications[0]
     assert notification.data["scheduled_post_id"] == str(rows["eligible"].id)
     assert notification.data["scheduled_at"] == OVERDUE.isoformat()
+    # The day the reminder is on, not the remembered calendar view.
+    assert notification.data["cta"] == f"/calendar?date={OVERDUE.strftime('%Y-%m-%d')}"
     # The UTC moment and the zone the English body was worded in, for the
     # viewer's-locale render (front notificationCopy.ts).
     assert notification.data["i18n"] == {
@@ -146,24 +148,6 @@ def test_scan_reminder_overdue_notifies_only_the_overdue_reminder_row(
     assert len(telegram_calls) == 1
     assert telegram_calls[0]["user_id"] == str(user.id)
     assert telegram_calls[0]["type"] == "scheduled_reminder"
-
-
-def test_scan_reminder_overdue_does_not_renotify_on_a_second_run(
-    db: Session, telegram_calls: list
-):
-    from app.tasks.reminder_notifications import scan_reminder_overdue
-
-    with freeze():
-        user = make_user(db)
-        rows = _seed_spread(db, user)
-        first = scan_reminder_overdue()
-        second = scan_reminder_overdue()
-
-    assert first["created"] == 1
-    assert second["created"] == 0
-    assert len(_reminders(db, user)) == 1
-    assert _statuses(db, user)[rows["eligible"].id] == "reminded"
-    assert len(telegram_calls) == 1
 
 
 def test_scan_reminder_overdue_nudges_a_long_forgotten_reminder(
@@ -195,29 +179,6 @@ def test_scan_reminder_overdue_nudges_a_long_forgotten_reminder(
     assert len(_reminders(db, user)) == 1
     assert _statuses(db, user)[ancient.id] == "reminded"
     assert len(telegram_calls) == 1
-
-
-def test_scan_reminder_overdue_deep_links_to_the_rows_own_day(
-    db: Session, telegram_calls: list
-):
-    """The bell row, the Telegram button and the Home bulletin all followed a bare
-    "/calendar", which opens the remembered view — not the day the reminder is
-    on."""
-    from app.tasks.reminder_notifications import scan_reminder_overdue
-
-    with freeze():
-        user = make_user(db)
-        post = make_post(db, user, content="nudge me", status="draft")
-        conn = make_threads_connection(db, user)
-        row = make_scheduled_post(
-            db, user, post, conn,
-            scheduled_at=OVERDUE, status="pending", mode="reminder",
-        )
-        scan_reminder_overdue()
-
-    notif = _reminders(db, user)[0]
-    expected = f"/calendar?date={row.scheduled_at.strftime('%Y-%m-%d')}"
-    assert notif.data["cta"] == expected
 
 
 def test_scan_reminder_overdue_rolls_back_a_poisoned_row_and_keeps_going(

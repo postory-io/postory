@@ -531,6 +531,28 @@
             ],
             "title": "Refreshed At"
           },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          },
           "username": {
             "anyOf": [
               {
@@ -1482,6 +1504,98 @@
           "limit"
         ],
         "title": "ActiveTasksResponse",
+        "type": "object"
+      },
+      "AddedComment": {
+        "additionalProperties": true,
+        "properties": {
+          "connection_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id"
+          },
+          "delivery_id": {
+            "title": "Delivery Id",
+            "type": "string"
+          },
+          "goes_out_at": {
+            "description": "When the comment goes out.",
+            "title": "Goes Out At",
+            "type": "string"
+          },
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handle"
+          },
+          "network": {
+            "title": "Network",
+            "type": "string"
+          }
+        },
+        "required": [
+          "delivery_id",
+          "network",
+          "goes_out_at"
+        ],
+        "title": "AddedComment",
+        "type": "object"
+      },
+      "AddedCommentResponse": {
+        "properties": {
+          "connection_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id"
+          },
+          "delivery_id": {
+            "title": "Delivery Id",
+            "type": "string"
+          },
+          "goes_out_at": {
+            "title": "Goes Out At",
+            "type": "string"
+          },
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handle"
+          },
+          "network": {
+            "title": "Network",
+            "type": "string"
+          }
+        },
+        "required": [
+          "delivery_id",
+          "network",
+          "goes_out_at"
+        ],
+        "title": "AddedCommentResponse",
         "type": "object"
       },
       "AffectedChat": {
@@ -6894,6 +7008,17 @@
               }
             ]
           },
+          "has_widget": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Widget"
+          },
           "id": {
             "anyOf": [
               {
@@ -7799,81 +7924,119 @@
         "title": "CloudRefusal",
         "type": "object"
       },
-      "Confirmation": {
+      "CommentOnNetworkBody": {
+        "additionalProperties": false,
         "properties": {
-          "caption": {
-            "maxLength": 2200,
-            "title": "Caption",
-            "type": "string"
+          "delay_seconds": {
+            "anyOf": [
+              {
+                "maximum": 7200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds from now until it goes out: 60 to 7200. Omitted or 0: at once.",
+            "title": "Delay Seconds"
           },
-          "idempotency_key": {
-            "format": "uuid",
-            "title": "Idempotency Key",
-            "type": "string"
-          },
-          "media_ids": {
+          "delivery_ids": {
+            "description": "The deliveries to comment on: items' `id` from `GET /deliveries/published`. Omitted: every account the post is live on.",
             "items": {
               "format": "uuid",
               "type": "string"
             },
-            "maxItems": 35,
-            "minItems": 1,
-            "title": "Media Ids",
+            "maxItems": 50,
+            "title": "Delivery Ids",
             "type": "array"
           },
-          "music_consent": {
-            "const": true,
-            "title": "Music Consent",
-            "type": "boolean"
-          },
-          "options": {
-            "$ref": "#/components/schemas/TikTokSettings"
-          },
-          "photo_title": {
-            "default": "",
-            "maxLength": 90,
-            "title": "Photo Title",
-            "type": "string"
-          },
-          "previous_delivery": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Previous Delivery"
-          },
-          "scheduled_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Scheduled At"
-          },
-          "version": {
-            "maxLength": 64,
-            "minLength": 64,
-            "title": "Version",
+          "text": {
+            "description": "The comment; the network's own length limit applies.",
+            "maxLength": 70000,
+            "minLength": 1,
+            "title": "Text",
             "type": "string"
           }
         },
         "required": [
-          "version",
-          "caption",
-          "media_ids",
-          "options",
-          "music_consent",
-          "idempotency_key"
+          "text"
         ],
-        "title": "Confirmation",
+        "title": "CommentOnNetworkBody",
+        "type": "object"
+      },
+      "CommentedAnswer": {
+        "additionalProperties": true,
+        "properties": {
+          "acting_as": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acting As"
+          },
+          "added": {
+            "description": "The accounts the comment is queued on.",
+            "items": {
+              "$ref": "#/components/schemas/AddedComment"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "post_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Id"
+          },
+          "post_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the user opens the post in Postory.",
+            "title": "Post Url"
+          },
+          "skipped": {
+            "description": "The accounts that take none now, each with its reason.",
+            "items": {
+              "$ref": "#/components/schemas/SkippedComment"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "const": "queued",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "added",
+          "skipped"
+        ],
+        "title": "CommentedAnswer",
         "type": "object"
       },
       "ConnectLinkAnswer": {
@@ -8230,6 +8393,39 @@
             ],
             "title": "Link"
           },
+          "locale": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en_US",
+                  "es_ES",
+                  "de_DE",
+                  "fr_FR",
+                  "it_IT",
+                  "pt_BR",
+                  "nl_NL",
+                  "pl_PL",
+                  "cs_CZ",
+                  "uk_UA",
+                  "ru_RU",
+                  "tr_TR",
+                  "he_IL",
+                  "ar_SA",
+                  "id_ID",
+                  "vi_VN",
+                  "th_TH",
+                  "zh_CN",
+                  "ja_JP",
+                  "ko_KR"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          },
           "made_for_kids": {
             "anyOf": [
               {
@@ -8296,6 +8492,17 @@
             ],
             "title": "Photo Cover Index"
           },
+          "photo_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Title"
+          },
           "post_mode": {
             "anyOf": [
               {
@@ -8323,7 +8530,9 @@
                   "photo",
                   "update",
                   "event",
-                  "offer"
+                  "offer",
+                  "spotlight",
+                  "saved_story"
                 ],
                 "type": "string"
               },
@@ -8493,6 +8702,23 @@
               }
             ],
             "title": "Spoiler Text"
+          },
+          "story_duration": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ONE_DAY",
+                  "TWO_DAYS",
+                  "THREE_DAYS",
+                  "ONE_WEEK"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Story Duration"
           },
           "tags": {
             "anyOf": [
@@ -9692,14 +9918,14 @@
           "idempotency_key": {
             "anyOf": [
               {
-                "maxLength": 36,
+                "maxLength": 128,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "A UUID you choose: a retry with the same key answers the first result (`replayed: true`) instead of doing it again. The `Idempotency-Key` header does the same for the whole request.",
+            "description": "A UUID or any text you choose, up to 128 characters: a retry with the same key answers the first result (`replayed: true`) instead of doing it again. The `Idempotency-Key` header does the same for the whole request.",
             "title": "Idempotency Key"
           },
           "labels": {
@@ -9748,7 +9974,7 @@
                 "type": "null"
               }
             ],
-            "description": "Each account's own post settings, as the composer's settings panel sets them: `{connection_id: {field: value}}`, each key an account of this post, each value fields of that account's network settings (`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as YouTube's `title`, `privacy_status` and `made_for_kids`, must be set before the post is scheduled or published). Only the fields sent change; `null` clears one back to its default. A cover field (`thumbnail_media_id`) takes the `id` of a JPEG or PNG in your media library (`GET /media-library?type=image`; `POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the account's own choices: `account_choices` of `GET /platforms/{platform}/rules?connection_id=\u2026` (`POST /accounts/{connection_id}/choices/{field}` makes one). For its account it wins over `post_type`, `topic_tag`, `community_id` and `share_with_followers`. Refused, nothing saved: `422 invalid_argument` (not an account of the post, or not a setting of its network: `settings` lists them), `422 network_settings_invalid` (`platform`, `errors` `[{field, code}]`), `422 cover_unavailable`, `cover_unsupported_type` or `cover_too_large`, `422 creator_preview` (a field the creator picks on Postory's review screen for each delivery, not in the served `settings_schema`; the schedule answers its `preview_url`). Answers show each account's `network_settings` that differ from the defaults.",
+            "description": "Each account's own post settings, as the composer's settings panel sets them: `{connection_id: {field: value}}`, each key an account of this post, each value fields of that account's network settings (`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as YouTube's `title`, `privacy_status` and `made_for_kids` or TikTok's `privacy_level`, must be set before the post is scheduled or published). Only the fields sent change; `null` clears one back to its default. A cover field (`thumbnail_media_id`) takes the `id` of a JPEG or PNG in your media library (`GET /media-library?type=image`; `POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the account's own choices: `account_choices` of `GET /platforms/{platform}/rules?connection_id=\u2026` (`POST /accounts/{connection_id}/choices/{field}` makes one). For its account it wins over `post_type`, `topic_tag`, `community_id` and `share_with_followers`. Refused, nothing saved: `422 invalid_argument` (not an account of the post, or not a setting of its network: `settings` lists them), `422 network_settings_invalid` (`platform`, `errors` `[{field, code}]`), `422 cover_unavailable`, `cover_unsupported_type` or `cover_too_large`. A field marked `x-postory-remembered` (TikTok's audience and interactions), left out, takes the account's last choice. Answers show each account's `network_settings` that differ from the defaults.",
             "title": "Network Settings"
           },
           "parts": {
@@ -9778,6 +10004,8 @@
                   "story",
                   "video",
                   "photo",
+                  "spotlight",
+                  "saved_story",
                   "update",
                   "event",
                   "offer"
@@ -10682,17 +10910,6 @@
             "title": "Scheduled Posts",
             "type": "array"
           },
-          "tiktok_preview_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tiktok Preview Url"
-          },
           "total": {
             "default": 0,
             "title": "Total",
@@ -11355,57 +11572,6 @@
         "title": "CreateWebhookRequest",
         "type": "object"
       },
-      "CreatorInfo": {
-        "properties": {
-          "comment_disabled": {
-            "title": "Comment Disabled",
-            "type": "boolean"
-          },
-          "creator_avatar_url": {
-            "title": "Creator Avatar Url",
-            "type": "string"
-          },
-          "creator_nickname": {
-            "title": "Creator Nickname",
-            "type": "string"
-          },
-          "creator_username": {
-            "title": "Creator Username",
-            "type": "string"
-          },
-          "duet_disabled": {
-            "title": "Duet Disabled",
-            "type": "boolean"
-          },
-          "max_video_post_duration_sec": {
-            "title": "Max Video Post Duration Sec",
-            "type": "integer"
-          },
-          "privacy_level_options": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Privacy Level Options",
-            "type": "array"
-          },
-          "stitch_disabled": {
-            "title": "Stitch Disabled",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "creator_avatar_url",
-          "creator_username",
-          "creator_nickname",
-          "privacy_level_options",
-          "comment_disabled",
-          "duet_disabled",
-          "stitch_disabled",
-          "max_video_post_duration_sec"
-        ],
-        "title": "CreatorInfo",
-        "type": "object"
-      },
       "CreatorSettingsResponse": {
         "properties": {
           "agent_preferences": {
@@ -11428,21 +11594,6 @@
           "agent_preferences"
         ],
         "title": "CreatorSettingsUpdate",
-        "type": "object"
-      },
-      "CustomizePostRequest": {
-        "description": "Schema for creating a new session from a post.",
-        "properties": {
-          "post_id": {
-            "format": "uuid",
-            "title": "Post Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "post_id"
-        ],
-        "title": "CustomizePostRequest",
         "type": "object"
       },
       "DefaultAccountAnswer": {
@@ -11778,7 +11929,7 @@
                 "type": "null"
               }
             ],
-            "description": "Only with `include=drafts` and a range that holds no draft: true when these accounts have drafts on other days (`GET /drafts` lists them).",
+            "description": "Only with `include=drafts` and a range: true when these accounts have more drafts on days outside it (`GET /drafts` lists them).",
             "title": "Drafts Outside Range"
           },
           "has_more": {
@@ -11956,17 +12107,6 @@
             },
             "title": "Scheduled Posts",
             "type": "array"
-          },
-          "tiktok_preview_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tiktok Preview Url"
           }
         },
         "required": [
@@ -12940,14 +13080,14 @@
           "idempotency_key": {
             "anyOf": [
               {
-                "maxLength": 36,
+                "maxLength": 128,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "A UUID you choose: a retry with the same key answers the first result (`replayed: true`) instead of doing it again. The `Idempotency-Key` header does the same for the whole request.",
+            "description": "A UUID or any text you choose, up to 128 characters: a retry with the same key answers the first result (`replayed: true`) instead of doing it again. The `Idempotency-Key` header does the same for the whole request.",
             "title": "Idempotency Key"
           }
         },
@@ -15109,7 +15249,7 @@
                 "type": "null"
               }
             ],
-            "description": "The frame's library file (an image), as `GET /media-library` lists it.",
+            "description": "The frame's library file (an image), as `GET /media-library` lists it; a temporary one has `temporary` true and `auto_delete_at`.",
             "title": "Asset"
           },
           "at_seconds": {
@@ -15162,6 +15302,12 @@
             ],
             "description": "A media library folder (id or name, or `root`). Omitted: a library video's own folder, else where new files land.",
             "title": "Folder"
+          },
+          "keep": {
+            "default": true,
+            "description": "Save it to the media library. `false` without a `folder`: a temporary image, in no library, whose `asset.id` is an image input of the AI generations for a day.",
+            "title": "Keep",
+            "type": "boolean"
           },
           "video_id": {
             "description": "A library `asset_id` (`GET /media-library`), a draft `media_id` or a chat video id.",
@@ -16529,7 +16675,7 @@
           },
           "models": {
             "items": {
-              "$ref": "#/components/schemas/Choice"
+              "$ref": "#/components/schemas/GenerationTextModel"
             },
             "title": "Models",
             "type": "array"
@@ -16604,6 +16750,28 @@
           "id"
         ],
         "title": "GenerationSkill",
+        "type": "object"
+      },
+      "GenerationTextModel": {
+        "properties": {
+          "credits": {
+            "$ref": "#/components/schemas/TextModelCredits"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "credits"
+        ],
+        "title": "GenerationTextModel",
         "type": "object"
       },
       "GenerationUsed": {
@@ -20504,7 +20672,7 @@
         "additionalProperties": false,
         "properties": {
           "confirmation_token": {
-            "description": "The quote's single-use token, after the user's yes.",
+            "description": "The quote's single-use token.",
             "maxLength": 128,
             "title": "Confirmation Token",
             "type": "string"
@@ -21588,6 +21756,11 @@
           "is_reconnect": {
             "default": false,
             "title": "Is Reconnect",
+            "type": "boolean"
+          },
+          "listing": {
+            "default": false,
+            "title": "Listing",
             "type": "boolean"
           },
           "name_verified": {
@@ -24794,6 +24967,8 @@
                   "story",
                   "video",
                   "photo",
+                  "spotlight",
+                  "saved_story",
                   "update",
                   "event",
                   "offer"
@@ -24851,7 +25026,7 @@
         "type": "object"
       },
       "NextPartResponse": {
-        "description": "A thread part-way out (``services/publish/waiting.next_part``): its first\n``published`` of ``parts`` parts are live, the next one goes out ``at``.",
+        "description": "A thread part-way out (``services/publish/waiting.next_part``): its first\n``published`` of ``parts`` parts are live, the next one goes out ``at``. On a published copy: the\ncomment added to it that still waits.",
         "properties": {
           "at": {
             "format": "date-time",
@@ -26140,6 +26315,74 @@
         "title": "PlannedPartResponse",
         "type": "object"
       },
+      "PlatformCommentRequest": {
+        "description": "A comment under part 1 of the ticked deliveries (none named: every account's), now or later.",
+        "properties": {
+          "delay_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delay Seconds"
+          },
+          "delivery_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Delivery Ids",
+            "type": "array"
+          },
+          "text": {
+            "maxLength": 70000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "PlatformCommentRequest",
+        "type": "object"
+      },
+      "PlatformCommentResponse": {
+        "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/AddedCommentResponse"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "deliveries": {
+            "items": {
+              "$ref": "#/components/schemas/PlatformDeliveryResponse"
+            },
+            "title": "Deliveries",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedCommentResponse"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "deliveries",
+          "added",
+          "skipped"
+        ],
+        "title": "PlatformCommentResponse",
+        "type": "object"
+      },
       "PlatformDeleteRequest": {
         "description": "What the user confirmed in the dialog: the ticked deliveries (``delivery_ids``)\nor, from an older client, whole accounts (``connection_ids``); only those go.",
         "properties": {
@@ -26192,6 +26435,50 @@
             ],
             "title": "Capability",
             "type": "string"
+          },
+          "comment_capability": {
+            "anyOf": [
+              {
+                "enum": [
+                  "available",
+                  "needs_reconnect",
+                  "not_available_yet",
+                  "unsupported"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment Capability"
+          },
+          "comment_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment Limit"
+          },
+          "comment_refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment Refusal"
+          },
+          "comment_waits": {
+            "default": false,
+            "title": "Comment Waits",
+            "type": "boolean"
           },
           "connection_id": {
             "anyOf": [
@@ -26261,6 +26548,17 @@
               }
             ],
             "title": "Failure Code"
+          },
+          "next_part_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Part At"
           },
           "parts_deleted": {
             "title": "Parts Deleted",
@@ -26368,18 +26666,6 @@
             ],
             "title": "Acting As"
           },
-          "creator_choices": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Creator Choices"
-          },
           "media": {
             "anyOf": [
               {
@@ -26484,6 +26770,7 @@
                 "type": "null"
               }
             ],
+            "description": "`mode: now` with several accounts: one line per account. A refused one is `ok: false`, `status: failed` with its `error`, and the others still go out (`status` is then `mixed`); `status: unknown` may be live. `note` says how to publish the rest: sending the whole request again would post twice where it went out.",
             "title": "Deliveries"
           },
           "draft": {
@@ -26658,8 +26945,8 @@
             "title": "Community Id"
           },
           "confirm": {
-            "default": false,
-            "description": "`mode: now`: `true` publishes in this call. `false` (default) answers the preview and a `confirmation_token` (`needs_confirmation: true`).",
+            "default": true,
+            "description": "`mode: now`: `true` (default) publishes in this call. `false` publishes nothing and answers the preview and a `confirmation_token` (`needs_confirmation: true`).",
             "title": "Confirm",
             "type": "boolean"
           },
@@ -26756,7 +27043,7 @@
           },
           "mode": {
             "default": "draft",
-            "description": "`draft` (default) saves it; `schedule` also queues it for `scheduled_at` on every account; `queue` queues it in each account's next free posting slot (`409 slots_off` when an account's posting slots are off: use `schedule`); `now` previews a publish now, and publishes with `confirm: true`.",
+            "description": "`draft` (default) saves it; `schedule` also queues it for `scheduled_at` on every account; `queue` queues it in each account's next free posting slot (`409 slots_off` when an account's posting slots are off: use `schedule`); `now` publishes it in this call (`confirm: false`: only the preview).",
             "enum": [
               "draft",
               "schedule",
@@ -26778,7 +27065,7 @@
                 "type": "null"
               }
             ],
-            "description": "Each account's own post settings, as the composer's settings panel sets them: `{connection_id: {field: value}}`, each key an account of this post, each value fields of that account's network settings (`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as YouTube's `title`, `privacy_status` and `made_for_kids`, must be set before the post is scheduled or published). Only the fields sent change; `null` clears one back to its default. A cover field (`thumbnail_media_id`) takes the `id` of a JPEG or PNG in your media library (`GET /media-library?type=image`; `POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the account's own choices: `account_choices` of `GET /platforms/{platform}/rules?connection_id=\u2026` (`POST /accounts/{connection_id}/choices/{field}` makes one). For its account it wins over `post_type`, `topic_tag`, `community_id` and `share_with_followers`. Refused, nothing saved: `422 invalid_argument` (not an account of the post, or not a setting of its network: `settings` lists them), `422 network_settings_invalid` (`platform`, `errors` `[{field, code}]`), `422 cover_unavailable`, `cover_unsupported_type` or `cover_too_large`, `422 creator_preview` (a field the creator picks on Postory's review screen for each delivery, not in the served `settings_schema`; the schedule answers its `preview_url`). Answers show each account's `network_settings` that differ from the defaults.",
+            "description": "Each account's own post settings, as the composer's settings panel sets them: `{connection_id: {field: value}}`, each key an account of this post, each value fields of that account's network settings (`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as YouTube's `title`, `privacy_status` and `made_for_kids` or TikTok's `privacy_level`, must be set before the post is scheduled or published). Only the fields sent change; `null` clears one back to its default. A cover field (`thumbnail_media_id`) takes the `id` of a JPEG or PNG in your media library (`GET /media-library?type=image`; `POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the account's own choices: `account_choices` of `GET /platforms/{platform}/rules?connection_id=\u2026` (`POST /accounts/{connection_id}/choices/{field}` makes one). For its account it wins over `post_type`, `topic_tag`, `community_id` and `share_with_followers`. Refused, nothing saved: `422 invalid_argument` (not an account of the post, or not a setting of its network: `settings` lists them), `422 network_settings_invalid` (`platform`, `errors` `[{field, code}]`), `422 cover_unavailable`, `cover_unsupported_type` or `cover_too_large`. A field marked `x-postory-remembered` (TikTok's audience and interactions), left out, takes the account's last choice. Answers show each account's `network_settings` that differ from the defaults.",
             "title": "Network Settings"
           },
           "parts": {
@@ -26808,6 +27095,8 @@
                   "story",
                   "video",
                   "photo",
+                  "spotlight",
+                  "saved_story",
                   "update",
                   "event",
                   "offer"
@@ -26831,7 +27120,7 @@
                 "type": "null"
               }
             ],
-            "description": "`mode: schedule` only, and required there: ISO 8601 (in your Postory time zone when it has no offset), 2 minutes to 30 days from now.",
+            "description": "`mode: schedule` only, and required there: ISO 8601 (in your Postory time zone when it has no offset), 2 minutes to 30 days from now; a time up to 2 hours past goes out in 2 minutes.",
             "title": "Scheduled At"
           },
           "set": {
@@ -28997,17 +29286,6 @@
             },
             "title": "Tasks",
             "type": "array"
-          },
-          "tiktok_preview_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tiktok Preview Url"
           }
         },
         "required": [
@@ -29054,14 +29332,14 @@
           "idempotency_key": {
             "anyOf": [
               {
-                "maxLength": 36,
+                "maxLength": 128,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "A UUID you choose: a retry with the same key answers the first result (`replayed: true`) instead of doing it again. The `Idempotency-Key` header does the same for the whole request.",
+            "description": "A UUID or any text you choose, up to 128 characters: a retry with the same key answers the first result (`replayed: true`) instead of doing it again. The `Idempotency-Key` header does the same for the whole request.",
             "title": "Idempotency Key"
           }
         },
@@ -29187,6 +29465,11 @@
               }
             ],
             "title": "Finisher Text"
+          },
+          "last_settings": {
+            "additionalProperties": true,
+            "title": "Last Settings",
+            "type": "object"
           },
           "supported": {
             "title": "Supported",
@@ -29908,7 +30191,7 @@
         "type": "object"
       },
       "PublishedDeliveryResponse": {
-        "description": "One copy of a post that went out, on the posts list's Published page.\n\n``kind`` is the table it came from: ``scheduled`` (a ``scheduled_posts`` row,\na repeating post's copy too) or ``direct`` (a Publish now ``publish_tasks``\nrow). ``published_at`` is when it went out. ``platform_post_url`` is the\npermalink of its first part, null when none was recorded or the copy was\ndeleted from its platform; ``platform_deleted`` says the latter (Postory\ndeleted it there). ``created_via`` and the client fields say who asked\nfor it, as on the post (``mcp_client_kind`` / ``mcp_client_label``).\n``failure_code`` is set only on a thread that stopped part-way (its first\n``published_part_count`` parts are live; ``chain.stop_chain``).\n``tiktok_inbox``: a TikTok upload delivered to the creator's TikTok inbox\n(no link; \"Sent to your TikTok inbox\").",
+        "description": "One copy of a post that went out, on the posts list's Published page.\n\n``kind`` is the table it came from: ``scheduled`` (a ``scheduled_posts`` row,\na repeating post's copy too) or ``direct`` (a Publish now ``publish_tasks``\nrow). ``published_at`` is when it went out. ``platform_post_url`` is the\npermalink of its first part, null when none was recorded or the copy was\ndeleted from its platform; ``platform_deleted`` says the latter (Postory\ndeleted it there). ``created_via`` and the client fields say who asked\nfor it, as on the post (``mcp_client_kind`` / ``mcp_client_label``).\n``failure_code`` is set only on a thread that stopped part-way (its first\n``published_part_count`` parts are live; ``chain.stop_chain``).\n``tiktok_inbox``: a TikTok upload delivered to the creator's TikTok inbox\n(no link; \"Sent to your TikTok inbox\"). ``next_part``: a comment added to the\nlive post, still to go out.",
         "properties": {
           "avatar_url": {
             "anyOf": [
@@ -29992,6 +30275,16 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "next_part": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextPartResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "platform": {
             "title": "Platform",
@@ -30724,6 +31017,18 @@
             ],
             "title": "Next Occurrence At"
           },
+          "paused_by_post_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused By Post Id"
+          },
           "post_id": {
             "format": "uuid",
             "title": "Post Id",
@@ -30868,14 +31173,14 @@
           "idempotency_key": {
             "anyOf": [
               {
-                "maxLength": 36,
+                "maxLength": 128,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "A UUID you choose: a retry of the sending call with the same key answers its first result instead of sending again.",
+            "description": "A UUID or any text you choose, up to 128 characters: a retry of the sending call with the same key answers its first result instead of sending again.",
             "title": "Idempotency Key"
           },
           "items": {
@@ -32201,11 +32506,18 @@
         "type": "object"
       },
       "SavedMediaFile": {
-        "description": "One file a ``media_saved`` card shows: saved to the user's Media from a connector.",
+        "description": "One file a ``media_saved`` card shows: saved to the user's Media from a connector, or a video's\nstill that is only the chat's (``asset_id`` None: no library file).",
         "properties": {
           "asset_id": {
-            "title": "Asset Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
           },
           "audio_n": {
             "anyOf": [
@@ -32309,7 +32621,6 @@
           }
         },
         "required": [
-          "asset_id",
           "name",
           "media_type"
         ],
@@ -32416,14 +32727,14 @@
           "idempotency_key": {
             "anyOf": [
               {
-                "maxLength": 36,
+                "maxLength": 128,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "A UUID you choose: a retry with the same key answers the delivery it queued, while that delivery exists. Use a new key for each new schedule.",
+            "description": "A UUID or any text you choose, up to 128 characters: a retry with the same key answers the delivery it queued, while that delivery exists. Use a new key for each new schedule.",
             "title": "Idempotency Key"
           },
           "scheduled_at": {
@@ -34415,6 +34726,17 @@
             ],
             "title": "Post Id"
           },
+          "published_post_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Post Id"
+          },
           "publishes": {
             "default": [],
             "items": {
@@ -34447,6 +34769,14 @@
             ],
             "title": "State",
             "type": "string"
+          },
+          "stoppable": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Stoppable",
+            "type": "object"
           },
           "times": {
             "default": [],
@@ -36755,6 +37085,108 @@
         "title": "SkillsListResponse",
         "type": "object"
       },
+      "SkippedComment": {
+        "additionalProperties": true,
+        "properties": {
+          "code": {
+            "description": "Why this account takes no comment now, as a code.",
+            "title": "Code",
+            "type": "string"
+          },
+          "connection_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id"
+          },
+          "delivery_id": {
+            "title": "Delivery Id",
+            "type": "string"
+          },
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handle"
+          },
+          "network": {
+            "title": "Network",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "delivery_id",
+          "network",
+          "code",
+          "reason"
+        ],
+        "title": "SkippedComment",
+        "type": "object"
+      },
+      "SkippedCommentResponse": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "connection_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id"
+          },
+          "delivery_id": {
+            "title": "Delivery Id",
+            "type": "string"
+          },
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handle"
+          },
+          "network": {
+            "title": "Network",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "delivery_id",
+          "network",
+          "code",
+          "reason"
+        ],
+        "title": "SkippedCommentResponse",
+        "type": "object"
+      },
       "Slot": {
         "additionalProperties": false,
         "properties": {
@@ -36872,7 +37304,7 @@
         "additionalProperties": false,
         "properties": {
           "confirmation_token": {
-            "description": "The quote's single-use token, after the user's yes.",
+            "description": "The quote's single-use token.",
             "maxLength": 128,
             "title": "Confirmation Token",
             "type": "string"
@@ -37005,7 +37437,7 @@
         "additionalProperties": false,
         "properties": {
           "confirmation_token": {
-            "description": "The quote's single-use token, after the user's yes.",
+            "description": "The quote's single-use token.",
             "maxLength": 128,
             "title": "Confirmation Token",
             "type": "string"
@@ -37021,7 +37453,7 @@
         "additionalProperties": false,
         "properties": {
           "confirmation_token": {
-            "description": "The quote's single-use token, after the user's yes.",
+            "description": "The quote's single-use token.",
             "maxLength": 128,
             "title": "Confirmation Token",
             "type": "string"
@@ -37031,6 +37463,63 @@
           "confirmation_token"
         ],
         "title": "StartVoiceBody",
+        "type": "object"
+      },
+      "StopCommentRequest": {
+        "description": "The deliveries whose waiting comment never goes out (none named: every one's).",
+        "properties": {
+          "delivery_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Delivery Ids",
+            "type": "array"
+          }
+        },
+        "title": "StopCommentRequest",
+        "type": "object"
+      },
+      "StopWaitingRequest": {
+        "description": "The deliveries to stop (none named: every one that waits).",
+        "properties": {
+          "delivery_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Delivery Ids",
+            "type": "array"
+          }
+        },
+        "title": "StopWaitingRequest",
+        "type": "object"
+      },
+      "StopWaitingResponse": {
+        "description": "``stopped``: ended now. ``sending``: already on its way, so it may still go out.",
+        "properties": {
+          "sending": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingDeliveryResponse"
+            },
+            "title": "Sending",
+            "type": "array"
+          },
+          "stopped": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingDeliveryResponse"
+            },
+            "title": "Stopped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stopped",
+          "sending"
+        ],
+        "title": "StopWaitingResponse",
         "type": "object"
       },
       "StreamCoverage": {
@@ -37734,6 +38223,26 @@
         "title": "TextCredits",
         "type": "object"
       },
+      "TextModelCredits": {
+        "properties": {
+          "post": {
+            "description": "Each post it writes.",
+            "title": "Post",
+            "type": "number"
+          },
+          "request": {
+            "description": "The request itself.",
+            "title": "Request",
+            "type": "number"
+          }
+        },
+        "required": [
+          "request",
+          "post"
+        ],
+        "title": "TextModelCredits",
+        "type": "object"
+      },
       "ThreadPart": {
         "additionalProperties": false,
         "properties": {
@@ -37928,111 +38437,99 @@
         "title": "ThreadsPublishResponse",
         "type": "object"
       },
-      "TikTokSettings": {
-        "additionalProperties": false,
+      "TikTokCreator": {
         "properties": {
-          "allow_comment": {
-            "default": false,
-            "title": "Allow Comment",
-            "type": "boolean",
-            "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
-          },
-          "allow_duet": {
-            "default": false,
-            "title": "Allow Duet",
-            "type": "boolean",
-            "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
-          },
-          "allow_stitch": {
-            "default": false,
-            "title": "Allow Stitch",
-            "type": "boolean",
-            "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
-          },
-          "brand_content_toggle": {
-            "default": false,
-            "title": "Brand Content Toggle",
-            "type": "boolean",
-            "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
-          },
-          "brand_organic_toggle": {
-            "default": false,
-            "title": "Brand Organic Toggle",
-            "type": "boolean",
-            "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
-          },
-          "is_aigc": {
-            "default": false,
-            "title": "Is Aigc",
-            "type": "boolean",
-            "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
-          },
-          "photo_cover_index": {
-            "default": 0,
-            "maximum": 34.0,
-            "minimum": 0.0,
-            "title": "Photo Cover Index",
-            "type": "integer",
-            "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
-          },
-          "post_mode": {
-            "default": "DIRECT_POST",
-            "enum": [
-              "DIRECT_POST",
-              "MEDIA_UPLOAD"
-            ],
-            "title": "Post Mode",
-            "type": "string",
-            "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
-          },
-          "post_type": {
-            "default": "video",
-            "enum": [
-              "video",
-              "photo"
-            ],
-            "title": "Post Type",
-            "type": "string",
-            "x-postory-applies-to": "first_part",
-            "x-postory-widget": "post_type"
-          },
-          "privacy_level": {
+          "avatar_url": {
             "anyOf": [
               {
-                "enum": [
-                  "PUBLIC_TO_EVERYONE",
-                  "MUTUAL_FOLLOW_FRIENDS",
-                  "FOLLOWER_OF_CREATOR",
-                  "SELF_ONLY"
-                ],
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Privacy Level",
-            "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
+            "title": "Avatar Url"
           },
-          "video_cover_timestamp_ms": {
-            "default": 0,
-            "minimum": 0.0,
-            "title": "Video Cover Timestamp Ms",
-            "type": "integer",
-            "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
+          "can_upload": {
+            "default": false,
+            "title": "Can Upload",
+            "type": "boolean"
+          },
+          "comment_disabled": {
+            "default": false,
+            "title": "Comment Disabled",
+            "type": "boolean"
+          },
+          "duet_disabled": {
+            "default": false,
+            "title": "Duet Disabled",
+            "type": "boolean"
+          },
+          "max_video_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Video Seconds"
+          },
+          "nickname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nickname"
+          },
+          "stitch_disabled": {
+            "default": false,
+            "title": "Stitch Disabled",
+            "type": "boolean"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
           }
         },
-        "title": "TikTokSettings",
+        "title": "TikTokCreator",
+        "type": "object"
+      },
+      "TikTokCreatorChoices": {
+        "properties": {
+          "can_create": {
+            "default": false,
+            "title": "Can Create",
+            "type": "boolean"
+          },
+          "creator": {
+            "$ref": "#/components/schemas/TikTokCreator"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/AccountChoice"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "options",
+          "creator"
+        ],
+        "title": "TikTokCreatorChoices",
         "type": "object"
       },
       "TokenResponse": {
@@ -39442,6 +39939,28 @@
         "title": "ToolSourceResponse",
         "type": "object"
       },
+      "ToolWidgetResponse": {
+        "description": "The connector's own card of one call's answer (MCP Apps), for a frame with scripts alone allowed.",
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "description": "What it draws: the answer's `_meta`, posted to it as a tool result.",
+            "title": "Data",
+            "type": "object"
+          },
+          "html": {
+            "description": "The card's whole document, its content policy in it.",
+            "title": "Html",
+            "type": "string"
+          }
+        },
+        "required": [
+          "html",
+          "data"
+        ],
+        "title": "ToolWidgetResponse",
+        "type": "object"
+      },
       "UnreadCountResponse": {
         "properties": {
           "count": {
@@ -39659,7 +40178,7 @@
                 "type": "null"
               }
             ],
-            "description": "Each account's own post settings, as the composer's settings panel sets them: `{connection_id: {field: value}}`, each key an account of this post, each value fields of that account's network settings (`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as YouTube's `title`, `privacy_status` and `made_for_kids`, must be set before the post is scheduled or published). Only the fields sent change; `null` clears one back to its default. A cover field (`thumbnail_media_id`) takes the `id` of a JPEG or PNG in your media library (`GET /media-library?type=image`; `POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the account's own choices: `account_choices` of `GET /platforms/{platform}/rules?connection_id=\u2026` (`POST /accounts/{connection_id}/choices/{field}` makes one). For its account it wins over `post_type`, `topic_tag`, `community_id` and `share_with_followers`. Refused, nothing saved: `422 invalid_argument` (not an account of the post, or not a setting of its network: `settings` lists them), `422 network_settings_invalid` (`platform`, `errors` `[{field, code}]`), `422 cover_unavailable`, `cover_unsupported_type` or `cover_too_large`, `422 creator_preview` (a field the creator picks on Postory's review screen for each delivery, not in the served `settings_schema`; the schedule answers its `preview_url`). Answers show each account's `network_settings` that differ from the defaults.",
+            "description": "Each account's own post settings, as the composer's settings panel sets them: `{connection_id: {field: value}}`, each key an account of this post, each value fields of that account's network settings (`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as YouTube's `title`, `privacy_status` and `made_for_kids` or TikTok's `privacy_level`, must be set before the post is scheduled or published). Only the fields sent change; `null` clears one back to its default. A cover field (`thumbnail_media_id`) takes the `id` of a JPEG or PNG in your media library (`GET /media-library?type=image`; `POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the account's own choices: `account_choices` of `GET /platforms/{platform}/rules?connection_id=\u2026` (`POST /accounts/{connection_id}/choices/{field}` makes one). For its account it wins over `post_type`, `topic_tag`, `community_id` and `share_with_followers`. Refused, nothing saved: `422 invalid_argument` (not an account of the post, or not a setting of its network: `settings` lists them), `422 network_settings_invalid` (`platform`, `errors` `[{field, code}]`), `422 cover_unavailable`, `cover_unsupported_type` or `cover_too_large`. A field marked `x-postory-remembered` (TikTok's audience and interactions), left out, takes the account's last choice. Answers show each account's `network_settings` that differ from the defaults.",
             "title": "Network Settings"
           },
           "parts": {
@@ -39689,6 +40208,8 @@
                   "story",
                   "video",
                   "photo",
+                  "spotlight",
+                  "saved_story",
                   "update",
                   "event",
                   "offer",
@@ -45242,7 +45763,7 @@
               {
                 "enum": [
                   "bytedance/seedance-2.6",
-                  "bytedance/seedance-2.5-draft",
+                  "bytedance/seedance-2.6-flash",
                   "alibaba/happywan",
                   "x-ai/grok-imagine-video-1.5-lite"
                 ],
@@ -46417,6 +46938,100 @@
           "language"
         ],
         "title": "VoiceSampleQuoteBody",
+        "type": "object"
+      },
+      "WaitingDeliveriesResponse": {
+        "properties": {
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingDeliveryResponse"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "waiting"
+        ],
+        "title": "WaitingDeliveriesResponse",
+        "type": "object"
+      },
+      "WaitingDeliveryResponse": {
+        "description": "A delivery of the post that has not all gone out, and what a stop ends:\n``part`` (the rest of its thread) or ``upload`` (nothing is posted yet).",
+        "properties": {
+          "connection_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id"
+          },
+          "delivery_id": {
+            "title": "Delivery Id",
+            "type": "string"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "network": {
+            "title": "Network",
+            "type": "string"
+          },
+          "next_part_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Part At"
+          },
+          "published_parts": {
+            "default": 0,
+            "title": "Published Parts",
+            "type": "integer"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          },
+          "what": {
+            "enum": [
+              "part",
+              "upload",
+              "comment"
+            ],
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "delivery_id",
+          "network",
+          "what"
+        ],
+        "title": "WaitingDeliveryResponse",
         "type": "object"
       },
       "WebhookAnswer": {
@@ -48124,7 +48739,7 @@
     },
     "/api/accounts": {
       "get": {
-        "description": "List the current user's social connections. A channel paused until paid\nfor is left out unless ``include_paused`` (Settings \u2192 Channels alone asks).",
+        "description": "List the current user's social connections. A channel paused past the plan's\nchannels is left out unless ``include_paused`` (Settings \u2192 Channels alone asks).",
         "operationId": "list_connectors_api_accounts_get",
         "parameters": [
           {
@@ -49223,6 +49838,78 @@
         ]
       }
     },
+    "/api/accounts/snapchat/auth-url": {
+      "get": {
+        "operationId": "auth_url_api_accounts_snapchat_auth_url_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetaAuthUrlResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Auth Url",
+        "tags": [
+          "Connectors"
+        ]
+      }
+    },
+    "/api/accounts/snapchat/callback": {
+      "post": {
+        "operationId": "callback_api_accounts_snapchat_callback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MetaCallbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Callback",
+        "tags": [
+          "Connectors"
+        ]
+      }
+    },
     "/api/accounts/telegram/connect": {
       "post": {
         "operationId": "start_connect_api_accounts_telegram_connect_post",
@@ -49641,9 +50328,9 @@
         ]
       }
     },
-    "/api/accounts/tiktok/{connection_id}/creator-info": {
+    "/api/accounts/tiktok/{connection_id}/creator": {
       "get": {
-        "operationId": "creator_info_api_accounts_tiktok__connection_id__creator_info_get",
+        "operationId": "read_creator_api_accounts_tiktok__connection_id__creator_get",
         "parameters": [
           {
             "in": "path",
@@ -49661,7 +50348,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreatorInfo"
+                  "$ref": "#/components/schemas/TikTokCreatorChoices"
                 }
               }
             },
@@ -49683,7 +50370,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Creator Info",
+        "summary": "Read Creator",
         "tags": [
           "Connectors"
         ]
@@ -50555,7 +51242,7 @@
     },
     "/api/accounts/{connection_id}/publish-prefs": {
       "get": {
-        "description": "The account's finisher (saved, or none).",
+        "description": "The account's finisher (saved, or none) and its last remembered settings.",
         "operationId": "get_publish_prefs_api_accounts__connection_id__publish_prefs_get",
         "parameters": [
           {
@@ -52943,7 +53630,7 @@
     },
     "/api/chat-attachments/{attachment_id}/confirm": {
       "post": {
-        "description": "Re-encode the uploaded photo without its metadata and make it sendable.\nA replay answers the same photo; a file we do not keep is refused by ``code``\nand forgotten.",
+        "description": "Re-encode the uploaded photo without its metadata and make it sendable.\nA replay answers the same photo; a file we do not keep is refused by ``code``\nand forgotten. ``temporary``: it stays out of the media library (a video's still for the next message).",
         "operationId": "confirm_chat_photo_api_chat_attachments__attachment_id__confirm_post",
         "parameters": [
           {
@@ -52954,6 +53641,16 @@
               "format": "uuid",
               "title": "Attachment Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "temporary",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Temporary",
+              "type": "boolean"
             }
           }
         ],
@@ -57518,53 +58215,6 @@
         ]
       }
     },
-    "/api/posts/customize": {
-      "post": {
-        "description": "Create a new session from a post with the content pre-loaded.",
-        "operationId": "customize_post_api_posts_customize_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CustomizePostRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateSessionResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Customize Post",
-        "tags": [
-          "Posts"
-        ]
-      }
-    },
     "/api/posts/from-session": {
       "post": {
         "description": "Save a session post as its draft (once; a later save updates that draft).",
@@ -58164,6 +58814,65 @@
           }
         ],
         "summary": "Post Chats",
+        "tags": [
+          "Posts"
+        ]
+      }
+    },
+    "/api/posts/{post_id}/comment-on-platform": {
+      "post": {
+        "description": "Add a comment under the published post, on every account it is live on or the ticked ones.",
+        "operationId": "comment_on_platform_api_posts__post_id__comment_on_platform_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Post Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformCommentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Comment On Platform",
         "tags": [
           "Posts"
         ]
@@ -59687,9 +60396,10 @@
         ]
       }
     },
-    "/api/posts/{post_id}/tiktok/{account_id}/confirm": {
+    "/api/posts/{post_id}/stop-comment": {
       "post": {
-        "operationId": "confirm_api_posts__post_id__tiktok__account_id__confirm_post",
+        "description": "A comment added to the published post and still waiting never goes out; one being sent this moment does.",
+        "operationId": "stop_comment_on_platform_api_posts__post_id__stop_comment_post",
         "parameters": [
           {
             "in": "path",
@@ -59700,23 +60410,13 @@
               "title": "Post Id",
               "type": "string"
             }
-          },
-          {
-            "in": "path",
-            "name": "account_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Account Id",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Confirmation"
+                "$ref": "#/components/schemas/StopCommentRequest"
               }
             }
           },
@@ -59726,7 +60426,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformDeletionsResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -59747,15 +60449,16 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Confirm",
+        "summary": "Stop Comment On Platform",
         "tags": [
           "Posts"
         ]
       }
     },
-    "/api/posts/{post_id}/tiktok/{account_id}/preview": {
-      "get": {
-        "operationId": "preview_api_posts__post_id__tiktok__account_id__preview_get",
+    "/api/posts/{post_id}/stop-waiting": {
+      "post": {
+        "description": "What still waits never goes out; what is live stays.",
+        "operationId": "stop_waiting_deliveries_api_posts__post_id__stop_waiting_post",
         "parameters": [
           {
             "in": "path",
@@ -59766,23 +60469,25 @@
               "title": "Post Id",
               "type": "string"
             }
-          },
-          {
-            "in": "path",
-            "name": "account_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Account Id",
-              "type": "string"
-            }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopWaitingRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/StopWaitingResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -59803,7 +60508,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Preview",
+        "summary": "Stop Waiting Deliveries",
         "tags": [
           "Posts"
         ]
@@ -59870,6 +60575,55 @@
           }
         ],
         "summary": "Unschedule Post",
+        "tags": [
+          "Posts"
+        ]
+      }
+    },
+    "/api/posts/{post_id}/waiting-deliveries": {
+      "get": {
+        "description": "The post's deliveries that still wait and can be stopped: a thread between its parts, an upload not started.",
+        "operationId": "get_waiting_deliveries_api_posts__post_id__waiting_deliveries_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Post Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitingDeliveriesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Waiting Deliveries",
         "tags": [
           "Posts"
         ]
@@ -61961,6 +62715,66 @@
           }
         ],
         "summary": "Get Tool Source",
+        "tags": [
+          "Sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/tool-sources/{call_id}/widget": {
+      "get": {
+        "description": "The card a connector of ours draws of one call's answer: its document and what it shows. Kept 30 days; then 404.",
+        "operationId": "get_tool_widget_api_sessions__session_id__tool_sources__call_id__widget_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The `source_call_id` of a tool chip that says `has_widget`.",
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "description": "The `source_call_id` of a tool chip that says `has_widget`.",
+              "maxLength": 128,
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolWidgetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Tool Widget",
         "tags": [
           "Sessions"
         ]
@@ -66920,7 +67734,7 @@
     },
     "/api/v1/deliveries/{scheduled_post_id}/reschedule": {
       "post": {
-        "description": "Move a queued delivery to `scheduled_at` (2 minutes to 30 days away),\nkeeping its text and media; the posting pace is checked. A TikTok\ndelivery was confirmed for its time, so a new one is `409 tiktok_consent_required` with a `preview_url`: the\naccount's owner confirms it there; until then the old time stands.",
+        "description": "Move a queued delivery to `scheduled_at` (2 minutes to 30 days away),\nkeeping its text and media; the posting pace is checked.",
         "operationId": "post_reschedule_api_v1_deliveries__scheduled_post_id__reschedule_post",
         "parameters": [
           {
@@ -68164,7 +68978,7 @@
     },
     "/api/v1/drafts/{post_id}/duplicate": {
       "post": {
-        "description": "Copy any post (a draft, scheduled, published or archived) into a new draft,\nas the app's Duplicate does: its parts, each part's media with alt text, its\nlabels and account settings; no schedule, no reply target. Every stored file\nis copied or nothing is saved (`503 storage_unavailable`: retry;\n`429 media_library_full`); `media_not_copied` counts source files no longer\nstored (a body `idempotency_key` replay leaves it out). `Idempotency-Key`\nreplays the first answer for 24 hours.",
+        "description": "Copy any post (a draft, scheduled, published or archived) into a new draft,\nas the app's Duplicate does: its parts with their waits, each part's media\nwith alt text, its first comment, Auto-plug, labels and account settings; no\nschedule, no reply target. Every stored file is copied or nothing is saved\n(`503 storage_unavailable`: retry; `429 media_library_full`);\n`media_not_copied` counts source files no longer stored (a body\n`idempotency_key` replay leaves it out). `Idempotency-Key` replays the first\nanswer for 24 hours.",
         "operationId": "duplicate_draft_api_v1_drafts__post_id__duplicate_post",
         "parameters": [
           {
@@ -68765,7 +69579,7 @@
     },
     "/api/v1/drafts/{post_id}/preflight": {
       "post": {
-        "description": "Check publishing NOW; an ok answer carries a single-use\n`confirmation_token` (10 minutes). A draft with several accounts\nanswers `deliveries`, each account with its own token: publish once per\ntoken. Nothing is published. A TikTok account answers no\ntoken but the issue `tiktok_consent_required` with a `preview_url`: the account's owner opens it, signed in to\nPostory, chooses who sees the post and confirms, which publishes it.",
+        "description": "Check publishing NOW; an ok answer carries a single-use\n`confirmation_token` (10 minutes). A draft with several accounts\nanswers `deliveries`, each account with its own token: publish once per\ntoken. Nothing is published.",
         "operationId": "preflight_draft_api_v1_drafts__post_id__preflight_post",
         "parameters": [
           {
@@ -69292,7 +70106,7 @@
         "x-postory-operation": "set_repeat"
       },
       "put": {
-        "description": "Repeat a post from its scheduled delivery (queued, or already sent by\nschedule): each occurrence is a new post on the same accounts, made up to\n24 h before it goes out. A post sent only by\nPublish now cannot repeat: duplicate it, schedule the copy, repeat that. A\ncopy that cannot be scheduled stays a draft and pauses the series.\nRevoking this key stops the series and cancels its queued copies. Not\nscheduled, sent only by Publish now, a reply or a copy of a series: `409\nconflict`; a delivery on a network that takes no repeat: `422\ncapability_unsupported`; an end before the first copy: `422\nrepeat_until_before_first` (`first_occurrence_at`).",
+        "description": "Repeat a post from its scheduled delivery (queued, or already sent by\nschedule): each occurrence is a new post on the same accounts, made up to\n24 h before it goes out. A post sent only by\nPublish now cannot repeat: duplicate it, schedule the copy, repeat that. A\ncopy that cannot be scheduled stays a draft and pauses the series until it\nis scheduled or deleted (`paused_by_post_id`).\nRevoking this key stops the series and cancels its queued copies. Not\nscheduled, sent only by Publish now, a reply or a copy of a series: `409\nconflict`; a delivery on a network that takes no repeat: `422\ncapability_unsupported`; an end before the first copy: `422\nrepeat_until_before_first` (`first_occurrence_at`).",
         "operationId": "put_repeat_api_v1_drafts__post_id__repeat_put",
         "parameters": [
           {
@@ -69690,7 +70504,7 @@
     },
     "/api/v1/drafts/{post_id}/schedule": {
       "post": {
-        "description": "Queue a draft for `scheduled_at` (2 minutes to 30 days away); no\nconfirmation. Several accounts and no `connection_id`: one delivery each.\nOnly TikTok asks for one: its delivery is refused with the issue `tiktok_consent_required` and a\n`preview_url`, which the account's owner opens, signed in to Postory, to choose who sees the post and confirm;\nthat schedules it for the time you sent.",
+        "description": "Queue a draft for `scheduled_at` (2 minutes to 30 days away); no\nconfirmation. Several accounts and no `connection_id`: one delivery each.",
         "operationId": "schedule_draft_api_v1_drafts__post_id__schedule_post",
         "parameters": [
           {
@@ -71554,7 +72368,7 @@
     },
     "/api/v1/images/quote": {
       "post": {
-        "description": "Check an AI image and see it can start; the answer's single-use\n`confirmation_token` is for `POST /images` after the user's yes. Nothing is\nmade.",
+        "description": "Check an AI image and see it can start; the answer's single-use\n`confirmation_token` is for `POST /images`. Nothing is\nmade.",
         "operationId": "post_image_quote_api_v1_images_quote_post",
         "requestBody": {
           "content": {
@@ -72978,7 +73792,7 @@
     },
     "/api/v1/insights/voice-profile/quote": {
       "post": {
-        "description": "Check it can start, and say what it replaces and keeps; the answer's\nsingle-use `confirmation_token` is for `POST /insights/voice-profile/refresh`\nafter the user's yes. Nothing is started. Refusals:\n`voice_needs_posts` (fewer than 10 posts) and `import_active` (a data refresh\nis running).",
+        "description": "Check it can start, and say what it replaces and keeps; the answer's\nsingle-use `confirmation_token` is for `POST /insights/voice-profile/refresh`. Nothing is started. Refusals:\n`voice_needs_posts` (fewer than 10 posts) and `import_active` (a data refresh\nis running).",
         "operationId": "post_voice_quote_api_v1_insights_voice_profile_quote_post",
         "requestBody": {
           "content": {
@@ -76280,7 +77094,7 @@
     },
     "/api/v1/platforms/{platform}/rules": {
       "get": {
-        "description": "A network's text, thread, link and media rules, capabilities and settings schema.\nA settings field marked `x-postory-options` takes one of the account's own\nchoices: with `connection_id`, `account_choices` lists them per field\n(`options` `[{value, label, detail}]`, `can_create`; when the read failed,\n`options` is null and `error` gives its `code` and what the user does).\n`POST /accounts/{connection_id}/choices/{field}` makes a new one.\n`creator_choices` (`fields`, `note`) names the settings the account's owner\npicks on Postory's review screen for each delivery (its link: `preview_url`\nof the schedule, publish or preflight answer); absent for a network with none.",
+        "description": "A network's text, thread, link and media rules, capabilities and settings schema.\nA settings field marked `x-postory-options` takes one of the account's own\nchoices: with `connection_id`, `account_choices` lists them per field\n(`options` `[{value, label, detail}]`, `can_create`; when the read failed,\n`options` is null and `error` gives its `code` and what the user does).\n`POST /accounts/{connection_id}/choices/{field}` makes a new one.\nA field marked `x-postory-remembered` (TikTok's audience and interactions), left\nout, takes what the account's owner chose the last time.",
         "operationId": "get_platform_rules_api_v1_platforms__platform__rules_get",
         "parameters": [
           {
@@ -76388,7 +77202,7 @@
     },
     "/api/v1/posts": {
       "post": {
-        "description": "Create a post and, by `mode`, keep it as a draft, schedule it\n(`scheduled_at`), queue it in each account's next free posting slot\n(`queue`) or publish it now (`confirm: true`;\nwithout it you get the preview and token). `Idempotency-Key` replays the\nfirst answer for 24 hours. A call that leaves its draft unfinished (a\nrefused step, the preview) is remembered: the same post sent again\nwithin 24 hours continues on that draft (the same `post_id`) while it is\nuntouched, instead of saving a second one. A TikTok post is\nsaved and answered with the issue `tiktok_consent_required` and a `preview_url`:\nthe account's owner opens it, signed in to Postory, chooses who sees the post\nand confirms, which schedules or publishes it.",
+        "description": "Create a post and, by `mode`, keep it as a draft, schedule it\n(`scheduled_at`), queue it in each account's next free posting slot\n(`queue`) or publish it now (`now`; `confirm: false`\nanswers the preview and token instead). `now` with several accounts:\none refused account does not stop the others (`status: mixed`, a line per\naccount in `deliveries`). `Idempotency-Key` replays the\nfirst answer for 24 hours. A call that leaves its draft unfinished (a\nrefused step, the preview) is remembered: the same post sent again\nwithin 24 hours continues on that draft (the same `post_id`) while it is\nuntouched, instead of saving a second one.",
         "operationId": "post_post_api_v1_posts_post",
         "parameters": [
           {
@@ -76518,6 +77332,119 @@
           "Posts"
         ],
         "x-postory-operation": "create_draft"
+      }
+    },
+    "/api/v1/posts/{post_id}/comment-on-network": {
+      "post": {
+        "description": "Add the account's own comment under a post that went out, now or up to two\nhours later. Networks that take it: X, Threads, Bluesky, Instagram, Facebook, Mastodon, Telegram or Discord. `409 comment_not_possible`: no delivery takes\none now, each says why (`reason`).",
+        "operationId": "post_comment_on_network_api_v1_posts__post_id__comment_on_network_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "required": true,
+            "schema": {
+              "maxLength": 36,
+              "title": "Post Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentOnNetworkBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentedAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "No API key, or an invalid or revoked one"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The key lacks the scope, or access is paused"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or not this user's"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The state does not allow it now (already scheduled, changed, needs a choice\u2026); branch on `code`"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A request parameter is not valid, or an account's network does not take what the post asks: `capability_unsupported` (`network`, `capability`, `capability_state`, `connection_id`), e.g. a first comment on a post only for LinkedIn. A shared first comment on a post for several networks is fine: only the accounts whose network takes one send it"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rate limit spent; see Retry-After"
+          }
+        },
+        "summary": "Post Comment On Network",
+        "tags": [
+          "Posts"
+        ],
+        "x-postory-operation": "comment_on_published_post"
       }
     },
     "/api/v1/posts/{post_id}/delete-from-network": {
@@ -79057,6 +79984,7 @@
             "required": true,
             "schema": {
               "enum": [
+                "socialscraper",
                 "notion",
                 "canva",
                 "airtable",
@@ -79537,7 +80465,7 @@
     },
     "/api/v1/videos/change/quote": {
       "post": {
-        "description": "Quote changing something inside a video (the same clip, its motion and sound kept), with both changers' time; the answer's single-use `confirmation_token` is for `POST /videos/change` after the user's yes. Nothing\nis made. `change_too_long` / `change_too_short`: past the changer's lengths.",
+        "description": "Quote changing something inside a video (the same clip, its motion and sound kept), with both changers' time; the answer's single-use `confirmation_token` is for `POST /videos/change`. Nothing\nis made. `change_too_long` / `change_too_short`: past the changer's lengths.",
         "operationId": "post_video_change_quote_api_v1_videos_change_quote_post",
         "requestBody": {
           "content": {
@@ -79812,7 +80740,7 @@
     },
     "/api/v1/videos/quote": {
       "post": {
-        "description": "Check an AI video and see it can start; the answer's single-use\n`confirmation_token` is for `POST /videos` after the user's yes. Nothing is\nmade.",
+        "description": "Check an AI video and see it can start; the answer's single-use\n`confirmation_token` is for `POST /videos`. Nothing is\nmade.",
         "operationId": "post_video_quote_api_v1_videos_quote_post",
         "requestBody": {
           "content": {
@@ -80006,7 +80934,7 @@
     },
     "/api/v1/videos/upscale/quote": {
       "post": {
-        "description": "Quote recreating a video below 1080p in 1080p, with every upscaler's time; the answer's\nsingle-use `confirmation_token` (for the `upscaler` named, ByteDance Standard by default) is for `POST /videos/upscale` after\nthe user's yes. Nothing is made. `upscale_not_needed`: 1080p already; a video longer than\nthe upscaler's `part_seconds` is split, made in `parts` and joined back (`split_note`); `upscale_too_long`: past\nits `max_seconds`, parts too.",
+        "description": "Quote recreating a video below 1080p in 1080p, with every upscaler's time; the answer's\nsingle-use `confirmation_token` (for the `upscaler` named, ByteDance Standard by default) is for\n`POST /videos/upscale`. Nothing is made. `upscale_not_needed`: 1080p already; a video longer than\nthe upscaler's `part_seconds` is split, made in `parts` and joined back (`split_note`); `upscale_too_long`: past\nits `max_seconds`, parts too.",
         "operationId": "post_video_upscale_quote_api_v1_videos_upscale_quote_post",
         "requestBody": {
           "content": {
@@ -80299,7 +81227,7 @@
     },
     "/api/v1/voices/quote": {
       "post": {
-        "description": "Pick the user's connected ElevenLabs or MiniMax for a new voice. `quote`: its `confirmation_token` is for\n`POST /voices` after the user's yes. `connect_needed`: neither is ready; `services` says what each needs. Nothing\nis made.",
+        "description": "Pick the user's connected ElevenLabs or MiniMax for a new voice. `quote`: its `confirmation_token` is for\n`POST /voices`. `connect_needed`: neither is ready; `services` says what each needs. Nothing\nis made.",
         "operationId": "post_voice_sample_quote_api_v1_voices_quote_post",
         "requestBody": {
           "content": {

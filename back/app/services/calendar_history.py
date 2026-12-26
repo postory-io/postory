@@ -34,6 +34,7 @@ from app.services.post_labels import labels_for_row, prime_labels
 from app.services.post_variants import effective_post_content, effective_post_parts
 from app.services.posts import not_a_reply
 from app.services.posts.published import CARD_CONNECTION_COLUMNS
+from app.services.publish import added_comment
 from app.services.publish.direct import ACTIVE_TASK_STATUSES
 from app.services.publish.waiting import next_part
 from app.services.scheduled_posts_serialize import _scheduled_post_to_response, prime_page
@@ -256,7 +257,7 @@ def _direct_publication(
         published_part_count=task.published_part_count or 0,
         publishing=task.status != "success",
         next_part=next_part(task),
-        failure_code=task.failure_code,
+        failure_code=added_comment.shown_code(task),
         platform_post_url=task.platform_post_url,
         has_platform_ids=bool(ids),
         platform_deleted=deleted,

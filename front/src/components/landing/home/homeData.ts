@@ -1,3 +1,4 @@
+import { formatList } from "@/lib/i18n/formatList";
 import type { BrandKey } from "@/components/mcp/aiClientBrands";
 
 /**
@@ -55,7 +56,7 @@ export const NETWORKS: readonly Network[] = [
 /** "X, Threads, Bluesky, LinkedIn, Instagram, Facebook, TikTok, YouTube, Pinterest, Mastodon, Telegram and Discord" — the networks in prose, from the same list. */
 export function networkNames(networks: readonly Network[] = NETWORKS, locale = "en"): string {
   const labels = networks.map((n) => n.label);
-  if (locale !== "en") return new Intl.ListFormat(locale).format(labels);
+  if (locale !== "en") return formatList(locale, labels);
   if (labels.length <= 1) return labels.join("");
   return `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
 }

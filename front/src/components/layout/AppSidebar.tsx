@@ -49,11 +49,13 @@ interface AppSidebarProps {
  * drawer ("classic menu on mobile … the vertical stick only
  * for desktop"), so the item is a row — icon then label — in the side panels'
  * row look (Folders, Channels).
+ * On a short screen (`short:`, a phone held sideways) the rail gives up its
+ * logo and its air, so every item and the account menu stay in sight.
  */
 const tileClass = (active: boolean) =>
   cn(
     "relative flex h-11 w-full items-center gap-3 rounded-[10px] px-3 transition-colors",
-    "md:h-auto md:flex-col md:gap-1 md:rounded-[12px] md:px-0.5 md:pb-1.5 md:pt-2 md:text-center",
+    "md:h-auto md:flex-col md:gap-1 md:rounded-[12px] md:px-0.5 md:pb-1.5 md:pt-2 md:text-center short:gap-0.5 short:py-[3px]",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     active ? "bg-foreground text-background" : "text-foreground hover:bg-foreground/[0.06] md:text-dim md:hover:text-foreground",
   );
@@ -61,7 +63,7 @@ const tileClass = (active: boolean) =>
 // A word longer than the 92px rail's tile ("…") hyphenates by the
 // page's lang onto a second line instead of overflowing.
 const tileLabelClass =
-  "min-w-0 truncate text-[15px] font-medium md:max-w-full md:overflow-visible md:whitespace-normal md:hyphens-auto md:break-words md:text-[11px] md:leading-[1.2] md:tracking-[-0.01em]";
+  "min-w-0 truncate text-[15px] font-medium md:max-w-full md:overflow-visible md:whitespace-normal md:hyphens-auto md:break-words md:text-[11px] md:leading-[1.2] md:tracking-[-0.01em] short:overflow-hidden short:whitespace-nowrap short:text-[10px]";
 
 function RailLink({
   item,
@@ -85,7 +87,7 @@ function RailLink({
       }}
       className={tileClass(active)}
     >
-      <item.icon className="size-5 shrink-0" strokeWidth={1.5} />
+      <item.icon className="size-5 shrink-0 short:size-[18px]" strokeWidth={1.5} />
       <span className={tileLabelClass}>{intl.formatMessage(item.label)}</span>
     </Link>
   );
@@ -164,9 +166,9 @@ export function AppSidebar({ isMobileOpen, onMobileClose }: AppSidebarProps) {
         {/* From md, the rail: one rounded panel, always compact (no collapse
             toggle), on the same surface as the page's card beside it. Below md,
             a full-height drawer edge to edge, as the side panels' Sheets. */}
-        <div className="flex min-h-0 flex-1 flex-col border-r border-line2 bg-background text-foreground md:rounded-[18px] md:border md:px-1.5 md:py-3">
+        <div className="flex min-h-0 flex-1 flex-col border-r border-line2 bg-background text-foreground md:rounded-[18px] md:border md:px-1.5 md:py-3 short:py-1">
           {/* Below md, the drawer's head: the logo, then Close at the end, over a rule (the Sheets' head). */}
-          <div className="flex shrink-0 items-center justify-between border-b border-line2 px-4 py-3 md:block md:border-0 md:p-0">
+          <div className="flex shrink-0 items-center justify-between border-b border-line2 px-4 py-3 md:block md:border-0 md:p-0 short:hidden">
             <Link
               href="/app"
               aria-label="Postory"
@@ -189,7 +191,7 @@ export function AppSidebar({ isMobileOpen, onMobileClose }: AppSidebarProps) {
 
           {/* The main items. Scrolls on a short window; its tiles keep their
               focus ring inset so nothing sticks out of the scroll box. */}
-          <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden px-3 pt-4 [scrollbar-width:none] md:mt-4 md:px-0 md:pt-0 [&::-webkit-scrollbar]:hidden">
+          <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden px-3 pt-4 [scrollbar-width:none] md:mt-4 md:px-0 md:pt-0 short:mt-0 short:gap-px [&::-webkit-scrollbar]:hidden">
             {APP_NAV.map((item) => (
               <RailLink key={item.href} item={item} isMobileOpen={isMobileOpen} onMobileClose={onMobileClose} />
             ))}
@@ -197,7 +199,7 @@ export function AppSidebar({ isMobileOpen, onMobileClose }: AppSidebarProps) {
 
           {/* The foot: Billing, Settings and the account menu, which holds Help.
               Notifications live in the top bar. */}
-          <div className="flex shrink-0 flex-col items-stretch gap-1 border-t border-line2 px-3 pb-3 pt-2 md:border-0 md:px-0 md:pb-0">
+          <div className="flex shrink-0 flex-col items-stretch gap-1 border-t border-line2 px-3 pb-3 pt-2 md:border-0 md:px-0 md:pb-0 short:gap-px short:pt-px">
             {BILLING_NAV && <RailLink item={BILLING_NAV} isMobileOpen={isMobileOpen} onMobileClose={onMobileClose} />}
             <RailLink item={SETTINGS_NAV} isMobileOpen={isMobileOpen} onMobileClose={onMobileClose} />
 
@@ -208,13 +210,13 @@ export function AppSidebar({ isMobileOpen, onMobileClose }: AppSidebarProps) {
                   type="button"
                   data-testid="account-menu-trigger"
                   aria-label={user?.name || user?.email || intl.formatMessage({ id: "sidebar.user_fallback", defaultMessage: "User" })}
-                  className="mt-1 flex w-full items-center gap-3 rounded-[10px] px-2 py-1.5 text-left transition-colors hover:bg-foreground/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:mx-auto md:w-auto md:rounded-full md:p-0 md:transition-opacity md:hover:bg-transparent md:hover:opacity-85 md:focus-visible:ring-offset-2 md:focus-visible:ring-offset-panel"
+                  className="tap-target mt-1 flex w-full items-center gap-3 rounded-[10px] px-2 py-1.5 text-left transition-colors hover:bg-foreground/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:mx-auto md:w-auto md:rounded-full md:p-0 md:transition-opacity md:hover:bg-transparent md:hover:opacity-85 md:focus-visible:ring-offset-2 md:focus-visible:ring-offset-panel"
                 >
                   <UserAvatar
                     src={user?.avatar_url}
                     alt={user?.name || avatarAlt}
                     initials={getUserInitials()}
-                    className="shrink-0"
+                    className="shrink-0 short:size-7"
                   />
                   {/* Below md the drawer has room for who is signed in. */}
                   {user && (

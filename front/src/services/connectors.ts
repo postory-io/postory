@@ -202,9 +202,9 @@ export function notifyConnectorsChanged(): void {
 }
 
 /**
- * The user's channels. One paused until paid for is left out
- * unless `includePaused`: Settings → Channels, where it is paid
- * for, and the calendar, whose held posts on it still need its name.
+ * The user's channels. One paused past the plan's channels is left out
+ * unless `includePaused`: Settings → Channels, which shows
+ * it paused, and the calendar, whose held posts on it still need its name.
  */
 export async function listConnectors({ includePaused = false }: { includePaused?: boolean } = {}): Promise<ConnectorsListResponse> {
   return apiRequest<ConnectorsListResponse>(includePaused ? "/api/accounts?include_paused=true" : "/api/accounts", {

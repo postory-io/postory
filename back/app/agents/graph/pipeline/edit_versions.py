@@ -228,6 +228,7 @@ def changed_since(state: Any, before: dict) -> list[str]:
 async def refresh_edited_versions(
     ctx: Any, *, write: Writer | None = None, style=_account_style, direct_ids: Iterable[str] = (),
     moved_ids: Iterable[str] = (), refused: list[str] | None = None, parts_before: Mapping[str, list[str]] | None = None,
+    instructions: Mapping[str, str] | None = None,
 ) -> list[str]:
     """Re-adapt every post this turn's edit staged, each translation it added, and
     each board post in ``direct_ids`` (edited in place); the notes the reply owes.
@@ -235,7 +236,8 @@ async def refresh_edited_versions(
     edited thread without the turn's request, which the shared thread already holds: "move part 2 to the end" in each
     version's brief moved it again, back to the old order. ``refused``: takes the line of versions
     the balance did not cover, for a reply that leaves the other notes out. ``parts_before``: the ``direct_ids``'
-    texts before the edit (the board holds the edited ones)."""
+    texts before the edit (the board holds the edited ones). ``instructions``: each post's own edit, by id, for a
+    message that asks more than one thing (``edits.own_instructions``); a post it does not name reads the message."""
     moved = {str(i) for i in moved_ids}
     state = ctx.state
     board = {p.get("id"): p for p in state.get("posts") or [] if isinstance(p, dict)}
@@ -323,7 +325,8 @@ async def refresh_edited_versions(
             # The edit the user asked for ("start it with #tag") holds in every version.
             # A pick answering "which one?" ("the 12:00 one") is no edit: the asked change is.
             request="" if str(edited.get("id")) in moved else (
-                asked_change(state) or str(state.get("_turn_message") or "")),
+                asked_change(state) or (instructions or {}).get(str(edited.get("id")))
+                or str(state.get("_turn_message") or "")),
             # A staged edit's board post is the text before it (a direct one is already edited).
             caps=shortened_caps(before, edited, accounts) if update is not None and before else None,
             thread_note_said=state.get(THREAD_NOTE_SAID_KEY) or (),

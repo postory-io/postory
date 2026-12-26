@@ -33,8 +33,8 @@ logger = logging.getLogger(__name__)
 
 CALL_PATH = "/internal/tool-connectors/call"
 APPROVE_PATH = "/internal/tool-connectors/approve"
-#: The broker's own bounds: a 30 s call, a 20 s token refresh, a 40 s lock wait at most.
-TIMEOUT_S = 95.0
+#: The broker's own bounds: a 180 s call, a 20 s token refresh, a 40 s lock wait at most.
+TIMEOUT_S = 245.0
 CONNECT_TIMEOUT_S = 5.0
 
 UNAVAILABLE = "unavailable"

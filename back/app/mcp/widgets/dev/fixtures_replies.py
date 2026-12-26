@@ -221,7 +221,7 @@ def answer_plan_body(*, approval: bool) -> dict:
         body["approval_url"] = links.approval_url(secrets.token_urlsafe(32))
     else:
         body["approval_required"] = False
-        body["approval_status"] = "needs_chat_yes"
+        body["approval_status"] = "not_required"
     return body
 
 

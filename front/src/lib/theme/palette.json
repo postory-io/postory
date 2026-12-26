@@ -88,7 +88,6 @@
     "surface-sage": "#bcd1cb",
     "surface-sage-border": "#a2bbb3",
     "surface-sage-foreground": "#3e5a53",
-    "tile": "#e8e6dc",
     "wait": "#c08a12",
     "wait-text": "#8a6208"
   },
@@ -180,7 +179,6 @@
     "surface-sage": "#263733",
     "surface-sage-border": "#3a524c",
     "surface-sage-foreground": "#b8cec7",
-    "tile": "#30302e",
     "wait": "#d3a027",
     "wait-text": "#d3a027"
   },

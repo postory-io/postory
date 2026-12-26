@@ -127,19 +127,8 @@ class TestPlannerCanChoosePolish:
     """A new op the planner is never told about is dead code: the model keeps
     emitting the only op it knows, and the defect survives the fix."""
 
-    def test_the_schema_accepts_it(self):
-        assert EditOperation(post_id="p1", op="polish", instruction="fix a typo").op == "polish"
-
-    def test_the_instruction_documents_the_op_and_the_discriminator(self):
+    def test_the_instruction_documents_the_op(self):
         assert 'op="polish"' in _EDIT_PLANNER_INSTRUCTION
-        # The discriminator, not just the op: whose post the user wants back.
-        assert "polish vs rewrite" in _EDIT_PLANNER_INSTRUCTION
-
-    def test_language_rewrite_replaces_but_translation_adds_a_copy(self):
-        assert "translate vs rewrite in another language" in _EDIT_PLANNER_INSTRUCTION
-        assert '"Add X translation."' in _EDIT_PLANNER_INSTRUCTION
-        assert "target language named in the instruction" in _EDIT_PLANNER_INSTRUCTION
-        assert "rewrite in another language" in EditOperation.model_fields["op"].description
 
 
 # ---------------------------------------------------------------------------

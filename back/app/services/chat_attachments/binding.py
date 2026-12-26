@@ -22,6 +22,9 @@ from app.services.coded_http_error import CodedHTTPException
 
 #: A sent photo's life (the same as a post's media, ``media.RETENTION_DAYS``).
 SENT_PHOTO_DAYS = 30
+#: The longest a chat keeps a picture with no library file behind it (a video's still, ``video_frames``), whatever the
+#: user's own period for post and chat files, "never" too: nothing else would ever delete it.
+TEMPORARY_PHOTO_DAYS = 30
 
 
 def bind(db: Session, user_id, session_id: str, ids: list[UUID],
@@ -62,7 +65,10 @@ def bind(db: Session, user_id, session_id: str, ids: list[UUID],
             asset = db.get(MediaAsset, row.source_asset_id) if row.source_asset_id else None
             if asset is not None:
                 asset.last_used_at = now
-            row.expires_at = now + timedelta(days=days) if days and not (asset and asset.keep_in_library) else None
+            if asset is None and str(row.mime_type or "").startswith("image/"):
+                row.expires_at = now + timedelta(days=min(days or TEMPORARY_PHOTO_DAYS, TEMPORARY_PHOTO_DAYS))
+            else:
+                row.expires_at = now + timedelta(days=days) if days and not (asset and asset.keep_in_library) else None
     db.commit()
     bound = [rows[photo_id] for photo_id in wanted]
     for row in bound:

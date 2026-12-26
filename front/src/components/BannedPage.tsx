@@ -23,7 +23,7 @@ export function BannedPage({ statusInfo }: BannedPageProps) {
     <div
       data-testid="account-restricted"
       data-status={statusInfo.type}
-      className="flex min-h-screen items-center justify-center bg-background app-glow p-4"
+      className="flex min-h-dvh items-center justify-center bg-background app-glow p-4"
     >
       <div className="w-full max-w-md overflow-hidden rounded-[20px] border border-[color:var(--line2)] bg-card shadow-float">
         <div className="flex items-center gap-4 border-b border-[color:var(--line2)] p-6">
@@ -43,7 +43,7 @@ export function BannedPage({ statusInfo }: BannedPageProps) {
           </h1>
         </div>
 
-        <p data-testid="banned-reason" className="border-b border-[color:var(--line)] px-6 py-5 text-muted-foreground">
+        <p data-testid="banned-reason" className="border-b border-[color:var(--line)] break-words px-6 py-5 text-muted-foreground">
           {statusInfo.reason || formatMessage({ id: "account_restricted.no_reason", defaultMessage: "Your account has been restricted." })}
         </p>
 

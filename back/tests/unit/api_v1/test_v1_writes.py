@@ -223,7 +223,7 @@ async def test_posts_mode_schedule_and_its_missing_time(fastapi_app, db, fake_re
 
 
 @pytest_db
-async def test_posts_mode_now_needs_confirm_then_publishes(fastapi_app, db, fake_redis, owner, dispatched, monkeypatch):
+async def test_posts_mode_now_publishes_at_once_and_confirm_false_previews(fastapi_app, db, fake_redis, owner, dispatched, monkeypatch):
     user, _ = owner
     _, key = _key(db, user)
 
@@ -232,13 +232,13 @@ async def test_posts_mode_now_needs_confirm_then_publishes(fastapi_app, db, fake
 
     monkeypatch.setattr("app.mcp.publish_outcome.await_outcome", settled)
 
-    asked = await _call(fastapi_app, "POST", "/api/v1/posts", key, {"parts": [{"text": "now?"}], "mode": "now"})
+    asked = await _call(fastapi_app, "POST", "/api/v1/posts", key, {"parts": [{"text": "now?"}], "mode": "now", "confirm": False})
     assert asked.status_code == 201, asked.text
     preview = asked.json()
     assert preview["status"] == "needs_confirmation" and preview["needs_confirmation"] is True
     assert preview["preflight"]["confirmation_token"] and dispatched == []
 
-    done = await _call(fastapi_app, "POST", "/api/v1/posts", key, {"parts": [{"text": "now!"}], "mode": "now", "confirm": True})
+    done = await _call(fastapi_app, "POST", "/api/v1/posts", key, {"parts": [{"text": "now!"}], "mode": "now"})
     assert done.status_code == 201, done.text
     body = done.json()
     assert body["status"] == "success" and body["publish"]["permalink"]
@@ -262,6 +262,96 @@ async def test_posts_mode_now_publishes_though_browser_approval_is_on(fastapi_ap
     body = response.json()
     assert "approval_url" not in body and body["status"] != "approval_required", response.text
     assert len(dispatched) == 1
+
+
+@pytest.fixture()
+def three_accounts(db, owner, monkeypatch):
+    """The owner's X, Threads and Bluesky accounts, and a key's ``mode: now`` post to
+    all three; ``outcomes[account]`` is raised instead of publishing there."""
+    from app.api.routes.v1 import posts as posts_route
+    from app.config import settings
+    from tests.factories import make_bluesky_connection
+
+    monkeypatch.setattr(settings, "plan_enforcement_enabled", False)  # three accounts, none suspended
+    user, x = owner
+    ids = [str(x.id), str(make_threads_connection(db, user).id), str(make_bluesky_connection(db, user).id)]
+    _, key = _key(db, user)
+    outcomes: dict = {}
+    real = posts_route.run_operation
+
+    async def published(op, caller, /, **kwargs):
+        if op == "publish_draft" and kwargs["connection_id"] in outcomes:
+            raise outcomes[kwargs["connection_id"]]
+        return await real(op, caller, **kwargs)
+
+    async def settled(caller, body, *, started):
+        return {**body, "status": "success", "permalink": "https://example.com/1"}
+
+    monkeypatch.setattr(posts_route, "run_operation", published)
+    monkeypatch.setattr("app.mcp.publish_outcome.await_outcome", settled)
+    send = {"parts": [{"text": "to all three"}], "connection_ids": ids, "mode": "now"}
+    return SimpleNamespace(ids=ids, key=key, send=send, outcomes=outcomes)
+
+
+def _lines(response) -> dict:
+    return {line["connection_id"]: line for line in response.json()["deliveries"]}
+
+
+@pytest_db
+async def test_posts_mode_now_one_refused_account_does_not_hide_or_stop_the_others(
+    fastapi_app, db, fake_redis, three_accounts, dispatched,
+):
+    from app.mcp.errors import RateLimited
+
+    a, b, c = three_accounts.ids
+    three_accounts.outcomes[b] = RateLimited("Write limit spent.", code="rate_limited")
+
+    first = await _call(fastapi_app, "POST", "/api/v1/posts", three_accounts.key, three_accounts.send, {"Idempotency-Key": "now-3"})
+
+    assert first.status_code == 201, first.text
+    body, lines = first.json(), _lines(first)
+    assert body["status"] == "mixed" and body["post_id"]
+    assert [lines[i]["status"] for i in (a, b, c)] == ["success", "failed", "success"]
+    assert lines[b]["ok"] is False and lines[b]["label"] and lines[b]["error"]["code"] == "rate_limited"
+    assert f"/drafts/{body['post_id']}/preflight" in lines[b]["note"] and "/publish" in lines[b]["note"]
+    sent = [str(db.get(PublishTask, task).social_connection_id) for task in dispatched]
+    assert sorted(sent) == sorted([a, c])
+
+    three_accounts.outcomes.clear()
+    replay = await _call(fastapi_app, "POST", "/api/v1/posts", three_accounts.key, three_accounts.send, {"Idempotency-Key": "now-3"})
+    assert replay.json() == body and len(dispatched) == 2
+
+
+@pytest_db
+async def test_posts_mode_now_a_lost_answer_is_unknown_never_not_sent(
+    fastapi_app, db, fake_redis, three_accounts, dispatched,
+):
+    a, b, c = three_accounts.ids
+    three_accounts.outcomes[b] = TimeoutError()
+
+    response = await _call(fastapi_app, "POST", "/api/v1/posts", three_accounts.key, three_accounts.send)
+
+    assert response.status_code == 202, response.text
+    lines = _lines(response)
+    assert response.json()["status"] == "mixed" and len(dispatched) == 2
+    assert lines[b]["status"] == "unknown" and "error" not in lines[b]
+    assert "may be live" in lines[b]["note"] and "delivered_to" in lines[b]["note"]
+
+
+@pytest_db
+async def test_posts_mode_now_every_account_refused_is_the_first_refusal(
+    fastapi_app, db, fake_redis, three_accounts, dispatched,
+):
+    from app.mcp.errors import McpFailure
+
+    for i, connection_id in enumerate(three_accounts.ids):
+        three_accounts.outcomes[connection_id] = McpFailure(f"No {i}.", code="draft_changed" if i == 0 else "conflict")
+
+    response = await _call(fastapi_app, "POST", "/api/v1/posts", three_accounts.key, three_accounts.send)
+
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "draft_changed" and response.json()["post_id"]
+    assert "deliveries" not in response.json() and dispatched == []
 
 
 @pytest_db
@@ -436,7 +526,7 @@ async def test_the_confirm_after_a_preview_publishes_the_previewed_draft(fastapi
         return {**body, "status": "success", "permalink": "https://x.com/keyowner/status/2"}
 
     monkeypatch.setattr("app.mcp.publish_outcome.await_outcome", settled)
-    send = {"parts": [{"text": "one draft only"}], "mode": "now"}
+    send = {"parts": [{"text": "one draft only"}], "mode": "now", "confirm": False}
 
     asked = await _call(fastapi_app, "POST", "/api/v1/posts", key, send)
     assert asked.status_code == 201 and asked.json()["status"] == "needs_confirmation", asked.text
@@ -487,7 +577,7 @@ async def test_a_resend_after_a_refused_schedule_reuses_its_draft(fastapi_app, d
 async def test_an_edited_leftover_draft_is_not_reused(fastapi_app, db, fake_redis, owner):
     user, _ = owner
     _, key = _key(db, user)
-    send = {"parts": [{"text": "edit me later"}], "mode": "now"}
+    send = {"parts": [{"text": "edit me later"}], "mode": "now", "confirm": False}
 
     asked = await _call(fastapi_app, "POST", "/api/v1/posts", key, send)
     post_id = asked.json()["post_id"]

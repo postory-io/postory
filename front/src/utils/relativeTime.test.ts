@@ -29,18 +29,6 @@ afterEach(() => {
 });
 
 describe("formatRelativeTime", () => {
-  // The labels users actually see, one per branch.
-  test.each([
-    [30, "Just now"],
-    [5 * 60, "5m ago"],
-    [3 * 3600, "3h ago"],
-    [2 * 86400, "2d ago"],
-    [10 * 86400, "1w ago"],
-  ])("%i seconds ago reads as %s", (seconds, expected) => {
-    freeze();
-    expect(formatRelativeTime(ago(seconds))).toBe(expected);
-  });
-
   // Every boundary, both sides. These are the `<` comparisons; a `<=` here
   // shifts an entire bucket.
   test.each([

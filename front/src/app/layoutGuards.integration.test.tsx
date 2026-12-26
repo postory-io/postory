@@ -53,8 +53,6 @@ const LAYOUTS: Record<LayoutId, (props: { children: React.ReactNode }) => React.
   auth: AuthLayout,
 };
 
-/** The layouts that wrap the signed-in app shell and should be identical (/app lives in `(protected)`). */
-const SHELL_LAYOUTS: LayoutId[] = ["protected", "settings"];
 const ALL_LAYOUTS = Object.keys(LAYOUTS) as LayoutId[];
 
 type StateId = "loading" | "anon" | "authed" | "adminUser" | "banned" | "suspended";
@@ -144,6 +142,10 @@ function assertOutcome(id: LayoutId, state: StateId, screen: typeof import("@tes
   expect(screen.queryByTestId(CHILD) !== null, `${label}: children rendered?`).toBe(
     expected.children,
   );
+  // The redirect is an effect: a shell drawn before it would flash the app to a visitor being sent away.
+  expect(screen.queryByTestId("app-sidebar") !== null, `${label}: app shell drawn?`).toBe(
+    id !== "auth" && expected.children,
+  );
 
   const heading = screen.queryByRole("heading", { level: 1 });
   const showsBanned = heading !== null && /banned|suspended/i.test(heading.textContent ?? "");
@@ -171,43 +173,4 @@ describe("auth gate parity across every layout that has one", () => {
     renderLayout(layout, state);
     assertOutcome(layout, state, screen);
   });
-});
-
-describe("the app-shell layouts must not drift apart", () => {
-  /**
-   * WHY: these are copy-paste siblings. If someone hardens one of them
-   * (adds a `userStatus` branch, changes /login to /signin), this fails until
-   * they move together — which is the only mechanism keeping them honest.
-   */
-  it("agree on every session state except the known ban divergence", () => {
-    for (const state of ["loading", "anon", "authed", "adminUser"] as StateId[]) {
-      const outcomes = SHELL_LAYOUTS.map((id) => JSON.stringify(MATRIX[id][state]));
-      expect(new Set(outcomes).size, `shell layouts disagree on "${state}"`).toBe(1);
-    }
-  });
-
-  it("still leaves a restricted user unexplained in settings — a live defect", () => {
-    // Pinned deliberately. When someone fixes it, this test fails and they
-    // flip the MATRIX rows; it must never be possible to fix it silently.
-    expect(MATRIX.protected.banned, "protected should explain the restriction").toEqual(EXPLAINED);
-    expect(MATRIX.settings.banned, "settings still bounces a banned user to /login").toEqual(TO_LOGIN);
-  });
-});
-
-describe("no layout leaks the route content to a user it just redirected", () => {
-  /**
-   * WHY: the redirect is a `useEffect`, so a layout that returns `children`
-   * unconditionally would flash the real dashboard for one paint — long enough
-   * to screenshot, and long enough for the child's own data fetches to fire
-   * with a token the gate had already decided not to trust.
-   */
-  it.each(ALL_LAYOUTS.filter((id) => id !== "auth"))(
-    "%s renders nothing for an anonymous visitor it sends away",
-    async (id) => {
-      const { screen } = await import("@testing-library/react");
-      renderLayout(id, "anon");
-      expect(screen.queryByTestId(CHILD)).toBeNull();
-      expect(screen.queryByTestId("app-sidebar")).toBeNull();
-    },
-  );
 });

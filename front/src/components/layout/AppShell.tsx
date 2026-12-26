@@ -13,6 +13,7 @@ import { SecondaryRailProvider, useSecondaryRailSlot } from "@/components/layout
 import { TOP_BAR_HEIGHT_CLASS, TopBarProvider } from "@/components/layout/topbar/TopBarContext";
 import { TopBarFrame } from "@/components/layout/topbar/TopBarFrame";
 import { useEdgeScroll } from "@/components/layout/useEdgeScroll";
+import { useKeyboardInset } from "@/components/layout/useKeyboardInset";
 import { MovedPagesProvider, movedPageExit } from "@/components/layout/movedPages";
 import { MobileSidebarProvider } from "@/contexts/MobileSidebarContext";
 import { useAuth } from "@/hooks/useAuth";
@@ -82,7 +83,7 @@ export function AppShell({
 
   if (isLoading || toWelcome) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
+      <div className="flex min-h-dvh items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <div className="size-8 animate-spin rounded-full border-4 border-muted border-t-primary" />
           <p className="text-sm text-muted-foreground">
@@ -152,11 +153,13 @@ function ShellFrame({ children, fullBleed, groundGrid, topBarPhoneOnly, bannerPi
   const { setTarget, api: secondaryRailApi } = useSecondaryRailSlot();
   const mainRef = useScrollTopOnRouteChange();
   const scrollFromEdge = useEdgeScroll(mainRef);
+  const shellRef = useRef<HTMLDivElement>(null);
+  useKeyboardInset(shellRef);
   // data-cookie-reserve: the shell reserves the cookie banner's strip in its
   // own <main> (globals.css), so the page itself never scrolls.
   return (
     <SecondaryRailProvider value={secondaryRailApi}>
-      <div data-testid="app-shell" data-cookie-reserve className={cn("h-[100dvh] overflow-hidden bg-shell", TOP_BAR_HEIGHT_CLASS)}>
+      <div ref={shellRef} data-testid="app-shell" data-cookie-reserve className={cn("h-[var(--app-h,100dvh)] overflow-hidden bg-shell", TOP_BAR_HEIGHT_CLASS)}>
         {/* The first stop for a keyboard: past the sidebar and the top bar, straight to the page. */}
         <a
           href={`#${MAIN_CONTENT_ID}`}

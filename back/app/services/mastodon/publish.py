@@ -103,8 +103,10 @@ async def _download(url: str) -> bytes:
     return response.content
 
 
-async def _wait_processed(http, db, connection, token, media_id: str) -> None:
-    """Return once the server has the attachment's ``url``; 502 (retried) past the wait."""
+async def _wait_processed(http, db, connection, token, media_id: str, uploaded: dict[str, str],
+                          part_key: str | None) -> None:
+    """Return once the server has the attachment's ``url``; 502 (retried) past the wait. One the server
+    could not process (422) is forgotten, so the next try uploads it again."""
     deadline = time.monotonic() + PROCESS_WAIT_SECONDS
     while True:
         try:
@@ -115,6 +117,8 @@ async def _wait_processed(http, db, connection, token, media_id: str) -> None:
             if response.json().get("url"):
                 return
         elif response.status_code != 206:  # 206: still processing
+            if response.status_code == 422:
+                _remember(part_key, {k: v for k, v in uploaded.items() if v != media_id})
             api.raise_for(db, connection, token, response, "Mastodon refused the media")
         if time.monotonic() > deadline:
             raise HTTPException(
@@ -148,7 +152,7 @@ async def _upload(http, db, connection, token, media, part_key: str | None) -> l
         _remember(part_key, uploaded)
     ids = [uploaded[str(item.id)] for item in media]
     for media_id in ids:
-        await _wait_processed(http, db, connection, token, media_id)
+        await _wait_processed(http, db, connection, token, media_id, uploaded, part_key)
     return ids
 
 

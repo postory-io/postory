@@ -1,7 +1,7 @@
-"""Stream the exact approved R2 object from the HTTPS domain TikTok verified.
+"""Stream the exact R2 object a delivery sent from the HTTPS domain TikTok verified.
 
 TikTok takes JPEG and WebP photos up to 1080p only (its media transfer guide): a PNG
-or a larger photo is answered as a JPEG made here, from that same approved object.
+or a larger photo is answered as a JPEG made here, from that same object.
 """
 import hmac
 import re
@@ -18,8 +18,10 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.models.post_media import PostMedia
+from app.models.publish_task import PublishTask
 from app.models.scheduled_post import ScheduledPost
-from app.services.publish.tiktok_delivery import signature
+from app.services.publish import async_delivery
+from app.services.publish.tiktok_delivery import PLATFORM, signature
 from app.services.r2_storage import get_r2_client
 
 router = APIRouter()
@@ -28,7 +30,7 @@ _DECODES = BoundedSemaphore(2)
 
 
 def _photo(client, kwargs, mime):
-    """The approved photo as TikTok takes it: its bytes and type."""
+    """The photo as TikTok takes it: its bytes and type."""
     from app.services.media_image_size import TooLargeToSend, size_of, to_jpeg
     from app.services.networks.tiktok import MAX_PHOTO_SIDES, PHOTO_MIMES
 
@@ -43,22 +45,32 @@ def _photo(client, kwargs, mime):
             raise HTTPException(422, "This photo has too many pixels to send.") from exc
 
 
+def _sent(row) -> dict:
+    """The files this delivery sent, each with its library version (``tiktok_delivery``'s checkpoint;
+    a transfer started before 2026-12-26 names them in its approval)."""
+    if media := async_delivery.state(row, PLATFORM).get("media"):
+        return media
+    approval = (row.confirmed_settings or {}).get("tiktok") or {}
+    versions = approval.get("asset_versions") or {}
+    return {i: versions.get(i) for i in approval.get("media") or []}
+
+
 @router.get("/tiktok-media/{delivery_id}/{media_id}", response_class=Response)
 @router.head("/tiktok-media/{delivery_id}/{media_id}", response_class=Response)
 def transfer_media(delivery_id: UUID, media_id: UUID, expires: int, sig: str, request: Request,
                    db: Annotated[Session, Depends(get_db)]):
-    row = db.get(ScheduledPost, delivery_id)
+    row = db.get(ScheduledPost, delivery_id) or db.get(PublishTask, delivery_id)
     media = db.get(PostMedia, media_id)
-    stored = (row.confirmed_settings or {}) if row else {}
+    sent = _sent(row) if row else {}
     if (expires < time() or not row or row.status != "publishing" or not media
             or media.status != "uploaded" or media.user_id != row.user_id or media.post_id != row.post_id
-            or str(media_id) not in stored.get("tiktok", {}).get("media", [])
+            or str(media_id) not in sent
             or not re.fullmatch(r"[0-9a-f]{64}", sig) or not hmac.compare_digest(signature(delivery_id, media, expires), sig)):
         raise HTTPException(404, "Media not found")
     key, mime, size = media.r2_key, media.mime_type, media.file_size
     db.commit()
     kwargs = {"Bucket": settings.r2_bucket_name, "Key": key}
-    if etag := (stored["tiktok"].get("asset_versions") or {}).get(str(media_id)):
+    if etag := sent[str(media_id)]:
         kwargs["IfMatch"] = f'"{etag}"'
     photo = media.media_type == "image"
     range_value = None if photo else request.headers.get("range")  # a photo goes whole

@@ -81,30 +81,6 @@ if (typeof document !== "undefined") document.cookie = `${AUTH_TOKEN_KEY}=; path
 const getBaseUrl = getApiBase;
 
 /**
- * Open the creator's TikTok confirmation (`/calendar/tiktok`) the server named:
- * a schedule or publish that went ahead for the other accounts and left
- * TikTok to confirm (`tiktok_preview_url`).
- */
-export function openTikTokPreview(url: string | null | undefined): void {
-  if (!url || typeof window === "undefined") return;
-  const preview = new URL(url, window.location.origin);
-  if (preview.pathname !== "/calendar/tiktok") return;
-  // The draft is saved by now: the composer's "Leave site?" must not stop this
-  // navigation (a Cancel there left TikTok unconfirmed with no hint). A page
-  // restored from the bfcache asks again.
-  openingTikTokPreview = true;
-  window.addEventListener("pageshow", () => { openingTikTokPreview = false; }, { once: true });
-  window.location.assign(preview.pathname + preview.search);
-}
-
-let openingTikTokPreview = false;
-
-/** Whether the TikTok confirmation is opening: the composer's leave warning stands down. */
-export function isOpeningTikTokPreview(): boolean {
-  return openingTikTokPreview;
-}
-
-/**
  * Get stored auth token from localStorage
  */
 export function getAuthToken(): string | null {
@@ -376,11 +352,6 @@ export async function apiRequest<T>(
         ? (data as { detail: unknown }).detail
         : data;
     const detail = extractErrorDetail(rawDetail);
-    if (response.status === 409 && typeof data === "object" && data !== null &&
-        "code" in data && data.code === "tiktok_consent_required" &&
-        "preview_url" in data && typeof data.preview_url === "string") {
-      openTikTokPreview(data.preview_url);
-    }
     // Plan-limit (429) / feature-locked (403) responses carry a structured
     // `detail` object with a known `code`. Fire the global limit handler BEFORE
     // throwing so the upgrade dialog shows app-wide with no per-call-site

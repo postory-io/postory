@@ -20,6 +20,7 @@ import { useComposerImageSettings, type ComposerFill, type ComposerPhoto } from 
 import { postsColumnVisible } from "@/components/chat/session/StudioPostsWorkspace";
 import { apiErrorMessage } from "@/components/post/composerApiMessage";
 import { DeliveryPlanConfirmDialog } from "@/components/post/DeliveryPlanConfirmDialog";
+import { isBranded } from "@/components/post/tiktokAccount";
 import { dayStartOf, weekStartOf } from "@/components/studio/workspace/planDates";
 import { formatSlotTime } from "@/components/studio/workspace/placementText";
 import { PlacementRetry } from "@/components/studio/workspace/PlacementRetry";
@@ -885,6 +886,7 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
           username: account.platform_username ?? null,
           name: account.platform_display_name,
           parts: accountParts(asked, id),
+          branded: isBranded(asked.perConnectionSettings?.[id]?.networkSettings ?? {}),
           replacesSchedule: queued && !!asked.placement?.connectionIds.includes(id),
         }] : [];
       }) : []}

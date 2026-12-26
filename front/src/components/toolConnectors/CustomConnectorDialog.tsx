@@ -145,7 +145,7 @@ function CustomFields({ initial, onSubmit, onCancel }: { initial: CustomConnecto
                 aria-checked={signIn === option.value}
                 onClick={() => setSignIn(option.value)}
                 className={cn(
-                  "min-h-9 cursor-pointer rounded-md px-3 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  "tap-target min-h-9 cursor-pointer rounded-md px-3 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                   signIn === option.value ? "bg-card font-medium text-ink shadow-xs" : "text-dim hover:text-ink",
                 )}
                 data-testid={`tool-connector-custom-${option.value}`}

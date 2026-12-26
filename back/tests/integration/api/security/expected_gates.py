@@ -178,13 +178,15 @@ EXPECTED_GATES: dict[tuple[str, str], Gate] = {
     ("POST", "/api/accounts/linkedin/callback"): "active",
     ("POST", "/api/accounts/linkedin/publish"): "active",
     ("GET", "/api/accounts/tiktok/auth-url"): "active",
-    ("GET", "/api/accounts/tiktok/{connection_id}/creator-info"): "active",
+    ("GET", "/api/accounts/tiktok/{connection_id}/creator"): "active",
     ("POST", "/api/accounts/tiktok/callback"): "active",
     ("GET", "/api/accounts/google_business/auth-url"): "active",
     ("POST", "/api/accounts/google_business/callback"): "active",
     ("POST", "/api/accounts/google_business/select"): "active",
     ("GET", "/api/accounts/youtube/auth-url"): "active",
     ("POST", "/api/accounts/youtube/callback"): "active",
+    ("GET", "/api/accounts/snapchat/auth-url"): "active",
+    ("POST", "/api/accounts/snapchat/callback"): "active",
     ("GET", "/api/accounts/pinterest/auth-url"): "active",
     ("POST", "/api/accounts/pinterest/callback"): "active",
     ("GET", "/api/accounts/pinterest/{connection_id}/boards"): "active",
@@ -303,13 +305,13 @@ EXPECTED_GATES: dict[tuple[str, str], Gate] = {
     # --- videos.py --- (AI videos): login session only; the owner's
     # generations, another user's is a 404.
     ("GET", "/api/videos/models"): "active",
-    ("POST", "/api/videos/generate"): "active",  # A paid video model call in the worker; credit-checked; 30/hour.
+    ("POST", "/api/videos/generate"): "active",  # A paid video model call in the worker; credit-checked; 4 at once.
     ("POST", "/api/videos/quote"): "active",  # Free: the price and frozen element reference set before Generate.
     ("POST", "/api/videos/refit-prompt"): "active",  # Free: an offer card's prompt fitted to changed references; a fast-model call, 20/minute.
     ("GET", "/api/videos/generations"): "active",  # the caller's own post videos
     ("GET", "/api/videos/generations/{generation_id}"): "active",
     ("POST", "/api/videos/upscale/options"): "active",  # Free: each upscaler's price for one of the caller's videos.
-    ("POST", "/api/videos/upscale"): "active",  # A paid upscale (OpenRouter / fal) in the worker; credit-checked; 30/hour.
+    ("POST", "/api/videos/upscale"): "active",  # A paid upscale (OpenRouter / fal) in the worker; credit-checked; 4 at once.
     ("POST", "/api/videos/change/options"): "active",  # Free: each changer's price for one of the caller's videos.
     # --- v1/ (the public API) ---
     # A pst_ key per route (`require_api_key`): Bearer only, no cookie, no login or
@@ -359,6 +361,7 @@ EXPECTED_GATES: dict[tuple[str, str], Gate] = {
     ("POST", "/api/v1/deliveries/{scheduled_post_id}/cancel"): "api_key",
     # A sent post's menu and the calendar's remove: publish scope; the deletes REST-only.
     ("POST", "/api/v1/posts/{post_id}/edit-on-network"): "api_key",
+    ("POST", "/api/v1/posts/{post_id}/comment-on-network"): "api_key",
     ("POST", "/api/v1/posts/{post_id}/delete-from-network"): "api_key",
     ("POST", "/api/v1/deliveries/{scheduled_post_id}/remove"): "api_key",
     ("POST", "/api/v1/media"): "api_key",  # Presigned R2 PUT; MEDIA bucket.
@@ -510,6 +513,11 @@ EXPECTED_GATES: dict[tuple[str, str], Gate] = {
     ("POST", "/api/posts/{post_id}/delete-from-platform"): "active",
     # and the live post's text edited there (edit_published)
     ("POST", "/api/posts/{post_id}/edit-on-platform"): "active",
+    ("POST", "/api/posts/{post_id}/comment-on-platform"): "active",
+    ("POST", "/api/posts/{post_id}/stop-comment"): "active",
+    # what of a post going out still waits, read and stopped (publish/stop_waiting)
+    ("GET", "/api/posts/{post_id}/waiting-deliveries"): "active",
+    ("POST", "/api/posts/{post_id}/stop-waiting"): "active",
     # --- post_repeat.py --- (a repeating series is set from the web
     # only; login session, so an API key or MCP token never reaches it)
     ("GET", "/api/posts/{post_id}/repeat"): "active",
@@ -592,15 +600,12 @@ EXPECTED_GATES: dict[tuple[str, str], Gate] = {
     ("PUT", "/api/posts/{post_id}/labels/{label_id}"): "active",
     ("DELETE", "/api/posts/{post_id}/labels/{label_id}"): "active",
     # TikTok confirmation uses the creator's web session. Only the media pull uses a scoped signature.
-    ("GET", "/api/posts/{post_id}/tiktok/{account_id}/preview"): "active",
-    ("POST", "/api/posts/{post_id}/tiktok/{account_id}/confirm"): "active",
     ("GET", "/api/posts/tiktok-media/{delivery_id}/{media_id}"): "public",
     ("HEAD", "/api/posts/tiktok-media/{delivery_id}/{media_id}"): "public",
     # --- posts.py ---
     ("DELETE", "/api/posts"): "active",
     ("GET", "/api/posts"): "active",
     ("POST", "/api/posts"): "active",
-    ("POST", "/api/posts/customize"): "active",
     ("POST", "/api/posts/from-session"): "active",
     ("POST", "/api/posts/session-shadow"): "active",
     ("DELETE", "/api/posts/{post_id}"): "active",
@@ -722,6 +727,7 @@ EXPECTED_GATES: dict[tuple[str, str], Gate] = {
     ("GET", "/api/sessions/{session_id}/plan"): "active",  # The Plan tab: own accounts' week.
     ("GET", "/api/sessions/{session_id}/posts/{post_id}/queue-time"): "active",  # A card's Queue time: own session, post, accounts.
     ("GET", "/api/sessions/{session_id}/tool-sources/{call_id}"): "active",  # A tool chip's content: own session only, else 404.
+    ("GET", "/api/sessions/{session_id}/tool-sources/{call_id}/widget"): "active",  # The card a connector draws of it: the same.
     ("GET", "/api/sessions/{session_id}/media-refs"): "active",  # A reply's media refs resolved: own session only, else 404.
     ("POST", "/api/sessions/{session_id}/media-refs/save"): "active",  # A reply's connector file saved to Media: own session only, else 404.
     # --- studio.py ---

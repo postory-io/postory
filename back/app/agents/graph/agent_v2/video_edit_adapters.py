@@ -74,10 +74,9 @@ def check(state: Any, n: int, action: VideoAction, actions: list) -> list[dict]:
 
 def clock(seconds: Optional[float]) -> str:
     """``0:05``, ``1:02.5``: a time in a video as people say it."""
-    value = max(0.0, float(seconds or 0))
-    minutes, rest = divmod(value, 60)
-    whole = abs(rest - round(rest)) < 0.05
-    return f"{int(minutes)}:{int(round(rest)):02d}" if whole else f"{int(minutes)}:{rest:04.1f}"
+    tenths = round(max(0.0, float(seconds or 0)) * 10)  # rounded first: 59.97 is 1:00, never 0:60
+    minutes, rest = divmod(tenths, 600)
+    return f"{minutes}:{rest // 10:02d}" if rest % 10 == 0 else f"{minutes}:{rest / 10:04.1f}"
 
 
 def _names(numbers: list[int]) -> str:

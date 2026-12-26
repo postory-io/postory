@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import analytics from "@/lib/analytics";
 import { toast } from "sonner";
 import { refusalText } from "@/lib/apiErrorText";
-import { listConnectors } from "@/services/connectors";
+import { listConnectors, notifyConnectorsChanged } from "@/services/connectors";
 import { ApiError, isSocialAccountConflictError } from "@/services/api";
 import {
   CONNECT_TOASTS,
@@ -198,8 +198,11 @@ export function useConnectAnswer({
       // Another document ran the exchange, so read the connection back.
       try {
         const { connectors } = await listConnectors();
-        const fresh = connectors.find((c) => c.platform === network);
+        const connectionId = data.connection_id;
+        // An id the list lacks is no other account of the network: the open lists read again, no more.
+        const fresh = connectors.find((c) => (connectionId ? c.id === connectionId : c.platform === network));
         if (fresh) onConnected(fresh);
+        else if (connectionId) notifyConnectorsChanged();
       } catch {
         /* the surface refetches on its own; nothing to tell the user */
       }

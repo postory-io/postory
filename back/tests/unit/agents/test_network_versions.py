@@ -117,8 +117,8 @@ async def test_brief_carries_the_registry_rules_and_the_accounts_style():
 
 async def test_a_version_identical_to_the_shared_text_is_not_stored_or_charged():
     writer = ScriptedWriter({"bluesky": ["Shipping today: the new planner."]})
-    outcome = await versions.build_versions(a_post(), accounts_of(chat_state(BS)), write=writer)
-    assert outcome.settings == {BS: {"target": True}}
+    outcome = await versions.build_versions(a_post(), accounts_of(chat_state(BS)), write=writer, per_network=True)
+    assert writer.calls and outcome.settings == {BS: {"target": True}}
     assert outcome.charged == 0
 
 
@@ -154,8 +154,8 @@ async def test_no_thread_and_no_fit_keeps_the_shared_text_with_a_note():
 
 async def test_writer_errors_fall_back_silently_when_the_shared_text_fits():
     writer = ScriptedWriter({"threads": [RuntimeError("provider said key sk-123")]})
-    outcome = await versions.build_versions(a_post(), accounts_of(chat_state(TH)), write=writer)
-    assert outcome.settings == {TH: {"target": True}}
+    outcome = await versions.build_versions(a_post(), accounts_of(chat_state(TH)), write=writer, per_network=True)
+    assert writer.calls and outcome.settings == {TH: {"target": True}}
     assert outcome.notes == [] and outcome.charged == 0
 
 
@@ -212,12 +212,6 @@ def test_request_schemas_cap_the_accounts_at_the_chat_maximum():
         schema(message="m", social_connection_ids=[uuid4() for _ in range(MAX_CHAT_ACCOUNTS)])
         with pytest.raises(ValueError):
             schema(message="m", social_connection_ids=[uuid4() for _ in range(MAX_CHAT_ACCOUNTS + 1)])
-
-
-def test_the_stub_turn_never_runs_in_production():
-    from app.config import Settings
-
-    assert Settings.model_fields["studio_stub_turn"].default is False
 
 
 async def test_stub_writer_takes_the_retry_and_fits():

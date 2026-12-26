@@ -229,7 +229,7 @@ export function AppOpenedStall({
               defaultMessage: "Secure browser link",
             })}
             // Its `value` holds a one-time sign-in token.
-            className={cn("h-9 text-xs", NO_CAPTURE)}
+            className={cn("h-9 text-base md:text-xs", NO_CAPTURE)}
             onFocus={(event) => event.currentTarget.select()}
           />
         </>

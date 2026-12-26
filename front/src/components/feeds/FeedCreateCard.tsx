@@ -7,7 +7,9 @@ import { toast } from "sonner";
 
 import { accountLabel as sharedAccountLabel, channelKindName } from "@/lib/platformNames";
 import { useCreditCosts } from "@/hooks/useCreditCosts";
+import { chatPriceOf } from "@/lib/chatPrices";
 import { slotsOffAmong } from "@/lib/postingSlots";
+import { savedTextModel } from "@/lib/savedModels";
 import { FeedModeField } from "@/components/feeds/FeedModeField";
 import { MAX_DRAFTS_PER_HOUR, refusalText } from "@/components/feeds/feedText";
 import { PlanCapNote } from "@/components/billing/plans/PlanCapNote";
@@ -44,10 +46,11 @@ export function FeedCreateCard({
   onCreate: (input: { url: string; connection_ids: string[]; mode: FeedMode }) => Promise<boolean>;
 }) {
   const intl = useIntl();
-  // One item's turn: a message, the post it writes and the link it reads (`ITEM_PARTS`, back/app/services/feeds/studio.py).
+  // One item's turn: a message on the user's model, the post it writes and the link it reads (`item_parts`,
+  // back/app/services/feeds/studio.py).
   const costs = useCreditCosts();
-  const itemCredits =
-    costs?.first_post !== undefined && costs.link !== undefined ? costs.chat + costs.first_post + costs.link : null;
+  const text = chatPriceOf(costs, savedTextModel());
+  const itemCredits = text && costs?.link !== undefined ? text.message + text.post + costs.link : null;
   const [url, setUrl] = useState("");
   const [preview, setPreview] = useState<FeedPreview | null>(null);
   const [previewing, setPreviewing] = useState(false);
@@ -171,7 +174,7 @@ export function FeedCreateCard({
             </div>
           )}
 
-          <fieldset className="flex flex-col gap-2 border-t pt-4">
+          <fieldset className="flex min-w-0 flex-col gap-2 border-t pt-4 pointer-coarse:gap-0">
             <legend className="mb-2 text-sm font-medium">
               {intl.formatMessage(
                 { id: "feeds.accounts", defaultMessage: "Write drafts for (up to {max})" },
@@ -184,7 +187,7 @@ export function FeedCreateCard({
               </p>
             ) : (
               accounts.map((account) => (
-                <label key={account.id} className="flex items-center gap-2 text-sm">
+                <label key={account.id} className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
                   <Checkbox
                     checked={chosen.includes(account.id)}
                     disabled={off || (!chosen.includes(account.id) && chosen.length >= maxAccounts)}

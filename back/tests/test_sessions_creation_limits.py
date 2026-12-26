@@ -98,20 +98,3 @@ def test_create_is_rate_limited_per_user(client, fake_adk, user, as_user, rate_l
     assert len(fake_adk.session_ids(user.id)) == allowed
 
 
-def test_new_chat_has_no_calendar_generator_preset(
-    client, fake_adk, user, as_user, owned_sessions
-):
-    """Retired wizard fields cannot give a new ordinary chat implicit placement.
-    MCP sets its defaults server-side; the public chat request has no such fields."""
-    from app.schemas.session import CreateSessionRequest
-
-    resp = _create(
-        client, as_user, studio_origin="calendar",
-        placement_default={"kind": "free_slots", "per_day": 1, "count": 3},
-    )
-
-    assert resp.status_code == 201
-    state = fake_adk.raw_state(user.id, resp.json()["id"])
-    for field in ("studio_origin", "placement_default"):
-        assert field not in CreateSessionRequest.model_fields
-        assert field not in state

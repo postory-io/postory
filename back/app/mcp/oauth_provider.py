@@ -65,7 +65,8 @@ from app.mcp.api_key_auth import verify_api_key
 from app.mcp.grant_verdict import grant_revoked as _grant_revoked, grant_unusable as _grant_unusable
 from app.mcp.observe import OBSERVED_OAUTH_PATHS, OAuthEndpointObserver
 from app.mcp.oauth_policy import (
-    TokenResourceGuard, code_rejection, mcp_issuer, mcp_resource, safe_callback, safe_client, valid_resource,
+    TokenResourceGuard, code_rejection, directory_resources, mcp_issuer, mcp_resource, safe_callback, safe_client,
+    valid_resource,
 )
 from app.mcp.revocation import is_revocation_request, record_spent_refresh
 from app.mcp.scopes import (  # noqa: F401 — MCP_SCOPES / BASE_SCOPE re-exported
@@ -248,6 +249,8 @@ class PostoryOAuthProvider(OAuthProvider):
             "code_challenge": params.code_challenge,
             "scopes": scopes,
             "resource": mcp_resource(),
+            # Asked for the directory address: the consent page says only what that catalog does.
+            "listing": params.resource in directory_resources(),
         }
         txn_id = await anyio.to_thread.run_sync(oauth_store.create_txn, txn)
         lifecycle.authorize_started(client, scopes)

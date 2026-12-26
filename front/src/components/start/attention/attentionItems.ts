@@ -10,7 +10,7 @@ export type AttentionTone = "broken" | "waiting";
 export type AttentionAction =
   | { kind: "href"; href: string }
   /** Opens the platform's connect flow in place — the backend upgrades the row. */
-  | { kind: "reconnect"; platform: string; authVariant?: string | null }
+  | { kind: "reconnect"; platform: string; authVariant?: string | null; connectionId: string }
   /** Re-sends the verification email inline. */
   | { kind: "resend" }
   /** Opens the connect-accounts dialog in place (no account yet). */
@@ -146,7 +146,7 @@ export function attentionItems(
         }),
         reason,
         actionLabel: t("attention.reconnect.action", "Reconnect"),
-        action: { kind: "reconnect", platform: a.platform, authVariant: a.authVariant },
+        action: { kind: "reconnect", platform: a.platform, authVariant: a.authVariant, connectionId: a.connectionId },
       });
     }
   }
@@ -167,8 +167,7 @@ export function attentionItems(
         "You have more channels connected than you have room for.",
       ),
       actionLabel: t("attention.review", "Review"),
-      // It opens what makes room on this account: the trial's end, a bigger plan, or the paid channels.
-      action: { kind: "href", href: "/settings/channels?buy-slot=1" },
+      action: { kind: "href", href: "/settings/channels" },
     });
   }
 

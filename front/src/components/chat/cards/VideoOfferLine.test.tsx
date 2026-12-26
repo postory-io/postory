@@ -92,6 +92,12 @@ import { VideoOfferLine } from "./VideoOfferLine";
 
 const OFFER = "7f0c2a9e-1b3d-4e5f-8a6b-9c0d1e2f3a4b";
 
+/** From here the wait before a changed prompt is fitted (`REFIT_WAIT_MS`) is over when the test says so. */
+function refitClock() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  return () => act(() => { vi.advanceTimersByTime(1000); });
+}
+
 const tiles = () => screen.getAllByTestId("video-confirm-reference").map((tile) => tile.dataset.key);
 /** A checked offer in a place of the user's. */
 const shop = {
@@ -225,7 +231,7 @@ describe("VideoOfferLine", () => {
     expect(screen.getByTestId("video-dialog").dataset.mount).toBe(opened);
   });
 
-
+  // provider_error: at the submit too (OpenRouter's 520).
 
 
 
@@ -359,11 +365,13 @@ describe("VideoOfferLine", () => {
       element_map: [{ slug: "maya-voice", name: "Maya voice", category: "voice", photos: [], videos: [], audios: [2] }],
     }));
     api.refit.mockResolvedValue("Mo speaks to the beat");
+    const refit = refitClock();
     fireEvent.click(screen.getByTestId("video-confirm-voice-remove"));
     // The × opens Edit without the voice: the prompt stops naming it before Generate.
     expect(tiles()).toEqual(["photo:aaaaaaaa-2222-3333-4444-555555555555", "audio:bbbbbbbb-2222-3333-4444-555555555555"]);
     expect((screen.getByTestId("video-offer-generate") as HTMLButtonElement).disabled).toBe(true);
-    await waitFor(() => expect((screen.getByTestId("video-confirm-prompt-input") as HTMLTextAreaElement).value).toBe("Mo speaks to the beat"), { timeout: 3000 });
+    refit();
+    await waitFor(() => expect((screen.getByTestId("video-confirm-prompt-input") as HTMLTextAreaElement).value).toBe("Mo speaks to the beat"));
     await act(async () => { fireEvent.click(screen.getByTestId("video-offer-generate")); });
     const [, init] = api.request.mock.calls[0] as [string, { body: Record<string, unknown> }];
     expect(init.body.reference_audios).toEqual([{ kind: "chat_audio", id: "bbbbbbbb-2222-3333-4444-555555555555" }]);
@@ -374,6 +382,7 @@ describe("VideoOfferLine", () => {
     api.request.mockResolvedValue(generation("queued"));
     api.refit.mockResolvedValue("Ann talks in the Cafe (reference photo 1)");
     await mount(offer(shop));
+    const refit = refitClock();
     fireEvent.click(screen.getByTestId("video-confirm-edit"));
     expect(tiles()).toEqual(["element:shop"]);
     fireEvent.click(screen.getByTestId("video-confirm-reference-remove"));
@@ -381,7 +390,8 @@ describe("VideoOfferLine", () => {
     fireEvent.click(screen.getByTestId("pick-ann"));
     expect(tiles()).toEqual(["element:cafe", "element:ann", "element:ann-voice"]);
     expect(screen.getByTestId("video-confirm-fitting").textContent).toContain("Updating the prompt");
-    await waitFor(() => expect((screen.getByTestId("video-confirm-prompt-input") as HTMLTextAreaElement).value).toContain("Cafe"), { timeout: 3000 });
+    refit();
+    await waitFor(() => expect((screen.getByTestId("video-confirm-prompt-input") as HTMLTextAreaElement).value).toContain("Cafe"));
     expect(api.refit).toHaveBeenCalledTimes(1);
     expect(api.refit.mock.calls[0][0]).toMatchObject({ prompt: "A walk in the shop (reference photo 1)", before: { photos: [{ id: "shop-photo" }], elements: [{ slug: "shop" }] } });
     await act(async () => { fireEvent.click(screen.getByTestId("video-offer-generate")); });
@@ -397,9 +407,11 @@ describe("VideoOfferLine", () => {
     api.refit.mockRejectedValue(new Error("down"));
     api.request.mockResolvedValue(generation("queued"));
     await mount(offer(shop));
+    const refit = refitClock();
     fireEvent.click(screen.getByTestId("video-confirm-edit"));
     fireEvent.click(screen.getByTestId("pick-ann-voice"));
-    await waitFor(() => expect(screen.getByTestId("video-confirm-fitting").textContent).toContain("wasn't updated"), { timeout: 3000 });
+    refit();
+    await waitFor(() => expect(screen.getByTestId("video-confirm-fitting").textContent).toContain("wasn't updated"));
     fireEvent.click(screen.getByTestId("pick-ann-voice"));
     expect(screen.getByTestId("video-confirm-fitting").textContent).toBe("");
     expect((screen.getByTestId("video-offer-generate") as HTMLButtonElement).disabled).toBe(false);
@@ -417,7 +429,7 @@ describe("VideoOfferLine", () => {
 
   it("a start over the hourly limit names when the next one can start, on the card read back too (MEDIA-08)", async () => {
     const at = new Date(Date.now() + 40 * 60_000);
-    const time = new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit" }).format(at);
+    const time = new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(at);
     await mount(offer({ generation: { id: "", status: "failed", error_code: "rate_limited", price_credits: 20, credits_charged: 0, retry_at: at.toISOString() } }));
     expect(screen.getByTestId("video-offer-failed")).toHaveTextContent(`try again at ${time}`);
   });
@@ -429,6 +441,23 @@ describe("VideoOfferLine", () => {
     expect(await screen.findByTestId("video-offer-failed")).toHaveTextContent("4 videos at once is the most.");
   });
 
+
+  it.each([
+    ["reference_photo_not_supported", "This model can't put a photo into the scene. Pick a way below.", "Pick a model that takes reference photos"],
+    ["frame_with_references", "A video can't start on a photo and also put photos into the scene. Pick a way below.", "Remove one and try again"],
+  ])("points to the two ways only where the card offers them: %s", async (code, choice, plain) => {
+    const refused = offer({
+      reference_photos: [{ kind: "library", id: "shop-photo", n: null, url: "https://cdn.test/shop.png" }],
+      generation: { id: "", status: "failed", error_code: code, price_credits: 100, credits_charged: 0 },
+    });
+    await mount(refused);
+    expect(screen.getByTestId("video-offer-choice")).toBeTruthy();
+    expect(screen.getByTestId("video-offer-failed").textContent).toBe(choice);
+    cleanup();
+    await mount(refused, { readOnly: true });
+    expect(screen.queryByTestId("video-offer-choice")).toBeNull();
+    expect(screen.getByTestId("video-offer-failed").textContent).toContain(plain);
+  });
 
   it("read-only, or an older reply's offer, starts nothing", async () => {
     await mount(offer(), { readOnly: true });

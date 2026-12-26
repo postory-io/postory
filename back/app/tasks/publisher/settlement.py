@@ -12,6 +12,7 @@ schedule row still needs attention.
 from datetime import datetime, timezone
 
 from app.services.media import refresh_media_retention_after_publish
+from app.services.publish import added_comment
 from app.services.publish.settlement import (  # noqa: F401 — compatibility exports
     archive_post_if_settled,
     finalize_publish_batch as _finalize_publish_batch,
@@ -96,7 +97,12 @@ def record_publish_task_outcome(
             .filter(PublishTask.id == publish_task_id)
             .first()
         )
-        if pt:
+        if pt and added_comment.is_open(pt):
+            # The post went out and was reported before: only its added comment ends here.
+            stopped = new_status == "failed" or partial
+            added_comment.settle(db, pt, failure_code=failure_code if stopped else None, error=error if stopped else None)
+            db.commit()
+        elif pt:
             pt.status = new_status
             pt.failure_code = failure_code if new_status == "failed" or partial else None
             pt.media_reason = media_reason if new_status == "failed" else None

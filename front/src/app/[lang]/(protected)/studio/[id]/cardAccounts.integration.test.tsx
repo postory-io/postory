@@ -77,7 +77,7 @@ it("reads Published on the account it went out to, and offers Bluesky's own Queu
   await user.click(await view.findByRole("button", { name: QUEUE }));
   await waitFor(() => expect(sends).toHaveLength(1));
   expect(sends[0]).toMatchObject({ intent: "queue_post", post_ids: ["p1"], connection_ids: [bsky.id] });
-}, 15000);
+});
 
 it("reads each tab's own standing: published on X, queued on Bluesky", async () => {
   render(board({
@@ -95,7 +95,7 @@ it("reads each tab's own standing: published on X, queued on Bluesky", async () 
   await user.click(view.getByRole("tab", { name: /me\.bsky\.social version/ }));
   await waitFor(() => expect(view.queryByText(/published/i)).toBeNull());
   expect(view.getByRole("button", { name: "Reschedule" })).toBeInTheDocument();
-}, 15000);
+});
 
 it("still queues the whole post when none of its accounts is placed yet", async () => {
   const sends = render(board({ state: "draft_saved", at: null, connection_ids: [], post_id: "d1" }));
@@ -107,7 +107,7 @@ it("still queues the whole post when none of its accounts is placed yet", async 
   await waitFor(() => expect(sends).toHaveLength(1));
   expect(sends[0]).toMatchObject({ intent: "queue_post", post_ids: ["p1"] });
   expect(sends[0].connection_ids).toBeUndefined();
-}, 15000);
+});
 
 it("publishes now from an account's tab to that account alone, though another of the card's needs a reconnect", async () => {
   const deadX = makeConnector({ id: x.id, platform: "x", platform_username: "me", token_status: "expired" });
@@ -125,7 +125,7 @@ it("publishes now from an account's tab to that account alone, though another of
   await user.click(within(dialog).getByRole("button", { name: "Publish now" }));
   await waitFor(() => expect(sends).toHaveLength(1));
   expect(sends[0]).toMatchObject({ intent: "offer_publish", post_ids: ["p1"], connection_ids: [bsky.id] });
-}, 15000);
+});
 
 it("heads the card with its channels and follows each tab's own account, not the one delivery queued on Bluesky", async () => {
   // After Bluesky was queued, the X tab showed Bluesky's name and avatar. The
@@ -145,7 +145,7 @@ it("heads the card with its channels and follows each tab's own account, not the
 
   await user.click(view.getByRole("tab", { name: /me\.bsky\.social version/ }));
   await waitFor(() => expect(view.getByTestId("network-settings-panel")).toHaveAttribute("data-platform", "bluesky"));
-}, 15000);
+});
 
 it("measures the X tab against X's 280 and offers its Community while Bluesky is the only live delivery", async () => {
   // (qafinal4 23/24): limits and Community read the one live delivery's account (Bluesky, 300).
@@ -166,7 +166,7 @@ it("measures the X tab against X's 280 and offers its Community while Bluesky is
   await userEvent.setup().click(within(strip).getAllByRole("button")[0]);
   // A field like every other setting's, its placeholder saying what goes in.
   expect(within(strip).getByRole("textbox", { name: "Community" })).toHaveAttribute("placeholder", "Paste community URL or ID");
-}, 15000);
+});
 
 it("saves the X tab's typing as the shared text, never as the queued Bluesky account's own version", async () => {
   const saves: Record<string, unknown>[] = [];
@@ -188,7 +188,7 @@ it("saves the X tab's typing as the shared text, never as the queued Bluesky acc
   body.blur();
   await waitFor(() => expect(saves).toHaveLength(1));
   expect(saves[0]).toEqual({ post: "Tea, brewed slowly. More." });
-}, 15000);
+});
 
 it("shows the published X tab read-only beside its published state", async () => {
   // Typing on the published X tab was kept on screen and never saved.
@@ -209,7 +209,7 @@ it("shows the published X tab read-only beside its published state", async () =>
 
   await user.click(view.getByRole("tab", { name: /me\.bsky\.social version/ }));
   await waitFor(() => expect(view.queryByText(/Sent to this channel/)).toBeNull());
-}, 15000);
+});
 
 it("keeps the X tab editable when only Bluesky went out", async () => {
   render(board({ state: "published", at: null, connection_ids: [bsky.id], post_id: "d1", sent: { [bsky.id]: "published" } }));
@@ -218,4 +218,4 @@ it("keeps the X tab editable when only Bluesky went out", async () => {
   const body = await view.findByTestId("session-post-body");
   await waitFor(() => expect(body).not.toHaveAttribute("readonly"));
   expect(view.queryByText(/Sent to this channel/)).toBeNull();
-}, 15000);
+});

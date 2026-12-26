@@ -7,7 +7,7 @@ Covers:
   uvicorn reload storms can't multiply sweeps)
 
 (X is no longer refreshed by the periodic sweep — revocation is caught on
-run_x_background_analysis / publish — so the old two-strike sweep counter and
+the connect run / publish — so the old two-strike sweep counter and
 its tests were removed.)
 """
 

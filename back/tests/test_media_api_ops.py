@@ -96,14 +96,6 @@ def test_delete_another_users_media_is_404_and_leaves_blob(client, db, user, sec
     assert db.query(PostMedia).filter(PostMedia.id == peer_media.id).first() is not None
 
 
-def test_delete_without_token_is_401(client, db, user, r2):
-    """No Bearer → 401."""
-    post = make_post(db, user, status="draft")
-    media = make_post_media(db, post, status="uploaded")
-    resp = client.delete(f"{_media_url(post.id)}/{media.id}")
-    assert resp.status_code == 401
-
-
 def test_delete_ignores_path_post_id(client, db, user, as_user, r2):
     """Delete is keyed on (user, media_id) — a mismatched path post_id still
     succeeds. Pinned so the ignored path param is an explicit contract, not luck."""

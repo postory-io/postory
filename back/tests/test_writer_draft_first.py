@@ -17,9 +17,7 @@ from app.agents.graph.pipeline import dispatch
 from app.agents.graph.pipeline.planner import normalize_plan
 from app.agents.graph.pipeline.post_runs import DRAFT_FIRST_FEEDBACK, run_one_post
 from app.agents.graph.pipeline.schemas import PostPlan
-from app.agents.graph.pipeline.writers import writer_instruction
 
-_JSON_INSTRUCTION = writer_instruction("create")
 from tests.support.fakes.graph import FakeCtx
 
 # The node module's autouse fixtures (offline batch guard, pinned writer model).
@@ -39,15 +37,6 @@ DRAFT_WITH_GAP = json.dumps({"text": "My coffee grinder is almost here.", "parts
                              "facts_question": QUESTION, "shortfall": "The brief names no launch date."})
 EMPTY = json.dumps({"text": "", "parts": None, "missing_facts": True, "facts_question": QUESTION})
 PLAN = {"brief": "a post about my coffee grinder launch", "count": 1, "count_explicit": True}
-
-
-def test_the_writer_is_told_to_draft_and_ask_after():
-    assert "write no post" not in _JSON_INSTRUCTION
-    assert "still write the" in _JSON_INSTRUCTION and '"facts_question"' in _JSON_INSTRUCTION
-    # The protection: the post never speaks about the writer.
-    assert "never write about yourself" in _JSON_INSTRUCTION
-    # QA minor: a Grok draft said "It's live now." for a launch the user only said they have.
-    assert "nor whether it has already happened" in " ".join(_JSON_INSTRUCTION.split())
 
 
 async def test_a_draft_with_a_question_is_saved_and_carries_it():

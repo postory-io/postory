@@ -44,6 +44,22 @@ export function rateLimitedUntil(err: unknown, now: number = Date.now()): number
   return typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0 ? now + seconds * 1000 : null
 }
 
+/**
+ * Coded refusals of a start that do not say whether a generation holds its key: the hourly limit and view mode's wall
+ * answer before the server looks the key up, `queue_unavailable` after its row was written.
+ */
+const KEY_UNPROVEN: ReadonlySet<string> = new Set(["rate_limited", "subscription_required", "queue_unavailable"])
+
+/**
+ * Whether a refused start left no generation under its key, so the next press may take a new one: a limit, or one of
+ * the route's `refusals`, said after the server looked the key up. Anything else keeps the key: a start accepted
+ * earlier, its answer lost, may hold it and be paid for.
+ */
+export function startLeftNothing(err: unknown, refusals: ReadonlySet<string>): boolean {
+  if (!(err instanceof ApiError) || !err.code || KEY_UNPROVEN.has(err.code)) return false
+  return isLimitError(err) || refusals.has(err.code)
+}
+
 interface StartInput {
   /** None: the media library (`folderId`). */
   postId?: string | null
@@ -89,9 +105,9 @@ function settledPhase(generation: AiImageGeneration): AiImagePhase | null {
 
 /**
  * The AI image dialog's state: the models (loaded on open), one start at a time — with a
- * fresh idempotency key per press, of one take or several (`variants`, each its
- * own generation, polled by its id until it is done) — and what came of it: `phase` the set as
- * one (`summarizeTakes`; one take is itself), `takes` each. A credit shortfall is the global
+ * fresh idempotency key per press (a press after a lost answer keeps the lost one's), of one take
+ * or several (`variants`, each its own generation, polled by its id until it is
+ * done) — and what came of it: `phase` the set as one (`summarizeTakes`; one take is itself), `takes` each. A credit shortfall is the global
  * upgrade dialog's (apiRequest raises it); it leaves the dialog idle.
  */
 export function useAiImageGeneration(open: boolean) {
@@ -104,6 +120,8 @@ export function useAiImageGeneration(open: boolean) {
   const pollTimers = useRef(new Set<ReturnType<typeof setTimeout>>())
   /** The start being followed; a reset or a new one stops the old loops. */
   const current = useRef(0)
+  // The start whose answer was lost: what was asked, and the key it was sent with.
+  const unanswered = useRef<{ ask: string; key: string } | null>(null)
 
   const fetchModels = useCallback(() => {
     getAiImageModels()
@@ -179,7 +197,11 @@ export function useAiImageGeneration(open: boolean) {
     setTakes([])
     setHead({ kind: "working", generation: null })
     try {
-      const generation = await generateAiImage({ ...input, idempotencyKey: input.idempotencyKey ?? crypto.randomUUID() })
+      // A start whose answer never came may be running and paid for: the same ask again carries the same key.
+      const ask = JSON.stringify(input)
+      if (unanswered.current?.ask !== ask) unanswered.current = { ask, key: input.idempotencyKey ?? crypto.randomUUID() }
+      const generation = await generateAiImage({ ...input, idempotencyKey: unanswered.current.key })
+      unanswered.current = null
       if (!alive.current || current.current !== run) return generation
       const ids = takeIds(generation)
       const first = settledPhase(generation)
@@ -190,12 +212,13 @@ export function useAiImageGeneration(open: boolean) {
       ids.forEach((id) => { if (id !== generation.id || !first) void follow(id, run) })
       return generation
     } catch (err) {
+      if (startLeftNothing(err, AI_IMAGE_START_REFUSALS)) unanswered.current = null
       if (isLimitError(err)) {
         setHead({ kind: "idle" })
         return null
       }
       const retryAt = rateLimitedUntil(err)
-      // The hourly cap on starts: expected, said with when to try again; nothing was sent.
+      // The hourly cap on starts: expected, said with when to try again.
       if (retryAt !== undefined) {
         setHead({ kind: "failed", code: "rate_limited", retryAt })
         return null

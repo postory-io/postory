@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { useIntl } from "react-intl";
 import {
   eachDayOfInterval,
@@ -24,45 +24,7 @@ import { CalendarMonthCompactGrid } from "./CalendarMonthCompactGrid";
 import { isDayPast } from "@/components/post/scheduleTime";
 import type { CalendarPostItem } from "@/types/calendar";
 import type { PostFeedPatch } from "@/lib/calendarPostPatch";
-import { scrolledBy, towardEnd } from "@/lib/direction";
-
-
-/**
- * Which ends of a horizontal scroller still hide content. A narrow main (768 px
- * with the sidebar open) leaves the 7 x 110 px month grid wider than its box,
- * and an overlay scrollbar shows nothing: the fades and arrows say so.
- */
-function useHorizontalOverflow(enabled: boolean) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({ left: false, right: false });
-  const update = useCallback(() => {
-    const el = ref.current;
-    if (!el) return;
-    const left = scrolledBy(el) > 1;
-    const right = scrolledBy(el) + el.clientWidth < el.scrollWidth - 1;
-    setEdges((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
-  }, []);
-  useEffect(() => {
-    const el = ref.current;
-    if (!enabled || !el) return;
-    update();
-    el.addEventListener("scroll", update, { passive: true });
-    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
-    ro?.observe(el);
-    if (el.firstElementChild) ro?.observe(el.firstElementChild);
-    return () => {
-      el.removeEventListener("scroll", update);
-      ro?.disconnect();
-    };
-  }, [update, enabled]);
-  const scrollBy = useCallback((direction: 1 | -1) => {
-    const el = ref.current;
-    if (!el) return;
-    // About two day columns a step.
-    el.scrollBy({ left: towardEnd(direction * Math.max(el.scrollWidth / 7, 110) * 2), behavior: "smooth" });
-  }, []);
-  return { ref, edges, scrollBy };
-}
+import { useHorizontalOverflow } from "./useHorizontalOverflow";
 
 interface Props {
   currentDate: Date;
@@ -115,7 +77,8 @@ export function CalendarMonthView({
   }, [items]);
 
   // Equal-width 7-column grid from md; a phone gets the compact grid below.
-  const colTemplate = "repeat(7, minmax(110px, 1fr))";
+  // On a tablet a column may be narrower, so all seven days fit an upright one.
+  const colTemplate = "repeat(7, minmax(var(--month-col, 110px), 1fr))";
 
   const weekCount = days.length / 7;
 
@@ -134,10 +97,10 @@ export function CalendarMonthView({
     "absolute top-1 z-20 flex size-7 items-center justify-center rounded-lg border border-line2 bg-background text-muted-foreground hover:border-spot-text hover:text-spot-text cursor-pointer";
 
   return (
-    <div className="relative flex-1 min-h-0 flex flex-col">
-      <div ref={scrollerRef} data-testid="calendar-month-scroller" className="overflow-x-auto flex-1 flex flex-col min-h-0 border-l border-t border-line2">
+    <div className="relative flex-1 min-h-0 flex flex-col max-lg:[--month-col:80px] pointer-coarse:[--month-col:80px]">
+      <div ref={scrollerRef} data-testid="calendar-month-scroller" className="overflow-x-auto overflow-y-auto flex-1 flex flex-col min-h-0 border-l border-t border-line2">
         <div
-          className="grid border-b border-line2 bg-panel"
+          className="grid border-b border-line2 bg-panel pointer-coarse:sticky pointer-coarse:top-0 pointer-coarse:z-[25]"
           style={{ gridTemplateColumns: colTemplate }}
         >
           {days.slice(0, 7).map((d) => (

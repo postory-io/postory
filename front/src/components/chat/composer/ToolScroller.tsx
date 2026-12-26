@@ -137,7 +137,7 @@ function Arrow({ label, onClick, className, children }: { label: string; onClick
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
       className={cn(
-        "absolute inset-y-0 flex w-7 cursor-pointer items-center justify-center rounded-[10px] bg-glass-chip-hover text-ink transition-colors hover:bg-glass-line",
+        "tap-target absolute inset-y-0 flex w-7 cursor-pointer items-center justify-center rounded-[10px] bg-glass-chip-hover text-ink transition-colors hover:bg-glass-line",
         className,
       )}
     >

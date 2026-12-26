@@ -10,7 +10,7 @@ The web's "Recreate in 1080p" for an AI app: the same three upscalers, prices, w
   the row that has it), prices every upscaler on it, checks the chosen one takes it, the limits and the balance, and
   mints a chat-approved confirmation (kind :data:`KIND`) bound to the user, the grant, the video, the upscaler, the
   destination and the price;
-* :func:`start` spends it after the user's yes: a retry of the same token from the same grant answers the upscale it
+* :func:`start` spends it: a retry of the same token from the same grant answers the upscale it
   made (its key derived from the token and the grant) before the token is read; another request beside it is a
   mismatch; a token of another kind is refused unburnt. Answers as ``get_video_generation`` reads.
 """
@@ -22,21 +22,17 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from fastapi import HTTPException
 
-from app.mcp import confirm_store
+from app.mcp import confirm_store, paid_quote
 from app.mcp.errors import McpFailure, Unavailable
 from app.mcp.gates import require_writer
 from app.mcp.image_ops import _NO_FOLDER, _balance, _sent_folder
-from app.mcp.video_ops import _clip_kind, _coded, _session, _short, _too_many, rate_limited, read_row
+from app.mcp.video_ops import _clip_kind, _coded, _session, _short, _too_many, read_row
 from app.plans import FEATURE_VIDEO_EDITING
 from app.services.plan_limits import plan_features, trial_caps
 
 #: The confirmation kind: spendable by ``upscale_video`` only.
 KIND = "video_upscale"
 NAMESPACE_UPSCALE = uuid5(NAMESPACE_URL, "https://postory.io/mcp/upscale_video")
-QUOTE_NOTE = (
-    "Show the user each upscaler's price and time; call upscale_video with only the confirmation_token after an "
-    "explicit yes (another upscaler: quote again with it). With split_note, first tell the user what it says."
-)
 
 
 def key_for(token: str, grant_id=None) -> UUID:
@@ -60,8 +56,6 @@ def _refusal(exc: HTTPException) -> McpFailure:
     from app.services.videos.upscale import MESSAGES
 
     code = _coded(exc)
-    if code == "rate_limited":
-        return rate_limited(int((getattr(exc, "fields", None) or {}).get("retry_after") or 1))
     if code == "too_many_running":
         return _too_many()
     if code == "queue_unavailable":
@@ -92,9 +86,6 @@ def quote(caller, video_id: str, upscaler: Optional[str], folder: Optional[str])
 
             raise McpFailure(MESSAGES[pick["refusal"]], code=pick["refusal"], max_seconds=pick["max_seconds"],
                              upscalers=offer["upscalers"])
-        wait = jobs.hourly_wait(db, user.id)
-        if wait is not None:
-            raise rate_limited(wait)
         if jobs.open_count(db, user.id) >= jobs.RUNNING_LIMIT:
             raise _too_many()
         price = pick["price_credits"]
@@ -119,8 +110,9 @@ def quote(caller, video_id: str, upscaler: Optional[str], folder: Optional[str])
                 chosen.label, offer["video"]["seconds"], pick["part_seconds"], pick["parts"])) else {}),
             "upscalers": offer["upscalers"], "takes_seconds": pick["expected_seconds"],
             "confirmation_token": confirm_store.mint_chat_approved(record),
-            "expires_in": confirm_store.CONFIRM_TTL_SECONDS, "approval_status": confirm_store.NEEDS_CHAT_YES,
-            "note": QUOTE_NOTE, "hint_id": "upscale_quote",
+            "expires_in": confirm_store.CONFIRM_TTL_SECONDS, 
+            **paid_quote.approval(caller, show="each upscaler's price and time", tool="upscale_video", hint_id="upscale_quote",
+                                  more=" Another upscaler: quote again with it. With split_note, tell the user what it says."),
         }
     finally:
         db.close()

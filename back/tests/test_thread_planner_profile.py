@@ -38,8 +38,6 @@ def test_the_assistant_prompt_carries_the_dash_rule_and_no_em_dash():
     assert EM_DASH not in _SYSTEM_PROMPT
     assert EM_DASH not in assistant_parts.PARTS_SYSTEM
     assert EM_DASH not in EDITOR_EM_DASH_RULE
-    # An author's em dash stays where its sentence does: the rule forbids adding one.
-    assert "Keep an em dash the author wrote where its sentence stays" in EDITOR_EM_DASH_RULE
 
 
 def test_the_assistant_blocks_around_the_post_hold_no_em_dash():

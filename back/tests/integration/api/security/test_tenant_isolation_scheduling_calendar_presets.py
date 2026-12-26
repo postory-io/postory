@@ -62,7 +62,7 @@ def test_scheduled_post_delete_by_peer_returns_404(client, db, user, as_user, se
     assert response.status_code == 404
 
 
-def test_scheduled_post_publish_now_by_peer_returns_404(
+def test_scheduled_post_publish_now_by_peer_is_404_and_leaves_it_pending(
     client, db, user, as_user, second_user
 ):
     delivery = _peer_delivery(db, second_user)
@@ -72,15 +72,6 @@ def test_scheduled_post_publish_now_by_peer_returns_404(
     )
 
     assert response.status_code == 404
-
-
-def test_scheduled_post_publish_now_by_peer_leaves_status_unchanged(
-    client, db, user, as_user, second_user
-):
-    delivery = _peer_delivery(db, second_user)
-
-    client.post(f"/api/v1/scheduled-posts/{delivery.id}/publish-now", headers=as_user)
-
     db.expire(delivery)
     assert delivery.status == "pending"
 

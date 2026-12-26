@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { act } from "@testing-library/react";
 import { http, HttpResponse, type HttpHandler } from "msw";
 import { toast } from "sonner";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ELEMENT_WAIT_MS } from "@/components/elements/useElementImages";
 import { resetAiImageModelsCache } from "@/components/media/useAiImageModels";
@@ -72,6 +72,7 @@ async function held(prompt: string, onSubmit: Submit = async () => {}, kit: Http
   return field as HTMLTextAreaElement;
 }
 
+afterEach(() => { vi.useRealTimers(); });
 beforeEach(() => {
   localStorage.clear();
   resetAiImageModelsCache();

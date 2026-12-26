@@ -113,7 +113,7 @@ export function ActionReceiptLine({ receipt, accounts, onOpen, onUndo }: ActionR
         disabled={!onOpen}
         aria-label={formatMessage({ id: "studio.receipt.open", defaultMessage: "{action}. Show in the work panel" }, { action: text })}
         className={cn(
-          "group/receipt flex min-w-0 items-center gap-2 text-left",
+          "tap-target group/receipt flex min-w-0 items-center gap-2 text-left",
           onOpen && "cursor-pointer",
         )}
       >
@@ -135,7 +135,7 @@ export function ActionReceiptLine({ receipt, accounts, onOpen, onUndo }: ActionR
         <button
           type="button"
           onClick={() => onUndo(receipt)}
-          className="shrink-0 text-[11px] text-spot-text hover:underline"
+          className="tap-target shrink-0 text-[11px] text-spot-text hover:underline"
         >
           {formatMessage({ id: "studio.receipt.cancel", defaultMessage: "Cancel" })}
         </button>

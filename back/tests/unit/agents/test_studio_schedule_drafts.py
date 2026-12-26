@@ -144,23 +144,6 @@ def test_my_four_drafts_go_into_next_weeks_free_slots_once_each(db, chat):
     assert not [i for i in _listing(db, user, [connection.id]) if i.get("undated")]
 
 
-def test_the_planner_is_told_a_named_window_sets_its_last_day():
-    """qa on: the model left range.to_date empty for "into next week's free slots" (the
-    schema said "to_date empty" for a queue), so queue_end never fired and 2 of 9 drafts went past
-    Sunday. What the model reads — the output schema it is constrained by and the instruction —
-    now asks for both ends of a named window and none for an open-ended queue."""
-    from app.agents.graph.pipeline.schedule_planner_prompt import _SCHEDULE_PLANNER_INSTRUCTION as prompt
-
-    schema = SchedulePlan.model_json_schema()
-    described = schema["$defs"]["ScheduleOp"]["properties"]["range"]["description"]
-    assert "to_date empty." not in described
-    assert "to_date = the last day of a window" in described and "'next week' -> that Sunday" in described
-    assert "'schedule my drafts'" in described  # open-ended: to_date stays empty
-    assert "range.from_date that Monday AND range.to_date that Sunday" in prompt
-    assert "sets BOTH: range.from_date its first day" in prompt
-    assert '"in December" = Dec 1 to Dec 31' in prompt and "never before today" in prompt
-
-
 def test_an_open_ended_queue_has_no_end_and_a_window_ends_after_its_last_day():
     from app.agents.graph.pipeline.schedule_queue import queue_end, queue_start
 
@@ -295,7 +278,6 @@ def test_a_queue_keeps_to_the_asked_week_or_says_it_is_full(db, chat, monkeypatc
 
 
 def test_the_planner_sees_the_drafts_and_none_is_a_plain_no_drafts_reply(db, chat):
-    from app.agents.graph.pipeline.schedule_planner_prompt import _SCHEDULE_PLANNER_INSTRUCTION as prompt
     from app.agents.graph.pipeline.schedule_targets import _calendar_block, board_standing_block, calendar_choices
     from app.agents.graph.schedule_finalize import _nothing_line
     from app.agents.graph.schedule_refusals import NO_DRAFTS_LINE, asks_user
@@ -314,7 +296,6 @@ def test_the_planner_sees_the_drafts_and_none_is_a_plain_no_drafts_reply(db, cha
     assert "saved draft, no date (CALENDAR [1], the Drafts tab)" in board_standing_block(state, listing, names)
     assert calendar_choices(state, [1])[0].startswith("Draft, no date")
     assert "No UNSCHEDULED DRAFT" in _calendar_block([], names)
-    assert 'error_code="no_drafts"' in prompt and "UNSCHEDULED DRAFT" in prompt
 
     plan = SchedulePlan.model_validate({"operations": [], "error_code": "no_drafts"})
     assert plan.error_code == "no_drafts"

@@ -195,6 +195,10 @@ def is_mcp_delivery(row) -> bool:
 
 def mcp_delivery_denial(db: Session, row) -> str | None:
     """``None`` when the row may deliver, else a ``DENIAL_*`` code."""
+    from app.services.publish import added_comment
+
+    if added_comment.is_open(row):
+        return added_comment.denial(db, row)  # who added the comment, not who published the post
     if not is_mcp_delivery(row):
         return cloud_copies.delivery_denial(db, row)
     denied = DENIAL_DENIED

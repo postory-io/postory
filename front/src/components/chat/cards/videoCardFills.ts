@@ -10,6 +10,13 @@ export const VIDEO_CHOICE_CODES: ReadonlySet<string> = new Set(["reference_photo
 
 export type VideoChoiceWay = "draw" | "scene"
 
+/** Why, over a card that offers the two ways; without them the refusal's own words say what to change (`aiVideoFailureText`). */
+export function videoChoiceText(code: string, intl: IntlShape): string {
+  return code === "frame_with_references"
+    ? intl.formatMessage({ id: "ai_video.failed_frame_with_photos", defaultMessage: "A video can't start on a photo and also put photos into the scene. Pick a way below." })
+    : intl.formatMessage({ id: "ai_video.failed_scene_photo", defaultMessage: "This model can't put a photo into the scene. Pick a way below." })
+}
+
 function framePhoto(frame: ChatVideoFrame): ComposerPhoto | null {
   if (frame.kind === "chat_photo") return { kind: "chat_photo", photo: { id: frame.id, url: frame.url, ...(frame.n ? { n: frame.n } : {}) } }
   return frame.kind === "library" ? { kind: "library", assetId: frame.id, url: frame.url, name: "" } : null

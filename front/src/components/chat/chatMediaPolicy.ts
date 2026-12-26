@@ -46,8 +46,7 @@ const ALLOWED_MEDIA_HOSTS = [
  * Loopback names. Allowed unconditionally, including over plain http: a
  * request the victim's own browser makes to their own machine cannot reach an
  * attacker's log, so this is not an exfiltration channel — and it keeps local
- * dev and the e2e stack (MinIO stands in for R2 at `minio.e2e.localhost`)
- * rendering media in a production build.
+ * dev (MinIO stands in for R2 on a `*.localhost` name) rendering media.
  */
 const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"] as const;
 

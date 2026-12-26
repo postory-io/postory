@@ -1,4 +1,4 @@
-"""A trial or plan holds its channels and sells no more: ``get_me`` names no price for one, and a new
+"""An account holds its plan's channels and nobody is sold more: ``get_me`` names no price for one, and a new
 account's connect link says no channel is free before the user opens it."""
 
 from __future__ import annotations

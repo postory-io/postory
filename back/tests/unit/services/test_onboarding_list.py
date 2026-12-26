@@ -147,6 +147,3 @@ class TestNoStepIntoARemovedPage:
     def test_no_navigate_step_targets_a_removed_app_path(self, key, target):
         assert target.startswith("/"), key
         assert _removed_prefix(target) is None, f"{key} -> {target}"
-
-    def test_a_retired_step_key_is_no_step_the_list_accepts(self):
-        assert not {"paid_analysis", "assistant_question", "appeal_case", "first_draft", "account_created"} & ALL_ITEM_KEYS

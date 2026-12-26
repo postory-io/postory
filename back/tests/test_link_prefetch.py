@@ -179,7 +179,7 @@ async def test_a_route_that_skips_the_link_node_cancels_before_the_summary(extra
     start_link_prefetch(ctx)
     await asyncio.sleep(0)
     route_mapper(ctx, {"intent": intent})
-    await asyncio.sleep(0.4)
+    await asyncio.sleep(0)  # the cancel is delivered on the loop's next step
     assert extractor.summaries == 0 and extractor.unwound == 1
 
 
@@ -198,7 +198,7 @@ async def test_the_post_assistant_without_a_hand_off_cancels_it(extractor):
     await asyncio.sleep(0)
     assert _route(route_mapper(ctx, {"intent": "CONSULT"})) == "ASSIST"  # kept: it may hand off
     assert _route(pw.handoff_map_node(ctx, None)) == "DONE"
-    await asyncio.sleep(0.4)
+    await asyncio.sleep(0)  # the cancel is delivered on the loop's next step
     assert extractor.summaries == 0 and extractor.unwound == 1
 
 

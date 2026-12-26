@@ -59,7 +59,7 @@ const nextConfig: NextConfig = {
   // Inside a memory-bounded builder Next's "Running TypeScript" phase is the
   // build's memory peak: its checker worker runs while the build still holds
   // its compile. Everywhere
-  // else — local `next build`, dev, the e2e image — the variable is unset and
+  // else — local `next build`, dev — the variable is unset and
   // Next checks types as before. A type error still fails the prod image: it
   // fails the RUN before the build.
   typescript: {
@@ -274,6 +274,8 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "**.tiktokcdn-eu.com" },
       // Pinterest avatars and Pin images.
       { protocol: "https", hostname: "i.pinimg.com" },
+      // Snapchat Public Profile pictures.
+      { protocol: "https", hostname: "cf-st.sc-cdn.net" },
       // Discord server icons.
       { protocol: "https", hostname: "cdn.discordapp.com" },
       // X — avatars (pbs/abs).

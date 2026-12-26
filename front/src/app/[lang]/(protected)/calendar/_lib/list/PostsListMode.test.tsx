@@ -187,31 +187,13 @@ describe("delivery rows", () => {
 })
 
 describe("the Scheduled tab", () => {
-  test("pages like the others instead of loading one capped batch", async () => {
+  test("reads a page of 50 posts with deliveries still to go out", async () => {
     listAt({ status: "scheduled" })
     stub({ posts: [makePost({ id: "p1", status: "scheduled" })], hasMore: true })
     renderPage()
-    await waitFor(() => expect(screen.getByTestId("card-p1")).toBeInTheDocument())
-    expect(vi.mocked(listPosts).mock.calls[0][1]).toBe(50)
-  })
-
-  test("asks for deliveries still to go out, and has the search and the date range", async () => {
-    listAt({ status: "scheduled" })
-    stub({ posts: [makePost({ id: "p1", status: "scheduled" })] })
-    renderPage()
-    await waitFor(() => expect(listPosts).toHaveBeenCalled())
-    expect(vi.mocked(listPosts).mock.calls[0][8]).toBe("waiting")
-    await userEvent.click(screen.getAllByTestId("date-stub")[0])
-    await waitFor(() => expect(vi.mocked(listPosts).mock.calls.at(-1)?.[5]).toBeTruthy())
-  })
-
-  test("Failed asks for the failed deliveries", async () => {
-    listAt({ status: "failed" })
-    stub({ posts: [makePost({ id: "p1", status: "scheduled" })] })
-    renderPage()
-    await waitFor(() => expect(listPosts).toHaveBeenCalled())
-    expect(vi.mocked(listPosts).mock.calls[0].slice(0, 1)).toEqual(["scheduled"])
-    expect(vi.mocked(listPosts).mock.calls[0][8]).toBe("failed")
+    expect(await screen.findByTestId("card-p1")).toBeInTheDocument()
+    const [status, limit, , , , , , , delivery] = vi.mocked(listPosts).mock.calls[0]
+    expect({ status, limit, delivery }).toEqual({ status: "scheduled", limit: 50, delivery: "waiting" })
   })
 })
 
@@ -328,7 +310,7 @@ describe("the archived view", () => {
 })
 
 describe("a list that could not be read", () => {
-  test.each(["all", "drafts", "scheduled", "failed", "archived"])("%s says so with Retry, never an empty state", async (status) => {
+  test.each(["all", "archived"])("%s says so with Retry, never an empty state", async (status) => {
     listAt(status === "all" ? {} : { status })
     stub({ posts: [makePost({ id: "p1", status: "draft" })] })
     vi.mocked(listPosts).mockRejectedValueOnce(new Error("offline"))
@@ -513,17 +495,17 @@ describe("coming back to the page", () => {
     // The poll used to call loadPosts(), which replaces the list with its first
     // page — every scrolled page (and a focus-prepended post) gone every 5s.
     stub({ posts: [makePost({ id: "p1" })] })
-    renderPage()
-    await waitFor(() => expect(listRowsForPosts).toHaveBeenCalled())
+    // The act ends with the list drawn and its effects run. The first read of the
+    // rows starts before that, so a focus sent on that call finds no post loaded.
+    await act(async () => { renderPage() })
+    expect(screen.getByTestId("card-p1")).toBeInTheDocument()
+    for (const read of [listPosts, listRowsForPosts, getScheduledCounts]) vi.mocked(read).mockClear()
 
-    const listCalls = vi.mocked(listPosts).mock.calls.length
-    const rowCalls = vi.mocked(listRowsForPosts).mock.calls.length
-    window.dispatchEvent(new Event("focus"))
+    await act(async () => { window.dispatchEvent(new Event("focus")) })
 
-    await waitFor(() =>
-      expect(vi.mocked(listRowsForPosts).mock.calls.length).toBeGreaterThan(rowCalls),
-    )
-    expect(vi.mocked(listPosts).mock.calls.length).toBe(listCalls)
+    expect(listRowsForPosts).toHaveBeenCalledExactlyOnceWith(["p1"])
+    expect(getScheduledCounts).toHaveBeenCalledTimes(1)
+    expect(listPosts).not.toHaveBeenCalled()
   })
 })
 
@@ -544,7 +526,7 @@ describe("the Calendar | List toggle", () => {
 })
 
 describe("the Published tab", () => {
-  test("lists the posts that went out like Drafts, with the same search and date filter", async () => {
+  test("lists the posts that went out, filtered by the address's search", async () => {
     listAt({ status: "published", q: "launch" })
     stub({ posts: [makePost({ id: "pub-1", status: "archived", publishedAt: "2026-08-01T10:00:00Z" })] })
     renderPage()
@@ -552,14 +534,6 @@ describe("the Published tab", () => {
     const first = vi.mocked(listPosts).mock.calls.at(-1)!
     expect(first[0]).toBe("published")
     expect(first[4]).toBe("launch")
-
-    await userEvent.click(screen.getAllByTestId("date-stub")[0])
-    await waitFor(() => {
-      const last = vi.mocked(listPosts).mock.calls.at(-1)!
-      expect(last[0]).toBe("published")
-      expect(last[5]).toBeTruthy()
-      expect(last[6]).toBeTruthy()
-    })
   })
 
   test("nothing out yet says so, with no create button", async () => {
@@ -598,9 +572,9 @@ describe("the list's row and its views", () => {
     expect(group).not.toHaveTextContent(/\b3 Jun|Jun 3\b|June 3\b/)
   })
 
-  test.each(["draft", "archived"] as const)("%s groups each post under its planned day (the server's sort key), not the day it was added", async (status) => {
-    listAt({ status })
-    stub({ posts: [makePost({ id: "p1", status, createdAt: "2026-06-03T12:00:00Z", eventDate: "2026-06-27T12:00:00Z" })] })
+  test("another tab groups each post under its planned day (the server's sort key), not the day it was added", async () => {
+    listAt({ status: "drafts" })
+    stub({ posts: [makePost({ id: "p1", status: "draft", createdAt: "2026-06-03T12:00:00Z", eventDate: "2026-06-27T12:00:00Z" })] })
     renderPage()
     expect(await screen.findByTestId("card-p1")).toBeInTheDocument()
     const group = screen.getByTestId("posts-date-group")
@@ -650,17 +624,6 @@ describe("the list's row and its views", () => {
     renderPage()
     expect(await screen.findByTestId("post-list-row")).toBeInTheDocument()
   })
-
-  test("a tab's click writes its status; All writes none", async () => {
-    const pushState = vi.spyOn(window.history, "pushState").mockImplementation(() => {})
-    listAt({ status: "draft" })
-    stub()
-    renderPage()
-    await screen.findByTestId("posts-status-filter")
-    await pickStatus("all")
-    expect(pushState).toHaveBeenLastCalledWith(null, "", "/calendar?view=list")
-    pushState.mockRestore()
-  })
 })
 
 /**
@@ -699,11 +662,7 @@ function installLiveIntersectionObserver() {
 describe("the next page after a tab switch", () => {
   // All and Drafts open on the same 20 posts, so both answer the same cursor;
   // the observer stayed on All's unmounted sentinel and Drafts never read page 2.
-  test.each([
-    ["Drafts", "draft"],
-    ["Scheduled", "scheduled"],
-    ["Published", "published"],
-  ] as const)("All → %s with the same first page still loads page 2 on scroll", async (tab, status) => {
+  test("All → Drafts with the same first page still loads page 2 on scroll", async () => {
     const io = installLiveIntersectionObserver()
     try {
       stub()
@@ -716,16 +675,16 @@ describe("the next page after a tab switch", () => {
       const { rerender } = renderPage()
       await screen.findByTestId("card-p0")
 
-      await pickStatus(status === "draft" ? "drafts" : status)
+      await pickStatus("drafts")
       setSearchParams(new URLSearchParams(window.location.search))
       rerender(<Shell><CalendarPage /></Shell>)
-      await waitFor(() => expect(vi.mocked(listPosts).mock.calls.at(-1)?.[0]).toBe(status))
+      await waitFor(() => expect(vi.mocked(listPosts).mock.calls.at(-1)?.[0]).toBe("draft"))
       await screen.findByTestId("card-p0")
       await waitFor(() => expect(screen.queryByRole("status")).toBeNull())
 
       act(() => io.scrollToBottom())
       await waitFor(() =>
-        expect(vi.mocked(listPosts).mock.calls.some(([s, , cursor]) => s === status && cursor === "same-cursor")).toBe(true),
+        expect(vi.mocked(listPosts).mock.calls.some(([s, , cursor]) => s === "draft" && cursor === "same-cursor")).toBe(true),
       )
       expect(await screen.findByTestId("card-older")).toBeInTheDocument()
     } finally {

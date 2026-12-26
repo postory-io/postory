@@ -87,6 +87,15 @@ SUPERSEDED_NOTE = (
     "later: tell the user it is published there, never that it failed or was "
     "not posted. Do not publish it again. list_published has its permalink."
 )
+#: What a delivery that went out still has to tell its owner, by its ``delivery_note``
+#: (``async_delivery.SHOWN_NOTES``); the app says the same on the post's row.
+DELIVERY_NOTES = {
+    "thumbnail_refused": (
+        "YouTube did not accept the cover, so the video shows a frame YouTube picked. Tell the user: a "
+        "channel can have its own covers once its phone number is verified in YouTube Studio; then they can "
+        "set the cover there. Do not publish the video again for it."
+    ),
+}
 RECONNECT_NOTE = (
     " The {platform} account must be reconnected first: show the user "
     "reconnect_url and hint, then call preflight_publish again once they have."
@@ -169,6 +178,10 @@ def outcome_body(dispatch: dict, status: Optional[dict]) -> dict:
             body["credits"] = dispatch["credits"]
         note = SUCCESS_NOTE if body["permalink"] else SUCCESS_NO_LINK_NOTE
         body["note"] = note.format(platform=name)
+        extra = DELIVERY_NOTES.get(status.get("delivery_note"))
+        if extra:
+            body["delivery_note"] = status["delivery_note"]
+            body["note"] += f" {extra}"
         if not body["permalink"]:
             body["hint_id"] = "published_no_link"
         return body

@@ -1,9 +1,8 @@
-"""TikTok's review starts with "AI-generated content" on for an AI-made video.
+"""TikTok's AI-generated label goes on by itself for an AI-made video.
 
-``GET /api/posts/{post}/tiktok/{account}/preview`` answers ``defaults.is_aigc``: true when
-the post's TikTok media holds a video whose library file came from AI video generation
-(``media_assets.source = 'ai'``, a video mime); an uploaded video, an AI image or a file
-with no library row starts it off. The creator still picks (the confirm takes their value).
+``tiktok_delivery.holds_ai_video``: a video whose library file came from AI video generation
+(``media_assets.source = 'ai'``, a video mime); an uploaded video, an AI image or a file with no
+library row leaves it off. The owner's own choice wins either way (``resolve``).
 """
 
 from __future__ import annotations
@@ -13,8 +12,8 @@ import uuid
 import pytest
 
 from app.models.media_asset import MediaAsset
-from app.services.publish import tiktok_consent as consent
-from tests.factories import make_connection, make_post, make_post_media, make_user
+from app.services.publish import tiktok_delivery
+from tests.factories import make_post, make_post_media, make_user
 
 pytestmark = pytest.mark.db
 
@@ -45,20 +44,17 @@ def _post_with(db, user, *, source: str | None, media_type: str = "video", mime:
 def test_holds_ai_video(db, source, media_type, mime, expected):
     user = make_user(db)
     _, media = _post_with(db, user, source=source, media_type=media_type, mime=mime)
-    assert consent.holds_ai_video(db, [media]) is expected
+    assert tiktok_delivery.holds_ai_video(db, [media]) is expected
 
 
-@pytest.mark.parametrize(("source", "expected"), [("ai", True), ("upload", False)])
-async def test_the_preview_answers_the_default(db, monkeypatch, source, expected):
-    from app.api.routes import posts_tiktok
+@pytest.mark.parametrize(("chosen", "ai_video", "sent"), [
+    (None, True, True), (None, False, False), (False, True, False), (True, False, True)])
+def test_the_owners_choice_wins(chosen, ai_video, sent):
+    from types import SimpleNamespace
 
-    monkeypatch.setattr(posts_tiktok.plan_limits, "require_connection_active", lambda *a, **k: None)
-    user = make_user(db)
-    conn = make_connection(db, user, platform="tiktok", platform_username="creator", granted_scopes="video.upload")
-    post, media = _post_with(db, user, source=source)
-    db.commit()
+    from app.services.networks.settings_models import TikTokSettings
 
-    body = await posts_tiktok.preview(post.id, conn.id, user, db)
-
-    assert [m["id"] for m in body["media"]] == [str(media.id)]
-    assert body["defaults"] == {"is_aigc": expected}
+    options = tiktok_delivery.resolve(
+        TikTokSettings(post_mode="MEDIA_UPLOAD", is_aigc=chosen),
+        [SimpleNamespace(media_type="video", duration_seconds=4.0)], {}, ["video.upload"], ai_video=ai_video)
+    assert options.is_aigc is sent

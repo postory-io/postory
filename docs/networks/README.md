@@ -24,7 +24,8 @@ TikTok is the exception: it always needs your own app ([tiktok.md](tiktok.md)).
 | Pinterest | yes | for image Pins (Pinterest fetches the image) | [pinterest.md](pinterest.md) |
 
 Still being finished (the code is in this repository, but it has not been proven on a live account yet; expect
-rough edges): [Google Business Profile](google-business.md). It appears in Channels as soon as its keys are in `.env`.
+rough edges): [Google Business Profile](google-business.md) and [Snapchat](snapchat.md). Each appears in Channels as
+soon as its keys are in `.env`.
 
 ## The callback address
 

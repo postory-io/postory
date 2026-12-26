@@ -217,7 +217,7 @@ def _load_accounts(caller) -> dict:
                 "display_name": conn.platform_display_name,
                 "is_default": chosen is not None and conn.id == chosen.id,
                 "can_publish": reason is None,
-                # A channel paused until paid for is never listed (
+                # A channel paused past the plan's channels is never listed (
                 # `owned_connections` leaves it out); the key stays
                 # for the clients that read it.
                 "suspended": False,
@@ -266,7 +266,7 @@ async def list_accounts() -> dict:
 
     Per account: `connection_id` (also `id`), `platform`,
     `handle`, `label` (name it so to the user), `display_name`,
-    `suspended` ([$always false: a channel paused until paid for is not listed|always false$]), `needs_reconnect`, `can_publish` with a `reason`
+    `suspended` ([$always false: a channel paused past the plan's channels is not listed|always false$]), `needs_reconnect`, `can_publish` with a `reason`
     code when false, and `limits`: what one post may hold there (`text_max` in
     `text_unit`; with a paid tier unread also `text_advice`: write for it
     unless the user has Premium; `links_max`, `max_parts`, `media`;
@@ -343,8 +343,8 @@ async def get_archive_summary(connection_id: ConnectionId = None) -> dict:
 @mcp_tool(scope=SCOPE_READ, tool_class=ToolClass.READ, title="Show this connection's permissions")
 # The plan, channels and storage parts, and ``set_renewal``, are the selling edition's alone (``tools_renewals``).
 @model_facts.doc(sold=sold(", `plan`: plan or trial, `access`, `trial_available`, spendable `credits_available`, X posts "
-                           "left; `channels`: paid, paused, renewal; `storage`: library space (`set_renewal` cancels or "
-                           "resumes each)"))
+                           "left; `channels`: connected, limit, paused; `storage`: library space (`set_renewal` cancels or "
+                           "resumes the plan or space)"))
 async def get_me() -> dict:
     """Who this connection is: the user id, the user's `timezone` (IANA; times they say are on it), the permissions (scopes) it holds (a call outside them is refused `scope_required`), for an API key its name and kind (`key`; null for an AI app), `notifications`: email and Telegram alert switches (`update_notification_settings`)[[sold]]. Free."""
     from app.mcp import notification_ops, tools_renewals

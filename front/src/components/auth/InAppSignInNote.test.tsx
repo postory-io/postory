@@ -96,7 +96,7 @@ describe("InAppSignInNote", () => {
   });
 
   it("in the Google app on iPhone holds only the X tap: Google sign-in works there", async () => {
-    // 3 of 13 who tapped X in Google's iPhone app since 09-01 reached our callback.
+    // X often does not come back to Google's iPhone app; Google sign-in does.
     asBrowser(GOOGLE_APP_IOS);
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });

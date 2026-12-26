@@ -14,8 +14,8 @@ the claim, the cancel and the finish are compare-and-set on the state. ``queued`
 state expires, after ``TERMINAL_TTL`` (Celery's old ``result_expires``).
 
 A slot token starting ``sync:`` is work the API itself runs while holding the
-session's slot (Customize post preparing its chat before it enqueues the turn):
-``running`` while its heartbeat lives (``agent_task_liveness.stale_reason``).
+session's slot: ``running`` while its heartbeat lives
+(``agent_task_liveness.stale_reason``). No route takes one now.
 """
 
 from __future__ import annotations
@@ -85,16 +85,15 @@ def make_payload(task_id: str, session_id: str, user_id: str, message: str,
     })
 
 
+def model_of(task_id: str) -> Optional[str]:
+    """The model slug the turn was queued with, while its record is kept."""
+    return json.loads(get_redis().hget(state_key(task_id), "payload") or "{}").get("model_slug")
+
+
 _ENQUEUE = """
 if redis.call('EXISTS', KEYS[3]) == 1 then return -2 end
 if redis.call('LLEN', KEYS[2]) >= tonumber(ARGV[4]) then return -1 end
 if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end
-if ARGV[5] ~= '' then
-  if redis.call('GET', KEYS[4]) ~= ARGV[5] then return -3 end
-  local ttl = redis.call('TTL', KEYS[4])
-  if ttl < 1 then ttl = tonumber(ARGV[6]) end
-  redis.call('SET', KEYS[4], ARGV[7], 'EX', ttl)
-end
 redis.call('HSET', KEYS[1], 'state', 'queued', 'session_id', ARGV[2], 'user_id', ARGV[3], 'payload', ARGV[1])
 redis.call('LPUSH', KEYS[2], ARGV[1])
 return 1
@@ -111,20 +110,16 @@ def has_room() -> bool:
     return not refused and int(length) < TURN_QUEUE_MAX
 
 
-def enqueue(payload: str, *, swap_slot_from: str | None = None) -> None:
-    """Record the turn ``queued`` and push it, in one script. ``swap_slot_from``: the
-    ``sync:`` token the API held the session's slot with while it prepared the chat;
-    the slot passes to the turn in the same script. Raises ``TurnQueueFull``."""
+def enqueue(payload: str) -> None:
+    """Record the turn ``queued`` and push it, in one script. Raises ``TurnQueueFull``."""
     data = json.loads(payload)
     task_id, session_id = data["task_id"], data["session_id"]
     result = int(get_redis().eval(
-        _ENQUEUE, 4, state_key(task_id), QUEUE_KEY, REFUSE_KEY, f"task:session:{session_id}",
-        payload, session_id, data["user_id"], TURN_QUEUE_MAX, swap_slot_from or "", TASK_TTL, task_id,
+        _ENQUEUE, 3, state_key(task_id), QUEUE_KEY, REFUSE_KEY,
+        payload, session_id, data["user_id"], TURN_QUEUE_MAX,
     ))
     if result in (-1, -2):
         raise TurnQueueFull("refused" if result == -2 else "full")
-    if result == -3:
-        raise RuntimeError(f"slot of session {session_id} no longer held by {swap_slot_from}")
     if result == 0:
         logger.warning("[TURN_QUEUE] turn %s already enqueued", task_id)
     else:

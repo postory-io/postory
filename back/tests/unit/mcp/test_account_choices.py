@@ -4,12 +4,12 @@
   ``x-postory-options`` (Pinterest's ``board_id``) as ``account_choices``, read
   live through the provider; a failed read keeps the rules and names what
   failed in that field's entry; the served schema points at ``account_choices``,
-  never the web session's path, and leaves out the creator's own fields.
+  never the web session's path.
 * ``create_account_choice`` makes one through the provider, answers a choice of
   that name already there (any case) as ``already_exists``, refuses a field that
   takes none (``capability_unsupported``) and a dead sign-in (``reconnect_required``).
-* ``network_settings`` refuses a field the creator picks on Postory's review
-  screen (``creator_preview``); ``null`` passes.
+* TikTok's settings are set on a draft like any network's; its audience, never
+  chosen, is asked of the user.
 * A ``setting_required`` preflight issue says how to fill it.
 
 The provider's network calls are faked: no request leaves the test.
@@ -88,7 +88,7 @@ async def _create(**kw):
 # --------------------------------------------------------------------------- #
 # The served schema
 # --------------------------------------------------------------------------- #
-def test_the_served_schema_points_at_account_choices_and_hides_creator_fields():
+def test_the_served_schema_points_at_account_choices():
     from app.mcp.platform_rules_ops import rules
 
     pin = rules("pinterest")["settings_schema"]["properties"]
@@ -96,8 +96,8 @@ def test_the_served_schema_points_at_account_choices_and_hides_creator_fields():
     # The web composer's own schema still names its path.
     assert PROVIDERS["pinterest"].settings_schema()["properties"]["board_id"]["x-postory-options"].startswith("/api/")
     tik = rules("tiktok")["settings_schema"]
-    assert set(tik["properties"]) == {"post_type"}
-    assert not set(PROVIDERS["tiktok"].creator_preview_keys()) & set(tik.get("required") or [])
+    assert tik["properties"]["privacy_level"]["x-postory-options"] == "account_choices"
+    assert set(tik["properties"]) == PROVIDERS["tiktok"].setting_keys()
 
 
 # --------------------------------------------------------------------------- #
@@ -108,31 +108,6 @@ async def test_rules_for_an_account_list_its_choices(db, fake_redis, accounts, b
     out = await _rules(platform="pinterest", connection_id=str(pin.id))
     assert out["account_choices"] == {"board_id": {"options": BOARDS, "can_create": True}}
     assert out["text"]["limit"] == 500
-
-
-async def test_tiktok_rules_name_the_creator_choices_and_where_they_are_picked(db, fake_redis, accounts, boards):
-    _, _, tik, _ = accounts
-    keys = list(PROVIDERS["tiktok"].creator_preview_keys())
-    assert {"privacy_level", "allow_comment"} <= set(keys)
-    for out in (await _rules(platform="tiktok"), await _rules(platform="tiktok", connection_id=str(tik.id))):
-        creator = out["creator_choices"]
-        assert creator["fields"] == keys and not set(keys) & set(out["settings_schema"]["properties"])
-        assert "preview_url" in creator["note"] and "review screen" in creator["note"]
-        assert all(key in creator["note"] for key in keys)
-
-
-async def test_a_network_with_no_creator_choices_has_no_key(db, fake_redis, accounts, boards):
-    _, pin, _, x = accounts
-    assert "creator_choices" not in await _rules(platform="x", connection_id=str(x.id))
-    assert "creator_choices" not in await _rules(platform="pinterest", connection_id=str(pin.id))
-
-
-def test_creator_choices_read_as_routes_on_rest():
-    from app.api.v1_rest_text import rest_text
-    from app.mcp.platform_rules_ops import rules
-
-    creator = rest_text(rules("tiktok"))["creator_choices"]
-    assert "POST /api/v1/drafts/{post_id}/schedule" in creator["note"] and "schedule_draft" not in creator["note"]
 
 
 async def test_rules_without_an_account_say_none_is_listed(db, fake_redis, accounts, boards):
@@ -279,26 +254,23 @@ def test_create_is_a_publish_class_write():
 # --------------------------------------------------------------------------- #
 # network_settings: the creator's own fields
 # --------------------------------------------------------------------------- #
-async def test_a_creator_field_is_refused_and_null_passes(db, fake_redis, accounts):
+async def test_tiktoks_choices_are_set_on_a_draft_and_the_audience_is_asked_of_the_user(db, fake_redis, accounts, boards):
     from app.mcp.tools_drafts import create_draft, update_draft
+    from app.mcp.tools_publish import preflight_publish
 
     _, _, tik, _ = accounts
+    tik.granted_scopes = "video.publish video.upload"
+    db.commit()
     draft = (await create_draft(parts=[{"text": "Clip"}], connection_ids=[str(tik.id)]))["draft"]
-    body = await _refused(update_draft, post_id=draft["id"], network_settings={
+    asked = await preflight_publish(post_id=draft["id"])
+    issue = next(i for i in asked["issues"] if i["code"] == "setting_required")
+    assert issue["setting"] == "privacy_level" and "Ask the user" in issue["note"]
+    assert "account_choices.privacy_level" in issue["hint"]
+    ok = await update_draft(post_id=draft["id"], network_settings={
         str(tik.id): {"privacy_level": "PUBLIC_TO_EVERYONE", "allow_comment": True}})
-    assert body["code"] == "creator_preview" and body["fields"] == ["privacy_level", "allow_comment"]
-    body = await _refused(create_draft, parts=[{"text": "Clip"}], connection_ids=[str(tik.id)],
-                          network_settings={str(tik.id): {"is_aigc": True}})
-    assert body["code"] == "creator_preview"
-    ok = await update_draft(post_id=draft["id"], network_settings={str(tik.id): {"privacy_level": None,
-                                                                                    "post_type": "photo"}})
-    assert ok["draft"]["post_type"] == "photo"
-
-
-def test_creator_preview_is_a_422_on_rest():
-    from app.api.v1_invoke import STATUS_BY_CODE
-
-    assert STATUS_BY_CODE["creator_preview"] == 422
+    assert ok["draft"]["network_settings"] == {"privacy_level": "PUBLIC_TO_EVERYONE", "allow_comment": True}
+    again = await preflight_publish(post_id=draft["id"])
+    assert "setting_required" not in [i["code"] for i in again["issues"]]
 
 
 # --------------------------------------------------------------------------- #
@@ -320,27 +292,6 @@ def test_a_missing_choice_issue_says_where_its_ids_are():
     assert rows[0]["hint_id"] == "pick_account_choice" and "account_choices" in rows[0]["hint"]
     assert rows[0]["network"] == "pinterest" and rows[0]["setting"] == "board_id"
     assert rows[1]["hint_id"] == "fill_setting" and "network_settings" in rows[1]["hint"]
-
-
-async def test_a_tiktok_post_hands_its_user_the_page_that_confirms_it(db, fake_redis, accounts):
-    """``preflight_publish`` and ``schedule_draft`` both carry the link and say it is the
-    user's step: a model neither edits a sound draft nor calls again."""
-    from app.mcp.tools_publish import preflight_publish, schedule_draft
-
-    user, _pin, tik, _x = accounts
-    post = make_post(db, user, content="clip", social_connection_id=tik.id)
-    make_post_media(db, post, media_type="video", mime_type="video/mp4", duration_seconds=10)
-    db.commit()
-
-    checked = await preflight_publish(post_id=str(post.id), connection_id=str(tik.id))
-    at = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()
-    refused = await _refused(schedule_draft, post_id=str(post.id), connection_id=str(tik.id), scheduled_at=at)
-    [now], [later] = ([i for i in body["issues"] if i["code"] == "tiktok_consent_required"]
-                      for body in (checked, refused))
-    for body in (now, later):
-        assert f"/calendar/tiktok?post={post.id}" in body["preview_url"], body
-        assert "give the user preview_url" in body["hint"]
-    assert "at=" in later["preview_url"]
 
 
 async def test_a_preview_network_not_open_to_the_user_is_refused(db, fake_redis, monkeypatch, boards):

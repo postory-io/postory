@@ -289,8 +289,14 @@ async def caller_is_chatgpt() -> bool:
 
 
 async def _told(result):
-    """The handshake's answer, :data:`CHATGPT_MENTION` first, for ChatGPT."""
-    if result is None or not await caller_is_chatgpt():
+    """The handshake's answer: :data:`CHATGPT_MENTION` first for ChatGPT; at Claude's listing, without the words about
+    what is not served there."""
+    if result is None:
+        return result
+    if claude_catalog.directory_request():
+        return result.model_copy(update={"instructions": claude_catalog.rewrite(
+            result.instructions, claude_catalog.DIRECTORY_INSTRUCTIONS)})
+    if not await caller_is_chatgpt():
         return result
     return result.model_copy(update={"instructions": f"{CHATGPT_MENTION}\n\n{result.instructions or ''}".strip()})
 

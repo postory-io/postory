@@ -228,6 +228,65 @@ describe("BackdropDialog", () => {
     expect(apply()).toBeEnabled()
   })
 
+  /** The image service: one start, whose status reads `made` say when it is drawn. */
+  function servesDrawing(made: () => boolean) {
+    const generation = () => ({
+      id: "g1", status: made() ? "succeeded" : "queued", error_code: null, post_id: null, model: "banana", aspect: "16:9", prompt: "",
+      price_credits: 14, credits_charged: made() ? 14 : 0, media: null, created_at: "2026-12-22T00:00:00Z",
+      asset_id: made() ? "ai1" : null, asset_url: made() ? "https://cdn.test/ai1.jpg" : null,
+    })
+    server.use(
+      http.get(api("/api/images/models"), () => HttpResponse.json(MODELS)),
+      http.post(api("/api/images/generate"), () => HttpResponse.json(generation())),
+      http.get(api("/api/images/generations/:id"), () => HttpResponse.json(generation())),
+    )
+  }
+
+  it("keeps the background picked after a drawn one, through another category and back", async () => {
+    elements.value.items = [element("Mia", "character", [file("mia")])]
+    elements.value.create.mockResolvedValue({})
+    serve()
+    servesDrawing(() => true)
+    open()
+    const user = userEvent.setup()
+    await opened()
+    await user.click(await screen.findByTestId("backdrop-generate-tile"))
+    await user.type(screen.getByRole("textbox", { name: "Describe the background" }), "calm green hills{Enter}")
+    await waitFor(() => expect(screen.getByTestId("backdrop-preview-background")).toHaveAttribute("src", "https://cdn.test/ai1.jpg"))
+    await user.click(screen.getByRole("button", { name: "Ocean" }))
+    await user.click(screen.getByRole("radio", { name: "Character" }))
+    await user.click(screen.getByRole("radio", { name: "Brand" }))
+    expect(screen.getByTestId("backdrop-generate")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Ocean" })).toHaveAttribute("aria-pressed", "true")
+    expect(elements.value.create).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps a background drawn while its line was closed under the words typed for it", async () => {
+    // The 2 s before a poll, cut to a few ms; every other timer runs as it is.
+    const real = globalThis.setTimeout
+    vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, ms?: number) =>
+      real(run, ms === 2000 ? 10 : ms)) as typeof setTimeout)
+    elements.value.create.mockResolvedValue({})
+    serve()
+    let made = false
+    let read = 0
+    servesDrawing(() => { if (made) read += 1; return made })
+    open()
+    const user = userEvent.setup()
+    await opened()
+    await user.click(await screen.findByTestId("backdrop-generate-tile"))
+    await user.type(screen.getByRole("textbox", { name: "Describe the background" }), "calm green hills{Enter}")
+    await screen.findByText("Drawing your background…")
+    await user.click(screen.getByTestId("backdrop-generate-tile"))
+    expect(screen.queryByTestId("backdrop-generate")).not.toBeInTheDocument()
+    made = true
+    await waitFor(() => expect(read).toBeGreaterThan(0))
+    await user.click(screen.getByTestId("backdrop-generate-tile"))
+    await waitFor(() => expect(elements.value.create).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "calm green hills", assetIds: ["ai1"] })))
+    expect(screen.getByTestId("backdrop-preview-background")).toHaveAttribute("src", "https://cdn.test/ai1.jpg")
+  })
+
   it("offers only an upload where no image model is set up", async () => {
     serve()
     open()

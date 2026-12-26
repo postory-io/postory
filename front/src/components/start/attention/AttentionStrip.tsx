@@ -6,8 +6,7 @@ import { useIntl } from "react-intl";
 
 import { BTN_GHOST, BTN_SM, FOCUS, HAIR_T, HOME_CARD } from "@/components/cards/cardStyles";
 import { ConnectAccountsModal } from "@/components/connectors/ConnectAccountsModal";
-import { PlatformConnectModal } from "@/components/connectors/PlatformConnectModal";
-import { connectKeyFor, type ConnectKey } from "@/lib/connectablePlatforms";
+import { reconnectChannel, type ReconnectTarget } from "@/components/connectors/reconnect";
 import { cn } from "@/lib/utils";
 
 import { AttentionRow } from "./AttentionRow";
@@ -20,7 +19,7 @@ const CHIP_TONE = {
   broken: "bg-block/10 text-block-text inset-ring inset-ring-block/30 hover:bg-block/15",
   waiting: "bg-wait/10 text-wait-text inset-ring inset-ring-wait/30 hover:bg-wait/15",
 } as const;
-const CHIP = "flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium transition-colors";
+const CHIP = "tap-target flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium transition-colors";
 
 interface AttentionStripProps {
   attention: AttentionState;
@@ -34,14 +33,13 @@ interface AttentionStripProps {
  * its own title ("Reconnect @v to keep publishing"), several say their count;
  * below sm the count alone. A click opens every notice as a list under the
  * chip, each with its action (capped at `min(60dvh, 420px)`, it scrolls).
- * `data-ready` says the first read answered (e2e).
+ * `data-ready` says the first read answered (tests wait on it).
  */
 export function AttentionStrip({ attention, onConnected }: AttentionStripProps) {
   const intl = useIntl();
   const t = useDashboardIntl();
   const { items, ready, failed, refresh, resendState, resendError, resend } = attention;
   const [open, setOpen] = useState(false);
-  const [reconnect, setReconnect] = useState<ConnectKey | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
   const boxRef = useRef<HTMLElement>(null);
   const chipRef = useRef<HTMLButtonElement>(null);
@@ -75,9 +73,9 @@ export function AttentionStrip({ attention, onConnected }: AttentionStripProps) 
     resendState,
     resendError,
     onResend: () => void resend(),
-    onReconnect: (platform: string, authVariant?: string | null) => {
+    onReconnect: ({ platform, authVariant, connectionId }: ReconnectTarget) => {
       closeToChip();
-      setReconnect(connectKeyFor(platform, authVariant));
+      reconnectChannel({ platform, authVariant, connectionId }, "start_attention", onConnected);
     },
     onConnect: () => {
       closeToChip();
@@ -144,17 +142,17 @@ export function AttentionStrip({ attention, onConnected }: AttentionStripProps) 
           className={cn(CHIP, CHIP_TONE[broken ? "broken" : "waiting"], FOCUS)}
         >
           <TriangleAlert aria-hidden className="size-4 shrink-0" />
-          {/* Phones: the icon and the number (the words read out); from sm one notice's title, or the count. */}
-          <span aria-hidden className="tabular-nums sm:hidden">{items.length}</span>
+          {/* Phones: the icon and the number (the words read out); from md one notice's title, or the count. */}
+          <span aria-hidden className="tabular-nums md:hidden">{items.length}</span>
           {items.length === 1 ? (
             <>
-              <span className="min-w-0 truncate max-sm:hidden sm:max-w-[22rem]">{items[0].title}</span>
-              <span className="sr-only sm:hidden">{count}</span>
+              <span className="min-w-0 truncate max-md:hidden md:max-w-[22rem]">{items[0].title}</span>
+              <span className="sr-only md:hidden">{count}</span>
             </>
           ) : (
-            <span className="min-w-0 truncate max-sm:sr-only">{count}</span>
+            <span className="min-w-0 truncate max-md:sr-only">{count}</span>
           )}
-          <ChevronDown aria-hidden className={cn("size-3.5 shrink-0 transition-transform max-sm:hidden", open && "rotate-180")} />
+          <ChevronDown aria-hidden className={cn("size-3.5 shrink-0 transition-transform max-md:hidden", open && "rotate-180")} />
         </button>
       ) : null}
 
@@ -188,20 +186,6 @@ export function AttentionStrip({ attention, onConnected }: AttentionStripProps) 
         <span className="sr-only" role="status" aria-live="polite" data-testid="start-attention-resend-status">
           {resendAnnouncement}
         </span>
-      )}
-      {reconnect && (
-        <PlatformConnectModal
-          platform={reconnect}
-          open
-          onOpenChange={(next) => {
-            if (!next) setReconnect(null);
-          }}
-          onConnected={() => {
-            setReconnect(null);
-            onConnected();
-          }}
-          entryPoint="start_attention"
-        />
       )}
       <ConnectAccountsModal
         open={connectOpen}

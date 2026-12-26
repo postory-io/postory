@@ -26,7 +26,7 @@ import { updateSessionPost } from "@/services/sessions"
 import { makeConnector } from "@/test/factories"
 import { networksCatalog } from "@/test/factories/networks"
 import { renderWith } from "@/test/render/providers"
-import { screen, userEvent, waitFor, within } from "@/test/render"
+import { act, screen, userEvent, waitFor, within } from "@/test/render"
 import type { ChatMessage, SessionPost } from "@/types/session"
 
 import { SessionPostCard } from "./SessionPostCard"
@@ -64,10 +64,14 @@ beforeEach(() => {
   vi.clearAllMocks()
   setNetworksCatalog(networksCatalog())
 })
-afterEach(() => setNetworksCatalog(networksCatalog()))
+afterEach(() => {
+  vi.useRealTimers()
+  setNetworksCatalog(networksCatalog())
+})
 
 describe("From this chat on a thread's part", () => {
   test("puts the photo on part 2, saves what is typed first and keeps the editor as it is", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const order: string[] = []
     vi.mocked(updateSessionPost).mockImplementation(async () => { order.push("save"); return { posts: [] } as never })
     vi.mocked(attachChatPhotoToPost).mockImplementation(async () => {
@@ -88,7 +92,8 @@ describe("From this chat on a thread's part", () => {
     expect(third).toBeInTheDocument()
     expect(third).toHaveValue("three and more")
     // The next save lists the photo on part 2: it is never taken for one removed here.
-    await waitFor(() => expect(vi.mocked(updateSessionPost).mock.calls.at(-1)![2].parts?.map((p) => p.mediaIds)).toEqual([[], ["m1"], []]), { timeout: 4000 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1600) })
+    expect(vi.mocked(updateSessionPost).mock.calls.at(-1)![2].parts?.map((p) => p.mediaIds)).toEqual([[], ["m1"], []])
     // The picker marks it on that part alone.
     await partMenu(screen.getAllByTestId("thread-part")[1])
     await userEvent.click(await screen.findByTestId("composer-media-chat"))
@@ -116,7 +121,7 @@ describe("From this chat on a thread's part", () => {
     expect(attachChatPhotoToPost).not.toHaveBeenCalled()
   })
 
-  test("shut on a part with nothing on it; not offered outside the chat", async () => {
+  test("shut on a part with nothing on it", async () => {
     const parts = await openEditor()
     await userEvent.clear(within(parts[2]).getByRole("textbox"))
     await partMenu(parts[2])

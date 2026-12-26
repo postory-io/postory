@@ -47,7 +47,7 @@ def resolve_accounts(
     db: Session, user: User, ids: Iterable[Any], *, include_paused: bool = False,
 ) -> list[SocialConnection]:
     """The user's connections among ``ids``, in the order given, each once, at most five; one paused
-    until paid for only with ``include_paused`` (a caller that refuses it by name)."""
+    past the plan's channels only with ``include_paused`` (a caller that refuses it by name)."""
     wanted: list[str] = []
     for raw in ids or []:
         key = str(raw)
@@ -63,7 +63,7 @@ def resolve_accounts(
     )
     from app.services.plan_limits import paused_connection_ids
 
-    # Paused until paid for: no account of the chat's.
+    # Paused past the plan's channels: no account of the chat's.
     paused = set() if include_paused else paused_connection_ids(db, user.id)
     by_id = {str(row.id): row for row in rows if row.id not in paused}
     return [by_id[key] for key in wanted if key in by_id]

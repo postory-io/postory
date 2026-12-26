@@ -1,5 +1,10 @@
-"""Reviewer-gated TikTok Login Kit and current creator settings."""
-from typing import Annotated
+"""TikTok Login Kit, and what an account allows for a post now (``creator_info``): the
+audiences its owner may pick, the interactions it turned off, its longest video, its name.
+
+The settings model names that path (``settings_models.TIKTOK_CREATOR_PATH``,
+``x-postory-options``): the composer's TikTok settings read it once per account.
+"""
+from typing import Annotated, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends
@@ -8,6 +13,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
 from app.api.deps import get_current_active_user, network_gate
+from app.api.routes.connectors_pinterest import AccountChoices
 from app.database import get_db
 from app.models.user import User
 from app.schemas.connectors import ConnectorResponse
@@ -21,28 +27,51 @@ CurrentUser = Annotated[User, Depends(get_current_active_user)]
 DbSession = Annotated[Session, Depends(get_db)]
 
 
-class CreatorInfo(BaseModel):
-    creator_avatar_url: str
-    creator_username: str
-    creator_nickname: str
-    privacy_level_options: list[str]
-    comment_disabled: bool
-    duet_disabled: bool
-    stitch_disabled: bool
-    max_video_post_duration_sec: int
+class TikTokCreator(BaseModel):
+    nickname: Optional[str] = None
+    username: Optional[str] = None
+    avatar_url: Optional[str] = None
+    #: The account's own longest video, in seconds; null: not told.
+    max_video_seconds: Optional[int] = None
+    comment_disabled: bool = False
+    duet_disabled: bool = False
+    stitch_disabled: bool = False
+    #: The account may send to its TikTok inbox (``video.upload``).
+    can_upload: bool = False
 
 
-@router.get("/{connection_id}/creator-info", response_model=CreatorInfo)
-async def creator_info(connection_id: UUID, current_user: CurrentUser, db: DbSession):
+class TikTokCreatorChoices(AccountChoices):
+    creator: TikTokCreator
+
+
+@router.get("/{connection_id}/creator", response_model=TikTokCreatorChoices)
+async def read_creator(
+    connection_id: UUID,
+    current_user: CurrentUser,
+    db: DbSession,
+):
     from app.services import plan_limits
     from app.services.coded_http_error import CodedHTTPException
     from app.services.mentions import owned_connection
+    from app.services.networks.tiktok import privacy_choices
 
     conn = owned_connection(db, current_user.id, connection_id)
     if conn is None or conn.platform != "tiktok":
         raise CodedHTTPException(404, detail="Connection not found", code="connection_not_found")
     plan_limits.require_connection_active(db, current_user, connection_id)
-    return await tiktok.creator_info(db, conn)
+    can_upload = "video.upload" in (conn.granted_scopes or "").split()
+    info = await tiktok.creator_info(db, conn)
+    return {
+        "options": privacy_choices(info),
+        "creator": {
+            "nickname": info.get("creator_nickname"),
+            "username": info.get("creator_username"),
+            "avatar_url": info.get("creator_avatar_url"),
+            "max_video_seconds": info.get("max_video_post_duration_sec"),
+            **{f"{name}_disabled": bool(info.get(f"{name}_disabled")) for name in ("comment", "duet", "stitch")},
+            "can_upload": can_upload,
+        },
+    }
 
 
 @router.get("/auth-url", response_model=MetaAuthUrlResponse)

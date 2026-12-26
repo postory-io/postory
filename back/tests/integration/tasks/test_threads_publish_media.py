@@ -142,35 +142,6 @@ async def test_ghost_with_media_rejected(owner, db, mock_http):
 # ─── carousel ────────────────────────────────────────────────────────────────
 
 
-async def test_carousel_children_joined_in_order(owner, db, mock_http):
-    """3 media → 3 is_carousel_item containers, each polled, then a parent CAROUSEL with children in order."""
-    import httpx
-
-    user, conn = owner
-    post = make_post(db, user)
-    imgs = [make_post_media(db, post, media_type="image", r2_key=f"k{i}", position=i) for i in range(3)]
-    c = _container(
-        mock_http,
-        side_effect=[
-            httpx.Response(200, json={"id": "item-0"}),
-            httpx.Response(200, json={"id": "item-1"}),
-            httpx.Response(200, json={"id": "item-2"}),
-            httpx.Response(200, json={"id": "car-1"}),
-        ],
-    )
-    _status_finished(mock_http, ["item-0", "item-1", "item-2", "car-1"])
-    _publish(mock_http)
-    _permalink(mock_http)
-
-    await publish_to_threads(db, user.id, "hi", conn.id, media_ids=[m.id for m in imgs])
-
-    item_bodies = [_form(call.request) for call in c.calls[:3]]
-    assert all(b["is_carousel_item"] == "true" for b in item_bodies)
-    parent = _form(c.calls[3].request)
-    assert parent["media_type"] == "CAROUSEL"
-    assert parent["children"] == "item-0,item-1,item-2"
-
-
 async def test_carousel_item_failure_aborts(owner, db, mock_http):
     """An item container 400 → 502; the parent container and publish are never called."""
     import httpx
@@ -292,7 +263,9 @@ async def test_carousel_children_polled_together(owner, db, mock_http, monkeypat
     parent = _form(c.calls[10].request)
     assert parent["media_type"] == "CAROUSEL"
     assert parent["children"] == ",".join(ids)
-    assert [_form(call.request)["image_url"] for call in c.calls[:10]] == [
+    children = [_form(call.request) for call in c.calls[:10]]
+    assert all(b["is_carousel_item"] == "true" for b in children)
+    assert [b["image_url"] for b in children] == [
         f"https://signed.example/k{i}" for i in range(10)
     ]
 

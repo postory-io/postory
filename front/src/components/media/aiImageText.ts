@@ -103,6 +103,9 @@ export function aiImageFailureText(code: string, intl: IntlShape, retryAt?: numb
         id: "ai_image.failed_subscription_unavailable",
         defaultMessage: "Local AI isn't running. Start it, then try again.",
       })
+    // The answer was lost: the image may be running and paid for, so no word on the charge. Asked again, it is the same.
+    case "start_failed":
+      return intl.formatMessage({ id: "backdrop.error.failed", defaultMessage: "Something went wrong. Try again." })
     default:
       return intl.formatMessage({
         id: "ai_image.failed_generic",

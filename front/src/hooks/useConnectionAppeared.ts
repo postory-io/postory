@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
+import { madeSinceLaunch } from "@/components/connectors/connectedSinceLaunch";
 import { listConnectors } from "@/services/connectors";
 import type { ConnectorResponse } from "@/types/connector";
 
@@ -12,6 +13,12 @@ export const CONNECTION_POLL_MS = 3_000;
 export const CONNECTION_POLL_WINDOW_MS = 10 * 60_000;
 
 /**
+ * Past this a read counts as lost and the next check starts another: one dropped
+ * while the provider's app took the link may never settle (`apiRequest`).
+ */
+export const CONNECTION_READ_STUCK_MS = 15_000;
+
+/**
  * Notice a connect that finished somewhere else.
  *
  * On Android the authorize page can end up in another tab or in the provider's
@@ -20,14 +27,16 @@ export const CONNECTION_POLL_WINDOW_MS = 10 * 60_000;
  * worked. While `platform` is set, this re-reads the connectors list — on
  * `focus`, on `visibilitychange` to visible, and every 3 s while visible, for up
  * to 10 minutes — and calls `onAppeared` once with the first connection of that
- * platform that was NOT in the list when the attempt armed. A pre-existing one
+ * platform that was NOT there when the attempt launched. A pre-existing one
  * never counts (a user adding a second X account already has the first).
  *
- * The baseline is the first list read after arming. The caller arms this in the
- * same tap that launches the provider, and no one completes an authorization in
- * the ~100 ms that read takes. A reconnect of an account already in the list
- * reuses its row (`claim_social_account` upserts), so it is not "new" here: the
- * callback path still finishes that one.
+ * The baseline is the first list answer after arming. Normally it comes within
+ * ~100 ms of the tap, before anyone completes an authorization; but that read
+ * can be lost to the app switch, and the first answer then already holds the new
+ * account. So in the first answer an account connected since `launchedAt` is the
+ * new one, and the rest are the baseline. A reconnect of an account already in
+ * the list reuses its row (`claim_social_account` upserts), so it is not "new"
+ * here: the callback path still finishes that one.
  *
  * Keyed on `attempt` as well as `platform`: every launch bumps it, so a retry
  * of the same platform re-arms a fresh baseline and a fresh 10-minute window
@@ -43,6 +52,8 @@ export const CONNECTION_POLL_WINDOW_MS = 10 * 60_000;
 export function useConnectionAppeared(
   platform: string | null,
   attempt: number,
+  /** When the attempt launched (this browser's clock). */
+  launchedAt: number,
   onAppeared: (connection: ConnectorResponse) => void,
   onExpired?: () => void,
 ): void {
@@ -58,7 +69,10 @@ export function useConnectionAppeared(
 
     const startedAt = Date.now();
     let baseline: Set<string> | null = null;
-    let busy = false;
+    // When the read in flight started; null with none in flight.
+    let readingSince: number | null = null;
+    let lastRead = 0;
+    let lastAnswered = 0;
     let done = false;
 
     const stop = () => {
@@ -70,22 +84,23 @@ export function useConnectionAppeared(
     };
 
     async function check() {
-      if (done || busy) return;
+      if (done) return;
+      if (readingSince !== null && Date.now() - readingSince < CONNECTION_READ_STUCK_MS) return;
       if (Date.now() - startedAt > CONNECTION_POLL_WINDOW_MS) {
         expire();
         return;
       }
-      busy = true;
+      const read = ++lastRead;
+      readingSince = Date.now();
       try {
         const { connectors } = await listConnectors();
-        if (done) return;
+        // A replaced read that answers after a newer one tells nothing.
+        if (done || read < lastAnswered) return;
+        lastAnswered = read;
         const ofPlatform = connectors.filter((c) => c.platform === platform);
-        if (baseline === null) {
-          baseline = new Set(ofPlatform.map((c) => c.id));
-          return;
-        }
         const known = baseline;
-        const fresh = ofPlatform.find((c) => !known.has(c.id));
+        const fresh = ofPlatform.find((c) => (known ? !known.has(c.id) : madeSinceLaunch(c, launchedAt)));
+        baseline ??= new Set(ofPlatform.map((c) => c.id));
         if (fresh) {
           stop();
           onAppearedRef.current(fresh);
@@ -94,7 +109,7 @@ export function useConnectionAppeared(
         // A failed read is only a missed tick: the next one retries, and the
         // callback page (or the stall panel) still owns telling the user.
       } finally {
-        busy = false;
+        if (read === lastRead) readingSince = null;
       }
     }
 
@@ -120,5 +135,5 @@ export function useConnectionAppeared(
     void check(); // the baseline
 
     return stop;
-  }, [platform, attempt]);
+  }, [platform, attempt, launchedAt]);
 }

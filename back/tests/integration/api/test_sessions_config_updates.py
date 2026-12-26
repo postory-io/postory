@@ -206,7 +206,7 @@ def test_a_credit_refusal_leaves_the_session_exactly_as_it_was(
     from app.services.plan_limits import LimitExceeded
     from app.services.sessions import chat as chat_service
 
-    def refuse(db, current_user):
+    def refuse(db, current_user, model):
         raise LimitExceeded(
             code="credits_exhausted", metric="credits", current=100, limit=100, plan="free"
         )
@@ -242,7 +242,7 @@ def test_a_refused_first_message_comes_back_whole_with_its_skill_slug(
     from app.services.plan_limits import LimitExceeded
     from app.services.sessions import chat as chat_service
 
-    def refuse(db, current_user):
+    def refuse(db, current_user, model):
         raise LimitExceeded(code="credits_exhausted", metric="credits", current=100, limit=100, plan="free")
 
     monkeypatch.setattr(chat_service, "check_chat_credits", refuse)
@@ -294,29 +294,24 @@ def test_a_concurrency_refusal_leaves_the_session_exactly_as_it_was(
     assert dispatched == []
 
 
-@pytest.mark.parametrize(
-    ("reason", "detail"),
-    [
+def test_atomic_slot_refusal_reports_its_actual_reason(client, fake_adk, user, as_user, fake_redis, dispatched, monkeypatch):
+    from app.services.sessions import chat as chat_service
+
+    sid = fake_adk.seed(user.id, state=_configured_state())
+    for reason, detail in (
         (-1, "already generating"),
         (-2, "Saving your last change"),
         (-3, "already generating"),
         (-4, "already generating"),
         (-5, "concurrent chats reached"),
-    ],
-)
-def test_atomic_slot_refusal_reports_its_actual_reason(
-    client, fake_adk, user, as_user, fake_redis, dispatched, monkeypatch, reason, detail,
-):
-    from app.services.sessions import chat as chat_service
+    ):
+        monkeypatch.setattr(chat_service, "acquire_user_task_reason", lambda *_args, answer=reason: answer)
 
-    sid = fake_adk.seed(user.id, state=_configured_state())
-    monkeypatch.setattr(chat_service, "acquire_user_task_reason", lambda *_args: reason)
+        response = _send(client, as_user, sid)
 
-    response = _send(client, as_user, sid)
-
-    assert response.status_code == 409
-    assert detail in response.json()["detail"]
-    assert dispatched == []
+        assert response.status_code == 409
+        assert detail in response.json()["detail"]
+        assert dispatched == []
 
 
 def test_the_slot_is_released_when_persisting_the_turn_fails(

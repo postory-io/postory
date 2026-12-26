@@ -12,6 +12,7 @@ from app.services.post_plan import (
     effective_delivery_plan,
     plan_from_snapshot,
 )
+from app.services.publish import added_comment
 
 from .constants import get_logger
 
@@ -48,7 +49,8 @@ def resolve_scheduled_parts(
     """
     start = sp.published_part_count or 0
     snapshot = plan_from_snapshot(sp.resolved_parts)
-    confirmed = getattr(sp, "parts_confirmed_at", None) is not None
+    # A comment added to the live post is on the row alone (``publish/added_comment``).
+    confirmed = getattr(sp, "parts_confirmed_at", None) is not None or added_comment.pinned(sp)
     current_parts = effective_delivery_plan(
         db, sp.post, sp.social_connection, is_ghost=is_ghost
     )

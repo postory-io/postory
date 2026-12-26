@@ -91,6 +91,12 @@ export function PublishStatusLine({ card, accounts, boardGoing = false, onSettle
   useEffect(() => { settledRef.current = onSettled; }, [onSettled]);
   const { openItem, modal: reviewModal } = usePlanItemEditor(sessionId ?? "", () => settledRef.current?.());
   const pollKey = `${idsKey}|${rowsKey}|${pollVersion}`;
+  // Its post goes out again after all here settled (a comment added under it): read the deliveries once more.
+  const [goingWas, setGoingWas] = useState(boardGoing);
+  if (goingWas !== boardGoing) {
+    setGoingWas(boardGoing);
+    if (boardGoing && done?.key === pollKey) setPollVersion((v) => v + 1);
+  }
   useEffect(() => {
     if (!done || done.key !== pollKey || firedRef.current === pollKey) return;
     if (!done.sawGoing && !boardGoing) return;
@@ -235,7 +241,7 @@ export function PublishStatusLine({ card, accounts, boardGoing = false, onSettle
                   href={task.permalink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex shrink-0 items-center gap-1 text-[11px] text-spot-text hover:underline"
+                  className="tap-target flex shrink-0 items-center gap-1 text-[11px] text-spot-text hover:underline"
                 >
                   {formatMessage({ id: "studio.card.view_post", defaultMessage: "View" })}
                   <ArrowUpRight className="size-3" aria-hidden />
@@ -256,7 +262,7 @@ export function PublishStatusLine({ card, accounts, boardGoing = false, onSettle
             {!readOnly && needsReconnect(task) && <ReconnectButton account={{ platform: task.platform, connectionId: task.connection_id }} />}
             {canRetry && !readOnly && card.postId && (!card.scheduledPostIds?.includes(task.task_id) || scheduledRows.some((row) => row.id === task.task_id && row.status === "failed")) && <button
               type="button" disabled={disabled || retrying !== null} onClick={() => void retry(task)}
-              className="flex shrink-0 items-center gap-1 text-[11px] text-spot-text hover:underline disabled:opacity-50"
+              className="tap-target flex shrink-0 items-center gap-1 text-[11px] text-spot-text hover:underline disabled:opacity-50"
             >
               {retrying === task.task_id ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <RotateCcw className="size-3" aria-hidden />}
               {formatMessage({ id: "posts.card.retry", defaultMessage: "Retry" })}
@@ -387,7 +393,7 @@ function ReconnectButton({ account }: { account: ReconnectTarget | null }) {
       type="button"
       onClick={() => reconnectChannel(account, "chat_card")}
       data-testid="action-reconnect-link"
-      className="flex shrink-0 items-center gap-1 text-[11px] text-spot-text hover:underline"
+      className="tap-target flex shrink-0 items-center gap-1 text-[11px] text-spot-text hover:underline"
     >
       {formatMessage({ id: "studio.composer.account_reconnect", defaultMessage: "Reconnect" })}
     </button>

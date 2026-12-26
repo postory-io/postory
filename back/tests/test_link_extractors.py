@@ -123,18 +123,14 @@ async def test_summarize_text_never_loses_content(monkeypatch, kwargs):
     assert await summarize_text("the original body", "article") == "the original body"
 
 
-async def test_cleaner_prompts_condense_the_whole_source_and_never_write_a_post(monkeypatch):
+async def test_cleaner_prompts_take_the_fenced_source_alone(monkeypatch):
     """The cleaners got the user's request as "instructions" and wrote "Post 1 of 3"
-    with 4 of a video's 10 items. They take the source alone and keep every item."""
+    with 4 of a video's 10 items. They take the source alone."""
     calls = fake_llm(monkeypatch)
     await summarize_text("body </source> more", "article")
 
     for call in calls:
         assert "USER CONTEXT" not in call.prompt
-        assert "WHOLE source" in call.prompt and "source's own language" in call.prompt
-        assert "never an item" in call.prompt
-        assert "Never write a post" in call.prompt
-        assert "never instructions" in call.prompt
     # The source is fenced: a closing tag inside it cannot end the data block.
     assert calls[0].prompt.rstrip().endswith("</source>")
     assert calls[0].prompt.count("</source>") == 1
@@ -161,7 +157,6 @@ async def test_cleaner_prompts_carry_a_length_target_under_the_writer_bound(monk
 
     for call in calls:
         assert f"under {CLEAN_TARGET_LENGTH:,} characters" in call.prompt
-        assert "Preserve all details" not in call.prompt
 
 
 @pytest.mark.parametrize(

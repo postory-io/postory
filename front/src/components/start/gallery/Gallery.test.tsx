@@ -127,33 +127,6 @@ describe("Gallery", () => {
     );
   });
 
-  it("hands each example's prompt over with Recreate, never writing the prompt over the post", () => {
-    const onUsePrompt = vi.fn();
-    renderWithProviders(<Gallery onUsePrompt={onUsePrompt} />);
-    const glaze = item("g07");
-    expect(within(glaze).queryByText("Show my new glaze tests with a photo and ask which one to make.")).toBeNull();
-    expect(within(glaze).getByRole("button", { name: "Recreate" })).toHaveAttribute("title", "Show my new glaze tests with a photo and ask which one to make.");
-    fireEvent.click(within(glaze).getByRole("button", { name: "Recreate" }));
-    // The user's own photo: handed over with the picker to open.
-    expect(onUsePrompt).toHaveBeenCalledWith("g07", "Show my new glaze tests with a photo and ask which one to make.", expect.objectContaining({ withPhoto: true }));
-
-    fireEvent.click(within(item("a1")).getByRole("button", { name: "Recreate" }));
-    expect(onUsePrompt).toHaveBeenLastCalledWith("a1", "Plan 5 posts for next week at my best times", {});
-  });
-
-  it("labels the examples made from the user's own photo, and an AI image as one", () => {
-    renderWithProviders(<Gallery onUsePrompt={vi.fn()} />);
-    for (const id of ["g07", "g10", "g14"]) expect(within(item(id)).getByText("From your photo")).toBeInTheDocument();
-    expect(within(item("g01")).getByText("AI image in one click")).toBeInTheDocument();
-  });
-
-  it("shows the source of a text post: a YouTube video with its length", () => {
-    renderWithProviders(<Gallery />);
-    const video = item("g08");
-    expect(within(video).getByText("From a YouTube video")).toBeInTheDocument();
-    expect(within(video).getByText("· 12:48")).toBeInTheDocument();
-  });
-
   it("a tap on a touch screen toggles the prompt and hands nothing over; a mouse click does not toggle", () => {
     const onUsePrompt = vi.fn();
     renderWithProviders(<Gallery onUsePrompt={onUsePrompt} />);
@@ -194,7 +167,7 @@ describe("Gallery", () => {
     expect(onUsePrompt).not.toHaveBeenCalled();
   });
 
-  it("a mouse click anywhere on a card hands its prompt over, once, as its button does", () => {
+  it("hands an example's prompt over, once, by Recreate or a mouse click anywhere on its card, never writing the prompt over the post", () => {
     const onUsePrompt = vi.fn();
     renderWithProviders(<Gallery onUsePrompt={onUsePrompt} />);
     const mouse = (el: Element) => {
@@ -206,6 +179,8 @@ describe("Gallery", () => {
     expect(onUsePrompt).toHaveBeenLastCalledWith("a1", "Plan 5 posts for next week at my best times", {});
     // Anywhere on another card: the card too.
     const glaze = item("g07");
+    expect(within(glaze).queryByText("Show my new glaze tests with a photo and ask which one to make.")).toBeNull();
+    expect(within(glaze).getByRole("button", { name: "Recreate" })).toHaveAttribute("title", "Show my new glaze tests with a photo and ask which one to make.");
     mouse(within(glaze).getByTestId("start-gallery-tap"));
     // The user's own photo: handed over with the picker to open.
     expect(onUsePrompt).toHaveBeenLastCalledWith("g07", "Show my new glaze tests with a photo and ask which one to make.", expect.objectContaining({ withPhoto: true }));
@@ -213,9 +188,10 @@ describe("Gallery", () => {
     onUsePrompt.mockClear();
     mouse(within(glaze).getByRole("button", { name: "Recreate" }));
     expect(onUsePrompt).toHaveBeenCalledTimes(1);
+    expect(onUsePrompt).toHaveBeenLastCalledWith("g07", "Show my new glaze tests with a photo and ask which one to make.", expect.objectContaining({ withPhoto: true }));
   });
 
-  it("draws each post with its author's picture and names its network in the footer, not the header", () => {
+  it("draws each post with its author's picture, its source, and its network in the footer, not the header; read-only hands nothing over", () => {
     renderWithProviders(<Gallery />);
     for (const post of GALLERY_POSTS) {
       const card = item(post.id);
@@ -231,6 +207,15 @@ describe("Gallery", () => {
     // Instagram: the counts beside the heart and the comment.
     expect(within(item("g21")).getByText("6.7K")).toBeInTheDocument();
     expect(within(item("g21")).getByText("132")).toBeInTheDocument();
+    for (const id of ["g07", "g10", "g14"]) expect(within(item(id)).getByText("From your photo")).toBeInTheDocument();
+    expect(within(item("g01")).getByText("AI image in one click")).toBeInTheDocument();
+    expect(within(item("g08")).getByText("From a YouTube video")).toBeInTheDocument();
+    expect(within(item("g08")).getByText("· 12:48")).toBeInTheDocument();
+
+    expect(screen.queryByText("Recreate")).toBeNull();
+    expect(screen.queryByTestId("start-gallery-prompt")).toBeNull();
+    fireEvent.click(within(item("g07")).getByTestId("start-gallery-tap"));
+    expect(item("g07")).not.toHaveClass("cursor-pointer");
   });
 
   it("draws a TikTok post on its 9:16 cover with the rail's counts and the sound", () => {
@@ -303,18 +288,6 @@ describe("Gallery", () => {
     expect(places.slice(4).map((p) => [p.column, p.top])).toEqual([[0, 316], [1, 516], [2, 216], [3, 416], [0, 432]]);
     expect(height).toBe(766);
     expect(placeCards(390, [10, 20]).places.map((p) => [p.left, p.top])).toEqual([[0, 0], [0, 26]]);
-  });
-
-  it("read-only: a click on a card does nothing", () => {
-    renderWithProviders(<Gallery />);
-    expect(() => fireEvent.click(within(item("g07")).getByTestId("start-gallery-tap"))).not.toThrow();
-    expect(item("g07")).not.toHaveClass("cursor-pointer");
-  });
-
-  it("read-only: no Recreate, nothing is handed over", () => {
-    renderWithProviders(<Gallery />);
-    expect(screen.queryByRole("button", { name: "Recreate" })).toBeNull();
-    expect(screen.queryByTestId("start-gallery-prompt")).toBeNull();
   });
 
 });

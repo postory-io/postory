@@ -3,7 +3,7 @@ import { reportClientError } from "@/lib/reportClientError";
 import { DEFAULT_LOCALE, localeDir, type Locale } from "./config";
 import { readLocaleFile } from "./localeFile";
 import type { SiteDictionary } from "./siteText";
-import enMessages from "@/locales/en.json";
+import publicEnglish from "@/locales/public/en.json";
 
 export type Messages = Record<string, string>;
 type Other = Exclude<Locale, "en">;
@@ -11,7 +11,8 @@ type Other = Exclude<Locale, "en">;
 /**
  * The texts a browser needs in a language other than English, each its own file (localeFile.ts)
  * loaded once and only by its readers: the app's catalogue, and the site lines its client
- * components draw. English is in the bundle. Held as promises so React's `use()` reads
+ * components draw. English is in the bundle: what a public page can draw on every page, the
+ * whole catalogue only under `<AppText>`. Held as promises so React's `use()` reads
  * them in render: the server's HTML and the first client render are in one language.
  *
  * A public page loads only the app lines it can draw (`locales/public/`, written by
@@ -144,7 +145,8 @@ function once<T>(cache: Map<string, Promise<T>>, key: string, load: () => Promis
   return started;
 }
 
-export const ENGLISH_MESSAGES: Messages = enMessages;
+/** The English every page carries: the lines of the public pages, sign-in and the root layout's own dialogs. */
+export const PUBLIC_ENGLISH: Messages = publicEnglish;
 
 const HANDLE = /@\{\w+\}|\{(?:handle|handles|account|accounts)\}/g;
 
@@ -155,11 +157,11 @@ const HANDLE = /@\{\w+\}|\{(?:handle|handles|account|accounts)\}/g;
 export const setHandlesApart = (texts: Messages): Messages =>
   Object.fromEntries(Object.entries(texts).map(([key, text]) => [key, text.replace(HANDLE, "\u2068$&\u2069")]));
 
-/** en under the language: a key its catalogue lacks shows its English. */
+/** English under the language, as far as every page carries it; `<AppText>` and `serverIntl` lay the rest. */
 export function loadMessages(locale: Other, scope: TextScope = "app"): Promise<Messages> {
   return once(messages, `${scope} ${locale}`, () => read<Messages>(scope, locale).then((m) => ({
-    ...enMessages, ...(localeDir(locale) === "rtl" ? setHandlesApart(m) : m),
-  })), ENGLISH_MESSAGES);
+    ...PUBLIC_ENGLISH, ...(localeDir(locale) === "rtl" ? setHandlesApart(m) : m),
+  })), PUBLIC_ENGLISH);
 }
 
 export function loadSiteDictionary(locale: Other): Promise<SiteDictionary> {

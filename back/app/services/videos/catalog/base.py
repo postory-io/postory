@@ -33,10 +33,10 @@ LAST_FRAME = "last_frame"
 #: The badges a model row may carry (what it takes: people, an end frame, sound, length).
 BADGES = ("people", "end_frame", "sound", "long")
 #: What a model is for in our lineup: ``main`` the best quality, ``fast`` the same family cheaper and
-#: faster, ``draft`` a cheap take to recreate at 1080p, ``people`` the one that takes a real person's photo (what a
+#: faster, ``people`` the one that takes a real person's photo (what a
 #: refusal of one offers), ``avatar`` the one that takes a real person's photo as a reference, beside a product, a
 #: place and a voice, ``cheap`` the cheapest quick clip.
-ROLES = ("main", "ugc", "draft", "people", "avatar", "cheap")
+ROLES = ("main", "ugc", "fast", "people", "avatar", "cheap")
 #: How a model continues a clip: ``reference`` — the clip goes in as reference video 1 and the model
 #: extends it; ``frame`` — its last frame is the next clip's start frame.
 CONTINUE_BY_REFERENCE = "reference"
@@ -141,9 +141,9 @@ class VideoModel:
     label: str
     #: The one line under the model: what it is best for.
     summary: str
-    #: The name a chat's words and the agent's ``video`` action call it by ("seedance-2.5-draft").
+    #: The name a chat's words and the agent's ``video`` action call it by ("seedance-2.6-flash").
     chat_key: str
-    #: Its name on the chat's pill, short ("Seedance Draft").
+    #: Its name on the chat's pill, short ("Seedance Flash").
     short_label: str
     #: Its maker (:data:`MAKERS`): the logo it shows.
     maker: str
@@ -226,8 +226,6 @@ class VideoModel:
     #: A subscription model's clip deadline on the bridge (seconds); an API model's own wait for a clip where it runs
     #: past the fitted one (``recovery.poll_deadline``), 0 for the fitted one.
     timeout_s: int = 0
-    #: The id OpenRouter is sent when it is not :attr:`id` — a card of ours over another's model (Seedance 2.5 Draft).
-    api_id: Optional[str] = None
 
     def __post_init__(self) -> None:
         problems = []

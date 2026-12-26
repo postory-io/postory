@@ -10,7 +10,7 @@ import { SearchField } from "@/components/chat/composer/settings/SearchField"
 import { ALL_CATEGORIES, filterElements, type CategoryFilter } from "@/components/elements/ElementFilters"
 import { categoryCopy } from "@/components/elements/elementCategories"
 import { ElementsIcon } from "@/components/layout/app-nav"
-import { LibraryGridEmpty } from "@/components/media/LibraryGridEmpty"
+import { LibraryGridEmpty, LibraryLoadFailed } from "@/components/media/LibraryGridEmpty"
 import { LibraryUploadQueue } from "@/components/media/LibraryUploadQueue"
 import { useLibraryFolders } from "@/components/media/useLibraryFolders"
 import { useLibraryUploads } from "@/components/media/useLibraryUploads"
@@ -142,7 +142,7 @@ export function BackdropPicker({ chosen, onChoose, start, tabsRef }: {
   return (
     <section aria-labelledby={labelId} data-testid="backdrop-picker"
       // Never shorter than its rows and one row of tiles: on a low screen the column scrolls, nothing overlaps.
-      className={cn("flex min-w-0 flex-1 flex-col gap-2 max-lg:flex-none", going.length ? "lg:min-h-[20rem]" : "lg:min-h-[15.25rem]")}>
+      className={cn("flex min-w-0 flex-1 flex-col gap-2 max-lg:flex-none", going.length ? "lg:min-h-[20rem] lg:pointer-coarse:min-h-[28rem]" : "lg:min-h-[15.25rem] lg:pointer-coarse:min-h-[23rem]")}>
       <h3 id={labelId} className="shrink-0 text-[13px] leading-[18px] font-normal text-faint">
         {formatMessage({ id: "backdrop.background", defaultMessage: "Background" })}
       </h3>
@@ -212,6 +212,7 @@ export function BackdropPicker({ chosen, onChoose, start, tabsRef }: {
               {formatMessage({ id: "backdrop.upload", defaultMessage: "Upload" })}
             </Button>
           </div>
+          {!!library.error && !library.loading && library.items.length > 0 && <LibraryLoadFailed library={library} />}
           <Scroller>
             {library.items.length > 0 ? (
               <>
@@ -267,6 +268,8 @@ function ElementBackgrounds({ elements, startCategory, chosen, onChoose, onUploa
   const group = useRef<HTMLDivElement>(null)
   const brand = category === "brand"
   const ai = useAiImageGeneration(true)
+  const askedRef = useRef("")
+  const handedRef = useRef<string | null>(null)
   const [generating, setGenerating] = useState(false)
   const canGenerate = !!ai.models?.models.length
   const tiles = elementTiles(filterElements(items, category, ""))
@@ -316,7 +319,7 @@ function ElementBackgrounds({ elements, startCategory, chosen, onChoose, onUploa
                     ? formatMessage({ id: "backdrop.own_hint", defaultMessage: "Upload your own background or generate one with AI. It stays here for next time." })
                     : formatMessage({ id: "backdrop.own_hint_upload", defaultMessage: "Upload your own background. It stays here for next time." })}
                 </p>
-                {generating && canGenerate && <BackdropGenerate ai={ai} onMade={onMade} />}
+                {generating && canGenerate && <BackdropGenerate ai={ai} askedRef={askedRef} handedRef={handedRef} onMade={onMade} />}
               </div>
             )}
             {(brand || tiles.length > 0) && (

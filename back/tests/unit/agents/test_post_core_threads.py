@@ -75,13 +75,6 @@ def test_remove_down_to_one_clears_thread_flag():
     assert state["posts"][0]["post"] == "a"
 
 
-def test_edit_thread_part():
-    state = _state_with_post(parts=["a", "b", "c"], is_thread=True)
-    res = thread_edit_part_core(state, "p1", 2, "B!")
-    assert res["success"] is True
-    assert state["posts"][0]["parts"] == ["a", "B!", "c"]
-
-
 def test_reorder_thread_parts():
     state = _state_with_post(parts=["a", "b", "c"], is_thread=True)
     res = thread_reorder_parts_core(state, "p1", [3, 1, 2])

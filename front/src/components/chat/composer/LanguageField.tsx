@@ -159,5 +159,5 @@ export function LanguageField({ options, selected, max, onToggle, onClear }: Lan
 }
 
 const MORE =
-  "flex min-h-8 cursor-pointer items-center gap-1 rounded-md px-2.5 text-[13px] text-dim outline-none transition-colors " +
+  "flex min-h-8 pointer-coarse:min-h-10 cursor-pointer items-center gap-1 rounded-md px-2.5 text-[13px] text-dim outline-none transition-colors " +
   "hover:bg-glass-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";

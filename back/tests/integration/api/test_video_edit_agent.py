@@ -161,6 +161,48 @@ def test_a_post_videos_edit_puts_the_new_clip_in_its_place(client, db, user, as_
     assert card["session_post_id"] == "p1" and card["video"]["replace_media_id"] == str(old.id)
 
 
+def test_a_confirm_first_model_offers_the_new_clip_in_the_old_ones_place(
+    client, db, user, as_user, chat: Chat, dispatched,
+):
+    """X takes one video: the offer was refused as a second one, so the post's video could not be changed."""
+    draft = make_post(db, user)
+    old = make_post_media(db, draft, media_type="video", file_size=3_000_000)
+    db.commit()
+    sid = chat.seed([make_session_post(id="p1", db_post_id=str(draft.id), content_platform="x")])
+    pill = {**PILL, "replace_post_id": "p1", "replace_media_id": str(old.id)}
+    words = "create a 1 second video, let me check it first"
+    asked(client, sid, as_user, message=words, pill=pill)
+    state = turn_state(chat, sid, words)
+
+    result = run(state, prompt="a cup of coffee", quote="create a 1 second video", check_first=True)
+
+    assert result.ok is True, result.text
+    [card] = offers(state)
+    assert card["video"]["confirm"] is True and card["video"]["replace_media_id"] == str(old.id)
+    assert rows(db, user) == []
+
+
+@pytest.mark.parametrize("on_post", [0, 1, 2])
+def test_a_posts_video_replaced_in_words_takes_its_place(client, db, user, as_user, chat: Chat, dispatched, on_post):
+    """No Edit pill: the action's ``replace`` finds the post's one video; with several nothing is started."""
+    draft = make_post(db, user)
+    old = [make_post_media(db, draft, media_type="video", file_size=3_000_000) for _ in range(on_post)]
+    db.commit()
+    sid = chat.seed([make_session_post(id="p1", db_post_id=str(draft.id), content_platform="threads")])
+    words = "replace the post's video with a cup of coffee"
+    asked(client, sid, as_user, message=words, pill=PILL)
+    state = turn_state(chat, sid, words)
+
+    result = run(state, prompt="a cup of coffee", target="1", replace=True)
+
+    if on_post == 2:
+        assert (result.ok, result.code, rows(db, user)) == (False, "which_video", [])
+        return
+    assert result.ok is True, result.text
+    [row] = rows(db, user)
+    assert (row.target, row.post_id, row.replace_media_id) == ("post", draft.id, old[0].id if old else None)
+
+
 def test_a_post_videos_edit_whose_video_left_the_post_says_so_and_starts_nothing(
     client, db, user, as_user, chat: Chat, dispatched,
 ):

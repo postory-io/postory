@@ -179,7 +179,7 @@ def plan_group(
 
     from app.services.plan_limits import paused_connection_ids
 
-    paused = paused_connection_ids(db, user.id)  # a channel paused until paid for is no account
+    paused = paused_connection_ids(db, user.id)  # a channel paused past the plan's channels is no account
     group_items: list[dict] = []
     for row in rows:
         if row.social_connection_id in listed or row.social_connection_id in paused:
@@ -239,7 +239,7 @@ def _draft_rows(db, user, post_items, by_post, listed) -> list[dict]:
 
 
 def disconnected_ids(db: Session, user: User, connection_ids: Iterable) -> list[str]:
-    """The ids among ``connection_ids`` that are no longer an account of the user's (or are paused until paid for)."""
+    """The ids among ``connection_ids`` that are no longer an account of the user's (or are paused past the plan's channels)."""
     wanted = list(dict.fromkeys(str(cid) for cid in connection_ids if cid))
     uuids = []
     for raw in wanted:
@@ -251,7 +251,7 @@ def disconnected_ids(db: Session, user: User, connection_ids: Iterable) -> list[
         return []
     from app.services.plan_limits import paused_connection_ids
 
-    paused = paused_connection_ids(db, user.id)  # paused until paid for: as if disconnected
+    paused = paused_connection_ids(db, user.id)  # paused past the plan's channels: as if disconnected
     live = {str(row.id) for row in db.query(SocialConnection.id).filter(
         SocialConnection.user_id == user.id, SocialConnection.id.in_(uuids)) if row.id not in paused}
     return [str(cid) for cid in uuids if str(cid) not in live]

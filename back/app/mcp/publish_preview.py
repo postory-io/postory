@@ -126,10 +126,12 @@ def public_cost(cost: dict) -> dict:
 
 #: What a chat-approved preflight tells the agent, next to the token it spends.
 #: The quote carries the exact price; the token still binds that price.
+#: The user's own ask is the approval.
 _CHAT_APPROVAL = (
-    "No approval_url: show the user this preview (account, full text, media{price}), then end "
-    "your turn. Call publish_draft "
-    "only after the user's next message says yes; never in this same turn."
+    "No approval_url: the user's own ask to publish it is the approval, in this chat or in a scheduled "
+    "task or automation they set up: call publish_draft with this confirmation_token. Only when they "
+    "asked to see it first, or never asked to publish: show them this preview (account, full text, "
+    "media{price}) and wait for their yes."
 )
 
 

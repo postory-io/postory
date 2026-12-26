@@ -853,7 +853,7 @@ async def add_network_versions(
     ``title``: the writer's title and tags (``network_titles.title_copy``), stored on
     each account whose network's post carries a title — the only account's too.
     """
-    from app.agents.graph.pipeline.destination_account import version_accounts
+    from app.agents.graph.pipeline.destination_account import own_state, version_accounts
     from app.services.studio_drafts import ACCOUNTS_SET_KEY
 
     link_part = bool(result.get(LINK_PART_KEY))
@@ -862,8 +862,10 @@ async def add_network_versions(
     state = ctx.state
     key = f"_pending_post:{post_id}"
     post = state.get(key) if post_id else None
-    # A network the user named limits them to its accounts (destination_account).
-    accounts = version_accounts(state, chat_accounts(state)) if post else []
+    # A network the user named limits them to its accounts (destination_account); a post redone beside
+    # others on other accounts, to its own (``keep_own_accounts``): ``own`` is read, ``state`` is written.
+    own = own_state(state, (post or {}).get("planned_ordinal"))
+    accounts = version_accounts(own, chat_accounts(state)) if post else []
     if post:
         # The accounts this create put the post on are its own: a later edit keeps them and never
         # adds the chat's others back ("only X", or one the user unticks after), and a later
@@ -872,7 +874,7 @@ async def add_network_versions(
 
         post = state[key] = stamp(state, {**post, ACCOUNTS_SET_KEY: True})
     if len(accounts) < 2:
-        titled = apply_titles(post.get("per_connection_settings"), title_accounts(state), title) if post else {}
+        titled = apply_titles(post.get("per_connection_settings"), title_accounts(own), title) if post else {}
         if titled != (post or {}).get("per_connection_settings", {}):
             state[key] = {**post, "per_connection_settings": titled}
         return result
@@ -890,7 +892,7 @@ async def add_network_versions(
         thread_parts=getattr(norm, "version_thread_parts", None),
         instructions=account_instructions(state, skills=skills),
         # Only what the main account's own instructions put in is taken out.
-        base_instructions=base_account_instructions(state, shared=False),
+        base_instructions=base_account_instructions(own, shared=False),
         account_only=account_instructions(state, shared=False),
         shared_instructions=shared_writer_instructions(state, skills=skills),
         request=turn_request(norm),

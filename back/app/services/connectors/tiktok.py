@@ -147,7 +147,7 @@ async def profile(client, token, scopes):
 async def creator_info(db, connection):
     from app.services.connection_token_preflight import require_fresh_connection_token
 
-    await require_fresh_connection_token(db, connection, action="TikTok preview")
+    await require_fresh_connection_token(db, connection, action="TikTok post")
     if "video.publish" not in (connection.granted_scopes or "").split():
         raise CodedHTTPException(403, detail="Reconnect TikTok to enable direct publishing.", code="tiktok_publish_scope_missing")
     token = connection.access_token

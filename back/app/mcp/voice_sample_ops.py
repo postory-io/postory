@@ -27,7 +27,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 import anyio
 import anyio.to_thread
 
-from app.mcp import confirm_store
+from app.mcp import confirm_store, paid_quote
 from app.mcp.errors import McpFailure
 from app.mcp.gates import require_writer
 from app.mcp.tool_connector_ops import settings_url
@@ -98,10 +98,6 @@ CONNECT_NOTE = (
     "connect_url of the one they choose; once it is connected, call generate_voice again with the same words. An MP3 "
     f"or WAV of {VOICE_SAMPLE_MIN_SECONDS}-{VOICE_SAMPLE_MAX_SECONDS} s of a voice they may use works too. The other "
     "steps go on meanwhile."
-)
-QUOTE_NOTE = (
-    "Show the user the voice and the sample's words, and say it spends their own {name} credits, none of Postory's. "
-    "Call generate_voice with only the confirmation_token after an explicit yes."
 )
 MADE_NOTE = (
     "The user listens and picks one. Then save_element: category voice, that asset_id, a name, text = the voice in a "
@@ -215,8 +211,9 @@ def quote(caller, request: dict) -> dict:
             "paid_with": f"the user's own {service.name} credits",
             "other_services": [s for s, state in states.items() if s != picked and state == "ready"],
             "confirmation_token": confirm_store.mint_chat_approved(record),
-            "expires_in": confirm_store.CONFIRM_TTL_SECONDS, "approval_status": confirm_store.NEEDS_CHAT_YES,
-            "note": QUOTE_NOTE.format(name=service.name), "hint_id": "voice_sample_quote",
+            "expires_in": confirm_store.CONFIRM_TTL_SECONDS, 
+            **paid_quote.approval(caller, tool="generate_voice", hint_id="voice_sample_quote", show=(
+                f"the voice and the sample's words, and that it spends their own {service.name} credits, none of Postory's")),
         }
     finally:
         db.close()

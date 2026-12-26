@@ -173,13 +173,13 @@ export function ConnectorProblemNotice({
 export function ConnectorProblemAction({
   kind,
   onReconnect,
-  onBuySlot,
+  onMoreChannels,
   onRetryAnalysis,
   isRetrying,
 }: {
   kind: ConnectorProblemKind;
   onReconnect?: () => void;
-  onBuySlot: () => void;
+  onMoreChannels: () => void;
   onRetryAnalysis?: () => void;
   isRetrying?: boolean;
 }) {
@@ -188,8 +188,8 @@ export function ConnectorProblemAction({
       <Button
         size="sm"
         className="w-full"
-        data-testid="buy-slot-reactivate"
-        onClick={onBuySlot}
+        data-testid="paused-more-channels"
+        onClick={onMoreChannels}
       >
         <FormattedMessage
           id="connectors.problem.pay_channel"

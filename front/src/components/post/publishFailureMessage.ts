@@ -114,7 +114,7 @@ export function mediaRejectionReason(reason: string | null | undefined, formatMe
     case "tiktok_account_banned":
       return formatMessage({ id: "notifications.copy.post_failed.media.tiktok_account_banned", defaultMessage: "TikTok has barred this account from posting. Check the account in TikTok." })
     case "tiktok_privacy_changed":
-      return formatMessage({ id: "notifications.copy.post_failed.media.tiktok_privacy_changed", defaultMessage: "Your TikTok account's privacy settings changed. Open the post's TikTok preview and choose who can view it again." })
+      return formatMessage({ id: "notifications.copy.post_failed.media.tiktok_privacy_changed", defaultMessage: "Your TikTok account's privacy settings changed. Open the post's TikTok settings and choose who can view it again." })
     case "tiktok_private_account_required":
       return formatMessage({ id: "notifications.copy.post_failed.media.tiktok_private_account_required", defaultMessage: "Until TikTok audits your TikTok app, only private TikTok accounts can post through it. Make your TikTok account private to post for now; ask for the app's audit in TikTok's developer portal." })
     case "tiktok_media_format":
@@ -151,6 +151,14 @@ export function mediaRejectionReason(reason: string | null | undefined, formatMe
       return formatMessage({ id: "notifications.copy.post_failed.media.youtube_rejected", defaultMessage: "YouTube rejected the video. Check it in YouTube Studio." })
     case "youtube_processing_failed":
       return formatMessage({ id: "notifications.copy.post_failed.media.youtube_processing_failed", defaultMessage: "YouTube couldn't process the video. Check the file, then try again." })
+    case "snapchat_link":
+      return formatMessage({ id: "notifications.copy.post_failed.media.snapchat_link", defaultMessage: "Snapchat didn't accept the link. Use another one or remove it, then try again." })
+    case "snapchat_link_vertical":
+      return formatMessage({ id: "notifications.copy.post_failed.media.snapchat_link_vertical", defaultMessage: "Snapchat takes a link only on a vertical 9:16 video. Remove the link or change the video." })
+    case "snapchat_media":
+      return formatMessage({ id: "notifications.copy.post_failed.media.snapchat_media", defaultMessage: "Snapchat couldn't use this file. Check the video or photo, then try again." })
+    case "snapchat_rejected":
+      return formatMessage({ id: "notifications.copy.post_failed.media.snapchat_rejected", defaultMessage: "Snapchat's review rejected this Spotlight. Check it in Snapchat before you try again." })
     case "instagram_trial_followers":
       return formatMessage({ id: "notifications.copy.post_failed.media.instagram_trial_followers", defaultMessage: "Instagram needs more followers on this account before it can post a trial reel. Turn off Trial reel in the post's Instagram settings, then try again." })
     default:
@@ -189,7 +197,8 @@ export function publishFailureMessage(
 /**
  * A published delivery that still carries a `failureCode` stopped part-way:
  * its first parts are live and the code says why the rest was not sent
- * (`back/app/tasks/publisher/chain.py` `stop_chain`). The line that says so,
+ * (`back/app/tasks/publisher/chain.py` `stop_chain`), or its post is whole and a
+ * comment added to it later failed (`added_comment.shown_code`). The line that says so,
  * or null for any other row.
  */
 export function stoppedPartwayMessage(
@@ -197,6 +206,9 @@ export function stoppedPartwayMessage(
   formatMessage: FormatMessage,
 ): string | null {
   if (row.status !== "published" || !row.failureCode) return null
+  if (row.failureCode === "comment_not_sent") {
+    return formatMessage({ id: "schedule_row.comment_not_sent", defaultMessage: "The comment wasn't sent." })
+  }
   const count = row.publishedPartCount ?? 0
   return row.failureCode === "ai_app_not_authorized" || row.failureCode === "ai_app_revoked"
     ? formatMessage(

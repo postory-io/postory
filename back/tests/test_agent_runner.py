@@ -21,7 +21,7 @@ from litellm import exceptions as lite
 
 from app.agents.tools import in_progress
 from app.services import agent_runner
-from app.services.adk_session import _busy_key, peek_pending_deltas, queue_state_delta
+from app.services.adk_session import _busy_key
 from app.services.agent_runner import AgentError, run_agent
 from tests.support.fakes.redis import fake_redis  # noqa: F401  (fixture import)
 
@@ -94,17 +94,10 @@ def make_env(monkeypatch, *, pre_state=None, post_state=_SAME, script=(), on_sta
     svc = FakeSessionService([pre_state, pre_state if post_state is _SAME else post_state], log)
     runner, tracked = FakeRunner(script, log, on_start), []
 
-    # `bypass_busy_queue` is captured, not ignored: the post-run merge runs while
-    # THIS run still holds the busy flag, so a merge write that forgets the flag
-    # is queued behind the run's own flag and the turn's posts never land.
-    direct: list[dict] = []
     picks: list[bool] = []
 
-    async def _update(user_id, session_id, delta, *, with_events=True,
-                      bypass_busy_queue=False):
+    async def _update(user_id, session_id, delta, *, with_events=True):
         log.append(("update_state", delta))
-        if bypass_busy_queue:
-            direct.append(delta)
 
     def _get_runner(consultant_slug=None, consultant_picked=True):
         log.append(("get_runner", consultant_slug))
@@ -127,7 +120,7 @@ def make_env(monkeypatch, *, pre_state=None, post_state=_SAME, script=(), on_sta
         "track_generation",
         lambda *a, **kw: tracked.append(a + (kw,)),
     )
-    return SimpleNamespace(log=log, svc=svc, runner=runner, tracked=tracked, direct=direct, picks=picks)
+    return SimpleNamespace(log=log, svc=svc, runner=runner, tracked=tracked, picks=picks)
 
 
 def deltas(env) -> list[dict]:
@@ -451,54 +444,6 @@ async def test_run_agent_reraises_an_agent_error_unchanged(monkeypatch):
     assert exc.value is boom
 
 
-async def test_run_agent_applies_queued_deltas_before_reading_the_final_state(monkeypatch):
-    """Applied after the merge reads state, they overwrite merged posts with pre-run data."""
-    queue_state_delta(SID, {"a": 1, "b": 1})
-    queue_state_delta(SID, {"b": 2})
-    env = make_env(monkeypatch, pre_state={}, post_state={}, script=[ev()])
-    await run_agent(SID, UID, "hi")
-    assert [k for k, _ in env.log] == ["get_session", "get_runner", "run_async", "update_state", "get_session"]
-    assert deltas(env) == [{"a": 1, "b": 2}]
-
-
-async def test_run_agent_keeps_queued_edit_through_failed_write_then_acknowledges(monkeypatch):
-    queue_state_delta(SID, {"selected_post_id": "edited"})
-    env = make_env(monkeypatch, pre_state={}, post_state={}, script=[ev()])
-    original = agent_runner.update_session_state
-    attempts = 0
-
-    async def flaky(*args, **kwargs):
-        nonlocal attempts
-        attempts += 1
-        if attempts == 1:
-            assert peek_pending_deltas(SID) == [{"selected_post_id": "edited"}]
-            raise RuntimeError("db unavailable")
-        return await original(*args, **kwargs)
-
-    monkeypatch.setattr(agent_runner, "update_session_state", flaky)
-    await run_agent(SID, UID, "hi")
-
-    assert attempts == 2
-    assert deltas(env) == [{"selected_post_id": "edited"}]
-    assert peek_pending_deltas(SID) == []
-
-
-async def test_run_agent_terminal_flush_failure_drops_stale_snapshot_before_idle(monkeypatch, fake_redis):
-    queue_state_delta(SID, {"posts": [a_post("manual-edit")]})
-    make_env(monkeypatch, pre_state={}, post_state={}, script=[ev()])
-
-    async def failed_write(*_args, **_kwargs):
-        assert peek_pending_deltas(SID)
-        raise RuntimeError("db unavailable")
-
-    monkeypatch.setattr(agent_runner, "update_session_state", failed_write)
-    with pytest.raises(RuntimeError, match="db unavailable"):
-        await run_agent(SID, UID, "hi")
-
-    assert peek_pending_deltas(SID) == []
-    assert fake_redis.get(_busy_key(SID)) is None
-
-
 # --- post-run merge: pending posts, selection, updates ------------- #
 async def test_run_agent_merges_pending_posts_in_sorted_key_order(monkeypatch):
     """Losing this merge loses the turn's entire output while still billing for it."""
@@ -751,7 +696,7 @@ async def test_a_generation_that_saved_nothing_bills_nothing_and_tells_what_it_d
     make_env(monkeypatch, pre_state={}, post_state=state, script=[ev()])
     with generation_scope.bound(uuid.uuid4()):
         result = await run_agent(SID, UID, "hi")
-    assert (result["billable"], result["parts"]) == (False, {"web_search": 1})
+    assert (result["billable"], result["parts"]["web_search"]) == (False, 1)
 
 
 async def test_run_agent_returns_safe_defaults_when_the_final_state_vanishes(monkeypatch):
@@ -881,25 +826,6 @@ def test_unreadable_model_rows_build_a_graph_that_is_not_kept(graph_cache):
     assert graph_cache.built == ["sonnet", "sonnet"]
 
 
-async def test_the_post_run_merge_writes_through_this_runs_busy_flag(monkeypatch):
-    """The merge is the flag's owner finishing its turn, not a competing writer.
-
-    The flag is held across the merge on purpose — an inline config or post edit
-    landing mid-merge would otherwise be overwritten by the run's pre-merge
-    snapshot of `posts`. But that only works if the run's OWN writes bypass the
-    queue. Without the bypass the merge queued itself: `posts` was never written,
-    three finished drafts stayed staged in `_pending_post:*`, and the next turn's
-    edit failed with "post <uuid> not found" against an id the user never saw.
-    """
-    post_state = {"posts": [], "_pending_post:a": a_post("pa")}
-    env = make_env(monkeypatch, pre_state={}, post_state=post_state, script=[ev()])
-    await run_agent(SID, UID, "hi")
-
-    merge = deltas(env)[-1]
-    assert [p["id"] for p in merge["posts"]] == ["pa"]
-    assert merge in env.direct, "the merge write must bypass this run's own busy queue"
-
-
 # --- the model that answered ------------------------------ #
 @pytest.fixture()
 def catalogue(monkeypatch):
@@ -934,7 +860,7 @@ async def test_a_turn_answered_on_the_luna_twin_names_luna(monkeypatch, catalogu
         routed(author, "openrouter/openai/gpt-6-luna"),
     ])
     await run_agent(SID, UID, "hi")
-    assert {"slug": "luna", "name": "GPT-6 Luna", "picked": False} in [d.get("models") for d in env.direct]
+    assert {"slug": "luna", "name": "GPT-6 Luna", "picked": False} in [d.get("models") for d in deltas(env)]
 
 
 async def test_the_same_model_through_openrouter_changes_nothing(monkeypatch, catalogue):
@@ -951,13 +877,12 @@ async def test_a_failover_backup_is_named(monkeypatch, catalogue):
         routed("writer_sonnet", "openrouter/openai/gpt-6.2-sol"),
     ])
     await run_agent(SID, UID, "hi")
-    assert {"slug": "chatgpt", "name": "ChatGPT 6.2", "picked": False} in [d.get("models") for d in env.direct]
+    assert {"slug": "chatgpt", "name": "ChatGPT 6.2", "picked": False} in [d.get("models") for d in deltas(env)]
 
 
-@pytest.mark.parametrize("author", ["intent_router", "studio_reply", "writer_chatgpt", "consultant"])
+@pytest.mark.parametrize("author", ["intent_router", "post_planner", "writer_chatgpt"])
 async def test_system_agents_routes_are_not_the_chat_model(monkeypatch, catalogue, author):
-    """Routers, planners and studio_reply run system models by design; the consultant
-    runs on the chat's agent model, not the session's (constants.CHAT_AGENT_MODEL)."""
+    """Routers and planners run system models by design."""
     env = make_env(monkeypatch, pre_state={"models": SONNET}, script=[
         routed(author, "openrouter/openai/gpt-6-luna"),
     ])

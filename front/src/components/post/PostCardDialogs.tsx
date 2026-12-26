@@ -19,6 +19,7 @@ import { CancelScheduleDialog } from "@/components/calendar/cards/useCancelSched
 import type { PostCardActions } from "@/components/post/usePostCardActions"
 import type { Post } from "@/types/post"
 import { partCountFor } from "@/components/post/scheduleRowInsight"
+import { isBranded } from "@/components/post/tiktokAccount"
 import type { ConnectorResponse } from "@/types/connector"
 import type { ScheduledPost } from "@/types/scheduled-post"
 
@@ -74,6 +75,7 @@ export function PostCardDialogs({
         rootText={confirmConnector ? rootTextFor?.(confirmConnector.id) ?? post.content : undefined}
         partCount={confirmConnector ? partCountFor(post, confirmConnector.id, confirmConnector.platform) : 1}
         isReply={!!post.replyTo}
+        branded={isBranded(post.perConnectionSettings?.[confirmConnector?.id ?? ""]?.networkSettings ?? {})}
         onClose={() => actions.setConfirmConnector(null)}
         onAction={(event) => confirmConnector && actions.handlePostToAccount(confirmConnector, event)}
         description={

@@ -107,12 +107,14 @@ def cancel_scheduled_post(
     is how a caller gets one it can branch on.
     """
     from app.services.post_status import reconcile_post_scheduled_status
+    from app.services.publish import added_comment
     from app.services.publish.settlement import is_waiting_for_retry
 
     post_id = sp.post_id
-    if sp.status == "publishing" and _stop_if_waiting(db, sp):
-        # A thread waiting between parts with nothing in flight: the chain ends
-        # with what went out (the row is ``published``, history kept).
+    if (sp.status == "publishing" or added_comment.is_open(sp)) and _stop_if_waiting(db, sp):
+        # A thread waiting between parts (or a comment added to a live post) with
+        # nothing in flight: the chain ends with what went out (the row is
+        # ``published``, history kept).
         result_status = sp.status
         db.commit()
         return {"status": result_status, "post_status": _post_status(db, post_id)}
@@ -212,7 +214,8 @@ def cancel_publish_task(db: Session, user: User, task_id) -> dict:
         raise LookupError("publish task not found")
     locked = chain.lock_row(db, row)
     sent = (locked.published_part_count or 0) > 0 if locked is not None else False
-    if locked is None or locked.status != "publishing" or not (sent or transfer_started(locked)):
+    mid_chain = locked is not None and (locked.status == "publishing" or chain.is_waiting(locked))
+    if not mid_chain or not (sent or transfer_started(locked)):
         db.commit()
         raise ValueError("not mid-chain")
     if sent and chain.is_waiting(locked) and not chain.lease_live(locked):

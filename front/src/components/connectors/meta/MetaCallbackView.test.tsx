@@ -23,6 +23,9 @@ vi.mock("@/services/metaConnect", async (importOriginal) => ({
   ...svc,
 }));
 
+const ready = vi.hoisted(() => ({ capture: vi.fn() }));
+vi.mock("@/lib/analyticsReady", async (orig) => ({ ...(await orig<typeof import("@/lib/analyticsReady")>()), captureWhenReady: ready.capture }));
+
 import { MetaCallbackView } from "@/components/connectors/meta/MetaCallbackView";
 
 beforeEach(() => {
@@ -67,6 +70,17 @@ describe("MetaCallbackView", () => {
     expect(svc.metaCallback).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(mockRouter.replace).toHaveBeenCalledWith("/welcome");
+  });
+
+  it("no session: the code is not spent, the sign-in opens, and the failure is counted", async () => {
+    localStorage.removeItem("auth_token");
+    setOAuthEntryPoint("welcome");
+    renderWithProviders(<MetaCallbackView network="instagram" />);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith("/login"));
+    expect(svc.metaCallback).not.toHaveBeenCalled();
+    expect(ready.capture).toHaveBeenCalledWith("oauth_connect_failed", expect.objectContaining({
+      platform: "instagram", entry_point: "welcome", reason: "no_session",
+    }));
   });
 
   it("declined permissions: which ones, and Try again restarts the same way in", async () => {

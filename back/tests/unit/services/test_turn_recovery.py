@@ -108,7 +108,6 @@ def test_death_between_the_merge_and_the_row_bills_from_the_outcome(fake_redis, 
     outcome = {"task_id": "t1", "status": "done", "model": "sonnet", "billed_status": "success",
                "external_apis": ["exa"], "enriched": True, "network_versions": 2}
     monkeypatch.setattr(turn_recovery, "read_turn_outcome", lambda u, s: outcome)
-    monkeypatch.setattr("app.services.agent_orphan_rescue._flush_queued_deltas", lambda s, u: None)
     monkeypatch.setattr("app.agents.tools.in_progress.clear_in_progress", lambda s: None)
     assert turn_recovery.recover_turn("dead", fake_redis.lindex(q.processing_key("dead"), 0)) == "merged"
     assert rows["t1"]["status"] == "success" and rows["t1"]["enriched"] is True
@@ -148,7 +147,6 @@ def rescues(monkeypatch):
         return {"counts": {}}
 
     monkeypatch.setattr("app.services.agent_orphan_rescue.rescue_incomplete_run_sync", rescue_sync)
-    monkeypatch.setattr("app.services.agent_orphan_rescue._flush_queued_deltas", lambda s, u: None)
     monkeypatch.setattr("app.services.agent_orphan_rescue.mark_session_idle", lambda s, t: None)
     monkeypatch.setattr(turn_recovery, "read_turn_outcome", lambda u, s: None)
     return closed
@@ -273,7 +271,7 @@ def test_a_rescue_that_fails_is_run_again_by_the_next_sweep(fake_redis, billed, 
         calls.append(final_attempt)
         if len(calls) == 1:
             fake_redis.delete("task:session:s1")  # as the first pass had cleared the slot
-            raise agent_orphan_rescue.QueuedDeltaFlushFailure(session_id)
+            raise agent_orphan_rescue.TranscriptRescueFailure(session_id)
         return real(session_id, user_id, task_id, final_attempt=final_attempt)
 
     monkeypatch.setattr(agent_orphan_rescue, "rescue_orphaned_run", flaky)

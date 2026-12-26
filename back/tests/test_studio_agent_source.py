@@ -22,6 +22,9 @@ from app.agents.shared import state_helpers as sh
 from app.agents.tools.link_tools.extract import PARSED_META_KEY
 from app.schemas.studio import StudioSource
 
+#: The chat's graph runs on a catalogue row.
+pytestmark = pytest.mark.usefixtures("model_rows")
+
 VIDEO_NOTES = "In this video: 1. Graphify 2. Impeccable 3. Ralph loop."
 
 

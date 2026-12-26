@@ -1,5 +1,5 @@
-"""The Home chat manages the media library. No DB, no model: the batch takes the
-``library`` kind, its checks, the refusals said in the chat's words (the Media settings link),
+"""The Home chat manages the media library. No DB, no model: the ``library``
+kind's checks, the refusals said in the chat's words (the Media settings link),
 the reply lines and the card's schema."""
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ import uuid
 
 import pytest
 
-from app.agents.graph.agent_v2.actions import Batch, LibraryAction, batch_schema
+from app.agents.graph.agent_v2.actions import Batch, LibraryAction
 from app.agents.graph.agent_v2.executor import answered_by_code
 from app.agents.graph.agent_v2.library_adapters import (
     DELETE_LINE, KEEP_OFF_LINE, PERIODS_LINE, SHORTER_LINE, folder_ref, refusal_line,
@@ -34,16 +34,6 @@ def _state(message: str) -> dict:
 def _codes(message: str, *actions: dict) -> list[tuple[str, str]]:
     batch = Batch.model_validate({"actions": list(actions)})
     return [(e["field"], e["code"]) for e in check_batch(_state(message), batch.actions, [])]
-
-
-def test_the_batch_takes_the_library_kind_and_the_schema_lists_it():
-    batch = Batch.model_validate({"actions": [
-        {"kind": "library", "op": "save_folder", "name": "Launch", "quote": "make a folder Launch"},
-        {"kind": "library", "op": "update_files", "files": [A1], "folder": "$1", "quote": "move it there"},
-        {"kind": "library", "op": "settings", "library_days": 365, "quote": "keep library files a year"},
-    ]})
-    assert all(isinstance(a, LibraryAction) for a in batch.actions)
-    assert "library" in str(batch_schema())
 
 
 def test_each_op_is_checked_before_anything_runs():

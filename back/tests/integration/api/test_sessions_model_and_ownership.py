@@ -31,7 +31,7 @@ from tests.support.fakes.redis import fake_redis  # noqa: F401  (fixture import)
 pytestmark = pytest.mark.integration
 
 #: The slug the route falls back to while Claude can serve
-#: (`chat_default.default_chat_model_slug`; Gemini Helium while none is).
+#: (`chat_default.default_chat_model_slug`; Gemini 4 Hydrogen while none is).
 DEFAULT_SLUG = "sonnet"
 
 
@@ -87,61 +87,38 @@ def _create(client, headers, **body):
 # POST /api/sessions
 # --------------------------------------------------------------------------- #
 def test_create_session_keeps_an_enabled_model(client, db, fake_adk, user, as_user):
-    """The normal path: a model the FE actually offers is stored verbatim."""
-    resp = _create(client, as_user, model={"slug": "grok", "name": "Grok 4.5"})
+    """A model the FE offers is stored verbatim, with whether the user picked it (
+    a picked one is kept, not read as the account default). Old clients hold versioned
+    slugs in localStorage (`slug_compat._SLUG_MAP`): those normalize to their enabled family
+    slug, or the pinning would silently move those users off the model they chose."""
+    for sent, stored in (
+        ({"slug": "grok"}, {"slug": "grok", "picked": False}),
+        ({"slug": "grok", "picked": True}, {"slug": "grok", "picked": True}),
+        ({"slug": "grok-4-5"}, {"slug": "grok", "picked": False}),
+    ):
+        resp = _create(client, as_user, model={"name": "Grok 4.5", **sent})
 
-    assert resp.status_code == 201, resp.text
-    state = fake_adk.raw_state(user.id, resp.json()["id"])
-    # No `picked` from the client: stored as not picked.
-    assert state["models"] == {"slug": "grok", "name": "Grok 4.5", "picked": False}
-
-
-def test_create_session_stores_a_picker_choice_as_picked(client, db, fake_adk, user, as_user):
-    """A model the user chose in the picker is stored `picked: True`,
-    so the chat keeps it rather than reading it as the account default."""
-    resp = _create(client, as_user, model={"slug": "grok", "name": "Grok 4.5", "picked": True})
-
-    assert resp.status_code == 201, resp.text
-    state = fake_adk.raw_state(user.id, resp.json()["id"])
-    assert state["models"] == {"slug": "grok", "name": "Grok 4.5", "picked": True}
+        assert resp.status_code == 201, resp.text
+        state = fake_adk.raw_state(user.id, resp.json()["id"])
+        assert state["models"] == {"name": "Grok 4.5", **stored}
 
 
-def test_create_session_coerces_a_disabled_model_to_the_default(
+def test_create_session_coerces_a_disabled_or_unknown_model_to_the_default(
     client, db, fake_adk, user, as_user
 ):
     """`opus` is a real, runnable row — being disabled is the only thing that
-    stops it. Naming it in the body must not buy an Opus run."""
+    stops it. Naming it in the body must not buy an Opus run. A slug with no
+    `ai_models` row at all takes the same fallback."""
     _disable(db, "opus")
 
-    resp = _create(client, as_user, model={"slug": "opus", "name": "Claude Opus 4.6"})
+    for sent in ({"slug": "opus", "name": "Claude Opus 4.6"}, {"slug": "gpt-9-ultra", "name": "Made up"}):
+        resp = _create(client, as_user, model=sent)
 
-    assert resp.status_code == 201, resp.text
-    state = fake_adk.raw_state(user.id, resp.json()["id"])
-    assert state["models"]["slug"] == DEFAULT_SLUG
-    # The name is echoed back to the FE dropdown, so it has to follow the slug.
-    assert state["models"]["name"] == _name_of(db, DEFAULT_SLUG)
-
-
-def test_create_session_coerces_an_unknown_model_slug(client, db, fake_adk, user, as_user):
-    """A slug with no `ai_models` row at all takes the same fallback."""
-    resp = _create(client, as_user, model={"slug": "gpt-9-ultra", "name": "Made up"})
-
-    assert resp.status_code == 201, resp.text
-    state = fake_adk.raw_state(user.id, resp.json()["id"])
-    assert state["models"]["slug"] == DEFAULT_SLUG
-
-
-def test_create_session_still_accepts_a_legacy_versioned_slug(
-    client, db, fake_adk, user, as_user
-):
-    """Old clients hold versioned slugs in localStorage (`slug_compat._SLUG_MAP`).
-    Those must normalize to their enabled family slug, not fall back — otherwise
-    the pinning would silently move those users off the model they picked."""
-    resp = _create(client, as_user, model={"slug": "grok-4-5", "name": "Grok 4.5"})
-
-    assert resp.status_code == 201, resp.text
-    state = fake_adk.raw_state(user.id, resp.json()["id"])
-    assert state["models"]["slug"] == "grok"
+        assert resp.status_code == 201, resp.text
+        state = fake_adk.raw_state(user.id, resp.json()["id"])
+        assert state["models"]["slug"] == DEFAULT_SLUG
+        # The name is echoed back to the FE dropdown, so it has to follow the slug.
+        assert state["models"]["name"] == _name_of(db, DEFAULT_SLUG)
 
 
 # --------------------------------------------------------------------------- #
@@ -186,11 +163,11 @@ def test_send_message_coerces_a_disabled_model_to_the_default(
     assert stored["name"] == _name_of(db, DEFAULT_SLUG)
 
 
-def test_send_message_turns_an_unpicked_sonnet_to_helium_while_no_key_is_left(
+def test_send_message_turns_an_unpicked_sonnet_to_hydrogen_while_no_key_is_left(
     client, db, fake_adk, user, as_user, fake_redis, dispatched, monkeypatch
 ):
-    """With the keys spent the composer's default Sonnet runs as Gemini
-    Helium (the `gemini-helium` row), and the session names it; a pick stays."""
+    """With the keys spent the composer's default Sonnet runs as Gemini 4
+    Hydrogen (the `gemini-hydrogen` row), and the session names it; a pick stays."""
     from app.services.llm import direct_routes
 
     monkeypatch.setattr(direct_routes, "claude_available", lambda: False)
@@ -202,7 +179,7 @@ def test_send_message_turns_an_unpicked_sonnet_to_helium_while_no_key_is_left(
     )
     assert resp.status_code == 200, resp.text
     assert fake_adk.raw_state(user.id, sid)["models"] == {
-        "slug": "gemini-helium", "name": _name_of(db, "gemini-helium"), "picked": False,
+        "slug": "gemini-hydrogen", "name": _name_of(db, "gemini-hydrogen"), "picked": False,
     }
 
 
@@ -226,12 +203,6 @@ def test_send_message_keeps_a_picked_sonnet_while_no_key_is_left(
 # --------------------------------------------------------------------------- #
 # The retired `assistant` surface (the Account Assistant moved to another product)
 # --------------------------------------------------------------------------- #
-def test_the_retired_assistant_surface_cannot_be_created(client, as_user):
-    resp = _create(client, as_user, surface="assistant")
-
-    assert resp.status_code == 422, resp.text
-
-
 def test_a_legacy_assistant_session_takes_no_new_turn(
     client, db, fake_adk, user, as_user, fake_redis, dispatched
 ):

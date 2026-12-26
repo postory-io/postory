@@ -353,7 +353,10 @@ def states(src, call_result: Callable, error_result: Callable) -> tuple[dict, di
     for offset, body in ((-7, last_week(monday)), (0, busy), (7, _body(monday + timedelta(days=7), [], [], [])),
                          (14, _body(monday + timedelta(days=14), [], [], [])),
                          (21, {**month_body, "period": _body(in_month, [])["period"]}),
-                         (28, _body(monday + timedelta(days=28), [], [], [])),
+                         # A week with more rows than one read brings: the card says so.
+                         (28, {**_body(monday + timedelta(days=28), [
+                             _delivery("crowded", "x", _at(monday + timedelta(days=28), 2, 10), "Kiln day, every hour."),
+                         ], [], []), "has_more": True}),
                          (-14, _body(monday - timedelta(days=14), [], [], []))):
         start = monday + timedelta(days=offset)
         args = {**week, "since": week_since(start), "until": week_since(start + timedelta(days=7))}

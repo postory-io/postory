@@ -188,10 +188,14 @@ const DIRECT_TOOLS: Record<string, ToolInfo> = {
   image_planner: { label: { id: "chat.tool.image_planner.running", defaultMessage: "Planning the image..." }, category: "default", transient: true, image: true },
 }
 
-/** The catalog connectors' names by slug (`tool_connectors/catalog.py`); any other slug is a custom server. */
+/** The catalog connectors' names by slug (`tool_connectors/catalog.py`), each with its logo under the same key
+ *  (`ToolConnectorLogo`); any other slug is a custom server. */
 const CONNECTOR_NAMES: Record<string, string> = {
-  notion: "Notion", canva: "Canva", airtable: "Airtable", miro: "Miro", trello: "Trello",
-  beehiiv: "beehiiv", descript: "Descript", zapier: "Zapier",
+  socialscraper: "Social Scraper", notion: "Notion", canva: "Canva", airtable: "Airtable", miro: "Miro", trello: "Trello",
+  beehiiv: "beehiiv", descript: "Descript", zapier: "Zapier", higgsfield: "Higgsfield", heygen: "HeyGen", suno: "Suno",
+  elevenlabs: "ElevenLabs", minimax: "MiniMax", make: "Make", clickup: "ClickUp", monday: "monday.com", readwise: "Readwise",
+  wordpress: "WordPress.com", webflow: "Webflow", wix: "Wix", granola: "Granola", fireflies: "Fireflies",
+  cloudinary: "Cloudinary", apify: "Apify",
 }
 
 /** The catalog connector a `<slug>__<tool>` call went to ("Notion"), "" for a custom server's, else null. */
@@ -278,6 +282,11 @@ export function drawingAspect(toolName: string): string | null {
 export function drawingSlides(toolName: string): number | null {
   const match = SLIDES_CHIP.exec(toolName)
   return match ? Number(match[1]) : null
+}
+
+/** The logo key of the catalog connector a call went to ("notion"), null for any other tool or a custom server's. */
+export function connectorLogoOfTool(toolName: string): string | null {
+  return connectorOfTool(toolName) ? toolName.split("__")[0].toLowerCase() : null
 }
 
 /** `draw_slides_<n>`, or `draw_slides_<n>_<w>x<h>` for slides in another shape than 4:5 (16:9 on X and Bluesky). */

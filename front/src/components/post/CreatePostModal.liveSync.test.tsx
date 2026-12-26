@@ -164,6 +164,8 @@ describe("Open in chat", () => {
 })
 
 it("tells the rest of a save once the window closes, and does not answer itself", async () => {
+  // Node carries a BroadcastChannel between vitest's worker threads: another file's change would be heard here too.
+  vi.stubGlobal("BroadcastChannel", undefined)
   const heard = vi.fn()
   const off = onPostChanged(heard)
   const view = renderWith(
@@ -179,4 +181,5 @@ it("tells the rest of a save once the window closes, and does not answer itself"
   expect(heard).toHaveBeenCalledWith(expect.objectContaining({ postId: "post-1" }))
   expect(getPost).not.toHaveBeenCalled()
   off()
+  vi.unstubAllGlobals()
 })

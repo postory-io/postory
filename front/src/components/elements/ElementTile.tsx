@@ -150,7 +150,7 @@ export function ElementTile(props: ElementTileProps) {
               aria-label={editLabel}
               data-testid="element-tile-edit"
               className={cn(
-                "absolute bottom-2.5 right-2.5 flex size-8 cursor-pointer items-center justify-center rounded-lg text-dim outline-none hover:bg-glass-chip hover:text-ink focus-visible:ring-2 focus-visible:ring-ring",
+                "tap-target absolute bottom-2.5 right-2.5 flex size-8 cursor-pointer items-center justify-center rounded-lg text-dim outline-none hover:bg-glass-chip hover:text-ink focus-visible:ring-2 focus-visible:ring-ring",
                 "[@media(hover:none)]:bottom-1 [@media(hover:none)]:right-1 [@media(hover:none)]:size-11",
                 REVEAL,
               )}
@@ -167,7 +167,7 @@ export function ElementTile(props: ElementTileProps) {
               aria-label={deleteLabel}
               data-testid="element-tile-delete"
               className={cn(
-                "absolute bottom-2.5 right-11 flex size-8 cursor-pointer items-center justify-center rounded-lg text-dim outline-none hover:bg-glass-chip hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring",
+                "tap-target absolute bottom-2.5 right-11 flex size-8 cursor-pointer items-center justify-center rounded-lg text-dim outline-none hover:bg-glass-chip hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring",
                 "[@media(hover:none)]:bottom-1 [@media(hover:none)]:right-12 [@media(hover:none)]:size-11",
                 REVEAL,
               )}

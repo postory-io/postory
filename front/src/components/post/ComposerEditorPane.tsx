@@ -312,8 +312,9 @@ export function ComposerEditorPane({ c, labels }: { c: ComposerView; labels: Pos
                 return !!added
               },
             } : undefined}
-            // No file starts on a part while the assistant works.
-            mediaDisabled={assistantBusy}
+            // Shut while the assistant works, as the single post's field is: its answer
+            // takes the place of every part (and no file starts on one).
+            disabled={assistantBusy}
             showDelays={activeCopyTarget === "shared"}
             readOnlyDelays={activeCopyTarget !== "shared"
               ? canonicalParts().map((part) => part.delaySeconds ?? null)
@@ -505,6 +506,8 @@ export function ComposerEditorPane({ c, labels }: { c: ComposerView; labels: Pos
                     if (openUpgrade("auto_plugs")) return
                     setAutoPlugOpen(true)
                     setAutoPlug(AUTO_PLUG_DEFAULT)
+                    // On a phone the block opens under the fold.
+                    requestAnimationFrame(() => document.querySelector("[data-testid='auto-plug']")?.scrollIntoView?.({ block: "nearest" }))
                   }}
                   disabled={assistantBusy || plugBlocked}
                   aria-describedby={plugBlocked && plugReplyGate.reason ? "auto-plug-reason" : undefined}

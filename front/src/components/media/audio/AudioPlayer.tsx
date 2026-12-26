@@ -49,7 +49,7 @@ export function AudioPlayer({ src, name, durationSeconds, variant = "inline", cl
           onChange={(e) => seek(Number(e.currentTarget.value))}
           aria-label={intl.formatMessage({ id: "audio.seek", defaultMessage: "Position in {name}" }, { name })}
           aria-valuetext={intl.formatMessage({ id: "audio.position", defaultMessage: "{elapsed} of {total}" }, { elapsed, total })}
-          className="mt-1.5 block h-1.5 w-full cursor-pointer accent-spot-text disabled:cursor-default disabled:opacity-50"
+          className="mt-1.5 block h-1.5 w-full cursor-pointer pointer-coarse:mt-0 pointer-coarse:h-8 accent-spot-text disabled:cursor-default disabled:opacity-50"
         />
         {broken ? (
           <p role="alert" className="mt-1 text-xs text-danger">

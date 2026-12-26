@@ -24,7 +24,7 @@ import { notifyLimitError, type LimitErrorDetail } from "@/services/api";
 import { captureBillingError } from "@/lib/billingTelemetry";
 import { useAuth } from "@/hooks/useAuth";
 import { useAccessState } from "@/hooks/useAccessState";
-import { MAX_ACTIVE_POLL_MS } from "@/hooks/useAccountDataRun";
+import { MAX_ACTIVE_POLL_MS } from "@/lib/pollCeiling";
 import { defaultAccountDataApi } from "@/services/accountData";
 import { isRunActive } from "@/types/accountData";
 import { cloudLines } from "@/lib/cloudLines";

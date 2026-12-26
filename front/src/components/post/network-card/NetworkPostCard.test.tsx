@@ -23,11 +23,6 @@ const thread: CardPart[] = [
 ]
 
 describe("NetworkPostCard", () => {
-  test.each(CARD_PLATFORMS)("%s draws its own card", (platform) => {
-    renderWithProviders(<NetworkPostCard post={post(platform, [{ content: "Hello", media: [] }])} />)
-    expect(screen.getByTestId("network-post-card")).toHaveAttribute("data-network", platform)
-  })
-
   test("X: a thread on one rail, waits in the time slot, the first comment tagged, no counts", () => {
     renderWithProviders(<NetworkPostCard post={post("x", thread)} />)
     const parts = screen.getAllByTestId("network-card-part")
@@ -59,10 +54,11 @@ describe("NetworkPostCard", () => {
     expect(container.querySelectorAll(ENGAGEMENT).length).toBeGreaterThan(0)
   })
 
-  test.each(CARD_PLATFORMS)("%s: hideEngagement drops the action row", (platform) => {
+  test.each(CARD_PLATFORMS)("%s: its own card, and hideEngagement drops the action row", (platform) => {
     const { container } = renderWithProviders(
       <NetworkPostCard hideAuthor hideEngagement post={post(platform, [{ content: "Hello", media: [] }])} />,
     )
+    expect(screen.getByTestId("network-post-card")).toHaveAttribute("data-network", platform)
     expect(container.querySelectorAll(ENGAGEMENT)).toHaveLength(0)
   })
 
@@ -228,6 +224,30 @@ describe("the four new networks' cards", () => {
     expect(screen.queryByText("Save")).not.toBeInTheDocument()
   })
 
+  test("Snapchat: a Spotlight shows its text and link on the snap; a Saved Story its title and no caption", () => {
+    const link = "https://www.example.com/a?ref=1"
+    const spotlight = { id: "spotlight", label: "Spotlight", frame: "vertical", caption: true, comments: false } as NonNullable<NetworkPost["postType"]>
+    const { unmount } = renderWithProviders(
+      <NetworkPostCard post={post("snapchat", [{ content: "Morning run", media: [] }], { postType: spotlight, settings: { link, title: "Runs" } })} />,
+    )
+    expect(screen.getByTestId("network-card-frame")).toHaveTextContent("Add a photo or video")
+    expect(screen.getByTestId("network-card-frame")).toHaveTextContent("Morning run")
+    expect(screen.getByTestId("network-card-snap-link")).toHaveTextContent(/^example\.com$/)
+    expect(screen.queryByTestId("network-card-snap-title")).not.toBeInTheDocument()
+    unmount()
+    renderWithProviders(
+      <NetworkPostCard
+        post={post("snapchat", [{ content: "Morning run", media: [makePostMedia()] }], {
+          postType: { ...spotlight, id: "saved_story", label: "Saved Story", caption: false }, settings: { link, title: "Runs" },
+        })}
+      />,
+    )
+    expect(screen.getByTestId("network-card-snap-title")).toHaveTextContent("Runs")
+    expect(screen.getByTestId("network-card-no-caption")).toHaveTextContent("Saved Story shows no caption")
+    expect(screen.getByTestId("network-card-frame")).not.toHaveTextContent("Morning run")
+    expect(screen.queryByTestId("network-card-snap-link")).not.toBeInTheDocument()
+  })
+
   test("Google Business Profile: an event's title and dates over the text and its button; an offer's code and no button", () => {
     const event = { id: "event", label: "Event", frame: "auto", caption: true, comments: false } as NonNullable<NetworkPost["postType"]>
     const { unmount } = renderWithProviders(
@@ -304,12 +324,10 @@ describe("YouTube's card", () => {
     expect(screen.queryByTestId("network-card-yt-privacy")).not.toBeInTheDocument()
   })
 
+  // Which video is a Short: isYouTubeShort's own cases (mediaLayout.test).
   test.each([
     ["vertical, 59 s", { width: 1080, height: 1920, durationSeconds: 59 }, "short"],
-    ["square, 2 min", { width: 1080, height: 1080, durationSeconds: 120 }, "short"],
     ["vertical, 5 min", { width: 1080, height: 1920, durationSeconds: 300 }, "landscape"],
-    ["vertical, length unknown", { width: 1080, height: 1920 }, "landscape"],
-    ["landscape, 30 s", { width: 1920, height: 1080, durationSeconds: 30 }, "landscape"],
   ])("%s → the %s frame", (_, facts, frame) => {
     renderWithProviders(
       <NetworkPostCard post={post("youtube", [{ content: "Hi", media: [makeVideoMedia(10_000_000, facts)] }], { settings: { title: "Clip", privacy_status: "private" } })} />,

@@ -35,7 +35,7 @@ def sweep(monkeypatch):
         "clear_post_generation_requests",
     ):
         monkeypatch.setattr(retention, name, lambda *_args: 0)
-    for name in ("purge_email_provider_events", "redact_stripe_event_payloads"):
+    for name in ("purge_email_provider_events", "redact_stripe_event_payloads", "purge_expired_trial_channels"):
         monkeypatch.setattr(edition_data, name, lambda *_args: 0, raising=False)  # the cloud edition's
     return db
 

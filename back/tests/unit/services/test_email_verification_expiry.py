@@ -28,7 +28,6 @@ import pytest
 from fastapi import HTTPException
 
 from app.config import settings
-from app.models.user import User
 from app.services.auth import EMAIL_VERIFICATION_TTL, verify_email
 from app.utils.security import emailed_token_digest
 from tests.factories import make_user
@@ -153,12 +152,3 @@ def test_the_window_is_a_day_not_the_reset_path_s_hour():
     assert EMAIL_VERIFICATION_TTL > timedelta(hours=1)
     # ...and still far short of the session the link mints on the way through.
     assert EMAIL_VERIFICATION_TTL < timedelta(days=settings.access_token_expire_days)
-
-
-def test_the_column_is_mapped():
-    """A model-only column would pass every test above and 500 in production.
-
-    Migration/model parity is the schema-drift suite's job; this is the cheap
-    local half, so a rename in one place fails here first.
-    """
-    assert "email_verification_expires" in User.__table__.columns

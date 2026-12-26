@@ -1,21 +1,17 @@
 /**
- *
- * Scheduling is where a parse mistake costs a user a published post: the cancel
- * envelope is polymorphic (200 flat row vs 202 `{detail, scheduled_post}`) and
- * the delivery plan is a single atomic PUT. (I11–I12 tested the tasks history,
- * removed with calendar tasks)
+ * The delivery plan is a single atomic PUT. Cancelling and its
+ * two answers: scheduled-posts.test.ts.
  */
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
-import { cancelScheduledPost, updateDeliveryPlan } from "@/services/scheduled-posts";
+import { updateDeliveryPlan } from "@/services/scheduled-posts";
 
 import { backendScheduledPost } from "@/test/factories/backend";
 import { plainDetailError } from "@/test/factories/errors";
 import { api } from "@/test/msw/base";
 import { captureRequests } from "@/test/msw/record";
 import { server } from "@/test/msw/server";
-import { backendIso, AT_DATE } from "@/test/support/time";
 
 // These are multi-request integration cases and the whole FE suite runs its
 // files in parallel; the 5 s default trips on a loaded machine long before any
@@ -89,48 +85,5 @@ describe("The delivery plan is one atomic mutation", () => {
     expect((err as { status: number }).status).toBe(409);
     // No partial result to merge, and no replay of a write.
     expect(await requests.count("/plans/post-1")).toBe(1);
-  });
-});
-
-describe("Cancelling mid-publish", () => {
-  it("reports `requested` and still carries the real row, so the card can show 'cancelling'", async () => {
-    const row = backendScheduledPost({
-      id: "sp-publishing",
-      status: "publishing",
-      cancel_requested_at: backendIso(AT_DATE),
-      published_part_count: 2,
-      platform_post_ids: ["1", "2"],
-      is_thread: true,
-    });
-    server.use(
-      http.patch(api("/api/v1/scheduled-posts/:id"), () =>
-        HttpResponse.json(
-          { detail: "Publishing already started; cancellation requested.", scheduled_post: row },
-          { status: 202 },
-        ),
-      ),
-    );
-
-    const result = await cancelScheduledPost("sp-publishing");
-
-    expect(result.outcome).toBe("requested");
-    expect(result.scheduledPost.id).toBe("sp-publishing"); // NOT undefined
-    expect(result.scheduledPost.status).toBe("publishing");
-    expect(result.scheduledPost.publishedPartCount).toBe(2);
-    expect(result.detail).toBe("Publishing already started; cancellation requested.");
-  });
-
-  it("reports `cancelled` for the flat 200 row", async () => {
-    server.use(
-      http.patch(api("/api/v1/scheduled-posts/:id"), ({ params }) =>
-        HttpResponse.json(backendScheduledPost({ id: String(params.id), status: "cancelled" })),
-      ),
-    );
-
-    const result = await cancelScheduledPost("sp-pending");
-
-    expect(result.outcome).toBe("cancelled");
-    expect(result.scheduledPost.id).toBe("sp-pending");
-    expect(result.detail).toBeUndefined();
   });
 });

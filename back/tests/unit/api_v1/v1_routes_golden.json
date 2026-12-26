@@ -749,6 +749,12 @@
     "class": "WRITE",
     "rate": "WRITE"
   },
+  "POST /api/v1/posts/{post_id}/comment-on-network": {
+    "operation": "comment_on_published_post",
+    "scope": "postory:publish",
+    "class": "PUBLISH",
+    "rate": "WRITE"
+  },
   "POST /api/v1/posts/{post_id}/delete-from-network": {
     "operation": "delete_published_post",
     "scope": "postory:publish",

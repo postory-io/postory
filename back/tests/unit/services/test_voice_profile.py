@@ -39,6 +39,13 @@ def test_the_text_names_each_field_the_measure_and_the_examples():
     assert vp.render_voice_profile(None) == ""
 
 
+def test_a_stored_x_post_reads_with_the_characters_its_author_typed():
+    text = vp.render_voice_profile({"tone": "dry", "phrases": ["r&amp;d"], "examples": ["Settings -&gt; Desktop"]})
+
+    assert "“r&d”" in text
+    assert "- Settings -> Desktop" in text
+
+
 def _conn(**kw):
     base = dict(voice_profile=vp.build_voice_profile(VOICE, POSTS, "x"),
                 voice_profile_override=None, voice_profile_auto=True,

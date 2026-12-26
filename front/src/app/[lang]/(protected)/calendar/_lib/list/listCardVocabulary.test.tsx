@@ -116,6 +116,14 @@ describe("a posts-list card in the calendar's words", () => {
     const { unmount } = renderWithProviders(<Card post={live} tab="published" />)
     expect(screen.getByTestId("list-card-top")).toHaveAttribute("data-status", "published")
     unmount()
+    // A comment added to it since still waits: published all the same, and the card says when it goes.
+    const commented = makePost({ id: "p1", status: "archived", publishedDeliveries: [
+      { ...copy, nextPart: { published: 1, parts: 2, at: new Date(Date.now() + 29 * 60_000).toISOString() } }] })
+    const second = renderWithProviders(<Card post={commented} tab="published" />)
+    expect(screen.getByTestId("list-card-top")).toHaveAttribute("data-status", "published")
+    expect(screen.getByTestId("card-status-pill")).toHaveTextContent("Published")
+    expect(screen.getByTestId("list-card-time")).toHaveTextContent("comment in 29 min")
+    second.unmount()
     const gone = makePost({ id: "p1", status: "archived", publishedDeliveries: [{ ...copy, platformDeleted: true }] })
     renderWithProviders(<Card post={gone} tab="published" />)
     expect(screen.getByTestId("list-card-top")).toHaveAttribute("data-status", "deleted")

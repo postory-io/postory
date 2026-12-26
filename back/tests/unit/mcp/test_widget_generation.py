@@ -45,8 +45,8 @@ def _keys(payload: dict) -> None:
 
 
 def _video(status: str, **extra) -> dict:
-    body = {"generation_id": TAKE, "status": status, "model": "bytedance/seedance-2.5-draft", "aspect_ratio": "9:16",
-            "duration": 12, "resolution": "480p", "sound": True, "price_credits": 96.0, "credits_charged": 0.0,
+    body = {"generation_id": TAKE, "status": status, "model": "bytedance/seedance-2.6-flash", "aspect_ratio": "9:16",
+            "duration": 12, "resolution": "720p", "sound": True, "price_credits": 96.0, "credits_charged": 0.0,
             "destination": {"type": "library", "url": "https://evil.example"}}
     return {**body, **extra}
 
@@ -65,12 +65,12 @@ def test_every_making_tool_hosts_the_card_and_only_the_reads_are_callable():
 
 def test_a_quote_shows_the_price_and_no_start_without_its_stored_confirmation():
     body = {"status": "quote", "price_credits": 96, "balance_credits": 412.5, "aspect_ratio": "9:16", "duration": 12,
-            "model": {"id": "bytedance/seedance-2.5-draft", "label": "Seedance 2.5 Draft"}, "resolution": "480p",
+            "model": {"id": "bytedance/seedance-2.6-flash", "label": "Seedance 2.6 Flash"}, "resolution": "720p",
             "left_out_notes": ["One photo was left out."], "confirmation_token": "SECRET-TOKEN",
             "destination": {"type": "library", "url": "https://evil.example"}}
     card = G.generation_payload("generate_video", body, {"prompt": " @mira waves "})
     _keys(card)
-    assert card["mode"] == "quote" and card["kind"] == "video" and card["model"] == "Seedance 2.5 Draft"
+    assert card["mode"] == "quote" and card["kind"] == "video" and card["model"] == "Seedance 2.6 Flash"
     assert card["price_credits"] == 96 and card["prompt"] == "@mira waves" and card["expected_seconds"] > 30
     assert card["notes"] == ["One photo was left out."]
     assert card["destination"] == {"type": "library", "link": links.media_library_url()}
@@ -303,6 +303,17 @@ def test_a_chat_opened_again_shows_what_the_cards_button_made():
     assert "!kept(card)" in again and "Promise.reject" in again
 
 
+def test_a_take_made_leaves_the_other_takes_playing():
+    """The card was drawn again for each take: the one being watched went back to its start, its full screen closed."""
+    card = (Path(G.__file__).parent / "templates" / "generation.html").read_text()
+    read = card.split("function read()", 1)[1].split("function onResult", 1)[0]
+    assert "if (drawn) landed(left.filter(" in read and "else draw();" in read
+    landed = card.split("function landed(", 1)[1].split("function action(", 1)[0]
+    assert "B.clear" not in landed and "draw()" not in landed
+    # Only the made take's clock goes; the header, the sum and the closing hint follow.
+    assert "t !== old.tick" in landed and "K.header(" in landed and "factsOfAll(p)" in landed and "chooseHint(p)" in landed
+
+
 class _Kept:
     """The test's session, never closed by the code under test."""
 
@@ -332,7 +343,7 @@ def test_a_clip_being_made_names_its_files_and_an_edit_never_says_it_lost_its_so
 
     def row(model, **kw):
         made = VideoGeneration(user_id=user.id, status="queued", model=model, prompt="p", aspect="9:16", duration_s=5,
-                               resolution="480p", target="library", price_credits=1, idempotency_key=uuid4(), **kw)
+                               resolution="720p", target="library", price_credits=1, idempotency_key=uuid4(), **kw)
         db.add(made)
         db.flush()
         return made
@@ -344,7 +355,7 @@ def test_a_clip_being_made_names_its_files_and_an_edit_never_says_it_lost_its_so
         _keys(card)
         return [s["label"] for s in card["sources"]], card
 
-    made, _ = labels(row("bytedance/seedance-2.5-draft", sound=True, reference_photos=[ref(hero), ref(other)]))
+    made, _ = labels(row("bytedance/seedance-2.6-flash", sound=True, reference_photos=[ref(hero), ref(other)]))
     assert made == ["Maya", "Reference"]
     cut = row(models.EDIT_MODEL, sound=False, reference_videos=[ref(clip)])
     made, card = labels(cut)

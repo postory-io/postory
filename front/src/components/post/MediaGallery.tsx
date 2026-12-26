@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ChevronLeft, ChevronRight, X, AlertTriangle, RotateCcw, Loader2 } from "lucide-react"
 import { useIntl } from "react-intl"
 import { Button } from "@/components/ui/button"
+import { localeDir, type Locale } from "@/lib/i18n/config"
 import { cn } from "@/lib/utils"
 import type { PostMedia } from "@/types/post"
 import type { UploadItem } from "@/hooks/useMediaUpload"
@@ -43,10 +44,10 @@ interface MediaGalleryProps {
 }
 
 // A small tile (a mosaic's corner on a phone) takes the small controls, so its arrows and X never overlap.
-const CONTROL = "flex shrink-0 size-9 sm:size-6 @max-[10rem]:size-6 items-center justify-center bg-black/60 text-white hover:bg-black/80 cursor-pointer"
-const ICON = "size-4 sm:size-3.5 @max-[10rem]:size-3.5"
-// A move arrow's hit zone: 44px on a phone (it may shrink on a narrow tile), the chip alone on a pointer.
-const ARROW = "group/arrow pointer-events-auto flex h-full w-11 min-w-0 cursor-pointer items-start pt-1 max-sm:@max-[6rem]:justify-center sm:size-auto sm:p-0"
+const CONTROL = "flex shrink-0 size-9 sm:pointer-fine:size-6 @max-[10rem]:size-6 items-center justify-center bg-black/60 text-white hover:bg-black/80 cursor-pointer"
+const ICON = "size-4 sm:pointer-fine:size-3.5 @max-[10rem]:size-3.5"
+// A move arrow's hit zone: 44px on a phone or a tablet (it may shrink on a narrow tile), the chip alone on a pointer.
+const ARROW = "group/arrow pointer-events-auto flex h-full w-11 min-w-0 cursor-pointer items-start pt-1 [@media(max-width:639px),(pointer:coarse)]:@max-[6rem]:justify-center sm:pointer-fine:size-auto sm:pointer-fine:p-0"
 const ON_HOVER = "opacity-100 sm:opacity-0 transition-opacity sm:group-hover/media:opacity-100 focus-visible:opacity-100 sm:[@media(hover:none)]:opacity-100"
 
 function UploadProgressItem({
@@ -152,7 +153,7 @@ export function MediaGallery({
   density = "card",
   videoPoster,
 }: MediaGalleryProps) {
-  const { formatMessage } = useIntl()
+  const { formatMessage, locale } = useIntl()
   // Saved to the library here: the item's own assetId comes with the next read.
   const [savedAssets, setSavedAssets] = useState<Record<string, string>>({})
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
@@ -207,6 +208,11 @@ export function MediaGallery({
     if (order.some((id, i) => id !== media[i]?.id)) onReorder(order)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on the list's ids and states
   }, [mediaKey, uploading])
+
+  // The row runs from the right in Arabic and Hebrew: the arrow to the earlier place is the one on the right there.
+  const rtl = localeDir(locale as Locale) === "rtl"
+  const moveLeft = formatMessage({ id: "composer.media.move_left", defaultMessage: "Move left" })
+  const moveRight = formatMessage({ id: "composer.media.move_right", defaultMessage: "Move right" })
 
   const handleMove = (index: number, direction: "left" | "right") => {
     if (!onReorder) return
@@ -271,22 +277,22 @@ export function MediaGallery({
           }}
         />
         {showArrows && (
-          // On a phone each arrow is a 44px touch target around the same chip, in the row left of the save and
+          // On a touch screen each arrow is a 44px touch target around the same chip, in the row left of the save and
           // remove zones; a tile narrower than its zones (8.25rem for three, 11rem for four) splits the row evenly,
           // one too narrow for four chips (7rem) drops the save zone there (arrows and remove come first), and
           // under 6rem each chip sits centred in its third, down to the 72px a phone's smallest tile has.
           <div
             className={cn(
-              "pointer-events-none absolute top-0 left-0 flex h-11 sm:top-1 sm:left-1 sm:right-auto sm:h-auto sm:gap-0.5 sm:has-[:focus-visible]:opacity-100",
-              unsaved ? "right-22 max-sm:@max-[11rem]:right-1/2 max-sm:@max-[7rem]:right-1/3" : "right-11 max-sm:@max-[8.25rem]:right-1/3",
+              "pointer-events-none absolute top-0 left-0 flex h-11 sm:pointer-fine:top-1 sm:pointer-fine:left-1 sm:pointer-fine:right-auto sm:pointer-fine:h-auto sm:pointer-fine:gap-0.5 sm:has-[:focus-visible]:opacity-100",
+              unsaved ? "right-22 [@media(max-width:639px),(pointer:coarse)]:@max-[11rem]:right-1/2 [@media(max-width:639px),(pointer:coarse)]:@max-[7rem]:right-1/3" : "right-11 [@media(max-width:639px),(pointer:coarse)]:@max-[8.25rem]:right-1/3",
               ON_HOVER,
             )}
           >
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); handleMove(index, "left") }}
-              aria-label={formatMessage({ id: "composer.media.move_left", defaultMessage: "Move left" })}
-              className={cn(ARROW, "pl-1 max-sm:@max-[6rem]:pl-0")}
+              aria-label={rtl ? moveRight : moveLeft}
+              className={cn(ARROW, "pl-1 [@media(max-width:639px),(pointer:coarse)]:@max-[6rem]:pl-0")}
             >
               <span className={cn(CONTROL, "group-hover/arrow:bg-black/80")}>
                 <ChevronLeft className={ICON} />
@@ -295,7 +301,7 @@ export function MediaGallery({
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); handleMove(index, "right") }}
-              aria-label={formatMessage({ id: "composer.media.move_right", defaultMessage: "Move right" })}
+              aria-label={rtl ? moveLeft : moveRight}
               className={ARROW}
             >
               <span className={cn(CONTROL, "group-hover/arrow:bg-black/80")}>
@@ -305,14 +311,14 @@ export function MediaGallery({
           </div>
         )}
         {isEditable && onDelete && (
-          // A 44px touch target on a phone around the same chip; a pointer's tile keeps its small one.
+          // A 44px touch target on a touch screen around the same chip; a pointer's tile keeps its small one.
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onDelete(item.id) }}
             aria-label={formatMessage({ id: "composer.media.remove", defaultMessage: "Remove media" })}
             className={cn(
-              "group/remove absolute top-0 right-0 flex size-11 cursor-pointer items-start justify-end p-1 max-sm:@max-[6rem]:justify-center max-sm:@max-[6rem]:px-0 sm:top-1 sm:right-1 sm:size-auto sm:p-0",
-              showArrows && (unsaved ? "max-sm:@max-[11rem]:w-1/4 max-sm:@max-[7rem]:w-1/3" : "max-sm:@max-[8.25rem]:w-1/3"),
+              "group/remove absolute top-0 right-0 flex size-11 cursor-pointer items-start justify-end p-1 [@media(max-width:639px),(pointer:coarse)]:@max-[6rem]:justify-center [@media(max-width:639px),(pointer:coarse)]:@max-[6rem]:px-0 sm:pointer-fine:top-1 sm:pointer-fine:right-1 sm:pointer-fine:size-auto sm:pointer-fine:p-0",
+              showArrows && (unsaved ? "[@media(max-width:639px),(pointer:coarse)]:@max-[11rem]:w-1/4 [@media(max-width:639px),(pointer:coarse)]:@max-[7rem]:w-1/3" : "[@media(max-width:639px),(pointer:coarse)]:@max-[8.25rem]:w-1/3"),
               ON_HOVER,
             )}
           >
@@ -326,8 +332,8 @@ export function MediaGallery({
             item={item}
             onSaved={(assetId) => setSavedAssets((prev) => ({ ...prev, [item.id]: assetId }))}
             className={cn(
-              "absolute top-0 right-11 size-11 sm:top-1 sm:right-8 sm:size-auto",
-              showArrows && "max-sm:@max-[11rem]:right-1/4 max-sm:@max-[11rem]:w-1/4 max-sm:@max-[7rem]:hidden",
+              "absolute top-0 right-11 size-11 sm:pointer-fine:top-1 sm:pointer-fine:right-8 sm:pointer-fine:size-auto",
+              showArrows && "[@media(max-width:639px),(pointer:coarse)]:@max-[11rem]:right-1/4 [@media(max-width:639px),(pointer:coarse)]:@max-[11rem]:w-1/4 [@media(max-width:639px),(pointer:coarse)]:@max-[7rem]:hidden",
             )}
           />
         )}

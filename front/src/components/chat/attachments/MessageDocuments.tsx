@@ -70,7 +70,7 @@ function DocumentRow({ doc, load }: { doc: ChatDocument; load?: MessageDocuments
             type="button"
             onClick={toggle}
             aria-expanded={open}
-            className="group ml-1 flex shrink-0 cursor-pointer items-center gap-0.5 self-center rounded-sm text-faint hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="tap-target group ml-1 flex shrink-0 cursor-pointer items-center gap-0.5 self-center rounded-sm text-faint hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {open
               ? intl.formatMessage({ id: "chat.document.hide", defaultMessage: "Hide the text" })
@@ -85,7 +85,7 @@ function DocumentRow({ doc, load }: { doc: ChatDocument; load?: MessageDocuments
           {state === "failed" && (
             <p className="text-block-text">
               {intl.formatMessage({ id: "chat.document.failed", defaultMessage: "Couldn't load the text." })}{" "}
-              <button type="button" onClick={read} className="cursor-pointer underline underline-offset-2">
+              <button type="button" onClick={read} className="tap-target cursor-pointer underline underline-offset-2">
                 {intl.formatMessage({ id: "chat.document.retry", defaultMessage: "Try again" })}
               </button>
             </p>

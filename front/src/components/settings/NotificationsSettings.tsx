@@ -18,6 +18,7 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { LETTERS_AFTER_ALERTS, LETTERS_BEFORE_ALERTS, type LetterPref } from "@/components/settings/letterPrefs";
 import { TelegramChannelCard } from "@/components/settings/TelegramChannelCard";
@@ -78,7 +79,20 @@ export function NotificationsSettings() {
     );
   }
 
-  if (!preferences) return null;
+  if (!preferences) {
+    const retry = () => {
+      setIsLoading(true);
+      void loadPreferences();
+    };
+    return (
+      <div role="alert" className="flex items-center justify-between gap-4 rounded-2xl border border-destructive/30 p-4 text-sm">
+        <span>{intl.formatMessage({ id: "settings.notifications.load_failed", defaultMessage: "Couldn't load your notification settings. Try again." })}</span>
+        <Button variant="outline" onClick={retry}>
+          {intl.formatMessage({ id: "mcp.manage.retry", defaultMessage: "Retry" })}
+        </Button>
+      </div>
+    );
+  }
 
   // A letter's switch, as the alerts' own below.
   const letterRow = ({ field, title, description }: LetterPref) => (

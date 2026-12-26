@@ -27,8 +27,8 @@ TIERS = ("writing", "chat", "fast")
 EFFORTS = ("low", "medium", "high")
 ERROR_CODES = ("logged_out", "limited", "unavailable", "bad_request", "failed")
 #: Derived from the registry when first read (``__getattr__`` below): the provider names, in order; tier ->
-#: model; the other models a request may name to write with (its ``writer``: the ``writing`` tier's model then,
-#: the chat and fast tiers stay the provider's); the login command of each.
+#: model; the models a request may name (its ``writer``: the ``writing`` and ``chat`` tiers' model then, the fast
+#: tier stays the provider's); the login command of each.
 DERIVED = ("PROVIDERS", "DEFAULT_MODELS", "WRITERS")
 IMAGE_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp"}
 TOOL_NAME = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -233,7 +233,7 @@ class Request:
             if self.writer not in settings.writers[self.provider]:
                 raise BridgeError("bad_request", "writer must be "
                                   + " or ".join([*settings.writers[self.provider], "null"]) + ".")
-            if self.tier == "writing":
+            if self.tier != "fast":  # the picked model runs the chat and its writing
                 self.model = settings.writers[self.provider][self.writer]
         self.system = _str(body, "system", "system") or ""
         self.effort = _str(body, "effort", "effort")

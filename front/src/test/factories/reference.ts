@@ -60,10 +60,10 @@ export function makeSubscriptionReferenceData(
     aiModels: [
       ...base.aiModels,
       // Two rows a subscription, one per writer: named by their labels, `menuName` under the header.
-      aiModelItem({ id: -1, slug: "claude-subscription", name: "Claude Opus 5.6 (subscription)", menuName: "Claude Opus 5.6", description: "Opus writes, Sonnet and Haiku assist", order: 100, section: "claude", sectionReady: claude === "ready" }),
-      aiModelItem({ id: -2, slug: "claude-subscription-sonnet", name: "Claude Sonnet 5.6 (subscription)", menuName: "Claude Sonnet 5.6", description: "Sonnet writes, Sonnet and Haiku assist", order: 101, section: "claude", sectionReady: claude === "ready" }),
-      aiModelItem({ id: -3, slug: "codex-subscription", name: "ChatGPT 6.2 Sol (subscription)", menuName: "ChatGPT 6.2 Sol", description: "GPT-6.2 Sol writes, Sol and Luna assist", order: 102, section: "codex", sectionReady: codex === "ready" }),
-      aiModelItem({ id: -4, slug: "codex-subscription-astra", name: "ChatGPT 6.3 Astra (subscription)", menuName: "ChatGPT 6.3 Astra", description: "GPT-6.3 Astra writes, Sol and Luna assist", order: 103, section: "codex", sectionReady: codex === "ready" }),
+      aiModelItem({ id: -1, slug: "claude-subscription", name: "Claude Opus 5.6 (subscription)", menuName: "Claude Opus 5.6", description: "Opus chats and writes, Haiku assists", order: 100, section: "claude", sectionReady: claude === "ready" }),
+      aiModelItem({ id: -2, slug: "claude-subscription-sonnet", name: "Claude Sonnet 5.6 (subscription)", menuName: "Claude Sonnet 5.6", description: "Sonnet chats and writes, Haiku assists", order: 101, section: "claude", sectionReady: claude === "ready" }),
+      aiModelItem({ id: -3, slug: "codex-subscription", name: "ChatGPT 6.2 Sol (subscription)", menuName: "ChatGPT 6.2 Sol", description: "Sol chats and writes, Luna assists", order: 102, section: "codex", sectionReady: codex === "ready" }),
+      aiModelItem({ id: -4, slug: "codex-subscription-astra", name: "ChatGPT 6.3 Astra (subscription)", menuName: "ChatGPT 6.3 Astra", description: "Astra chats and writes, Luna assists", order: 103, section: "codex", sectionReady: codex === "ready" }),
       ...others.map(([key, state], i) => aiModelItem({ id: -5 - i, slug: `${key}-subscription`, name: `${named(key)} (subscription)`, menuName: named(key), order: 104 + i, section: key, sectionReady: state === "ready" })),
     ],
     modelSections: [

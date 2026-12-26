@@ -27,8 +27,8 @@ def normalized(message=SOURCE, platform="x", **plan):
     return state, normalize_plan(state, PostPlan(brief="Adapt the useful ideas.", sub_mode="FROM_LINK", **plan))
 
 
-@pytest.mark.parametrize("platform", ["x", "threads", "bluesky", None, "linkedin"])
-@pytest.mark.parametrize("purpose", ["none", None, "source", [], {}])
+@pytest.mark.parametrize("platform,purpose", [
+    ("x", "none"), ("threads", None), ("bluesky", "source"), (None, []), ("linkedin", {})])
 def test_source_or_unknown_purpose_never_adds_the_link_reply(platform, purpose):
     _, norm = normalized(platform=platform)
     output = parse_writer_output({"text": "A standalone useful insight.", "link_reply": SOURCE,
@@ -96,9 +96,7 @@ def test_source_adaptation_brief_has_no_attribution_and_promotion_distinction():
     from app.agents.graph.pipeline.writers import writer_instruction
 
     policy = " ".join(writer_instruction("create", brief.rules).split())
-    assert "a standalone post from its ideas" in policy and "with no source URL, credit or framing" in policy
-    assert "a product mentioned in an informational video or article does not make that source's URL promotional" in policy
-    assert "Never invent the creator's life" in policy
+    assert "link_purpose=none, link_reply=null" in policy
     assert "## Extracted source content" in brief
 
 

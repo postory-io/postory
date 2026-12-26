@@ -30,9 +30,9 @@ import {
 import { ChannelMediaRules } from "./ChannelMediaRules";
 import { PlatformBadge } from "@/components/ui/platform-badge";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
-import { useBuyAccountSlot } from "@/services/accountSlotRequest";
+import { useMoreChannels } from "@/components/billing/plans/useMoreChannels";
 import { useNetworks } from "@/contexts/NetworksContext";
-import { hasAccountData } from "@/lib/accountDataPlatforms";
+import { canRetryAnalysis } from "@/lib/accountDataPlatforms";
 import { accountLabel } from "@/lib/platformNames";
 import { ConnectorDisconnectDialog } from "./ConnectorDisconnectDialog";
 import { ConnectorCardAccountRows } from "./ConnectorCardAccountRows";
@@ -97,15 +97,14 @@ export function ConnectorCard({
 }: ConnectorCardProps) {
   const intl = useIntl();
   const [showDisconnectDialog, setShowDisconnectDialog] = useState(false);
-  const buyAccountSlot = useBuyAccountSlot();
+  const openMoreChannels = useMoreChannels();
   const flags = connectorCardFlags(connection);
   // A Telegram chat with no @username is named by its title.
   const hasIdentity = Boolean(connection.platform_username || connection.platform_display_name);
   const displayName = hasIdentity ? accountLabel(connection) : platform.name;
   const isX = platform.id === "x";
-  // A network with an archive (the catalog's `archive` capability) has the Data page.
+  // The handle's prefix is the network catalog's.
   useNetworks();
-  const hasData = hasAccountData(platform.id);
   const problem = connectorProblemKind(flags);
   const canReconnect = !connection.manage_url && !flags.isSuspended;
 
@@ -120,7 +119,7 @@ export function ConnectorCard({
         <div className="flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <PlatformBadge platform={platform.iconSlug} size={20} />
-            <CardTitle className="truncate text-base">
+            <CardTitle className="truncate text-base pointer-coarse:whitespace-normal pointer-coarse:leading-tight">
               {platform.name}
               {platform.titleSuffix && ` ${platform.titleSuffix}`}
             </CardTitle>
@@ -152,7 +151,7 @@ export function ConnectorCard({
               <ResponsiveDropdownContent align="end">
                 {/* X refreshes from its Data page ("Refresh now");
                     `retryXAnalysis` survives only as the welcome wizard's
-                    retry. LinkedIn has nothing to refresh. */}
+                    retry. A network with no analysis has none to run again. */}
                 {connection.manage_url && (
                   <ResponsiveDropdownItem
                     onClick={() => window.open(connection.manage_url ?? "", "_blank", "noopener,noreferrer")}
@@ -163,7 +162,7 @@ export function ConnectorCard({
                     </span>
                   </ResponsiveDropdownItem>
                 )}
-                {!connection.manage_url && !isX && hasData && (
+                {!connection.manage_url && !isX && canRetryAnalysis(platform.id) && (
                   <ResponsiveDropdownItem
                     onClick={onRetryAnalysis}
                     disabled={isRetrying}
@@ -306,7 +305,7 @@ export function ConnectorCard({
               <ConnectorProblemAction
                 kind={problem}
                 onReconnect={onReconnect}
-                onBuySlot={() => buyAccountSlot()}
+                onMoreChannels={() => void openMoreChannels()}
                 onRetryAnalysis={onRetryAnalysis}
                 isRetrying={isRetrying}
               />

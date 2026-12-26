@@ -30,7 +30,7 @@ function ConnectChannelLink() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mt-1 self-start px-2 text-sm font-medium text-spot-text underline-offset-2 hover:underline"
+        className="tap-target mt-1 self-start px-2 text-sm font-medium text-spot-text underline-offset-2 hover:underline"
       >
         {intl.formatMessage({ id: "side_panel.connect_channel", defaultMessage: "Connect a channel" })}
       </button>

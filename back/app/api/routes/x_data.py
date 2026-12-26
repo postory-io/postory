@@ -68,7 +68,7 @@ def _visible(db: Session, user: User, connection_id: UUID) -> SocialConnection:
     )
     if connection is None or (connection.user_id != user.id and not reaches_others(user)):
         raise HTTPException(status_code=404, detail="Connection not found")
-    # The owner's channel paused until paid for does not exist outside Settings →
+    # The owner's channel paused past the plan's channels does not exist outside Settings →
     # Channels: 404, like a foreign id. Another user's channel, for a
     # caller who may reach it, stays open.
     if connection.user_id == user.id and connection.id in paused_connection_ids(db, user.id):

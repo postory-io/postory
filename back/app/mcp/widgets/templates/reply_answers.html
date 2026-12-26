@@ -256,8 +256,8 @@
     }
     var n = typeof state.deliveries === "number" ? state.deliveries : state.will_send;
     box.appendChild(el("p", "pk-hint", priced
-      ? "Nothing is sent yet — say yes in the chat to send " + plural(n, "delivery", "deliveries") + " for " + credits(state.credits_total) + "."
-      : "Nothing is sent yet — say yes in the chat to send."));
+      ? "This plan sends " + plural(n, "delivery", "deliveries") + " for " + credits(state.credits_total) + ". The next card shows what was sent."
+      : "This is the plan. The next card shows what was sent."));
     return box;
   }
 

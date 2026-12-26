@@ -18,6 +18,17 @@ PHOTO_MIMES = frozenset({"image/jpeg", "image/webp"})
 MAX_PHOTO_SIDES = (1080, 1920)
 
 
+#: Who can view a post, in TikTok's own words, for a list of an account's choices.
+PRIVACY_LABELS = {"PUBLIC_TO_EVERYONE": "Everyone", "MUTUAL_FOLLOW_FRIENDS": "Friends",
+                  "FOLLOWER_OF_CREATOR": "Followers", "SELF_ONLY": "Only you"}
+
+
+def privacy_choices(creator) -> list[dict]:
+    """``creator_info``'s audiences this account may pick, as an account choice's options."""
+    allowed = creator.get("privacy_level_options") or []
+    return [{"value": value, "label": label, "detail": None} for value, label in PRIVACY_LABELS.items() if value in allowed]
+
+
 class TikTokProvider(NetworkProvider):
     platform = "tiktok"
     caption_optional_with_media = True
@@ -37,8 +48,8 @@ class TikTokProvider(NetworkProvider):
                        # doc/content-posting-api-media-transfer-guide, read 2026-11-22); a creator's own
                        # lower cap is read at post time (creator_info).
                        max_image_bytes=20 * MB, max_video_bytes=4 * GB, max_video_seconds=10 * 60)
-    #: No repeat: TikTok has the creator confirm every post, so a series' next copy could never go
-    #: out alone, and its refusal would pause the whole series for the other accounts too.
+    #: No repeat: TikTok treats the same post sent again as spam (``spam_risk``), and one refusal
+    #: would pause the whole series for the other accounts too.
     capabilities = Capabilities(archive="available", analytics="available", repeat="unsupported")
     settings_model = TikTokSettings
     web_hosts = frozenset({"www.tiktok.com", "tiktok.com"})
@@ -79,10 +90,23 @@ class TikTokProvider(NetworkProvider):
     def media_rule_line(self):
         return f"TikTok: one video, or 1–{self.media.max_images} JPEG, PNG or WebP photos."
 
+    def rearm_checkpoint(self, checkpoint):
+        """A retry of a transfer TikTok failed, or whose start got no answer (its owner was
+        told to look on TikTok first), starts a new one; any other is followed on."""
+        return None if checkpoint.get("phase") in {"failed", "starting"} else checkpoint
+
+    async def account_choices(self, db, account, field):
+        """Who can view a post, as this account allows it now (``creator_info``)."""
+        from app.services.connectors.tiktok import creator_info
+
+        if field != "privacy_level":
+            return await super().account_choices(db, account, field)
+        return privacy_choices(await creator_info(db, account))
+
     async def publish_part(self, db, req):
         from app.services.publish.tiktok_delivery import publish_part
 
-        return await publish_part(db, req)
+        return await publish_part(db, req, self.delivery_settings(db, req))
 
 
 PROVIDER = TikTokProvider()

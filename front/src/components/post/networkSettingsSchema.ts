@@ -37,6 +37,8 @@ export interface SettingField {
   optionsPath: string | null
   /** The field this one's value must come after (`x-postory-after`: an event's end, its start); null: none. */
   after: string | null
+  /** Left unset, it takes the account's last choice (`x-postory-remembered`, `lastSettings.ts`). */
+  remembered: boolean
 }
 
 interface JsonSchemaProperty {
@@ -50,18 +52,22 @@ interface JsonSchemaProperty {
   default?: unknown
   title?: string
   "x-postory-widget"?: string
-  "x-postory-creator-preview"?: boolean
   "x-postory-requires"?: string[]
   "x-postory-no-default"?: boolean
   "x-postory-input"?: string
   "x-postory-options"?: string
   "x-postory-after"?: string
+  "x-postory-remembered"?: boolean
 }
 
 /** Requirement codes that come from the post, not from another field. */
 export interface SettingsContext {
   isThread: boolean
   hasMedia: boolean
+  /** What an unset post type goes out as (`postTypeFor`): a field that needs one type reads it. */
+  postType?: string
+  /** The account's last choices are still being read: a field that takes them is not missing yet. */
+  lastPending?: boolean
 }
 
 /** A nullable field's schema as its non-null branch, its own keys (default, hints) kept. */
@@ -73,9 +79,9 @@ function unwrapNullable(property: JsonSchemaProperty): JsonSchemaProperty {
 }
 
 function kindOf(property: JsonSchemaProperty): SettingKind {
-  if (property["x-postory-widget"]) return "widget"
   if (property.enum?.length) return "enum"
   if (property.type === "boolean") return "boolean"
+  if (property["x-postory-widget"]) return "widget"
   if (property.type === "array" && property.items?.enum?.length) return "multi"
   return "text"
 }
@@ -89,7 +95,6 @@ export function settingFields(platform: string, schema: Record<string, unknown> 
     return index === -1 ? order.length : index
   }
   return Object.entries(properties)
-    .filter(([, property]) => !property["x-postory-creator-preview"])
     .map(([name, raw]) => [name, unwrapNullable(raw)] as const)
     .map(([name, property]) => ({
       name,
@@ -106,6 +111,7 @@ export function settingFields(platform: string, schema: Record<string, unknown> 
       input: property["x-postory-input"] ?? null,
       optionsPath: property["x-postory-options"] ?? null,
       after: property["x-postory-after"] ?? null,
+      remembered: property["x-postory-remembered"] === true,
     }))
     .sort((a, b) => rank(a.name) - rank(b.name))
 }
@@ -130,7 +136,7 @@ export function missingChoices(
 ): SettingField[] {
   const fields = settingFields(platform, schema)
   return fields.filter((field) => {
-    if (!field.noDefault || fieldState(field, fields, values, context).hidden) return false
+    if (!field.noDefault || (field.remembered && context.lastPending) || fieldState(field, fields, values, context).hidden) return false
     const value = fieldValue(field, values)
     return value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0)
   })
@@ -210,7 +216,7 @@ export function fieldState(
     const [name, expected] = requirement.split("=")
     const other = byName.get(name)
     if (other) {
-      const value = fieldValue(other, values)
+      const value = other.widget === "post_type" ? values[name] ?? context.postType ?? other.defaultValue : fieldValue(other, values)
       if (expected === undefined ? !value : !expected.split("|").includes(String(value))) hidden = true
     } else if ((requirement === "single_part" && context.isThread) || (requirement === "no_media" && context.hasMedia)) {
       blockedBy.push(requirement)

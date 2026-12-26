@@ -76,13 +76,13 @@ def upload_chat_photo(
 # Decodes and re-encodes up to 8 MB: bounded like the presign.
 @limiter.limit("60/minute")
 def confirm_chat_photo(
-    request: Request, attachment_id: UUID, current_user: CurrentUser, db: DbSession,
+    request: Request, attachment_id: UUID, current_user: CurrentUser, db: DbSession, temporary: bool = False,
 ) -> ChatAttachmentResponse:
     """Re-encode the uploaded photo without its metadata and make it sendable.
     A replay answers the same photo; a file we do not keep is refused by ``code``
-    and forgotten."""
+    and forgotten. ``temporary``: it stays out of the media library (a video's still for the next message)."""
     try:
-        row = uploads.confirm_upload(db, current_user, attachment_id)
+        row = uploads.confirm_upload(db, current_user, attachment_id, temporary=temporary)
     except Exception as exc:
         upload_events.confirmed(
             user_id=current_user.id, surface=upload_events.SURFACE_CHAT, upload_id=attachment_id,

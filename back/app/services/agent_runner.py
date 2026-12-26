@@ -47,7 +47,6 @@ from app.services.agent_tracking import model_id, track_generation
 from app.agents.retrying_llm import ROUTE_METADATA_KEY
 from app.services.agent_turn_model import AnsweringModel
 from app.services.agent_turn_timing import RunClock
-from app.services.agent_queued_deltas import flush_queued_deltas_inline
 from app.services.agent_runner_cache import (  # noqa: F401 (the runner cache's names, kept here)
     _get_workflow, _runners, _v2_arg, _workflows, get_runner, reset_graphs, reset_runner,
 )
@@ -112,8 +111,8 @@ def v2_answered_model(
     """The model a v2 turn's request row names (the model that answered): the catalogue row
     of the writer that ran, whatever slug it ran on (an edit writes on the post's model when the
     session has none, ``edits._writer_slug_for_post``) — its route's row, else its node's slug — else the
-    agent's own model (its OpenRouter id, no catalogue row: "google/gemini-helium"); None when
-    neither answered. ``writers`` is each ``writer_*`` author's last route, in the order they answered: posts of one
+    row that answered as chat_agent (``asked`` when the route is its own; the model's OpenRouter id with
+    no row for it: "google/gemini-helium"); None when neither answered. ``writers`` is each ``writer_*`` author's last route, in the order they answered: posts of one
     turn written by different models (each named in the message) name them all, "grok, sonnet"."""
     from app.agents.gemini_direct import route_model_id
     from app.agents.graph.pipeline.writers import slug_from_writer_name
@@ -125,8 +124,8 @@ def v2_answered_model(
                 for route, own in ((route, slug_from_writer_name(author)) for author, route in writers.items())]
         return ", ".join(dict.fromkeys(row for row in rows if row))[:100] or None
     if reply_route:
-        # Either route of the chat agent model names it as OpenRouter does (gemini_direct.route_model_id).
-        return route_model_id(reply_route.removeprefix(OPENROUTER_ROUTE_PREFIX))[:100]
+        return (answered_slug(reply_route, asked)
+                or route_model_id(reply_route.removeprefix(OPENROUTER_ROUTE_PREFIX)))[:100]
     return None
 
 
@@ -210,7 +209,8 @@ async def _run_agent(
     from app.agents.graph.progress import parse_progress_marker
     from app.agents.graph.workflow import is_internal_graph_author
 
-    from app.agents.slug_compat import normalize_model_slug, picked_model_slug
+    from app.agents.slug_compat import base_model_slug, picked_model_slug
+    from app.services.turn_credits import price_by
 
     session_service = get_session_service()
 
@@ -233,8 +233,9 @@ async def _run_agent(
     if initial_session:
         state = initial_session.state
         await local_ai.bind_history(state, str(user_id), session_id)
-        # The session's selected model drives the Post assistant consultant.
-        consultant_slug = normalize_model_slug((state.get("models") or {}).get("slug"))
+        # The turn's model answers the user and writes: a generate_post request's own, else the session's.
+        consultant_slug = base_model_slug(state)
+        price_by(consultant_slug)
         # The composer's default model is not the user's pick.
         consultant_picked = consultant_slug is not None and consultant_slug == picked_model_slug(state)
         if state.get("_has_pending_update"):
@@ -242,7 +243,7 @@ async def _run_agent(
             logger.debug("[RUNNER] Pre-run cleanup: _has_pending_update")
 
     # Build the runner AFTER loading state so the conversational agent (Post
-    # assistant) runs on the user's selected model (fast default otherwise).
+    # assistant) runs on the user's selected model (the chat's default otherwise).
     clock.runner_wanted_now()
     await refresh_model_configs()  # past its TTL: re-read off the loop, before get_runner
     initial_state = initial_session.state if initial_session else None
@@ -426,19 +427,10 @@ async def _run_agent(
             raise AgentError.from_exception(e)
 
         # NOTE: the busy flag is released in the outer `finally`, AFTER the
-        # merge below — not here. Clearing it at the end of the event loop
-        # opened a window in which an inline config edit or a manual post edit
-        # took the direct-append path while this run was still holding a
-        # pre-merge snapshot of `posts`; the merge then wrote that snapshot back
-        # and the user's change vanished. Queued deltas have the same problem in
-        # reverse: popped after the flag is gone, an older queued value could
-        # land on top of a newer direct write.
-
-        # Apply queued manual edits before reading the post-run state. Keep the
-        # busy flag through bounded retries; a terminal failure discards stale
-        # snapshots before the flag is released in the outer finally.
+        # merge below — not here: until the merge is written, this run holds a
+        # pre-merge snapshot of `posts`, and what reads the flag must not take
+        # the chat as idle.
         clock.run_done()
-        await flush_queued_deltas_inline(user_id, session_id, update_session_state)
 
         # Post-run: merge pending posts/updates and cleanup in minimal DB round-trips.
         post_session = await session_service.get_session(
@@ -636,10 +628,7 @@ async def _run_agent(
 
             # Single DB write for all post-run state changes
             if combined_delta:
-                await update_session_state(
-                    user_id, session_id, combined_delta,
-                    with_events=False, bypass_busy_queue=True,
-                )
+                await update_session_state(user_id, session_id, combined_delta, with_events=False)
 
             # Sync shadow DB posts for threads the agent edited. Thread tools only
             # mutate session-state parts; the shadow (read by schedule/publish/
@@ -649,10 +638,7 @@ async def _run_agent(
             ))
             if thread_sync_ids:
                 await run_off_loop(sync_thread_shadow_posts, posts, thread_sync_ids, UUID(str(user_id)))
-                await update_session_state(
-                    user_id, session_id, {"_thread_shadow_sync": []},
-                    with_events=False, bypass_busy_queue=True,
-                )
+                await update_session_state(user_id, session_id, {"_thread_shadow_sync": []}, with_events=False)
 
         merged = True
 

@@ -5,9 +5,9 @@ actually answers"). A turn can be answered by another one than it started on: a 
 last route may be another model's (`direct_routes.claude_model`), and a model whose
 routes all fail transiently fails over to a backup row (`retrying_llm`). Each
 response carries the route that answered (``custom_metadata.llm_route``, stamped by
-`RetryingLiteLlm`); this reads it on the agents built on the session's model — the
-consultant and its writers, never the routers, planners or studio_reply, which run
-system models by design — and maps the last one to its enabled ``ai_models`` row.
+`RetryingLiteLlm`); this reads it on the agents built on the turn's model — the ones
+that talk to the user (`TALKING_AUTHORS`) and its writers, never the routers or planners,
+which run system models by design — and maps the last one to its enabled ``ai_models`` row.
 """
 
 from __future__ import annotations
@@ -18,6 +18,10 @@ from typing import Any, Optional
 from app.agents.retrying_llm import ROUTE_METADATA_KEY
 
 logger = logging.getLogger(__name__)
+
+#: The agents that answer the user, on the turn's model (`model_config.chat_model_for`): v2's chat_agent,
+#: the Post assistant and studio_reply.
+TALKING_AUTHORS = frozenset({"chat_agent", "consultant", "studio_reply"})
 
 
 class AnsweringModel:
@@ -30,11 +34,9 @@ class AnsweringModel:
         self._authors: set[str] = set()
         if session_slug:
             # Lazy: the graph imports app.services helpers (agent_runner's own note).
-            # The writers alone: the consultant runs on the chat's agent model, not the
-            # session's (constants.CHAT_AGENT_MODEL).
             from app.agents.graph.pipeline.writers import _writer_name
 
-            self._authors = {_writer_name(session_slug)}
+            self._authors = {_writer_name(session_slug), *TALKING_AUTHORS}
 
     def observe(self, event: Any) -> None:
         if event.author not in self._authors:
@@ -67,7 +69,7 @@ class AnsweringModel:
         return {"slug": slug, "name": config.get("name") or slug, "picked": False}
 
 
-def answered_slug(route: Optional[str], asked: str) -> Optional[str]:
+def answered_slug(route: Optional[str], asked: Optional[str]) -> Optional[str]:
     """The enabled ``ai_models`` row a response's ``llm_route`` belongs to: ``asked``
     when the route is one of its own (its keys, its OpenRouter id), else the row
     whose routes hold it (another model's last route, a failover
@@ -80,14 +82,14 @@ def answered_slug(route: Optional[str], asked: str) -> Optional[str]:
     if route.startswith(local_ai.ROUTE_PREFIX):
         # A local provider's row (a subscription's, an Ollama model's) is no catalogue row: its route names the
         # provider, which answered for the row asked.
-        return asked if local_ai.PROVIDER_OF.get(asked) == route[len(local_ai.ROUTE_PREFIX):] else None
+        return asked if local_ai.PROVIDER_OF.get(asked or "") == route[len(local_ai.ROUTE_PREFIX):] else None
 
     if route.startswith(openrouter_limit.OPENAI_PREFIX):
         # A stand-in's OpenAI route (`openrouter_standin`) stands for the same model on OpenRouter.
         route = openrouter_limit.OPENROUTER_PREFIX + route
 
     configs = model_config.model_configs_snapshot() or {}
-    own = configs.get(asked)
+    own = configs.get(asked) if asked else None
     if own and route in model_config._route_ids(own["provider"], own["api_name"]):
         return asked
     for slug, config in configs.items():

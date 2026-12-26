@@ -146,7 +146,7 @@ function InsightsSearchBar({ search }: { search: InsightsSearch }) {
           }
           aria-label={intl.formatMessage({ id: "connectors.insights.search_label", defaultMessage: "Search this channel's archive" })}
           data-testid="archive-search"
-          className="h-9 w-full rounded-lg border border-input bg-card pl-9 pr-16 text-sm text-foreground outline-none transition-all placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-search-cancel-button]:appearance-none"
+          className="h-9 w-full rounded-lg border border-input bg-card pl-9 pr-16 text-base md:text-sm pointer-coarse:h-11 text-foreground outline-none transition-all placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-search-cancel-button]:appearance-none"
         />
         <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
           {search.pending && (
@@ -162,7 +162,7 @@ function InsightsSearchBar({ search }: { search: InsightsSearch }) {
               onClick={() => search.onChange("")}
               aria-label={intl.formatMessage({ id: "connectors.insights.clear_search", defaultMessage: "Clear search" })}
               data-testid="archive-search-clear"
-              className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="tap-target rounded-md p-1 pointer-coarse:p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <X className="size-3.5" />
             </button>

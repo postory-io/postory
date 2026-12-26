@@ -75,8 +75,8 @@ export function toGroupItem(rows: CalendarPostItem[]): CalendarPostItem {
   return {
     ...sorted[0],
     deliveryStage: stage,
-    // The soonest next part of the accounts whose thread waits between parts.
-    nextPart: status === "publishing" ? soonestPart(sorted.map((r) => r.nextPart)) : undefined,
+    // The soonest next part of the accounts whose thread waits between parts, or whose live post waits for its comment.
+    nextPart: status === "publishing" || status === "published" ? soonestPart(sorted.map((r) => r.nextPart)) : undefined,
     status,
     mode: lead.mode,
     failureCode: lead.failureCode,

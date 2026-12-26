@@ -6,6 +6,7 @@
   "mcp_publish",
   "mcp_schedule_skipped",
   "post_failed",
+  "repeat_paused",
   "scheduled_reminder",
   "webhook_turned_off"
 ]

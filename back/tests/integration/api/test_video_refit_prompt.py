@@ -70,12 +70,12 @@ def test_a_failed_model_answers_null_and_another_users_file_is_refused(client, d
     assert refused.status_code == 422 and "reference_unavailable" in refused.text
 
 
-@pytest.mark.parametrize("edits, result", [
-    ([{"find": "b", "replace": "c"}, {"find": "c", "replace": "b"}], "a c b"),  # a swap never reads its own words
-    ([{"find": " b", "replace": ""}], "a c"),
-    ([], "a b c"),
-    ([{"find": "x", "replace": "y"}], None),
-    ([{"find": "a b", "replace": ""}, {"find": "b c", "replace": ""}], None),
-])
-def test_edits_land_on_the_words_as_they_were(edits, result):
-    assert prompt_refit.apply_edits("a b c", edits) == result
+def test_edits_land_on_the_words_as_they_were():
+    for edits, result in (
+        ([{"find": "b", "replace": "c"}, {"find": "c", "replace": "b"}], "a c b"),  # a swap never reads its own words
+        ([{"find": " b", "replace": ""}], "a c"),
+        ([], "a b c"),
+        ([{"find": "x", "replace": "y"}], None),
+        ([{"find": "a b", "replace": ""}, {"find": "b c", "replace": ""}], None),
+    ):
+        assert prompt_refit.apply_edits("a b c", edits) == result

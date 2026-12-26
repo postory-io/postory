@@ -299,8 +299,8 @@ def assist_done_node(ctx: Context, node_input: Any) -> None:
 def build_posts_workflow(model_slug: Optional[str] = None, model_picked: bool = True) -> Workflow:
     """Posts domain sub-workflow: classify -> create/edit/thread/manage/consult/assist.
 
-    ``model_slug`` is the user's selected model; only the consultant (Post assistant)
-    runs on it, everything else stays on the fast model. ``model_picked``: whether
+    ``model_slug`` is the turn's model: the agents that talk to the user (the Post assistant,
+    studio_reply) run on it, everything else stays on the fast models. ``model_picked``: whether
     the user chose it in the picker.
     """
     posts_entry = FunctionNode(func=posts_entry_node, name="posts_entry")
@@ -310,7 +310,7 @@ def build_posts_workflow(model_slug: Optional[str] = None, model_picked: bool = 
     # again), between the router and its branches: every branch reads their notes.
     chat_photos = FunctionNode(func=chat_photos_node, name="chat_photos")
 
-    studio_reply = create_studio_reply_agent()
+    studio_reply = create_studio_reply_agent(model_slug, model_picked)
     # Before a question, an edit or a thread edit: an old chat's source is read
     # again by the current reader. One instance per arm: each has one edge.
     consult_source = FunctionNode(func=chat_source_node, name="consult_source")

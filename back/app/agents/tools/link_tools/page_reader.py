@@ -11,8 +11,6 @@ plain HTTP under the full SSRF guard — every hop re-validated, the address tha
 passed pinned for the connect (``DnsPin`` + ``pinned_transport``), the body and
 the whole fetch bounded — and its text taken by lxml off the event loop
 (``html_parse.page_text``).
-
-The exa-py SDK is not used here: it is synchronous and has no timeout.
 """
 
 from __future__ import annotations

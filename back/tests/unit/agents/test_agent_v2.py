@@ -10,7 +10,7 @@ import pytest
 
 from app.agents.graph.agent_v2.account_settings_adapters import publish_changes, refusal_line
 from app.agents.graph.agent_v2.actions import (
-    AutoPlugAction, Batch, ManageAction, PostingTimesAction, RepeatAction, batch_schema,
+    AutoPlugAction, ManageAction, PostingTimesAction, RepeatAction,
 )
 from app.agents.graph.agent_v2.automation_adapters import (
     _Refused, plug_line, plug_refusal_line, repeat_refusal_line,
@@ -46,22 +46,6 @@ def _body(weekly, source="user", enabled=True, finisher=None) -> dict:
 
 
 # --- the batch takes the new kinds --------------------------------------------------------------- #
-def test_the_batch_takes_posting_times_repeat_and_auto_plug():
-    batch = Batch.model_validate({"actions": [
-        {"kind": "posting_times", "account": "@me", "add": [{"days": "weekdays", "time": "18:00"}], "on": True,
-         "quote": "add 18:00 on weekdays"},
-        {"kind": "repeat", "target": "1", "every": "week", "quote": "repeat post 1 every week"},
-        {"kind": "auto_plug", "target": "1", "min_likes": 50, "reply": "Join the list", "within_hours": "24",
-         "quote": "add an Auto-plug"},
-        {"kind": "manage", "op": "set_instructions", "section": "bio", "text": "", "account": "@me",
-         "settings_quote": "reset my bio"},
-    ]})
-    assert [type(a) for a in batch.actions] == [PostingTimesAction, RepeatAction, AutoPlugAction, ManageAction]
-    assert batch.actions[2].within_hours == 24
-    kinds = {opt["properties"]["kind"]["enum"][0] for opt in batch_schema()["items"]["anyOf"]}
-    assert {"posting_times", "repeat", "auto_plug"} <= kinds
-
-
 def test_each_change_has_something_to_change():
     said = "add 18:00 on weekdays and turn them on"
     ok = PostingTimesAction(kind="posting_times", add=[{"days": "weekdays", "time": "18:00"}], on=True)
@@ -89,6 +73,13 @@ def test_each_change_has_something_to_change():
 
 
 # --- code builds the whole slot list from the saved one ------------------------------------------ #
+@pytest.mark.parametrize("sent,held", [("24", 24), (5, None), ("soon", None)])
+def test_a_window_the_model_sends_as_text_counts_and_one_not_offered_is_dropped(sent, held):
+    """The whole batch would fail on it else: the field takes the offered numbers alone."""
+    plug = AutoPlugAction.model_validate({"kind": "auto_plug", "target": "1", "min_likes": 50, "within_hours": sent})
+    assert plug.within_hours == held
+
+
 def test_the_slot_list_is_the_saved_one_with_the_asked_times_added_or_taken_off():
     saved = _body([(0, "09:00"), (2, "09:00")], source="default")
     add = PostingTimesAction(kind="posting_times", add=[{"days": "weekdays", "time": "18:00"}], on=True, quote="q")

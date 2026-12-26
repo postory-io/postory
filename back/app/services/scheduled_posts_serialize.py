@@ -23,7 +23,7 @@ from app.services.delivery_supersede import superseded_ids
 from app.services.mcp_client_names import client_identity_for_row, identity_fields, prime_client_names
 from app.services.networks.catalog import delivery_post_type
 from app.services.post_labels import labels_for_row, prime_labels
-from app.services.publish import async_delivery
+from app.services.publish import added_comment, async_delivery
 from app.services.publish.reply_target import read_target
 from app.services.publish.waiting import next_part
 
@@ -197,13 +197,22 @@ def _frozen_media(sp: ScheduledPost, snapshot: list, retention_notes: bool = Fal
     return {str(m.id): _media_dict(m) for m in rows if _shown(m, retention_notes)}
 
 
-def _photo_cover_media_id(approval: Optional[dict]) -> Optional[str]:
-    """A TikTok photo delivery's cover: the approved photo at its photo_cover_index."""
-    if not approval or approval["options"].get("post_type") != "photo":
-        return None
-    media = approval.get("media") or []
-    cover = approval["options"].get("photo_cover_index") or 0
-    return str(media[cover]) if 0 <= cover < len(media) else None
+def _tiktok_look(sp: ScheduledPost, approval: Optional[dict], post_media: list[dict]) -> tuple[Optional[int], Optional[str]]:
+    """A TikTok delivery's cover: (a video's moment in ms, a photo post's cover photo id). Read from what
+    the delivery froze, else from the post's own settings; a row confirmed on the old review page
+    (until 2026-12-25) keeps them in its approval."""
+    part = next(iter(sp.resolved_parts or []), None) or {}
+    frozen = part.get("network_settings") if isinstance(part, dict) else None
+    stored = (getattr(sp.post, "per_connection_settings", None) or {}).get(str(sp.social_connection_id)) or {}
+    options = approval["options"] if approval else (frozen if frozen is not None else stored)
+    media = [str(i) for i in (approval["media"] if approval else part.get("media_ids") or [m["id"] for m in post_media])]
+    videos = {m["id"] for m in post_media if m.get("media_type") == "video"}
+    if not media:
+        return None, None
+    if (options.get("post_type") == "video") if approval else media[0] in videos:
+        return options.get("video_cover_timestamp_ms") or 0, None
+    cover = options.get("photo_cover_index") or 0
+    return None, media[cover if cover < len(media) else 0]
 
 
 def _approved_delivery(sp: ScheduledPost, retention_notes: bool = False) -> Optional[ApprovedDelivery]:
@@ -336,6 +345,8 @@ def _scheduled_post_to_response(sp: ScheduledPost, *, retention_notes: bool = Fa
         conn_display_name = sp.social_connection.platform_display_name
         conn_avatar_url = sp.social_connection.platform_avatar_url
 
+    video_cover_ms, photo_cover = (
+        _tiktok_look(sp, approval, post_media) if conn_platform == "tiktok" else (None, None))
     return ScheduledPostResponse(
         id=sp.id,
         post_id=sp.post_id,
@@ -345,7 +356,7 @@ def _scheduled_post_to_response(sp: ScheduledPost, *, retention_notes: bool = Fa
         status=sp.status,
         mode=sp.mode,
         retry_count=sp.retry_count,
-        failure_code=sp.failure_code,
+        failure_code=added_comment.shown_code(sp),
         media_reason=sp.media_reason,
         published_at=sp.published_at,
         platform_post_id=sp.platform_post_id,
@@ -384,11 +395,10 @@ def _scheduled_post_to_response(sp: ScheduledPost, *, retention_notes: bool = Fa
         labels=labels,
         platform_deleted=_platform_deleted(sp),
         superseded=_superseded(sp),
-        video_cover_timestamp_ms=(approval["options"].get("video_cover_timestamp_ms")
-                                 if approval and approval["options"]["post_type"] == "video" else None),
+        video_cover_timestamp_ms=video_cover_ms,
         tiktok_inbox=sp.status == "published" and
             ((getattr(sp, "confirmed_settings", None) or {}).get("tiktok_state") or {}).get("phase") == "inbox",
-        photo_cover_media_id=_photo_cover_media_id(approval),
+        photo_cover_media_id=photo_cover,
         repeat_interval=repeat_interval,
         repeat_until=repeat_until,
         post_type=delivery_post_type(conn_platform, sp.resolved_parts, sp.post, sp.social_connection_id),

@@ -96,12 +96,20 @@ def test_no_key_is_openrouter_alone(monkeypatch):
     assert [r.model for r in model.routes()] == [CHAT_AGENT_MODEL]
 
 
-def test_a_key_puts_the_direct_route_first_at_the_effort_and_chat_model_keeps_it():
+def test_a_key_puts_the_direct_route_first_at_the_effort_on_every_google_row(monkeypatch):
+    from tests.test_graph_model_config import seed_model_configs
+
+    seed_model_configs(monkeypatch, {"gemini-hydrogen": ("google", "gemini-4-hydrogen", "medium"),
+                                     "terra": ("openai", "gpt-6.1-terra", "medium")})
     model = model_config.chat_agent_model("low")
     assert model._direct is not None and model._direct.effort == "low"
     assert model._direct.llm.model == "gemini-helium"
     assert model._additional_args["extra_body"] == {"reasoning": {"effort": "low"}}
-    v2 = chat_model("medium")
+    v2 = chat_model("gemini-hydrogen", True)
+    assert v2._direct.route == "gemini/gemini-4-hydrogen" and v2._direct.llm.model == "gemini-4-hydrogen"
+    assert v2.model == "openrouter/google/gemini-4-hydrogen"
+    assert chat_model("terra", True)._direct is None
+    assert model_config.get_model_for_agent("gemini-hydrogen")._direct.route == "gemini/gemini-4-hydrogen"
     assert isinstance(v2, AnsweringLlm) and v2._direct is not None and v2._direct.effort == "medium"
     assert v2._additional_args["extra_body"] == {"reasoning": {"effort": "medium"}}
     assert v2._failover_enabled is False
@@ -238,7 +246,7 @@ def test_an_unsigned_function_call_gets_the_skip_signature_on_the_copy_only():
         types.Content(role="user", parts=[types.Part(text="how did my posts do?")]), unsigned, signed,
     ])
 
-    sent = gemini_direct.DirectGemini("low", "k").request(request)
+    sent = gemini_direct.DirectGemini("gemini-helium", "low", "k").request(request)
 
     first, second = sent.contents[1].parts[1], sent.contents[1].parts[2]
     assert first.thought_signature == SKIP_THOUGHT_SIGNATURE_VALIDATOR and second.thought_signature is None
@@ -252,7 +260,7 @@ def test_the_direct_request_drops_openrouter_body_and_sets_the_thinking_level():
     request = _request()
     request.config.http_options = types.HttpOptions(extra_body={"session_id": "s", "reasoning": {"effort": "low"}})
 
-    sent = gemini_direct.DirectGemini("medium", "k").request(request)
+    sent = gemini_direct.DirectGemini("gemini-helium", "medium", "k").request(request)
 
     assert sent.config.http_options.extra_body is None
     assert sent.config.thinking_config.thinking_level == types.ThinkingLevel.MEDIUM
@@ -288,32 +296,14 @@ def test_the_usage_line_names_the_fallback_and_the_latency(caplog):
     assert f"route={DIRECT}" in lines[1] and "fallback=- latency_ms=900.0" in lines[1]
 
 
-def test_the_turn_record_names_the_same_model_on_either_route():
+def test_the_turn_record_names_the_same_model_on_either_route(monkeypatch):
     from app.services.agent_runner import v2_answered_model
+    from tests.test_graph_model_config import seed_model_configs
 
+    seed_model_configs(monkeypatch, {"gemini-hydrogen": ("google", "gemini-4-hydrogen", "medium")})
+    for route in ("gemini/gemini-4-hydrogen", "openrouter/google/gemini-4-hydrogen"):
+        assert v2_answered_model(None, route, "gemini-hydrogen") == "gemini-hydrogen"
+        assert v2_answered_model(None, route, None) == "gemini-hydrogen"
+    # A route with no row: the model's own id.
     assert v2_answered_model(None, DIRECT, None) == "google/gemini-helium"
     assert v2_answered_model(None, CHAT_AGENT_MODEL, None) == "google/gemini-helium"
-
-
-async def test_the_memory_summary_line_names_its_route(monkeypatch, caplog):
-    from google.adk.events.event import Event
-
-    from app.agents.graph.agent_v2.memory import compaction_config
-
-    answer = _answer("Conversation language: English")
-    answer.usage_metadata = types.GenerateContentResponseUsageMetadata(
-        prompt_token_count=900, cached_content_token_count=600, candidates_token_count=40)
-    _script(monkeypatch, Gemini, [_client_error(503)])
-    _script(monkeypatch, LiteLlm, [answer])
-    events = [
-        Event(author="user", invocation_id="i1", content=types.Content(role="user", parts=[types.Part(text="hi")])),
-        Event(author="chat_agent", invocation_id="i1",
-              content=types.Content(role="model", parts=[types.Part(text="hello")])),
-    ]
-
-    with caplog.at_level(logging.INFO, logger="app.agents.graph.agent_v2.memory"):
-        event = await compaction_config(min_chars=0).summarizer.maybe_summarize_events(events=events)
-
-    assert event is not None
-    line = next(r.getMessage() for r in caplog.records if "agent=memory_summary" in r.getMessage())
-    assert f"route={CHAT_AGENT_MODEL} fallback=503" in line and "cached=600" in line

@@ -31,6 +31,7 @@ from app.services.networks import bluesky, facebook, instagram, linkedin, thread
 from app.services.networks import pinterest
 from app.services.networks import mastodon
 from app.services.networks import google_business
+from app.services.networks import snapchat
 from app.services.networks import telegram
 from app.services.networks import discord
 from app.services.networks import youtube
@@ -44,6 +45,7 @@ PROVIDERS: dict[str, NetworkProvider] = {
         pinterest.PROVIDER,
         mastodon.PROVIDER,
         google_business.PROVIDER,
+        snapchat.PROVIDER,
         telegram.PROVIDER,
         discord.PROVIDER,
         youtube.PROVIDER,

@@ -14,6 +14,8 @@
  * each pipeline keeps its own product analytics context (`surface`, mime, size).
  */
 
+import { FileChangedError, fileChangedOr } from "@/lib/fileChanged"
+
 export interface PresignedPutParams {
   /** The presigned URL. */
   url: string;
@@ -27,7 +29,8 @@ export interface PresignedPutParams {
   /**
    * Called just before the promise rejects. `httpStatus` is 0 for a
    * network-level failure (the invisible R2 failure mode, T52) and the real
-   * status for a rejected PUT.
+   * status for a rejected PUT. Never for a file that changed under the upload:
+   * the promise rejects with `FileChangedError`, which is no failure of ours.
    */
   onError?: (err: Error, httpStatus: number) => void;
 }
@@ -75,7 +78,12 @@ export function presignedPut({
       }
     };
 
-    xhr.onerror = () => failed(new Error("Upload failed"));
+    // A file that changed after the pick fails here too, as a network error: the
+    // browser stops sending it. Only reading it again tells the two apart.
+    xhr.onerror = () => {
+      const lost = new Error("Upload failed");
+      void fileChangedOr(lost, body).then((err) => (err instanceof FileChangedError ? reject(err) : failed(lost)));
+    };
     xhr.send(body);
   });
 }

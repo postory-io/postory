@@ -132,7 +132,7 @@ export function useSaveAsSet(c: ComposerView, tagsSettled: () => Promise<void>):
   const intl = useIntl();
   const { save } = usePostSets();
   const [open, setOpen] = useState(false);
-  if (c.sessionId || c.addToDraftsMode) return { action: null, reason: null, dialog: null };
+  if (c.sessionId) return { action: null, reason: null, dialog: null };
 
   const hasAccount = c.variantConnectionIds.size > 0 || !!c.newPostConnectionId;
   const unwritten = hasAccount && !c.isThread && !c.newPostContent.trim()

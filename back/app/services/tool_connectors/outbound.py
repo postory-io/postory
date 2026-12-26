@@ -206,7 +206,8 @@ async def request(
     with url_safety.bind_deadline(budget_source(deadline)):
         async with httpx.AsyncClient(
             transport=_transport_for(pin), follow_redirects=False, trust_env=False,
-            timeout=httpx.Timeout(deadline_s),
+            # The deadline bounds every phase (hop_timeout). A number here for reading would cut a longer ``deadline_at``.
+            timeout=httpx.Timeout(None, connect=DEFAULT_DEADLINE_S),
         ) as client:
             for _hop in range(MAX_REDIRECTS + 1):
                 check_url(current)

@@ -36,6 +36,14 @@ describe("SavedMediaCard", () => {
     expect(screen.getByTestId("saved-media-file").textContent).toContain("Cover.png");
   });
 
+  it("plays a saved video in the chat", () => {
+    mount([{ kind: "media_saved", saved_files: [{ asset_id: "a4", name: "reel.mp4", media_type: "video", url: "https://cdn.test/a4.mp4" }] }]);
+    const video = screen.getByTestId("saved-media-video").querySelector("video");
+    expect(video?.getAttribute("src")).toContain("https://cdn.test/a4.mp4");
+    expect(video?.controls).toBe(true);
+    expect(screen.getByRole("link", { name: "Open in Media" })).toBeInTheDocument();
+  });
+
   it("shows a picture put on a background at its own shape, opening as the chat's photo", () => {
     mount([{
       kind: "media_saved",
@@ -44,6 +52,15 @@ describe("SavedMediaCard", () => {
     expect(screen.queryByTestId("saved-media-file")).toBeNull();
     const picture = screen.getByRole("button", { name: "Open Photo 2" });
     expect(picture.querySelector("img")).toHaveAttribute("src", "https://cdn.test/a3.jpg");
+  });
+
+  it("shows a video's still that is only the chat's (no library file) as the chat's photo", () => {
+    mount([{
+      kind: "media_saved",
+      saved_files: [{ asset_id: null, name: "Video 1 frame 0-02.png", media_type: "image", url: "https://cdn.test/f.png", chat_photo_id: "p3", photo_n: 3, width: 720, height: 1280, large: true }],
+    }]);
+    expect(screen.getByRole("button", { name: "Open Photo 3" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open in Media" })).toBeNull();
   });
 
   it("shows nothing for a card with no files", () => {

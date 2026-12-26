@@ -21,7 +21,7 @@ from app.agents.graph.pipeline import post_runs
 from app.agents.graph.pipeline.briefs import build_brief
 from app.agents.graph.pipeline.link_reply import LINK_IN_POST_NOTE, place_link_reply
 from app.agents.graph.pipeline.planner import normalize_plan
-from app.agents.graph.pipeline.post_runs import MAX_ATTEMPTS, run_one_post
+from app.agents.graph.pipeline.post_runs import run_one_post
 from app.agents.graph.pipeline.schemas import PostPlan, WriterOutput
 from app.agents.graph.pipeline.writers import parse_writer_output
 from app.agents.graph.reply_language import REPLY_LANGUAGE_KEY, TURN_LANGUAGE_KEY
@@ -365,20 +365,11 @@ class TestWriterLoop:
         asyncio.run(run_one_post(FakeCtx(state), "m", "BRIEF", norm, 0))
         assert self._saved(state)["parts"] == ["A", f"B\n\n{URL}", "C"]
 
-    def test_max_attempts_is_unchanged(self):
-        assert MAX_ATTEMPTS == 5
-
 
 def test_the_writer_json_carries_link_reply():
     out = parse_writer_output('{"text": "Post", "parts": null, "language": "English", "link_reply": "Go:\\nhttps://a.io/x"}')
     assert out.link_reply == "Go:\nhttps://a.io/x"
     assert parse_writer_output({"text": "Post", "link_reply": "null"}).link_reply is None
-
-
-def test_the_planner_prompt_knows_link_in_post_and_keeps_the_language_note():
-    from app.agents.graph.pipeline.planner_prompt import _PLANNER_INSTRUCTION
-    assert "## link_in_post" in _PLANNER_INSTRUCTION
-    assert "NEVER infer the output language from the creator's name" in _PLANNER_INSTRUCTION
 
 
 def test_the_line_names_the_account_the_post_is_written_for(monkeypatch):

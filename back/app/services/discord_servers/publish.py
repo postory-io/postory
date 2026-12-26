@@ -10,7 +10,10 @@ a reply all need the channel, which is the post's setting, not the account's.
 part with ``enforce_nonce``: Discord answers a repeat within a few minutes with
 the message it already made. So a send whose answer was lost is asked once more
 at once; still no answer and the part fails for good (check the channel), and
-the memory in Redis keeps a later retry from sending it again.
+the memory in Redis keeps a later retry from sending it again. The memory also
+holds when the earliest send still without an answer went out (``sending_at``),
+written before the request, so a worker killed mid-send leaves it: a retry goes
+under the nonce only while Discord still knows it, then the outcome is unknown.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ import json
 import logging
 import mimetypes
 import tempfile
+import time
 from collections.abc import Callable
 from contextlib import ExitStack
 from typing import Any
@@ -41,6 +45,9 @@ logger = logging.getLogger(__name__)
 MEMORY_PREFIX = "discord:send:"
 #: A rate-limit wait sat out inline before the part goes back to the publisher's retry.
 INLINE_WAIT_SECONDS = 15
+#: How long after a send without an answer a repeat is still sent. Discord knows a nonce for "a few minutes";
+#: the first retry after a soft time limit comes about 3 minutes after the send.
+NONCE_SECONDS = 4 * 60
 SUPPRESS_EMBEDS = 1 << 2
 SUPPRESS_NOTIFICATIONS = 1 << 12
 
@@ -125,24 +132,47 @@ async def _require_own_channel(db: Session, connection: SocialConnection, channe
                      "discord_channel_not_on_server", failure_codes.CLIENT_ERROR)
 
 
-async def _send(db: Session, connection: SocialConnection, channel_id: str, payload: dict, files: dict) -> str:
-    """The message's id. A lost answer is asked once more under the same nonce."""
+def _past_nonce(sending_at: float | None) -> bool:
+    return sending_at is not None and time.time() - sending_at > NONCE_SECONDS
+
+
+async def _send(
+    db: Session, connection: SocialConnection, channel_id: str, payload: dict, files: dict,
+    *, key: str | None = None, unanswered: float | None = None,
+) -> str:
+    """The message's id. A lost answer is asked once more under the same nonce.
+
+    ``unanswered``: when the earliest send of this part whose outcome nobody knows
+    went out, this call's or an earlier try's (the memory's ``sending_at``). Only a
+    send with none before it clears the memory when Discord refuses it."""
+    from app.services.connectors.instagram_publish import remember
+
     lost = False
     for _attempt in range(3):
         for _name, handle, _mime in files.values():
             handle.seek(0)
         body: dict = {"data": {"payload_json": json.dumps(payload)}, "files": files} if files else {"json": payload}
+        if _past_nonce(unanswered):
+            raise _unknown()
+        sent_at = time.time()
+        if unanswered is None:
+            remember(key, {"sending_at": sent_at}, MEMORY_PREFIX)
         try:
             reply = await api.call("POST", f"/channels/{channel_id}/messages", timeout=api.SEND_TIMEOUT, **body)
         except api.Unreachable as exc:
             if lost:
                 raise _unknown() from None
             if not exc.maybe_sent:
+                if unanswered is None:
+                    remember(key, {}, MEMORY_PREFIX)
                 raise _unreachable() from None
             lost = True
+            unanswered = sent_at if unanswered is None else unanswered
             continue
         if reply.ok:
             return str(reply.body["id"])
+        if unanswered is None:
+            remember(key, {}, MEMORY_PREFIX)  # Discord answered: nothing was made
         if reply.status == 429 and (reply.retry_after or 0) <= INLINE_WAIT_SECONDS:
             await asyncio.sleep(reply.retry_after or 1)
             continue
@@ -195,7 +225,8 @@ async def publish_to_discord(
     seen = recall(key, MEMORY_PREFIX)
     if seen.get("result"):
         return seen["result"]
-    if seen.get("unknown"):
+    unanswered = seen.get("sending_at")
+    if seen.get("unknown") or _past_nonce(unanswered):
         raise _unknown()
     await _require_own_channel(db, connection, target)
 
@@ -220,7 +251,7 @@ async def publish_to_discord(
             payload.setdefault("attachments", []).append(
                 {"id": index, "filename": name, **({"description": alt} if alt else {})})
         try:
-            message_id = await _send(db, connection, target, payload, files)
+            message_id = await _send(db, connection, target, payload, files, key=key, unanswered=unanswered)
         except CodedHTTPException as exc:
             if exc.code == "discord_outcome_unknown":
                 remember(key, {"unknown": True}, MEMORY_PREFIX)

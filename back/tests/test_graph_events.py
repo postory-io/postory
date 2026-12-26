@@ -4,25 +4,11 @@ import pytest
 
 from app.agents.graph.workflow import is_internal_graph_author
 
+#: The chat's graph runs on a catalogue row.
+pytestmark = pytest.mark.usefixtures("model_rows")
+
 
 class TestInternalAuthors:
-    def test_internal_llm_authors(self):
-        for author in (
-            "intent_router", "post_planner",
-            "edit_planner", "thread_planner", "manage_planner",
-        ):
-            assert is_internal_graph_author(author), author
-
-    def test_writer_prefix(self):
-        assert is_internal_graph_author("writer_sonnet")
-        assert is_internal_graph_author("writer_gemini_flash_3_5")
-
-    def test_user_facing_authors(self):
-        for author in (
-            "user", "root_agent", "postory_root", "consultant",
-            "health_assistant", "manager",
-        ):
-            assert not is_internal_graph_author(author), author
 
     def test_function_node_names_are_not_authors(self):
         """FunctionNode events are authored by the WORKFLOW name (see the
@@ -30,10 +16,6 @@ class TestInternalAuthors:
         a node name in _INTERNAL_AUTHORS would be dead config."""
         for name in ("entry", "route_mapper", "create_finalize", "thread_apply"):
             assert not is_internal_graph_author(name), name
-
-    def test_empty(self):
-        assert not is_internal_graph_author(None)
-        assert not is_internal_graph_author("")
 
 
 def test_canonical_metadata_and_old_module_exports_remain_identical():

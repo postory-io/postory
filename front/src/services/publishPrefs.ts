@@ -13,6 +13,8 @@ export interface PublishPrefs {
   finisher_text: string | null
   finisher_delay_seconds: number | null
   finisher_min_parts: number
+  /** What the owner chose the last time they published there (`lastSettings.ts`). */
+  last_settings?: Record<string, unknown>
 }
 
 export type PublishPrefsUpdate = Partial<Pick<

@@ -4,6 +4,7 @@ import { renderWithProviders as render, screen } from "@/test/render";
 import { AuthContext } from "@/contexts/AuthContext";
 import { makeAuthValue } from "@/test/render/providers";
 import { makeUser } from "@/test/factories/user";
+import { toast } from "sonner";
 import * as api from "@/services/publish-tasks";
 import { CREDITS_SPENT_EVENT } from "@/services/usage";
 import { PUBLISH_BATCH_FINISHED_EVENT, PublishTaskProvider, usePublishTask } from "@/components/PublishTaskProvider";
@@ -84,4 +85,14 @@ it("hands the accepted batch ids to the receipt before the delivery settles", as
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "batch" })); });
   expect(onAccepted).toHaveBeenCalledWith({ batch_id: "batch-1", tasks: [{ task_id: "task-1", platform: "x" }] });
   expect(onSuccess).not.toHaveBeenCalled();
+});
+
+it.each(["single", "batch"])("a %s publish its user cancelled before the upload is no failure: no error toast, its card reloads", async (kind) => {
+  vi.mocked(api.getPublishTasksStatus).mockResolvedValue({ tasks: [{ ...failed, failure_code: "cancelled" }] });
+  renderProvider();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: kind })); });
+  await advance(2000);
+  expect(finished).toHaveBeenCalledWith({ postId: "post-1" });
+  expect(toast.error).not.toHaveBeenCalled();
+  expect(toast.dismiss).toHaveBeenCalled();
 });

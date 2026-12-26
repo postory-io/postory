@@ -87,6 +87,45 @@ describe("a post video's Edit in the composer", () => {
     expect(localStorage.getItem("postory.ai_video.composer")).toBe(before);
   });
 
+  // The send takes the replaced video with the words; refused, both come back, unless the box moved on.
+  it("a refused send keeps the video to replace for the resend", async () => {
+    const onSubmit = vi.fn<Submit>(async () => {}).mockRejectedValueOnce(new Error("offline"));
+    const field = await edited(onSubmit);
+    await userEvent.type(field, "{Enter}");
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(field.value).toBe("Make a video: she waves"));
+    await userEvent.type(field, "{Enter}");
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+    for (const [options] of onSubmit.mock.calls) expect(options.videoDefaults).toMatchObject({ replacePostId: "sp2", replaceMediaId: "m2" });
+  });
+
+  it("a refused send whose box is then emptied leaves no video for the next message", async () => {
+    const onSubmit = vi.fn<Submit>(async () => {}).mockRejectedValueOnce(new Error("offline"));
+    const field = await edited(onSubmit);
+    await userEvent.type(field, "{Enter}");
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(field.value).toBe("Make a video: she waves"));
+    await userEvent.clear(field);
+    await userEvent.type(field, "a new idea{Enter}");
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+    expect(onSubmit.mock.calls[1][0].videoDefaults).toBeUndefined();
+  });
+
+  it("another card's fill while the send is out keeps its own turn when the send is refused, both texts in the box", async () => {
+    let refuse: (err: Error) => void = () => {};
+    const onSubmit = vi.fn<Submit>(async () => {}).mockReturnValueOnce(new Promise((_, reject) => { refuse = reject; }));
+    const field = await edited(onSubmit);
+    await userEvent.type(field, "{Enter}");
+    await waitFor(() => expect(field.value).toBe(""));
+    act(() => fill({ text: "Create an image for post 2" }));
+    await waitFor(() => expect(field.value).toBe("Create an image for post 2"));
+    await act(async () => refuse(new Error("offline")));
+    await waitFor(() => expect(field.value).toBe("Make a video: she waves\nCreate an image for post 2"));
+    await userEvent.type(field, "{Enter}");
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+    expect(onSubmit.mock.calls[1][0].videoDefaults).toBeUndefined();
+  });
+
   it("another card's fill drops it", async () => {
     const onSubmit = vi.fn<Submit>(async () => {});
     const field = await edited(onSubmit);

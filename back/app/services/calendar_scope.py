@@ -29,7 +29,7 @@ def require_connection(
         )
         .first()
     )
-    # A channel paused until paid for is no scope to pick: 404,
+    # A channel paused past the plan's channels is no scope to pick: 404,
     # like a foreign id. Its deliveries stay in the unscoped feed.
     from app.services.plan_limits import paused_connection_ids
 

@@ -67,7 +67,7 @@ export function OtherAccountsList({
               e.stopPropagation();
               onRequestRemove(acc.userId);
             }}
-            className="rounded p-1 text-muted-foreground hover:bg-black/10 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 group-hover:text-accent-foreground"
+            className="rounded p-1 text-muted-foreground hover:bg-black/10 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 group-hover:text-accent-foreground [@media(hover:none)]:p-2.5 [@media(hover:none)]:opacity-100"
           >
             <X className="size-3.5" />
           </button>

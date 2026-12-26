@@ -52,7 +52,7 @@ interface ImageOfferLineProps {
 
 const ASPECTS = ["1:1", "4:5", "9:16", "16:9"];
 
-const LINK = "shrink-0 text-[11px] text-spot-text hover:underline disabled:opacity-50";
+const LINK = "tap-target shrink-0 text-[11px] text-spot-text hover:underline disabled:opacity-50";
 
 /**
  * A reply's image offer: what it will make — the prompt, the photos it

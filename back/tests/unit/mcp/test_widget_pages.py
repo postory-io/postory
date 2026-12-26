@@ -13,12 +13,12 @@ ACCOUNT = "0a100000-0000-4000-8000-000000000001"
 POST = "0a300000-0000-4000-8000-000000000001"
 
 
-@pytest.mark.parametrize("name", sorted(WIDGETS))
-def test_every_card_is_built_with_its_own_page(name):
+def test_every_card_is_built_with_its_own_page():
     """A new card with no page fails here: give it a row in ``pages.HOME``."""
-    home = pages.home(name)
-    assert home and home["label"].startswith("Open ") and home["url"].startswith(links._base())
-    assert f"var HOME = {json.dumps(home)};" in build.render(WIDGETS[name].template)
+    for name in sorted(WIDGETS):
+        home = pages.home(name)
+        assert home and home["label"].startswith("Open ") and home["url"].startswith(links._base())
+        assert f"var HOME = {json.dumps(home)};" in build.render(WIDGETS[name].template)
 
 
 @pytest.mark.parametrize("payload, body, arguments, label, url", [

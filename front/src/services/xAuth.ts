@@ -4,8 +4,8 @@
  * Distinct from `services/connectors.ts`, which connects an X account to a
  * session that already exists. These calls run with no session at all
  * (`skipAuth`). The backend binds the round trip to this browser with an
- * HttpOnly state cookie; `credentials: "include"` is required for the e2e
- * cross-origin API as well as harmless on same-origin dev/prod.
+ * HttpOnly state cookie; `credentials: "include"` is required where the
+ * API is on another origin and harmless on same-origin dev/prod.
  */
 
 import { apiRequest, setAuthToken } from "./api";

@@ -393,12 +393,3 @@ def test_an_empty_post_body_survives_the_parser_on_purpose():
     parser reject it here would collapse that reason into the generic
     invalid-JSON one and the user would be told the wrong story."""
     assert parse_writer_output('{"text": ""}') == WriterOutput(text="", parts=None)
-
-
-def test_an_asked_for_image_is_no_shortfall():
-    """"write a post … and make three images" put "this output can only provide the
-    post text, so no images are included" in the reply — code draws the images."""
-    from app.agents.graph.pipeline.writers import writer_instruction
-
-    assert ("an image or video the user asked for (code makes and attaches those"
-            in " ".join(writer_instruction("create").split()))

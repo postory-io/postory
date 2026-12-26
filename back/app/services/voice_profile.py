@@ -10,6 +10,7 @@ read.
 
 from __future__ import annotations
 
+import html
 from typing import Any, Optional
 
 from app.services.text_style import text_style
@@ -83,10 +84,12 @@ def render_voice_profile(profile: Optional[dict]) -> str:
             f"hashtags in {_pct(counters.get('pct_with_hashtag'))}, "
             f"ALL CAPS in {_pct(counters.get('pct_all_caps'))}."
         )
-    phrases = [p for p in profile.get("phrases") or [] if _clean(p)]
+    # X's posts are stored as its API sends them (``&amp;``, ``&gt;``): decoded on the way out, so
+    # a profile already stored reads right too.
+    phrases = [html.unescape(p) for p in profile.get("phrases") or [] if _clean(p)]
     if phrases:
         lines.append("Typical phrases: " + "; ".join(f"“{p}”" for p in phrases))
-    examples = [e for e in profile.get("examples") or [] if _clean(e)]
+    examples = [html.unescape(e) for e in profile.get("examples") or [] if _clean(e)]
     if examples:
         lines.append("Example posts (style only):")
         # A post's own line breaks stay (they are style); indented, so each post reads as one item.

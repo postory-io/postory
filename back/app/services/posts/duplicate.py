@@ -10,22 +10,20 @@ and grant and an ``idempotency_key``, replayed as ``create_post`` replays one.
 
 from dataclasses import dataclass
 from typing import Optional
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.post import Post
-from app.models.post_segment import PostSegment
 from app.models.social_connection import SocialConnection
 from app.models.user import User
 from app.services.media import copy_post_media, get_post_media
 from app.services.media_library_attach import MediaCopyFailed
-from app.services.post_labels import copy_labels
 
+from .copying import copy_post
 from .ownership import load_connection
-from .parts import apply_thread_parts
 
 
 @dataclass
@@ -80,18 +78,18 @@ def duplicate_post(
     idempotency_key: Optional[UUID] = None,
     mcp_grant_id: Optional[UUID] = None,
 ) -> DuplicatedPost:
-    """Copy a post's text parts and per-part media into a fresh draft. Commits.
+    """Copy a post (``copying.copy_post``) and its per-part media into a fresh draft. Commits.
 
     Used by the calendar card's "Duplicate" action to repurpose a post
-    (server-side R2 copy; labels kept); the new post is always a fresh
-    ``draft`` with no schedule. ``created_via``/``mcp_grant_id``: an agent's copy
+    (server-side R2 copy); the new post is always a fresh ``draft`` with no
+    schedule and no reply target. ``created_via``/``mcp_grant_id``: an agent's copy
     (MCP ``duplicate_draft``); ``idempotency_key``: a retry answers the copy the
     key made (``replayed``). Every stored file is copied or nothing is saved:
     storage failing a copy is a 503 ``storage_unavailable``, no library room its
     ``LimitExceeded``; a source file no longer stored is not copied
     (``not_copied``, counted by the call that copied, never by a replay).
     """
-    from app.schemas.post import PartInput
+    from app.services.publish.mcp_authorization import grant_stopped, hold_grant
 
     src = (
         db.query(Post)
@@ -104,56 +102,26 @@ def duplicate_post(
     if replay is not None:
         return replay
 
-    # Rebuild ordered parts: part 1 = post.content, parts 2..N = segments by position.
-    src_segs = sorted(src.segments, key=lambda s: s.position)
-    parts = [PartInput(content=src.content or "")]
-    for seg in src_segs:
-        parts.append(PartInput(content=seg.content or ""))
+    # An app's plug is copied only while that app may publish. Its grant is held to
+    # the commit, so a revoke either is seen here or then finds the copy's plug.
+    plug_grant = src.plug_mcp_grant_id
+    if plug_grant is not None:
+        hold_grant(db, user_id=user.id, grant_id=plug_grant)
+    with_plug = plug_grant is None or not grant_stopped(db, user_id=user.id, grant_id=plug_grant)
 
-    # Preserve the source connection only if it still belongs to the user.
-    connection = load_connection(db, user.id, src.social_connection_id)
-
-    post = Post(
-        id=uuid4(),
-        user_id=user.id,
-        content=parts[0].content,
-        status="draft",
-        model=src.model,
-        social_connection_id=connection.id if connection else None,
-        main_account_gone=src.main_account_gone,
-        source_post_id=src.id,
-        source_type="post",
-        topic_tag=src.topic_tag,
-        community_id=src.community_id,
-        share_with_followers=src.share_with_followers,
-        is_ghost=bool(src.is_ghost),
-        per_connection_settings=dict(src.per_connection_settings or {}),
-        created_via=created_via,
-        idempotency_key=idempotency_key,
-        mcp_grant_id=mcp_grant_id,
-        # The reply target is deliberately NOT copied. A reply answers one
-        # tweet once: the source post has already taken that target (or is
-        # about to), and a duplicate carrying it would be refused at publish
-        # time by `publish/reply_target.py` anyway. Duplicating a reply gives
-        # you its words as a fresh top-level draft.
-        reply_to_platform_post_id=None,
-        reply_to_author_username=None,
-        reply_to_text=None,
-    )
     try:
-        db.add(post)
-        apply_thread_parts(db, post, parts, user.id)
-        db.flush()
-        # Its labels too: a duplicate from the calendar keeps the tags it is filed by.
-        copy_labels(db, src.id, post.id)
+        post, segment_id_map = copy_post(
+            db, src, with_plug=with_plug,
+            source_post_id=src.id,
+            source_type="post",
+            created_via=created_via,
+            idempotency_key=idempotency_key,
+            mcp_grant_id=mcp_grant_id,
+        )
         # Clone media, mapping source segments → the new draft's segments by position
         # (part-1 media, segment_id NULL, is copied onto part 1). One commit with the
         # post: a file storage cannot copy, or no library room, saves no copy
         # at all — no half draft, no idempotency key left to replay it.
-        dst_segs = (
-            db.query(PostSegment).filter(PostSegment.post_id == post.id).order_by(PostSegment.position).all()
-        )
-        segment_id_map = {src_seg.id: dst_seg.id for src_seg, dst_seg in zip(src_segs, dst_segs)}
         not_copied = copy_post_media(db, src.id, post.id, user.id, segment_id_map, whole=True)
         db.commit()
     except IntegrityError:
@@ -177,10 +145,10 @@ def duplicate_post(
 
     return DuplicatedPost(
         post=post,
-        connection=connection,
+        connection=load_connection(db, user.id, post.social_connection_id),
         media_list=get_post_media(db, post.id),
         source=src,
-        part_count=1 + len(dst_segs),
+        part_count=1 + len(segment_id_map),
         not_copied=not_copied,
     )
 

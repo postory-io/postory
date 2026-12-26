@@ -825,8 +825,8 @@ class TestRelativeLength:
         result = await _run_edit_op(ctx, self._op(), 0)
 
         brief = ctx.run_calls[0]["node_input"]
-        assert "The user asked for it a bit shorter: about 248 characters per post" in brief
-        assert "between ~226 and ~270" in brief and "make it SHORTER, by about 44" in brief
+        assert "The user asked for it a bit shorter: about 85% of its length now (roughly 248 characters)" in brief
+        assert "between ~" not in brief  # no band to hit: a thinking writer counted every draft
         assert "asked for it a bit shorter, about 248" in ctx.run_calls[1]["node_input"]
         assert result["success"] is True and result["lengths"] == [292, 250]
         assert "requested_char_limit" not in ctx.state["_pending_update:p1"]  # no limit stored
@@ -847,7 +847,7 @@ class TestRelativeLength:
         result = await _run_edit_op(ctx, self._op("much_longer"), 0)
 
         brief = ctx.run_calls[0]["node_input"]
-        assert "about 140 characters" in brief and "HARD LIMIT: never more than 140" in brief
+        assert "roughly 140 characters" in brief and "HARD LIMIT: never more than 140" in brief
         assert result["lengths"] == [120, 138]
 
     @pytest.mark.asyncio
@@ -896,8 +896,7 @@ class TestRelativeLength:
         result = await _run_edit_op(ctx, self._op("", relative_percent=-20), 0)
 
         brief = ctx.run_calls[0]["node_input"]
-        assert "The user asked for it 20% shorter: about 194 characters per post" in brief
-        assert "between ~170 and ~218" in brief
+        assert "The user asked for it 20% shorter: about 80% of its length now (roughly 194 characters)" in brief
         assert "asked for it 20% shorter, about 194" in ctx.run_calls[1]["node_input"]
         assert result["lengths"] == [243, 196] and result["length_ask"] == "shorter"
         assert "requested_char_limit" not in ctx.state["_pending_update:p1"]
@@ -921,7 +920,7 @@ class TestRelativeLength:
 
         result = await _run_edit_op(ctx, self._op("", relative_percent=30), 0)
 
-        assert "The user asked for it 30% longer: about 260 characters" in ctx.run_calls[0]["node_input"]
+        assert "The user asked for it 30% longer: about 130% of its length now (roughly 260 characters)" in ctx.run_calls[0]["node_input"]
         assert result["lengths"] == [200, 255] and result["length_ask"] == "longer"
 
 
@@ -1289,18 +1288,6 @@ async def test_quick_translation_with_empty_board_does_not_report_updated():
     assert "no posts" in event.output["error"].lower()
     assert event.output["updated"] == event.output["created"] == 0
     assert ctx.run_calls == []
-
-
-@pytest.mark.parametrize(
-    "raw, expected",
-    [("null", ""), ("None", ""), ("n/a", ""), ("NA", ""), ("  undefined  ", ""),
-     ("", ""), (None, ""), ("No post with that id.", "No post with that id.")],
-)
-def test_edit_plan_error_normalizes_nullish_tokens(raw, expected):
-    """gemini-flash fills optional string fields with the literal "null". Since
-    `if plan.error` gates the whole branch, an unnormalized token aborts a
-    perfectly good plan and shows the user the word "null"."""
-    assert EditPlan(operations=[], error=raw).error == expected
 
 
 @pytest.mark.asyncio

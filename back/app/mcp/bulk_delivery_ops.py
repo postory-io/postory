@@ -22,9 +22,9 @@ call with ``slots_off`` (nothing queued):
   account lock, PUBLISH charged per delivery created);
 * ``reschedule`` (``{scheduled_post_id, scheduled_at}``) — ``reschedule_ops``:
   moves a pending auto delivery in place, free, keeping its approved copy and
-  price;
+  price; the batch is paced as one set and written in one commit;
 * ``cancel`` (``{scheduled_post_id, return_to_draft}``) — ``delivery_ops.run_cancel``,
-  DELETE charged per delivery cancelled.
+  DELETE charged per cancel attempted.
 
 A cancel or reschedule batch acts on one account. A spent per-user bucket
 (``rate_limited``) stops the rest of the batch; a pace refusal is that item's.
@@ -142,7 +142,7 @@ def _check_schedule(db, caller, user, item, connection_id, batch, seen, *, solo)
     may be scheduled there, and an account already queued answers
     ``already_scheduled`` as a one-account call does.
     """
-    from app.services.publish import check_mcp_horizon, far_bound, live_schedule_for, schedule_for_idempotency_key
+    from app.services.publish import far_bound, live_schedule_for, mcp_time, schedule_for_idempotency_key
 
     at = item["scheduled_at"]
     post, target = post_and_target(db, caller, user, item["post_id"], connection_id)
@@ -151,7 +151,7 @@ def _check_schedule(db, caller, user, item, connection_id, batch, seen, *, solo)
         return {"done": schedule_ops.schedule_one(db, caller, user, post, target, at, idempotency_key=key)}
     slot = at == schedule_ops.NEXT_SLOT
     if not slot:
-        check_mcp_horizon(at, far=far_bound(caller))
+        at = mcp_time(at, far=far_bound(caller))
     if not solo and getattr(post, "reply_to_platform_post_id", None):
         raise McpFailure(_REPLY_SOLO, code="reply_one_at_a_time", message_id="reply_solo")
     if (post.id, target.id) in seen:
@@ -183,7 +183,8 @@ def _check_schedule(db, caller, user, item, connection_id, batch, seen, *, solo)
     # A slot item queues as `next_slot`, not the instant found here: the slot
     # is decided again under the account's pace lock (`schedule_one`), where a
     # concurrent call's delivery and this batch's earlier ones are committed.
-    return {"post_id": post.id, "connection_id": target.id, "at": schedule_ops.NEXT_SLOT if slot else at,
+    # A given time queues as asked: `schedule_one` settles a late one again and says so.
+    return {"post_id": post.id, "connection_id": target.id, "at": item["scheduled_at"],
             "pf": pf, "key": key, "allow_republish": again}
 
 
@@ -364,17 +365,34 @@ def _check_cancel(db, caller, user, item, seen, account) -> dict:
     return {"scheduled_post_id": sp.id, "return_to_draft": item["return_to_draft"]}
 
 
-def _cancel_one(caller, user, entry: dict) -> dict:
-    body = delivery_ops.run_cancel(caller, entry)
-    take(user.id, RateClass.DELETE)
-    return body
+def _cancel_one(caller, user_id, entry: dict) -> dict:
+    # Before the write, as `cancel_scheduled`: a spent bucket leaves the post scheduled.
+    take(user_id, RateClass.DELETE)
+    return delivery_ops.run_cancel(caller, entry)
 
 
-def _moves(db, caller, user, action: str, items: list) -> list:
-    """``reschedule`` / ``cancel``: check every item (one account, the
-    batch's earlier re-times counted in the pace), then apply those that
-    pass."""
-    batch: dict = defaultdict(list)
+def _reschedule(db, caller, user, items: list) -> list:
+    """Check every item, then move those that pass as one set."""
+    lines = [
+        {"index": index, "target_id": str(item["scheduled_post_id"])}
+        for index, item in enumerate(items)
+    ]
+    checked = reschedule_ops.check_batch(db, caller, user, items)
+    db.rollback()
+    entries = [entry for entry in checked if isinstance(entry, dict)]
+    moved = iter(reschedule_ops.apply_batch(db, caller, user, entries))
+    for line, outcome in zip(lines, checked):
+        if isinstance(outcome, dict):
+            outcome = next(moved)
+        if isinstance(outcome, dict):
+            line.update(outcome, ok=True)
+        else:
+            line.update(ok=False, error=error_body(outcome))
+    return lines
+
+
+def _cancel(db, caller, user, items: list) -> list:
+    """Check every item (one account), then cancel those that pass."""
     seen: set = set()
     account: dict = {}
     lines, pending = [], []
@@ -382,24 +400,21 @@ def _moves(db, caller, user, action: str, items: list) -> list:
         line = {"index": index, "target_id": str(item["scheduled_post_id"])}
         lines.append(line)
         try:
-            if action == "reschedule":
-                entry = reschedule_ops.check(db, caller, user, item, batch, seen, account)
-            else:
-                entry = _check_cancel(db, caller, user, item, seen, account)
+            entry = _check_cancel(db, caller, user, item, seen, account)
         except _refusals() as exc:
             db.rollback()
             line.update(ok=False, error=error_body(exc))
             continue
         pending.append((line, entry))
+    # Read before the rollback, which expires the row: read after it, the user would hold a
+    # transaction of this session open around each cancel's own.
+    user_id = user.id
     db.rollback()
     stopped = None
     for line, entry in pending:
-        if action == "reschedule":
-            def write(entry=entry):
-                return reschedule_ops.apply(db, caller, user, entry)
-        else:
-            def write(entry=entry):
-                return _cancel_one(caller, user, entry)
+        def write(entry=entry):
+            return _cancel_one(caller, user_id, entry)
+
         stopped = _commit(db, line, write, stopped)
     return lines
 
@@ -413,8 +428,10 @@ def run(caller, params: dict) -> dict:
             if params["connection_id"] is None:
                 items = draft_accounts.expand_deliveries(db, user, items, MAX_ITEMS)
             lines = _schedule(db, caller, user, items, params["connection_id"])
+        elif action == "reschedule":
+            lines = _reschedule(db, caller, user, items)
         else:
-            lines = _moves(db, caller, user, action, items)
+            lines = _cancel(db, caller, user, items)
         applied = sum(1 for line in lines if line.get("ok"))
         body = {"action": action, "results": lines, "applied": applied,
                 "refused": len(lines) - applied}

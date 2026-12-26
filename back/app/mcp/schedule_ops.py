@@ -38,13 +38,14 @@ Cancelling, listing and reporting on an existing delivery are ``delivery_ops``.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from uuid import uuid5
 
 from sqlalchemy.exc import IntegrityError
 
 from app.edition_text import sold
 from app.mcp import credit_outlook, draft_accounts, pace_ops, publish_guards, reply_target_ops
-from app.mcp.common import publish_platforms, iso, parse_datetime, same_instant
+from app.mcp.common import as_instant, publish_platforms, iso, parse_datetime, same_instant
 from app.mcp.errors import McpFailure, public_issues, remedy_for_codes
 from app.mcp.gates import require_publisher
 from app.mcp.publish_ops import HIDDEN_STATUS, approved_credits, post_and_target
@@ -53,12 +54,14 @@ from app.mcp.reconnect import reconnect_for_codes
 from app.mcp.user_time import localize
 from app.services.publish import (
     ACTIVE_DELIVERY_STATUSES,
+    MCP_LATE_GRACE,
+    MCP_MIN_LEAD,
     DeliveryClaimConflict,
     account_pace_lock,
-    check_mcp_horizon,
     far_bound,
     live_schedule_for,
     load_post_for_schedule,
+    mcp_time,
     schedule_entry,
     schedule_for_idempotency_key,
     schedule_post,
@@ -121,6 +124,7 @@ _DEAD_NOTE = (
 
 _REPEATS_NOTE = "This post repeats (`repeat`): its copies start from this schedule. Tell the user; set_repeat off stops it."
 _SLOT_NOTE = "Placed in this account's next free posting slot: {at}."
+_LATE_NOTE = "The time asked for is too near or just past, so it goes out at the first one possible: {at}."
 
 
 def parse_when(value, name: str, zone=None):
@@ -166,7 +170,7 @@ def resolve_slot(db, target, *, taken=()):
     (``slots_off`` when its posting slots are off).
 
     ``queue.next_slot`` starts past ``MCP_MIN_LEAD`` and is pace-clean;
-    ``check_mcp_horizon`` still bounds it at 30 days.
+    ``mcp_time`` still bounds it at 30 days.
     """
     from app.services.publish.queue import SlotsOff
     from app.services.publish.schedule import MCP_HORIZON
@@ -181,8 +185,7 @@ def resolve_slot(db, target, *, taken=()):
             "days. Give scheduled_at a time instead.",
             code="conflict",
         )
-    check_mcp_horizon(at)
-    return at
+    return mcp_time(at)
 
 
 def schedule_body(row, *, created: bool, replayed: bool = False, credits=None, caller=None) -> dict:
@@ -212,6 +215,20 @@ def schedule_body(row, *, created: bool, replayed: bool = False, credits=None, c
     return body
 
 
+def _asked_time(row, asked) -> bool:
+    """``row`` was queued for ``asked``: that very instant, or, asked late, the
+    earliest one ``mcp_time`` gave it when the row was made. Every late time
+    asks for that same earliest instant, so another late one under the key is
+    the same delivery too (never a second), answered with its real time."""
+    if same_instant(row.scheduled_at, asked):
+        return True
+    made, at, wanted = as_instant(row.created_at), as_instant(row.scheduled_at), as_instant(asked)
+    if None in (made, at, wanted):
+        return False
+    soonest = at <= made + MCP_MIN_LEAD + timedelta(minutes=1)
+    return soonest and at - MCP_MIN_LEAD - MCP_LATE_GRACE <= wanted < at
+
+
 def _same_delivery(row, post, target, scheduled_at, *, grant_id) -> bool:
     """A replayed key answers for the delivery it created, and nothing else;
     True when this grant created it (a replay), False when another grant of
@@ -230,7 +247,7 @@ def _same_delivery(row, post, target, scheduled_at, *, grant_id) -> bool:
         row.user_id != post.user_id
         or row.post_id != post.id
         or row.social_connection_id != target.id
-        or (scheduled_at is not None and not same_instant(row.scheduled_at, scheduled_at))
+        or (scheduled_at is not None and not _asked_time(row, scheduled_at))
     ):
         raise McpFailure(
             "That idempotency_key already belongs to a different scheduled "
@@ -303,7 +320,7 @@ def schedule_one(
     # a slot is found inside the 30 days either way.
     if slot:
         scheduled_at = resolve_slot(db, target)
-    check_mcp_horizon(scheduled_at, far=far_bound(caller))
+    scheduled_at = mcp_time(scheduled_at, far=far_bound(caller))
     if post.status == HIDDEN_STATUS:
         raise McpFailure("Draft not found.", code="not_found")
     # A post status `schedule_post` would refuse, or a direct publish of this
@@ -386,9 +403,12 @@ def schedule_one(
 
         cancel_scheduled_post(db, user, row, return_to_draft=True)
         raise
+    row_at = row.scheduled_at
     body = schedule_body(row, created=True, credits=approved_credits({"cost": pf.cost}), caller=caller)
     if slot:
         body["note"] = f"{_SLOT_NOTE.format(at=body['scheduled_at'])} {body['note']}"
+    elif not same_instant(row_at, asked):
+        body["note"] = f"{_LATE_NOTE.format(at=body['scheduled_at'])} {body['note']}"
     if pace_warning:
         body["pace_warning"] = pace_warning
     if pf.cost.get("x_posts_note"):

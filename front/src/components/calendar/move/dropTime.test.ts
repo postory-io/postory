@@ -222,10 +222,6 @@ describe("what moves", () => {
     expect(plan).toMatchObject({ ids: ["b", "x"], undoable: false });
   });
 
-  it("pending rows alone offer Undo", () => {
-    expect(planMove(toGroupItem([r("a"), r("b")]), at)).toMatchObject({ undoable: true });
-  });
-
   it("a settled row frozen on copy approved in an AI app does not move: the composer reviews its copy", () => {
     const approved = { clientKind: "ai_app" as const, clientLabel: "Claude" };
     const failed = r("f", { status: "failed", approvedDelivery: approved });

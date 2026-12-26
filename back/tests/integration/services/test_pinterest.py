@@ -70,6 +70,10 @@ def _pin_answer(pin_id="9001"):
     return httpx.Response(201, json={"id": pin_id, "board_id": BOARD, "created_at": "2026-11-24T10:00:00"})
 
 
+def _registered(media_id: str):
+    return httpx.Response(201, json={"media_id": media_id, "upload_url": "https://upload.example/", "upload_parameters": {}})
+
+
 # ─── the preview gate ────────────────────────────────────────────────────────
 
 
@@ -260,19 +264,70 @@ async def test_a_video_pin_registers_uploads_waits_then_pins_once(owner, db, moc
     assert _body(pins)["media_source"] == {"source_type": "video_id", "media_id": "12345", "cover_image_key_frame_time": 0}
 
 
-async def test_a_failed_video_is_terminal(owner, db, mock_http, monkeypatch):  # noqa: F811
+async def test_a_failed_video_is_terminal_and_the_next_publish_uploads_it_anew(  # noqa: F811
+    owner, db, mock_http, monkeypatch,
+):
     user, conn = owner
     post = make_post(db, user)
     video = make_post_media(db, post, media_type="video", r2_key="v1", mime_type="video/mp4")
     db.commit()
     monkeypatch.setattr("app.services.r2_storage.download_fileobj", lambda key, handle, bucket=None: handle.write(b"x"))
-    mock_http.post(f"{API}/media").mock(return_value=httpx.Response(201, json={
-        "media_id": "5", "upload_url": "https://upload.example/", "upload_parameters": {}}))
+    register = mock_http.post(f"{API}/media").mock(side_effect=[_registered("5"), _registered("6")])
     mock_http.post("https://upload.example/").mock(return_value=httpx.Response(204))
     mock_http.get(f"{API}/media/5").mock(return_value=httpx.Response(200, json={"status": "failed"}))
     with pytest.raises(HTTPException) as exc:
         await publish_to_pinterest(db, user.id, "x", conn.id, media_ids=[video.id], board_id=BOARD)
     assert (exc.value.status_code, exc.value.code) == (422, "pinterest_video_failed")
+
+    mock_http.get(f"{API}/media/6").mock(return_value=httpx.Response(200, json={"status": "succeeded"}))
+    pins = mock_http.post(f"{API}/pins").mock(return_value=_pin_answer("9101"))
+    result = await publish_to_pinterest(db, user.id, "x", conn.id, media_ids=[video.id], board_id=BOARD)
+    assert result["post_id"] == "9101"
+    assert register.call_count == 2 and pins.call_count == 1
+    assert _body(pins)["media_source"]["media_id"] == "6"
+
+
+async def test_a_refused_video_upload_registers_a_new_one_next_time(owner, db, mock_http, monkeypatch):  # noqa: F811
+    user, conn = owner
+    post = make_post(db, user)
+    video = make_post_media(db, post, media_type="video", r2_key="v1", mime_type="video/mp4")
+    db.commit()
+    monkeypatch.setattr("app.services.r2_storage.download_fileobj", lambda key, handle, bucket=None: handle.write(b"x"))
+    register = mock_http.post(f"{API}/media").mock(side_effect=[_registered("5"), _registered("6")])
+    mock_http.post("https://upload.example/").mock(side_effect=[httpx.Response(403), httpx.Response(204)])
+    mock_http.get(f"{API}/media/6").mock(return_value=httpx.Response(200, json={"status": "succeeded"}))
+    pins = mock_http.post(f"{API}/pins").mock(return_value=_pin_answer("9102"))
+    with pytest.raises(HTTPException) as exc:
+        await publish_to_pinterest(db, user.id, "x", conn.id, media_ids=[video.id], board_id=BOARD)
+    assert exc.value.status_code == 502 and not pins.called
+
+    result = await publish_to_pinterest(db, user.id, "x", conn.id, media_ids=[video.id], board_id=BOARD)
+    assert result["post_id"] == "9102" and register.call_count == 2
+
+
+async def test_a_dead_video_keeps_the_mark_of_a_pin_already_sent(owner, db, mock_http, monkeypatch):  # noqa: F811
+    """``sent_at`` outlives the forgotten upload: the Pin a lost answer made is found, never made twice."""
+    user, conn = owner
+    post = make_post(db, user)
+    video = make_post_media(db, post, media_type="video", r2_key="v1", mime_type="video/mp4")
+    db.commit()
+    monkeypatch.setattr("app.services.r2_storage.download_fileobj", lambda key, handle, bucket=None: handle.write(b"x"))
+    mock_http.post(f"{API}/media").mock(side_effect=[_registered("5"), _registered("6")])
+    mock_http.post("https://upload.example/").mock(return_value=httpx.Response(204))
+    mock_http.get(f"{API}/media/5").mock(side_effect=[
+        httpx.Response(200, json={"status": "succeeded"}), httpx.Response(200, json={"status": "failed"})])
+    mock_http.get(f"{API}/media/6").mock(return_value=httpx.Response(200, json={"status": "succeeded"}))
+    pins = mock_http.post(f"{API}/pins").mock(return_value=httpx.Response(502))
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+    mock_http.get(f"{API}/pins").mock(return_value=httpx.Response(200, json={"items": [
+        {"id": "9103", "board_id": BOARD, "description": "x", "created_at": now}], "bookmark": None}))
+    for expected in (502, 422):
+        with pytest.raises(HTTPException) as exc:
+            await publish_to_pinterest(db, user.id, "x", conn.id, media_ids=[video.id], board_id=BOARD)
+        assert exc.value.status_code == expected
+
+    result = await publish_to_pinterest(db, user.id, "x", conn.id, media_ids=[video.id], board_id=BOARD)
+    assert result["post_id"] == "9103" and pins.call_count == 1
 
 
 async def test_no_board_or_no_media_is_refused_before_any_call(owner, db, mock_http):  # noqa: F811

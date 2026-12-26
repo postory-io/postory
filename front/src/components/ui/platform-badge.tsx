@@ -10,6 +10,7 @@ import {
   RiTiktokFill,
   RiTwitterXFill,
   SiMastodon,
+  SiSnapchat,
   TbBrandInstagram,
 } from "@/components/ui/reactIconsSubset";
 import { YouTubeIcon } from "@/components/ui/YouTubeIcon";
@@ -66,6 +67,7 @@ const BRANDS: Record<PlatformId, Brand> = {
   youtube: { icon: YouTubeIcon, classes: "bg-[#FF0033] text-white" },
   tiktok: { icon: RiTiktokFill, classes: "bg-black text-white" },
   pinterest: { icon: RiPinterestFill, classes: "bg-[#E60023] text-white" },
+  snapchat: { icon: SiSnapchat, classes: "bg-[#FFFC00] text-black" },
   google_business: { icon: MdStorefront, classes: "bg-[#1A73E8] text-white" },
   mastodon: { icon: SiMastodon, classes: "bg-[#6364FF] text-white" },
 };

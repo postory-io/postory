@@ -277,13 +277,6 @@ def apply_delivery_plan(
             connection,
             entry.mode == "auto",
         )
-        if entry.mode == "auto" and connection.platform == "tiktok":
-            from app.services.publish.tiktok_consent import preview_required
-
-            raise preview_required(
-                user, post.id, connection,
-                resolve_next_slot(db, connection) if is_next_slot(entry) else entry.scheduled_at,
-            )
         if entry.mode == "auto":
             auto_connections[entry.social_connection_id] = connection
     for entry in body.update:
@@ -294,10 +287,6 @@ def apply_delivery_plan(
                 "before updating the plan."
             )
         prospective_mode = entry.mode or row.mode
-        if prospective_mode == "auto" and row.social_connection.platform == "tiktok" and (entry.scheduled_at or entry.mode == "auto"):
-            from app.services.publish.tiktok_consent import preview_required
-
-            raise preview_required(user, post.id, row.social_connection, entry.scheduled_at)
         validation_connections[row.social_connection_id] = (
             row.social_connection,
             prospective_mode == "auto",
@@ -422,6 +411,9 @@ def apply_delivery_plan(
 
     warnings = _pace_warnings(db, post, body, rows_by_id, connections_by_id)
 
+    from app.services.publish import remembered
+
+    remembered.settle(db, user.id, post, auto_connections.values())
     created_rows: list[ScheduledPost] = []
     for entry in body.create:
         row = ScheduledPost(

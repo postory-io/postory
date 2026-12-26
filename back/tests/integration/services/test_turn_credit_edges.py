@@ -52,7 +52,7 @@ def _edited(text="Edited text.") -> dict:
 # --- a copy for another network ----------------------------------------------------------------- #
 async def test_a_copy_that_fits_keeps_its_text_and_reserves_nothing(db, monkeypatch):
     """A copy moved to Threads goes as written — no writer, no hold, no line."""
-    user = _funded(db, 5)
+    user = _funded(db, 7)
     monkeypatch.setattr(copy_versions, "_accounts", lambda state, ids: [
         (X1, "x", {"platform": "x"}),
         (TH, "threads", {"platform": "threads", "text_limit": 500, "thread_state": "available"})])
@@ -73,6 +73,9 @@ async def test_a_copy_that_fits_keeps_its_text_and_reserves_nothing(db, monkeypa
 
 
 # --- a translation's copy ------------------------------------------------------------------------ #
+MODEL = "gemini-hydrogen"
+
+
 async def _translate(db, monkeypatch, credits, count, failed=0):
     user, ran = _funded(db, credits), []
 
@@ -80,7 +83,7 @@ async def _translate(db, monkeypatch, credits, count, failed=0):
         ran.append(index)
         if index < failed:
             return {"success": False, "reason": "the AI model failed to respond."}
-        return {"success": True, "kind": "created", "post_id": f"copy{index}"}
+        return {"success": True, "kind": "created", "post_id": f"copy{index}", "writer": MODEL}
 
     async def plan(ctx, node_input):
         return EditPlan(operations=[EditOperation(post_id="p1", op="translate", instruction="translate",
@@ -88,7 +91,8 @@ async def _translate(db, monkeypatch, credits, count, failed=0):
 
     monkeypatch.setattr(edits, "_run_edit_op", op)
     monkeypatch.setattr(edits, "resolve_edit_plan", plan)
-    state = {"posts": [{"id": "p1", "post": "Text.", "parts": None}], "_turn_message": "translate it"}
+    state = {"posts": [{"id": "p1", "post": "Text.", "parts": None}], "_turn_message": "translate it",
+             "models": {"slug": MODEL}}
     with tc.metered(user.id) as meter:
         event = await edits.edit_dispatch_node(FakeCtx(state=state), None)
         assert not meter.holds

@@ -129,7 +129,7 @@ def attention_section(
 
     scoped_accounts = [a for a in accounts if scope is None or a.connection_id == scope.id]
     reconnect = sum(1 for a in scoped_accounts if a.needs_reconnect)
-    # Channels paused until paid for are in no roster or scope:
+    # Channels paused past the plan's channels are in no roster or scope:
     # one unscoped "N channels paused" prompt, by count only, leads to payment.
     suspended = len(plan_limits.paused_connection_ids(db, user.id)) if scope is None else 0
     stale_styles = stale_styles_section(db, connections, scope, accounts)

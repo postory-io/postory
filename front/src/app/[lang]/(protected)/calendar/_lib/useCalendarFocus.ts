@@ -97,6 +97,9 @@ export function useCalendarFocus(input: Input): string | null {
         toast.error(intl.formatMessage({ id: "calendar.focus.load_failed", defaultMessage: "Couldn't open that post" }), {
           // Long enough to reach for its Retry; a reload reads the kept link too.
           duration: 10_000,
+          // Closed with no Retry: the link goes, so a second click on it is a new one.
+          onAutoClose: () => stripFocusParam(id),
+          onDismiss: () => stripFocusParam(id),
           action: {
             label: intl.formatMessage({ id: "calendar.load_error.retry", defaultMessage: "Retry" }),
             onClick: () => {
@@ -156,10 +159,10 @@ export function useCalendarFocus(input: Input): string | null {
   return focusedPostId;
 }
 
-/** Take `focus` off the address (replace, every other param kept), as the list does. */
-function stripFocusParam() {
+/** Take `focus` off the address (replace, every other param kept), as the list does; with `id`, only that post's. */
+export function stripFocusParam(id?: string) {
   const sp = new URLSearchParams(window.location.search);
-  if (!sp.has("focus")) return;
+  if (!sp.has("focus") || (id && sp.get("focus") !== id)) return;
   sp.delete("focus");
   const query = sp.toString();
   window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);

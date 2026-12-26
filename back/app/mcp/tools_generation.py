@@ -25,7 +25,7 @@ from pydantic import Field
 from app.edition_text import SELLS
 from app.mcp import claude_catalog, generation_media, generation_ops, generation_options, model_defaults
 from app.mcp.auth import resolve_caller
-from app.mcp.common import invalid_argument, parse_idempotency_key, parse_uuid
+from app.mcp.common import IdempotencyKey, invalid_argument, parse_idempotency_key, parse_uuid
 from app.mcp.draft_inputs import AccountId
 from app.mcp.media_chat_ops import normalize_files
 from app.mcp.registry import SCOPE_DRAFTS, SCOPE_READ, ToolClass, default_args_summary, mcp_tool
@@ -57,7 +57,6 @@ Choice = Annotated[Optional[str], Field(max_length=100)]
 MaxChars = Annotated[Optional[int], Field(ge=1, le=25_000)]
 Count = Annotated[Optional[int], Field(ge=1, le=10)]
 MaxCredits = Annotated[Optional[float], Field(ge=1, le=100_000)]
-IdempotencyKey = Annotated[Optional[str], Field(max_length=128)]
 GenerationId = Annotated[str, Field(max_length=36)]
 ReplyTo = Annotated[Optional[str], Field(max_length=36)]
 WaitS = Optional[int]
@@ -82,7 +81,7 @@ def _result_summary(result) -> dict:
     scope=SCOPE_READ, tool_class=ToolClass.READ, title="List generation options",
 )
 async def list_generation_options() -> dict:
-    """What `generate_post` writes with[$, and what it costs$]: `models`, `default_model` (the user's own choice, else Postory's), `post_types`, `languages` (each `slug`, `name`), `max_chars`[$; `text_credits`: the price of a run, line by line$]; `image`: `models` (`resolutions`[$, `credits` by resolution$]), `default_model`, `aspects`, `default_aspect`. `video`: `default_model`. Change them: `set_default_models`.[$ Free.$]"""
+    """What `generate_post` writes with[$, and what it costs$]: `models`[$ (`credits`)$], `default_model` (the user's, else Postory's), `post_types`, `languages` (each `slug`, `name`), `max_chars`[$; `text_credits`: the price of a run, line by line$]; `image`: `models` (`resolutions`[$, `credits` by resolution$]), `default_model`, `aspects`, `default_aspect`. `video`: `default_model`. Change them: `set_default_models`.[$ Free.$]"""
     caller = resolve_caller()
     return await anyio.to_thread.run_sync(partial(generation_options.run_list, caller))
 
@@ -150,7 +149,7 @@ async def generate_post(
 
     A field wins over the words: `model`, `post_type`, `language` (`list_generation_options`), `max_chars`, `count`, `web_search`, `skills` (id, slug or name), `connection_ids` (first = primary; none: the default; none set and 2+: `account_choice_required`, ask). A model sent becomes their default; `model_once` true: not (your pick, or for now only). `image` {model, aspect, resolution}, `{}` too: draw one per post[$, at its own price$].
 
-    [$Price in credits, only when a post is saved: 5 a request, +7 the first post, +5 each other, +5 a link or web search, +2 a photo read or another network's version, YouTube +6 to +18, an uploaded video read +3 to +18 (once a file). `max_credits` caps the run. Refused before any charge|Refused before it runs$]: `invalid_argument` (`allowed`)[$, `credit_limit`$], `already_running`.
+    [$Credits, only when a post is saved: by `model`, 10 a request +2 a post on Claude Sonnet; +5 a link or web search, +2 a photo read or another network's version, YouTube +6 to +18, an uploaded video read +3 to +18 (once a file). `max_credits` caps the run. Refused before any charge|Refused before it runs$]: `invalid_argument` (`allowed`)[$, `credit_limit`$], `already_running`.
 
     Waits ~20 s; `queued` or `running`: `get_generation`. Same `idempotency_key`: same run[$, one charge$].
 

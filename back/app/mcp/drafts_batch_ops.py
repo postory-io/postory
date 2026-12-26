@@ -12,7 +12,7 @@ In order:
 1. **Checked before anything is written.** With any post scheduled, the
    publish scope and the publishing gate. For every post: its accounts, topic
    tag, first comment and labels (``drafts_ops.check_new``, what
-   ``create_draft`` refuses) and its ``scheduled_at`` (2 minutes to 30 days;
+   ``create_draft`` refuses) and its ``scheduled_at`` (``mcp_time``;
    ``"next_slot"`` on an account whose posting slots are off is ``slots_off``).
    Then the credits of every delivery together, at the price a delivery is
    bound to (``publish_cost``, the preflight's ``credits_per_delivery``;
@@ -72,7 +72,7 @@ def _named(exc: McpFailure, index: int, batch: bool) -> McpFailure:
 
 def _check(db, caller, user, posts: list, batch: bool) -> list:
     """Step 1 for every post: ``(targets, topic_tag)`` each, or the refusal."""
-    from app.services.publish import check_mcp_horizon
+    from app.services.publish import mcp_time
 
     checked = []
     for index, post in enumerate(posts):
@@ -81,7 +81,7 @@ def _check(db, caller, user, posts: list, batch: bool) -> list:
             at = post.get("scheduled_at")
             if at is not None and at != NEXT_SLOT:
                 try:
-                    check_mcp_horizon(at)
+                    mcp_time(at)
                 except ValueError as exc:
                     raise McpFailure(str(exc), code="invalid_argument") from None
         except McpFailure as exc:

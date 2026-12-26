@@ -16,17 +16,23 @@ export function partsOutLabel(part: NextPart, intl: IntlShape): string {
   );
 }
 
-/** When its next part goes: "next in 5 min" under an hour, the time past it, "sending the next part" once due. */
-export function nextPartLabel(at: string, now: Date, intl: IntlShape): string {
+/** When its next part goes: "next in 5 min" under an hour, the time past it, "sending the next part" once due.
+ *  `comment`: the post is out and what waits is a comment added to it. */
+export function nextPartLabel(at: string, now: Date, intl: IntlShape, comment = false): string {
   const due = new Date(at);
   const left = due.getTime() - now.getTime();
+  if (left <= 0 && comment) return intl.formatMessage({ id: "post_status.comment_now", defaultMessage: "sending the comment" });
   if (left <= 0) return intl.formatMessage({ id: "post_status.next_part_now", defaultMessage: "sending the next part" });
   const minutes = Math.ceil(left / 60_000);
+  if (minutes < 60 && comment) {
+    return intl.formatMessage({ id: "post_status.comment_in", defaultMessage: "comment in {minutes} min" }, { minutes });
+  }
   if (minutes < 60) {
     return intl.formatMessage({ id: "post_status.next_part_in", defaultMessage: "next part in {minutes} min" }, { minutes });
   }
   const time = due.toDateString() === now.toDateString()
     ? intl.formatTime(due, { hour: "numeric", minute: "2-digit" })
     : intl.formatDate(due, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  if (comment) return intl.formatMessage({ id: "post_status.comment_at", defaultMessage: "comment at {time}" }, { time });
   return intl.formatMessage({ id: "post_status.next_part_at", defaultMessage: "next part at {time}" }, { time });
 }

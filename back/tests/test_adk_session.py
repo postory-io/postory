@@ -139,7 +139,7 @@ async def test_unrelated_value_error_is_not_retried(fake_redis):
     assert service.append_calls == 1
 
 
-# --- Cross-process busy flag + delta queue (Redis-backed) ---
+# --- Cross-process busy flag (Redis-backed) ---
 
 
 def test_busy_flag_round_trips_through_redis(fake_redis):
@@ -151,21 +151,8 @@ def test_busy_flag_round_trips_through_redis(fake_redis):
     assert adk_session.is_session_busy("sess-busy") is False
 
 
-def test_queued_deltas_peek_and_ack_round_trip(fake_redis):
-    """Queued deltas come back in order and the queue is then drained."""
-    adk_session.queue_state_delta("sess-q", {"a": 1})
-    adk_session.queue_state_delta("sess-q", {"b": 2})
-
-    assert adk_session.peek_pending_deltas("sess-q") == [{"a": 1}, {"b": 2}]
-    assert adk_session.peek_pending_deltas("sess-q") == [{"a": 1}, {"b": 2}]
-    adk_session.ack_pending_deltas("sess-q", 1)
-    assert adk_session.peek_pending_deltas("sess-q") == [{"b": 2}]
-    adk_session.ack_pending_deltas("sess-q", 1)
-    assert adk_session.peek_pending_deltas("sess-q") == []
-
-
 @pytest.mark.asyncio
-async def test_edit_lease_writes_directly_and_never_queues(fake_redis):
+async def test_edit_lease_writes_directly(fake_redis):
     """A route-owned edit is durable before it returns its session state."""
     from app.services.task_redis import acquire_edit_lease
 
@@ -181,7 +168,6 @@ async def test_edit_lease_writes_directly_and_never_queues(fake_redis):
         )
 
     assert service.append_calls == 1
-    assert adk_session.peek_pending_deltas("sess-edit") == []
     assert result is not None
     assert result.state["selected_post_id"] == "saved"
 
@@ -389,37 +375,6 @@ def test_an_untokened_clear_is_still_unconditional(fake_redis):
     adk_session.mark_session_busy("sess-legacy", "whoever")
     adk_session.mark_session_idle("sess-legacy")
     assert adk_session.is_session_busy("sess-legacy") is False
-
-
-@pytest.mark.asyncio
-async def test_the_run_that_owns_the_busy_flag_writes_through_it(fake_redis):
-    """The runner's own post-run merge must NOT be queued behind its own flag.
-
-    The queue exists to stop OTHER writers advancing the session under a live
-    runner. The runner's post-run merge is not another writer — it is the flag's
-    owner, finishing the turn. Queueing it hands the turn's finished posts to a
-    queue only a LATER run drains, so `posts` stays empty, the drafts sit in
-    `_pending_post:*` forever, and the next turn's edit fails with a raw post id
-    the user never saw. That is exactly what happened once the flag started being
-    held across the merge.
-    """
-    adk_session.mark_session_busy("sess-owner", "run-1")
-    service = FakeService(fail_times=0)
-
-    with patch.object(adk_session, "get_session_service", return_value=service):
-        result = await update_session_state(
-            user_id=uuid.uuid4(),
-            session_id="sess-owner",
-            state_delta={"posts": [{"id": "p1"}]},
-            bypass_busy_queue=True,
-        )
-
-    assert service.append_calls == 1                      # written, not parked
-    assert adk_session.peek_pending_deltas("sess-owner") == []
-    assert result is not None
-    assert result.state["posts"] == [{"id": "p1"}]
-    # And the flag is untouched — the run is still running.
-    assert adk_session.is_session_busy("sess-owner") is True
 
 
 @pytest.mark.asyncio

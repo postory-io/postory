@@ -31,6 +31,9 @@ from app.agents.tools.handoff import (
 )
 from tests.support.fakes.graph import FakeCtx
 
+#: The chat's graph runs on a catalogue row.
+pytestmark = pytest.mark.usefixtures("model_rows")
+
 
 def _route(event):
     return getattr(getattr(event, "actions", None), "route", None)

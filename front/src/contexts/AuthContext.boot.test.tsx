@@ -169,30 +169,10 @@ describe("AuthProvider 401 cascade", () => {
     expect(screen.getByTestId("accounts")).toHaveTextContent("-");
     expect(localStorage.getItem("auth_token")).toBeNull();
   });
-
-  slowIt("A transient failure on the NEXT token resolves unauthenticated instead of spinning", async () => {
-    seedStoredAccounts([
-      makeStoredAccount({ email: "a@test.postory", token: "tokA" }),
-      makeStoredAccount({ email: "b@test.postory", token: "tokB" }),
-    ]);
-    // tokA -> 401 (absent from the map), tokB -> network error.
-    server.use(meByToken({ tokB: 0 }));
-
-    mount();
-    // apiRequest retries an idempotent GET's network error twice (700 ms, then
-    // 2 s), so this is the slow branch on purpose.
-    await waitFor(() => expect(screen.getByTestId("loading")).toHaveTextContent("false"), {
-      timeout: 8000,
-    });
-
-    expect(screen.getByTestId("authed")).toHaveTextContent("false");
-    // B stays active: the user can retry without re-entering credentials.
-    expect(localStorage.getItem("auth_token")).toBe("tokB");
-  });
 });
 
 /* ------------------------------------------------------------------ *
- * the 5xx retry ladder
+ * the retry ladders
  * ------------------------------------------------------------------ */
 
 describe("AuthProvider retry ladder", () => {
@@ -283,6 +263,27 @@ describe("AuthProvider retry ladder", () => {
     expect(screen.getByTestId("loading")).toHaveTextContent("false");
     expect(screen.getByTestId("authed")).toHaveTextContent("false");
     expect(localStorage.getItem("auth_token")).toBe("tokA");
+  });
+
+  slowIt("A transient failure on the NEXT token resolves unauthenticated instead of spinning", async () => {
+    seedStoredAccounts([
+      makeStoredAccount({ email: "a@test.postory", token: "tokA" }),
+      makeStoredAccount({ email: "b@test.postory", token: "tokB" }),
+    ]);
+    // tokA -> 401 (absent from the map), tokB -> network error.
+    server.use(meByToken({ tokB: 0 }));
+
+    mount();
+    // apiRequest retries an idempotent GET's network error twice: 700 ms, then 2 s.
+    for (const step of [0, 700, 2000]) {
+      await tick(step);
+      await settleIo();
+    }
+
+    expect(screen.getByTestId("loading")).toHaveTextContent("false");
+    expect(screen.getByTestId("authed")).toHaveTextContent("false");
+    // B stays active: the user can retry without re-entering credentials.
+    expect(localStorage.getItem("auth_token")).toBe("tokB");
   });
 
   slowIt("Unmounting mid-ladder cancels the pending retry", async () => {

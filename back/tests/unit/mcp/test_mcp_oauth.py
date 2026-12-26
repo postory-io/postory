@@ -27,6 +27,7 @@ import pytest
 from mcp.server.auth.provider import RegistrationError, TokenError
 
 from app.api.deps import get_current_user
+from app.config import settings
 from app.mcp import grant_store, oauth_store
 from app.mcp.oauth_provider import (
     MCP_SCOPES,
@@ -93,6 +94,14 @@ async def test_authorize_parks_txn_and_redirects_to_consent(db, fake_redis):
     assert txn["client_id"] == client.client_id
     assert txn["scopes"] == MCP_SCOPES
     assert txn["state"] == "st4te"
+
+
+@pytest.mark.parametrize("path, listing", [("/mcp/claude", True), ("/mcp/claude/", True), ("/mcp", False), (None, False)])
+async def test_a_request_for_the_directory_address_is_marked_for_the_consent_page(db, fake_redis, path, listing):
+    provider = PostoryOAuthProvider()
+    resource = None if path is None else f"{settings.mcp_public_origin}{path}"
+    url = await provider.authorize(_client_info(), _params(resource=resource))
+    assert oauth_store.peek_txn(url.split("txn=")[1])["listing"] is listing
 
 
 async def test_authorize_normalizes_omitted_scope(db, fake_redis):

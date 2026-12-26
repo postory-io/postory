@@ -237,6 +237,121 @@ def test_legacy_oauth1_x_connection_counts_as_dead(
     assert _row(db, row.id).status == "failed"
 
 
+# ─── each row is read again at its own write, and reports its webhook event ────
+
+
+@pytest.fixture()
+def failed_events(db: Session, user, monkeypatch):
+    """The user's ``post.failed`` events: ``failed_events()`` → the delivery ids."""
+    from app.models.webhook import WebhookEndpoint, WebhookEvent
+    from app.services.webhooks import signing
+
+    monkeypatch.setattr("app.tasks.webhooks.deliver_webhook.delay", lambda *_a: None)
+    db.add(WebhookEndpoint(
+        id=uuid.uuid4(), user_id=user.id, name="hook", url="https://hooks.example.com/in",
+        secret=signing.new_secret(), events=["post.failed"],
+    ))
+    db.commit()
+
+    def read() -> list[str]:
+        db.expire_all()
+        rows = db.query(WebhookEvent).filter(WebhookEvent.user_id == user.id, WebhookEvent.type == "post.failed")
+        return sorted(event.payload["data"]["delivery"]["id"] for event in rows)
+
+    return read
+
+
+def _fail_due(db: Session) -> int:
+    from app.services.dead_connection_deliveries import fail_due_deliveries_on_dead_connections
+
+    db.commit()  # the pass rolls back what it leaves alone; keep the arrangement
+    return fail_due_deliveries_on_dead_connections(db, datetime.now(timezone.utc))
+
+
+def _after_the_scan(db: Session, monkeypatch, change) -> None:
+    """Run ``change`` between the pass's scan and its first write, as another session would."""
+    def suspended(*_a, **_k):
+        change()
+        db.commit()
+        return set()
+
+    monkeypatch.setattr("app.services.plan_limits.suspended_connection_ids", suspended)
+
+
+def test_every_row_failed_for_a_dead_account_sends_post_failed(db: Session, user, channels, failed_events):
+    conn = make_threads_connection(db, user, token_status="expired")
+    rows = [_due_row(db, user, connection=conn, status="pending", mode="auto") for _ in range(2)]
+
+    assert _fail_due(db) == 2
+
+    assert failed_events() == sorted(str(row.id) for row in rows)
+    (alert,) = _dead_alerts(db, user)
+    assert alert.data["held_delivery_count"] == 2
+
+
+@pytest.mark.parametrize("change", [
+    {"status": "cancelled"},
+    {"scheduled_at": datetime.now(timezone.utc) + timedelta(days=1)},
+    {"mode": "reminder"},
+    {"status": "publishing"},
+])
+def test_a_row_changed_after_the_scan_stays_as_it_was_left(
+    db: Session, user, channels, failed_events, monkeypatch, change
+):
+    conn = make_threads_connection(db, user, token_status="expired")
+    row_id = _due_row(db, user, connection=conn, status="pending", mode="auto").id
+    _after_the_scan(db, monkeypatch, lambda: db.query(ScheduledPost).filter(
+        ScheduledPost.id == row_id).update(change, synchronize_session=False))
+
+    assert _fail_due(db) == 0
+
+    row = _row(db, row_id)
+    assert {field: getattr(row, field) for field in change} == change
+    assert (row.failure_code, row.last_error) == (None, None)
+    assert failed_events() == [] and _dead_alerts(db, user) == []
+
+
+def _reconnect(db: Session, conn_id) -> None:
+    from app.models.social_connection import SocialConnection
+
+    db.query(SocialConnection).filter(SocialConnection.id == conn_id).update(
+        {"token_status": "valid"}, synchronize_session=False)
+
+
+def test_an_account_reconnected_after_the_scan_keeps_its_rows(db: Session, user, channels, failed_events, monkeypatch):
+    conn = make_threads_connection(db, user, token_status="expired")
+    conn_id, row_id = conn.id, _due_row(db, user, connection=conn, status="pending", mode="auto").id
+    _after_the_scan(db, monkeypatch, lambda: _reconnect(db, conn_id))
+
+    assert _fail_due(db) == 0
+    assert _row(db, row_id).status == "pending"
+    assert failed_events() == [] and _dead_alerts(db, user) == []
+
+
+def test_an_account_reconnected_between_two_rows_keeps_the_second(
+    db: Session, user, channels, failed_events, monkeypatch
+):
+    from app.tasks.publisher import outcomes
+
+    conn = make_threads_connection(db, user, token_status="expired")
+    conn_id = conn.id
+    ids = [_due_row(db, user, connection=conn, status="pending", mode="auto").id for _ in range(2)]
+    commit = outcomes.commit_scheduled_outcome
+
+    def then_reconnected(db_, sp, *, success):
+        commit(db_, sp, success=success)
+        _reconnect(db, conn_id)
+        db.commit()
+
+    monkeypatch.setattr(outcomes, "commit_scheduled_outcome", then_reconnected)
+
+    assert _fail_due(db) == 1
+    assert sorted(_row(db, row_id).status for row_id in ids) == ["failed", "pending"]
+    assert len(failed_events()) == 1
+    (alert,) = _dead_alerts(db, user)
+    assert alert.data["held_delivery_count"] == 1
+
+
 # ─── a cancel is not lost by stuck-post recovery ──────────────────────────────
 
 

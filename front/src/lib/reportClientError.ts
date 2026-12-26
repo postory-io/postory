@@ -1,5 +1,6 @@
 import analytics from "@/lib/analytics";
 
+import { FileChangedError } from "@/lib/fileChanged";
 import { ApiError, isApiNetworkFailure } from "@/services/api";
 
 /** True for a fetch() that never reached the server (offline, DNS, TLS, CORS,
@@ -35,6 +36,8 @@ function isAbortError(e: unknown): boolean {
  *   - Network fetch TypeError → already reported by reportFetchNetworkFailure(),
  *                               which knows whether it was a real outage or just
  *                               a request the browser aborted mid-navigation.
+ *   - FileChangedError        → the picked file changed on the disk: worded for the
+ *                               user, who picks it again.
  *   - AbortError              → a cancelled in-flight request, not a failure.
  *
  * What remains are real client-side bugs (bad state transforms, date math, JSON
@@ -47,6 +50,7 @@ export function reportClientError(context: string, e: unknown): void {
   if (e instanceof ApiError) return;
   if (isFetchNetworkError(e)) return;
   if (isAbortError(e)) return;
+  if (e instanceof FileChangedError) return;
   // ErrorReporter intercepts console.error and forwards it to product analytics with the
   // page URL + the Error's stack, so `context` tells us what actually broke.
   console.error(context, e);

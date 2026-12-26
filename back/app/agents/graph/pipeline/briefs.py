@@ -26,7 +26,7 @@ from app.agents.graph.pipeline.photo_notes import examples_block, photos_block
 from app.agents.graph.pipeline.post_ideas import idea_section
 from app.agents.graph.pipeline.schemas import NormalizedPlan
 from app.agents.shared.post_guidelines import KNOWN_LINKS, WRITER_MODE_RULES, writer_rules
-from app.agents.tools.post_limits import counting_note, target_ceiling, target_floor
+from app.agents.tools.post_limits import LENGTH_BY_EYE, counting_note, target_ceiling, target_floor
 from app.agents.shared.preference_helpers import build_writer_preferences_display
 from app.agents.tools.post_limits import writing_state
 from app.agents.shared.state_helpers import build_creator_config_display
@@ -527,8 +527,8 @@ def build_brief(
         sections.append(
             f"## Character limit: the user's length\n"
             f"Aim for about {target} characters per {per} (stay between ~{target_floor(target)} "
-            f"and ~{target_ceiling(target)}). {hard}Count ALL characters including spaces and "
-            f"newlines.{counting_note(norm.content_platform)} "
+            f"and ~{target_ceiling(target)}). {hard}{LENGTH_BY_EYE}"
+            f"{counting_note(norm.content_platform)} "
             f"A {per} over {target_ceiling(target)} characters is rejected."
         )
     elif norm.char_limit is None or norm.char_limit_is_default or norm.char_limit_is_network:
@@ -539,7 +539,7 @@ def build_brief(
         sections.append(
             f"## Character limit: ABSOLUTE RULE\n"
             f"HARD LIMIT: the {per} must be at most {norm.char_limit} characters "
-            f"({norm.char_limit_desc}). Count ALL characters including spaces and newlines."
+            f"({norm.char_limit_desc}). {LENGTH_BY_EYE}"
             f"{counting_note(norm.content_platform)} "
             f"Aim for under {max(norm.char_limit - 20, 1)} to be safe: content over the limit is rejected."
         )

@@ -38,24 +38,21 @@ def _code(raised) -> str:
     return json.loads(str(raised.value))["code"]
 
 
-@pytest.mark.parametrize("name", sorted(TOOL_MANIFEST))
-async def test_every_tool_is_refused_while_access_is_paused(
-    db, user, fake_redis, monkeypatch, name
-):
+async def test_every_tool_is_refused_while_access_is_paused(db, user, fake_redis, monkeypatch):
     grant_id = as_caller(monkeypatch, db, user)
     token = auth_mod.get_access_token()
     token.claims["access_paused"] = True
 
-    # No arguments on purpose: the pause is checked before the body, so the
-    # refusal cannot have come from the tool's own validation.
-    with pytest.raises(ToolError) as raised:
-        await TOOL_MANIFEST[name].fn()
+    for name, spec in TOOL_MANIFEST.items():
+        # No arguments on purpose: the pause is checked before the body, so the
+        # refusal cannot have come from the tool's own validation.
+        with pytest.raises(ToolError) as raised:
+            await spec.fn()
+        assert _code(raised) == "access_paused", name
 
-    assert _code(raised) == "access_paused"
-    (row,) = db.query(McpAuditEvent).filter(McpAuditEvent.tool == name).all()
-    assert (row.status, row.error_code, row.grant_id) == (
-        "denied", "access_paused", grant_id,
-    )
+    rows = db.query(McpAuditEvent).filter(McpAuditEvent.grant_id == grant_id).all()
+    assert sorted(row.tool for row in rows) == sorted(TOOL_MANIFEST)
+    assert {(row.status, row.error_code) for row in rows} == {("denied", "access_paused")}
 
 
 async def test_a_read_is_refused_while_paused_and_works_after_resume(

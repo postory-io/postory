@@ -83,7 +83,7 @@ export function McpEmptyState({ introLoop = {} }: { introLoop?: LoopMedia } = {}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={intl.formatMessage({ id: "mcp.manage.automation_guide", defaultMessage: "Open {app} setup guide" }, { app: BRANDS[brand].label })}
-                className="rounded-lg outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-spot-text focus-visible:ring-offset-2"
+                className="tap-target rounded-lg outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-spot-text focus-visible:ring-offset-2"
               >
                 <BrandMark brand={brand} scope={`empty-${brand}`} className="size-9 rounded-lg" glyphClassName="size-5" />
               </Link>

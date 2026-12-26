@@ -143,21 +143,6 @@ def test_two_x_accounts_and_a_read_naming_none_asks_or_takes_the_default(db, acc
     assert resolve_read_scope(db, _caller(user), x_conn.id) == [x_conn.id]
 
 
-def test_a_write_naming_no_account_still_asks(db, accounts):
-    """Picking the handle a post goes out from is never a guess: without the
-    user's own default it asks."""
-    user, x_conn, _, _ = accounts
-    second = _second_account(db, user)
-
-    with pytest.raises(McpFailure) as raised:
-        resolve_write_target(db, _caller(user))
-    assert raised.value.code == "account_choice_required"
-    assert [a["connection_id"] for a in raised.value.fields["accounts"]] == [
-        str(x_conn.id),
-        str(second.id),
-    ]
-
-
 def test_another_users_connection_is_not_found(db, accounts):
     user, _, _, theirs = accounts
     with pytest.raises(McpFailure) as raised:

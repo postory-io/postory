@@ -17,8 +17,9 @@ for file in "$from"/*; do
   case "$(basename "$file")" in SHA256SUMS) ;; *) grep -qx "$(basename "$file")" <<< "$listed" ||
     { echo "restore: $file is not of this backup; move it out" >&2; exit 1; } ;; esac
 done
-(cd "$from" && if command -v sha256sum > /dev/null; then sha256sum -c --quiet SHA256SUMS; else shasum -a 256 -c --quiet SHA256SUMS; fi) ||
-  { echo "restore: a file of $from is not as the backup wrote it" >&2; exit 1; }
+# No --quiet: the sha256sum of BusyBox (Alpine, some NAS boxes) has none and would refuse a whole backup.
+(cd "$from" && if command -v sha256sum > /dev/null; then sha256sum -c SHA256SUMS; else shasum -a 256 -c SHA256SUMS; fi |
+  { grep -v ': OK$' >&2 || true; }) || { echo "restore: a file of $from is not as the backup wrote it" >&2; exit 1; }
 for archive in "$from"/*.tar.gz; do
   [ ! -e "$archive" ] || tar -tzf "$archive" > /dev/null || { echo "restore: $archive is damaged" >&2; exit 1; }
 done
@@ -44,6 +45,11 @@ project=$(docker compose config 2>/dev/null | sed -n 's/^name: //p' | head -1)
 echo "restore: stopping the app"
 docker compose stop
 docker compose up -d --wait postgres redis
+# A database made under another .env keeps that one's password, which the app would be refused with: it takes this .env's.
+docker compose exec -T postgres psql -q -U postory -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+\getenv pw POSTGRES_PASSWORD
+ALTER ROLE postory PASSWORD :'pw';
+SQL
 
 echo "restore: the database"
 docker compose exec -T postgres dropdb -U postory --if-exists --force postory

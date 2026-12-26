@@ -2,8 +2,7 @@
 
 Every fact comes from the provider contract (``NetworkProvider.settings_schema()``, ``settings_models.py``):
 a field's type, allowed values, limits, default, ``x-postory-requires`` and
-``x-postory-no-default``. TikTok's ``x-postory-creator-preview`` fields are never offered: TikTok requires the
-creator to choose them on its own preview screen.
+``x-postory-no-default``.
 
 * :func:`settings_block` — the planner's NETWORK SETTINGS lines, one per network of the user's accounts (any of
   them may be named; a post goes to some of them), in a fixed order so the block is the same turn after turn;
@@ -32,13 +31,14 @@ from app.agents.shared.networks import canonical_platform
 
 logger = logging.getLogger(__name__)
 
-CREATOR_PREVIEW = "x-postory-creator-preview"
 REQUIRES = "x-postory-requires"
 WIDGET = "x-postory-widget"
 #: Settings only the user may declare: set only from their own words this turn. An account's
 #: own choice (a Pinterest board, a Discord channel) is one too when it has more than one (``schedule_settings_ops``).
 DECLARATIONS = {"youtube": {"privacy_status", "made_for_kids", "has_paid_product_placement"},
-                "instagram": {"collaborators"}}
+                "instagram": {"collaborators"},
+                "tiktok": {"privacy_level", "allow_comment", "allow_duet", "allow_stitch",
+                           "brand_organic_toggle", "brand_content_toggle"}}
 #: Widgets whose value belongs to one account (an X community is membership per account, a Pinterest board and a
 #: Discord channel are the account's): a network named alone with several accounts asks which.
 ACCOUNT_BOUND_WIDGETS = ("community_id", "account_choice")
@@ -56,7 +56,11 @@ _LABELS = {"is_ghost": "ghost post", "topic_tag": "topic", "community_id": "comm
            "channel_id": "Discord channel", "privacy_status": "privacy",
            "made_for_kids": "made for kids", "has_paid_product_placement": "paid product placement",
            "category_id": "category", "notify_subscribers": "notify subscribers", "allow_quotes": "quotes",
-           "thumbnail_media_id": "cover"}
+           "thumbnail_media_id": "cover", "post_mode": "way of posting", "privacy_level": "audience",
+           "allow_comment": "comments", "allow_duet": "Duet", "allow_stitch": "Stitch",
+           "brand_organic_toggle": "\"your brand\" disclosure", "brand_content_toggle": "\"branded content\" disclosure",
+           "is_aigc": "AI-generated label", "photo_title": "photo title", "photo_cover_index": "cover photo",
+           "video_cover_timestamp_ms": "cover frame"}
 
 
 #: The card's own words for each field and option (``front/src/components/post/networkSettingsMessages.ts``,
@@ -85,6 +89,20 @@ _CARD_WORDS: dict[str, tuple[str, dict[str, str]]] = {
     "instagram.trial_reel": ("Trial reel", {
         "off": "Off", "auto": "Share with followers if it performs well", "manual": "I'll share it in the Instagram app"}),
     "tiktok.post_type": ("Post type", {"video": "Video", "photo": "Photo post"}),
+    "tiktok.post_mode": ("How to post", {
+        "DIRECT_POST": "Post directly", "MEDIA_UPLOAD": "Send to TikTok inbox to finish editing"}),
+    "tiktok.privacy_level": ("Who can view this post", {
+        "PUBLIC_TO_EVERYONE": "Everyone", "MUTUAL_FOLLOW_FRIENDS": "Friends", "FOLLOWER_OF_CREATOR": "Followers",
+        "SELF_ONLY": "Only me"}),
+    "tiktok.allow_comment": ("Comment", {}),
+    "tiktok.allow_duet": ("Duet", {}),
+    "tiktok.allow_stitch": ("Stitch", {}),
+    "tiktok.brand_organic_toggle": ("Your brand", {}),
+    "tiktok.brand_content_toggle": ("Branded content", {}),
+    "tiktok.is_aigc": ("AI-generated content", {}),
+    "tiktok.photo_title": ("Title", {}),
+    "tiktok.photo_cover_index": ("Cover", {}),
+    "tiktok.video_cover_timestamp_ms": ("Cover", {}),
     "facebook.post_type": ("Post type", {"post": "Post", "reel": "Reel"}),
     "pinterest.board_id": ("Board", {}),
     "pinterest.title": ("Title", {}),
@@ -100,6 +118,17 @@ _CARD_WORDS: dict[str, tuple[str, dict[str, str]]] = {
     "google_business.offer_coupon_code": ("Coupon code", {}),
     "google_business.offer_redeem_url": ("Redeem link", {}),
     "google_business.offer_terms": ("Terms", {}),
+    "snapchat.post_type": ("Post type", {
+        "spotlight": "Spotlight", "story": "Story", "saved_story": "Saved Story"}),
+    "snapchat.title": ("Title", {}),
+    "snapchat.link": ("Link", {}),
+    "snapchat.story_duration": ("Story stays for", {
+        "ONE_DAY": "1 day", "TWO_DAYS": "2 days", "THREE_DAYS": "3 days", "ONE_WEEK": "1 week"}),
+    "snapchat.locale": ("Language", {
+        "en_US": "English", "es_ES": "Spanish", "de_DE": "German", "fr_FR": "French", "it_IT": "Italian",
+        "pt_BR": "Portuguese", "nl_NL": "Dutch", "pl_PL": "Polish", "cs_CZ": "Czech", "uk_UA": "Ukrainian",
+        "ru_RU": "Russian", "tr_TR": "Turkish", "he_IL": "Hebrew", "ar_SA": "Arabic", "id_ID": "Indonesian",
+        "vi_VN": "Vietnamese", "th_TH": "Thai", "zh_CN": "Chinese", "ja_JP": "Japanese", "ko_KR": "Korean"}),
     "mastodon.visibility": ("Visibility", {"public": "Public", "unlisted": "Quiet public", "private": "Followers only"}),
     "mastodon.spoiler_text": ("Content warning", {}),
     "telegram.silent": ("Send silently", {}),
@@ -130,18 +159,12 @@ def provider(platform: Any):
 
 
 def field_specs(platform: Any) -> dict[str, dict]:
-    """``{key: its JSON Schema}`` of the network's settings the agent may set (creator-preview fields dropped)."""
+    """``{key: its JSON Schema}`` of the network's settings."""
     p = provider(platform)
     if p is None:
         return {}
     props = p.settings_schema().get("properties") or {}
-    return {k: v for k, v in props.items() if isinstance(v, Mapping) and not v.get(CREATOR_PREVIEW)}
-
-
-def creator_preview(platform: Any, key: str) -> bool:
-    p = provider(platform)
-    spec = ((p.settings_schema().get("properties") or {}).get(key) or {}) if p else {}
-    return bool(spec.get(CREATOR_PREVIEW))
+    return {k: v for k, v in props.items() if isinstance(v, Mapping)}
 
 
 def _plain_spec(spec: Mapping) -> dict:
@@ -170,6 +193,12 @@ def option_label(platform: Any, key: str, value: Any) -> Optional[str]:
     words = _CARD_WORDS.get(f"{canonical_platform(platform) or platform}.{key}")
     raw = json.dumps(value) if isinstance(value, bool) else str(value)
     return (words[1].get(raw) if words else None)
+
+
+def option_labels(platform: Any, key: str) -> list[str]:
+    """Every option of an enum field as the card shows it; [] for a field that is no list."""
+    words = _CARD_WORDS.get(f"{canonical_platform(platform) or platform}.{key}")
+    return list(words[1].values()) if words else []
 
 
 def value_label(platform: Any, key: str, value: Any) -> str:
@@ -280,8 +309,18 @@ def _words(platform: Any, key: str) -> dict[str, str]:
     return (_CARD_WORDS.get(f"{canonical_platform(platform) or platform}.{key}") or ("", {}))[1]
 
 
+def captionless(platform: Any) -> dict[str, str]:
+    """``{post_type value: its card label}`` of the network's kinds of post that show no caption (a Story:
+    ``PostType.caption``); the post's text never goes out with one."""
+    p = provider(platform)
+    return {t.id: option_label(platform, "post_type", t.id) or t.label for t in (p.post_types() if p else ())
+            if not t.caption}
+
+
 def _field_line(platform: str, key: str, spec: Mapping) -> str:
     flags = [type_text(spec, _words(platform, key))]
+    if key == "post_type" and (bare := captionless(platform)):
+        flags.append(f"{', '.join(bare)}: shows no caption, only its photo or video goes out")
     value = spec.get("default")
     if "default" in spec and value not in (None, [], ""):
         flags.append(f"default {json.dumps(value)}")
@@ -299,14 +338,11 @@ def _field_line(platform: str, key: str, spec: Mapping) -> str:
 
 
 def network_line(platform: str) -> str:
-    p = provider(platform)
     specs = field_specs(platform)
     name = canonical_platform(platform) or platform
     if not specs:
         return f"- {name}: no settings"
     line = f"- {name}: " + " · ".join(_field_line(name, k, v) for k, v in specs.items())
-    if p is not None and any((s or {}).get(CREATOR_PREVIEW) for s in (p.settings_schema().get("properties") or {}).values()):
-        line += " (its other choices are made on TikTok's own preview screen: never set them)"
     return line
 
 
@@ -659,7 +695,6 @@ async def settings_retry(state: Any, plan: Any, retry: Mapping) -> tuple[list[di
 
 __all__ = [
     "ACCOUNT_CHOICES_KEY", "DECLARATIONS", "REPLANNED", "account_bound", "allowed_text", "choice_key", "choices_of",
-    "creator_preview",
     "default", "field_specs", "fill_generated", "generatable", "is_declaration", "label", "load_account_choices",
     "RETRY_KEY", "ask_replan", "replan_line", "settings_block", "settings_retry", "take_retry", "type_text",
 ]

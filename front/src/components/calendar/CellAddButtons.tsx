@@ -121,6 +121,8 @@ function CellAddButtonsShown({
   const isRegular = size === "regular";
   const btn = cn(
     "pointer-events-auto inline-flex items-center gap-1 rounded-md border border-border/60 bg-card font-medium text-foreground-tertiary hover:text-foreground hover:bg-background-secondary transition-colors",
+    // Under a finger the button is drawn larger, in the gutter a filled cell keeps for it.
+    "tap-target pointer-coarse:px-2.5 pointer-coarse:py-1 pointer-coarse:text-xs",
     isRegular ? "px-2 py-1 text-[11px]" : "px-1.5 py-0.5 text-[10px]"
   );
   const iconCls = isRegular ? "size-3.5" : "size-3";
@@ -225,7 +227,7 @@ function CellAddButtonsShown({
                 data-time={time}
                 onClick={() => choose(time)}
                 className={cn(
-                  "min-h-9 rounded-lg border bg-background px-1 py-2 font-mono text-[11px] tabular-nums text-foreground transition-colors hover:border-foreground hover:bg-foreground hover:text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:pointer-events-none disabled:opacity-30",
+                  "min-h-9 pointer-coarse:min-h-11 rounded-lg border bg-background px-1 py-2 font-mono text-[11px] tabular-nums text-foreground transition-colors hover:border-foreground hover:bg-foreground hover:text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:pointer-events-none disabled:opacity-30",
                   minute === 0 ? "border-foreground" : "border-border/60"
                 )}
               >

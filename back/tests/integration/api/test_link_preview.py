@@ -47,15 +47,10 @@ _OG_HTML = (
 )
 
 
-def test_unauthenticated_request_is_rejected(client):
-    """The endpoint is verified-user only."""
-    resp = client.get("/api/link-preview", params={"url": f"http://{PUBLIC_IP}/x"})
-    assert_status(resp, 401)
-
-
-@pytest.mark.parametrize(
-    "url",
-    [
+def test_ssrf_targets_are_blocked_without_any_outbound_request(client, user, mock_http):
+    """Loopback/link-local/RFC1918/metadata/non-http/empty all 400 with the fixed
+    message, and NOTHING leaves the process (the respx router records zero calls)."""
+    for url in (
         "http://127.0.0.1:8000/x",
         "http://localhost/x",
         "http://169.254.169.254/latest/meta-data/",
@@ -63,16 +58,12 @@ def test_unauthenticated_request_is_rejected(client):
         "file:///etc/passwd",
         "ftp://x/",
         "",
-    ],
-)
-def test_ssrf_targets_are_blocked_without_any_outbound_request(client, user, mock_http, url):
-    """Loopback/link-local/RFC1918/metadata/non-http/empty all 400 with the fixed
-    message, and NOTHING leaves the process (the respx router records zero calls)."""
-    resp = client.get("/api/link-preview", params={"url": url}, headers=auth_headers(user))
+    ):
+        resp = client.get("/api/link-preview", params={"url": url}, headers=auth_headers(user))
 
-    assert_status(resp, 400)
-    assert resp.json()["detail"] == "Invalid or blocked URL"
-    assert len(mock_http.calls) == 0
+        assert_status(resp, 400)
+        assert resp.json()["detail"] == "Invalid or blocked URL", url
+        assert len(mock_http.calls) == 0, url
 
 
 def test_public_url_that_redirects_to_private_is_rejected_at_the_hop(
@@ -190,23 +181,23 @@ def test_youtube_uses_oembed_and_does_not_scrape_the_page(client, user, mock_htt
     assert all("/oembed" in str(c.request.url) for c in mock_http.calls)
 
 
-@pytest.mark.parametrize("url", [
-    "https://www.youtube.com/watch?v=ABC123",
-    "https://youtu.be/ABC123",
-    "https://music.youtube.com/watch?v=ABC123",
-    "https://www.youtube-nocookie.com/embed/ABC123",
-    "https://www.youtube.com/@creator",
-])
-def test_youtube_oembed_failure_is_the_bare_preview_never_the_page(client, user, mock_http, monkeypatch, url):
+def test_youtube_oembed_failure_is_the_bare_preview_never_the_page(client, user, mock_http, monkeypatch):
     """When oEmbed fails, a YouTube page's HTML is still never fetched."""
     monkeypatch.setattr("app.utils.url_safety._resolve", lambda host: [PUBLIC_IP])
     mock_http.get("https://www.youtube.com/oembed").respond(500, text="down")
 
-    resp = client.get("/api/link-preview", params={"url": url}, headers=auth_headers(user))
+    for asked, url in enumerate((
+        "https://www.youtube.com/watch?v=ABC123",
+        "https://youtu.be/ABC123",
+        "https://music.youtube.com/watch?v=ABC123",
+        "https://www.youtube-nocookie.com/embed/ABC123",
+        "https://www.youtube.com/@creator",
+    ), start=1):
+        resp = client.get("/api/link-preview", params={"url": url}, headers=auth_headers(user))
 
-    assert_status(resp, 200)
-    assert resp.json()["url"] == url and resp.json()["title"] is None
-    assert [str(c.request.url.path) for c in mock_http.calls] == ["/oembed"]
+        assert_status(resp, 200)
+        assert resp.json()["url"] == url and resp.json()["title"] is None
+        assert [str(c.request.url.path) for c in mock_http.calls] == ["/oembed"] * asked, url
 
 
 def test_a_shortener_that_ends_on_youtube_is_the_bare_preview(client, user, mock_http, monkeypatch):

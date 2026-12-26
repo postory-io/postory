@@ -19,7 +19,7 @@ import { daysOf } from "./planItems";
 import { accountHandle, type PlanViewMode, type StudioAccountRef } from "./types";
 
 const NAV_BUTTON_CLASS = cn(
-  "flex h-full w-8 items-center justify-center text-foreground-tertiary transition-colors hover:bg-foreground/[0.05] hover:text-foreground",
+  "tap-target flex h-full w-8 pointer-coarse:w-10 items-center justify-center text-foreground-tertiary transition-colors hover:bg-foreground/[0.05] hover:text-foreground",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
 );
 
@@ -72,7 +72,7 @@ export function PlanControls({ view, onViewChange, weekStart, day, onShift, onGo
               data-testid="studio-plan-pick"
               aria-haspopup="dialog"
               aria-label={formatMessage({ id: "calendar.date_picker.open", defaultMessage: "{period}: go to date" }, { period: label })}
-              className="flex h-full items-center px-1.5 text-[13px] font-medium tabular-nums text-foreground transition-colors hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="tap-target flex h-full items-center px-1.5 text-[13px] font-medium tabular-nums text-foreground transition-colors hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               suppressHydrationWarning
             >
               {label}
@@ -145,7 +145,7 @@ export function PlanControls({ view, onViewChange, weekStart, day, onShift, onGo
         )}
         <Link
           href={`/calendar?view=${view}&date=${dateToStr(date)}`}
-          className="ml-auto flex shrink-0 items-center gap-0.5 rounded-sm text-foreground-tertiary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="tap-target ml-auto flex shrink-0 items-center gap-0.5 rounded-sm text-foreground-tertiary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {formatMessage({ id: "studio.plan.open_in_calendar", defaultMessage: "Open in Calendar" })}
           <ArrowUpRight className="size-3.5" aria-hidden />

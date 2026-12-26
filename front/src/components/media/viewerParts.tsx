@@ -79,7 +79,7 @@ export function ViewerPrompt({ text, label, note, testId }: { text: string; labe
         <div ref={box} data-testid={testId} className={cn("whitespace-pre-wrap [overflow-wrap:anywhere]", !open && "line-clamp-[8]")}>{text}</div>
         {(long || open) && (
           <button type="button" onClick={() => setOpen(!open)} data-testid={`${testId}-more`}
-            className="mt-1 rounded-sm text-xs font-medium text-spot-text underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+            className="tap-target mt-1 rounded-sm text-xs font-medium text-spot-text underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
             {open
               ? intl.formatMessage({ id: "media_library.prompt_less", defaultMessage: "Show less" })
               : intl.formatMessage({ id: "media_library.prompt_more", defaultMessage: "Show more" })}

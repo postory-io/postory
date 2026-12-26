@@ -21,9 +21,7 @@ logger = logging.getLogger(__name__)
 )
 def rescue_orphaned_agent_task(self, session_id: str, user_id: str, task_id: str) -> None:
     """Recover output from a lost agent worker on the default worker queue."""
-    from app.services.agent_orphan_rescue import (
-        QueuedDeltaFlushFailure, TranscriptRescueFailure, rescue_orphaned_run,
-    )
+    from app.services.agent_orphan_rescue import TranscriptRescueFailure, rescue_orphaned_run
     from app.services.turn_finish import TurnNotSettled
 
     try:
@@ -31,5 +29,5 @@ def rescue_orphaned_agent_task(self, session_id: str, user_id: str, task_id: str
             session_id, user_id, task_id,
             final_attempt=self.request.retries >= self.max_retries,
         )
-    except (QueuedDeltaFlushFailure, TranscriptRescueFailure, TurnNotSettled) as exc:
+    except (TranscriptRescueFailure, TurnNotSettled) as exc:
         raise self.retry(exc=exc, countdown=60)

@@ -1,8 +1,9 @@
 import { apiRequest, getAuthToken } from "./api"
 import { ApiError } from "./apiError"
-import { placementFields, type PartPlacement, type PostMediaResponse } from "./media"
+import { confirmFailure, placementFields, type PartPlacement, type PostMediaResponse } from "./media"
 import { reportR2UploadFailure } from "./mediaUploadTelemetry"
 import { getApiBase } from "@/lib/apiBase"
+import { FileChangedError } from "@/lib/fileChanged"
 import { fileMd5 } from "@/lib/fileMd5"
 import { processImage } from "@/lib/imageProcessing"
 import { MAX_IMAGE_SIZE } from "@/lib/mediaTypes"
@@ -290,6 +291,7 @@ export async function uploadLibraryFile(
     }
     signal?.throwIfAborted()
     return await apiRequest<MediaAsset>(`/api/media-library/${upload.asset_id}/confirm`, { method: "POST" })
+      .catch(async (error) => { throw await confirmFailure(error, processed) })
   } catch (error) {
     // Release the reservation when PUT/confirm failed; the hourly sweep is the
     // fallback if connectivity also prevents the cancellation from reaching us.
@@ -371,7 +373,8 @@ export async function sendUploadParts(assetId: string, file: File, onProgress?: 
         break
       } catch (error) {
         inFlight.delete(number)
-        if (stop.signal.aborted) throw error
+        // A changed file fails every try alike.
+        if (stop.signal.aborted || error instanceof FileChangedError) throw error
         if (attempt >= PART_TRIES) {
           reportR2UploadFailure(error as Error, {
             http_status: httpStatus, mime_type: file.type, file_size: file.size, source: "media_library", part: number,

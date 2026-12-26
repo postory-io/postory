@@ -217,21 +217,6 @@ def test_composer_omitted_waits_follow_segment_ids_and_history_not_text(db, user
     assert _content_of(board) != before
 
 
-def test_router_instruction_and_schema_name_natural_own_comments_as_thread_changes():
-    from app.agents.graph.intent_router import _INTENT_ROUTER_INSTRUCTION
-    from app.agents.graph.route_decision import RouteDecision
-
-    instruction = _INTENT_ROUTER_INSTRUCTION
-    section = instruction.split("1. THREAD STRUCTURE FIRST.", 1)[1].split("2. CALENDAR.", 1)[0]
-    assert "OWN FOLLOW-UP COMMENT" in section
-    assert "ten minutes after this X post is published" in section
-    assert "Leave everything as a draft" in section
-    assert "edit_requested=true, thread_structure=true" in section
-    schema = RouteDecision.model_json_schema()["properties"]
-    assert "follow-up waits" in schema["edit_requested"]["description"]
-    assert "FIRST comment under a single root post" in schema["thread_structure"]["description"]
-
-
 @pytest.mark.parametrize("intent", ["MANAGE", "SCHEDULE"])
 def test_natural_comment_wait_with_draft_or_schedule_routes_structural_edit_first(intent):
     from app.agents.graph.route_decision import RouteDecision

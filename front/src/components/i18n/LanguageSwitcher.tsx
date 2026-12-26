@@ -5,12 +5,13 @@ import { Check, ChevronDown, Globe } from "lucide-react";
 import { useIntl } from "react-intl";
 
 import { Button } from "@/components/ui/button";
-import { LOCALE_NAMES, LOCALES, type Locale } from "@/lib/i18n/config";
-import { isTranslatedPath, localizeHref } from "@/lib/i18n/routes";
+import { DEFAULT_LOCALE, LOCALE_NAMES, LOCALES, type Locale } from "@/lib/i18n/config";
+import { splitLocale } from "@/lib/i18n/routes";
 import { usePathname } from "@/lib/i18n/usePathname";
 import { cn } from "@/lib/utils";
 
 import { LocaleFlag } from "./LocaleFlag";
+import { usePageHref } from "./PageLanguages";
 import { useLanguage } from "./useLanguage";
 
 /**
@@ -19,8 +20,7 @@ import { useLanguage } from "./useLanguage";
  */
 function LanguageOptions({ className, optionClassName }: { className?: string; optionClassName: string }) {
   const { locale, pending, pick } = useLanguage();
-  const pathname = usePathname();
-  const linked = isTranslatedPath(pathname);
+  const pageHref = usePageHref(usePathname());
 
   const option = (code: Locale) => {
     const current = code === locale;
@@ -36,11 +36,13 @@ function LanguageOptions({ className, optionClassName }: { className?: string; o
         </>
       ),
     };
-    if (!linked) return <button type="button" onClick={() => void pick(code)} {...shared} />;
+    const href = pageHref(code);
+    if (href === null) return <button type="button" onClick={() => void pick(code)} {...shared} />;
     return (
       <a
-        href={localizeHref(pathname, code)}
-        hrefLang={code}
+        href={href}
+        // A language the article lacks opens the English one, and says so.
+        hrefLang={splitLocale(href).locale ?? DEFAULT_LOCALE}
         onClick={(event) => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
@@ -93,7 +95,16 @@ export function LanguageSwitcher({ className, iconBelowSm = false }: { className
     };
     fit();
     window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
+    // The button moves under an open panel: a neighbour in the bar loads in, or the picked language reads the other way.
+    const grown = new ResizeObserver(fit);
+    if (rootRef.current?.parentElement) grown.observe(rootRef.current.parentElement);
+    const turned = new MutationObserver(fit);
+    turned.observe(document.documentElement, { attributeFilter: ["dir"] });
+    return () => {
+      window.removeEventListener("resize", fit);
+      grown.disconnect();
+      turned.disconnect();
+    };
   }, [open]);
 
   useEffect(() => {
@@ -144,7 +155,7 @@ export function LanguageSwitcher({ className, iconBelowSm = false }: { className
         data-topbar-panel
         className="absolute right-0 top-full z-50 mt-1 max-h-[min(30rem,calc(100dvh-5rem))] w-[min(27rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-xl border border-line2 bg-card p-1 text-card-foreground shadow-float"
       >
-        <LanguageOptions className="grid grid-cols-2 sm:grid-cols-3" optionClassName="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-spot-text/[0.07] aria-[current=true]:font-medium" />
+        <LanguageOptions className="grid grid-cols-2 sm:grid-cols-3" optionClassName="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 pointer-coarse:min-h-11 text-left text-sm transition-colors hover:bg-spot-text/[0.07] aria-[current=true]:font-medium" />
       </div>
     </div>
   );

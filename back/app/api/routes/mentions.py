@@ -37,7 +37,7 @@ async def search_mentions(
     ``exact`` also checks ``q`` as one whole X handle (a paid lookup, cached
     and capped per day): the composer sends it once the user paused on it."""
     connection = await run_off_loop(mentions.owned_connection, db, current_user.id, connection_id)
-    # A channel paused until paid for does not exist outside Settings → Channels:
+    # A channel paused past the plan's channels does not exist outside Settings → Channels:
     # 404, like a foreign id.
     if connection is None or connection.id in await run_off_loop(
         paused_connection_ids, db, current_user.id

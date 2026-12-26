@@ -11,11 +11,9 @@ user's usage, an overlap bills it twice, and a window that does not contain
 Pure logic, in-memory ``User`` objects: ``tests/unit`` never opens a session, and
 ``get_billing_period`` reads only five plain attributes.
 
-This file is the sole owner of ``get_billing_period``: the billing-window half
-of the legacy ``tests/test_plan_limits.py`` is reproduced here (anchor, the
+This file is the sole owner of ``get_billing_period``: the anchor, the
 ``created_at`` fallback, the Jan-31 → Feb-28 clamp, the three provider-branch
-shapes) so that deleting that file loses nothing, plus everything it never
-covered — timezone normalisation at all four ``_ensure_utc`` call sites, leap
+shapes, timezone normalisation at all four ``_ensure_utc`` call sites, leap
 years and non-sticky clamping, the half-open boundaries, window tiling as a
 property over two years, and the degenerate future anchor.
 """

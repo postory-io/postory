@@ -21,7 +21,7 @@ import { listScheduledPosts } from "@/services/scheduled-posts";
 
 /** Networks whose access Postory cannot end itself on a disconnect (back `services/connector_revoke.py`): no revoke
  * endpoint for their tokens, so the user removes Postory there too. */
-const NO_PROVIDER_REVOKE = new Set(["threads", "linkedin", "instagram", "facebook", "pinterest"]);
+const NO_PROVIDER_REVOKE = new Set(["threads", "linkedin", "instagram", "facebook", "pinterest", "snapchat"]);
 
 interface ConnectorDisconnectDialogProps {
   displayName: string;

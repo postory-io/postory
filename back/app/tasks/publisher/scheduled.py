@@ -197,13 +197,19 @@ def publish_scheduled_post(
         # user's own "pause AI access" switch, and any row a cancellation
         # pass missed. Account access outranks money, so it is checked before
         # the credit balance below.
-        denial = mcp_delivery_denial(db, sp)
+        # Not once the network has the post (its review or processing is being waited for): it
+        # is out, and `skipped` would say it is not.
+        denial = None if transfer_committed(sp) else mcp_delivery_denial(db, sp)
         # A key is no AI app: the row's sentence names it.
         grant_id = delivery_grant(db, sp) if denial else None
         client_kind = grant_client_kind(db, grant_id) if denial else None
         if denial and (sp.published_part_count or 0) > 0:
             # Parts are live: never `skipped` — the chain ends with them.
-            chain.stop_chain(db, sp, cancelled=False, error=denial_error(denial, client_kind))
+            # The code ``chain.next_part_stop`` gives the same stop: a partial delivery, said as one.
+            chain.stop_chain(
+                db, sp, cancelled=False, error=denial_error(denial, client_kind),
+                failure_code=failure_codes.AI_APP_NOT_AUTHORIZED,
+            )
             return {"status": "stopped", "detail": "ai app access revoked"}
         if denial:
             skip_denied(db, sp, conn, denial)

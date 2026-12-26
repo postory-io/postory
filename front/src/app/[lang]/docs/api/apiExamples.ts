@@ -50,7 +50,7 @@ export const BODY_EXAMPLES: Record<string, Record<string, unknown>> = {
     confirmation_token: placeholder("confirmation_token from preflight"),
   },
   "POST /api/v1/drafts/{post_id}/schedule": {
-    scheduled_at: placeholder("ISO time 2 min–30 days ahead"),
+    scheduled_at: placeholder("ISO time, up to 30 days ahead"),
   },
   "POST /api/v1/media": {
     post_id: placeholder("post_id"),
@@ -731,8 +731,8 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
     keeps: "The writer instructions and saved posts.",
     confirmation_token: "<confirmation_token>",
     expires_in: 600,
-    approval_status: "needs_chat_yes",
-    note: "Show the user the price and what the rebuild replaces; call POST /api/v1/insights/voice-profile/refresh with only this confirmation_token after their explicit yes.",
+    approval_status: "not_required",
+    note: "No approval step for an API key: POST /api/v1/insights/voice-profile/refresh with only this confirmation_token starts it at this price; `replaces` says what the rebuild writes over.",
     hint_id: "voice_quote",
     acting_as: ACTING_AS,
   },
@@ -762,8 +762,8 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
     models: [VIDEO_MODEL],
     confirmation_token: "<confirmation_token>",
     expires_in: 600,
-    approval_status: "needs_chat_yes",
-    note: "Show the user the price and how long it takes (`takes`); call POST /api/v1/videos with only this confirmation_token after their explicit yes.",
+    approval_status: "not_required",
+    note: "No approval step for an API key: POST /api/v1/videos with only this confirmation_token starts it at this price; `takes` says how long it is made.",
     hint_id: "video_quote",
     acting_as: ACTING_AS,
   },
@@ -1052,6 +1052,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       next_occurrence_at: "2026-12-08T09:00:00+00:00",
       next_occurrence_at_local: "2026-12-08T10:00:00+01:00",
       source_post_id: null,
+      paused_by_post_id: null,
       warnings: [
         {
           code: "x_duplicate_content",
@@ -1072,6 +1073,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       next_occurrence_at: null,
       next_occurrence_at_local: null,
       source_post_id: null,
+      paused_by_post_id: null,
     },
     message: "The post no longer repeats; copies already made stay.",
     acting_as: ACTING_AS,
@@ -1450,8 +1452,8 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
     ],
     confirmation_token: "<confirmation_token>",
     expires_in: 600,
-    approval_status: "needs_chat_yes",
-    note: "Show the user the price; call POST /api/v1/images with only this confirmation_token after their explicit yes.",
+    approval_status: "not_required",
+    note: "No approval step for an API key: POST /api/v1/images with only this confirmation_token starts it at this price.",
     hint_id: "image_quote",
     acting_as: ACTING_AS_USER,
   },
@@ -1501,7 +1503,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
     takes_seconds: 60,
     confirmation_token: "<confirmation_token>",
     expires_in: 600,
-    approval_status: "needs_chat_yes",
+    approval_status: "not_required",
     hint_id: "change_quote",
     acting_as: ACTING_AS_USER,
   },
@@ -1546,45 +1548,33 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
     takes_seconds: 115,
     confirmation_token: "<confirmation_token>",
     expires_in: 600,
-    approval_status: "needs_chat_yes",
+    approval_status: "not_required",
     hint_id: "upscale_quote",
     acting_as: ACTING_AS_USER,
   },
 };
 
-/** POST /api/v1/posts with `mode: "now"` and no `confirm`: the preview, price and token (/docs/api/post-modes). */
+/** POST /api/v1/posts with `mode: "now"`: published in the call (/docs/api/post-modes). */
 export const NOW_ANSWER = {
   mode: "now",
-  status: "needs_confirmation",
+  status: "success",
   post_id: "<post_id>",
+  connection_ids: ["<connection_id>"],
   web_url: POST_URL,
-  draft: { id: "<post_id>", status: "draft", connection_id: "<connection_id>", platform: "x" },
-  needs_confirmation: true,
-  preflight: {
-    ok: true,
-    issues: [],
-    warnings: [],
-    preview: {
-      account: { ...X_ACCOUNT, display_name: "Your Name" },
-      kind: "publish",
-      post_id: "<post_id>",
-      parts: [{ n: 1, text: "Shipping v2 today.", chars: 18, media: 0, media_ids: [], attachments: [] }],
-      share_with_followers: true,
-    },
-    cost: {
-      credits_per_delivery: 0,
-      direct_publishes: { used: 0, limit: null, reset_at: "2026-12-19T09:00:00+00:00" },
-      account_posts_in_24h: 0,
-      account_daily_cap: 30,
-    },
-    confirmation_token: "<confirmation_token>",
-    approval_required: false,
-    approval_status: "not_required",
-    note: "No approval step for an API key: publish with POST /api/v1/drafts/{post_id}/publish and this confirmation_token.",
-    expires_in: 600,
-  },
-  acting_as: ACTING_AS,
+  draft: { id: "<post_id>", status: "archived", connection_id: "<connection_id>", platform: "x" },
   preview_url: null,
+  publish: {
+    task_id: "<task_id>",
+    status: "success",
+    post_id: "<post_id>",
+    connection_id: "<connection_id>",
+    approval_mode: "api_key",
+    permalink: "https://x.com/yourname/status/2136026622717317200",
+    platform_post_ids: ["2136026622717317200"],
+    credits: 0,
+    note: "Published: the post is live on X. Give the user the permalink.",
+    acting_as: ACTING_AS,
+  },
 };
 
 export const AUTH_HEADER = "Authorization: Bearer pst_…";
@@ -1593,7 +1583,7 @@ export const IDEMPOTENCY_HEADER = "Idempotency-Key: <any unique string>";
 /** The four `mode` bodies of POST /api/v1/posts (/docs/api/post-modes). */
 export const MODE_BODIES = {
   draft: `{"parts": [{"text": "…"}], "mode": "draft", "connection_ids": ["<connection_id>"]}`,
-  schedule: `{"parts": [{"text": "…"}], "mode": "schedule", "scheduled_at": "<ISO time 2 min–30 days ahead>", "connection_ids": ["<connection_id>"]}`,
+  schedule: `{"parts": [{"text": "…"}], "mode": "schedule", "scheduled_at": "<ISO time, up to 30 days ahead>", "connection_ids": ["<connection_id>"]}`,
   queue: `{"parts": [{"text": "…"}], "mode": "queue", "connection_ids": ["<connection_id>"]}`,
   now: `{"parts": [{"text": "…"}], "mode": "now", "connection_ids": ["<connection_id>"]}`,
 } as const;

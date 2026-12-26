@@ -26,12 +26,11 @@ Two rules, both:
   is what makes a scan landing in the middle of a running import safe: both
   sides insert, one of them wins the row, and only the winner counts it (and,
   for a paid run, bills nothing extra for it — since 2026-09-11 the winning
-  INSERT is what is billed). It is also what keeps the walker's
-  ``known_overlap`` stop, and its item target, honest with rewrite on.
-* **"Seen" is what survived classification, not what the page held.** The import
-  walk's budget is items LOOKED AT (``walk._walk_import``), and a repost or an
+  INSERT is what is billed).
+* **"Seen" is what survived classification, not what the page held.** The
+  walk's budget is items LOOKED AT (``walk._walk_stream``), and a repost or an
   entry with no id is not the user's post — counting those would spend the
-  number the user typed on rows we were never going to save. So ``seen`` is
+  budget on rows we were never going to save. So ``seen`` is
   ``len(_rows_for(...))``, measured BEFORE the ``known_ids`` dedupe: an item the
   archive already holds WAS looked at and does consume the budget, which is the
   whole point of the one-number model.
@@ -196,52 +195,3 @@ async def ingest_items(
         written |= counts.written_ids
         known_ids.update(row["platform_post_id"] for row in batch)
     return IngestCounts(new_count, seen, upgraded_count, frozenset(refreshed), frozenset(written))
-
-
-def ingest_items_sync(
-    db: Session,
-    connection,
-    *,
-    stream: str,
-    items: list[dict],
-    run_id: Optional[UUID] = None,
-    rewrite: bool = False,
-    observed_at=None,
-    metrics_only: bool = False,
-    stamp_run_id: Optional[UUID] = None,
-) -> IngestCounts:
-    """The same insert for a caller that cannot await.
-
-    Returns ``(new, seen, upgraded)`` like :func:`ingest_items`, so the two
-    cannot drift on what a count means; the scan hook only reads ``new`` (a
-    donation has no budget to spend).
-
-    The scan hook is sync (it runs inside its caller's own transaction).
-
-    ``metrics_only`` (with ``rewrite``) rewrites only the counts of rows the
-    archive holds; ``stamp_run_id`` is written into ``import_run_id`` while
-    ``run_id`` stays the fence's (``ingest_upsert._insert_batch``).
-    """
-    if not items:
-        return IngestCounts(0, 0)
-    rows = _rows_for(stream, items, connection)
-    seen = len(rows)
-    if not rewrite:
-        known = existing_ids(db, connection.id, stream)
-        rows = [r for r in rows if r["platform_post_id"] not in known]
-    new_count = 0
-    upgraded_count = 0
-    refreshed, written = set(), set()
-    for start in range(0, len(rows), BATCH_SIZE):
-        counts = _insert_batch(
-            db, connection, stream=stream, batch=rows[start : start + BATCH_SIZE],
-            run_id=run_id, rewrite=rewrite, observed_at=observed_at,
-            metrics_only=metrics_only, stamp_run_id=stamp_run_id,
-        )
-        new_count += counts.new
-        upgraded_count += counts.upgraded
-        refreshed |= counts.refreshed_ids
-        written |= counts.written_ids
-    return IngestCounts(
-        new_count, seen, upgraded_count, frozenset(refreshed), frozenset(written)
-    )

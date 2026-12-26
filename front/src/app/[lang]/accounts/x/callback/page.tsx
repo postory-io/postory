@@ -42,6 +42,12 @@ function XCallbackInner() {
         consumeOAuthReturnPath() ?? (entryPoint === "welcome" ? "/welcome" : "/settings/channels");
 
       if (error) {
+        // As the connect modal reports it: the backend never sees a denial.
+        captureWhenReady("oauth_connect_failed", {
+          platform: "x",
+          entry_point: entryPoint,
+          reason: "denied",
+        });
         queueMicrotask(() => setStatus("error"));
         toast.error(intl.formatMessage(CONNECT_TOASTS.denied));
         router.replace(returnPath);
@@ -61,6 +67,11 @@ function XCallbackInner() {
           error_origin: "oauth_connect",
           platform: "x",
           param_keys: Array.from(searchParams.keys()),
+        });
+        captureWhenReady("oauth_connect_failed", {
+          platform: "x",
+          entry_point: entryPoint,
+          reason: code ? "missing_state" : "no_callback_data",
         });
         queueMicrotask(() => setStatus("error"));
         toast.error(intl.formatMessage(CONNECT_TOASTS.noData));
@@ -87,9 +98,9 @@ function XCallbackInner() {
       }
 
       connectX(code, state, entryPoint)
-        .then(() => {
+        .then((connection) => {
           // social_account_connected is fired server-side from POST /accounts/x/callback.
-          broadcastOAuthDone(payload.type, nonce);
+          broadcastOAuthDone(payload.type, nonce, connection.id);
           // A same-tab X reauth never reaches its in-page `onConnected` (XReauthDialogs),
           // so its "retry your action" message is said here, on the way back.
           toast.success(

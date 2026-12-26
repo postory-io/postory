@@ -23,9 +23,9 @@ function validate(thread: PartInput[], own: Record<string, PartInput[]> = {}, me
     connectors: [X, instagram], newPostConnectionId: X.id, isThread: true, threadMedia: media,
     selectedPublishAccounts: new Set([X.id, IG.id]), selectedScheduleAccounts: new Set([IG.id]),
     contentOverrides: {}, partsOverrides: own, activeCopyTarget: "shared",
-    settingsForConnection: () => DEFAULT_PLATFORM_SETTINGS, schedules: {}, existingRows: {},
+    settingsForConnection: () => DEFAULT_PLATFORM_SETTINGS, lastPending: () => false, schedules: {}, existingRows: {},
     scheduleModeForAccount: () => scheduleMode, newPostMedia: [], newPostUploads: [],
-    variantConnectionIds: new Set([X.id, IG.id]), canonicalParts: () => thread,
+    postConnectionIds: new Set([X.id, IG.id]), variantConnectionIds: new Set([X.id, IG.id]), canonicalParts: () => thread,
     effectivePartsFor: (id: string) => own[id] ?? thread, firstComment: "", commentOverrides: {}, ensurePublishPrefs: () => {}, ...extra,
   } as unknown as ComposerAssistantScopeStage
   return renderHook(() => useComposerValidation(ctx), { wrapper: IntlWrapper }).result.current

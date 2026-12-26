@@ -8,7 +8,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CLAUDE_DIRECTORY_URL } from "@/components/mcp/server";
+import { CHATGPT_DIRECTORY_URL, CLAUDE_DIRECTORY_URL } from "@/components/mcp/server";
 import { stubClipboard } from "@/test/fakes/browser";
 import { renderWithProviders } from "@/test/render";
 

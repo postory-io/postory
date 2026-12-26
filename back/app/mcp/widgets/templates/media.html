@@ -335,6 +335,7 @@
     var f = K.isObj(p.file) ? p.file : {};
     var grid = el("div", "md-grid is-one");
     grid.appendChild(tile(f, { hideFolder: true }));
+    if (p.temporary) return [grid, hint("Not in your library: it is deleted within a day. Ask in the chat to keep it.", false, true)];
     var line = el("div", "md-line");
     line.appendChild(icon(folderName(f.folder) ? "folder" : "check"));
     line.appendChild(el("span", null, folderName(f.folder) ? "Filed in " + folderName(f.folder) : "In your media library"));
@@ -379,7 +380,7 @@
       head = K.header("Postory", librarySummary(p, K.raw.rows(p.files)), p.link ? { label: "Open library", url: p.link } : null);
       body = library(p);
     } else if (p.mode === "saved") {
-      head = K.header("Postory", p.duplicate ? "Already in your media library" : "Saved to your media library",
+      head = K.header("Postory", p.temporary ? "Video frame" : p.duplicate ? "Already in your media library" : "Saved to your media library",
                       p.link ? { label: "Open library", url: p.link } : null);
       body = saved(p);
     } else {
@@ -415,6 +416,7 @@
       out.mode = "saved";
       out.file = fileOf(R, body.asset);
       out.duplicate = body.duplicate === true;
+      out.temporary = body.asset.temporary === true;
       return out;
     }
     out.mode = "post_image";

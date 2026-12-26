@@ -188,7 +188,7 @@ class OpenRouterClient:
             "Content-Type": "application/json",
             "HTTP-Referer": settings.public_origin(),
             "X-Title": "Postory Analyzer",
-            # The e2e LLM stub picks its canned answer by this header.
+            # Which call this is: the tests tell the calls apart by it.
             "X-Postory-Purpose": purpose,
         }
         request_timeout = httpx.Timeout(timeout) if timeout else self._timeout
@@ -240,8 +240,17 @@ class OpenRouterClient:
                     status=resp.status_code,
                 )
 
-            body = resp.json()
-            usage = body.get("usage", {})
+            # OpenRouter answers 200 with the provider's failure in the body, for the whole call or for its one choice.
+            body, failure = self._answer(resp)
+            if failure is not None:
+                status, detail = failure
+                if status is not None and status < 500 and status not in (408, 429):
+                    raise OpenRouterError(f"OpenRouter error {status}: {detail}", status=status)
+                last_error = f"HTTP 200 with an error ({status}): {detail}"
+                await self._backoff(attempt)
+                continue
+
+            usage = body.get("usage") or {}
             prompt_tokens = usage.get("prompt_tokens", 0)
             completion_tokens = usage.get("completion_tokens", 0)
             cached_tokens = (usage.get("prompt_tokens_details") or {}).get("cached_tokens", 0)
@@ -258,7 +267,7 @@ class OpenRouterClient:
                 cost_usd=cost,
                 effort=payload["reasoning"]["effort"],
             )
-            text = body["choices"][0]["message"]["content"]
+            text = (body["choices"][0].get("message") or {}).get("content")
             parsed = self._parse_content(text, purpose=purpose)
             result = LLMResult(
                 content=parsed,
@@ -290,6 +299,27 @@ class OpenRouterClient:
             logger.warning("OpenRouter returning non-dict for %s after exhausting retries", purpose)
             return last_non_dict
         raise OpenRouterError(f"OpenRouter exhausted retries. Last error: {last_error}")
+
+    @staticmethod
+    def _answer(resp: httpx.Response) -> tuple[dict, Optional[tuple[Optional[int], str]]]:
+        """A 200's body, and its failure as (code, text) when it holds an error or no choice. The code is None
+        when the body names none."""
+        try:
+            body = resp.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            return {}, (None, resp.text[:500])
+        choices = body.get("choices")
+        choice = choices[0] if isinstance(choices, list) and choices and isinstance(choices[0], dict) else None
+        error = body.get("error") or (choice or {}).get("error")
+        if choice is not None and not error:
+            return body, None
+        try:
+            code = int(error["code"])
+        except (KeyError, TypeError, ValueError):
+            code = None
+        return body, (code, json.dumps(error or body)[:500])
 
     @staticmethod
     def _error_object(resp: httpx.Response) -> Optional[dict]:

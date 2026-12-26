@@ -119,6 +119,53 @@
         "title": "AccountsAnswer",
         "type": "object"
       },
+      "AddedComment": {
+        "additionalProperties": true,
+        "properties": {
+          "connection_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id"
+          },
+          "delivery_id": {
+            "title": "Delivery Id",
+            "type": "string"
+          },
+          "goes_out_at": {
+            "description": "When the comment goes out.",
+            "title": "Goes Out At",
+            "type": "string"
+          },
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handle"
+          },
+          "network": {
+            "title": "Network",
+            "type": "string"
+          }
+        },
+        "required": [
+          "delivery_id",
+          "network",
+          "goes_out_at"
+        ],
+        "title": "AddedComment",
+        "type": "object"
+      },
       "AltBody": {
         "additionalProperties": false,
         "properties": {
@@ -1404,6 +1451,121 @@
         "title": "Choice",
         "type": "object"
       },
+      "CommentOnNetworkBody": {
+        "additionalProperties": false,
+        "properties": {
+          "delay_seconds": {
+            "anyOf": [
+              {
+                "maximum": 7200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds from now until it goes out: 60 to 7200. Omitted or 0: at once.",
+            "title": "Delay Seconds"
+          },
+          "delivery_ids": {
+            "description": "The deliveries to comment on: items' `id` from `GET /deliveries/published`. Omitted: every account the post is live on.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Delivery Ids",
+            "type": "array"
+          },
+          "text": {
+            "description": "The comment; the network's own length limit applies.",
+            "maxLength": 70000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "CommentOnNetworkBody",
+        "type": "object"
+      },
+      "CommentedAnswer": {
+        "additionalProperties": true,
+        "properties": {
+          "acting_as": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acting As"
+          },
+          "added": {
+            "description": "The accounts the comment is queued on.",
+            "items": {
+              "$ref": "#/components/schemas/AddedComment"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "post_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Id"
+          },
+          "post_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the user opens the post in Postory.",
+            "title": "Post Url"
+          },
+          "skipped": {
+            "description": "The accounts that take none now, each with its reason.",
+            "items": {
+              "$ref": "#/components/schemas/SkippedComment"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "const": "queued",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "added",
+          "skipped"
+        ],
+        "title": "CommentedAnswer",
+        "type": "object"
+      },
       "ConnectLinkAnswer": {
         "additionalProperties": true,
         "properties": {
@@ -1601,14 +1763,14 @@
           "idempotency_key": {
             "anyOf": [
               {
-                "maxLength": 36,
+                "maxLength": 128,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "A UUID you choose: a retry with the same key answers the first result (`replayed: true`) instead of doing it again. The `Idempotency-Key` header does the same for the whole request.",
+            "description": "A UUID or any text you choose, up to 128 characters: a retry with the same key answers the first result (`replayed: true`) instead of doing it again. The `Idempotency-Key` header does the same for the whole request.",
             "title": "Idempotency Key"
           },
           "labels": {
@@ -1657,7 +1819,7 @@
                 "type": "null"
               }
             ],
-            "description": "Each account's own post settings, as the composer's settings panel sets them: `{connection_id: {field: value}}`, each key an account of this post, each value fields of that account's network settings (`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as YouTube's `title`, `privacy_status` and `made_for_kids`, must be set before the post is scheduled or published). Only the fields sent change; `null` clears one back to its default. A cover field (`thumbnail_media_id`) takes the `id` of a JPEG or PNG in your media library (`GET /media-library?type=image`; `POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the account's own choices: `account_choices` of `GET /platforms/{platform}/rules?connection_id=\u2026` (`POST /accounts/{connection_id}/choices/{field}` makes one). For its account it wins over `post_type`, `topic_tag`, `community_id` and `share_with_followers`. Refused, nothing saved: `422 invalid_argument` (not an account of the post, or not a setting of its network: `settings` lists them), `422 network_settings_invalid` (`platform`, `errors` `[{field, code}]`), `422 cover_unavailable`, `cover_unsupported_type` or `cover_too_large`, `422 creator_preview` (a field the creator picks on Postory's review screen for each delivery, not in the served `settings_schema`; the schedule answers its `preview_url`). Answers show each account's `network_settings` that differ from the defaults.",
+            "description": "Each account's own post settings, as the composer's settings panel sets them: `{connection_id: {field: value}}`, each key an account of this post, each value fields of that account's network settings (`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as YouTube's `title`, `privacy_status` and `made_for_kids` or TikTok's `privacy_level`, must be set before the post is scheduled or published). Only the fields sent change; `null` clears one back to its default. A cover field (`thumbnail_media_id`) takes the `id` of a JPEG or PNG in your media library (`GET /media-library?type=image`; `POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the account's own choices: `account_choices` of `GET /platforms/{platform}/rules?connection_id=\u2026` (`POST /accounts/{connection_id}/choices/{field}` makes one). For its account it wins over `post_type`, `topic_tag`, `community_id` and `share_with_followers`. Refused, nothing saved: `422 invalid_argument` (not an account of the post, or not a setting of its network: `settings` lists them), `422 network_settings_invalid` (`platform`, `errors` `[{field, code}]`), `422 cover_unavailable`, `cover_unsupported_type` or `cover_too_large`. A field marked `x-postory-remembered` (TikTok's audience and interactions), left out, takes the account's last choice. Answers show each account's `network_settings` that differ from the defaults.",
             "title": "Network Settings"
           },
           "parts": {
@@ -1687,6 +1849,8 @@
                   "story",
                   "video",
                   "photo",
+                  "spotlight",
+                  "saved_story",
                   "update",
                   "event",
                   "offer"
@@ -2677,7 +2841,7 @@
                 "type": "null"
               }
             ],
-            "description": "Only with `include=drafts` and a range that holds no draft: true when these accounts have drafts on other days (`GET /drafts` lists them).",
+            "description": "Only with `include=drafts` and a range: true when these accounts have more drafts on days outside it (`GET /drafts` lists them).",
             "title": "Drafts Outside Range"
           },
           "has_more": {
@@ -3038,14 +3202,14 @@
           "idempotency_key": {
             "anyOf": [
               {
-                "maxLength": 36,
+                "maxLength": 128,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "A UUID you choose: a retry with the same key answers the first result (`replayed: true`) instead of doing it again. The `Idempotency-Key` header does the same for the whole request.",
+            "description": "A UUID or any text you choose, up to 128 characters: a retry with the same key answers the first result (`replayed: true`) instead of doing it again. The `Idempotency-Key` header does the same for the whole request.",
             "title": "Idempotency Key"
           }
         },
@@ -4409,7 +4573,7 @@
                 "type": "null"
               }
             ],
-            "description": "The frame's library file (an image), as `GET /media-library` lists it.",
+            "description": "The frame's library file (an image), as `GET /media-library` lists it; a temporary one has `temporary` true and `auto_delete_at`.",
             "title": "Asset"
           },
           "at_seconds": {
@@ -4462,6 +4626,12 @@
             ],
             "description": "A media library folder (id or name, or `root`). Omitted: a library video's own folder, else where new files land.",
             "title": "Folder"
+          },
+          "keep": {
+            "default": true,
+            "description": "Save it to the media library. `false` without a `folder`: a temporary image, in no library, whose `asset.id` is an image input of the AI generations for a day.",
+            "title": "Keep",
+            "type": "boolean"
           },
           "video_id": {
             "description": "A library `asset_id` (`GET /media-library`), a draft `media_id` or a chat video id.",
@@ -5373,7 +5543,7 @@
           },
           "models": {
             "items": {
-              "$ref": "#/components/schemas/Choice"
+              "$ref": "#/components/schemas/GenerationTextModel"
             },
             "title": "Models",
             "type": "array"
@@ -5448,6 +5618,28 @@
           "id"
         ],
         "title": "GenerationSkill",
+        "type": "object"
+      },
+      "GenerationTextModel": {
+        "properties": {
+          "credits": {
+            "$ref": "#/components/schemas/TextModelCredits"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "credits"
+        ],
+        "title": "GenerationTextModel",
         "type": "object"
       },
       "GenerationUsed": {
@@ -7110,7 +7302,7 @@
         "additionalProperties": false,
         "properties": {
           "confirmation_token": {
-            "description": "The quote's single-use token, after the user's yes.",
+            "description": "The quote's single-use token.",
             "maxLength": 128,
             "title": "Confirmation Token",
             "type": "string"
@@ -7696,6 +7888,8 @@
                   "story",
                   "video",
                   "photo",
+                  "spotlight",
+                  "saved_story",
                   "update",
                   "event",
                   "offer"
@@ -7998,18 +8192,6 @@
             ],
             "title": "Acting As"
           },
-          "creator_choices": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Creator Choices"
-          },
           "media": {
             "anyOf": [
               {
@@ -8080,6 +8262,7 @@
                 "type": "null"
               }
             ],
+            "description": "`mode: now` with several accounts: one line per account. A refused one is `ok: false`, `status: failed` with its `error`, and the others still go out (`status` is then `mixed`); `status: unknown` may be live. `note` says how to publish the rest: sending the whole request again would post twice where it went out.",
             "title": "Deliveries"
           },
           "draft": {
@@ -8254,8 +8437,8 @@
             "title": "Community Id"
           },
           "confirm": {
-            "default": false,
-            "description": "`mode: now`: `true` publishes in this call. `false` (default) answers the preview and a `confirmation_token` (`needs_confirmation: true`).",
+            "default": true,
+            "description": "`mode: now`: `true` (default) publishes in this call. `false` publishes nothing and answers the preview and a `confirmation_token` (`needs_confirmation: true`).",
             "title": "Confirm",
             "type": "boolean"
           },
@@ -8352,7 +8535,7 @@
           },
           "mode": {
             "default": "draft",
-            "description": "`draft` (default) saves it; `schedule` also queues it for `scheduled_at` on every account; `queue` queues it in each account's next free posting slot (`409 slots_off` when an account's posting slots are off: use `schedule`); `now` previews a publish now, and publishes with `confirm: true`.",
+            "description": "`draft` (default) saves it; `schedule` also queues it for `scheduled_at` on every account; `queue` queues it in each account's next free posting slot (`409 slots_off` when an account's posting slots are off: use `schedule`); `now` publishes it in this call (`confirm: false`: only the preview).",
             "enum": [
               "draft",
               "schedule",
@@ -8374,7 +8557,7 @@
                 "type": "null"
               }
             ],
-            "description": "Each account's own post settings, as the composer's settings panel sets them: `{connection_id: {field: value}}`, each key an account of this post, each value fields of that account's network settings (`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as YouTube's `title`, `privacy_status` and `made_for_kids`, must be set before the post is scheduled or published). Only the fields sent change; `null` clears one back to its default. A cover field (`thumbnail_media_id`) takes the `id` of a JPEG or PNG in your media library (`GET /media-library?type=image`; `POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the account's own choices: `account_choices` of `GET /platforms/{platform}/rules?connection_id=\u2026` (`POST /accounts/{connection_id}/choices/{field}` makes one). For its account it wins over `post_type`, `topic_tag`, `community_id` and `share_with_followers`. Refused, nothing saved: `422 invalid_argument` (not an account of the post, or not a setting of its network: `settings` lists them), `422 network_settings_invalid` (`platform`, `errors` `[{field, code}]`), `422 cover_unavailable`, `cover_unsupported_type` or `cover_too_large`, `422 creator_preview` (a field the creator picks on Postory's review screen for each delivery, not in the served `settings_schema`; the schedule answers its `preview_url`). Answers show each account's `network_settings` that differ from the defaults.",
+            "description": "Each account's own post settings, as the composer's settings panel sets them: `{connection_id: {field: value}}`, each key an account of this post, each value fields of that account's network settings (`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as YouTube's `title`, `privacy_status` and `made_for_kids` or TikTok's `privacy_level`, must be set before the post is scheduled or published). Only the fields sent change; `null` clears one back to its default. A cover field (`thumbnail_media_id`) takes the `id` of a JPEG or PNG in your media library (`GET /media-library?type=image`; `POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the account's own choices: `account_choices` of `GET /platforms/{platform}/rules?connection_id=\u2026` (`POST /accounts/{connection_id}/choices/{field}` makes one). For its account it wins over `post_type`, `topic_tag`, `community_id` and `share_with_followers`. Refused, nothing saved: `422 invalid_argument` (not an account of the post, or not a setting of its network: `settings` lists them), `422 network_settings_invalid` (`platform`, `errors` `[{field, code}]`), `422 cover_unavailable`, `cover_unsupported_type` or `cover_too_large`. A field marked `x-postory-remembered` (TikTok's audience and interactions), left out, takes the account's last choice. Answers show each account's `network_settings` that differ from the defaults.",
             "title": "Network Settings"
           },
           "parts": {
@@ -8404,6 +8587,8 @@
                   "story",
                   "video",
                   "photo",
+                  "spotlight",
+                  "saved_story",
                   "update",
                   "event",
                   "offer"
@@ -8427,7 +8612,7 @@
                 "type": "null"
               }
             ],
-            "description": "`mode: schedule` only, and required there: ISO 8601 (in your Postory time zone when it has no offset), 2 minutes to 30 days from now.",
+            "description": "`mode: schedule` only, and required there: ISO 8601 (in your Postory time zone when it has no offset), 2 minutes to 30 days from now; a time up to 2 hours past goes out in 2 minutes.",
             "title": "Scheduled At"
           },
           "set": {
@@ -9316,14 +9501,14 @@
           "idempotency_key": {
             "anyOf": [
               {
-                "maxLength": 36,
+                "maxLength": 128,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "A UUID you choose: a retry with the same key answers the first result (`replayed: true`) instead of doing it again. The `Idempotency-Key` header does the same for the whole request.",
+            "description": "A UUID or any text you choose, up to 128 characters: a retry with the same key answers the first result (`replayed: true`) instead of doing it again. The `Idempotency-Key` header does the same for the whole request.",
             "title": "Idempotency Key"
           }
         },
@@ -9751,14 +9936,14 @@
           "idempotency_key": {
             "anyOf": [
               {
-                "maxLength": 36,
+                "maxLength": 128,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "A UUID you choose: a retry of the sending call with the same key answers its first result instead of sending again.",
+            "description": "A UUID or any text you choose, up to 128 characters: a retry of the sending call with the same key answers its first result instead of sending again.",
             "title": "Idempotency Key"
           },
           "items": {
@@ -10442,14 +10627,14 @@
           "idempotency_key": {
             "anyOf": [
               {
-                "maxLength": 36,
+                "maxLength": 128,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "A UUID you choose: a retry with the same key answers the delivery it queued, while that delivery exists. Use a new key for each new schedule.",
+            "description": "A UUID or any text you choose, up to 128 characters: a retry with the same key answers the delivery it queued, while that delivery exists. Use a new key for each new schedule.",
             "title": "Idempotency Key"
           },
           "scheduled_at": {
@@ -11013,6 +11198,58 @@
         "title": "SkillsAnswer",
         "type": "object"
       },
+      "SkippedComment": {
+        "additionalProperties": true,
+        "properties": {
+          "code": {
+            "description": "Why this account takes no comment now, as a code.",
+            "title": "Code",
+            "type": "string"
+          },
+          "connection_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id"
+          },
+          "delivery_id": {
+            "title": "Delivery Id",
+            "type": "string"
+          },
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handle"
+          },
+          "network": {
+            "title": "Network",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "delivery_id",
+          "network",
+          "code",
+          "reason"
+        ],
+        "title": "SkippedComment",
+        "type": "object"
+      },
       "Slot": {
         "additionalProperties": false,
         "properties": {
@@ -11130,7 +11367,7 @@
         "additionalProperties": false,
         "properties": {
           "confirmation_token": {
-            "description": "The quote's single-use token, after the user's yes.",
+            "description": "The quote's single-use token.",
             "maxLength": 128,
             "title": "Confirmation Token",
             "type": "string"
@@ -11263,7 +11500,7 @@
         "additionalProperties": false,
         "properties": {
           "confirmation_token": {
-            "description": "The quote's single-use token, after the user's yes.",
+            "description": "The quote's single-use token.",
             "maxLength": 128,
             "title": "Confirmation Token",
             "type": "string"
@@ -11279,7 +11516,7 @@
         "additionalProperties": false,
         "properties": {
           "confirmation_token": {
-            "description": "The quote's single-use token, after the user's yes.",
+            "description": "The quote's single-use token.",
             "maxLength": 128,
             "title": "Confirmation Token",
             "type": "string"
@@ -11356,6 +11593,26 @@
           "network_version"
         ],
         "title": "TextCredits",
+        "type": "object"
+      },
+      "TextModelCredits": {
+        "properties": {
+          "post": {
+            "description": "Each post it writes.",
+            "title": "Post",
+            "type": "number"
+          },
+          "request": {
+            "description": "The request itself.",
+            "title": "Request",
+            "type": "number"
+          }
+        },
+        "required": [
+          "request",
+          "post"
+        ],
+        "title": "TextModelCredits",
         "type": "object"
       },
       "ThreadPart": {
@@ -11733,7 +11990,7 @@
                 "type": "null"
               }
             ],
-            "description": "Each account's own post settings, as the composer's settings panel sets them: `{connection_id: {field: value}}`, each key an account of this post, each value fields of that account's network settings (`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as YouTube's `title`, `privacy_status` and `made_for_kids`, must be set before the post is scheduled or published). Only the fields sent change; `null` clears one back to its default. A cover field (`thumbnail_media_id`) takes the `id` of a JPEG or PNG in your media library (`GET /media-library?type=image`; `POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the account's own choices: `account_choices` of `GET /platforms/{platform}/rules?connection_id=\u2026` (`POST /accounts/{connection_id}/choices/{field}` makes one). For its account it wins over `post_type`, `topic_tag`, `community_id` and `share_with_followers`. Refused, nothing saved: `422 invalid_argument` (not an account of the post, or not a setting of its network: `settings` lists them), `422 network_settings_invalid` (`platform`, `errors` `[{field, code}]`), `422 cover_unavailable`, `cover_unsupported_type` or `cover_too_large`, `422 creator_preview` (a field the creator picks on Postory's review screen for each delivery, not in the served `settings_schema`; the schedule answers its `preview_url`). Answers show each account's `network_settings` that differ from the defaults.",
+            "description": "Each account's own post settings, as the composer's settings panel sets them: `{connection_id: {field: value}}`, each key an account of this post, each value fields of that account's network settings (`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as YouTube's `title`, `privacy_status` and `made_for_kids` or TikTok's `privacy_level`, must be set before the post is scheduled or published). Only the fields sent change; `null` clears one back to its default. A cover field (`thumbnail_media_id`) takes the `id` of a JPEG or PNG in your media library (`GET /media-library?type=image`; `POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the account's own choices: `account_choices` of `GET /platforms/{platform}/rules?connection_id=\u2026` (`POST /accounts/{connection_id}/choices/{field}` makes one). For its account it wins over `post_type`, `topic_tag`, `community_id` and `share_with_followers`. Refused, nothing saved: `422 invalid_argument` (not an account of the post, or not a setting of its network: `settings` lists them), `422 network_settings_invalid` (`platform`, `errors` `[{field, code}]`), `422 cover_unavailable`, `cover_unsupported_type` or `cover_too_large`. A field marked `x-postory-remembered` (TikTok's audience and interactions), left out, takes the account's last choice. Answers show each account's `network_settings` that differ from the defaults.",
             "title": "Network Settings"
           },
           "parts": {
@@ -11763,6 +12020,8 @@
                   "story",
                   "video",
                   "photo",
+                  "spotlight",
+                  "saved_story",
                   "update",
                   "event",
                   "offer",
@@ -13913,7 +14172,7 @@
               {
                 "enum": [
                   "bytedance/seedance-2.6",
-                  "bytedance/seedance-2.5-draft",
+                  "bytedance/seedance-2.6-flash",
                   "alibaba/happywan",
                   "x-ai/grok-imagine-video-1.5-lite"
                 ],
@@ -18902,7 +19161,7 @@
     },
     "/api/v1/deliveries/{scheduled_post_id}/reschedule": {
       "post": {
-        "description": "Move a queued delivery to `scheduled_at` (2 minutes to 30 days away),\nkeeping its text and media; the posting pace is checked. A TikTok\ndelivery was confirmed for its time, so a new one is `409 tiktok_consent_required` with a `preview_url`: the\naccount's owner confirms it there; until then the old time stands.",
+        "description": "Move a queued delivery to `scheduled_at` (2 minutes to 30 days away),\nkeeping its text and media; the posting pace is checked.",
         "operationId": "post_reschedule_api_v1_deliveries__scheduled_post_id__reschedule_post",
         "parameters": [
           {
@@ -20146,7 +20405,7 @@
     },
     "/api/v1/drafts/{post_id}/duplicate": {
       "post": {
-        "description": "Copy any post (a draft, scheduled, published or archived) into a new draft,\nas the app's Duplicate does: its parts, each part's media with alt text, its\nlabels and account settings; no schedule, no reply target. Every stored file\nis copied or nothing is saved (`503 storage_unavailable`: retry;\n`429 media_library_full`); `media_not_copied` counts source files no longer\nstored (a body `idempotency_key` replay leaves it out). `Idempotency-Key`\nreplays the first answer for 24 hours.",
+        "description": "Copy any post (a draft, scheduled, published or archived) into a new draft,\nas the app's Duplicate does: its parts with their waits, each part's media\nwith alt text, its first comment, Auto-plug, labels and account settings; no\nschedule, no reply target. Every stored file is copied or nothing is saved\n(`503 storage_unavailable`: retry; `429 media_library_full`);\n`media_not_copied` counts source files no longer stored (a body\n`idempotency_key` replay leaves it out). `Idempotency-Key` replays the first\nanswer for 24 hours.",
         "operationId": "duplicate_draft_api_v1_drafts__post_id__duplicate_post",
         "parameters": [
           {
@@ -20747,7 +21006,7 @@
     },
     "/api/v1/drafts/{post_id}/preflight": {
       "post": {
-        "description": "Check publishing NOW; an ok answer carries a single-use\n`confirmation_token` (10 minutes). A draft with several accounts\nanswers `deliveries`, each account with its own token: publish once per\ntoken. Nothing is published. A TikTok account answers no\ntoken but the issue `tiktok_consent_required` with a `preview_url`: the account's owner opens it, signed in to\nPostory, chooses who sees the post and confirms, which publishes it.",
+        "description": "Check publishing NOW; an ok answer carries a single-use\n`confirmation_token` (10 minutes). A draft with several accounts\nanswers `deliveries`, each account with its own token: publish once per\ntoken. Nothing is published.",
         "operationId": "preflight_draft_api_v1_drafts__post_id__preflight_post",
         "parameters": [
           {
@@ -21274,7 +21533,7 @@
         "x-postory-operation": "set_repeat"
       },
       "put": {
-        "description": "Repeat a post from its scheduled delivery (queued, or already sent by\nschedule): each occurrence is a new post on the same accounts, made up to\n24 h before it goes out. A post sent only by\nPublish now cannot repeat: duplicate it, schedule the copy, repeat that. A\ncopy that cannot be scheduled stays a draft and pauses the series.\nRevoking this key stops the series and cancels its queued copies. Not\nscheduled, sent only by Publish now, a reply or a copy of a series: `409\nconflict`; a delivery on a network that takes no repeat: `422\ncapability_unsupported`; an end before the first copy: `422\nrepeat_until_before_first` (`first_occurrence_at`).",
+        "description": "Repeat a post from its scheduled delivery (queued, or already sent by\nschedule): each occurrence is a new post on the same accounts, made up to\n24 h before it goes out. A post sent only by\nPublish now cannot repeat: duplicate it, schedule the copy, repeat that. A\ncopy that cannot be scheduled stays a draft and pauses the series until it\nis scheduled or deleted (`paused_by_post_id`).\nRevoking this key stops the series and cancels its queued copies. Not\nscheduled, sent only by Publish now, a reply or a copy of a series: `409\nconflict`; a delivery on a network that takes no repeat: `422\ncapability_unsupported`; an end before the first copy: `422\nrepeat_until_before_first` (`first_occurrence_at`).",
         "operationId": "put_repeat_api_v1_drafts__post_id__repeat_put",
         "parameters": [
           {
@@ -21672,7 +21931,7 @@
     },
     "/api/v1/drafts/{post_id}/schedule": {
       "post": {
-        "description": "Queue a draft for `scheduled_at` (2 minutes to 30 days away); no\nconfirmation. Several accounts and no `connection_id`: one delivery each.\nOnly TikTok asks for one: its delivery is refused with the issue `tiktok_consent_required` and a\n`preview_url`, which the account's owner opens, signed in to Postory, to choose who sees the post and confirm;\nthat schedules it for the time you sent.",
+        "description": "Queue a draft for `scheduled_at` (2 minutes to 30 days away); no\nconfirmation. Several accounts and no `connection_id`: one delivery each.",
         "operationId": "schedule_draft_api_v1_drafts__post_id__schedule_post",
         "parameters": [
           {
@@ -23536,7 +23795,7 @@
     },
     "/api/v1/images/quote": {
       "post": {
-        "description": "Check an AI image and see it can start; the answer's single-use\n`confirmation_token` is for `POST /images` after the user's yes. Nothing is\nmade.",
+        "description": "Check an AI image and see it can start; the answer's single-use\n`confirmation_token` is for `POST /images`. Nothing is\nmade.",
         "operationId": "post_image_quote_api_v1_images_quote_post",
         "requestBody": {
           "content": {
@@ -24960,7 +25219,7 @@
     },
     "/api/v1/insights/voice-profile/quote": {
       "post": {
-        "description": "Check it can start, and say what it replaces and keeps; the answer's\nsingle-use `confirmation_token` is for `POST /insights/voice-profile/refresh`\nafter the user's yes. Nothing is started. Refusals:\n`voice_needs_posts` (fewer than 10 posts) and `import_active` (a data refresh\nis running).",
+        "description": "Check it can start, and say what it replaces and keeps; the answer's\nsingle-use `confirmation_token` is for `POST /insights/voice-profile/refresh`. Nothing is started. Refusals:\n`voice_needs_posts` (fewer than 10 posts) and `import_active` (a data refresh\nis running).",
         "operationId": "post_voice_quote_api_v1_insights_voice_profile_quote_post",
         "requestBody": {
           "content": {
@@ -28019,7 +28278,7 @@
     },
     "/api/v1/platforms/{platform}/rules": {
       "get": {
-        "description": "A network's text, thread, link and media rules, capabilities and settings schema.\nA settings field marked `x-postory-options` takes one of the account's own\nchoices: with `connection_id`, `account_choices` lists them per field\n(`options` `[{value, label, detail}]`, `can_create`; when the read failed,\n`options` is null and `error` gives its `code` and what the user does).\n`POST /accounts/{connection_id}/choices/{field}` makes a new one.\n`creator_choices` (`fields`, `note`) names the settings the account's owner\npicks on Postory's review screen for each delivery (its link: `preview_url`\nof the schedule, publish or preflight answer); absent for a network with none.",
+        "description": "A network's text, thread, link and media rules, capabilities and settings schema.\nA settings field marked `x-postory-options` takes one of the account's own\nchoices: with `connection_id`, `account_choices` lists them per field\n(`options` `[{value, label, detail}]`, `can_create`; when the read failed,\n`options` is null and `error` gives its `code` and what the user does).\n`POST /accounts/{connection_id}/choices/{field}` makes a new one.\nA field marked `x-postory-remembered` (TikTok's audience and interactions), left\nout, takes what the account's owner chose the last time.",
         "operationId": "get_platform_rules_api_v1_platforms__platform__rules_get",
         "parameters": [
           {
@@ -28127,7 +28386,7 @@
     },
     "/api/v1/posts": {
       "post": {
-        "description": "Create a post and, by `mode`, keep it as a draft, schedule it\n(`scheduled_at`), queue it in each account's next free posting slot\n(`queue`) or publish it now (`confirm: true`;\nwithout it you get the preview and token). `Idempotency-Key` replays the\nfirst answer for 24 hours. A call that leaves its draft unfinished (a\nrefused step, the preview) is remembered: the same post sent again\nwithin 24 hours continues on that draft (the same `post_id`) while it is\nuntouched, instead of saving a second one. A TikTok post is\nsaved and answered with the issue `tiktok_consent_required` and a `preview_url`:\nthe account's owner opens it, signed in to Postory, chooses who sees the post\nand confirms, which schedules or publishes it.",
+        "description": "Create a post and, by `mode`, keep it as a draft, schedule it\n(`scheduled_at`), queue it in each account's next free posting slot\n(`queue`) or publish it now (`now`; `confirm: false`\nanswers the preview and token instead). `now` with several accounts:\none refused account does not stop the others (`status: mixed`, a line per\naccount in `deliveries`). `Idempotency-Key` replays the\nfirst answer for 24 hours. A call that leaves its draft unfinished (a\nrefused step, the preview) is remembered: the same post sent again\nwithin 24 hours continues on that draft (the same `post_id`) while it is\nuntouched, instead of saving a second one.",
         "operationId": "post_post_api_v1_posts_post",
         "parameters": [
           {
@@ -28257,6 +28516,119 @@
           "Posts"
         ],
         "x-postory-operation": "create_draft"
+      }
+    },
+    "/api/v1/posts/{post_id}/comment-on-network": {
+      "post": {
+        "description": "Add the account's own comment under a post that went out, now or up to two\nhours later. Networks that take it: X, Threads, Bluesky, Instagram, Facebook, Mastodon, Telegram or Discord. `409 comment_not_possible`: no delivery takes\none now, each says why (`reason`).",
+        "operationId": "post_comment_on_network_api_v1_posts__post_id__comment_on_network_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "required": true,
+            "schema": {
+              "maxLength": 36,
+              "title": "Post Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentOnNetworkBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentedAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "No API key, or an invalid or revoked one"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The key lacks the scope, or access is paused"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or not this user's"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The state does not allow it now (already scheduled, changed, needs a choice\u2026); branch on `code`"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A request parameter is not valid, or an account's network does not take what the post asks: `capability_unsupported` (`network`, `capability`, `capability_state`, `connection_id`), e.g. a first comment on a post only for LinkedIn. A shared first comment on a post for several networks is fine: only the accounts whose network takes one send it"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Rate limit spent; see Retry-After"
+          }
+        },
+        "summary": "Post Comment On Network",
+        "tags": [
+          "Posts"
+        ],
+        "x-postory-operation": "comment_on_published_post"
       }
     },
     "/api/v1/posts/{post_id}/delete-from-network": {
@@ -30098,6 +30470,7 @@
             "required": true,
             "schema": {
               "enum": [
+                "socialscraper",
                 "notion",
                 "canva",
                 "airtable",
@@ -30578,7 +30951,7 @@
     },
     "/api/v1/videos/change/quote": {
       "post": {
-        "description": "Quote changing something inside a video (the same clip, its motion and sound kept), with both changers' time; the answer's single-use `confirmation_token` is for `POST /videos/change` after the user's yes. Nothing\nis made. `change_too_long` / `change_too_short`: past the changer's lengths.",
+        "description": "Quote changing something inside a video (the same clip, its motion and sound kept), with both changers' time; the answer's single-use `confirmation_token` is for `POST /videos/change`. Nothing\nis made. `change_too_long` / `change_too_short`: past the changer's lengths.",
         "operationId": "post_video_change_quote_api_v1_videos_change_quote_post",
         "requestBody": {
           "content": {
@@ -30853,7 +31226,7 @@
     },
     "/api/v1/videos/quote": {
       "post": {
-        "description": "Check an AI video and see it can start; the answer's single-use\n`confirmation_token` is for `POST /videos` after the user's yes. Nothing is\nmade.",
+        "description": "Check an AI video and see it can start; the answer's single-use\n`confirmation_token` is for `POST /videos`. Nothing is\nmade.",
         "operationId": "post_video_quote_api_v1_videos_quote_post",
         "requestBody": {
           "content": {
@@ -31047,7 +31420,7 @@
     },
     "/api/v1/videos/upscale/quote": {
       "post": {
-        "description": "Quote recreating a video below 1080p in 1080p, with every upscaler's time; the answer's\nsingle-use `confirmation_token` (for the `upscaler` named, ByteDance Standard by default) is for `POST /videos/upscale` after\nthe user's yes. Nothing is made. `upscale_not_needed`: 1080p already; a video longer than\nthe upscaler's `part_seconds` is split, made in `parts` and joined back (`split_note`); `upscale_too_long`: past\nits `max_seconds`, parts too.",
+        "description": "Quote recreating a video below 1080p in 1080p, with every upscaler's time; the answer's\nsingle-use `confirmation_token` (for the `upscaler` named, ByteDance Standard by default) is for\n`POST /videos/upscale`. Nothing is made. `upscale_not_needed`: 1080p already; a video longer than\nthe upscaler's `part_seconds` is split, made in `parts` and joined back (`split_note`); `upscale_too_long`: past\nits `max_seconds`, parts too.",
         "operationId": "post_video_upscale_quote_api_v1_videos_upscale_quote_post",
         "requestBody": {
           "content": {
@@ -31340,7 +31713,7 @@
     },
     "/api/v1/voices/quote": {
       "post": {
-        "description": "Pick the user's connected ElevenLabs or MiniMax for a new voice. `quote`: its `confirmation_token` is for\n`POST /voices` after the user's yes. `connect_needed`: neither is ready; `services` says what each needs. Nothing\nis made.",
+        "description": "Pick the user's connected ElevenLabs or MiniMax for a new voice. `quote`: its `confirmation_token` is for\n`POST /voices`. `connect_needed`: neither is ready; `services` says what each needs. Nothing\nis made.",
         "operationId": "post_voice_sample_quote_api_v1_voices_quote_post",
         "requestBody": {
           "content": {

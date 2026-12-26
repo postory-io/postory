@@ -9,13 +9,13 @@ from collections.abc import Iterator, Mapping
 from typing import Optional
 
 from app.services.videos.catalog import (
-    changers, grok_imagine_lite, grok_subscription, happywan, seedance_2_5_draft, seedance_2_6, upscalers,
+    changers, grok_imagine_lite, grok_subscription, happywan, seedance_2_6, seedance_2_6_flash, upscalers,
 )
 from app.services.videos.catalog.base import Changer, Upscaler, VideoModel
 
 #: The models on OpenRouter's video API, paid in credits, in the order the dialog lists them.
 GENERATORS: dict[str, VideoModel] = {
-    c.id: c for c in (seedance_2_6.CARD, seedance_2_5_draft.CARD, happywan.CARD, grok_imagine_lite.CARD)
+    c.id: c for c in (seedance_2_6.CARD, seedance_2_6_flash.CARD, happywan.CARD, grok_imagine_lite.CARD)
 }
 #: Every model a local run makes on the user's own subscription, by id.
 SUBSCRIPTION_MODELS: dict[str, VideoModel] = {c.id: c for c in (grok_subscription.CARD,)}
@@ -38,6 +38,7 @@ RETIRED: dict[str, tuple[str, str]] = {
     "bytedance/seedance-2.0-fast": ("Seedance 2.0 Fast", happywan.CARD.id),
     "bytedance/seedance-2.5-flash": ("Seedance 2.5 Flash", happywan.CARD.id),
     "bytedance/seedance-2.5": ("Seedance 2.5", seedance_2_6.CARD.id),
+    "bytedance/seedance-2.5-draft": ("Seedance 2.5 Draft", seedance_2_6_flash.CARD.id),
     "fal-ai/bytedance-upscaler/pro": ("ByteDance Pro", upscalers.FLUX.id),
     "bytedance_pro": ("ByteDance Pro", upscalers.FLUX.key),
 }
@@ -46,6 +47,7 @@ RETIRED_CHAT_KEYS: dict[str, str] = {
     "veo-3.1-fast": "google/veo-3.1-fast", "veo-fast": "google/veo-3.1-fast", "veo-3.1-lite": "google/veo-3.1-lite",
     "veo": "google/veo-3.1-lite", "seedance-2.0-fast": "bytedance/seedance-2.0-fast",
     "seedance-2.5-flash": "bytedance/seedance-2.5-flash", "seedance-2.5": "bytedance/seedance-2.5",
+    "seedance-2.5-draft": "bytedance/seedance-2.5-draft",
 }
 
 
@@ -189,10 +191,10 @@ def models_taking(capability: str, among=None) -> list[VideoModel]:
 
 
 def model_to_offer(capability: str, resolution: Optional[str] = None) -> Optional[VideoModel]:
-    """The model a refusal names for ``capability``: the cheapest that takes it at the asked ``resolution``, a draft
-    model only where nothing else does (a draft is the user's own pick, never a stand-in for a real take)."""
+    """The model a refusal names for ``capability``: the cheapest that takes it, one that makes the asked
+    ``resolution`` first."""
     found = models_taking(capability)
-    ranked = sorted(found, key=lambda m: (bool(resolution) and resolution not in m.resolutions, "draft" in m.roles))
+    ranked = sorted(found, key=lambda m: bool(resolution) and resolution not in m.resolutions)
     return ranked[0] if ranked else None
 
 

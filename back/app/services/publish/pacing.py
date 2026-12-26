@@ -148,6 +148,9 @@ def account_delivery_instants(
     Each row carries whether its post is a reply (``Instant.is_reply``), read
     from an outer join on the ``post_id`` both queries already select — one
     join, no extra round trip.
+
+    ``exclude_post_id``: one post id, or a set of them (a batch re-time leaves
+    out every row it moves); their undelivered rows are dropped.
     """
     from app.models.post import Post
     from app.models.publish_task import PublishTask
@@ -207,10 +210,11 @@ def account_delivery_instants(
         else {}
     )
 
+    excluded = exclude_post_id if isinstance(exclude_post_id, (set, frozenset)) else {exclude_post_id}
     out: list[Instant] = []
     for post_id, status, at, snapshot, reply in sp_rows:
         delivered = status not in _SP_ACTIVE
-        if post_id == exclude_post_id and not delivered:
+        if post_id in excluded and not delivered:
             continue
         texts = _snapshot_texts(snapshot)
         if texts is None and post_id in posts:
@@ -220,7 +224,7 @@ def account_delivery_instants(
         )
     for post_id, status, at, snapshot, reply in pt_rows:
         delivered = status not in _PT_ACTIVE
-        if post_id == exclude_post_id and not delivered:
+        if post_id in excluded and not delivered:
             continue
         texts = _snapshot_texts(snapshot) or []
         out.append(

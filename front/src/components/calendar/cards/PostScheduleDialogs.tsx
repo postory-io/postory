@@ -4,6 +4,7 @@ import { useIntl } from "react-intl";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { PublishPriceNote } from "@/components/post/PublishCostText";
+import { TikTokDeclaration } from "@/components/post/TikTokDeclaration";
 import { platformName } from "@/lib/platformNames";
 import { CancelScheduleDialog } from "./useCancelSchedule";
 import type { usePostScheduleActions } from "./usePostScheduleActions";
@@ -47,6 +48,7 @@ export function PostScheduleDialogs({ controller }: { controller: ReturnType<typ
               })}
             </AlertDialogDescription>
             <PublishPriceNote total={publishPrice} failed={publishPriceFailed} onRetry={retryPublishPrice} />
+            {item.socialConnectionPlatform === "tiktok" && <TikTokDeclaration branded={false} />}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>{keepScheduledLabel}</AlertDialogCancel>

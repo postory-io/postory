@@ -40,6 +40,9 @@ ACTIVE_KEY = "_active_connectors"
 #: The user's connections as this turn reads them (``agent_v2.nodes.agent_source_node``): the per-turn
 #: block and ``use_connector`` read it, never a server's own text.
 CONNECTORS_KEY = "_v2_connectors"
+#: Whether the user has the connector that reads public social media (``catalog.SOCIAL_READER``) on and connected,
+#: read every turn; None when they were not read or it is there but off or to reconnect.
+SOCIAL_KEY = "_v2_social_reader"
 #: The writes this chat's connectors already ran (``broker_checks.recent_writes``), read every turn.
 RECENT_KEY = "_v2_connector_recent"
 #: A ``connector_approval`` click's decision (``approve`` · ``deny`` · ``approve_always``), written every turn.
@@ -260,5 +263,5 @@ def allow_always_now(user_id: uuid.UUID | str, pending_id: str, call_id: uuid.UU
 
 __all__ = [
     "ACTIVE_KEY", "APPROVALS_KEY", "CALL_IDS_KEY", "CONNECTORS_KEY", "Connection", "DECISION_KEY", "MAX_KEPT_CALLS",
-    "MAX_TURN_TOOLS", "RECENT_KEY", "base_slug", "chat_slugs", "keep_approval", "load", "load_now", "loaded_with", "named_ids", "recent_now", "slugify", "stored_ids", "token_slugs", "turn_connectors", "turn_entries",
+    "MAX_TURN_TOOLS", "RECENT_KEY", "SOCIAL_KEY", "base_slug", "chat_slugs", "keep_approval", "load", "load_now", "loaded_with", "named_ids", "recent_now", "slugify", "stored_ids", "token_slugs", "turn_connectors", "turn_entries",
 ]

@@ -34,7 +34,7 @@ function SettingsNav({ pathname, onNavigate }: { pathname: string | null; onNavi
                 <Link
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={cn(sidePanelRowClass(active), "h-9")}
+                  className={cn(sidePanelRowClass(active), "h-9 pointer-coarse:h-11")}
                   onClick={onNavigate}
                 >
                   <Icon className={cn("size-4 shrink-0", !active && "text-dim")} strokeWidth={1.75} aria-hidden />

@@ -32,8 +32,8 @@ describe("classifyChatMedia — hosts that may auto-load", () => {
     });
   });
 
-  it("allows loopback over http so local dev and the e2e MinIO stand-in still render", () => {
-    const src = "http://minio.e2e.localhost:9000/postory-media/kb/1.png";
+  it("allows loopback over http so local dev and its MinIO stand-in still render", () => {
+    const src = "http://media-s3.localhost:9100/postory-media/kb/1.png";
     expect(classifyChatMedia(src)).toEqual({ kind: "image", src });
   });
 });

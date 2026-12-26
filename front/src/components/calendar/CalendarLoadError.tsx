@@ -16,7 +16,7 @@ export function CalendarLoadError({ title, onRetry, testId }: { title: string; o
       <button
         type="button"
         onClick={onRetry}
-        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line2 bg-background px-3 text-sm hover:border-spot-text hover:text-spot-text"
+        className="tap-target inline-flex h-8 items-center gap-1.5 rounded-lg border border-line2 bg-background px-3 text-sm hover:border-spot-text hover:text-spot-text"
       >
         <RotateCw className="size-3.5" aria-hidden />
         {intl.formatMessage({ id: "calendar.load_error.retry", defaultMessage: "Retry" })}

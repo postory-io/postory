@@ -2,14 +2,16 @@
 
 import { useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
-import { BarChart3, Check, Loader2, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
+import { BarChart3, Check, CircleStop, Loader2, MessageSquarePlus, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { useIntl } from "react-intl"
 import { toast } from "sonner"
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Hint } from "@/components/ui/tooltip"
+import { AddCommentDialog } from "@/components/post/AddCommentDialog"
 import { DeleteFromPlatformDialog } from "@/components/post/DeleteFromPlatformDialog"
 import { EditOnPlatformDialog } from "@/components/post/EditOnPlatformDialog"
+import { StopWaitingDialog, stopWaitingLabel } from "@/components/post/StopWaitingDialog"
 import { PostStatsPanel } from "@/components/calendar/cards/PostStatsPanel"
 import { PUBLISH_BATCH_FINISHED_EVENT } from "@/components/post/publishing/publishingContext"
 import { platformLabel } from "@/components/post/scheduleRowInsight"
@@ -21,7 +23,9 @@ import { apiErrorText } from "@/lib/apiErrorText"
 import { postsListPostUrl } from "@/lib/postsListUrl"
 import { cn } from "@/lib/utils"
 import { duplicatePost } from "@/services/posts"
-import { getPlatformDeletions, isEditable, type PlatformDelivery } from "@/services/platformDeletions"
+import {
+  getPlatformDeletions, getWaitingDeliveries, isEditable, offersComment, type PlatformDelivery, type WaitingDelivery,
+} from "@/services/platformDeletions"
 
 const NEVER_BLOCK = () => false
 
@@ -137,16 +141,18 @@ export function useDuplicatePost(postId: string) {
  * posts list's card and its Compact row: the rows `postCardActions` names, in
  * its order, each where it applies — `main` (Open in editor, Duplicate, Ghost
  * post), then for a post that went out its own rows (each scheduled delivery's
- * Stats, Edit on the platforms that take a live edit, Delete from the
- * platforms it can be deleted from — read when the menu opens, so the card
- * needs no rows), then past a line `end` (Move to Drafts, Archive or Delete,
+ * Stats, Edit on the platforms that take a live edit, one Add a comment for
+ * the accounts that take one, Delete from the platforms it can be deleted from — read when the menu opens, so the card
+ * needs no rows), for one going out now a stop for each delivery
+ * that still waits (`StopWaitingDialog`), then past a line `end` (Move to Drafts, Archive or Delete,
  * Delete permanently).
  */
 export function PostCardMoreMenu({
   order,
   items,
   publishedPostId,
-  triggerClassName,
+  stop,
+  onChanged,
   disabled = false,
   disabledReason,
 }: {
@@ -155,7 +161,10 @@ export function PostCardMoreMenu({
   items: Partial<Record<PostCardMenuAction, PostCardMenuItem>>
   /** The post whose deliveries the published rows read (`order.main` has "published"). */
   publishedPostId?: string | null
-  triggerClassName?: string
+  /** The post whose waiting deliveries can be stopped (`order.main` has "stop"), and the one account shown, when one is. */
+  stop?: { postId: string; accountId?: string | null } | null
+  /** After a published row changed the live post (an edit, a comment, a delete), beside the list's own event. */
+  onChanged?: () => void
   disabled?: boolean
   disabledReason?: string | null
 }) {
@@ -167,13 +176,31 @@ export function PostCardMoreMenu({
   const [stats, setStats] = useState<Stats | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [editing, setEditing] = useState<PlatformDelivery | null>(null)
+  const [commenting, setCommenting] = useState<PlatformDelivery[] | null>(null)
+  const [waiting, setWaiting] = useState<WaitingDelivery[] | null>(null)
+  const [stopping, setStopping] = useState<WaitingDelivery | null>(null)
+  // The app shell carries the gate; a card mounted alone has nothing to lock.
+  const blockWrite = useOptionalCalendarGate()?.blockWrite ?? NEVER_BLOCK
   const readsPublished = order.main.includes("published") && !!publishedPostId
+  const stopPostId = order.main.includes("stop") ? stop?.postId : undefined
+
+  const changed = () => {
+    const changedId = publishedPostId ?? stop?.postId
+    if (changedId) announceChange(changedId)
+    onChanged?.()
+  }
 
   const onOpenChange = (next: boolean) => {
     setOpen(next)
     if (!next) {
       setStats(null)
       return
+    }
+    if (stopPostId) {
+      getWaitingDeliveries(stopPostId).then(setWaiting, (err) => {
+        setWaiting([])
+        console.error("Loading a post's waiting deliveries failed", err)
+      })
     }
     if (!readsPublished) return
     getPlatformDeletions(publishedPostId).then(setDeliveries, (err) => {
@@ -235,7 +262,7 @@ export function PostCardMoreMenu({
     }, { danger: item.danger, checked: item.checked, disabledReason: item.disabledReason, hint: item.hint })
   }
 
-  const mainRows = order.main.flatMap((key) => (key === "published" ? [] : [itemRow(key)])).filter(Boolean)
+  const mainRows = order.main.flatMap((key) => (key === "published" || key === "stop" ? [] : [itemRow(key)])).filter(Boolean)
   const endRows = order.end.map(itemRow).filter(Boolean)
   const publishedRows = readsPublished ? (
     deliveries === null ? (
@@ -267,6 +294,17 @@ export function PostCardMoreMenu({
             { testId: "published-menu-edit-platform" },
           )
         })}
+        {(deliveries ?? []).some(offersComment) &&
+          row(
+            "add-comment",
+            <MessageSquarePlus className="size-3.5" />,
+            intl.formatMessage({ id: "calendar.post_actions.add_comment", defaultMessage: "Add a comment…" }),
+            () => {
+              setOpen(false)
+              if (!blockWrite()) setCommenting(deliveries)
+            },
+            { testId: "published-menu-add-comment" },
+          )}
         {platforms &&
           row(
             "delete-platform",
@@ -284,7 +322,23 @@ export function PostCardMoreMenu({
       </>
     )
   ) : null
-  if (mainRows.length === 0 && endRows.length === 0 && !readsPublished) return null
+  const stopRows = (waiting ?? []).filter((d) => !stop?.accountId || d.connection_id === stop.accountId)
+  const waitingRows = !stopPostId ? null
+    : waiting === null && !readsPublished ? (
+      <div key="loading-waiting" className="flex justify-center py-1.5"><Loader2 className="size-3.5 animate-spin text-muted-foreground" /></div>
+    ) : stopRows.map((d) =>
+      row(
+        `stop-${d.delivery_id}`,
+        <CircleStop className="size-3.5" />,
+        stopWaitingLabel(intl, d, stopRows.length > 1),
+        () => {
+          setOpen(false)
+          setStopping(d)
+        },
+        { testId: "post-card-menu-stop" },
+      ),
+    )
+  if (mainRows.length === 0 && endRows.length === 0 && !readsPublished && !stopPostId) return null
 
   const trigger = (
     <button
@@ -297,7 +351,6 @@ export function PostCardMoreMenu({
       className={cn(
         "inline-flex shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-50",
         POST_CARD_MENU_TRIGGER,
-        triggerClassName,
       )}
     >
       <MoreHorizontal className="size-4" />
@@ -323,6 +376,7 @@ export function PostCardMoreMenu({
             <div className="flex flex-col">
               {mainRows}
               {publishedRows}
+              {waitingRows}
               {endRows.length > 0 && (mainRows.length > 0 || readsPublished) && (
                 <div role="separator" className="-mx-1.5 my-1 h-px bg-border" />
               )}
@@ -331,19 +385,33 @@ export function PostCardMoreMenu({
           )}
         </PopoverContent>
       </Popover>
+      {stop && (
+        <StopWaitingDialog
+          postId={stop.postId}
+          delivery={stopping}
+          onOpenChange={(next) => { if (!next) setStopping(null) }}
+          onStopped={changed}
+        />
+      )}
       {publishedPostId && (
         <>
           <EditOnPlatformDialog
             postId={publishedPostId}
             delivery={editing}
             onOpenChange={(next) => { if (!next) setEditing(null) }}
-            onEdited={() => announceChange(publishedPostId)}
+            onEdited={changed}
+          />
+          <AddCommentDialog
+            postId={publishedPostId}
+            deliveries={commenting}
+            onOpenChange={(next) => { if (!next) setCommenting(null) }}
+            onAdded={changed}
           />
           <DeleteFromPlatformDialog
             postId={publishedPostId}
             open={deleteOpen}
             onOpenChange={setDeleteOpen}
-            onDeleted={() => announceChange(publishedPostId)}
+            onDeleted={changed}
           />
         </>
       )}

@@ -609,28 +609,27 @@ def test_capability_tokens_never_reach_a_log_line():
 # --------------------------------------------------------------------------- #
 # Input Postgres cannot hold, and the whole prefix's headers
 # --------------------------------------------------------------------------- #
-@pytest.mark.parametrize(
-    "payload",
-    [{"body": "a\u0000b"}, {"body": "\u0000"}, {"body": "a\ud800b"}, {"body": "\ud800"},
-     {"body": "ok", "author_name": "a\u0000b"}, {"body": "ok", "author_name": "a\udfffb"},
-     {"body": "ok", "account_key": "a1\u0000"}],
-)
-def test_nul_and_lone_surrogates_are_a_422(client, db, drafted, payload):
+def test_nul_and_lone_surrogates_are_a_422(client, db, drafted):
     import json
 
     user, _x, _threads, post, _media = drafted
     token = _request(client, user, post)
 
-    # Raw JSON: a lone surrogate is valid JSON text but not UTF-8.
-    raw = json.dumps(payload).encode()
-    r = client.post(f"{PUBLIC}/{token}/comments", content=raw, headers={"content-type": "application/json"})
+    for payload in (
+        {"body": "a\u0000b"}, {"body": "\u0000"}, {"body": "a\ud800b"}, {"body": "\ud800"},
+        {"body": "ok", "author_name": "a\u0000b"}, {"body": "ok", "author_name": "a\udfffb"},
+        {"body": "ok", "account_key": "a1\u0000"},
+    ):
+        # Raw JSON: a lone surrogate is valid JSON text but not UTF-8.
+        raw = json.dumps(payload).encode()
+        r = client.post(f"{PUBLIC}/{token}/comments", content=raw, headers={"content-type": "application/json"})
 
-    assert r.status_code == 422, r.text
-    types = {item["type"] for item in r.json()["detail"]}
-    # A NUL is the model's unstorable_text; a lone surrogate in a max_length
-    # field is refused first by pydantic as string_unicode.
-    assert types == ({"unstorable_text"} if "\\u0000" in raw.decode() else {"string_unicode"}), r.text
-    _assert_private(r)
+        assert r.status_code == 422, (raw, r.text)
+        types = {item["type"] for item in r.json()["detail"]}
+        # A NUL is the model's unstorable_text; a lone surrogate in a max_length
+        # field is refused first by pydantic as string_unicode.
+        assert types == ({"unstorable_text"} if "\\u0000" in raw.decode() else {"string_unicode"}), r.text
+        _assert_private(r)
     assert db.query(PostReviewComment).count() == 0
 
 

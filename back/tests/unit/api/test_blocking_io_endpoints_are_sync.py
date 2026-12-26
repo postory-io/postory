@@ -45,6 +45,8 @@ PUBLIC_BLOG_READS = [
     ("GET", "/api/blog/posts"),
     ("GET", "/api/blog/posts/{slug}"),
     ("GET", "/api/blog/posts/{slug}/related"),
+    ("GET", "/api/blog/posts/{slug}/translations/{locale}"),
+    ("GET", "/api/blog/translations"),
     ("POST", "/api/blog/posts/{slug}/view"),
 ]
 

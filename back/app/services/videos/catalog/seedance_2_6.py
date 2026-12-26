@@ -1,7 +1,6 @@
 """Seedance 2.6 (``bytedance/seedance-2.6``): the main model — the best quality, up to 1080p and 30 s. In
 Seedance 2.5's place: the same frames, references and sound, about 9% dearer, slower, and
-no 480p, which stays Seedance 2.5 Draft's. Its 1080p comes as
-10-bit HEVC and is stored as H.264 (``encode.playable``). It makes 4K too, which we do not offer."""
+no 480p. Its 1080p comes as 10-bit HEVC and is stored as H.264 (``encode.playable``). It makes 4K too, which we do not offer."""
 
 from decimal import Decimal
 

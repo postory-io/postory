@@ -20,10 +20,11 @@ export function ComposerToolbar({ c }: { c: ComposerView }) {
   const intl = useIntl()
   const {
     variantConnectors, effectivePartsFor, displayedContent, assistantBusy,
-    ghostEligible, ghostDisabledReason, newPostIsGhost, patchConnectionPlatformSettings,
+    ghostEligible, ghostDisabledReason, settingsForConnection, patchConnectionPlatformSettings,
     composerConnector, assistantOpen, setAssistantOpen, setActiveCopyTarget,
     setSharedCopyPinned, channels, pendingChannelIds, nothingToSchedule, isChannelLocked, shortenForChannel,
   } = c
+  const isGhost = !!composerConnector && settingsForConnection(composerConnector.id).isGhost
   // Nothing ticked yet: one chip per network the user can post to, so the
   // limits show before a channel is picked.
   // An opened post whose deliveries still load counts its own saved channels;
@@ -64,16 +65,16 @@ export function ComposerToolbar({ c }: { c: ComposerView }) {
               <span className="inline-flex">
                 <Button
                   type="button"
-                  variant={newPostIsGhost ? "secondary" : "ghost"}
+                  variant={isGhost ? "secondary" : "ghost"}
                   size="sm"
-                  aria-pressed={newPostIsGhost}
+                  aria-pressed={isGhost}
                   data-testid="composer-ghost"
                   disabled={!!ghostDisabledReason}
                   onClick={() => patchConnectionPlatformSettings(composerConnector.id, {
-                    isGhost: !newPostIsGhost,
-                    ...(!newPostIsGhost ? { topicTag: null } : {}),
+                    isGhost: !isGhost,
+                    ...(!isGhost ? { topicTag: null } : {}),
                   })}
-                  className={cn("h-8 gap-1.5 px-2 text-xs", !newPostIsGhost && "text-muted-foreground")}
+                  className={cn("h-8 gap-1.5 px-2 text-xs", !isGhost && "text-muted-foreground")}
                 >
                   <LuGhost className="size-4" />
                   {intl.formatMessage({ id: "composer.toolbar.ghost", defaultMessage: "Ghost post" })}

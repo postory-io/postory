@@ -73,27 +73,9 @@ def test_post_register_with_malformed_body_is_400_not_500(client, body):
 
 
 # --------------------------------------------------------------------------- #
-# The move off /api/mcp (clean cut). Against the real
-# app.main wiring — the ordering between the internal routers, the /mcp mount
-# and everything else is only real there.
+# Against the real app.main wiring — the ordering between the internal routers,
+# the /mcp mount and everything else is only real there.
 # --------------------------------------------------------------------------- #
-@pytest.mark.parametrize("path", [
-    "/api/mcp", "/api/mcp/", "/api/mcp/register", "/api/mcp/token",
-    "/.well-known/oauth-protected-resource/api/mcp",
-    "/.well-known/oauth-authorization-server/api/mcp",
-])
-def test_old_public_mcp_surface_no_longer_answers(client, path):
-    method = client.get if path.startswith("/.well-known") else client.post
-    resp = method(path, follow_redirects=False)
-    assert resp.status_code in (404, 405), (path, resp.status_code, resp.text)
-    assert "www-authenticate" not in resp.headers
-
-
-def test_bare_options_on_the_old_mcp_path_is_not_answered_by_the_mcp_guard(client):
-    """The CORS guard's 204 covers the MCP surface only, not the dead path."""
-    assert client.options("/api/mcp/register").status_code != 204
-
-
 @pytest.mark.parametrize("path", ["/mcp", "/mcp/"])
 def test_new_mcp_endpoint_challenges_without_redirect(client, path):
     resp = client.post(path, json={}, follow_redirects=False)

@@ -22,7 +22,6 @@ from app.agents.graph.pipeline import dispatch
 from app.agents.graph.pipeline.briefs import ADD_TO_POST_RULES, build_brief
 from app.agents.graph.pipeline.kept_words import changed_words_feedback, kept_words_note
 from app.agents.graph.pipeline.planner import normalize_plan
-from app.agents.graph.pipeline.planner_prompt import _PLANNER_INSTRUCTION
 from app.agents.graph.pipeline.schemas import PostPlan
 from app.agents.graph.pipeline.turn_notes import turn_notes
 from app.agents.shared.constants import RECREATE_INTENT
@@ -83,12 +82,6 @@ async def test_off_mode_planner_records_an_explicit_web_ask(source):
 async def test_assist_mode_research_line_is_unchanged(source):
     payload = await _plan_payload(_context_state("research X", studio_source=source))
     assert "Research: web search is available when the user explicitly asks for it." in payload
-
-
-def test_planner_prompt_names_the_off_mode_and_the_add_only_rule():
-    assert "OFF, set it the same way for an explicit ask" in _PLANNER_INSTRUCTION
-    assert "## Adding to the SELECTED post" in _PLANNER_INSTRUCTION
-    assert '"rewrite this punchier"' in _PLANNER_INSTRUCTION
 
 
 # --- research off: the note --------------------------------------------------
@@ -370,10 +363,6 @@ def test_a_pure_remove_stays_one(plan):
 
 
 # --- r2: an off-mode web ask on a facts-dependent topic asks first, free -------
-
-def test_planner_decides_facts_as_if_an_off_mode_query_were_unset():
-    assert "except when the input says research is OFF" in _PLANNER_INSTRUCTION
-    assert "decided exactly as if it were unset" in _PLANNER_INSTRUCTION
 
 
 async def test_off_mode_research_line_names_facts_question():

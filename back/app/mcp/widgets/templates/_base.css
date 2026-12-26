@@ -265,6 +265,7 @@ html[data-theme="dark"] {
 .pk-net-linkedin { background: var(--net-linkedin); }
 .pk-net-mastodon { background: var(--net-mastodon); }
 .pk-net-pinterest { background: var(--net-pinterest); }
+.pk-net-snapchat { background: var(--net-snapchat); color: var(--net-snapchat-ink); }
 .pk-net-google_business { background: var(--net-google-business); }
 .pk-net-youtube { background: var(--net-youtube); }
 .pk-net-telegram { background: var(--net-telegram); }

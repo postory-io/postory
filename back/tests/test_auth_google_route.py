@@ -13,11 +13,13 @@ test sets it on the module directly; the ID-token path is faked at
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
+from google.auth.exceptions import TransportError
 
 import app.services.auth as auth_svc
 from app.config import settings
@@ -396,3 +398,39 @@ def test_google_unverified_email_must_not_take_over_password_account(client, db,
     )
     r = _post(client)
     assert r.status_code == 401
+
+
+# --------------------------------------------------------------------------- #
+# The ID-token branch fetches Google's certificates before it reads the token
+# --------------------------------------------------------------------------- #
+def test_google_id_token_is_verified_off_the_event_loop(client, db, monkeypatch):
+    _configure(monkeypatch)
+    on_loop = []
+
+    def verify(token, request, audience):
+        try:
+            asyncio.get_running_loop()
+            on_loop.append(True)
+        except RuntimeError:
+            on_loop.append(False)
+        assert (request.keywords, audience) == ({"timeout": 10}, CLIENT_ID)
+        raise ValueError("Wrong number of segments")
+
+    monkeypatch.setattr(auth_svc.id_token, "verify_oauth2_token", verify)
+    assert _post(client, token="x").status_code == 401
+    assert on_loop == [False]
+
+
+def test_google_outage_on_the_id_token_branch_is_a_401_and_an_alarm(client, db, monkeypatch, caplog):
+    _configure(monkeypatch)
+    refused = []
+    monkeypatch.setattr(auth_svc.signup_refusals, "google_login_refused", refused.append)
+
+    def verify(*_a, **_kw):
+        raise TransportError("Could not fetch certificates")
+
+    monkeypatch.setattr(auth_svc.id_token, "verify_oauth2_token", verify)
+    with caplog.at_level("ERROR"):
+        assert _post(client).status_code == 401
+    assert [getattr(r, "failure_kind", None) for r in caplog.records].count("google_tokeninfo_failed") == 1
+    assert refused == []  # an outage of Google's is no bad token

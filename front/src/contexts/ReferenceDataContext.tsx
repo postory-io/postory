@@ -37,6 +37,10 @@ export const ReferenceDataContext = createContext<
  */
 export const ReferenceDataLoadContext = createContext<() => void>(() => {});
 
+/** While the page has no catalogue and its read failed: read again this often, and never sooner than the gap. */
+export const FAILED_READ_RETRY_MS = 20_000;
+export const FAILED_READ_GAP_MS = 3_000;
+
 interface ReferenceDataProviderProps {
   children: React.ReactNode;
 }
@@ -60,6 +64,8 @@ export function ReferenceDataProvider({
   const quietReload = useRef<Promise<void> | null>(null);
   const previousScope = useRef(scope);
   const readGeneration = useRef(0);
+  // When the last read failed with no catalogue to show; null while one runs or there is one.
+  const failedAt = useRef<number | null>(null);
 
   // Remove disabled providers in the same render; a pending catalogue read cannot re-enable them.
   const visibleData = useMemo(() => {
@@ -75,6 +81,7 @@ export function ReferenceDataProvider({
 
   const loadData = useCallback(async () => {
     const generation = ++readGeneration.current;
+    failedAt.current = null;
     setIsLoading(true);
     setError(null);
 
@@ -85,6 +92,7 @@ export function ReferenceDataProvider({
       setData(freshData);
     } catch (err) {
       if (generation !== readGeneration.current) return;
+      if (!dataRef.current) failedAt.current = Date.now();
       setError(
         err instanceof Error ? err.message : "Failed to load reference data"
       );
@@ -138,11 +146,37 @@ export function ReferenceDataProvider({
     return () => window.removeEventListener("focus", onFocus);
   }, [hasSections, reloadQuietly]);
 
-  const ensureLoaded = useCallback(() => {
-    if (hasRequestedInitialLoad.current) return;
-    hasRequestedInitialLoad.current = true;
+  const retryFailed = useCallback(() => {
+    if (failedAt.current === null || Date.now() - failedAt.current < FAILED_READ_GAP_MS) return;
     void loadData();
   }, [loadData]);
+
+  // The first read failed (a weak connection, a short outage): without a catalogue the chat has
+  // no message box, so it is read again once the page or the connection is back, and now and then.
+  const hasFailed = !data && !isLoading && error !== null;
+  useEffect(() => {
+    if (!hasFailed) return;
+    const retry = () => { if (document.visibilityState !== "hidden") retryFailed(); };
+    const timer = window.setInterval(retry, FAILED_READ_RETRY_MS);
+    window.addEventListener("focus", retry);
+    window.addEventListener("online", retry);
+    document.addEventListener("visibilitychange", retry);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", retry);
+      window.removeEventListener("online", retry);
+      document.removeEventListener("visibilitychange", retry);
+    };
+  }, [hasFailed, retryFailed]);
+
+  const ensureLoaded = useCallback(() => {
+    if (hasRequestedInitialLoad.current) {
+      retryFailed();
+      return;
+    }
+    hasRequestedInitialLoad.current = true;
+    void loadData();
+  }, [loadData, retryFailed]);
 
   const value = useMemo(
     () => ({ data: visibleData, isLoading, error, refresh, reloadQuietly }),

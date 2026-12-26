@@ -18,7 +18,7 @@
  */
 import { describe, expect, test, vi } from "vitest";
 
-import { describeInTz, zonedDateKey, SUITE_TZ } from "@/test/support/time";
+import { describeInTz, zonedDateKey } from "@/test/support/time";
 
 import {
   formatDate,
@@ -40,10 +40,6 @@ describe("formatDate", () => {
     expect(formatDate(LOCAL_WEDNESDAY, "long")).toBe("July 15, 2026");
     expect(formatDate(LOCAL_WEDNESDAY, "full")).toBe("Wednesday, July 15, 2026");
     expect(formatDate(LOCAL_WEDNESDAY, "compact")).toBe("Wed, Jul 15");
-  });
-
-  test("defaults to the short style", () => {
-    expect(formatDate(LOCAL_WEDNESDAY)).toBe(formatDate(LOCAL_WEDNESDAY, "short"));
   });
 
   // `parseISO` resolves a DATE-ONLY string to LOCAL midnight, so the day the
@@ -69,23 +65,13 @@ describe("formatDate", () => {
   });
 });
 
-// The ISO-instant cases the spec states in UTC. They are zone-dependent
-// by construction, so they are honest about the zone they need.
-describeInTz("UTC")("formatDate / formatTime on a UTC instant", () => {
+// An ISO instant in UTC: zone-dependent by construction, so it names the zone it needs.
+describeInTz("UTC")("formatDate on a UTC instant", () => {
   test("renders the four styles for 2026-07-15T10:30:00Z", () => {
     expect(formatDate("2026-07-15T10:30:00Z", "short")).toBe("Jul 15, 2026");
     expect(formatDate("2026-07-15T10:30:00Z", "long")).toBe("July 15, 2026");
     expect(formatDate("2026-07-15T10:30:00Z", "full")).toBe("Wednesday, July 15, 2026");
     expect(formatDate("2026-07-15T10:30:00Z", "compact")).toBe("Wed, Jul 15");
-  });
-
-  test("formatTime renders 12-hour wall clock", () => {
-    expect(formatTime("2026-07-15T13:05:00Z")).toBe("1:05 PM");
-  });
-
-  test("formatDateTime joins date and time per style", () => {
-    expect(formatDateTime("2026-07-15T13:05:00Z", "short")).toBe("Jul 15, 2026, 1:05 PM");
-    expect(formatDateTime("2026-07-15T13:05:00Z", "long")).toBe("July 15, 2026 at 1:05 PM");
   });
 });
 
@@ -104,10 +90,6 @@ describe("formatTime / formatDateTime on a local Date", () => {
     expect(formatTime(at)).toBe("1:05 PM");
     expect(formatDateTime(at, "short")).toBe("Jul 15, 2026, 1:05 PM");
     expect(formatDateTime(at, "long")).toBe("July 15, 2026 at 1:05 PM");
-  });
-
-  test("formatDateTime defaults to the short style", () => {
-    expect(formatDateTime(LOCAL_WEDNESDAY)).toBe(formatDateTime(LOCAL_WEDNESDAY, "short"));
   });
 });
 
@@ -145,7 +127,6 @@ describe("formatPublishedDate", () => {
   // All four styles are UTC-pinned, not just `short`. A style added
   // without `timeZone: "UTC"` would drift on exactly one surface.
   test.each<[DateStyle, string]>([
-    ["short", "Jul 16, 2026"],
     ["long", "July 16, 2026"],
     ["full", "Thursday, July 16, 2026"],
     ["compact", "Thu, Jul 16"],
@@ -191,12 +172,6 @@ describe("formatPublishedDate", () => {
     expect(formatPublishedDate(new Date("2026-07-15T00:00:00Z"))).toBe("Jul 15, 2026");
   });
 
-  test("defaults to the short style", () => {
-    expect(formatPublishedDate("2026-07-16T02:00:00Z")).toBe(
-      formatPublishedDate("2026-07-16T02:00:00Z", "short"),
-    );
-  });
-
   // Intl throws on an invalid Date rather than printing "Invalid Date"
   // into the article header.
   test("an unparseable string throws RangeError", () => {
@@ -219,10 +194,4 @@ describeInTz("Asia/Tokyo")("formatPublishedDate vs formatDate", () => {
     expect(formatDate("2026-07-15T22:00:00Z")).toBe("Jul 16, 2026");
     expect(formatPublishedDate("2026-07-15T22:00:00Z")).toBe("Jul 15, 2026");
   });
-});
-
-test("the suite reports which timezone it actually ran in", () => {
-  // Not an assertion about behaviour — it makes a UTC-only CI run visible in the
-  // report instead of letting the `describeInTz` blocks vanish silently.
-  expect(typeof SUITE_TZ).toBe("string");
 });

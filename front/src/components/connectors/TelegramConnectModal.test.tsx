@@ -36,6 +36,13 @@ function connectStarts(kinds: string[]) {
   );
 }
 
+/** The 2.5 s between two polls, cut short; every other interval runs as it is. */
+function pollSoon() {
+  const real = globalThis.setInterval;
+  vi.spyOn(globalThis, "setInterval").mockImplementation(((run: () => void, ms?: number) =>
+    real(run, ms === 2500 ? 50 : ms)) as typeof setInterval);
+}
+
 describe("Telegram connect drawer", () => {
   it("shows a channel's two links, then a group's one, each with a fresh token", async () => {
     const kinds: string[] = [];
@@ -60,6 +67,7 @@ describe("Telegram connect drawer", () => {
   });
 
   it("hands the connection over once the bot's webhook connected the chat", async () => {
+    pollSoon();
     connectStarts([]);
     server.use(http.get(api("/api/accounts/telegram/connect/:token"), () =>
       HttpResponse.json({
@@ -73,12 +81,13 @@ describe("Telegram connect drawer", () => {
       <PlatformConnectModal platform="telegram" open onOpenChange={onOpenChange} onConnected={onConnected} />,
     );
 
-    await waitFor(() => expect(onConnected).toHaveBeenCalledTimes(1), { timeout: 8000 });
+    await waitFor(() => expect(onConnected).toHaveBeenCalledTimes(1));
     expect(onConnected.mock.calls[0][0]).toMatchObject({ id: "c1", platform: "telegram" });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it("names the held chat and who added it, and connects only with the code from Telegram", async () => {
+    pollSoon();
     connectStarts([]);
     server.use(http.get(api("/api/accounts/telegram/connect/:token"), () =>
       HttpResponse.json({
@@ -105,7 +114,7 @@ describe("Telegram connect drawer", () => {
     const onConnected = vi.fn();
     renderWithProviders(<PlatformConnectModal platform="telegram" open onOpenChange={() => {}} onConnected={onConnected} />);
 
-    expect(await screen.findByText(/connect team news\?/i, undefined, { timeout: 8000 })).toBeInTheDocument();
+    expect(await screen.findByText(/connect team news\?/i)).toBeInTheDocument();
     expect(screen.getByText(/added in telegram by vic @vic/i)).toBeInTheDocument();
     const input = screen.getByRole("textbox", { name: /code from telegram/i });
     await userEvent.type(input, "654321");
@@ -121,12 +130,13 @@ describe("Telegram connect drawer", () => {
   });
 
   it("says why the connect failed, by its code, and offers a retry", async () => {
+    pollSoon();
     connectStarts([]);
     server.use(http.get(api("/api/accounts/telegram/connect/:token"), () =>
       HttpResponse.json({ state: "failed", code: "bot_cannot_post", connection: null })));
     renderWithProviders(<PlatformConnectModal platform="telegram" open onOpenChange={() => {}} />);
 
-    expect(await screen.findByText(/the bot can't post there/i, undefined, { timeout: 8000 })).toBeInTheDocument();
+    expect(await screen.findByText(/the bot can't post there/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
   });
 });

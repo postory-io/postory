@@ -159,6 +159,21 @@ def _resolve_model_state(db, model: Optional[ModelOption]) -> Optional[dict]:
     return _default_state(db, default)
 
 
+def turn_model_state(db, current) -> Optional[dict]:
+    """The session's ``models`` for a turn sent with no model of its own (the API, an AI app, a feed), when it
+    changes: a chat with none, or one the system chose, takes today's default, so its gate, its agents and its
+    bill read one model. None: it stays (a pick, or already the default)."""
+    current = current if isinstance(current, dict) and current.get("slug") else None
+    if current and current.get("picked"):
+        return None
+    if current:
+        fresh = _resolve_model_state(db, ModelOption(
+            slug=current["slug"], name=current.get("name") or current["slug"], picked=False))
+        return fresh if fresh and fresh["slug"] != current["slug"] else None
+    default = default_chat_model_slug(_enabled_model_slugs(db))
+    return _default_state(db, default) if default else None
+
+
 def _default_state(db, slug: str) -> dict:
     name = local_ai.name_of(slug) or db.query(AIModel.name).filter(AIModel.slug == slug).scalar() or slug
     return {"slug": slug, "name": name, "picked": False}

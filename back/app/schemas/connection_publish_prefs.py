@@ -1,7 +1,7 @@
 """An account's publish prefs — today its finisher (``connection_publish_prefs``)."""
 
 import uuid
-from typing import Optional
+from typing import Any, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -22,6 +22,9 @@ class PublishPrefsResponse(BaseModel):
     finisher_text: Optional[str] = None
     finisher_delay_seconds: Optional[int] = None
     finisher_min_parts: int = 2
+    #: What the owner chose here the last time they published, for the settings that start at it
+    #: (``x-postory-remembered``, ``services/publish/remembered``); {} before the first time.
+    last_settings: dict[str, Any] = Field(default_factory=dict)
 
 
 class PublishPrefsUpdate(BaseModel):

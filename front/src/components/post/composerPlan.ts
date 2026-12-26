@@ -219,8 +219,9 @@ export function reconcilePlan(source: PlanSource, base: Plan, current: PlanState
   const removed = new Set([...base.selected].filter((id) => !current.selected.has(id)))
   const selected = new Set([...fresh.selected].filter((id) => !removed.has(id)))
   // A channel the user ticked is theirs — one kept unplanned is planned again —
-  // but never one the post already went to directly.
-  const readded = added.filter((id) => !fresh.direct.has(id))
+  // and one the post went to directly goes again only if that was known when they
+  // ticked it (it would be sent twice for a Publish now made elsewhere meanwhile).
+  const readded = added.filter((id) => !fresh.direct.has(id) || base.direct.has(id))
   for (const id of readded) selected.add(id)
   // One the user took off the post in this opening leaves it, its row gone or not.
   const kept = new Set([...fresh.kept].filter((id) => !readded.includes(id) && !removed.has(id)))

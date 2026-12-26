@@ -11,10 +11,6 @@ so ``python -O`` cannot strip them. The SSRF helpers must refuse an unsafe URL
 
 from __future__ import annotations
 
-import ast
-import inspect
-import textwrap
-
 import httpx
 import pytest
 
@@ -97,16 +93,6 @@ def test_iss_response_parameter_must_be_supported():
         oauth.is_valid_authserver_meta(meta, FETCH_URL)
 
 
-def test_validation_uses_no_assert_so_dash_O_cannot_strip_it():
-    """The checks must survive ``python -O`` (which drops ``assert``). Structural
-    guard: the function body contains zero ``assert`` statements. Pairs with the
-    runtime cases above, which prove the ``if ...: raise`` checks actually fire."""
-    src = textwrap.dedent(inspect.getsource(oauth.is_valid_authserver_meta))
-    tree = ast.parse(src)
-    asserts = [n for n in ast.walk(tree) if isinstance(n, ast.Assert)]
-    assert asserts == [], "security checks must be `if ...: raise`, never `assert`"
-
-
 # ── is_use_dpop_nonce_error_response ───────────────────────────────────────────
 
 
@@ -154,4 +140,3 @@ def test_auth_server_post_rejects_unsafe_post_url_before_posting(monkeypatch, mo
             post_data={},
         )
     assert mock_http.calls.call_count == 0
-

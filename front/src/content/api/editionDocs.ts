@@ -8,7 +8,7 @@ import { SITE_URL } from "@/edition/site";
  */
 export const SALE_ONLY_ERRORS: ReadonlySet<string> = new Set([
   "credit_limit", "budget_exceeded", "quote_changed", "plan_limit", "trial_limit", "plan_required", "subscription_required", "plan_not_active",
-  "storage_not_active", "channels_not_active", "connection_suspended", "publishing_limit", "scheduled_posts_limit",
+  "storage_not_active", "connection_suspended", "publishing_limit", "scheduled_posts_limit",
 ]);
 
 /** What each of those refusals means, on the errors page of a server that answers them: none here. */

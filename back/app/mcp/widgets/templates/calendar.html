@@ -221,6 +221,7 @@
   var state = null;      // the first payload (its args, tz, account, links)
   var pool = [];         // the slots it and its "Load more" pages brought
   var weeks = {};        // weekStart -> the slots a week's own read brought
+  var cut = {};          // weekStart -> true: that read left posts out (the server's row limit)
   var weekStart = null;
   var busy = false;
   var paging = false;
@@ -399,6 +400,7 @@
     B.callTool("list_scheduled", weekArgs(start)).then(function (p) {
       busy = false;
       weeks[start] = slotsOf(adopt(p));
+      cut[start] = !!p.has_more;
       if (weekStart === start) render();
     }, function () {
       busy = false;
@@ -762,6 +764,8 @@
     if (problem) note = el("p", "cal-note is-bad", problem);
     else if (pooled && state.has_more && !(state.next_cursor && B.canCall()))
       note = el("p", "cal-note", "Showing the first posts only — open the calendar for the rest.");
+    else if (!pooled && cut[weekStart])
+      note = el("p", "cal-note", "This week has more posts than fit here. Open the calendar for all of them.");
     var foot = null;
     if (pooled && state.has_more && state.next_cursor && B.canCall()) {
       foot = el("div", "cal-foot");
@@ -852,6 +856,7 @@
       state = adopt(p);
       pool = slotsOf(state);
       weeks = {};
+      cut = {};
       busy = false;
       problem = "";
       weekStart = firstWeek();

@@ -170,6 +170,9 @@ async def run_repeat(ctx: Any, action: RepeatAction, made: dict) -> AsyncIterato
         nxt = _local(repeat.get("next_occurrence_at_local"))
         text = (f"{where.capitalize()} repeats {said} now{f' until {last}' if last else ''}: each copy is a new "
                 f"post on the same accounts{f', the next one {nxt}' if nxt else ''}.")
+        if repeat.get("paused_by_post_id"):
+            text += " It's paused now: its latest copy is a draft that isn't scheduled. Schedule or delete that draft " \
+                    "and the next copies follow."
         if repeat.get("warnings"):
             text += " X refuses a post identical to a recent one, so a copy on X may be refused."
     yield ActionResult(ok=True, noop=True, text=await _said(state, text))

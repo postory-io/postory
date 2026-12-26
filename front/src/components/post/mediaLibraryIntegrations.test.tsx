@@ -1,9 +1,9 @@
 /**
  * Media library plan stage 5 — the library where a post is
- * made: From library in the Studio card's thread parts and the Drafts card,
- * Save to library on an attachment the library lacks, the expired tile's ways
- * out (Remove, Re-upload, Restore from library) in the gallery, the composer
- * and a failed Scheduled card, and the picker keeping the composer's rules.
+ * made: From library in the Studio card's thread parts, Save to library on an
+ * attachment the library lacks, the expired tile's ways out (Remove, Re-upload,
+ * Restore from library) in the gallery, the composer and a failed Scheduled
+ * card, and the picker keeping the composer's rules.
  * Judged on the wire (MSW).
  */
 import { afterEach, vi } from "vitest";
@@ -40,6 +40,7 @@ import { PostThreadSlot } from "@/components/post/PostThreadSlot";
 import { resetPostLabelsCache } from "@/components/labels/usePostLabels";
 import { resetPostFailureGroups } from "@/components/post/PostFailureGroupSource";
 import { transformPost } from "@/services/posts";
+import { listCardVocabulary } from "@/app/[lang]/(protected)/calendar/_lib/list/listCardVocabulary";
 import { backendPost, backendPostMedia } from "@/test/factories/backend";
 import { makeXConnector } from "@/test/factories/connectors";
 import { makePost, makePostMedia, makeVideoMedia } from "@/test/factories/posts";
@@ -133,25 +134,6 @@ describe("From library where posts are made", () => {
     expect(parts[1].mediaIds).toEqual(["m-copy"]);
     expect(analytics.capture).toHaveBeenCalledWith("library_opened", { surface: "studio_thread" });
     expect(analytics.capture).toHaveBeenCalledWith("library_attach", { surface: "studio_thread", count: 1 });
-  });
-
-  it("a Drafts card adds the picked file to its post", async () => {
-    const user = setup();
-    const requests = captureRequests();
-    const x = makeXConnector({ platform_username: "alice" });
-    const post = makePost({ content: "hello", socialConnectionId: x.id });
-    libraryHolds(libraryAsset("a1", { file_name: "beach.jpg" }));
-    server.use(http.post(api(`/api/posts/${post.id}/media/from-library`), () =>
-      HttpResponse.json(backendMedia("m-copy", { asset_id: "a1" }))));
-    renderWith(<PostCard post={post} currentStatus="draft" onPostChange={vi.fn()} connectors={[x]} />, {
-      auth: true, referenceData: true,
-    });
-
-    await pickFromLibrary(user, /^beach\.jpg/);
-
-    expect(await screen.findByTestId("media-item")).toHaveAttribute("data-media-id", "m-copy");
-    const [attach] = await requests.matching(`/api/posts/${post.id}/media/from-library`);
-    expect(attach.jsonBody).toEqual({ asset_id: "a1" });
   });
 });
 
@@ -343,7 +325,7 @@ describe("an expired attachment", () => {
     const x = makeXConnector({ platform_username: "alice" });
     const post = makePost({ content: "hello", socialConnectionId: x.id, media: [expired] });
     server.use(http.delete(api(`/api/posts/${post.id}/media/m-old`), () => new HttpResponse(null, { status: 204 })));
-    renderWith(<PostCard post={post} currentStatus="scheduled" onPostChange={vi.fn()} connectors={[x]} />, {
+    renderWith(<PostCard post={post} currentStatus="scheduled" onPostChange={vi.fn()} connectors={[x]} vocabulary={listCardVocabulary(post, undefined, [x], "scheduled")} />, {
       auth: true, referenceData: true,
     });
 
@@ -380,7 +362,7 @@ describe("Re-upload over an expired video", () => {
     const x = makeXConnector({ platform_username: "alice" });
     const post = makePost({ content: "hello", socialConnectionId: x.id, media: [expiredVideo] });
     server.use(http.delete(api(`/api/posts/${post.id}/media/m-old`), () => new HttpResponse(null, { status: 204 })));
-    renderWith(<PostCard post={post} currentStatus="draft" onPostChange={vi.fn()} connectors={[x]} />, {
+    renderWith(<PostCard post={post} currentStatus="draft" onPostChange={vi.fn()} connectors={[x]} vocabulary={listCardVocabulary(post, undefined, [x], "draft")} />, {
       auth: true, referenceData: true,
     });
 
@@ -423,14 +405,14 @@ describe("Re-upload over an expired video", () => {
     await reuploadsTheVideo("p-thread");
   });
 
-  it("the badge on the upload button counts only what the post still holds", async () => {
+  it("the Add media count holds only what the post still holds", async () => {
     const x = makeXConnector({ platform_username: "alice" });
     const post = makePost({ content: "hello", socialConnectionId: x.id, media: [expiredVideo, makePostMedia({ id: "m-live" })] });
-    renderWith(<PostCard post={post} currentStatus="draft" onPostChange={vi.fn()} connectors={[x]} />, {
+    renderWith(<PostCard post={post} currentStatus="draft" onPostChange={vi.fn()} connectors={[x]} vocabulary={listCardVocabulary(post, undefined, [x], "draft")} />, {
       auth: true, referenceData: true,
     });
 
     await screen.findByTestId("media-expired");
-    expect(screen.getByRole("button", { name: "Add media" })).toHaveTextContent(/^1$/);
+    expect(screen.getByTestId("post-card-add-media")).toHaveTextContent(/^1\//);
   });
 });

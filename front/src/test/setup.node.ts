@@ -1,21 +1,10 @@
 /**
  * Setup for the `node` vitest project — the DOM-free half of the suite.
  *
- * Why this file exists: `environment: "jsdom"` was applied to every test file,
- * including pure-logic ones that never touch the DOM. Measured on a probe of 24
- * files containing nothing but `expect(1+1).toBe(2)`, jsdom construction cost
- * 383 s of thread time against 226 ms for `node` — and the suite pays that per
- * file, because each file gets a fresh environment.
- *
- * This is `setup.ts` with every DOM-dependent line removed: no `jest-dom`
- * matchers, no Testing Library `cleanup()`, no `window`/`Element` polyfills, no
- * `localStorage`. What remains is the part a pure-logic test can still depend
- * on — MSW, and the two module mocks — so a service test that happens to fetch
- * or to import a module that pulls `next/navigation` keeps working.
- *
- * A file that turns out to need the DOM fails loudly here (`window is not
- * defined`) rather than silently degrading. Move it back to the jsdom project by
- * deleting its entry from NODE_PROJECT_FILES in vitest.config.mts.
+ * This is `setup.ts` with every DOM-dependent line removed: no `jest-dom` matchers, no Testing Library `cleanup()`,
+ * no `window`/`Element` polyfills, no `localStorage`. What remains is the part a pure-logic test can still depend
+ * on: MSW, and the two module mocks. vitest.config.mts says which files run here and what to do with one that
+ * turns out to need the DOM.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 
@@ -84,6 +73,7 @@ vi.mock("@/lib/analytics", () => ({
     opt_in_capturing: vi.fn(), opt_out_capturing: vi.fn(),
     has_opted_in_capturing: vi.fn(), has_opted_out_capturing: vi.fn(),
     startSessionRecording: vi.fn(), stopSessionRecording: vi.fn(), sessionRecordingStarted: vi.fn(),
+    isFeatureEnabled: vi.fn(),
     set_config: vi.fn(), get_session_id: vi.fn(), config: {},
     __loaded: false,
   },

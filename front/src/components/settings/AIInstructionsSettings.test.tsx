@@ -215,3 +215,21 @@ describe("AI instructions cap (S-cap)", () => {
     expect(await screen.findByText("Not saved: keep it to 2,000 characters.")).toBeInTheDocument();
   });
 });
+
+it("a failed load shows no empty form to type into, and Retry brings the saved text", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  let failing = true;
+  serve(prefs());
+  server.use(http.get(URL, () => (failing ? HttpResponse.json({ detail: "down" }, { status: 500 }) : undefined)));
+  const requests = captureRequests();
+  renderWithAuth(<AIInstructionsSettings />);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Failed to load AI instructions");
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  failing = false;
+  await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+  const [, writer] = await screen.findAllByRole("textbox");
+  expect(writer).toHaveValue("be brief");
+  expect(await puts(requests)).toHaveLength(0);
+});

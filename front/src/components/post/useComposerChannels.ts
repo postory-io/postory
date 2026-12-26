@@ -5,13 +5,15 @@ import { accountTarget, reconnectChannel } from "@/components/connectors/reconne
 import {
   MAX_DRAFT_ACCOUNTS, MAX_POST_CHANNELS, channelConnectors, channelState, openChannelSettings,
 } from "@/components/post/composerChannels"
-import { isBulkRetimable, isDeliveredHistory, isScheduleWrite, isSettledDelivery, scheduleToIso } from "@/components/post/composerScheduleDiff"
+import { goesAgain, isBulkRetimable, isDeliveredHistory, isScheduleWrite, isSentDelivery, isSettledDelivery, sameScheduleInstant, scheduleToIso } from "@/components/post/composerScheduleDiff"
+import { getDefaultSchedule, isoToSchedule } from "@/components/post/composerScheduleSeed"
 import { savedPostMembers } from "@/components/post/composerPlan"
 import type { AccountSchedule } from "@/components/post/accountSchedule"
 import type { ComposerScheduleControlsStage } from "@/components/post/composerContext"
 import type { ConnectorResponse } from "@/types/connector"
 import type { PartInput } from "@/types/post"
-import { accountLabel, platformName } from "@/lib/platformNames"
+import { resolveAccountParts } from "@/lib/accountParts"
+import { accountLabel } from "@/lib/platformNames"
 
 /**
  * The channel row and what hangs off it: ticking a channel is choosing a
@@ -24,7 +26,7 @@ import { accountLabel, platformName } from "@/lib/platformNames"
 export function useComposerChannels(ctx: ComposerScheduleControlsStage) {
   const intl = useIntl()
   const {
-    open, initialPost, connectors, variantConnectionIds, existingRows, selectedScheduleAccounts,
+    open, initialPost, connectors, postConnectionIds, existingRows, selectedScheduleAccounts,
     setSelectedScheduleAccounts, selectedPublishAccounts, setSelectedPublishAccounts, schedules,
     setSchedules, deliveryTime, setDeliveryTime, perChannelTimes, setPerChannelTimes, setEventDate,
     setHasPendingEdits, toggleScheduleAccountAt, preserveExistingScheduleModes, contentOverrides,
@@ -38,8 +40,8 @@ export function useComposerChannels(ctx: ComposerScheduleControlsStage) {
   const maxChannels = sessionId ? MAX_DRAFT_ACCOUNTS : MAX_POST_CHANNELS
 
   const channels = useMemo(
-    () => channelConnectors(connectors, variantConnectionIds),
-    [connectors, variantConnectionIds],
+    () => channelConnectors(connectors, postConnectionIds),
+    [connectors, postConnectionIds],
   )
   // An opened post whose deliveries are still being read: the channels it was
   // saved for, shown ticked but pending — nothing to click till its plan lands
@@ -49,8 +51,8 @@ export function useComposerChannels(ctx: ComposerScheduleControlsStage) {
     [initialPost, planResolved, channels],
   )
   // An account the post went to directly, or is going to (a Publish now, no
-  // row of its own): shown published or publishing and locked, never planned
-  // again from here — read from the post's delivery facts, not its target marks.
+  // row of its own): shown published or publishing, planned again only when the
+  // user picks it — read from the post's delivery facts, not its target marks.
   const directState = (id: string) => {
     if (existingRows[id]) return null
     if (initialPost?.deliveredConnectionIds?.includes(id)) {
@@ -64,20 +66,26 @@ export function useComposerChannels(ctx: ComposerScheduleControlsStage) {
   const stateOf = (connector: ConnectorResponse) =>
     (deliveredHeld(connector.id) ? directState(connector.id) : null)
       ?? channelState(connector, existingRows[connector.id])
-  /** A delivery already out (or going out) stays part of the post: its channel can't be unticked. */
+  /** A delivery already out (or going out) stays part of the post, picked to go out again or not. */
   const isLocked = (id: string) => {
     const row = existingRows[id]
     return (!!row && isSettledDelivery(row.status)) || deliveredHeld(id)
   }
+  /** The post already went there and this save sends it nothing more: its avatar keeps its check, not the ring. */
+  const isSent = (id: string) => isLocked(id) && (deliveredHeld(id)
+    ? !postConnectionIds.has(id)
+    : isSentDelivery(existingRows[id], schedules[id]))
+  /** It already went there and goes there once more: ticked by the user, and said beside the row. */
+  const goesOutAgain = (id: string) => isLocked(id) && !isSent(id)
   /**
-   * A selected channel the footer's one time moves: a new destination, or a
-   * delivery still planned. A cancelled, skipped, failed or reminded one keeps
+   * A selected channel the footer's one time moves: a new destination, one
+   * picked to go out again, or a delivery still planned. A cancelled, skipped, failed or reminded one keeps
    * its time until the user re-times that row itself.
    */
   const timeEditable = (id: string) => {
     if (!selectedScheduleAccounts.has(id)) return false
     const row = existingRows[id]
-    return !row || isBulkRetimable(row.status)
+    return !row || isBulkRetimable(row.status) || goesAgain(row, schedules[id])
   }
 
   /* ─── Versions ─── */
@@ -103,8 +111,13 @@ export function useComposerChannels(ctx: ComposerScheduleControlsStage) {
     [...versionedCopyIds].filter((id) => versionBases[id] !== undefined && versionBases[id] !== sharedKey),
   )
 
-  const copyOfShared = (): { content?: string; parts?: PartInput[] } => isThread
-    ? { parts: canonicalParts().map((part) => ({ content: part.content, mediaIds: part.mediaIds })) }
+  /** What the channel sends now: every part, or part 1 alone where the network posts one part (LinkedIn), or its save
+   *  is refused for the parts it never takes. */
+  const copyOfShared = (id: string): { content?: string; parts?: PartInput[] } => isThread
+    ? {
+      parts: resolveAccountParts(canonicalParts(), {}, connectors.find((item) => item.id === id)?.platform)
+        .map((part) => ({ content: part.content, mediaIds: part.mediaIds })),
+    }
     : { content: newPostContent }
 
   const writeVersion = (id: string, copy: { content?: string; parts?: PartInput[] }) => {
@@ -121,7 +134,7 @@ export function useComposerChannels(ctx: ComposerScheduleControlsStage) {
   /** "Edit only for @handle": the channel gets its own copy of the shared text to change. */
   const customizeFor = (id: string) => {
     setHasPendingEdits(true)
-    writeVersion(id, copyOfShared())
+    writeVersion(id, copyOfShared(id))
     setSharedCopyPinned(false)
     setActiveCopyTarget(id)
   }
@@ -156,7 +169,7 @@ export function useComposerChannels(ctx: ComposerScheduleControlsStage) {
   // confirmed cancel or skip of its delivery) drops its own version with it,
   // with an undo for a slip. The undo belongs to this opening: closing the
   // composer, another post, or the channel coming back retires it.
-  const membership = new Set([...variantConnectionIds, ...heldPostAccounts])
+  const membership = new Set([...postConnectionIds, ...heldPostAccounts])
   const membershipKey = [...membership].sort().join(",")
   const previousMembershipRef = useRef<Set<string>>(new Set())
   // The membership an Undo, clicked later, checks its room against.
@@ -279,22 +292,43 @@ export function useComposerChannels(ctx: ComposerScheduleControlsStage) {
     return false
   }
 
-  const toggleChannel = (id: string) => {
-    if (isLocked(id)) {
-      // Said from the channel's state, as its avatar says it.
-      const connector = connectors.find((item) => item.id === id)
-      const state = connector ? stateOf(connector) : null
-      toast.info(state === "deleted"
-        ? intl.formatMessage(
-          { id: "composer.channels.locked_deleted", defaultMessage: "Deleted from {platform} — it stays part of this post." },
-          { platform: platformName(connector?.platform, "account") },
-        )
-        : state === "tiktok_inbox"
-          ? intl.formatMessage({ id: "composer.channels.locked_tiktok_inbox", defaultMessage: "Sent to your TikTok inbox — it stays part of this post." })
-          : intl.formatMessage({ id: "composer.channels.locked", defaultMessage: "Already published there — it stays part of this post." }))
+  /**
+   * A channel the post already went to: ticked, it goes out there once more, at the
+   * footer's time; unticked, it is only sent, as before. Its check stays either way.
+   */
+  const togglePublished = (id: string) => {
+    const row = existingRows[id]
+    if (goesOutAgain(id)) {
+      setHasPendingEdits(true)
+      if (row) setSchedules((previous) => ({ ...previous, [id]: isoToSchedule(row.scheduledAt) }))
+      else toggleScheduleAccountAt(id)
       return
     }
-    if (!variantConnectionIds.has(id)) {
+    // A sent post's footer may still hold the time it went out at.
+    const wanted = scheduleToIso(deliveryTime)
+    const usable = wanted && new Date(wanted) > new Date() && !sameScheduleInstant(wanted, row?.scheduledAt)
+    const at = usable ? deliveryTime : getDefaultSchedule()
+    if (row) {
+      setHasPendingEdits(true)
+      setSchedules((previous) => ({ ...previous, [id]: at }))
+    } else if (!toggleScheduleAccountAt(id, at)) return
+    if (!usable && editableTimeIds.length === 0) setDeliveryTime(at)
+    if (activeCopyTarget !== "shared") {
+      setSharedCopyPinned(false)
+      setActiveCopyTarget(id)
+    }
+  }
+
+  const toggleChannel = (id: string) => {
+    if (isLocked(id)) {
+      if (existingRows[id]?.status === "publishing" || (!existingRows[id] && directState(id) === "publishing")) {
+        toast.info(intl.formatMessage({ id: "composer.channels.state_publishing", defaultMessage: "Publishing now" }))
+        return
+      }
+      togglePublished(id)
+      return
+    }
+    if (!postConnectionIds.has(id)) {
       if (!roomFor(1)) return
       // Its own time comes back while each channel has one; else the footer's.
       const ownTime = showPerChannelTimes ? leftTimesRef.current.get(id) : undefined
@@ -327,7 +361,7 @@ export function useComposerChannels(ctx: ComposerScheduleControlsStage) {
    * (its note says so; 22 channels added none).
    */
   const selectChannels = (ids: string[]) => {
-    const candidates = ids.filter((id) => !variantConnectionIds.has(id) && !membership.has(id) && !isLocked(id))
+    const candidates = ids.filter((id) => !membership.has(id) && !isLocked(id))
     if (candidates.length === 0) return
     if (preserveExistingScheduleModes) {
       toast.error(intl.formatMessage({ id: "composer.toast.choose_mode_before_adding", defaultMessage: "Choose Auto-publish or Remind to post before adding another channel." }))
@@ -364,10 +398,9 @@ export function useComposerChannels(ctx: ComposerScheduleControlsStage) {
   // An account the post went to directly (a Publish now) is such a delivery
   // too, held off the ticked ones.
   const directSettledIds = [...heldPostAccounts].filter(deliveredHeld)
-  const postsAgain = settledIds.some((id) =>
-    isDeliveredHistory(existingRows[id].status) && isScheduleWrite(existingRows[id], scheduleToIso(schedules[id])))
+  const postsAgain = settledIds.some(goesOutAgain)
   const nothingToSchedule = planResolved && settledIds.length + directSettledIds.length > 0 &&
-    settledIds.length === variantConnectionIds.size && !postsAgain
+    settledIds.length === postConnectionIds.size && !postsAgain
   const settledKinds = [
     ...settledIds.map((id) => existingRows[id]).map((row) =>
       !isDeliveredHistory(row.status) ? "sent" : row.tiktokInbox ? "tiktok_inbox" : "published"),
@@ -434,7 +467,7 @@ export function useComposerChannels(ctx: ComposerScheduleControlsStage) {
   }
 
   return {
-    channels, maxChannels, pendingChannelIds, channelStateOf: stateOf, isChannelLocked: isLocked, toggleChannel, selectChannels,
+    channels, maxChannels, pendingChannelIds, channelStateOf: stateOf, isChannelLocked: isLocked, isChannelSent: isSent, channelGoesAgain: goesOutAgain, toggleChannel, selectChannels,
     // An account's Reconnect: its connect flow over the composer; none named → Channels.
     openReconnect: (connectionId?: string | null) =>
       reconnectChannel(accountTarget(connectors.find((item) => item.id === connectionId)), "composer"),

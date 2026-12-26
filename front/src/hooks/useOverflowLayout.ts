@@ -26,13 +26,13 @@ interface UseOverflowLayoutResult {
 
 export function useOverflowLayout({
   fixedIds,
-  overflowIds,
+  overflowIds: givenOverflowIds,
   alwaysShowMore = false,
 }: UseOverflowLayoutOptions): UseOverflowLayoutResult {
   const containerRef = React.useRef<HTMLDivElement>(null)
   const measureMoreRef = React.useRef<HTMLDivElement>(null)
   const itemRefs = React.useRef<Record<string, HTMLDivElement | null>>({})
-  const [visibleIds, setVisibleIds] = React.useState<string[]>(overflowIds)
+  const [visibleIds, setVisibleIds] = React.useState<string[]>(givenOverflowIds)
   const [showMore, setShowMore] = React.useState(false)
 
   const fixedIdKey = React.useMemo(() => fixedIds.join("|"), [fixedIds])
@@ -40,7 +40,12 @@ export function useOverflowLayout({
     () => (fixedIdKey ? fixedIdKey.split("|") : []),
     [fixedIdKey]
   )
-  const overflowIdKey = React.useMemo(() => overflowIds.join("|"), [overflowIds])
+  // By content, as the fixed ones: a caller that rebuilds its array each render would lay out forever.
+  const overflowIdKey = React.useMemo(() => givenOverflowIds.join("|"), [givenOverflowIds])
+  const overflowIds = React.useMemo(
+    () => (overflowIdKey ? overflowIdKey.split("|") : []),
+    [overflowIdKey]
+  )
 
   // Reset visible set when overflow items change
   React.useEffect(() => {

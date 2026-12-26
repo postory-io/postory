@@ -119,6 +119,34 @@ jobs:
           docker buildx imagetools create $(printf -- '-t %s ' $TAGS) $(printf "$IMAGE@sha256:%s " *)
       - run: docker buildx imagetools inspect "${{ env.REGISTRY }}/postory-${{ matrix.image }}:${{ steps.meta.outputs.version }}"
 
+  # The published images, started the way the README's Quick start starts them, on a machine that has never seen
+  # Postory: a release that does not come up turns this run red.
+  smoke:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          version=${GITHUB_REF_NAME#v}
+          # Pulled by name: docker compose would quietly build an image it cannot pull.
+          docker pull -q "$REGISTRY/postory-back:$version"
+          docker pull -q "$REGISTRY/postory-front:$version"
+          ./setup.sh
+          printf '\nPOSTORY_VERSION=%s\nPOSTORY_TELEMETRY=off\n' "$version" >> .env
+          docker compose up -d
+          curl -fsS -o /dev/null --retry 60 --retry-delay 5 --retry-all-errors http://localhost:3000/health
+          curl -fsS -o /dev/null http://localhost:3000/register
+          # And the backup a self-hoster trusts their data to comes back.
+          ./backup.sh backups/smoke
+          YES=yes ./restore.sh backups/smoke
+          curl -fsS -o /dev/null --retry 60 --retry-delay 5 --retry-all-errors http://localhost:3000/health
+      - if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail 100
+
   sources:
     needs: publish
     runs-on: ubuntu-24.04

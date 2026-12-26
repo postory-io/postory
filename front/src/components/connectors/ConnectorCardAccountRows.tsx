@@ -43,7 +43,7 @@ export function ConnectorCardAccountRows({
   notice?: ReactNode;
   /** The account is still being set up: show the rows, disable them. */
   setupPending?: boolean;
-  /** Paused until paid for: its pages do not open until then. */
+  /** Paused past the plan's channels: its pages do not open until then. */
   paused?: boolean;
   /** Held on Postory Cloud: its data is read there, so this copy has none to show. */
   onCloud?: boolean;
@@ -60,7 +60,7 @@ export function ConnectorCardAccountRows({
         defaultMessage: "Available once setup finishes.",
       })
     : paused
-    ? cloudLines.channelUnpaid?.(intl.formatMessage)
+    ? cloudLines.channelPaused?.(intl.formatMessage)
     : undefined;
   const aiProfileTitle = intl.formatMessage({
     id: "connectors.row.ai_profile",

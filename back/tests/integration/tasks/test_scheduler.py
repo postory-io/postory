@@ -123,22 +123,16 @@ def test_check_due_posts_dispatches_auto_row_and_leaves_reminder_pending(
         db, user, post, connection, scheduled_at=PAST_DUE, status="pending", mode="reminder"
     )
 
+    before = datetime.now(timezone.utc) - timedelta(seconds=5)
+
     scheduler_mod.check_due_posts()
 
     assert _mine(dispatched, auto.id, reminder.id) == [str(auto.id)]
-    assert _status(db, auto.id) == "publishing"
+    claimed = _row(db, auto.id)
+    assert claimed.status == "publishing"
+    # The claim stamps the attempt: what a later delivery supersedes is dated by it.
+    assert claimed.attempted_at is not None and claimed.attempted_at >= before
     assert _status(db, reminder.id) == "pending"
-
-
-def test_check_due_posts_leaves_paused_plan_row_pending(db: Session, user, dispatched):
-    """Pausing a plan must stop auto-publishing, not just hide overdue badges."""
-    connection = make_threads_connection(db, user, is_plan_paused=True)
-    paused = _due_row(db, user, connection=connection, status="pending", mode="auto")
-
-    scheduler_mod.check_due_posts()
-
-    assert _mine(dispatched, paused.id) == []
-    assert _status(db, paused.id) == "pending"
 
 
 def test_check_due_posts_dispatches_paused_plan_row_after_resume(

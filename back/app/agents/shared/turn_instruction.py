@@ -17,14 +17,23 @@ So an agent that calls tools gets its per-turn block from
 that inserts the same labelled block where ADK puts it on the first call — at the start
 of the latest batch of the user's own messages — on every call, so the follow-up call
 replays the thinking block after exactly the content it was created after.
+
+Its words stay too: a tool may change what the block is built from (a link read becomes the chat's
+source), and a block built anew would move the content all the same. The first call's text serves the
+whole turn; what a tool found is in its own result.
 """
 
 import inspect
+from collections import OrderedDict
 from typing import Any, Awaitable, Callable, Optional, Union
 
 from google.adk.flows.llm_flows.prompt._instructions import _label_dynamic_instruction
 from google.adk.models.llm_request import LlmRequest
 from google.genai import types
+
+#: Each running turn's block as its first call had it, ``{(invocation, agent): text}``; the oldest go past the cap.
+_TURN_TEXTS: "OrderedDict[tuple[str, str], str]" = OrderedDict()
+_KEPT_TURNS = 512
 
 InstructionBuilder = Callable[[Any], Union[str, Awaitable[str]]]
 
@@ -50,17 +59,29 @@ def turn_anchor_index(contents: list[types.Content]) -> int:
     return index
 
 
+def _turn_key(context: Any) -> Optional[tuple[str, str]]:
+    invocation, agent = getattr(context, "invocation_id", None), getattr(context, "agent_name", None)
+    return (invocation, agent) if isinstance(invocation, str) and isinstance(agent, str) else None
+
+
 def anchored_turn_instruction(
     build: InstructionBuilder,
 ) -> Callable[[Any, LlmRequest], Awaitable[None]]:
     """A ``before_model_callback`` that inserts ``build(context)`` — labelled as ADK
-    labels a dynamic instruction — at `turn_anchor_index` of every model call.
-    Returns None, so the model call goes on."""
+    labels a dynamic instruction — at `turn_anchor_index` of every model call, in the words of the
+    turn's first one (module docstring). Returns None, so the model call goes on."""
 
     async def insert_turn_instruction(callback_context: Any, llm_request: LlmRequest) -> Optional[Any]:
-        text = build(callback_context)
-        if inspect.isawaitable(text):
-            text = await text
+        key = _turn_key(callback_context)
+        text = _TURN_TEXTS.get(key) if key else None
+        if text is None:
+            text = build(callback_context)
+            if inspect.isawaitable(text):
+                text = await text
+            if key:
+                _TURN_TEXTS[key] = text or ""
+                while len(_TURN_TEXTS) > _KEPT_TURNS:
+                    _TURN_TEXTS.popitem(last=False)
         if not text:
             return None
         block = types.Content(

@@ -103,7 +103,6 @@ export function AccountStackPicker({ accounts, selectedIds, onChange, keepOne, d
       <PopoverContent
         align="start"
         side="top"
-        collisionPadding={8}
         className={cn(GLASS_POPOVER, "flex max-h-[var(--radix-popover-content-available-height)] w-80 flex-col overflow-hidden p-0")}
       >
         <p className="border-b border-glass-line px-3 py-2 text-xs text-faint">
@@ -138,7 +137,7 @@ export function AccountStackPicker({ accounts, selectedIds, onChange, keepOne, d
                 <button
                   type="button"
                   onClick={() => reconnectChannel({ platform: account.platform, connectionId: account.id }, "chat_accounts")}
-                  className="text-xs text-ink underline underline-offset-2 hover:text-spot-text"
+                  className="tap-target text-xs text-ink underline underline-offset-2 hover:text-spot-text"
                 >
                   {formatMessage({ id: "studio.composer.account_reconnect", defaultMessage: "Reconnect" })}
                 </button>

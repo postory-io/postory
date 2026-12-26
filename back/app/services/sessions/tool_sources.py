@@ -12,6 +12,7 @@ the approved run's row (``APPROVALS_KEY``) its result — and a call nothing tel
 
 * :func:`is_source` — whether a call's response carries such content (its chip gets ``source_call_id``,
   ``messages._mark_failed_tool_calls``);
+* :func:`widget_view` — the card our own connector draws of the call (``tool_connectors.widgets``);
 * :func:`source_view` — the one call's view (``GET /api/sessions/{id}/tool-sources/{call_id}``), cut to
   :data:`SOURCE_LIMIT_BYTES`. The route serves the session's owner alone; nothing here holds a token, a
   header, a prompt or system text: only what the call returned and, for a connector, what it was asked.
@@ -256,4 +257,12 @@ def source_view(db, user_id, session, call_id: str) -> Optional[ToolSourceRespon
                               shown_bytes=len(text.encode("utf-8")))
 
 
-__all__ = ["SOURCE_LIMIT_BYTES", "attach_connector_names", "card_end", "is_connector", "is_source", "source_view"]
+def widget_view(db, user_id, session, call_id: str) -> Optional[dict]:
+    """The connector's own card of the call ``call_id`` of ``session`` (the caller's own): ``{html, data}``, else None."""
+    from app.services.tool_connectors import widgets  # it reaches servers: never loaded with the turn worker's imports
+
+    return widgets.view(_asked(db, user_id, session.state or {}, call_id, session.id))
+
+
+__all__ = ["SOURCE_LIMIT_BYTES", "attach_connector_names", "card_end", "is_connector", "is_source", "source_view",
+           "widget_view"]

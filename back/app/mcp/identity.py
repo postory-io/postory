@@ -54,6 +54,7 @@ from contextvars import ContextVar
 from typing import Any, Optional
 
 from app.edition_text import NAMES_PLAN
+from app.plans import PlanTier
 
 logger = logging.getLogger(__name__)
 
@@ -185,7 +186,9 @@ def block(caller=None) -> dict:
                 out["also"] = list(holder["also"])
         plan = getattr(caller, "plan", None)
         if plan and NAMES_PLAN:
-            out["plan"] = plan
+            # `free` is the tier of an account with no plan: nothing free is
+            # sold, and the app calls it "No plan".
+            out["plan"] = "none" if plan == PlanTier.FREE.value else plan
         return {"acting_as": out} if out else {}
     except Exception:  # noqa: BLE001
         logger.debug("MCP acting_as block failed", exc_info=True)

@@ -90,6 +90,27 @@ def test_a_failed_publish_now_is_found_as_failed(db, chat):
     assert found[str(none_out.id)]["kind"] == "draft"
 
 
+@pytest.mark.parametrize("other", ["pending", "published"])
+def test_a_scheduled_post_that_failed_on_one_account_is_found_as_failed(db, chat, other):
+    """Failed on X, still queued (or out) on Bluesky: a new chat said it "isn't failed"."""
+    from tests.factories.connections import make_connection
+
+    user, connection = chat
+    bluesky = make_connection(db, user, platform="bluesky")
+    now = datetime.now(timezone.utc)
+    post = make_post(db, user, social_connection_id=connection.id, content="Half went out")
+    make_scheduled_post(db, user, post, connection, scheduled_at=now - timedelta(hours=2), status="failed")
+    when = now + timedelta(days=1) if other == "pending" else now - timedelta(hours=1)
+    make_scheduled_post(db, user, post, bluesky, scheduled_at=when, status=other,
+                        **({"published_at": when} if other == "published" else {}))
+    db.commit()
+
+    items, matched = find_posts(db, user, statuses=["failed"])
+    assert matched and [i["post_id"] for i in items] == [str(post.id)]
+    assert items[0]["failed_connection_ids"] == [str(connection.id)]
+    assert items[0]["connection_ids"] == [str(bluesky.id)]  # what a move or cancel acts on stays the queued one
+
+
 def test_a_found_archived_post_is_restored(db, chat):
     user, connection = chat
     shelved = make_post(db, user, social_connection_id=connection.id, content="Tea notes", status="archived")

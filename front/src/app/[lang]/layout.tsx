@@ -59,6 +59,8 @@ const PRELOADED_FONTS = [
  * OS's colour here.
  */
 export const viewport: Viewport = {
+  // Android shrinks the page with its keyboard, so what stands at the foot stays in sight (iOS: useKeyboardInset).
+  interactiveWidget: "resizes-content",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: palette.light.background },
     { media: "(prefers-color-scheme: dark)", color: palette.dark.background },

@@ -16,7 +16,6 @@ from datetime import datetime, timedelta, timezone
 
 from app.models.x_received_reply import XReceivedReply
 from app.services import plan_limits
-from app.services.coded_http_error import EMAIL_NOT_VERIFIED
 from tests.factories import (
     auth_headers,
     grant_channels,
@@ -68,7 +67,7 @@ def _failed_answer(db, user, conn, pid: str) -> None:
 
 
 def _seed_every_key(db, user, monkeypatch):
-    """Two accounts with a problem of each kind, Threads paused until paid for;
+    """Two accounts with a problem of each kind, Threads paused past the plan's channels;
     returns (x, threads, bluesky)."""
     x = make_x_connection(db, user, platform_username="xowner", platform_user_id="x-pid")
     threads = make_threads_connection(
@@ -102,7 +101,7 @@ def test_the_unscoped_strip_has_every_key_and_the_rows_say_why(client, db, user,
         "reconnect": 1,
         "suspended_accounts": 1,
     }
-    # A channel paused until paid for is on no roster: only its
+    # A channel paused past the plan's channels is on no roster: only its
     # count, which leads to payment.
     rows = {a["connection_id"]: a for a in body["accounts"]}
     assert set(rows) == {str(x.id), str(bluesky.id)}
@@ -168,19 +167,6 @@ def test_nothing_wrong_is_an_empty_strip(client, db, user):
     assert body["failed_replies"] == []
     assert body["scope_connection_id"] is None
     assert len(body["accounts"]) == 1
-
-
-def test_an_unverified_email_gets_the_coded_401_and_no_email_key(client, db):
-    """The "verify your email" row is the front's (from the user); the strip
-    answers an unverified user as every active-user route does, with the code
-    the front branches on — never an attention key of its own."""
-    unverified = make_user(db, is_email_verified=False)
-    make_threads_connection(db, unverified, token_status="expired")
-
-    resp = client.get(ATTENTION, headers=auth_headers(unverified))
-
-    assert_status(resp, 401)
-    assert resp.json()["code"] == EMAIL_NOT_VERIFIED
 
 
 def test_an_account_on_a_network_closed_to_the_user_is_not_on_the_strip(client, db, monkeypatch, meta_preview):

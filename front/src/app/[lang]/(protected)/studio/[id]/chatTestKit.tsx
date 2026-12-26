@@ -17,7 +17,6 @@ import type userEvent from "@testing-library/user-event";
 import analytics from "@/lib/analytics";
 import type { ReactElement, ReactNode } from "react";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
-import type { MockInstance } from "vitest";
 
 import { HistoryProvider } from "@/contexts/HistoryContext";
 import { MobileSidebarProvider } from "@/contexts/MobileSidebarContext";
@@ -33,6 +32,8 @@ import { makeUser } from "@/test/factories/user";
 import { makeReferenceData } from "@/test/factories/reference";
 import { api } from "@/test/msw/base";
 import { backendIso, AT_DATE } from "@/test/support/time";
+
+import { QUICK_CYCLE_MS } from "./quickWaitingPoll";
 
 /* ------------------------------------------------------------------ *
  * Wire shapes — snake_case, exactly what `GET /api/sessions/{id}` sends
@@ -187,11 +188,14 @@ export function wireTask(
  * Scripted handlers
  * ------------------------------------------------------------------ */
 
+/** One body, bodies in order (the last repeats), or what the chat holds at the read. */
+type Script<T> = T | T[] | (() => T);
+
 export interface SessionRoutes {
   /** Bodies returned by `GET /api/sessions/:id`, in order; last one repeats. */
-  session: WireSession | WireSession[];
+  session: Script<WireSession>;
   /** Bodies returned by `GET /api/sessions/:id/task`, in order; last repeats. */
-  task?: ReturnType<typeof wireTask> | ReturnType<typeof wireTask>[];
+  task?: Script<ReturnType<typeof wireTask>>;
 }
 
 interface Counters {
@@ -204,7 +208,8 @@ export interface SessionHandlerSet {
   calls: Counters;
 }
 
-function pick<T>(script: T | T[], index: number): T {
+function pick<T extends object>(script: Script<T>, index: number): T {
+  if (typeof script === "function") return script();
   if (!Array.isArray(script)) return script;
   return script[Math.min(index, script.length - 1)];
 }
@@ -244,6 +249,24 @@ export function sessionHandlers({ session, task = wireTask("none") }: SessionRou
   };
 }
 
+/**
+ * A chat the test moves by hand, for a state it must see on screen before the next one: every read answers the state
+ * the chat is in, however many reads there are, so nothing hangs on how fast the machine is. The first send makes
+ * the turn run on `loaded`; `now` moves it on.
+ */
+export function steeredChat(loaded: WireSession) {
+  let at = { session: loaded, task: wireTask("none") };
+  const now = (session: WireSession, status: "processing" | "completed") => {
+    at = { session, task: wireTask(status) };
+  };
+  const { handlers, calls } = sessionHandlers({ session: () => at.session, task: () => at.task });
+  const send = sendResolver(() => {
+    if (at.task.status === "none") now(loaded, "processing");
+    return HttpResponse.json({ task_id: "t1", session: loaded });
+  });
+  return { handlers: [...handlers, send], calls, now };
+}
+
 /** `POST …/messages` returning a task id + the session snapshot. */
 export function sendHandler(
   taskId: string | null,
@@ -259,19 +282,8 @@ export function sendResolver(resolver: HttpResponseResolver): ReturnType<typeof 
   return http.post(api(`/api/sessions/${SESSION_ID}/messages`), resolver);
 }
 
-export function cancelHandler(resolver?: HttpResponseResolver): ReturnType<typeof http.post> {
-  return http.post(
-    api(`/api/sessions/${SESSION_ID}/task/cancel`),
-    resolver ?? (() => HttpResponse.json({ status: "cancelled" })),
-  );
-}
-
 export function selectPostHandler(session: WireSession): ReturnType<typeof http.post> {
   return http.post(api(`/api/sessions/${SESSION_ID}/select-post`), () => HttpResponse.json(session));
-}
-
-export function deletePostHandler(resolver: HttpResponseResolver): ReturnType<typeof http.delete> {
-  return http.delete(api(`/api/sessions/${SESSION_ID}/posts/:postId`), resolver);
 }
 
 /* ------------------------------------------------------------------ *
@@ -295,8 +307,6 @@ export function silenceTips(): void {
 export interface ChatRenderOptions {
   user?: UserResponse | null;
   isMobile?: boolean;
-  /** Wrap in `<StrictMode>` — the double-mount guard for the handover key. */
-  strict?: boolean;
   /** `/api/references` as this page reads it (e.g. a `defaultModelSlug`). */
   references?: Partial<AllReferences>;
 }
@@ -351,39 +361,15 @@ export function renderChatPage(ui: ReactElement, options: ChatRenderOptions = {}
  * Assertion helpers
  * ------------------------------------------------------------------ */
 
-/** One poll interval, from `TASK_POLL_INTERVAL_MS` in the page. */
-export const POLL_INTERVAL_MS = 2000;
-/** Long enough for two poll ticks — RTL's 1 s default is shorter than one. */
-export const POLL_WAIT_MS = 7000;
-/** Per-test budget when a case has to sit through real poll ticks. */
-export const POLL_TEST_MS = 25000;
-
-export function waitForPoll(cb: () => void, timeout = POLL_WAIT_MS) {
-  return waitFor(cb, { timeout, interval: 40 });
-}
-
-/** Sit out more than a full poll interval — the "and then nothing happened" leg. */
-export function idle(ms = POLL_INTERVAL_MS + 400): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+/** Sit out several quick cycles (`quickWaitingPoll`) — the "and then nothing happened" leg. */
+export function idle(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 6 * QUICK_CYCLE_MS));
 }
 
 /** Product analytics calls for one event name. the analytics library is mocked globally in setup. */
 export function captured(event: string): unknown[][] {
   const capture = analytics.capture as unknown as { mock: { calls: unknown[][] } };
   return capture.mock.calls.filter((c) => c[0] === event).map((c) => c.slice(1));
-}
-
-/**
- * `console.error` calls the APP made, ignoring anything React/jsdom logged.
- *
- * The negative assertions in this domain ("a plan limit must not be reported")
- * are about `ErrorReporter` forwarding to product analytics Error Tracking, and every
- * such call site in the page starts with one of these prefixes.
- */
-export function appConsoleErrors(spy: MockInstance): string[] {
-  return spy.mock.calls
-    .map((c) => String(c[0]))
-    .filter((m) => m.startsWith("Failed to") || m.startsWith("[handleSendMessage]"));
 }
 
 /** Type into the composer and press Enter — the only send path with a stable handle. */
@@ -395,12 +381,4 @@ export async function sendMessageAs(
   await user.click(box);
   await user.paste(text);
   await user.keyboard("{Enter}");
-}
-
-/** The composer's send/stop button — icon-only, so it has no accessible name. */
-export function stopButton(): HTMLButtonElement {
-  const icon = document.querySelector("svg.lucide-square");
-  const button = icon?.closest("button");
-  if (!button) throw new Error("stopButton: the composer is not in its loading state");
-  return button as HTMLButtonElement;
 }

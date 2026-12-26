@@ -134,25 +134,6 @@ def test_a_page_of_content_reports_only_its_own_streams_coverage(db, ctx):
     assert page["coverage"]["total"] == 1
 
 
-def test_coverage_carries_no_exhausted_flag_any_more(db, ctx):
-    """No cursor is stored, so there is no flag.
-
-    The drawer used it to disable the deep import for a stream whose timeline had
-    run out — a stepper pinned at 0 behind "Nothing older left on X.". Under the
-    one-number model such a run is simply allowed: it saves nothing and costs the
-    1-credit minimum, which is a price the user can read.
-    """
-    _user, connection = ctx
-    _post(db, connection, "d1", datetime(2026, 8, 1, tzinfo=timezone.utc))
-
-    page = read.list_content(db, connection.id, stream="posts", limit=10)
-    assert "exhausted" not in page["coverage"]
-
-    summary = read.summary(db, connection, actor=None)
-    assert "exhausted" not in summary["coverage"]["posts"]
-    assert "exhausted" not in summary["coverage"]["replies"]
-
-
 # --------------------------------------------------------------------------- #
 # The run payload — a failure has to be readable where it is read
 # --------------------------------------------------------------------------- #

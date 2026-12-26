@@ -62,7 +62,7 @@ export function TipBubble({ tip, onDismiss }: TipBubbleProps) {
           <button
             type="button"
             onClick={onDismiss}
-            className="shrink-0 p-0.5 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            className="tap-target shrink-0 p-0.5 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
             aria-label={dismissLabel}
           >
             <X className="size-3.5" />

@@ -143,6 +143,10 @@ def test_a_saved_file_is_one_tile(media_origin):
     assert payload["mode"] == "saved" and payload["duplicate"] is True
     assert payload["file"]["src"] == f"{MEDIA}/bucket/u/library/1.jpg" and "id" not in payload["file"]
     assert P.build_payload("save_media_to_library", {"asset": {"id": "x"}}, {}) is None
+    # A video's still nobody kept: no "saved", no way to a library that has not got it.
+    still = P.build_payload("save_video_frame", {"asset": {**_row(1), "temporary": True}, "duplicate": False}, {})
+    _keys(still, M.SAVED_KEYS)
+    assert still["temporary"] is True and "link" not in still
 
 
 def test_the_post_image_only_carries_an_exact_csp_source():

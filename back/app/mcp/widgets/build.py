@@ -179,6 +179,8 @@ NETWORK_COLOURS = {
     "net-linkedin": "#0a66c2",
     "net-mastodon": "#6364ff",
     "net-pinterest": "#e60023",
+    "net-snapchat": "#fffc00",
+    "net-snapchat-ink": "#000000",
     "net-google-business": "#1a73e8",
     "net-telegram": "#26a5e4",
     "net-discord": "#5865f2",

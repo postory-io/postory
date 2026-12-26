@@ -69,7 +69,7 @@ export function ComposerNetworkSettings({ c }: { c: ComposerView }) {
   const {
     activeSettingsConnector, hasMultipleDeliveryTargets, settingsForConnection,
     patchConnectionPlatformSettings, isThread, hasMedia, commentOverrides,
-    setCommentOverride, publishPrefs, ensurePublishPrefs, storePublishPrefs, channelStateOf, canonicalParts,
+    setCommentOverride, publishPrefs, ensurePublishPrefs, storePublishPrefs, channelStateOf, effectivePartsFor, lastPending,
   } = c
   // The comment and the finisher exist only where replies chain.
   const chainId = activeSettingsConnector && chainsReplies(activeSettingsConnector.platform)
@@ -89,9 +89,10 @@ export function ComposerNetworkSettings({ c }: { c: ComposerView }) {
     return () => window.removeEventListener(OPEN_NETWORK_SETTINGS_EVENT, onRequest)
   }, [settingsId])
   if (!activeSettingsConnector) return null
-  const mediaIds = canonicalParts()[0]?.mediaIds ?? []
-  const firstItem = [...c.newPostMedia, ...c.threadMedia, ...c.threadInitialParts.flatMap((part) => part.media)]
-    .find((item) => item.id === mediaIds[0])
+  const known = new Map([...c.threadInitialParts.flatMap((part) => part.media), ...c.threadMedia, ...c.newPostMedia].map((item) => [item.id, item]))
+  const media = (effectivePartsFor(activeSettingsConnector.id)[0]?.mediaIds ?? [])
+    .flatMap((id) => known.get(id) ?? [])
+    .filter((item) => item.status !== "removed")
   const settings = settingsForConnection(activeSettingsConnector.id)
   const override = chainId ? commentOverrides[chainId] : undefined
   const prefs = chainId ? publishPrefs[chainId] : undefined
@@ -111,11 +112,12 @@ export function ComposerNetworkSettings({ c }: { c: ComposerView }) {
       connector={activeSettingsConnector}
       values={settingsValues(settings)}
       onChange={(patch) => patchConnectionPlatformSettings(activeSettingsConnector.id, settingsPatch(settings, patch))}
-      context={{ isThread, hasMedia }}
+      context={{ isThread, hasMedia, lastPending: lastPending(activeSettingsConnector.id) }}
       hiddenFields={hasMultipleDeliveryTargets ? undefined : TOOLBAR_FIELDS}
       lockedFields={isOutChannel(channelStateOf(activeSettingsConnector)) ? LOCKED_WHEN_OUT : undefined}
-      itemCount={mediaIds.length}
-      mediaKind={firstItem?.mediaType}
+      itemCount={media.length}
+      mediaKind={media[0]?.mediaType}
+      media={media}
       extraSummary={extraSummary}
       openRequest={openRequest}
     >

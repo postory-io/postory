@@ -289,18 +289,3 @@ def test_a_remove_clears_the_last_result_line():
     ok, failed = remove.split("btn.disabled = false;", 1)
     assert 'K.notice($("result"), "", null, false);' in ok
     assert '$("result")' not in failed
-
-
-def test_the_card_names_each_account_of_a_draft():
-    who = re.search(r"function who\(t\) \{(.*?)\n  \}\n", CARD, re.S).group(1)
-    assert "t.accounts" in who and 'join(" · ")' in who
-    assert "off_card" not in CARD
-
-
-def test_the_card_copy_is_plain():
-    assert "Images for this draft go in the other Postory upload card" not in CARD
-    assert "Nothing to do here: add the file in the Postory upload card in this reply" in CARD
-    assert "This app cannot pass the chat's files to Postory" in CARD
-    assert '"Add a file to your " + n + " drafts"' in CARD
-    assert '"Part " + payload.part + " · "' in CARD and "payload.part > 1" in CARD
-    assert "No need to send anything in the chat." in CARD

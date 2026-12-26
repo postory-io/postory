@@ -8,6 +8,7 @@ import { McpCopySnippet } from "@/components/mcp/McpCopySnippet";
 
 import type { ApiBodyField, ApiOperation, ApiParam, FieldFacts } from "./apiDocs";
 import { API_BASE_URL } from "./apiExamples";
+import { breakAtSlashes } from "./DocsArticle";
 import { pageHref, tagHref } from "./docsRoutes";
 import { useDocsLabels } from "./useDocsLabels";
 
@@ -153,7 +154,7 @@ function OperationBlock({ op }: { op: ApiOperation }) {
     <section id={op.id} aria-labelledby={`${op.id}-title`} className="ad-op" data-testid="docs-api-operation">
       <h2 id={`${op.id}-title`} className="ad-op-h">
         <Method method={op.method} />{" "}
-        <code className="p">{op.path}</code>
+        <code className="p">{breakAtSlashes(op.path)}</code>
       </h2>
       <div className="ad-op-d">
         <Described text={op.description} />
@@ -277,7 +278,7 @@ export function ReferenceIndex({ groups, count }: { groups: ReferenceGroup[]; co
               <li key={op.id}>
                 <Link href={`${tagHref(tag)}#${op.id}`}>
                   <Method method={op.method} />{" "}
-                  <code className="p">{op.path}</code>
+                  <code className="p">{breakAtSlashes(op.path)}</code>
                 </Link>
               </li>
             ))}

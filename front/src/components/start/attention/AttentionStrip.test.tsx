@@ -1,6 +1,7 @@
 /** The top bar's notices chip: nothing, one notice's title, or a count — a click lists them all with their actions. */
+import { setReconnectHandler } from "@/components/connectors/reconnect";
 import analytics from "@/lib/analytics";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders as render, screen, userEvent, within } from "@/test/render";
 
@@ -15,7 +16,7 @@ const reconnect = (platform: string, handle: string): AttentionItem => ({
   title: `Reconnect ${handle} to keep publishing`,
   reason: "The authorization expired.",
   actionLabel: "Reconnect",
-  action: { kind: "reconnect", platform },
+  action: { kind: "reconnect", platform, connectionId: `${platform}1` },
   platform,
 });
 
@@ -47,6 +48,8 @@ function renderStrip(attention: AttentionState) {
 }
 
 describe("AttentionStrip", () => {
+  afterEach(() => setReconnectHandler(null));
+
   it("shows nothing when nothing needs attention, and says it is ready", () => {
     renderStrip(state([]));
     const strip = screen.getByTestId("start-attention");
@@ -91,22 +94,30 @@ describe("AttentionStrip", () => {
     expect(screen.getByTestId("start-attention-chip")).toHaveAttribute("data-tone", "broken");
   });
 
-  it("reconnects an Instagram row through the way it was connected", async () => {
+  it("reconnects the row's own account, an Instagram one through the way it was connected", async () => {
+    const handler = vi.fn();
+    setReconnectHandler(handler);
     const ig = (authVariant: string): AttentionItem => ({
       ...reconnect("instagram", "@ig"),
       id: `reconnect:${authVariant}`,
-      action: { kind: "reconnect", platform: "instagram", authVariant },
+      action: { kind: "reconnect", platform: "instagram", authVariant, connectionId: `ig-${authVariant}` },
     });
-    const { unmount } = renderStrip(state([ig("instagram_login")]));
+    const onConnected = vi.fn();
+    const { unmount } = render(<AttentionStrip attention={state([ig("instagram_login")])} onConnected={onConnected} />);
     await userEvent.click(screen.getByTestId("start-attention-chip"));
     await userEvent.click(screen.getByRole("button", { name: "Reconnect" }));
-    expect(await screen.findByTestId("platform-connect-modal")).toHaveAttribute("data-platform", "instagram_standalone");
+    expect(handler).toHaveBeenLastCalledWith({
+      tile: "instagram_standalone", connectionId: "ig-instagram_login", entryPoint: "start_attention", onConnected,
+    });
+    // The list went with the press: the chip holds the focus the dialog gives back.
+    expect(screen.queryByTestId("start-attention-list")).toBeNull();
+    expect(screen.getByTestId("start-attention-chip")).toHaveFocus();
     unmount();
 
     renderStrip(state([ig("facebook_login")]));
     await userEvent.click(screen.getByTestId("start-attention-chip"));
     await userEvent.click(screen.getByRole("button", { name: "Reconnect" }));
-    expect(await screen.findByTestId("platform-connect-modal")).toHaveAttribute("data-platform", "instagram");
+    expect(handler).toHaveBeenLastCalledWith(expect.objectContaining({ tile: "instagram", connectionId: "ig-facebook_login" }));
   });
 
   it("offers a retry when the read failed", async () => {

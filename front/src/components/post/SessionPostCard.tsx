@@ -30,6 +30,7 @@ import { accountPublishCharLimit, sessionPostLimits, strictestTextLimit, withCon
 import { SessionPostLimitNotice } from "@/components/post/SessionPostLimitNotice"
 import { useAddPartOnExpand, usePostCardThread } from "@/components/post/usePostCardThread"
 import { usePostCardSettings, type PostCardSettingsPatch } from "@/components/post/usePostCardSettings"
+import { usePlanItemEditor } from "@/components/studio/workspace/usePlanItemEditor"
 import { useSessionPostSchedule, type SessionPostUpdateOptions } from "@/components/post/useSessionPostSchedule"
 import { useDirectDeliveryCopy } from "@/components/post/useDirectDeliveryCopy"
 import { useVersionReachCopy } from "@/components/post/useVersionReachCopy"
@@ -39,7 +40,7 @@ import { CARD_FOCUS_EVENT, CARD_SCHEDULE_EVENT, type CardSchedule } from "@/comp
 import { accountTarget, reconnectChannel } from "@/components/connectors/reconnect"
 import { sharedPartsOf } from "@/lib/accountParts"
 import { cardMediaPostId } from "@/lib/sessionPostMedia"
-import { isPublishableNetwork, networksSnapshot, studioMediaMax, studioVideoMax } from "@/lib/networkLimits"
+import { isPublishableNetwork, networksSnapshot, postTypeFor, studioMediaMax, studioVideoMax } from "@/lib/networkLimits"
 import { platformName } from "@/lib/platformNames"
 import { Hint } from "@/components/ui/tooltip"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -53,6 +54,7 @@ import { CardSourceChip } from "@/components/calendar/cards/CardSource"
 import { PlatformAvatar } from "@/components/ui/platform-avatar"
 import { useAuth } from "@/hooks/useAuth"
 import { SessionAccountPicker } from "@/components/post/SessionAccountPicker"
+import { rememberedFields, useLastSettings } from "@/services/lastSettings"
 import { SessionPostSettingsPanel, cardAccountSettings, missingSettingReason } from "@/components/post/SessionPostSettingsPanel"
 import { useCardTitle } from "@/components/post/useCardTitle"
 import { COVER_FIELD, useCoverFile } from "@/components/post/youtubeCover"
@@ -62,7 +64,7 @@ import { PostCardStatusStrip } from "@/components/post/PostCardStatusStrip"
 import { calendarPostUrl } from "@/lib/postsListUrl"
 import { placementPhase, placementStatusKind, postCardActions, type PostCardMenuAction } from "@/components/post/postCardActions"
 import { placementFor, placementLine } from "@/components/studio/workspace/accountPlacement"
-import { nextPartAtMessage } from "@/components/post/publishing/threadWait"
+import { commentAtMessage, nextPartAtMessage } from "@/components/post/publishing/threadWait"
 import { soonestPart } from "@/lib/nextPart"
 
 /** An account's own one-post text: its one-part version, else its own text (`""` too), else none. */
@@ -456,6 +458,8 @@ export function SessionPostCard({
   const selectedIds = [...new Set([...(cardMainId ? [cardMainId] : []), ...targetIds, ...Object.keys(lockedAccounts)])]
     .filter((id) => connectors.some((c) => c.id === id))
   const selectedConnectors = selectedIds.flatMap((id) => connectors.find((c) => c.id === id) ?? [])
+  // What each account last went out with: a setting the post leaves unset takes it (TikTok's audience).
+  const lastSettings = useLastSettings(selectedConnectors)
   const handleAccountsChange = async (ids: string[]) => {
     if (!sessionId) return
     if (!(await handleBlur()) || !(await flushVersion()) || !(await cardTitle.flush())) return
@@ -665,12 +669,15 @@ export function SessionPostCard({
   // The post's settings by account: a field its network needs and has no default
   // for holds the post back on that account — its strip opens on it, its Queue is shut.
   // Several parts on an account: the shared thread, or its own version's.
+  const accountSettings = (id: string) => cardAccountSettings(post, id, cardMainId, lastSettings[id]?.value)
   const settingsContextFor = (connector: ConnectorResponse) => ({
     isThread: showThreadBody || targetTexts(connector).length > 1, hasMedia: mediaUpload.media.length > 0,
+    postType: postTypeFor(connector, accountSettings(connector.id).networkSettings.post_type, mediaUpload.media.length, mediaUpload.media[0]?.mediaType)?.id,
+    lastPending: !lastSettings[connector.id] && rememberedFields(connector.platform).length > 0,
   })
   const missingSettings: Record<string, string> = {}
   for (const connector of selectedConnectors) {
-    const why = missingSettingReason({ formatMessage }, connector, cardAccountSettings(post, connector.id, cardMainId), settingsContextFor(connector))
+    const why = missingSettingReason({ formatMessage }, connector, accountSettings(connector.id), settingsContextFor(connector))
     if (why) missingSettings[connector.id] = why
   }
   const canSettings = !!sessionId && !!onRegenerate
@@ -693,7 +700,7 @@ export function SessionPostCard({
       ...Object.fromEntries(Object.entries(savedOverrides).flatMap(([id, entry]) => (typeof entry?.contentOverride === "string" ? [[id, entry.contentOverride]] : []))),
       ...(textConnectionId && (versions.editingAccountId || typeof savedOverrides[textConnectionId]?.contentOverride === "string") ? { [textConnectionId]: editedContent } : {}),
     },
-    settingsFor: (id) => cardAccountSettings(post, id, cardMainId),
+    settingsFor: accountSettings,
     settingsContextFor,
     media: {
       images: firstPartMedia.filter((item) => item.mediaType === "image").length,
@@ -855,22 +862,39 @@ export function SessionPostCard({
   const shownPlacement = placementFor(post.placement, placingAccountId)
   const statusLine = placementLine(post.placement, placingAccountId)
   const phase = hasActiveDirectDelivery ? "publishing" as const : placementPhase(shownPlacement)
+  // A thread part-way out says how far it got and when its next part goes, on its account's tab and on "All".
+  // A published post: when the comment added to it goes.
+  const waitingPart = statusLine?.state === "publishing" || statusLine?.state === "published" ? soonestPart(Object.values(statusLine.waiting ?? {})) : undefined
+  const partlyOut = phase === "publishing" && !!waitingPart
+  // The post that went out: what its Open opens, never the chat's own copy.
+  const livePostId = phase === "published" ? shownPlacement?.publishedPostId ?? null : null
   // Queued or scheduled on any of its accounts: its Delete cancels that too (`archive_session_post`).
   const queuedOnCard = phase === "scheduled" || post.placement?.state === "queued" || post.placement?.state === "scheduled"
   // What the placing button reads as "out or going" for the shown account (its `sending`).
   const placingSending = placingAccountId ? activeDirectConnectionIds.includes(placingAccountId) : sent
   // Not saved yet (no placement, no saved draft, nothing going out): Save as draft at the top.
   const canSave = !!onSaveDraft && !placingSending && !post.placement && !post.savedDraftId
+  // What still waits of it can be stopped: the post its delivery hangs on (`placement.stoppable`).
+  const stopPostId = readOnly ? undefined : Object.values(shownPlacement?.stoppable ?? {})[0]
   const model = postCardActions({
     surface: "chat",
     phase,
+    partlyOut,
+    canStop: !!stopPostId,
     canSave,
     canAddPart: !!quickSlots.add_part,
     canMedia: !!quickSlots.media,
   })
   const waitReason = formatMessage({ id: "chat.attach.wait_for_agent", defaultMessage: "Available when the agent finishes" })
+  const publishedEditor = usePlanItemEditor(sessionId ?? "", () => void schedule.refreshSession())
   const menuItems: Partial<Record<PostCardMenuAction, PostCardMenuItem>> = {
-    ...(onRegenerate && connectors.length > 0 && !sent ? {
+    ...(livePostId && !readOnly ? {
+      open: {
+        icon: <Pencil className="size-3.5" />,
+        label: formatMessage({ id: "calendar.card_menu.open", defaultMessage: "Open" }),
+        onClick: () => void publishedEditor.openItem({ id: post.id, postId: livePostId, accountId: placingAccountId ?? undefined }),
+      },
+    } : onRegenerate && connectors.length > 0 && !sent && phase !== "published" ? {
       open: {
         icon: <Pencil className="size-3.5" />,
         label: formatMessage({ id: "posts.card.open_in_editor", defaultMessage: "Open in editor" }),
@@ -909,7 +933,9 @@ export function SessionPostCard({
       <PostCardMoreMenu
         order={model.menu}
         items={menuItems}
-        publishedPostId={phase === "published" ? shownPlacement?.postId : null}
+        publishedPostId={phase === "published" || partlyOut ? shownPlacement?.publishedPostId ?? shownPlacement?.postId : null}
+        stop={stopPostId ? { postId: stopPostId, accountId: placingAccountId } : null}
+        onChanged={() => void schedule.refreshSession()}
         disabled={isProcessing || schedule.isCreatingForSchedule}
         disabledReason={isProcessing ? waitReason : null}
       />
@@ -933,6 +959,8 @@ export function SessionPostCard({
       context={settingsContextFor(settingsAccount)}
       itemCount={mediaUpload.media.length}
       mediaKind={mediaUpload.media[0]?.mediaType}
+      media={mediaUpload.media}
+      last={lastSettings[settingsAccount.id]?.value}
       // Locked by the state that locks its version's text: out or going out on that account.
       disabled={isProcessing || settingsOut}
       missing={missingSettings}
@@ -949,14 +977,12 @@ export function SessionPostCard({
   // Read-only (another user's chat): the post is in its owner's calendar, never the viewer's —
   // a plain pill.
   const calendarPostId = readOnly ? null : post.placement?.postId ?? post.savedDraftId ?? null
-  // A thread part-way out says how far it got and when its next part goes, on its account's tab and on "All".
-  const waitingPart = statusLine?.state === "publishing" ? soonestPart(Object.values(statusLine.waiting ?? {})) : undefined
   const statusStrip = statusLine || post.savedDraftId ? (
     <PostCardStatusStrip
       kind={placementStatusKind(statusLine)}
       at={statusLine?.at ? new Date(statusLine.at) : null}
       nextPart={waitingPart}
-      title={waitingPart ? nextPartAtMessage(intl, waitingPart) : undefined}
+      title={waitingPart ? (statusLine?.state === "published" ? commentAtMessage : nextPartAtMessage)(intl, waitingPart) : undefined}
       href={calendarPostId ? calendarPostUrl(calendarPostId) : null}
       ghost={cardIsGhost}
       extras={<CardSourceChip item={{ createdVia, clientKind: null, clientLabel: null }} muted />}
@@ -1048,7 +1074,6 @@ export function SessionPostCard({
         inlineHeaderActions={!!renderPlacing}
         quickBar={quickBar}
         trailingFooterActions={<>{renderPlacing && <SessionPostPlacing render={renderPlacing} sending={placingAccountId ? activeDirectConnectionIds.includes(placingAccountId) : sent} accountId={placingAccountId} issues={issues} onIssue={(key) => void goToIssue(key)} onReconnect={(key) => reconnectChannel(accountTarget(connectors.find((c) => c.id === issues.find((issue) => issue.key === key)?.accountId)), "chat_post_card")} pickTime={() => void handleScheduleClick(null, true)} flush={flushEdits} />}</>}
-        isGhost={cardIsGhost}
         accountPicker={accountPicker}
         avatarSlot={avatarSlot}
         cornerSlot={selectable && onToggleSelect ? (
@@ -1125,6 +1150,7 @@ export function SessionPostCard({
       </div>
 
       {cardBackdrop.dialog}
+      {publishedEditor.modal}
       <SessionPostCardDialogs
         post={post}
         confirmConnector={confirmConnector}

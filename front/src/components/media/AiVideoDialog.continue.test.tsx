@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { AiVideoGeneration, AiVideoModel, AiVideoModels } from "@/services/aiVideos"
 import { api } from "@/test/msw/base"
 import { server } from "@/test/msw/server"
-import { renderWithProviders, screen, userEvent, waitFor } from "@/test/render"
+import { renderWithProviders, screen, userEvent } from "@/test/render"
 
 import { AiVideoDialog, type AiVideoDialogProps } from "./AiVideoDialog"
 import { resetAiVideoModelsCache } from "./useAiVideoGeneration"
@@ -39,6 +39,13 @@ function renderWindow(props: Partial<AiVideoDialogProps> = {}) {
   )
 }
 
+/** The 3000 ms before a poll, cut to a few; every other timer runs as it is. */
+function pollSoon() {
+  const real = globalThis.setTimeout
+  vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, ms?: number) =>
+    real(run, ms === 3000 ? 10 : ms)) as typeof setTimeout)
+}
+
 describe("the Generate video window", () => {
   beforeEach(() => {
     resetAiVideoModelsCache()
@@ -60,6 +67,7 @@ describe("the Generate video window", () => {
   })
 
   it("drops a failure's line once another model is picked", async () => {
+    pollSoon()
     server.use(
       http.post(api("/api/videos/generate"), () => HttpResponse.json({
         id: "v1", status: "queued", error_code: null, model: grok.id, prompt: "a cat surfs", aspect: "9:16", duration_s: 6,
@@ -75,11 +83,11 @@ describe("the Generate video window", () => {
     renderWindow()
     const user = userEvent.setup()
     await user.click(await screen.findByTestId("ai-video-generate"))
-    await waitFor(() => expect(screen.getByTestId("ai-video-failed")).toBeInTheDocument(), { timeout: 8000 })
+    expect(await screen.findByTestId("ai-video-failed")).toBeInTheDocument()
     await user.click(screen.getByRole("radio", { name: /Other Model/ }))
     expect(screen.queryByTestId("ai-video-failed")).toBeNull()
     // Back on the model it failed on, its line is there again.
     await user.click(screen.getByRole("radio", { name: /Grok Imagine Lite/ }))
     expect(screen.getByTestId("ai-video-failed")).toBeInTheDocument()
-  }, 15000)
+  })
 })

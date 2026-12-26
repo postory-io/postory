@@ -19,6 +19,8 @@ import { BAND_LOOPS, type BandMedia } from "../band/bandMedia";
 import { StartPage } from "../StartPage";
 import { stashCapture, takeCapture } from "./captureStash";
 
+// The band and the examples under the composer have their own tests, and are half of each render.
+vi.mock("../band/StartBand", () => ({ StartBand: () => null }));
 vi.mock("sonner", async () => (await import("@/test/fakes/toast")).sonnerMock());
 vi.setConfig({ testTimeout: 30_000 });
 

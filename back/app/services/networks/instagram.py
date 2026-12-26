@@ -33,8 +33,11 @@ from app.services.networks.base import (
 from app.services.networks.deletion import account_delete_state
 from app.services.networks.settings_models import InstagramSettings
 
-#: Hashtags Instagram takes in one caption.
+#: Hashtags Instagram's API takes in one caption: what a publish is refused past.
 MAX_HASHTAGS = 30
+#: What to write for: Instagram's Help Center says "up to 5 tags on a post" (help.instagram.com/351460621611097,
+#: read 2026-12-25). Not a refusal: captions with 7 to 15 tags sent through the API are live with every tag linked.
+ADVISED_HASHTAGS = 5
 
 # The media spec beyond ``MediaRules`` (Meta's IG User Media reference, read
 # 2026-11-21), checked before publish by ``publish_media_meta`` and at delivery.
@@ -111,7 +114,8 @@ class InstagramProvider(NetworkProvider):
     media_origins = ("https://*.cdninstagram.com", "https://*.fbcdn.net")
     # ``/p/<code>/`` and ``/reel/<code>/`` name no author.
     post_author_path = None
-    writing_notes = (f"Up to {MAX_HASHTAGS} hashtags per caption.",)
+    writing_notes = (f"Hashtags, if any: at most {ADVISED_HASHTAGS} per caption, Instagram's own limit. "
+                     f"Up to {MAX_HASHTAGS} still publish when the creator asks for more.",)
 
     def post_types(self) -> tuple[PostType, ...]:
         m = self.media

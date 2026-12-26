@@ -25,9 +25,9 @@ type ComposerElements = ReturnType<typeof useComposerElements>
 
 /** A phone's drawer: the body scrolls, the footer stays. */
 export const AI_WINDOW_MOBILE = "flex min-h-0 flex-1 flex-col overflow-hidden px-0 pb-0"
-export const AI_HEADER = "shrink-0 gap-1 px-4 pb-2 pt-2 text-left md:px-7 md:pr-14 md:pt-6"
+export const AI_HEADER = "shrink-0 gap-1 px-4 pb-2 pt-2 text-left md:px-7 md:pr-14 md:pt-6 short:flex-row short:items-baseline short:gap-3 short:pb-1 short:pt-0"
 export const AI_TITLE = "font-display text-xl font-title tracking-tight md:text-2xl"
-export const AI_BODY = "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 pt-4 md:px-7"
+export const AI_BODY = "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 pt-4 md:px-7 short:pt-1"
 export const AI_FOOTER = "shrink-0 border-t border-line2 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:px-7 md:pb-5 md:pt-3"
 /** The result's buttons (Download / Edit / Done), right-aligned, full width each on a phone. */
 export const AI_RESULT_ACTIONS = "flex flex-wrap items-center justify-end gap-2 max-md:[&>*]:flex-1"

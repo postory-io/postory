@@ -205,6 +205,20 @@ async def test_a_dribbling_answer_hits_the_total_deadline(server):
     assert loop.time() - started < 2.0
 
 
+async def test_a_shared_deadline_longer_than_the_default_is_the_only_bound_on_a_slow_answer(server):
+    """A video read answered in 21 s was cut at the 20 s default though its call had more."""
+    seen = []
+
+    def answer(request):
+        seen.append(request.extensions["timeout"]["read"])
+        return httpx.Response(200, json={})
+
+    server.on("GET", "https://a.example.com/slow", answer)
+    await outbound.request("GET", "https://a.example.com/slow",
+                           deadline_at=url_safety._deadline_from(outbound.DEFAULT_DEADLINE_S + 40))
+    assert seen[0] > outbound.DEFAULT_DEADLINE_S + 30
+
+
 async def test_on_chunk_stops_reading_early(server):
     produced = []
 

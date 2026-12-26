@@ -26,7 +26,6 @@ from app.mcp import server  # noqa: F401  (registers every tool in the manifest)
 from app.mcp.accounts import ACCOUNT_CHOICE_HINT, ACCOUNT_CHOICE_HINT_HAS_DEFAULT
 from app.mcp.default_account import label, label_for
 from app.mcp.registry import TOOL_MANIFEST
-from app.mcp.server import MCP_INSTRUCTIONS
 from app.mcp.tools_accounts import WRITE_CHOICE
 from tests.factories import (
     make_bluesky_connection,
@@ -171,18 +170,6 @@ def test_only_the_user_without_a_default_is_offered_one():
     assert "set_default_account" in ACCOUNT_CHOICE_HINT
     assert "set_default_account" in WRITE_CHOICE
     assert "set_default_account" not in ACCOUNT_CHOICE_HINT_HAS_DEFAULT
-
-
-def test_the_instructions_ask_by_label():
-    assert "one option per label" in MCP_INSTRUCTIONS
-    assert "all of them: extra, done if picked" in MCP_INSTRUCTIONS
-    assert "or all)" not in MCP_INSTRUCTIONS
-
-
-def test_no_tool_text_names_a_network_list_to_ask_from():
-    for name, spec in TOOL_MANIFEST.items():
-        doc = spec.fn.__doc__ or ""
-        assert "Bluesky or all" not in doc, name
 
 
 # --------------------------------------------------------------------------- #

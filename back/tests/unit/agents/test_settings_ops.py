@@ -124,10 +124,26 @@ def test_ghost_on_a_thread_is_refused_by_the_gate_and_holds_the_queue(db, user):
                                                "single post")
 
 
-def test_creator_preview_and_unknown_keys_are_refused_with_the_networks_settings(db, user):
-    x = make_x_connection(db, user, platform_username="me_x")
+def _tiktok(db, user, monkeypatch, **prefs):
+    """A TikTok account whose audiences are read, its last choices ``prefs``."""
+    from app.models.connection_publish_prefs import ConnectionPublishPrefs
+    from app.services.connectors import tiktok
+
+    async def creator_info(_db, _conn):
+        return {"privacy_level_options": ["PUBLIC_TO_EVERYONE", "SELF_ONLY"]}
+
+    monkeypatch.setattr(tiktok, "creator_info", creator_info)
     tt = make_connection(db, user, platform="tiktok", platform_username="me_tt")
+    db.flush()
+    if prefs:
+        db.add(ConnectionPublishPrefs(connection_id=tt.id, user_id=user.id, default_settings=prefs))
     db.commit()
+    return tt
+
+
+def test_tiktoks_audience_is_the_users_own_choice_and_an_unknown_key_is_refused(db, user, monkeypatch):
+    x = make_x_connection(db, user, platform_username="me_x")
+    tt = _tiktok(db, user, monkeypatch)
     card = _card(x, tt)
     state = _state(x, card, x, tt, message="make the TikTok private and add the topic AI on X")
 
@@ -135,11 +151,31 @@ def test_creator_preview_and_unknown_keys_are_refused_with_the_networks_settings
         {"key": "privacy_level", "value": "SELF_ONLY", "value_quote": "make the TikTok private", "network": "tiktok"},
         {"key": "topic_tag", "value": "AI", "value_quote": "the topic AI", "network": "x"}))
 
-    assert [r["code"] for r in results] == ["creator_preview", "unknown_setting"]
-    assert "TikTok's own preview screen" in _line(state, results[0])
+    results = sorted(results, key=lambda r: r["code"])
+    assert [r["code"] for r in results] == ["setting_set", "unknown_setting"], results
+    assert "Who can view this post on TikTok @me_tt: " in _line(state, results[0])
+    assert "Only you" in _line(state, results[0])
     assert _line(state, results[1]) == ("X has no topic tag setting — its settings are community, share with "
                                         "followers, who can reply.")
-    assert state["posts"][0] == card and not state.get(TURN_SETUP_UNDO_KEY)
+    assert state["posts"][0]["per_connection_settings"][str(tt.id)]["privacy_level"] == "SELF_ONLY"
+
+    # Never picked for them: no words of theirs, no audience.
+    state = _state(x, _card(x, tt), x, tt, message="post it to TikTok")
+    asked = _run(user, state, _settings({"key": "privacy_level", "value": "PUBLIC_TO_EVERYONE", "value_quote": "",
+                                         "network": "tiktok"}))
+    assert [r["code"] for r in asked] == ["needs_value"] and "Only you can choose" in _line(state, asked[0])
+
+
+def test_comments_the_account_starts_with_on_can_be_turned_off(db, user, monkeypatch):
+    """The post leaves them unset, so what it goes out with is the last choice, not the network's default."""
+    tt = _tiktok(db, user, monkeypatch, privacy_level="PUBLIC_TO_EVERYONE", allow_comment=True)
+    state = _state(tt, _card(tt), tt, message="turn comments off")
+    off = _settings({"key": "allow_comment", "value": "false", "value_quote": "turn comments off", "network": "tiktok"})
+    assert [r["code"] for r in _run(user, state, off)] == ["setting_set"]
+    assert state["posts"][0]["per_connection_settings"][str(tt.id)]["allow_comment"] is False
+    state = _state(tt, _card(tt), tt, message="allow comments")
+    on = _settings({"key": "allow_comment", "value": "true", "value_quote": "allow comments", "network": "tiktok"})
+    assert [r["code"] for r in _run(user, state, on)] == ["setting_unchanged"]
 
 
 def test_a_bluesky_custom_reply_gate_and_its_groups_in_one_ask_are_set_together(db, user):

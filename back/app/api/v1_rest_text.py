@@ -70,8 +70,8 @@ REST_TEXT: dict[str, dict[str, str]] = {
         "voice they may use works too (POST /api/v1/elements, category voice).",
     },
     "voice_sample_quote": {
-        "note": "Show the user the voice and the sample's words; it spends their own credits at that service, none of "
-        "Postory's. POST /api/v1/voices with the confirmation_token after their yes.",
+        "note": "The sample spends the user's own credits at that service, none of "
+        "Postory's. No approval step for an API key: POST /api/v1/voices with the confirmation_token makes it.",
     },
     "voice_sample_made": {
         "note": "The user listens and picks one. Then POST /api/v1/elements: category voice, that asset_id, a name, "
@@ -91,20 +91,6 @@ REST_TEXT: dict[str, dict[str, str]] = {
     "default_skill_no_delete": {
         "message": "That is one of Postory's default skills: it can't be deleted. Turn it off instead "
         "(PATCH /api/v1/skills/{skill} with enabled false).",
-    },
-    # A `network_settings` field the creator picks on Postory's review screen.
-    "creator_preview": {
-        "message": "The network_settings fields named in `fields` are picked by the creator on Postory's "
-        "{platform} review screen for each delivery, never set on a draft. Leave them out: "
-        "POST /api/v1/drafts/{post_id}/schedule or /publish answers that screen's link (preview_url) for the "
-        "user to open.",
-    },
-    # `get_platform_rules` `creator_choices`: the settings picked on Postory's review screen.
-    "creator_choices": {
-        "note": "Not in settings_schema and not settable through network_settings: the settings named in "
-        "`fields`. The account's owner picks them on Postory's review screen for each delivery; the draft's "
-        "page does not show them. That screen's link (preview_url) comes in the answer of "
-        "POST /api/v1/drafts/{post_id}/schedule, /publish or /preflight.",
     },
     # A new account choice made (or found): how a draft takes it.
     "set_account_choice": {
@@ -149,7 +135,8 @@ REST_TEXT: dict[str, dict[str, str]] = {
     "restore_copy_or_edit": {
         "hint": "POST /api/v1/drafts/{post_id}/restore makes one that never went out a draft again; "
         "POST /api/v1/drafts/{post_id}/duplicate copies any post; POST /api/v1/posts/{post_id}/edit-on-network "
-        "changes the text of one that went out, on its network.",
+        "changes the text of one that went out, on its network, and POST /api/v1/posts/{post_id}/comment-on-network "
+        "adds a comment under it.",
     },
     # list_published's first page: the API deletes from a network, MCP never does.
     "delete_from_network": {
@@ -264,15 +251,11 @@ REST_TEXT: dict[str, dict[str, str]] = {
         "confirmation_token. Replies are queued at least a minute apart.",
     },
     "publish_chat_approval": {
-        "note": "No approval_url: show the user this preview (account, full text, media) and "
-        "cost.credits_per_delivery; publish with POST /api/v1/drafts/{post_id}/publish and this "
-        "confirmation_token only after they explicitly say yes.",
+        "note": "No approval step: publish with POST /api/v1/drafts/{post_id}/publish and this confirmation_token.",
     },
     "reply_chat_approval": {
-        "note": "The user has NOT yet agreed to this priced batch; any earlier yes was before they saw it. "
-        "Show them every reply below — who it answers and its exact text — and cost.credits_total; say "
-        "replies use the account queue and are queued at least a minute apart (no exact finish time). Call "
-        "POST /api/v1/replies with this confirmation_token only after they explicitly say yes after seeing that.",
+        "note": "No approval step: send the batch with POST /api/v1/replies and this confirmation_token. "
+        "Replies are queued at least a minute apart.",
     },
     "reply_already_sent": {
         "message": "This reply has already been answered from this app or key — that answer is on its way "
@@ -418,7 +401,7 @@ REST_TEXT: dict[str, dict[str, str]] = {
         + f"{_DRAFT} lists its schedules; each schedule id works here, as does a publish answer's task_id.",
     },
     "wrong_id.scheduled_post_id.task": {
-        "hint": _IS_TASK.replace("{want}", "scheduled_post_id") + f"It cannot be cancelled; {_STATUS} reads it.",
+        "hint": _IS_TASK.replace("{want}", "scheduled_post_id") + f"Nothing of it still waits, so it cannot be cancelled; {_STATUS} reads it.",
     },
     **OPERATION_TEXT,
     "wrong_id.scheduled_post_id.post": {

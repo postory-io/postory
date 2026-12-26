@@ -39,7 +39,7 @@ export function ComposerWhenControl({ c }: { c: ComposerView }) {
     whenOpen, setWhenOpen, sharedTime, chipTime, deliveryTime, setSharedTime, showPerChannelTimes: perChannelSwitch,
     setTimePerChannel, connectors, selectedScheduleAccounts, selectedPublishAccounts, schedules,
     existingRows, conflictingScheduleRows, composerScheduleMode, scheduleMode,
-    handleScheduleModeChange, toggleChannel, isChannelLocked, updateSchedule, setRowActionPending,
+    handleScheduleModeChange, toggleChannel, updateSchedule, setRowActionPending,
     isThread, newPostConnectionId, scheduleTargetErrors, isBusy, editableTimeIds, variantConnectionIds,
     preserveExistingScheduleModes, eventDate, nothingToSchedule, settledReason,
     canCancelSchedule, startCancelSchedule, cancelSchedule,
@@ -102,7 +102,7 @@ export function ComposerWhenControl({ c }: { c: ComposerView }) {
         align="end"
         side="top"
         data-testid="composer-when-popover"
-        className="flex max-h-[min(36rem,80vh)] w-[min(26rem,calc(100vw-1.5rem))] flex-col gap-3 overflow-y-auto p-3"
+        className="flex max-h-[min(36rem,80dvh)] w-[min(26rem,calc(100vw-1.5rem))] flex-col gap-3 overflow-y-auto p-3"
       >
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-2">
@@ -139,7 +139,7 @@ export function ComposerWhenControl({ c }: { c: ComposerView }) {
             type="button"
             data-testid="composer-when-next-slot"
             onClick={() => setSharedTime(isoToSchedule(nextSlot))}
-            className="flex items-center gap-1.5 self-start rounded-md px-1 text-xs text-spot-text hover:underline underline-offset-2 cursor-pointer"
+            className="tap-target flex items-center gap-1.5 self-start rounded-md px-1 text-xs text-spot-text hover:underline underline-offset-2 cursor-pointer"
           >
             <CalendarClock className="size-3.5" aria-hidden="true" />
             {intl.formatMessage(
@@ -224,7 +224,6 @@ export function ComposerWhenControl({ c }: { c: ComposerView }) {
                 primaryAccountId={newPostConnectionId}
                 schedules={schedules}
                 existingRows={existingRows}
-                locked={isChannelLocked(connector.id)}
                 onToggleAccount={toggleChannel}
                 onUpdateSchedule={(id, field, value) => {
                   if (!perChannelTimesShown) setTimePerChannel(true)

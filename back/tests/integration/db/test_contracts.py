@@ -12,8 +12,6 @@ disk, so the rename becomes a red test and then a reviewed line in a diff.
 
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from scripts.dump_contracts import EXTRACTORS, OUT_DIR, build_contracts, serialize
@@ -46,15 +44,6 @@ def test_committed_contract_matches_the_live_app(name):
     assert path.read_text(encoding="utf-8") == regenerated, f"{path.name}: {REDUMP}"
 
 
-@pytest.mark.parametrize("name", CONTRACT_NAMES)
-def test_every_extractor_has_a_committed_file(name):
-    path = OUT_DIR / f"{name}.json"
-
-    exists = path.is_file()
-
-    assert exists, f"{path} is missing. {REDUMP}"
-
-
 def test_contracts_dir_holds_no_orphan_files():
     expected = {f"{name}.json" for name in CONTRACT_NAMES}
 
@@ -64,13 +53,3 @@ def test_contracts_dir_holds_no_orphan_files():
         f"back/contracts/ holds files no extractor produces: {sorted(actual - expected)}. "
         "Delete them or add the extractor back."
     )
-
-
-@pytest.mark.parametrize("name", CONTRACT_NAMES)
-def test_committed_contract_is_sorted_and_reloadable(name):
-    """A dump nobody can diff line-by-line is worthless, so pin the shape too."""
-    raw = (OUT_DIR / f"{name}.json").read_text(encoding="utf-8")
-
-    reserialized = json.dumps(json.loads(raw), indent=2, sort_keys=True) + "\n"
-
-    assert raw == reserialized, f"{name}.json is not stably formatted. {REDUMP}"

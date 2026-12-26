@@ -45,19 +45,19 @@ export function MediaAltBadge({ postId, media, platforms, sessionId, onSaved }: 
             aria-label={label}
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
-            // On a phone a 44px touch target in the tile's corner around the same chip, as the top row's controls
+            // On a touch screen a 44px touch target in the tile's corner around the same chip, as the top row's controls
             // are; on a tile under 88px tall it gives up height so it never reaches the top row's 44px zones.
             // A pointer's tile keeps the chip alone: the button is the chip again and the span steps out (contents),
             // so its look stays the very same box it always was.
             className={cn(
               "group/alt absolute bottom-0 left-0 flex h-[min(2.75rem,calc(100%-2.75rem))] min-w-11 cursor-pointer items-end p-1 text-[11px] font-semibold",
-              "sm:bottom-1 sm:left-1 sm:inline-flex sm:h-6 sm:min-w-0 sm:items-center sm:gap-0.5 sm:px-1.5 sm:py-0",
-              filled ? "text-white sm:bg-black/80" : "text-white/90 sm:bg-black/50 sm:hover:bg-black/70",
+              "sm:pointer-fine:bottom-1 sm:pointer-fine:left-1 sm:pointer-fine:inline-flex sm:pointer-fine:h-6 sm:pointer-fine:min-w-0 sm:pointer-fine:items-center sm:pointer-fine:gap-0.5 sm:pointer-fine:px-1.5 sm:pointer-fine:py-0",
+              filled ? "text-white sm:pointer-fine:bg-black/80" : "text-white/90 sm:pointer-fine:bg-black/50 sm:pointer-fine:hover:bg-black/70",
             )}
           >
             <span
               className={cn(
-                "inline-flex h-6 shrink-0 items-center gap-0.5 px-1.5 sm:contents",
+                "inline-flex h-6 shrink-0 items-center gap-0.5 px-1.5 sm:pointer-fine:contents",
                 filled ? "bg-black/80" : "bg-black/50 group-hover/alt:bg-black/70",
               )}
             >
@@ -67,7 +67,7 @@ export function MediaAltBadge({ postId, media, platforms, sessionId, onSaved }: 
           </button>
         </PopoverTrigger>
       </Hint>
-      <PopoverContent align="start" collisionPadding={8} className="w-[min(22rem,calc(100vw-2rem))] p-3" onClick={(e) => e.stopPropagation()}>
+      <PopoverContent align="start" collisionPadding={8} className="max-h-(--radix-popover-content-available-height) w-[min(22rem,calc(100vw-2rem))] overflow-y-auto p-3" onClick={(e) => e.stopPropagation()}>
         <AltTextEditor
           postId={postId}
           mediaId={media.id}

@@ -96,7 +96,7 @@ def _connect_allowance(stream: str, saved: dict) -> int:
     actually saved, and never less than ``classify.PAGE_SIZE``. The constant
     alone was wrong for replies: a provider page asks for 20 ENTRIES, and a
     conversation module can carry several of the user's own replies, so one
-    page saves more than 20 (the replies parser in ``x_connector_replies``). The
+    page saves more than 20 (the author's own answers under a post). The
     floor keeps a connection whose connect predates the counters (or saved
     nothing) on the old one-page rule. Received replies: 0 — connect does not
     walk them (``x_data/connect.py``).

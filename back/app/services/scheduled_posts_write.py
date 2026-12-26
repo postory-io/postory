@@ -66,26 +66,11 @@ def _create_scheduled_posts(
     #
     # The free live token check first, before the post row lock: it may call a
     # provider, and no lock is held across one.
-    preview_url = None
     if body.mode == "auto":
         connections = owned_connections(
             db, current_user.id, (e.social_connection_id for e in body.entries)
         )
-        # TikTok beside other accounts: the others are scheduled, the composer
-        # opens the creator's confirmation for TikTok.
-        from app.services.publish.schedule_when import resolve_next_slot
-        from app.services.publish.tiktok_consent import defer_mixed
-
-        tiktok = {c.id: c for c in connections if c.platform == "tiktok"}
-        # A "next free slot" entry: the confirmation starts at that slot, never at "post now".
-        entries, preview_url = defer_mixed(
-            current_user, body.post_id, body.entries, lambda e: tiktok.get(e.social_connection_id),
-            lambda e: e.scheduled_at or resolve_next_slot(db, tiktok[e.social_connection_id]),
-        )
-        body = body.model_copy(update={"entries": entries})
-        verify_schedule_tokens(
-            db, [c for c in connections if any(e.social_connection_id == c.id for e in entries)],
-        )
+        verify_schedule_tokens(db, connections)
     # An entry placed in the account's next free slot holds that account's pace
     # lock until the insert commits, so two requests cannot take one slot.
     # Taken before the post row lock: the order ``locks.account_pace_lock`` sets.
@@ -113,7 +98,6 @@ def _create_scheduled_posts(
         limit=len(responses),
         offset=0,
         pace_warnings=result.pace_warnings,
-        tiktok_preview_url=preview_url,
     )
 
 
@@ -199,10 +183,6 @@ def _update_scheduled_post(
     # check runs here, before the advisory lock below — no lock is held across a
     # provider call. `validate_retime` re-runs the stored-state half
     # under the lock.
-    if sp.social_connection and sp.social_connection.platform == "tiktok" and (body.mode or sp.mode) == "auto" and (body.scheduled_at or body.mode == "auto"):
-        from app.services.publish.tiktok_consent import preview_required
-
-        raise preview_required(current_user, sp.post_id, sp.social_connection, body.scheduled_at or sp.scheduled_at)
     if arms_auto(body.mode, sp.mode, body.scheduled_at) and sp.social_connection:
         # A pending auto row only moves: it keeps its admission (``validate_retime``).
         retimed = sp.mode == "auto" and sp.status == "pending"

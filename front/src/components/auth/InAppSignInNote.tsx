@@ -38,9 +38,8 @@ function signInDeadEnd(): InAppBrowserInfo | null {
 }
 
 /**
- * The Google app on iPhone signs in with Google as Safari does (2 of 2 who tapped
- * it got in, 11-20 and 12-03), but X does not come back to it: 3 of 13 who tapped
- * X there since 09-01 reached our callback, against 40 of 99 in Safari.
+ * The Google app on iPhone signs in with Google as Safari does, but X often does
+ * not come back to it: far fewer X sign-ins reach the callback there than in Safari.
  * There only the X tap is held, and the note shows only once it is.
  */
 function onlyXDeadEnd(info: InAppBrowserInfo | null): boolean {

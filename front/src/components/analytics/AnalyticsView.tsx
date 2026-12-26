@@ -103,7 +103,7 @@ export function AnalyticsView({ state }: { state: AnalyticsState }) {
         data-testid="analytics-accounts-error"
         title={intl.formatMessage({ id: "analytics.error.accounts", defaultMessage: "Couldn't load your channels" })}
         action={
-          <button type="button" className={BTN_GHOST} onClick={() => window.location.reload()}>
+          <button type="button" className={cn(BTN_GHOST, "pointer-coarse:h-10")} onClick={() => window.location.reload()}>
             {intl.formatMessage({ id: "analytics.error.retry", defaultMessage: "Try again" })}
           </button>
         }
@@ -118,7 +118,7 @@ export function AnalyticsView({ state }: { state: AnalyticsState }) {
           defaultMessage: "Analytics covers your X, Threads, Bluesky, Instagram, Facebook, TikTok and Pinterest channels. Connect one to see how its posts do.",
         })}
         action={
-          <Link href="/settings/channels" className={BTN_CLAY}>
+          <Link href="/settings/channels" className={cn(BTN_CLAY, "pointer-coarse:h-10")}>
             {intl.formatMessage({ id: "analytics.no_accounts.action", defaultMessage: "Connect a channel" })}
           </Link>
         }
@@ -132,7 +132,7 @@ export function AnalyticsView({ state }: { state: AnalyticsState }) {
         data-testid="analytics-error"
         title={intl.formatMessage({ id: "analytics.error.overview", defaultMessage: "Couldn't load analytics" })}
         action={
-          <button type="button" className={BTN_GHOST} onClick={state.retry}>
+          <button type="button" className={cn(BTN_GHOST, "pointer-coarse:h-10")} onClick={state.retry}>
             {intl.formatMessage({ id: "analytics.error.retry", defaultMessage: "Try again" })}
           </button>
         }
@@ -156,7 +156,7 @@ export function AnalyticsView({ state }: { state: AnalyticsState }) {
                 defaultMessage: "Couldn't refresh these numbers; showing the last ones loaded.",
               })}
         </span>
-        <button type="button" className={BTN_GHOST} onClick={state.retry}>
+        <button type="button" className={cn(BTN_GHOST, "pointer-coarse:h-10")} onClick={state.retry}>
           {intl.formatMessage({ id: "analytics.error.retry", defaultMessage: "Try again" })}
         </button>
       </div>
@@ -171,7 +171,7 @@ export function AnalyticsView({ state }: { state: AnalyticsState }) {
         {videosLocked && shown?.id === current.connection_id ? (
           <>
             {shown.capability_states?.analytics === "available" && <FollowersChart overview={current} />}
-            {shown.capability_states?.analytics === "available" && <button type="button" className={BTN_GHOST} onClick={reconnect}>
+            {shown.capability_states?.analytics === "available" && <button type="button" className={cn(BTN_GHOST, "pointer-coarse:h-10")} onClick={reconnect}>
               {intl.formatMessage({ id: "tiktok.analytics.reconnect_videos", defaultMessage: "Reconnect TikTok to see video analytics" })}
             </button>}
           </>

@@ -21,6 +21,16 @@ class PublicationPriceResponse(BaseModel):
     pricing_reply_to: Optional[str] = None
 
 
+class NextPartResponse(BaseModel):
+    """A thread part-way out (``services/publish/waiting.next_part``): its first
+    ``published`` of ``parts`` parts are live, the next one goes out ``at``. On a published copy: the
+    comment added to it that still waits."""
+
+    published: int
+    parts: int
+    at: datetime
+
+
 class PublishedDeliveryResponse(BaseModel):
     """One copy of a post that went out, on the posts list's Published page.
 
@@ -34,7 +44,8 @@ class PublishedDeliveryResponse(BaseModel):
     ``failure_code`` is set only on a thread that stopped part-way (its first
     ``published_part_count`` parts are live; ``chain.stop_chain``).
     ``tiktok_inbox``: a TikTok upload delivered to the creator's TikTok inbox
-    (no link; "Sent to your TikTok inbox").
+    (no link; "Sent to your TikTok inbox"). ``next_part``: a comment added to the
+    live post, still to go out.
     """
 
     kind: Literal["scheduled", "direct"]
@@ -54,15 +65,7 @@ class PublishedDeliveryResponse(BaseModel):
     published_part_count: int = 0
     failure_code: Optional[str] = None
     tiktok_inbox: bool = False
-
-
-class NextPartResponse(BaseModel):
-    """A thread part-way out (``services/publish/waiting.next_part``): its first
-    ``published`` of ``parts`` parts are live, the next one goes out ``at``."""
-
-    published: int
-    parts: int
-    at: datetime
+    next_part: Optional[NextPartResponse] = None
 
 
 class PublishingDeliveryResponse(BaseModel):

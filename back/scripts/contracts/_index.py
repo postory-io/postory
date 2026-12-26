@@ -7,6 +7,7 @@ extractors need to follow a literal back to where it was written.
 from __future__ import annotations
 
 import ast
+from functools import cached_property
 from typing import Any, Iterator, Optional
 
 from app.edition import source_files, source_path
@@ -57,11 +58,14 @@ class AppIndex:
             return func.attr
         return ""
 
+    @cached_property
+    def _calls(self) -> list[tuple[str, ast.Call]]:
+        return [(modname, node) for modname, tree in self.trees.items()
+                for node in ast.walk(tree) if isinstance(node, ast.Call)]
+
     def calls(self) -> Iterator[tuple[str, ast.Call]]:
-        for modname, tree in self.trees.items():
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Call):
-                    yield modname, node
+        """Every call in the app; the trees are walked once, whoever asks."""
+        return iter(self._calls)
 
     def resolve_name(self, modname: str, name: str, _seen: frozenset = frozenset()) -> Any:
         """Value of a module-level constant, following ``from x import y``."""

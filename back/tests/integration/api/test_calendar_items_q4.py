@@ -188,16 +188,9 @@ def test_stats_bluesky_has_no_views_and_unpublished_has_none(client, db):
     _p, pending = _row(db, user, conn)
     pend = client.get(f"{LIST}{pending.id}/stats", headers=auth_headers(user)).json()
     assert pend["metrics_available"] is False and pend["daily"] == []
-
-
-def test_stats_carry_no_auto_update_switch(client, db):
-    """No numbers and no switch: auto-update is retired."""
-    user = make_user(db)
-    conn = make_x_connection(db, user)
-    _post, row = _row(db, user, conn, status="published", platform_post_id="77")
-
-    body = client.get(f"{LIST}{row.id}/stats", headers=auth_headers(user)).json()
-    assert body["metrics_available"] is False and "autoupdate_enabled" not in body
+    # Out, its numbers not read yet.
+    _post, unread = _row(db, user, conn, status="published", platform_post_id="77")
+    assert client.get(f"{LIST}{unread.id}/stats", headers=auth_headers(user)).json()["metrics_available"] is False
 
 
 def test_stats_of_another_users_delivery_is_404(client, db):

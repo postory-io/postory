@@ -21,6 +21,7 @@ from app.services.adk_session import (
     create_session,
     update_session_state,
 )
+from app.services.loop_safe_locks import run_off_loop
 from app.services.post_formats import format_option
 from app.services.posts import apply_thread_parts, strings_to_parts
 from app.services.session_connection_state import build_social_connection_state
@@ -138,11 +139,9 @@ def build_initial_state(
     return state
 
 
-async def preload_source_post(db, current_user: User, session_id: str, source_post_id) -> None:
-    """Pre-load the source post (e.g. "Customize with AI" flow).
-
-    Carries the full thread (all parts + per-part media), not just part 1.
-    """
+def _copy_source_post(db, user_id, source_post_id) -> dict | None:
+    """Copy the source post into a session shadow and return its board post; None when
+    the user has no such post. All the preload's database and storage work, in one call."""
     from app.models.post import Post
     from app.services.media import copy_post_media
     from app.services.sessions.post_updates import thread_parts
@@ -150,10 +149,10 @@ async def preload_source_post(db, current_user: User, session_id: str, source_po
 
     source_post = db.query(Post).filter(
         Post.id == source_post_id,
-        Post.user_id == current_user.id,
+        Post.user_id == user_id,
     ).first()
     if not source_post:
-        return
+        return None
     is_thread = source_post.is_thread
     parts = (
         thread_parts([source_post.content, *[s.content for s in sorted(source_post.segments, key=lambda s: s.position)]])
@@ -167,7 +166,7 @@ async def preload_source_post(db, current_user: User, session_id: str, source_po
     # pre-loaded post (and where uploaded media lives).
     shadow_post = Post(
         id=uuid4(),
-        user_id=current_user.id,
+        user_id=user_id,
         content=source_post.content,
         status="session_shadow",
         model=source_post.model,
@@ -187,7 +186,7 @@ async def preload_source_post(db, current_user: User, session_id: str, source_po
     segment_id_map: dict = {}
     if is_thread:
         apply_thread_parts(
-            db, shadow_post, strings_to_parts(parts, source_post.content, delays), current_user.id
+            db, shadow_post, strings_to_parts(parts, source_post.content, delays), user_id
         )
         db.commit()
         db.refresh(shadow_post)
@@ -196,36 +195,45 @@ async def preload_source_post(db, current_user: User, session_id: str, source_po
         for src, dst in zip(src_segs, dst_segs):
             segment_id_map[src.id] = dst.id
 
-    copy_post_media(db, source_post.id, shadow_post.id, current_user.id, segment_id_map)
+    copy_post_media(db, source_post.id, shadow_post.id, user_id, segment_id_map)
 
     # Create a session post entry with the shadow post reference
     now = datetime.now(timezone.utc)
-    session_post_id = str(uuid4())
+    return {
+        "id": str(uuid4()),
+        "post": source_post.content,
+        "parts": parts,
+        "part_delays": delays,
+        "is_thread": is_thread,
+        "created_at": now.isoformat(),
+        "updated_at": now.isoformat(),
+        "model": source_post.model,
+        "topic_tag": source_post.topic_tag,
+        "community_id": source_post.community_id,
+        "share_with_followers": source_post.share_with_followers,
+        "is_ghost": source_post.is_ghost,
+        # The draft's accounts, own versions and settings, as the ``open`` op's board post has them: a
+        # three-account draft opened with only its main account.
+        **board_accounts(source_post),
+        "db_post_id": str(shadow_post.id),
+    }
+
+
+async def preload_source_post(db, current_user: User, session_id: str, source_post_id) -> None:
+    """Pre-load the source post (e.g. "Customize with AI" flow).
+
+    Carries the full thread (all parts + per-part media), not just part 1. The copy runs
+    off the event loop: its media would hold up every other request of the process.
+    """
+    user_id = current_user.id
+    board_post = await run_off_loop(_copy_source_post, db, user_id, source_post_id)
+    if board_post is None:
+        return
     await update_session_state(
-        user_id=current_user.id,
+        user_id=user_id,
         session_id=session_id,
         with_events=False,
-        state_delta={
-            "posts": [{
-                "id": session_post_id,
-                "post": source_post.content,
-                "parts": parts,
-                "part_delays": delays,
-                "is_thread": is_thread,
-                "created_at": now.isoformat(),
-                "updated_at": now.isoformat(),
-                "model": source_post.model,
-                "topic_tag": source_post.topic_tag,
-                "community_id": source_post.community_id,
-                "share_with_followers": source_post.share_with_followers,
-                "is_ghost": source_post.is_ghost,
-                # The draft's accounts, own versions and settings, as the ``open`` op's board post has them: a
-                # three-account draft opened with only its main account.
-                **board_accounts(source_post),
-                "db_post_id": str(shadow_post.id),
-            }],
-            "selected_post_id": session_post_id,
-        },
+        state_delta={"posts": [board_post], "selected_post_id": board_post["id"]},
     )
 
 

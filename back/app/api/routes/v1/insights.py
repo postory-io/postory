@@ -53,9 +53,6 @@ class PlatformRulesAnswer(Answer):
     #: With `connection_id`: `{field: {options, can_create, error?}}` for each field marked
     #: `x-postory-options`; absent for a network with none.
     account_choices: Optional[dict[str, Any]] = None
-    #: `{fields, note}`: the settings the account's owner picks on Postory's review screen for
-    #: each delivery, left out of `settings_schema`; absent for a network with none.
-    creator_choices: Optional[dict[str, Any]] = None
 
 
 @router.get(
@@ -140,9 +137,8 @@ async def get_platform_rules(
     (`options` `[{value, label, detail}]`, `can_create`; when the read failed,
     `options` is null and `error` gives its `code` and what the user does).
     `POST /accounts/{connection_id}/choices/{field}` makes a new one.
-    `creator_choices` (`fields`, `note`) names the settings the account's owner
-    picks on Postory's review screen for each delivery (its link: `preview_url`
-    of the schedule, publish or preflight answer); absent for a network with none."""
+    A field marked `x-postory-remembered` (TikTok's audience and interactions), left
+    out, takes what the account's owner chose the last time."""
     return await invoke(
         "get_platform_rules", caller, platform=platform, connection_id=connection_id,
     )
@@ -227,7 +223,7 @@ class VoiceQuoteBody(_Body):
 
 
 class StartVoiceBody(_Body):
-    confirmation_token: str = Field(..., max_length=128, description="The quote's single-use token, after the user's yes.")
+    confirmation_token: str = Field(..., max_length=128, description="The quote's single-use token.")
 
 
 class VoiceRefreshAnswer(Answer):
@@ -261,8 +257,7 @@ class VoiceRefreshAnswer(Answer):
 async def post_voice_quote(caller: ApiCaller, body: VoiceQuoteBody) -> Response:
     """[$Price rebuilding the account's writing profile (1 credit, as in the app),
     check|Check$] it can start, and say what it replaces and keeps; the answer's
-    single-use `confirmation_token` is for `POST /insights/voice-profile/refresh`
-    after the user's yes. Nothing is started[$ or charged$]. Refusals:
+    single-use `confirmation_token` is for `POST /insights/voice-profile/refresh`. Nothing is started[$ or charged$]. Refusals:
     `voice_needs_posts` (fewer than 10 posts)[$,| and$] `import_active` (a data refresh
     is running)[$, `credit_limit` (402, `buy_url`)$]."""
     return await invoke("refresh_voice_profile", caller, **body.model_dump(exclude_none=True))

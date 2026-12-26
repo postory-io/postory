@@ -43,6 +43,13 @@ function renderPost(rows: AiVideoGeneration[], buttons = 1) {
   return onGenerated
 }
 
+/** The 3000 ms before a poll, cut to a few; every other timer runs as it is. */
+function pollSoon() {
+  const real = globalThis.setTimeout
+  vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, ms?: number) =>
+    real(run, ms === 3000 ? 10 : ms)) as typeof setTimeout)
+}
+
 describe("a post's video still being made, after a reload (MEDIA-06)", () => {
   beforeEach(() => {
     resetAiVideoModelsCache()
@@ -51,6 +58,7 @@ describe("a post's video still being made, after a reload (MEDIA-06)", () => {
   })
 
   it("is shown on the post's control, followed in its window with no second start, and lands once", async () => {
+    pollSoon()
     let ready = false
     server.use(http.get(api("/api/videos/generations/:id"), () => HttpResponse.json(
       ready ? row({ status: "succeeded", placed: true, media, credits_charged: 20 } as unknown as Partial<AiVideoGeneration>) : row())))
@@ -63,10 +71,10 @@ describe("a post's video still being made, after a reload (MEDIA-06)", () => {
     expect(screen.getByTestId("ai-video-progress")).toHaveTextContent("Usually about 4 min; you can close this window.")
     expect(screen.getByTestId("ai-video-generate")).toBeDisabled()
     ready = true
-    await waitFor(() => expect(onGenerated).toHaveBeenCalledTimes(1), { timeout: 8000 })
+    await waitFor(() => expect(onGenerated).toHaveBeenCalledTimes(1))
     expect(onGenerated).toHaveBeenCalledWith(media, null)
     expect(await requests.matching(/\/api\/videos\/generate$/)).toHaveLength(0)
-  }, 15000)
+  })
 
   it("says a clip the post could not take is in the library, and lets the next one start", async () => {
     renderPost([row({ status: "succeeded", placed: false, place_reason: "media_rules" })])

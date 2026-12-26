@@ -81,7 +81,7 @@ function CreateInChatContent({ request, onStarted }: { request: CreateInChatRequ
         </div>
       )}
       {postText && !usePost && (
-        <button type="button" className="self-start text-[12px] text-dim hover:text-ink hover:underline" data-testid="create-in-chat-post-text-add" onClick={() => setUsePost(true)}>
+        <button type="button" className="tap-target self-start text-[12px] text-dim hover:text-ink hover:underline" data-testid="create-in-chat-post-text-add" onClick={() => setUsePost(true)}>
           {formatMessage({ id: "create_in_chat.post_text_add", defaultMessage: "+ Add the post's text" })}
         </button>
       )}

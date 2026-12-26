@@ -72,13 +72,13 @@ def _sessions_table(db):
 # --- parse_signed_request ---------------------------------------------------
 
 
-@pytest.mark.parametrize("product", ["threads", "instagram", "meta"])
-def test_each_secret_verifies_and_names_its_product(product):
-    sent = payload()
-    parsed = parse_signed_request(sign(SECRETS[product], sent), SECRETS)
-    assert parsed["product"] == product
-    assert parsed["user_id"] == "1789"
-    assert parsed["issued_at"] == sent["issued_at"]
+def test_each_secret_verifies_and_names_its_product():
+    for product in ("threads", "instagram", "meta"):
+        sent = payload()
+        parsed = parse_signed_request(sign(SECRETS[product], sent), SECRETS)
+        assert parsed["product"] == product
+        assert parsed["user_id"] == "1789"
+        assert parsed["issued_at"] == sent["issued_at"]
 
 
 def test_forged_signature_is_refused():
@@ -100,10 +100,10 @@ def test_wrong_algorithm_is_refused():
         )
 
 
-@pytest.mark.parametrize("raw", ["", "no-dot", "a.b.c", "!!!.???"])
-def test_malformed_is_refused(raw):
-    with pytest.raises(InvalidSignedRequest):
-        parse_signed_request(raw, SECRETS)
+def test_malformed_is_refused():
+    for raw in ("", "no-dot", "a.b.c", "!!!.???"):
+        with pytest.raises(InvalidSignedRequest):
+            parse_signed_request(raw, SECRETS)
 
 
 def test_no_configured_secret_refuses_everything():

@@ -12,6 +12,8 @@ export interface BackendAccountSource {
   username?: string | null;
   kind: AccountSourceRef["kind"];
   days?: number | null;
+  since?: string | null;
+  until?: string | null;
   count?: number | null;
   refreshed_at?: string | null;
 }
@@ -29,6 +31,7 @@ export function transformAccountSources(raw: BackendAccountSource[] | null | und
       username: s.username ?? null,
       kind: s.kind,
       days: s.days ?? 0,
+      ...(s.since && s.until ? { since: s.since, until: s.until } : {}),
       ...(typeof s.count === "number" ? { count: s.count } : {}),
       ...(s.refreshed_at ? { refreshedAt: s.refreshed_at } : {}),
     }));

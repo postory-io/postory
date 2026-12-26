@@ -34,7 +34,8 @@ export function PostCardStatusStrip({
   /** The status in full (`cardStatusTitle`); the word alone when none. */
   title?: string
   failureCode?: string | null
-  /** A publishing thread waiting for its next part: how far it got, and when the next one goes in place of `at`. */
+  /** A publishing thread waiting for its next part: how far it got, and when the next one goes in place of `at`.
+   *  On a published post: the comment added to it, still to go. */
   nextPart?: NextPart | null
   ghost?: boolean
   extras?: ReactNode
@@ -45,7 +46,7 @@ export function PostCardStatusStrip({
 }) {
   const intl = useIntl()
   const when = at ? intl.formatDate(at, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null
-  const waiting = kind === "publishing" ? nextPart : null
+  const waiting = kind === "publishing" || kind === "published" ? nextPart : null
   const ghostWord = intl.formatMessage({ id: "posts.card.ghost_mark", defaultMessage: "Ghost" })
   const pill = (
     <CardStatusPill
@@ -75,7 +76,7 @@ export function PostCardStatusStrip({
       ) : pill}
       {waiting ? (
         <span data-testid={timeTestId} className="min-w-0 truncate text-[12px] font-medium tabular-nums text-dim">
-          <NextPartWhen at={waiting.at} />
+          <NextPartWhen at={waiting.at} comment={kind === "published"} />
         </span>
       ) : when && (
         <span data-testid={timeTestId} className="shrink-0 font-mono text-[11px] font-medium tabular-nums text-dim" suppressHydrationWarning>

@@ -519,9 +519,11 @@ async def test_a_stop_while_the_bill_waits_on_the_credit_lock_releases_what_it_b
 
     from app.services import assistant_credit
 
-    real, gate, booked = assistant_credit.reserve, threading.Event(), threading.Event()
+    real = assistant_credit.reserve
+    waiting, gate, booked = threading.Event(), threading.Event(), threading.Event()
 
     def slow_reserve(session, who, **kw):
+        waiting.set()
         gate.wait(10)  # the credit lock held by another request
         try:
             return real(session, who, **kw)
@@ -531,16 +533,16 @@ async def test_a_stop_while_the_bill_waits_on_the_credit_lock_releases_what_it_b
     monkeypatch.setattr(assistant_credit, "reserve", slow_reserve)
     state = {"_user_id": str(user.id)}
     task = asyncio.ensure_future(format_turn.open_bill(state, "t-stop"))
-    await asyncio.sleep(0.1)
+    assert await asyncio.to_thread(waiting.wait, 10)
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
     gate.set()
     await asyncio.to_thread(booked.wait, 10)
-    for _ in range(50):  # the reserve thread releases it right after booking
+    for _ in range(250):  # the reserve thread releases it right after booking
         if [r.status for r in _rows(db, user)] == ["failed"]:
             break
-        await asyncio.sleep(0.1)
+        await asyncio.sleep(0.02)
     assert [r.status for r in _rows(db, user)] == ["failed"]
     assert state.get(format_turn.BILL_KEY) is None
 

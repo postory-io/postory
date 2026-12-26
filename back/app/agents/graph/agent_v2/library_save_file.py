@@ -124,12 +124,10 @@ def voice_of(row: Any) -> Optional[dict]:
     return {"connector": row.connection_name or "", "voice_id": voice_id.strip()}
 
 
-def _fetch(url: str, user: Any):
+def _fetch(url: str, video_cap: int):
     from app.mcp.media_fetch import fetch_media
-    from app.services import plan_limits
     from app.services.media_types import MAX_AUDIO_SIZE
 
-    video_cap = plan_limits.video_size_limit(user) or 1024 * 1024 * 1024
     return fetch_media(url, video_max_bytes=video_cap, audio_max_bytes=MAX_AUDIO_SIZE)
 
 
@@ -140,6 +138,7 @@ def save_refs(user_id: uuid.UUID, session_id: str, refs: list[str], folder: Opti
     from app.mcp.media_library_ops import ROOT, resolve_folder
     from app.models.media_asset import MediaAsset
     from app.models.user import User
+    from app.services import plan_limits
     from app.services.media_library_uploads import save_file
     from app.services.tool_connectors.broker_files import (
         REFUSALS, file_name, into_connector_folder, refusal_words, uri_name,
@@ -163,11 +162,12 @@ def save_refs(user_id: uuid.UUID, session_id: str, refs: list[str], folder: Opti
             hit = _find(db, user.id, session_id, ref)
             (links.append((ref, hit[0], hit[1].connection_name or "", voice_of(hit[1]))) if hit
              else lines.append(NOT_FOUND_LINE))
-        db.rollback()  # nothing held open across a download
+        video_cap = plan_limits.video_size_limit(user) or 1024 * 1024 * 1024
         for ref, link, connector, voice in links:
+            db.rollback()  # nothing held open across a download: the file saved before it read the database again
             label = file_label(connector, link)
             try:
-                fetched = _fetch(link["url"], user)
+                fetched = _fetch(link["url"], video_cap)
             except McpFailure as exc:
                 logger.info("[GRAPH:v2] save_file %s refused: %s", ref, exc.code)
                 lines.append(UNSAFE_LINE.format(ref=label) if exc.code == "private_address"

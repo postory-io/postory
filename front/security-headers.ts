@@ -13,8 +13,8 @@
 // only on an allowlisted host (components/chat/chatMediaPolicy.ts), a reply's
 // media ref only after the server resolved it to the user's own file
 // (components/chat/mediaRefResolver.ts).
-// http://*.localhost:* is the e2e stack's MinIO (it stands in for R2 and runs a
-// production build); loopback over http cannot exfiltrate anywhere.
+// http://*.localhost:* is the local stack's MinIO (it stands in for R2);
+// loopback over http cannot exfiltrate anywhere.
 const MEDIA_SRC = [
   "media-src 'self' blob: data: https:",
   "http://localhost:* http://*.localhost:*",
@@ -114,7 +114,7 @@ export function securityHeaders() {
         //   straight to R2's S3 endpoint (services/media.ts), Google
         //   Sign-In XHRs to accounts.google.com, and outside production
         //   NEXT_PUBLIC_API_URL is a DIFFERENT origin (localhost:5551 in
-        //   dev, :5561 in the e2e gate) so 'self' would break every API
+        //   dev) so 'self' would break every API
         //   call there. An <img> is governed by img-src, never by
         //   connect-src, so it would not gate images either. The report-only
         //   value below has been corrected to the real set so /api/csp-report
@@ -156,7 +156,7 @@ export function securityHeaders() {
           // are the real cross-origin XHR targets: presigned uploads go
           // straight to R2's S3 endpoint, Google Sign-In talks
           // to its own host, and outside production the API lives on a
-          // different origin (localhost:5551 dev / :5561 e2e). Listing them
+          // different origin (localhost:5551 in dev). Listing them
           // is what makes a report here mean something.
           // blob: = the Tweet preview's PNG download reads the visitor's own
           // local images (object URLs) to draw them into the file.

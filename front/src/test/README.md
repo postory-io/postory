@@ -294,6 +294,5 @@ run without `back/` reports them skipped, not red.
 
 ## 10. This directory's own tests
 
-`factories.test.ts`, `msw.test.ts`, `render.test.tsx`, `support.test.ts` guard the foundation
-itself — the wire timestamp format, the intl throw-on-missing-key, MSW override precedence and
-recorder teardown, the fake restore paths. If you change something here, run them.
+`render.test.tsx` guards the foundation itself: the real copy, the intl throw-on-missing-key and the
+navigation stubs' reset. If you change something here, run it.

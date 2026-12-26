@@ -49,18 +49,8 @@ def create_publish_batch(
     db: DbSession,
 ) -> PublishBatchResponse:
     """Validate and dispatch one saved post version to several accounts."""
-    from app.services.publish.tiktok_consent import defer_mixed
-    from app.services.schedule_token_check import owned_connections
-
     try:
-        # TikTok beside other accounts: those publish now, the composer opens the
-        # creator's confirmation for TikTok.
-        tiktok = {c.id: c for c in owned_connections(db, current_user.id, data.connection_ids)
-                  if c.platform == "tiktok"}
-        ids, preview_url = defer_mixed(current_user, data.post_id, data.connection_ids, tiktok.get)
-        response = dispatch_batch(db, current_user, data.model_copy(update={"connection_ids": ids}))
-        response.tiktok_preview_url = preview_url
-        return response
+        return dispatch_batch(db, current_user, data)
     except Exception:
         db.rollback()  # the retry rows' FOR UPDATE must not outlive a 4xx (see db_locks.py)
         raise

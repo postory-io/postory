@@ -47,6 +47,9 @@ logger = logging.getLogger(__name__)
 
 #: The create plan's placement and image fields, for this turn's ``create_place``.
 PLAN_ACTIONS_KEY = "_turn_plan_actions"
+#: This create's posts are scheduled by a later step of the batch, never here: it changes them first
+#: (``agent_v2/placed_later``).
+PLACE_LATER_KEY = "_turn_place_later"
 _FIELDS = (
     "placement", "placement_where", "placement_schedule", "placement_quote", "placement_at", "placement_times", "placement_at_quote", "placement_hour_quote", "placement_from", "placement_from_quote",
     "placement_until", "placement_posts", "placement_posts_quote",
@@ -129,17 +132,40 @@ def _created_posts(state: Any, summary: dict) -> list[dict]:
     return [p for p in posts if isinstance(p, dict) and p.get("id")]
 
 
+def _on_a_draft(state: Any, post: dict) -> bool:
+    """The new post holds a calendar entry already: it took its target's over (``regeneration.carry_entries``)."""
+    return bool((state.get(f"_pending_post:{post['id']}") or post).get("saved_draft_id"))
+
+
+def kept_date_lines(state: Any, posts: list[dict], placement: dict) -> list[str]:
+    """A day or free slots the user asked for new posts that stayed on their targets' saved drafts (``_place``
+    leaves those as they are): said, never a date they believe changed."""
+    from app.agents.graph.pipeline.turn_headline import board_number, merged_board
+
+    if placement.get("kind") == "drafts" or placement.get("source") != "plan":
+        return []
+    board = merged_board(state)
+    numbers = [board_number(board, p["id"]) for p in posts if _on_a_draft(state, p)]
+    return [f"{f'Post {n}' if n else 'The new post'} kept its saved draft, and its date was not changed."
+            for n in numbers]
+
+
 def _place(user_id: str, state: Any, posts: list[dict], placement: dict, verify: Any = None) -> tuple[list[dict], dict, dict]:
     """(results, saved, account names) on one worker thread. A post holding a calendar
-    entry already (a replacement that took its target's over) is never placed again."""
+    entry already (a replacement that took its target's over) is never placed again; a time
+    listed for it is its own, never the next post's."""
     from app.database import SessionLocal
     from app.models.user import User
     from app.services.studio_placement import place
     from app.services.studio_plan import chat_connections, in_account_order, state_connection_ids
 
-    posts = [post for post in posts if not (state.get(f"_pending_post:{post['id']}") or post).get("saved_draft_id")]
-    if not posts:
+    free = [post for post in posts if not _on_a_draft(state, post)]
+    if not free:
         return [], {}, {}
+    if times := list(placement.get("times") or []):
+        times += [None] * (len(posts) - len(times))  # a post past the times named still asks its own
+        placement = {**placement, "times": [at for post, at in zip(posts, times) if post in free]}
+    posts = free
 
     from app.agents.tools.in_progress import add_in_progress_action, set_acting
     from app.services.studio_placement import saved_marks
@@ -427,12 +453,13 @@ async def create_place_node(ctx: Context, node_input: Any):
     # is written onto that draft, same time and status; ``_place`` skips it.
     rewritten: list[str] = []  # the new posts now on their targets' undated drafts
     notes += await write_saved_drafts(state, rewritten)
-    placement = resolve(state, fields)
+    later = bool(state.get(PLACE_LATER_KEY))
+    placement = None if later else resolve(state, fields)
     if fields.get("placement_where") or fields.get("placement_schedule"):
         logger.info("[STUDIO] plan placement where=%s schedule=%s from=%s until=%s -> %s, resolved %s",
                     fields.get("placement_where"), fields.get("placement_schedule"), fields.get("placement_from"),
                     fields.get("placement_until"), fields.get("placement"), (placement or {}).get("kind"))
-    notes += dropped_placement_lines(fields, placement, len(posts))
+    notes += [] if later else dropped_placement_lines(fields, placement, len(posts))
     user_id = state.get("_user_id")
     # A carousel's slides go on before it is placed: ``create_draw`` places it.
     decks = deck_posts(state, posts)
@@ -441,6 +468,7 @@ async def create_place_node(ctx: Context, node_input: Any):
         named = named_for_placement(state, in_board_order(state, posts), fields)
         targets = [p for p in named if str(p["id"]) not in deck_ids]
         if targets:
+            notes += kept_date_lines(state, targets, placement)
             in_drafts = sum(1 for p in targets if str(p["id"]) in set(map(str, rewritten)))
             results, more, more_cards = await run_placement(state, posts, targets, fields, placement, summary,
                                                             in_drafts=in_drafts)
@@ -475,7 +503,7 @@ async def create_place_node(ctx: Context, node_input: Any):
 
     for result in results:
         record_scheduled(state, result)  # the new posts' deliveries: "undo" cancels them with the posts
-    scheduled = bool(placed) and {str(p["id"]) for p in posts} <= placed
+    scheduled = later or (bool(placed) and {str(p["id"]) for p in posts} <= placed)
     return Event(output=_noted(summary, destination_notes(state, summary.get("created") or 0, scheduled) + notes))
 
 
@@ -537,6 +565,7 @@ def _noted(summary: dict, notes: list[str]) -> dict:
 
 __all__ = [
     "OFFER_PROMPT_CHARS",
+    "PLACE_LATER_KEY",
     "PLAN_ACTIONS_KEY",
     "create_place_node",
     "dropped_placement_lines",

@@ -186,7 +186,10 @@ def test_only_the_optional_facade_imports_the_optional_package():
     for path in source_files():
         if path in {APP / "services/llm/local_ai.py", APP / "services/llm/local_ai_loader.py"}:
             continue
-        for node in ast.walk(ast.parse(path.read_text(), str(path))):
+        source = path.read_text()
+        if "local_ai" not in source:  # names it nowhere: nothing to parse
+            continue
+        for node in ast.walk(ast.parse(source, str(path))):
             names = []
             if isinstance(node, ast.Import):
                 names = [alias.name for alias in node.names]

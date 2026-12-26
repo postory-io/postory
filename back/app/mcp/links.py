@@ -258,11 +258,12 @@ def trial_open(user) -> bool:
     return still_open(user)
 
 
-def credits_way(user) -> str:
+def credits_way(user, *, short_by: float = 0) -> str:
     """What brings ``user`` credits on the page at ``buy_url``, after "the user": a pack only
     where Billing sells them one (``extra_credits.can_purchase``), the free trial while they have it.
+    ``short_by``: the credits one action still needs; a trial that gives fewer is no way to it.
     Was "buys credits" for everyone, which Billing refuses to a trial and to an account with no plan."""
-    from app.plans import TRIAL_DAYS
+    from app.plans import TRIAL_CREDITS, TRIAL_DAYS
     from app.services.plan_limits.extra_credits import can_purchase
 
     _allowed, why_not = can_purchase(user)
@@ -272,7 +273,7 @@ def credits_way(user) -> str:
         return "pays their last plan invoice"
     if why_not == "payment_processing":
         return "sees their plan's payment, which the bank is still confirming"
-    ways = [f"starts the free {TRIAL_DAYS}-day trial"] if trial_open(user) else []
+    ways = [f"starts the free {TRIAL_DAYS}-day trial"] if short_by <= TRIAL_CREDITS and trial_open(user) else []
     if why_not is None:
         ways.append("buys credits")
     return " or ".join(ways) or "chooses a plan"

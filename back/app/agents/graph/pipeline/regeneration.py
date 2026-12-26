@@ -322,8 +322,33 @@ def remember_redo_batch(state: Any, prior: dict, redone: list[str], written: lis
         state[LATEST_BATCH_KEY][CORRECTIONS_KEY] = fixes
 
 
-def settle_regeneration(state: Any, ids: list[str], results: list[dict], expected: int) -> bool:
-    """Archive the exact targets after full success; return whether originals stayed."""
+def pair_targets(state: Any, targets: list[dict], written_ids: list[str], by_index: bool = False) -> dict[str, str]:
+    """``{target id: its replacement's id}``, made once for all a replacement takes from its target (its calendar
+    entry, its media, its place, the restore anchor): each read apart handed one post's time or photo to another's
+    new version. Every target holds its own, one with nothing to hand over too, or the next one shifts.
+
+    ``by_index``: one plan per target wrote them, so the n-th is the n-th target's. A shared plan writes language by
+    language ([en, uk, en] comes back [en, en, uk]): a target takes the first one in its own language, else the
+    first left. {} when the counts differ: nothing says whose each one is."""
+    from app.agents.tools.post_language import post_language
+
+    if not targets or len(targets) != len(written_ids):
+        return {}
+    free = list(written_ids)
+    pairs: dict[str, str] = {}
+    for target in targets:
+        language = post_language(target)
+        pid = free[0] if by_index else next(
+            (p for p in free if post_language(state.get(f"_pending_post:{p}")) == language), free[0])
+        free.remove(pid)
+        pairs[str(target.get("id"))] = pid
+    return pairs
+
+
+def settle_regeneration(state: Any, ids: list[str], results: list[dict], expected: int,
+                        by_index: bool = False) -> bool:
+    """Archive the exact targets after full success; return whether originals stayed.
+    ``by_index``: :func:`pair_targets`'."""
     state[KEPT_ENTRIES_KEY] = []
     state[DECK_KEPT_KEY] = False
     if not ids:
@@ -333,11 +358,12 @@ def settle_regeneration(state: Any, ids: list[str], results: list[dict], expecte
             or not all(written_ids) or len(set(written_ids)) != expected):
         return True
     from app.agents.graph.pipeline.last_created import archive_rewritten
-    # In the order the writers were given them: the n-th new post is the n-th target's.
+    # In the order the writers were given them.
     by_id = {str(p.get("id")): p for p in state.get("posts") or []}
     targets = [by_id[str(i)] for i in dict.fromkeys(ids) if str(i) in by_id]
-    carried = carry_entries(state, targets, written_ids)
-    carry_media(state, targets, written_ids)
+    pairs = pair_targets(state, targets, written_ids, by_index)
+    carried = carry_entries(state, targets, written_ids, pairs)
+    carry_media(state, targets, written_ids, pairs)
     # A card on the calendar no replacement took over (fewer new posts than old) stays
     # on the board: archived, its entry would go on live with the old text unseen.
     kept = [str(t["id"]) for t in targets if t.get("saved_draft_id") and str(t["id"]) not in carried]
@@ -349,18 +375,18 @@ def settle_regeneration(state: Any, ids: list[str], results: list[dict], expecte
     # old post 2 stays post 2 — one slot for all made it post 3, and the next redo by number hit
     # the wrong post. Fewer new posts than targets (three made one) share the first.
     paired = len(ids) > 1 and len(written_ids) == len(ids)
-    slots = [own_slot(board, str(pid), gone) for pid in ids] if paired else []
+    replacing = pairs or {str(target): new for target, new in zip(ids, written_ids)}
+    slots = {new: own_slot(board, target, gone) for target, new in replacing.items()} if paired else {}
     state["_turn_archived_count"] += archive_rewritten(state, gone)
-    for n, pid in enumerate(written_ids):
+    for pid in written_ids:
         key = f"_pending_post:{pid}"
-        place = slots[n] if paired else slot
+        place = slots.get(pid) if paired else slot
         if place and state.get(key):
             state[key] = dict(state[key], **place)
     if slot and (len(ids) == 1 or paired):
         # Its replacement now holds its place: a "restore" puts it back before
         # that one, in its own slot, not after it — each its own.
-        replacing = {str(target): new for target, new in zip(ids, written_ids)
-                     if state.get(f"_pending_post:{new}")}
+        replacing = {target: new for target, new in replacing.items() if state.get(f"_pending_post:{new}")}
         archived = state.get("archived_posts") or []
         state["archived_posts"] = [
             {**p, "restore_before_id": replacing[str(p.get("id"))]} if str(p.get("id")) in replacing else p
@@ -485,7 +511,8 @@ def kept_entry_notes(state: Any) -> list[str]:
             "old ones to take their places. Remove them if you no longer want them there."]
 
 
-def carry_archived_entries(state: Any, archived_ids: list[str], results: list[dict]) -> list[str]:
+def carry_archived_entries(state: Any, archived_ids: list[str], results: list[dict],
+                           by_index: bool = False) -> list[str]:
     """The cards this turn archived BEFORE its writers (the Recreate button's selected post or
     board, a details rewrite) hand their calendar entries to their replacements.
 
@@ -493,7 +520,8 @@ def carry_archived_entries(state: Any, archived_ids: list[str], results: list[di
     archived the card first, so its draft or schedule stayed live with the old text beside
     an unplaced new card. Each replacement takes one over (:func:`carry_entries`); a saved
     card none took (a writer failed) goes back on the board, as a typed redo keeps it, and
-    the reply says so (:func:`kept_entry_notes`). Returns the ids put back."""
+    the reply says so (:func:`kept_entry_notes`). ``by_index``: :func:`pair_targets`'. Returns
+    the ids put back."""
     written = [r.get("post_id") for r in results if r.get("success") and r.get("post_id")]
     wanted = {str(i) for i in archived_ids or []}
     if not written or not wanted:
@@ -503,8 +531,9 @@ def carry_archived_entries(state: Any, archived_ids: list[str], results: list[di
     archived = [p for p in state.get("archived_posts") or [] if str(p.get("id")) in wanted]
     order = {str(i): n for n, i in enumerate(archived_ids)}
     archived.sort(key=lambda p: order.get(str(p.get("id")), 0))
-    carried = carry_entries(state, archived, written)
-    carry_media(state, archived, written)
+    pairs = pair_targets(state, archived, written, by_index)
+    carried = carry_entries(state, archived, written, pairs)
+    carry_media(state, archived, written, pairs)
     left = [str(p["id"]) for p in archived if p.get("saved_draft_id") and str(p["id"]) not in carried]
     if left and restore_turn_archive_core(state, left, None):
         state[KEPT_ENTRIES_KEY] = list(state.get(KEPT_ENTRIES_KEY) or []) + left
@@ -512,7 +541,8 @@ def carry_archived_entries(state: Any, archived_ids: list[str], results: list[di
     return left
 
 
-def carry_entries(state: Any, targets: list[dict], written_ids: list[str]) -> list[str]:
+def carry_entries(state: Any, targets: list[dict], written_ids: list[str],
+                  pairs: Optional[dict[str, str]] = None) -> list[str]:
     """Each replaced card's calendar entry (``saved_draft_id``) goes to its replacement.
 
     A saved card is its draft (draft, queued or scheduled) from then on. Its
@@ -521,7 +551,8 @@ def carry_entries(state: Any, targets: list[dict], written_ids: list[str]) -> li
     the same time and status — instead of being placed as a second one beside the
     old text, which would still publish. The archived card keeps the id, so a
     "restore" hands the entry back (``post_core_manage.restore_last_archived_core``).
-    Paired in order, a target with a replacement in its own language first. An entry
+    Each to its own target's (``pairs``, :func:`pair_targets`); with none, in order, a target
+    with a replacement in its own language first. An entry
     that already went out, is going or failed stays the old text's (:func:`_settled_entries`):
     its replacement is a fresh draft, never "Failed · X" for text never sent.
     Returns the target ids that need no keeping: taken over, or settled.
@@ -542,7 +573,10 @@ def carry_entries(state: Any, targets: list[dict], written_ids: list[str]) -> li
         if not target.get("saved_draft_id") or not free or str(target.get("id")) in settled:
             continue
         language = post_language(target)
-        pid = next((p for p in free if post_language(state.get(f"_pending_post:{p}")) == language), free[0])
+        pid = pairs.get(str(target.get("id"))) if pairs else next(
+            (p for p in free if post_language(state.get(f"_pending_post:{p}")) == language), free[0])
+        if pid not in free:  # its own is a carousel deck: the entry stays with the old card
+            continue
         free.remove(pid)
         key = f"_pending_post:{pid}"
         state[key] = {**state[key], "saved_draft_id": target["saved_draft_id"], "saved_revision": None,
@@ -564,29 +598,38 @@ def _captured(state: Any, draft_id: Any) -> dict:
     return {ENTRY_VERSION_KEY: read["version"], DRAFT_SEEN_KEY: read["seen"]}
 
 
-def _settled_entries(state: Any, targets: list[dict]) -> list[str]:
-    """The saved targets whose draft is out, going out or failed, as the board reads it
-    (``board_view.read_board``); none when it cannot be read."""
+#: The states of a saved card's draft its replacement never takes over (:func:`entry_states`).
+SETTLED_STATES = ("published", "publishing", "failed")
+
+
+def entry_states(state: Any, targets: list[dict]) -> dict[str, str]:
+    """``{target id: its saved draft's state}`` as the board reads it (``board_view.read_board``): ``draft_saved``,
+    ``scheduled``, one of :data:`SETTLED_STATES`, or ``gone`` (deleted). Blocking; none when it cannot be read."""
     saved = [t for t in targets if isinstance(t, dict) and t.get("saved_draft_id")]
     if not saved or not state.get("_user_id"):
-        return []
+        return {}
     from app.services.sessions.board_view import read_board
 
     placements = read_board({"_user_id": state.get("_user_id"), "posts": saved}).get("placements") or {}
-    return [str(t["id"]) for t in saved
-            if isinstance(read := placements.get(str(t["id"])), dict)
-            and read.get("state") in ("published", "publishing", "failed")]
+    return {str(t["id"]): str(read.get("state") if isinstance(read, dict) else read)
+            for t in saved if (read := placements.get(str(t["id"])))}
 
 
-def carry_media(state: Any, targets: list[dict], written_ids: list[str]) -> list[str]:
+def _settled_entries(state: Any, targets: list[dict]) -> list[str]:
+    """The saved targets whose draft is out, going out or failed (:func:`entry_states`)."""
+    return [pid for pid, read in entry_states(state, targets).items() if read in SETTLED_STATES]
+
+
+def carry_media(state: Any, targets: list[dict], written_ids: list[str],
+                pairs: Optional[dict[str, str]] = None) -> list[str]:
     """A replaced card's media goes onto its replacement: "Recreate with Grok"
     on a post with a latte photo wrote a post with no media, and it was later scheduled
     without it. A saved card's media lives on its draft, which its replacement already takes
     over (:func:`carry_entries`); an unsaved card's lives on its session shadow
     (``db_post_id``), copied here to the replacement's own shadow — the board's Duplicate
     (``schedule_more_ops``) does the same — and its text synced after the run
-    (``_thread_shadow_sync``). Paired in order, one target per replacement. Returns the
-    replacement ids that took media."""
+    (``_thread_shadow_sync``). Each to its own target's (``pairs``, :func:`pair_targets`); with
+    none, in order, one target per replacement. Returns the replacement ids that took media."""
     from app.agents.graph.pipeline.carousel import deck_ids
 
     decks = deck_ids(state)  # a replacement deck starts with no media: its slides are its media
@@ -596,12 +639,16 @@ def carry_media(state: Any, targets: list[dict], written_ids: list[str]) -> list
             and str(pid) not in decks
             and not state[f"_pending_post:{pid}"].get("saved_draft_id")
             and not state[f"_pending_post:{pid}"].get("db_post_id")]
-    pairs = []
+    copies = []
     for target in targets:
         if target.get("saved_draft_id") or not target.get("db_post_id") or not free:
             continue
-        pairs.append((str(target["db_post_id"]), free.pop(0)))
-    if not pairs or not user_id:
+        pid = pairs.get(str(target.get("id"))) if pairs else free[0]
+        if pid not in free:
+            continue
+        free.remove(pid)
+        copies.append((str(target["db_post_id"]), pid))
+    if not copies or not user_id:
         return []
     import logging
     import uuid
@@ -615,7 +662,7 @@ def carry_media(state: Any, targets: list[dict], written_ids: list[str]) -> list
     db = SessionLocal()
     try:
         user = db.get(User, uuid.UUID(str(user_id)))
-        for shadow_id, pid in pairs:
+        for shadow_id, pid in copies:
             if user is None or not get_post_media(db, uuid.UUID(shadow_id)):
                 continue
             _result, copy = studio_actions.duplicate(db, user, shadow_id, shadow=True)

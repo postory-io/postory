@@ -21,6 +21,7 @@ from app.edition_text import sold
 from app.models.chat_attachment import ChatAttachment
 from app.models.video_generation import VideoGeneration
 from app.services.chat_attachments import registry
+from app.services.coded_http_error import CodedHTTPException
 from app.services.task_redis import get_session_task
 from tests.factories import make_post
 from tests.factories.adk_sessions import make_session_post
@@ -134,6 +135,40 @@ def test_the_shape_of_a_video_turn(client, user, as_user, chat: Chat):
         assert client.post(url, json=body, headers=as_user).status_code == 422, body
 
 
+@pytest.mark.parametrize("main_gone", [False, True])
+def test_a_video_turn_links_its_new_shadow_on_the_board_as_it_is_under_the_slot(
+    client, db, user, as_user, chat: Chat, dispatched, monkeypatch, main_gone,
+):
+    """The card saved while the send waited for the slot, the accounts this send pins (or takes off a disconnected
+    main one) and the target's new shadow all stay on the board."""
+    from app.services.sessions import chat as chat_service
+    from tests.factories import make_x_connection
+
+    kept = str(make_x_connection(db, user).id)
+    db.commit()
+    main = str(uuid.uuid4()) if main_gone else kept
+    sid = chat.seed([make_session_post(id="p1", post="old one"), make_session_post(id="p2", post="old two")],
+                    social_connection_id=main, social_connection_platform="x",
+                    social_connection_ids=list(dict.fromkeys([main, kept])))
+
+    async def _the_save_lands(_sid):
+        for post in chat.state(sid)["posts"]:
+            post["post"] = post["post"].replace("old", "new")
+
+    monkeypatch.setattr(chat_service, "_wait_for_edit_save", _the_save_lands)
+
+    sent = send(client, sid, as_user, video=video(target={"kind": "post", "post_id": "p2"}))
+
+    assert sent.status_code == 200, sent.text
+    [row] = rows(db, user)
+    first, second = chat.state(sid)["posts"]
+    assert (first["post"], second["post"]) == ("new one", "new two")
+    assert first["db_post_id"] is None and second["db_post_id"] == str(row.post_id)
+    for post in (first, second):
+        assert post["social_connection_id"] == (None if main_gone else kept)
+        assert bool(post.get("accounts_cleared")) is main_gone
+
+
 # ─── S6b: the agent's video, asked for in words and started in the turn ──────
 @pytest.fixture(autouse=True)
 def no_skill_router(monkeypatch):
@@ -187,19 +222,21 @@ def offers(state) -> list[dict]:
             if c.get("kind") == "video_offer"]
 
 
-def test_a_video_over_the_hourly_limit_says_when_the_next_one_can_start(client, db, user, as_user, chat, dispatched, monkeypatch):
+def test_an_edit_over_its_hourly_limit_says_when_the_next_one_can_start(db, user, chat, monkeypatch):
     # MEDIA-08: the chat said "in a few minutes" while the server knew the wait was most of an hour.
-    from app.services.videos import jobs
+    # Only edits have an hourly limit: AI videos have none.
+    from app.services.sessions import video_turn
+    from app.services.videos import edit
 
-    sid = chat.seed()
-    asked(client, sid, as_user)
-    monkeypatch.setattr(jobs, "hourly_wait", lambda *_a, **_k: 45 * 60)
-    state = turn_state(chat, sid)
-    result = run(state, prompt="a cup of coffee", quote="create a 1 second video")
-    assert (result.ok, result.code) == (False, "rate_limited")
-    assert result.text == "You've reached the hourly limit on videos. The next one can start in about 45 minutes."
-    generation = offers(state)[-1]["video"]["generation"]
-    left = (datetime.fromisoformat(generation["retry_at"]) - datetime.now(timezone.utc)).total_seconds()
+    monkeypatch.setattr(edit, "request_edit", lambda *_a, **_k: (_ for _ in ()).throw(CodedHTTPException(
+        429, {"code": "rate_limited"}, code="rate_limited", fields={"retry_after": 45 * 60})))
+    card = {"offer_id": str(uuid.uuid4()), "video": {
+        "model": edit.EDIT_MODEL, "target": "chat", "price_credits": 0, "reference_videos": []}}
+    made, code, _ = video_turn.start_offer(user.id, chat.seed(), {}, card, uuid.UUID(card["offer_id"]))
+    assert (made, code) == (None, "rate_limited")
+    assert video_turn.refusal_line(code, card) == (
+        "You've reached the hourly limit on video edits. The next one can start in about 45 minutes.")
+    left = (datetime.fromisoformat(card["video"]["generation"]["retry_at"]) - datetime.now(timezone.utc)).total_seconds()
     assert 44 * 60 < left <= 45 * 60 and rows(db, user) == []
 
 
@@ -558,7 +595,7 @@ def test_start_now_on_their_words_starts_a_confirm_first_part_with_its_written_p
     assert card["video"]["generation"]["id"] == str(row.id) and card["video"]["series"]["part"] == 1
 
 
-def test_start_now_never_runs_on_an_ai_apps_turn(client, as_user, chat: Chat):
+def test_start_now_never_runs_on_an_ai_apps_turn(client, as_user, chat: Chat, dispatched):
     from app.agents.graph.agent_v2.actions import VideoAction
     from app.agents.graph.agent_v2.video_adapters import check_video
     from app.agents.shared.constants import TURN_RECORD_KEY
@@ -577,7 +614,9 @@ def test_start_now_never_runs_on_an_ai_apps_turn(client, as_user, chat: Chat):
 
 
 @pytest.mark.parametrize("settings", [{"duration_s": 4, "resolution": "720p"}, {}], ids=["picked", "model_only"])
-def test_the_resolution_picked_on_the_pill_is_not_lowered_by_the_agent(client, as_user, chat: Chat, settings):
+def test_the_resolution_picked_on_the_pill_is_not_lowered_by_the_agent(
+    client, as_user, chat: Chat, dispatched, settings,
+):
     """MEDIA-12: 720p picked, the agent wrote 480p by itself, and the clip was made at 480p with nothing said.
     ``model_only``: a model kept with the account goes alone from a new browser; the pill shows its own 720p."""
     from app.agents.graph.agent_v2.actions import VideoAction

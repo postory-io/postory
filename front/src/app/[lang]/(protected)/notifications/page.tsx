@@ -2,8 +2,8 @@
 
 import { BellRing, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
 import { toast } from "sonner";
 
@@ -29,6 +29,7 @@ function buildPageHref(page: number): string {
 
 export default function NotificationsPage() {
   const intl = useIntl();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const pageParam = Number(searchParams.get("page") ?? "1");
   const page = Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1;
@@ -43,6 +44,15 @@ export default function NotificationsPage() {
   const items = useMemo(() => data?.items ?? [], [data]);
   const total = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  // Deleting the last page's rows leaves the address past the end while
+  // earlier pages still hold notifications: step back to the last one.
+  const pastTheEnd =
+    data !== null && data.page === page && items.length === 0 && total > 0 && page > totalPages;
+  useEffect(() => {
+    if (pastTheEnd) router.replace(buildPageHref(totalPages));
+  }, [pastTheEnd, totalPages, router]);
+
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
   // Only ids still on the page are selected. An unchanged intersection keeps
@@ -180,6 +190,11 @@ export default function NotificationsPage() {
             <FormattedMessage id="notifications.error.retry" defaultMessage="Try again" />
           </Button>
         </div>
+      ) : items.length === 0 && total > 0 ? (
+        // The step back to the last page is on its way; nothing here is "caught up".
+        <p className="py-12 text-center text-sm text-muted-foreground">
+          <FormattedMessage id="common.loading" defaultMessage="Loading..." />
+        </p>
       ) : items.length === 0 ? (
         <EmptyState
           icon={BellRing}
@@ -224,7 +239,7 @@ export default function NotificationsPage() {
                     e.stopPropagation();
                     handleDeleteOne(n.id);
                   }}
-                  className="text-muted-foreground hover:text-block-text p-3 sm:p-1"
+                  className="text-muted-foreground hover:text-block-text p-3 sm:p-1 pointer-coarse:p-3"
                   aria-label={intl.formatMessage({ id: "notifications.delete_one", defaultMessage: "Delete notification" })}
                 >
                   <Trash2 className="size-4" />
@@ -244,12 +259,12 @@ export default function NotificationsPage() {
           {page > 1 ? (
             <Link
               href={buildPageHref(page - 1)}
-              className="px-3 py-2 rounded-md border border-border text-sm text-muted-foreground hover:text-foreground hover:border-spot-text/40 transition-colors"
+              className="px-3 py-2 pointer-coarse:py-2.5 rounded-md border border-border text-sm text-muted-foreground hover:text-foreground hover:border-spot-text/40 transition-colors"
             >
               <FormattedMessage id="notifications.pager.prev" defaultMessage="← Prev" />
             </Link>
           ) : (
-            <span className="px-3 py-2 rounded-md border border-border text-sm text-muted-foreground/40 cursor-not-allowed">
+            <span className="px-3 py-2 pointer-coarse:py-2.5 rounded-md border border-border text-sm text-muted-foreground/40 cursor-not-allowed">
               <FormattedMessage id="notifications.pager.prev" defaultMessage="← Prev" />
             </span>
           )}
@@ -262,7 +277,7 @@ export default function NotificationsPage() {
               <span
                 key={p}
                 aria-current="page"
-                className="min-w-9 text-center px-3 py-2 rounded-md bg-accent text-accent-foreground text-sm font-medium"
+                className="min-w-9 text-center px-3 py-2 pointer-coarse:min-w-10 pointer-coarse:py-2.5 rounded-md bg-accent text-accent-foreground text-sm font-medium"
               >
                 {p}
               </span>
@@ -270,7 +285,7 @@ export default function NotificationsPage() {
               <Link
                 key={p}
                 href={buildPageHref(p)}
-                className="min-w-9 text-center px-3 py-2 rounded-md border border-border text-sm text-muted-foreground hover:text-foreground hover:border-spot-text/40 transition-colors"
+                className="min-w-9 text-center px-3 py-2 pointer-coarse:min-w-10 pointer-coarse:py-2.5 rounded-md border border-border text-sm text-muted-foreground hover:text-foreground hover:border-spot-text/40 transition-colors"
               >
                 {p}
               </Link>
@@ -279,12 +294,12 @@ export default function NotificationsPage() {
           {page < totalPages ? (
             <Link
               href={buildPageHref(page + 1)}
-              className="px-3 py-2 rounded-md border border-border text-sm text-muted-foreground hover:text-foreground hover:border-spot-text/40 transition-colors"
+              className="px-3 py-2 pointer-coarse:py-2.5 rounded-md border border-border text-sm text-muted-foreground hover:text-foreground hover:border-spot-text/40 transition-colors"
             >
               <FormattedMessage id="notifications.pager.next" defaultMessage="Next →" />
             </Link>
           ) : (
-            <span className="px-3 py-2 rounded-md border border-border text-sm text-muted-foreground/40 cursor-not-allowed">
+            <span className="px-3 py-2 pointer-coarse:py-2.5 rounded-md border border-border text-sm text-muted-foreground/40 cursor-not-allowed">
               <FormattedMessage id="notifications.pager.next" defaultMessage="Next →" />
             </span>
           )}

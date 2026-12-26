@@ -1,17 +1,19 @@
 """MCP publish and schedule tools.
 
-**Only an immediate publish asks**.
-Publishing now still
-uses three enforced steps (a ``pst_`` API key skips the human one,
-its publish permission is the consent):
+**The user's ask is the yes**, a
+scheduled task's or automation's instruction too.
+``schedule_draft`` validates and
+queues in one call (``schedule_ops``), ``cancel_scheduled`` is plain. Publishing
+now takes three enforced steps:
 
 1. Preflight stores an immutable preview and returns a secret spend token.
 2. The human approval, in the mode ``users.mcp_require_browser_approval`` picks:
    on — preflight also returns a different opaque approval URL, and the user
    signs into Postory and approves that exact delivery; only the normal
    authenticated API may approve, the MCP bearer cannot perform this step.
-   Off (the default) — the record is stored approved via chat, and the agent is
-   instructed to call publish only after the user's explicit yes in its chat.
+   Off (the default), or a ``pst_`` API key — the record is stored approved, and
+   publish may follow at once; the texts say to show the post first only when the
+   user asked to see it, or never asked to publish.
    A chat-approved token is refused if browser approval is on by the time it
    is spent.
 3. Publish atomically consumes approved, unexpired confirmation, checks the
@@ -40,7 +42,7 @@ from pydantic import Field
 from app.mcp import audit, delivery_ops, publish_ops, publish_outcome, schedule_ops
 from app.mcp.auth import resolve_caller
 from app.mcp.common import (
-    clamp, invalid_argument, is_bare_date, parse_datetime, parse_day_end, parse_idempotency_key, parse_uuid,
+    IdempotencyKey, clamp, invalid_argument, is_bare_date, parse_datetime, parse_day_end, parse_idempotency_key, parse_uuid,
 )
 from app.mcp.errors import refuse_retired
 from app.mcp.id_kinds import parse_id
@@ -59,7 +61,6 @@ PostId = Annotated[str, Field(max_length=36)]
 ScheduledPostId = Annotated[str, Field(max_length=36)]
 TaskId = Annotated[str, Field(max_length=36)]
 ConnectionId = Annotated[Optional[str], Field(max_length=36)]
-IdempotencyKey = Annotated[Optional[str], Field(max_length=36)]
 IsoDateTime = Annotated[Optional[str], Field(max_length=40)]
 IsoDate = Annotated[Optional[str], Field(max_length=40)]
 RequiredIsoDateTime = Annotated[str, Field(
@@ -179,18 +180,17 @@ async def preflight_publish(
     **Approval, per the user's Postory setting:**
     - **`approval_url` returned**: the user signs into Postory at that link and
       approves this exact delivery there, by hand; a yes in the chat does not count.
-    - **no `approval_url`**: the user approves in the chat: they see the preview (each
-      account, full text of every part, media[$, any price$]), and `publish_draft` follows
-      a yes in their next message, not in this same turn.
+    - **no `approval_url`**: the user's ask to publish is the approval, in the chat
+      or a task they scheduled, and `publish_draft` can follow in the same turn.
+      Asked to see it first, or never asked to publish: they see the preview (each
+      account, full text of every part, media[$, any price$]) and answer.
 
     The `confirmation_token` is single-use, lives 10 minutes and dies if the
     draft changes.
 
     `issues` BLOCK: fix the draft, preflight again (rules: `list_accounts`
     `limits`); `reconnect_required`/`reauth_required` carry `reconnect_url`
-    and `hint` to show the user. {creator_confirmed}: `tiktok_consent_required` is no
-    fault: give the user its `preview_url`, where they confirm and that publishes
-    it (no token). `warnings` never block: `already_published`
+    and `hint` to show the user. `warnings` never block: `already_published`
     (to THIS account) means `publish_draft` needs `allow_republish=true`;
     `replaces_schedule`: publishing now cancels its delivery queued there.
 
@@ -213,8 +213,8 @@ async def preflight_publish(
 
 @mcp_tool(
     title="Publish a draft",
-    # An immediate public send is irreversible and still requires Postory's
-    # confirmation handshake. Scheduling's hints also cover its later send.
+    # An immediate public send is irreversible: the client's own prompt, if any, says so.
+    # Scheduling's hints also cover its later send.
     destructive=True,
     scope=SCOPE_PUBLISH,
     tool_class=ToolClass.PUBLISH,
@@ -231,7 +231,7 @@ async def publish_draft(
     idempotency_key: IdempotencyKey = None,
     allow_republish: bool = False,
 ) -> dict:
-    """Publish a draft to its {publish_networks} accounts now, once the user has approved it.
+    """Publish a draft to its {publish_networks} accounts now.
 
     `post_id` is the Postory draft id (`create_draft`/`list_drafts`), never a
     platform's post id or link. Needs `preflight_publish`'s
@@ -240,9 +240,8 @@ async def publish_draft(
     `connection_id`: the token's account (several: one call each, its own token).
 
     **Approval:** where preflight returned an `approval_url`, it is the user's approval
-    there; a yes in the chat does not count. Where it did not, it is a yes in the
-    user's message after they saw the preview, so not in the same turn as
-    `preflight_publish`.
+    there; a yes in the chat does not count. Where it did not, the user's own ask to
+    publish is enough, a scheduled task's too.
     `browser_approval_required`: the user has since turned on approval in
     Postory: preflight again.
 
@@ -306,14 +305,13 @@ async def schedule_draft(
     call (max 10, one card). A post not saved yet:
     `create_draft` with `scheduled_at` instead.
 
-    `scheduled_at`: ISO 8601 (no offset = the user's clock), 2 minutes to 30 days from now, or `"next_slot"`: the account's next
+    `scheduled_at`: ISO 8601 (no offset = the user's clock), 2 minutes to 30 days from now (up to 2 h late: goes out in 2 minutes), or `"next_slot"`: the account's next
     free posting slot (`slots_off` when its posting slots are off: give a
-    time). The draft is checked like `preflight_publish` checks
-    it: `issues` refuse it as `preflight_failed` (fix the draft, call again;
+    time). Checked like `preflight_publish`:
+    `issues` refuse it as `preflight_failed` (fix the draft, call again;
     `reconnect_url` and `hint` when the account must be reconnected), and the
     posting pace (10+ min apart, 30 per 24 h per account) refuses it with
-    `next_allowed_at`. {creator_confirmed}: give the user the `preview_url` of its
-    `tiktok_consent_required`; their confirming there schedules it.
+    `next_allowed_at`.
     The text[$,| and$] media[$ and price$] checked here go out, even if
     the draft is edited later.
 
@@ -329,7 +327,7 @@ async def schedule_draft(
     re-time it with `bulk_deliveries` `reschedule`. Already published
     there: `already_published` unless `allow_republish=true`. An
     `idempotency_key` replays only while its delivery exists,
-    with its CURRENT `status`; use a new key for each new schedule. One queued
+    with its CURRENT `status`; a new key per new schedule. One queued
     delivery per account per post, never beside a `publish_draft` still in
     progress. `share_preview: true`:
     a no-login link, `preview_url`. A card shows the user the
@@ -373,7 +371,9 @@ async def cancel_scheduled(
     `get_publish_status` before assuming it did not go out. With
     `return_to_draft` the delivery is removed, so the same id again is
     `not_found` (cancelled or published; `list_scheduled` and
-    `get_publish_status` show which). A published delivery cannot be cancelled.
+    `get_publish_status` show which). A published delivery cannot be cancelled,
+    but a comment, thread part or upload still waiting can: its
+    `delivery_id`, `task_id`.
     Several: `bulk_deliveries` (action `cancel`, max 10). A card shows
     the user the post.
     """
@@ -421,8 +421,8 @@ async def list_scheduled(
     the post in Postory; `get_draft` has the full parts.
 
     `include` (first page): `drafts` adds `drafts`, the listed accounts' drafts
-    whose `event_date` is in the range (`drafts_outside_range`: none is, but
-    others wait: `list_drafts`); `published` adds `published`, what went
+    whose `event_date` is in the range (`drafts_outside_range`: more
+    wait on other days: `list_drafts`); `published` adds `published`, what went
     out in the range, publish-now too (no `since`: the 7 days before `until`).
 
     Page `next_cursor` as `cursor` while `has_more`, with the same status,

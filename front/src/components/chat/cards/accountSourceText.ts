@@ -17,6 +17,14 @@ export function updatedLabel(intl: IntlShape, iso: string | null | undefined, no
   );
 }
 
+/** «…» / "Oct 1 – 31, 2026"; one day alone when both are it. The days are calendar days
+ * (YYYY-MM-DD), so they are read and written in UTC: the viewer's zone would move them by one. */
+export function spanLabel(intl: IntlShape, since: string, until: string): string {
+  const [from, to] = [since, until].map((day) => new Date(`${day}T00:00:00Z`));
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return `${since} – ${until}`;
+  return intl.formatDateTimeRange(from, to, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
 /** The oldest stamp among the sources (the data the reply leaned on is at least that old). */
 export function oldestStamp(stamps: (string | null | undefined)[]): string | null {
   let oldest: string | null = null;

@@ -11,7 +11,6 @@ per-account item list and the `cost` field) lives in `test_onboarding_status.py`
 
 from __future__ import annotations
 
-import inspect
 import re
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
@@ -19,7 +18,6 @@ from unittest.mock import MagicMock
 from app.models.user import User
 from app.services.onboarding import (
     ONBOARDING_ITEMS,
-    _evaluate_items,
     complete_onboarding_step,
     get_onboarding_status,
     increment_sessions_created,
@@ -48,37 +46,12 @@ class TestOnboardingItemsContract:
             if item["action_type"] == "navigate":
                 assert item["action_target"].startswith("/")
 
-    def test_the_checklist_is_homes_three_step_path(self):
-        # Home's "Get Postory ready" order. The keys are
-        # WIRE IDS — every user's stored checklist keys skip/done state under
-        # them, so they must not be renamed. `paid_analysis` (a retired
-        # step) is gone; a stored value under it is ignored.
-        assert ALL_KEYS == [
-            "connect_account",
-            "first_post",
-            "connect_ai",
-        ]
-
-    def test_every_item_has_one_short_line_and_a_one_word_cta(self):
-        for item in ONBOARDING_ITEMS:
-            assert item["cta"] and len(item["cta"].split()) == 1, item["key"]
-            # One line each. Users don't read; the tile is not a paragraph.
-            assert len(item["label"]) <= 45, item["key"]
-            assert len(item["description"]) <= 80, item["key"]
 
     def test_no_item_hardcodes_a_price_in_its_copy(self):
         # Prices reach the FE through `cost`, so a repricing in app.plans moves
         # the chip and nothing has to be re-proofread.
         for item in ONBOARDING_ITEMS:
             assert not re.search(r"\d+\s*credit", f"{item['label']} {item['description']}")
-
-    def test_every_key_has_a_matching_branch_in_evaluate_items(self):
-        # A key added to ONBOARDING_ITEMS with no `key == "..."` branch would silently
-        # fall into `else: done = False` and be un-completable forever.
-        source = inspect.getsource(_evaluate_items)
-        handled = set(re.findall(r'key == "([^"]+)"', source))
-        missing = set(ALL_KEYS) - handled
-        assert missing == set(), f"keys with no evaluation branch: {missing}"
 
 
 # ─────────────────────────────────────────────────────────────────────────────

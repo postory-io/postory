@@ -74,7 +74,7 @@ export function AttachedPostTile({ post, onShow, onRemove, className }: {
             tile?.focus()
           }}
           aria-label={intl.formatMessage({ id: "chat.attach.remove_post", defaultMessage: "Remove post" })}
-          className="absolute right-1 top-1 flex size-5 cursor-pointer [@media(hover:none)]:size-6 items-center justify-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/80 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 [@media(hover:none)]:opacity-100"
+          className="absolute right-1 top-1 flex size-5 cursor-pointer [@media(hover:none)]:size-6 [@media(hover:none)]:after:absolute [@media(hover:none)]:after:-inset-1 items-center justify-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/80 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 [@media(hover:none)]:opacity-100"
         >
           <X className="size-3.5" aria-hidden />
         </button>

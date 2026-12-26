@@ -15,7 +15,7 @@ import { McpLogoTile } from "@/components/mcp/McpLogoTile";
 import { McpPermissionRow } from "@/components/mcp/McpPermissionRow";
 import { useFirstAsks } from "@/components/mcp/useFirstAsks";
 import { useAllowGuard } from "@/components/mcp/useAllowGuard";
-import { MCP_PERMISSIONS, consentScopes } from "@/components/mcp/permissions";
+import { consentScopes, permissionRows } from "@/components/mcp/permissions";
 import { Button } from "@/components/ui/button";
 import "../consent.css";
 import {
@@ -57,6 +57,8 @@ interface McpOAuthTxnInfo {
   redirect_local?: boolean;
   /** The host is a known AI app's and backs `client_name`. */
   name_verified?: boolean;
+  /** The app asked for Claude's directory address: its narrower rows. */
+  listing?: boolean;
 }
 
 interface McpOAuthConsentResponse {
@@ -68,13 +70,6 @@ interface McpOAuthConsentResponse {
 //them to /login only signed them in again and back here, a loop.
 type Phase = "loading" | "ready" | "submitting" | "handoff" | "expired" | "error" | "verify";
 
-/**
- * Every optional row starts ticked (— replaces the earlier
- * "publishing off by default" call; each publish still needs the user's
- * approval in Postory). The drafts row is not a choice at all: the backend
- * grants it whatever this page sends (`routes/mcp_oauth`, `REQUIRED_SCOPES`).
- */
-const OPTIONAL = MCP_PERMISSIONS.filter((item) => !item.locked);
 
 /**
  * `mcp_oauth_consent_failed` — which phase broke and why, as a reason code and
@@ -175,7 +170,10 @@ function McpConnectContent() {
         setInfo(data);
         // `consentScopes`: a request that offers a row without the row it
         // needs must not start with a ticked box the backend would drop.
-        setApproved(consentScopes(OPTIONAL.filter((item) => data.scopes.includes(item.scope)).map((item) => item.scope)));
+        // Every optional row starts ticked; the drafts row is
+        // granted whatever this page sends (`routes/mcp_oauth`, `REQUIRED_SCOPES`).
+        setApproved(consentScopes(permissionRows(Boolean(data.listing))
+          .filter((item) => !item.locked && data.scopes.includes(item.scope)).map((item) => item.scope)));
         setPhase("ready");
       })
       .catch((error) => {
@@ -365,7 +363,7 @@ function McpConnectContent() {
         {phase === "ready" && info && !authLoading && info.user_id === user?.id && (
           <CardContent className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span>{intl.formatMessage({ id: "mcp.connect.signed_in", defaultMessage: "Signed in as {email}" }, { email: info.email })}</span>
+              <span className="min-w-0 break-words">{intl.formatMessage({ id: "mcp.connect.signed_in", defaultMessage: "Signed in as {email}" }, { email: info.email })}</span>
               <Button variant="link" className="h-auto p-0" onClick={() => signInForMcp(txnId!)}>
                 {intl.formatMessage({ id: "mcp.connect.switch_account", defaultMessage: "Use another account" })}
               </Button>
@@ -376,7 +374,7 @@ function McpConnectContent() {
               </p>
             )}
             <div className="mc-perms space-y-3">
-              {MCP_PERMISSIONS.filter(
+              {permissionRows(Boolean(info.listing)).filter(
                 (item) => item.locked || info.scopes.includes(item.scope)
               ).map((item) => {
                 // A row that needs another one is only usable while that one is
@@ -386,7 +384,7 @@ function McpConnectContent() {
                 const requirementMissing =
                   item.requires !== undefined &&
                   !approved.includes(item.requires) &&
-                  !MCP_PERMISSIONS.some(
+                  !permissionRows(Boolean(info.listing)).some(
                     (row) => row.scope === item.requires && row.locked
                   );
                 return (
@@ -495,7 +493,7 @@ function McpConnectContent() {
           // The failed states rendered a header and nothing else, so the card
           // was a dead end with no way back into the product.
           <CardContent>
-            <Link href="/settings/ai-apps" className="mc-link">
+            <Link href="/settings/ai-apps" className="mc-link tap-target inline-block pointer-coarse:py-1">
               {intl.formatMessage({ id: "mcp.connect.back", defaultMessage: "Go to AI apps" })}
             </Link>
           </CardContent>

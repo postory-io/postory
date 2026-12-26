@@ -157,14 +157,41 @@ describe("useCalendarFocus", () => {
     expect(window.location.search).toBe("?view=week");
   });
 
+  it.each(["onAutoClose", "onDismiss"] as const)("the failed read's toast closed with no Retry (%s) drops the link, so a second click reads it again", async (closed) => {
+    setSearchParams({ view: "week", focus: "p1" });
+    vi.mocked(getPost).mockRejectedValue(new ApiError(503, "Unavailable"));
+    const { toast } = await import("sonner");
+    vi.mocked(toast.error).mockClear();
+    const input = inputs();
+    const { rerender } = renderHook(() => useCalendarFocus(input), { wrapper: IntlWrapper });
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    expect(window.location.search).toBe("?view=week&focus=p1");
+    vi.mocked(toast.error).mock.calls[0][1]?.[closed]?.({ id: "t" });
+    expect(window.location.search).toBe("?view=week");
+
+    setSearchParams({ view: "week" });
+    rerender();
+    setSearchParams({ view: "week", focus: "p1" });
+    rerender();
+    await waitFor(() => expect(getPost).toHaveBeenCalledTimes(2));
+  });
+
   it("stops the blink after a moment", async () => {
+    // The blink's 3 s end when the test says; every other timer runs as it is.
+    const real = globalThis.setTimeout;
+    let threeSecondsPass: (() => void) | undefined;
+    vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, ms?: number) => {
+      if (ms !== 3000) return real(run, ms);
+      threeSecondsPass = run;
+      return 0;
+    }) as typeof setTimeout);
     setSearchParams({ view: "week", focus: "p1" });
     const eventDate = new Date(2026, 11, 3, 9, 0);
     vi.mocked(getPost).mockResolvedValue(makePost({ id: "p1", status: "draft", eventDate: eventDate.toISOString() }));
     drawCard("p1", "2026-12-03");
     const { result } = renderHook(() => useCalendarFocus(inputs()), { wrapper: IntlWrapper });
     await waitFor(() => expect(result.current).toBe("p1"));
-    await act(async () => { await new Promise((r) => setTimeout(r, 3100)); });
+    act(() => threeSecondsPass?.());
     expect(result.current).toBeNull();
-  }, 8000);
+  });
 });

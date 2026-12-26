@@ -680,6 +680,7 @@ async def test_parsed_content_and_url_are_always_replaced_together(router):
         ("article", "web_page"),
         (None, "web_page"),
         ("something_new", "web_page"),
+        ("", "web_page"),
     ],
 )
 def test_marker_for_source_type(source_type, marker):

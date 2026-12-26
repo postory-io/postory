@@ -19,7 +19,7 @@ import { platformName } from "@/lib/platformNames";
 import { scheduledFailureMessage, stoppedPartwayMessage } from "@/components/post/publishFailureMessage";
 import type { CalendarPostItem } from "@/types/calendar";
 import { NEEDS_NEW_MEDIA, needsNewMedia } from "@/lib/postStatusStyle";
-import { deliveryStageMessage, nextPartAtMessage } from "@/components/post/publishing/threadWait";
+import { commentAtMessage, deliveryStageMessage, nextPartAtMessage } from "@/components/post/publishing/threadWait";
 
 /**
  * A card's status as its icon says it: one icon, one colour and one word
@@ -151,6 +151,7 @@ export function cardStatusTitle(kind: CardStatusKind, row: StatusTitleRow, intl:
   }
   if (kind === "tiktokInbox") return intl.formatMessage({ id: "tiktok.review.done_inbox", defaultMessage: "Sent to your TikTok inbox" });
   if (kind === "publishing" && row.nextPart) return nextPartAtMessage(intl, row.nextPart);
+  if (kind === "published" && row.nextPart) return `${word} · ${commentAtMessage(intl, row.nextPart)}`;
   const stage = kind === "publishing" ? deliveryStageMessage(intl, row.deliveryStage, row.socialConnectionPlatform) : null;
   if (stage) return `${word} · ${stage}`;
   return [word, stoppedPartwayMessage(row, intl.formatMessage)].filter(Boolean).join(" · ");

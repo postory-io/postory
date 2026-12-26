@@ -36,8 +36,6 @@ STATUS_TIMEOUT = httpx.Timeout(4.0, connect=2.0)
 STATUS_TTL_S = 5.0
 #: A call's deadline by tier: a local model is slow, and the first call after a pause loads it into memory.
 TIER_TIMEOUT_S = {"writing": 240.0, "chat": 180.0, "fast": 120.0}
-#: How long the server keeps the model loaded after a call: a chat's next calls do not wait for it again.
-KEEP_ALIVE = "30m"
 TOOLS = "tools"
 _STATUS: dict[tuple, tuple[float, dict]] = {}
 
@@ -271,7 +269,9 @@ def _route(config: dict, model: str, tier: str, effort: Optional[str], timeout: 
         # LiteLLM sets its own default on a client it is given: none here.
         "max_retries": 0,
         "client": _client(config["base_url"], deadline),
-        "extra_body": {"keep_alive": KEEP_ALIVE, "reasoning_effort": _effort(effort, tier)},
+        # No ``keep_alive``: how long a model stays in memory after a call is its server's to say (OLLAMA_KEEP_ALIVE,
+        # 5 minutes by default), and a value sent here would override it.
+        "extra_body": {"reasoning_effort": _effort(effort, tier)},
     }
 
 

@@ -57,15 +57,10 @@ def _seed():
                        social_connection_id=CID)
 
 
-def test_the_router_and_the_edit_planner_send_the_issues_asks_to_schedule():
-    from app.agents.graph.intent_router import _INTENT_ROUTER_INSTRUCTION as _ROUTER_INSTRUCTION
+def test_the_edit_planner_knows_the_issues_asks():
     from app.agents.graph.pipeline.edit_plan_resolution import ISSUES_ASK_RULE, create_edit_planner
 
-    for ask in ("what's wrong with post 1?", "why can't I queue it?", "why did it fail on Threads?"):
-        assert ask in _ROUTER_INSTRUCTION
-        assert ask in ISSUES_ASK_RULE
-    assert "or why it failed → output SCHEDULE" in _ROUTER_INSTRUCTION.replace("\n  ", " ").replace("\n ", " ")
-    assert ISSUES_ASK_RULE in create_edit_planner().instruction  # ACCOUNTS_ASK_RULE follows it
+    assert ISSUES_ASK_RULE in create_edit_planner().instruction
 
 
 @pytest.mark.usefixtures("graph_env")

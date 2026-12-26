@@ -30,7 +30,7 @@ export function StudioProjectView({ controller }: StudioProjectViewProps) {
   const { formatMessage } = intl;
   const {
     sessionId, session, setSession, isLoading, isStartingTurn, notFound, error, pendingMessage, isProcessing, isQueued,
-    showConnectModal, setShowConnectModal, stop, isStopping, retry, discardFailed, refresh, refreshUser, handleDeletePhoto,
+    showConnectModal, setShowConnectModal, stop, isStopping, retry, discardFailed, putBackFailedRef, refresh, refreshUser, handleDeletePhoto,
     chatInputState, chatMessage, setChatMessage, handleQuoteText,
     connectors, refs, postsSheetOpen, setPostsSheetOpen, postsSheetPeek, isDesktopPanelOpen, setIsDesktopPanelOpen,
     displayConnectionId, displayPlatform, displayUsername, displayAvatarUrl,
@@ -169,6 +169,7 @@ export function StudioProjectView({ controller }: StudioProjectViewProps) {
         isStopping={isStopping}
         onRetry={retry}
         onDiscardFailed={discardFailed}
+        putBackFailedRef={putBackFailedRef}
         isProcessing={isProcessing}
         isQueued={isQueued}
         pendingMessage={pendingMessage}

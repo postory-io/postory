@@ -130,8 +130,6 @@ interface ThreadComposerProps {
   /** A part's new file order on a saved post: shown here, sent by the save. */
   deferMediaReorder?: () => boolean
   disabled?: boolean
-  /** No file starts on a part (upload, library, AI image, retry, re-upload, restore); the rest stays editable. */
-  mediaDisabled?: boolean
   /**
    * Each later part's account avatar on a rail left of the cards, part 1's in
    * the host card's header (a post card, X-style). Off (the composer modal):
@@ -303,7 +301,6 @@ export const ThreadComposer = forwardRef<ThreadComposerHandle, ThreadComposerPro
   deferMediaRemoval,
   deferMediaReorder,
   disabled = false,
-  mediaDisabled = false,
   avatarRail = true,
   firstPartIdentity = false,
   trailingConnector = false,
@@ -317,7 +314,6 @@ export const ThreadComposer = forwardRef<ThreadComposerHandle, ThreadComposerPro
   const createInChat = usePostCreateInChat()
   const composer = useThreadComposer({ postId, sessionId, platform, mediaCap, maxVideos, initialParts, ensurePostId, onUnthread, onStandIn, uploads, deferMediaRemoval, deferMediaReorder, mediaEditable })
   const { parts, uploadsByKey, isValid, isUploading, hasUploadErrors } = composer
-  const noNewFiles = disabled || mediaDisabled
 
   // The part currently being edited shows its full text; others stay clipped.
   // Multi-part only — a lone part is always shown in full.
@@ -413,6 +409,9 @@ export const ThreadComposer = forwardRef<ThreadComposerHandle, ThreadComposerPro
         const hasIdentity = Boolean(userName || userAvatarUrl)
         const showIdentity = hasIdentity && (index > 0 || firstPartIdentity)
         const placement = composer.placementFor(part.key)
+        // A chat's saved part takes an AI file by its own segment: with none, part 1 was checked for its room
+        // ("a photo and a video don't mix") though the file is for this part.
+        const aiSegmentId = placement?.segmentId ?? (sessionId ? part.segmentId : undefined)
         const aiImage = mediaEditable && (aiImageEnabled ?? libraryEnabled) && ensurePostId
         const mediaShut = !mediaEditable && mediaSharedReason
         const delay = index > 0 && showDelays ? (
@@ -429,7 +428,7 @@ export const ThreadComposer = forwardRef<ThreadComposerHandle, ThreadComposerPro
           <PartCard
             // A file dropped or pasted on the part lands on it, as its Upload (`addFiles` checks its room).
             picked={pickedPart === index + 1}
-            onFiles={mediaEditable && !noNewFiles ? (files) => composer.addFiles(part.key, files) : undefined}
+            onFiles={mediaEditable && !disabled ? (files) => composer.addFiles(part.key, files) : undefined}
             header={showIdentity ? (
               <span className="inline-flex min-w-0 items-center gap-0.5 truncate font-semibold text-foreground">
                 <span className="ltr-run">{displayName}</span>
@@ -443,7 +442,7 @@ export const ThreadComposer = forwardRef<ThreadComposerHandle, ThreadComposerPro
                     onFiles={(files) => composer.addFiles(part.key, files)}
                     mediaCount={liveCount}
                     maxMedia={maxMedia}
-                    disabled={noNewFiles}
+                    disabled={disabled}
                     onPickStart={onMediaPickerOpen}
                     library={libraryEnabled && ensurePostId ? {
                       // On its part as an upload is (`placementFor`).
@@ -475,7 +474,7 @@ export const ThreadComposer = forwardRef<ThreadComposerHandle, ThreadComposerPro
                           composer.appendMedia(part.key, [uploadedMediaToPostMedia(media)])
                           onMediaChanged?.()
                         }}
-                        disabled={noNewFiles || maxMedia - liveCount <= 0}
+                        disabled={disabled || maxMedia - liveCount <= 0}
                         label={kind === "video"
                           ? formatMessage({ id: "composer.toolbar.ai_video", defaultMessage: "AI video" })
                           : formatMessage({ id: "composer.toolbar.ai_image", defaultMessage: "AI image" })}
@@ -489,11 +488,11 @@ export const ThreadComposer = forwardRef<ThreadComposerHandle, ThreadComposerPro
                   <AiImageButton
                     source={aiImageSource}
                     ensurePostId={ensurePostId}
-                    segmentId={placement?.segmentId}
+                    segmentId={aiSegmentId}
                     unplaced={placement?.unplaced}
                     postText={() => part.content}
                     freePlaces={maxMedia - liveCount}
-                    disabled={noNewFiles}
+                    disabled={disabled}
                     variant="ghost"
                     label={formatMessage({ id: "composer.toolbar.ai_image", defaultMessage: "AI image" })}
                     labelClassName={PART_NARROW_LABEL}
@@ -508,12 +507,12 @@ export const ThreadComposer = forwardRef<ThreadComposerHandle, ThreadComposerPro
                   <AiVideoButton
                     source="thread_part"
                     ensurePostId={ensurePostId}
-                    // A chat's parts all name the post itself, which is part 1's.
-                    postId={index === 0 || placement?.segmentId ? postId : null}
-                    segmentId={placement?.segmentId}
+                    // A chat's part not saved yet names the post itself, which is part 1's.
+                    postId={index === 0 || aiSegmentId ? postId : null}
+                    segmentId={aiSegmentId}
                     unplaced={placement?.unplaced}
                     postText={() => part.content}
-                    disabled={noNewFiles || maxMedia - liveCount <= 0}
+                    disabled={disabled || maxMedia - liveCount <= 0}
                     freePlaces={videoFreePlaces(maxMedia - liveCount, part.media, mediaTargets ?? [platform])}
                     label={formatMessage({ id: "composer.toolbar.ai_video", defaultMessage: "AI video" })}
                     labelClassName={PART_NARROW_LABEL}
@@ -601,15 +600,15 @@ export const ThreadComposer = forwardRef<ThreadComposerHandle, ThreadComposerPro
                   uploads={uploads}
                   onDelete={disabled || !mediaEditable ? undefined : (id) => { void composer.deleteMedia(part.key, id).then(onMediaChanged) }}
                   onReorder={disabled || !mediaEditable ? undefined : (ids) => { void composer.reorderMedia(part.key, ids).then(onMediaChanged) }}
-                  onRetry={noNewFiles || !mediaEditable ? undefined : (id) => composer.retryUpload(part.key, id)}
+                  onRetry={disabled || !mediaEditable ? undefined : (id) => composer.retryUpload(part.key, id)}
                   onCancel={disabled || !mediaEditable ? undefined : (id) => composer.cancelUpload(part.key, id)}
                   isEditable={!disabled && mediaEditable}
                   platform={mediaPlatform}
                   density={mediaPlatform === undefined ? undefined : "editor"}
-                  onReupload={noNewFiles || !mediaEditable ? undefined : (id) => pickReplacementMedia((files) => {
+                  onReupload={disabled || !mediaEditable ? undefined : (id) => pickReplacementMedia((files) => {
                     void composer.deleteMedia(part.key, id, true).then(() => composer.addFiles(part.key, files, id))
                   })}
-                  restore={noNewFiles || !mediaEditable ? undefined : {
+                  restore={disabled || !mediaEditable ? undefined : {
                     postId,
                     ensurePostId,
                     sessionId,
@@ -685,7 +684,7 @@ export const ThreadComposer = forwardRef<ThreadComposerHandle, ThreadComposerPro
         <button
           type="button"
           onClick={onCollapse}
-          className="mt-1 self-start pl-12 text-sm text-spot-text hover:underline cursor-pointer bg-transparent border-none p-0 text-left"
+          className="tap-target mt-1 self-start pl-12 text-sm text-spot-text hover:underline cursor-pointer bg-transparent border-none p-0 text-left"
         >
           {formatMessage({ id: "post_studio.thread.show_less_posts", defaultMessage: "Show less posts" })}
         </button>

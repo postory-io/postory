@@ -3,7 +3,7 @@
 The web's AI image dialog, for an AI app: the same models, prices, worker and
 charge (``services/images``). ``generate_image`` is a paid start, so it is
 two calls (product decisions 3.6, 3.8): without a token it prices the image
-and mints a confirmation; after the user's yes the token alone starts it. It
+and mints a confirmation; the token alone starts it. It
 then waits up to :data:`WAIT_S` for the image (an app that draws the generation
 card gets the answer at once, ``live_start``); one still drawing answers
 ``pending`` and ``get_image_generation`` collects it — a separate READ, so
@@ -114,7 +114,7 @@ async def generate_image(
     [$`price_credits`, `balance_credits`, $]`destination`, `models`[$ (all prices)$] and
     a `confirmation_token`.[$ Nothing is charged.$]
 
-    **2. Start**: the `confirmation_token` alone, for a [$price|quote$] the user has agreed to
+    **2. Start**: the `confirmation_token` alone, once the user's yes or ask covers the [$price|quote$]
     (single-use, 10 minutes). Answers `generation_id`,
     `status` (`succeeded`, `pending`, `failed`)[$, `credits_charged`$] and, on
     success, `image` {`media_id`, `asset_id`, `url`, `width`, `height`} and

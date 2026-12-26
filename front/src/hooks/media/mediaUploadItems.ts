@@ -1,7 +1,7 @@
 import type { IntlShape } from "react-intl"
 import { toast } from "sonner"
 import { ApiError, isLimitError } from "@/services/api"
-import { refusalText } from "@/lib/apiErrorText"
+import { fileChangedText, refusalText } from "@/lib/apiErrorText"
 import { ImageProcessingError } from "@/lib/imageProcessing"
 import type { PostMediaResponse } from "@/services/media"
 import { MAX_AUDIO_SIZE, mediaAltFacts, resolveMediaFile, videoFacts } from "@/lib/mediaTypes"
@@ -148,7 +148,10 @@ export function mediaUploadFailure(error: unknown, item: UploadItem, intl: Pick<
     return formatMessage({ id: "composer.media.upload_limit_reached", defaultMessage: "Upload limit reached" })
   }
   const name = item.file.name
-  const reason = error instanceof ImageProcessingError
+  const changed = fileChangedText(error, intl)
+  const reason = changed
+    ? formatMessage({ id: "composer.media.upload_refused", defaultMessage: "{name}: {reason}" }, { name, reason: changed })
+    : error instanceof ImageProcessingError
     ? error.code === "image_unreadable"
       ? formatMessage({ id: "composer.media.upload_unreadable", defaultMessage: "{name} can't be read as an image — it may be damaged." }, { name })
       : formatMessage({ id: "composer.media.upload_too_large", defaultMessage: "{name} is still too large after compression. Try a smaller image." }, { name })

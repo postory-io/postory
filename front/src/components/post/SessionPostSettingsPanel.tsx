@@ -11,7 +11,10 @@ import { platformName } from "@/lib/platformNames"
 import type { ConnectionPlatformSettingsInput } from "@/services/posts"
 import type { ConnectorResponse } from "@/types/connector"
 import type { SessionPost } from "@/types/session"
-import type { MediaKind } from "@/types/post"
+import { TikTokDeclaration } from "@/components/post/TikTokDeclaration"
+import { isBranded } from "@/components/post/tiktokAccount"
+import { withLastChoices } from "@/services/lastSettings"
+import type { MediaKind, PostMedia } from "@/types/post"
 
 /** A typed setting (a topic, a title) is saved once the typing pauses. */
 const SAVE_AFTER_MS = 700
@@ -21,6 +24,8 @@ export function cardAccountSettings(
   post: Pick<SessionPost, "perConnectionSettings" | "topicTag" | "communityId" | "shareWithFollowers" | "isGhost">,
   accountId: string,
   mainId: string | null,
+  /** What the account last went out with: what the post leaves unset takes it (`lastSettings.ts`). */
+  last?: Record<string, unknown>,
 ): ComposerPlatformSettings {
   const entry = post.perConnectionSettings?.[accountId]
   // The post's own fields belong to its main account only (`effective_connection_settings`).
@@ -30,7 +35,7 @@ export function cardAccountSettings(
     communityId: entry?.communityId ?? (main ? post.communityId : null) ?? null,
     shareWithFollowers: entry?.shareWithFollowers ?? (main ? post.shareWithFollowers : true) ?? true,
     isGhost: entry?.isGhost ?? (main ? post.isGhost : false) ?? false,
-    networkSettings: entry?.networkSettings ?? {},
+    networkSettings: withLastChoices(entry?.networkSettings ?? {}, last),
   }
 }
 
@@ -68,6 +73,8 @@ export function SessionPostSettingsPanel({
   context,
   itemCount,
   mediaKind,
+  media,
+  last,
   disabled = false,
   missing = {},
   openRequest,
@@ -81,6 +88,10 @@ export function SessionPostSettingsPanel({
   context: SettingsContext
   itemCount?: number
   mediaKind?: MediaKind
+  /** Part 1's attachments (TikTok's cover is one of them). */
+  media?: PostMedia[]
+  /** The account's last choices, for what the post leaves unset. */
+  last?: Record<string, unknown>
   disabled?: boolean
   /** Accounts a required setting is missing on, by why: said on the strip. */
   missing?: Record<string, string>
@@ -124,7 +135,7 @@ export function SessionPostSettingsPanel({
     for (const id of Object.keys(pending.current)) flush(id)
   }, [])
 
-  const current = edits[account.id] ?? cardAccountSettings(post, account.id, mainId)
+  const current = edits[account.id] ?? cardAccountSettings(post, account.id, mainId, last)
   const onChange = (patch: Record<string, unknown>) => {
     if (disabled) return
     const next = { ...current, ...settingsPatch(current, patch) }
@@ -150,10 +161,13 @@ export function SessionPostSettingsPanel({
         lockedFields={disabled ? new Set(settingFields(account.platform, settingsSchema(account.platform)).map((field) => field.name)) : undefined}
         itemCount={itemCount}
         mediaKind={mediaKind}
+        media={media}
         extraSummary={missing[account.id] ? [missing[account.id]] : undefined}
         openRequest={openRequest?.accountId === account.id ? openRequest.n : 0}
         defaultOpen={openRequest?.accountId === account.id}
-      />
+      >
+        {account.platform === "tiktok" && <TikTokDeclaration branded={isBranded(current.networkSettings)} />}
+      </NetworkSettingsPanel>
     </div>
   )
 }

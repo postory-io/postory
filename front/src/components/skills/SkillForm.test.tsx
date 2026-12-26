@@ -4,7 +4,7 @@ import { ApiError } from "@/services/api"
 import { makeUser } from "@/test/factories/user"
 import { elementsHandlers } from "@/test/msw/handlers/account"
 import { server } from "@/test/msw/server"
-import { renderWithProviders, screen, userEvent, waitFor } from "@/test/render"
+import { fireEvent, renderWithProviders, screen, userEvent, waitFor } from "@/test/render"
 import { renderWith } from "@/test/render/providers"
 
 import { SkillForm } from "./SkillForm"
@@ -19,8 +19,7 @@ describe("SkillForm", () => {
     }))
     renderWithProviders(<SkillForm open onOpenChange={vi.fn()} skill={null} onSubmit={onSubmit} />)
     await user.type(screen.getByTestId("skill-name"), "Hex")
-    await user.clear(screen.getByTestId("skill-slug"))
-    await user.type(screen.getByTestId("skill-slug"), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+    fireEvent.change(screen.getByTestId("skill-slug"), { target: { value: "a".repeat(32) } })
     await user.type(screen.getByTestId("skill-description"), "when")
     await user.type(screen.getByTestId("skill-instructions"), "do")
     await user.click(screen.getByTestId("skill-save"))

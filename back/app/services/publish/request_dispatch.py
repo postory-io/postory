@@ -49,10 +49,11 @@ def create_publish_request(
             detail=f"Connection platform ({conn.platform}) does not match requested platform ({data.platform})",
         )
 
-    # A paused network takes no new delivery: refused before any credential
-    # check, so it never reads as a reconnect.
-    from app.services.networks.registry import require_publishing_enabled
+    # A network in preview the user may not use or a paused one takes no
+    # new delivery: refused before any credential check, so it never reads as a reconnect.
+    from app.services.networks.registry import require_network_available, require_publishing_enabled
 
+    require_network_available(current_user, conn.platform)
     require_publishing_enabled(conn.platform)
 
     # Legacy OAuth 1.0a X connection blocked by the OAuth 2.0 migration: reject

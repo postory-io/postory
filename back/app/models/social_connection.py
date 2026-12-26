@@ -183,9 +183,8 @@ class SocialConnection(Base):
         DateTime(timezone=True),
         nullable=True,
     )
-    # Set when the user paid for a new channel while this one sat paused:
-    # it stays paused, unbilled and hidden until the user pays to wake it,
-    # whatever room opens in the cap meanwhile (``plan_limits.connections``).
+    # Read by nothing since channels stopped being sold for credits;
+    # dropped with ``channel_plans`` once the last paid period has ended.
     paused_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True),
         nullable=True,

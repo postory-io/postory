@@ -79,7 +79,7 @@ interface DraftsPageViewProps {
 
 /**
  * The Calendar page's list mode: All · Drafts · Scheduled · Published · Failed ·
- * Archive from the row's status dropdown, always grouped by day, as cards edited in place or as
+ * Archive from the row's status dropdown, always grouped by day, as preview cards or as
  * compact rows (the Drafts page until). One body for every
  * view: the first load, the empty states, the posts, the next page.
  */

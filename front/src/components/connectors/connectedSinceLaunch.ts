@@ -7,6 +7,11 @@ const CONNECTED_SKEW_MS = 2_000;
 /** Past this the connection read counts as failed: the caller reports its stall. */
 const CONNECTED_READ_TIMEOUT_MS = 3_000;
 
+/** Whether this connection was made since the launch: not an older one. */
+export function madeSinceLaunch(connection: ConnectorResponse, startedAt: number): boolean {
+  return Date.parse(connection.connected_at) >= startedAt - CONNECTED_SKEW_MS;
+}
+
 /**
  * The connection of this platform made since the launch (not an older one), if
  * any: the connect finished in another tab or document while this one slept, so
@@ -24,9 +29,7 @@ export async function connectedSinceLaunch(
         timeout = setTimeout(() => reject(new Error("timeout")), CONNECTED_READ_TIMEOUT_MS);
       }),
     ]);
-    return connectors.find(
-      (c) => c.platform === platform && Date.parse(c.connected_at) >= startedAt - CONNECTED_SKEW_MS,
-    );
+    return connectors.find((c) => c.platform === platform && madeSinceLaunch(c, startedAt));
   } catch {
     return undefined;
   } finally {

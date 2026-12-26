@@ -72,12 +72,6 @@ it("keeps a post with network versions on the main account the server wrote out"
   expect(renderPlacing).toHaveBeenLastCalledWith(expect.objectContaining({ accountId: bsky.id }))
 })
 
-// Every post owns its accounts, so no card is marked apart.
-it("shows no own-accounts mark", () => {
-  renderCard({ ...post, socialConnectionId: x.id })
-  expect(screen.queryByTestId("session-post-own-accounts")).toBeNull()
-})
-
 it("shows the account pinned on the post, not the chat's", () => {
   const bsky = makeBlueskyConnector({ id: "conn-bsky", platform_username: "own_bsky_handle" })
   renderCard({ ...post, socialConnectionId: bsky.id, contentPlatform: "bluesky" }, [x, bsky])

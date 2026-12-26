@@ -131,6 +131,25 @@ export function AIInstructionsSettings() {
     );
   }
 
+  // The form holds the defaults here, not what the server has: no form to type into.
+  if (loadFailed) {
+    const retry = () => {
+      setIsLoading(true);
+      void loadSettings();
+    };
+    return (
+      <div className="flex flex-col gap-6">
+        <PlanNeededNote />
+        <div role="alert" className="flex items-center justify-between gap-4 rounded-2xl border border-destructive/30 p-4 text-sm">
+          <span>{intl.formatMessage({ id: "settings.ai.load_failed", defaultMessage: "Failed to load AI instructions" })}</span>
+          <Button variant="outline" onClick={retry}>
+            {intl.formatMessage({ id: "mcp.manage.retry", defaultMessage: "Retry" })}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   const renderSection = (
     key: SectionKey,
     title: string,

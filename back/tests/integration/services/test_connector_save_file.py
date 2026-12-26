@@ -49,8 +49,8 @@ def fetched(monkeypatch):
     """The guarded download answers these bytes as an MP3 (no network)."""
     data = mp3_bytes(frames=40)
 
-    def fetch(url, user):
-        assert url == URL
+    def fetch(url, video_cap):
+        assert url == URL and isinstance(video_cap, int)
         return FetchedAudio(file=io.BytesIO(data), size=len(data), mime="audio/mpeg", ext="mp3", sha256="x",
                             duration_seconds=1.045)
 
@@ -82,6 +82,17 @@ def test_a_link_ref_is_saved_to_media_by_its_name(db, user, r2, fetched):
     assert saved[0]["duration_seconds"] == pytest.approx(1.045, abs=0.01) and not saved[0]["duplicate"]
     assert db.get(MediaFolder, asset.folder_id).name == "ElevenLabs"  # the connection's folder
     assert lsf.saved_line(saved[0]) == 'Saved "Rachel preview.mp3" (audio, 0:01) to Media.'
+
+
+def test_no_download_holds_a_database_transaction_open(db, user, r2, fetched, monkeypatch):
+    """Each large file kept a pooled connection for the length of its download."""
+    sessions, open_at_fetch = [], []
+    find, fetch = lsf._find, lsf._fetch
+    monkeypatch.setattr(lsf, "_find", lambda session, *a: sessions.append(session) or find(session, *a))
+    monkeypatch.setattr(lsf, "_fetch", lambda *a: open_at_fetch.append(sessions[-1].in_transaction()) or fetch(*a))
+    call_id = _call(db, user, "chat-1", [{"n": 1, "url": URL}, {"n": 2, "url": URL}])
+    saved, lines = lsf.save_refs(user.id, "chat-1", [_ref(call_id, 1), _ref(call_id, 2)], None)
+    assert len(saved) == 2 and not lines and open_at_fetch == [False, False]
 
 
 def test_a_ref_of_another_user_another_chat_or_none_is_not_found(db, user, r2, fetched):

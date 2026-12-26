@@ -50,6 +50,13 @@ function renderWindow(props: Partial<AiVideoDialogProps> = {}) {
   return { onGenerated }
 }
 
+/** The 3000 ms before a poll, cut to a few; every other timer runs as it is. */
+function pollSoon() {
+  const real = globalThis.setTimeout
+  vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, ms?: number) =>
+    real(run, ms === 3000 ? 10 : ms)) as typeof setTimeout)
+}
+
 describe("the Generate video window's Variants", () => {
   beforeEach(() => {
     resetAiVideoModelsCache()

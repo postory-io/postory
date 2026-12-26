@@ -145,14 +145,6 @@ export interface CreatePostModalProps {
    */
   setMode?: boolean
   /**
-   * Session context (chat page): `initialPost` is a hidden session_shadow row,
-   * so plain "Save as Draft" would add nothing to Drafts. Relabels the button
-   * to "Add to Drafts" and makes it persist the edits to the shadow, then
-   * duplicate it into an independent draft — same effect as the card's
-   * "Add to drafts" bookmark button.
-   */
-  addToDraftsMode?: boolean
-  /**
    * Suppress the modal's own "Post scheduled!" success toast. For callers that
    * already surface their own scheduling toast via `onScheduledChange` (e.g. the
    * chat SessionPostCard, which shows a richer "check it on the Calendar" toast),
@@ -195,8 +187,7 @@ export interface CreatePostModalProps {
 // The composer's hooks run in a fixed order (their effects must keep the order
 // they had inline). Each hook reads the values produced before it, so its
 // input is the stage that precedes it.
-export type ComposerBase = Omit<CreatePostModalProps, "addToDraftsMode" | "suppressScheduleToast"> & {
-  addToDraftsMode: boolean
+export type ComposerBase = Omit<CreatePostModalProps, "suppressScheduleToast"> & {
   suppressScheduleToast: boolean
   user: ReturnType<typeof useAuth>["user"]
   referenceData: ReturnType<typeof useReferenceData>["data"]

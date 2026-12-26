@@ -39,6 +39,7 @@ class EmailLog(Base):
     )
 
     __table_args__ = (
+        Index("ix_email_log_user_sent_at", "user_id", "sent_at"),
         Index("ix_email_log_user_type", "user_id", "email_type"),
         Index(
             "uq_email_log_delivery_episode",

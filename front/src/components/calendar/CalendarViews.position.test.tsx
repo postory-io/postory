@@ -56,15 +56,15 @@ describe("Week's current time and entry position", () => {
     const { container, rerender } = renderWith(views(new Date(2026, 10, 25)));
     await screen.findByTestId("calendar-week-grid");
     await waitFor(() => expect(scroll).toHaveBeenLastCalledWith({ top: 1292, behavior: "auto" }));
-    // The line crosses every day of the current week at now's hour; its time badge sits in the first column only.
+    // The line crosses every day of the current week at now's hour; its time badge sits once, in the hours column.
     const lines = [...container.querySelectorAll('[data-testid="calendar-slot"] > [style="top: 50%;"]')];
     const slots = lines.map((line) => line.parentElement!);
     expect(slots.map((slot) => slot.dataset.hour)).toEqual(Array(7).fill("14"));
     expect(new Set(slots.map((slot) => slot.dataset.date)).size).toBe(7);
     expect(slots.map((slot) => slot.dataset.date)).toContain("2026-11-27");
-    const badges = lines.filter((line) => line.querySelector(".tabular-nums"));
+    expect(lines.filter((line) => line.querySelector(".tabular-nums"))).toHaveLength(0);
+    const badges = container.querySelectorAll('[data-calendar-hour] > .tabular-nums[style="top: 50%;"]');
     expect(badges).toHaveLength(1);
-    expect(badges[0]).toBe(lines[0]);
 
     scroll.mockClear();
     state.now = new Date(2026, 10, 27, 15, 31);

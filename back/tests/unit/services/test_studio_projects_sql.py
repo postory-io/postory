@@ -28,3 +28,20 @@ def test_an_untitled_chat_comes_with_an_empty_title():
     sql = _project_query(has_cursor=False)
     assert "COALESCE(s.state->>'session_name', '') AS title" in sql
     assert "Untitled" not in sql
+
+
+def test_the_poll_picks_its_page_before_it_reads_the_chats_states():
+    """The rail polls the list: the inner query takes the page's ids, with the feed's own order, cursor and limit."""
+    for has_cursor in (True, False):
+        sql = _project_query(has_cursor=has_cursor)
+        page = sql[sql.index("s.id IN ("):sql.index("SELECT * FROM projects")]
+        assert "ORDER BY updated_at DESC, type ASC, id ASC" in page
+        assert "LIMIT :fetch_limit" in page
+        assert (":cursor_id" in page) is has_cursor
+        assert "session_name" not in page
+
+
+def test_a_search_reads_every_chat_before_it_cuts_the_page():
+    sql = _project_query(has_cursor=False, searching=True)
+    assert "s.id IN (" not in sql
+    assert sql.count("LIMIT :fetch_limit") == 1

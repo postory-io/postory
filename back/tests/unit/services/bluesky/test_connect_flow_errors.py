@@ -37,6 +37,21 @@ async def test_unresolvable_handle_says_check_spelling_or_leave_blank(_configure
     )
 
 
+@pytest.mark.parametrize("typed", ["Alice.bsky.social", "@ALICE", " alice.bsky.social "])
+async def test_a_handle_is_looked_up_in_lower_case(_configured, monkeypatch, typed):
+    asked = []
+
+    def _resolve(handle):
+        asked.append(handle)
+        raise ValueError("stop here")
+
+    monkeypatch.setattr(connect_flow.identity, "resolve_identity", _resolve)
+    with pytest.raises(HTTPException):
+        await connect_flow.get_bluesky_auth_url(typed, "u1")
+
+    assert asked == ["alice.bsky.social"]
+
+
 async def test_no_handle_keeps_the_unreachable_message(_configured, monkeypatch):
     monkeypatch.setattr(connect_flow.oauth, "fetch_authserver_meta", _raise)
 

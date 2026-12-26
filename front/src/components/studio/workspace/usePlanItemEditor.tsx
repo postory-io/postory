@@ -19,15 +19,17 @@ interface Editing {
   post: Post;
   rows: ScheduledPost[];
   connectors: ConnectorResponse[];
-  connectionId: string;
+  connectionId?: string;
 }
 
 /**
  * A Plan item opened in the composer (the calendar's edit modal): the post, its
  * deliveries and the user's accounts load on click; a save or a schedule change
- * calls `onChanged` so the week reloads. `sessionId` (the chat's) is only the
- * assistant edit log's ref: passing it as the composer's `sessionId` would hide
- * labels and repeat and route save/media through the session.
+ * calls `onChanged` so the week reloads. A chat card that went out opens its
+ * published post the same way; with no account named, no version is focused.
+ * `sessionId` (the chat's) is only the assistant edit log's ref: passing it as
+ * the composer's `sessionId` would hide labels and repeat and route save/media
+ * through the session.
  */
 export function usePlanItemEditor(sessionId: string, onChanged: () => void) {
   const { formatMessage } = useIntl();
@@ -37,7 +39,7 @@ export function usePlanItemEditor(sessionId: string, onChanged: () => void) {
   // The clicked item while its post loads.
   const [openingId, setOpeningId] = useState<string | null>(null);
 
-  const openItem = useCallback(async (item: PlanItemView) => {
+  const openItem = useCallback(async (item: Partial<PlanItemView> & Pick<PlanItemView, "id" | "postId">) => {
     if (!item.postId || loading.current) return;
     const postId = item.postId;
     loading.current = postId;

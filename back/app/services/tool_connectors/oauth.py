@@ -4,7 +4,8 @@ Registration order (plan: OAuth): pre-registered (none yet), a client-ID metadat
 document (CIMD) when the authorization server supports it AND our document is
 served at an https postory.io URL, else dynamic client registration (DCR) with
 our redirect, cached per (issuer, redirect URI) — so each environment registers
-once per server. PKCE S256 always; a one-time ``state`` bound to the user
+once per server, again after :data:`CLIENT_MAX_AGE` or once the server says it no
+longer knows the client (:func:`forget_client`). PKCE S256 always; a one-time ``state`` bound to the user
 (``services/oauth_state``); ``resource=`` (RFC 8707) on the authorize and token
 requests; ``iss`` (RFC 9207) checked when the server advertises it, and refused
 whenever it is present and wrong.
@@ -55,6 +56,14 @@ STATE_PREFIX = "oauth:toolconn:"
 CALLBACK_PATH = "/settings/connectors/callback"
 CLIENT_DOCUMENT_PATH = "/api/tool-connectors/client-metadata.json"
 CLIENT_NAME = "Postory"
+#: The token endpoint's error codes (RFC 6749 §5.2, RFC 8707 §2).
+_TOKEN_ERRORS = frozenset({
+    "invalid_request", "invalid_client", "invalid_grant", "unauthorized_client", "unsupported_grant_type",
+    "invalid_scope", "invalid_target",
+})
+#: A registration this old is made anew at the next connect. A server that dropped or expired
+#: it may say so only on its own authorize page, where we never hear it.
+CLIENT_MAX_AGE = timedelta(days=30)
 
 
 def redirect_uri() -> str:
@@ -120,11 +129,54 @@ async def ensure_client(db: Session, plan: AuthPlan) -> Client:
         return Client(document, "cimd", "none")
     redirect = redirect_uri()
     cached = db.query(ToolConnectorOAuthClient).filter_by(issuer=plan.issuer, redirect_uri=redirect).one_or_none()
-    if cached is not None:
-        return Client(cached.client_id, cached.registration_method, cached.token_endpoint_auth_method, cached.id)
+    old = _client(cached) if cached is not None else None
+    if cached is not None and (
+        cached.registration_method != "dcr" or cached.created_at > datetime.now(timezone.utc) - CLIENT_MAX_AGE
+    ):
+        return old
+    db.commit()  # no transaction across the call
+    try:
+        fields = await _register(plan, redirect)
+    except (ToolConnectorError, outbound.OutboundRefused):
+        if old is None:
+            raise
+        return old  # it may still be good
+    if old is not None:
+        # A new row, never the old one rewritten: a sign-in under way holds the old row's id for its
+        # secret, and must not pair the old client with the new secret.
+        db.query(ToolConnectorOAuthClient).filter_by(id=old.row_id).delete(synchronize_session=False)
+    row = ToolConnectorOAuthClient(**fields)
+    db.add(row)
+    try:
+        db.commit()
+    except IntegrityError:
+        # Another start registered at the same server meanwhile: use that one.
+        db.rollback()
+        row = db.query(ToolConnectorOAuthClient).filter_by(issuer=plan.issuer, redirect_uri=redirect).one_or_none()
+        if row is None:  # forgotten since: ours stands after all
+            row = ToolConnectorOAuthClient(**fields)
+            db.add(row)
+            db.commit()
+    return _client(row)
+
+
+def _client(row: ToolConnectorOAuthClient) -> Client:
+    return Client(row.client_id, row.registration_method, row.token_endpoint_auth_method, row.id)
+
+
+def forget_client(db: Session, issuer: str | None, client_id: str | None) -> None:
+    """Drop the cached registration the server answered ``invalid_client`` to, unless a newer one
+    took its place: the next connect registers anew. The caller commits. A connection keeps its
+    own copy of the client, so nobody else's is touched."""
+    db.query(ToolConnectorOAuthClient).filter_by(
+        issuer=issuer, client_id=client_id, registration_method="dcr",
+    ).delete(synchronize_session=False)
+
+
+async def _register(plan: AuthPlan, redirect: str) -> dict:
+    """Dynamic client registration at ``plan.issuer``: the new row's fields."""
     if not plan.registration_endpoint:
         raise ToolConnectorError(REGISTRATION_FAILED, "The server offers no registration for Postory here.")
-    db.commit()  # no transaction across the call
     auth_method = _auth_method(plan)
     body = {
         "client_name": CLIENT_NAME,
@@ -147,19 +199,11 @@ async def ensure_client(db: Session, plan: AuthPlan) -> Client:
         logger.info("Tool connector DCR at %s answered %s", outbound.host_of(plan.registration_endpoint), response.status)
         raise ToolConnectorError(REGISTRATION_FAILED, "The server refused Postory's registration.")
     granted_method = answer.get("token_endpoint_auth_method") or auth_method
-    row = ToolConnectorOAuthClient(
-        issuer=plan.issuer, redirect_uri=redirect, client_id=answer["client_id"],
-        client_secret=answer.get("client_secret") if isinstance(answer.get("client_secret"), str) else None,
-        registration_method="dcr", token_endpoint_auth_method=str(granted_method)[:32],
-    )
-    db.add(row)
-    try:
-        db.commit()
-    except IntegrityError:
-        # Another start registered at the same server meanwhile: use that one.
-        db.rollback()
-        row = db.query(ToolConnectorOAuthClient).filter_by(issuer=plan.issuer, redirect_uri=redirect).one()
-    return Client(row.client_id, row.registration_method, row.token_endpoint_auth_method, row.id)
+    return {
+        "issuer": plan.issuer, "redirect_uri": redirect, "client_id": answer["client_id"],
+        "client_secret": answer.get("client_secret") if isinstance(answer.get("client_secret"), str) else None,
+        "registration_method": "dcr", "token_endpoint_auth_method": str(granted_method)[:32],
+    }
 
 
 def authorize_url(plan: AuthPlan, client: Client, state: str, challenge: str) -> str:
@@ -217,6 +261,12 @@ class Tokens:
         return f"Tokens(refresh={'set' if self.refresh_token else None}, expires_at={self.expires_at})"
 
 
+def logged_error(error: object) -> str:
+    """A token endpoint's ``error`` for a log: a standard code, else ``other``, since a server's own
+    text can echo the code or a secret we sent it."""
+    return error if isinstance(error, str) and error in _TOKEN_ERRORS else "other"
+
+
 async def exchange(db: Session, payload: dict, code: str) -> tuple[Tokens, str | None]:
     """The authorization code for tokens at the token endpoint, through the pinned
     layer. Returns the tokens and the client secret used (to store on the row)."""
@@ -238,16 +288,18 @@ async def exchange(db: Session, payload: dict, code: str) -> tuple[Tokens, str |
         form["client_secret"] = secret
     response = await outbound.request("POST", payload["token_endpoint"], form=form, headers=headers)
     try:
-        answer = response.json() if response.status == 200 else None
+        answer = response.json()
     except ValueError:
         answer = None
-    token = answer.get("access_token") if isinstance(answer, dict) else None
+    token = answer.get("access_token") if response.status == 200 and isinstance(answer, dict) else None
     token_type = str(answer.get("token_type") or "bearer").lower() if isinstance(answer, dict) else ""
     if not isinstance(token, str) or not token or token_type != "bearer":
         error = answer.get("error") if isinstance(answer, dict) else None
         logger.info("Tool connector token exchange at %s refused: %s %s",
-                    outbound.host_of(payload["token_endpoint"]), response.status,
-                    error if isinstance(error, str) and error.isidentifier() else "")
+                    outbound.host_of(payload["token_endpoint"]), response.status, logged_error(error))
+        if error == "invalid_client":
+            forget_client(db, payload["issuer"], payload["client_id"])
+            db.commit()
         raise ToolConnectorError(TOKEN_EXCHANGE_FAILED, "The server did not accept the sign-in. Connect again.")
     expires_in = answer.get("expires_in")
     expires_at = (

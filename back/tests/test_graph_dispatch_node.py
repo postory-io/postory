@@ -333,6 +333,7 @@ class TestWebSearchEnrichment:
             "web_search_query": "saas pricing 2026",
         })
         assert _chips(events) == ["web_search"]
+        assert _summary(events)["notes"] == []  # nothing was decided for the user this turn
         assert state["_web_search_result"] == "market findings"
         assert state["_web_search_sources"] == ["https://a.io", "https://b.io"]
         assert state["external_apis"] == ["web_search"]
@@ -359,7 +360,8 @@ class TestWebSearchEnrichment:
             "web_search_query": "anything",
         })
         assert _summary(events)["created"] == 1
-        assert state.get("external_apis", []) == []
+        assert state.get("external_apis", []) == []  # no surcharge for a failed search
+        assert "_web_search_result" not in state and "_kb_sources" not in state
         assert "## Web research results" not in _briefs(ctx)[0]
 
     async def test_chip_order_matches_the_execution_order(self, monkeypatch):

@@ -140,7 +140,7 @@ export interface ScheduledPost {
   tiktokInbox?: boolean
   /** A `publishing` upload the network takes over several runs: what it waits on ("Uploading to YouTube…"). */
   deliveryStage?: DeliveryStage
-  /** A `publishing` thread part-way out, its next part waiting for its delay. */
+  /** A `publishing` thread part-way out, its next part waiting for its delay; on a `published` post, the comment added to it. */
   nextPart?: NextPart
   /** A published delivery's note for its owner: YouTube kept the video but refused its cover. */
   deliveryNote?: DeliveryNote

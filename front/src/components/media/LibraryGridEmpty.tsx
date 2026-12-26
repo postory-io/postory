@@ -21,6 +21,19 @@ interface Props {
   onUpload: () => void
 }
 
+/** Over files still on screen: the chosen view, or its next page, did not load. */
+export function LibraryLoadFailed({ library }: { library: MediaLibraryState }) {
+  const intl = useIntl()
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-sm text-dim" role="alert">
+      {intl.formatMessage({ id: "media_library.load_failed", defaultMessage: "Couldn't load your library" })}
+      <Button type="button" variant="outline" size="sm" onClick={library.retry}>
+        {intl.formatMessage({ id: "media_library.retry", defaultMessage: "Try again" })}
+      </Button>
+    </p>
+  )
+}
+
 /** What the library grid shows with no file to show: the load error, no filter or name match, or an empty folder. */
 export function LibraryGridEmpty({ library, view, generalOnly, searchedIn, uploadsPaused, onUpload }: Props) {
   const intl = useIntl()

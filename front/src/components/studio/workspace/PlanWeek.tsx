@@ -94,7 +94,7 @@ export function PlanWeek({ weekStart, byDay, accounts, ownIds, channels, now, da
                   { id: "studio.plan.open_day", defaultMessage: "Open {day}" },
                   { day: intl.formatDate(row.day, { weekday: "long", month: "long", day: "numeric" }) },
                 )}
-                className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="tap-target rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {postsDateLabel(date, intl)}
               </button>

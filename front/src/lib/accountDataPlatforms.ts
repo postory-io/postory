@@ -20,6 +20,14 @@ export function hasAccountData(platform: string | null | undefined): boolean {
   return networkCapability(platform, "archive") === "available";
 }
 
+/** The networks whose posts Postory analyses itself, each with its own retry route (`handleRetryAnalysis`). */
+const RETRYABLE_ANALYSIS = new Set(["x", "threads", "bluesky"]);
+
+/** Whether the account's analysis can be run again; another network's data refreshes from its Data page. */
+export function canRetryAnalysis(platform: string | null | undefined): boolean {
+  return RETRYABLE_ANALYSIS.has(platform ?? "");
+}
+
 /**
  * Whether Postory reads the comments other people leave under the account's
  * posts: the registry's `replies` capability (TikTok's scopes read none). Copy

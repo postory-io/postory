@@ -60,6 +60,7 @@ router = public_router("Drafts")
 
 PostId = Annotated[str, Path(max_length=36)]
 IdOrNone = Annotated[Optional[str], Field(default=None, max_length=36)]
+KeyOrNone = Annotated[Optional[str], Field(default=None, max_length=128)]
 #: Label names, as ``create_draft``/``update_draft`` take them (a new name makes one).
 LabelNames = Annotated[
     Optional[list[Annotated[str, Field(max_length=MAX_LABEL_NAME_CHARS)]]],
@@ -99,7 +100,7 @@ _NETWORK_SETTINGS = (
     "Each account's own post settings, as the composer's settings panel sets them: `{connection_id: {field: "
     "value}}`, each key an account of this post, each value fields of that account's network settings "
     "(`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as "
-    "YouTube's `title`, `privacy_status` and `made_for_kids`, must be set before the post is scheduled or "
+    "YouTube's `title`, `privacy_status` and `made_for_kids` or TikTok's `privacy_level`, must be set before the post is scheduled or "
     "published). Only the fields sent change; `null` clears one back to its default. A cover field "
     "(`thumbnail_media_id`) takes the `id` of a JPEG or PNG in your media library (`GET /media-library?type=image`; "
     "`POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the "
@@ -108,8 +109,8 @@ _NETWORK_SETTINGS = (
     "`community_id` and `share_with_followers`. Refused, nothing saved: `422 invalid_argument` (not an account "
     "of the post, or not a setting of its network: `settings` lists them), `422 network_settings_invalid` "
     "(`platform`, `errors` `[{field, code}]`), `422 cover_unavailable`, `cover_unsupported_type` or "
-    "`cover_too_large`, `422 creator_preview` (a field the creator picks on Postory's review screen for each "
-    "delivery, not in the served `settings_schema`; the schedule answers its `preview_url`). Answers show each account's `network_settings` that differ from the defaults."
+    "`cover_too_large`. A field marked `x-postory-remembered` (TikTok's audience and interactions), left out, "
+    "takes the account's last choice. Answers show each account's `network_settings` that differ from the defaults."
 )
 _PREVIEW = "`true` makes a read-only public link to the post, opened with no login: `preview_url`."
 _CONNECTION = (
@@ -133,7 +134,7 @@ _ASSET_IDS = (
 _COMMENT_DELAY = "Seconds after the last part before the first comment goes out: 0 (straight after) or 60-7200."
 FirstComment = Annotated[Optional[str], Field(default=None, max_length=MAX_FIRST_COMMENT_CHARS)]
 _KEY = (
-    "A UUID you choose: a retry with the same key answers the first result (`replayed: true`) instead of "
+    "A UUID or any text you choose, up to 128 characters: a retry with the same key answers the first result (`replayed: true`) instead of "
     "doing it again. The `Idempotency-Key` header does the same for the whole request."
 )
 
@@ -204,7 +205,7 @@ class CreateDraftBody(DraftFields):
         "`POST /drafts/{post_id}/schedule` checks it and answered in `deliveries` (`ok`, or its `error`; that "
         "post stays a draft).",
     )
-    idempotency_key: IdOrNone = Field(None, description=_KEY)
+    idempotency_key: KeyOrNone = Field(None, description=_KEY)
 
 
 class UpdateDraftBody(_Body):
@@ -258,7 +259,7 @@ class PublishBody(_Body):
     connection_id: IdOrNone = Field(
         None, description="The account to publish to. Omitted: the account the token was issued for.",
     )
-    idempotency_key: IdOrNone = Field(None, description=_KEY)
+    idempotency_key: KeyOrNone = Field(None, description=_KEY)
     allow_republish: Optional[bool] = Field(
         None,
         description="`true` publishes a post already published to this account again, on purpose (otherwise "
@@ -272,9 +273,9 @@ class ScheduleBody(_Body):
         '`"next_slot"`, the account\'s next free posting slot (`409 slots_off` when its posting slots are off).',
     )
     connection_id: IdOrNone = Field(None, description=_CONNECTION)
-    idempotency_key: IdOrNone = Field(
+    idempotency_key: KeyOrNone = Field(
         None,
-        description="A UUID you choose: a retry with the same key answers the delivery it queued, while that "
+        description="A UUID or any text you choose, up to 128 characters: a retry with the same key answers the delivery it queued, while that "
         "delivery exists. Use a new key for each new schedule.",
     )
     share_preview: Optional[bool] = Field(None, description=_PREVIEW)
@@ -437,7 +438,7 @@ async def restore_draft(caller: ApiCaller, post_id: PostId) -> Response:
 
 
 class DuplicateBody(_Body):
-    idempotency_key: IdOrNone = Field(None, description=_KEY)
+    idempotency_key: KeyOrNone = Field(None, description=_KEY)
 
 
 @router.post(
@@ -448,12 +449,13 @@ async def duplicate_draft(
     request: Request, caller: ApiCaller, post_id: PostId, body: Optional[DuplicateBody] = None,
 ) -> Response:
     """Copy any post (a draft, scheduled, published or archived) into a new draft,
-    as the app's Duplicate does: its parts, each part's media with alt text, its
-    labels and account settings; no schedule, no reply target. Every stored file
-    is copied or nothing is saved (`503 storage_unavailable`: retry;
-    `429 media_library_full`); `media_not_copied` counts source files no longer
-    stored (a body `idempotency_key` replay leaves it out). `Idempotency-Key`
-    replays the first answer for 24 hours."""
+    as the app's Duplicate does: its parts with their waits, each part's media
+    with alt text, its first comment, Auto-plug, labels and account settings; no
+    schedule, no reply target. Every stored file is copied or nothing is saved
+    (`503 storage_unavailable`: retry; `429 media_library_full`);
+    `media_not_copied` counts source files no longer stored (a body
+    `idempotency_key` replay leaves it out). `Idempotency-Key` replays the first
+    answer for 24 hours."""
 
     async def answer() -> Response:
         try:
@@ -479,9 +481,7 @@ async def preflight_draft(
     """Check[$ and price$] publishing NOW; an ok answer carries a single-use
     `confirmation_token` (10 minutes). A draft with several accounts
     answers `deliveries`, each account with its own token: publish once per
-    token. Nothing is published[$ or charged$]. A {creator_confirmed} account answers no
-    token but the issue `tiktok_consent_required` with a `preview_url`: the account's owner opens it, signed in to
-    Postory, chooses who sees the post and confirms, which publishes it."""
+    token. Nothing is published[$ or charged$]."""
     return await invoke(
         "preflight_publish", caller, post_id=post_id,
         **(body.model_dump(exclude_none=True) if body else {}),
@@ -513,10 +513,7 @@ async def schedule_draft(
     request: Request, caller: ApiCaller, post_id: PostId, body: ScheduleBody,
 ) -> Response:
     """Queue a draft for `scheduled_at` (2 minutes to 30 days away); no
-    confirmation. Several accounts and no `connection_id`: one delivery each.
-    Only {creator_confirmed} asks for one: its delivery is refused with the issue `tiktok_consent_required` and a
-    `preview_url`, which the account's owner opens, signed in to Postory, to choose who sees the post and confirm;
-    that schedules it for the time you sent."""
+    confirmation. Several accounts and no `connection_id`: one delivery each."""
 
     async def answer() -> Response:
         try:

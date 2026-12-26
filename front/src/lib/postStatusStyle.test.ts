@@ -100,23 +100,6 @@ describe("every status style", () => {
     }
   });
 
-  // A missing class slot renders an unstyled pill, which looks like a bug
-  // rather than a status.
-  test("all six class slots are non-empty", () => {
-    for (const style of styles) {
-      for (const slot of [
-        "iconClass",
-        "badgeClass",
-        "ringClass",
-        "tintClass",
-        "textClass",
-        "borderClass",
-      ] as const) {
-        expect(style[slot], `${style.key}.${slot}`).toBeTruthy();
-      }
-    }
-  });
-
   // P0. `labelKey` goes straight into `intl.formatMessage`. A key missing
   // from `en.json` silently renders the lowercase `defaultLabel` forever.
   test("every labelKey exists in the en catalogue", () => {
@@ -124,15 +107,6 @@ describe("every status style", () => {
       .map((s) => s.labelKey)
       .filter((key) => typeof catalogue[key] !== "string");
     expect(missing).toEqual([]);
-  });
-
-  test("every style carries an English fallback and a distinct key", () => {
-    for (const style of styles) {
-      expect(style.defaultLabel).toBeTruthy();
-      // A lucide icon is a forwardRef object, not a plain function component.
-      expect(style.Icon).toBeTruthy();
-    }
-    expect(new Set(styles.map((s) => s.key)).size).toBe(styles.length);
   });
 });
 

@@ -120,5 +120,14 @@ def charge_publish(db: Session, user: User, *, commit: bool = True, **_source) -
     return False
 
 
+def hold_added_comment(db: Session, user: User, row, *, platform, index: int) -> float:
+    """What a comment added to a live post costs, held before it goes: nothing here."""
+    return 0.0
+
+
+def settle_added_comments(db: Session, row) -> None:
+    return None
+
+
 def warn_after_publish_charge(db: Session, user: User) -> None:
     return None

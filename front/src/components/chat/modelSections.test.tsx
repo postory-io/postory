@@ -29,8 +29,8 @@ describe("model menu subscription sections", () => {
     const claude = screen.getByTestId("composer-model-section-claude");
     expect(claude).toHaveTextContent("Claude subscription");
     expect(within(claude).getAllByRole("radio").map((r) => r.textContent)).toEqual([
-      "Claude Opus 5.6Opus writes, Sonnet and Haiku assist",
-      "Claude Sonnet 5.6Sonnet writes, Sonnet and Haiku assist",
+      "Claude Opus 5.6Opus chats and writes, Haiku assists",
+      "Claude Sonnet 5.6Sonnet chats and writes, Haiku assists",
     ]);
     const codex = screen.getByTestId("composer-model-section-codex");
     expect(codex).not.toHaveTextContent("(subscription)");

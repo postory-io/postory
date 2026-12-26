@@ -29,7 +29,7 @@ vi.mock("@/services/sessions", () => ({
   cancelTask: vi.fn(),
 }));
 
-const SID = "s-1";
+const SID = "s-hook"; // its own: the tabs of other test files share this process's BroadcastChannel
 
 function session(messages: SessionDetail["messages"]): SessionDetail {
   return { id: SID, surface: "assistant", messages, posts: [], unsentMessage: null } as unknown as SessionDetail;
@@ -55,6 +55,12 @@ function wrapper({ children }: { children: ReactNode }) {
   );
 }
 
+/** From here time moves only by `advance` (`waitFor` cannot be used: it waits on the same clock). */
+function fakeClock() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+}
+const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
 async function mount() {
   const hook = renderHook(() => useChatSession(SID, { expectedSurface: "assistant" }), { wrapper });
   await waitFor(() => expect(hook.result.current.isLoading).toBe(false));
@@ -67,6 +73,8 @@ beforeEach(() => {
   vi.mocked(sendMessage).mockReset();
   vi.mocked(cancelTask).mockReset().mockResolvedValue({ status: "cancelled" } as never);
 });
+
+afterEach(() => { vi.useRealTimers(); });
 
 describe("useChatSession — stop", () => {
   it("honours a Stop pressed before the send returned its task", async () => {
@@ -87,21 +95,23 @@ describe("useChatSession — stop", () => {
 
   it("keeps the stopped turn open until its closing line is written, then shows it without a reload", async () => {
     const { result } = await mount();
+    fakeClock();
     vi.mocked(sendMessage).mockResolvedValue({ taskId: "t-1", session: null } as never);
     vi.mocked(getTaskStatus).mockResolvedValue(status({ status: "processing", taskId: "t-1" }));
     await act(async () => { await result.current.send({ message: "tea", model: null }); });
-    await waitFor(() => expect(result.current.activeTaskId).toBe("t-1"));
+    expect(result.current.activeTaskId).toBe("t-1");
 
     // Stopped: the task is gone, but the rescue is still writing the turn.
     vi.mocked(getTaskStatus).mockResolvedValue(status({ rescuePending: true }));
     await act(async () => { await result.current.stop(); });
-    await waitFor(() => expect(getTaskStatus).toHaveBeenLastCalledWith(SID));
+    await advance(2000);
     expect(result.current.isProcessing).toBe(true);
 
     // Written: the poll reads the transcript once more and the turn ends.
     vi.mocked(getTaskStatus).mockResolvedValue(status({}));
     vi.mocked(getSession).mockResolvedValue(session([user("tea"), agent("Run cancelled.")]) as never);
-    await waitFor(() => expect(result.current.isProcessing).toBe(false), { timeout: 10_000 });
+    await advance(2000);
+    expect(result.current.isProcessing).toBe(false);
     expect(result.current.session?.messages.map(m => m.content)).toEqual(["tea", "Run cancelled."]);
     expect(result.current.pendingMessage).toBeNull();
   });
@@ -122,14 +132,94 @@ describe("useChatSession — stop", () => {
   });
 
   it("reconnects to a turn whose closing line is still being written", async () => {
+    fakeClock();
     vi.mocked(getTaskStatus).mockResolvedValue(status({ rescuePending: true }));
-    const { result } = await mount();
-    await waitFor(() => expect(result.current.isProcessing).toBe(true));
+    const { result } = renderHook(() => useChatSession(SID, { expectedSurface: "assistant" }), { wrapper });
+    await advance(0);
+    expect(result.current.isProcessing).toBe(true);
 
     vi.mocked(getTaskStatus).mockResolvedValue(status({}));
     vi.mocked(getSession).mockResolvedValue(session([user("tea"), agent("Run cancelled.")]) as never);
-    await waitFor(() => expect(result.current.isProcessing).toBe(false), { timeout: 10_000 });
+    await advance(2000);
+    expect(result.current.isProcessing).toBe(false);
     expect(result.current.session?.messages).toHaveLength(2);
+  });
+});
+
+describe("useChatSession — a \"Not sent.\" message another turn takes the place of", () => {
+  async function mountFailed(first: Parameters<ReturnType<typeof useChatSession>["send"]>[0]) {
+    const onFailedDisplaced = vi.fn();
+    const hook = renderHook(() => useChatSession(SID, { expectedSurface: "assistant", onFailedDisplaced }), { wrapper });
+    await waitFor(() => expect(hook.result.current.isLoading).toBe(false));
+    vi.mocked(sendMessage).mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ taskId: "t-1", session: null } as never);
+    await act(async () => { await hook.result.current.send(first).catch(() => {}); });
+    expect(hook.result.current.pendingMessage).toMatchObject({ content: first.message, failed: true });
+    vi.mocked(getTaskStatus).mockResolvedValue(status({ status: "processing", taskId: "t-1" }));
+    return { ...hook, onFailedDisplaced };
+  }
+  const photo = { id: "ph1", url: "https://cdn.test/ph1.jpg" };
+
+  it("hands its words and photos back once, whoever sends the next turn", async () => {
+    const { result, onFailedDisplaced } = await mountFailed({ message: "my long words", model: null, photos: [photo] });
+    await act(async () => { await result.current.send({ message: "Archive", model: null, button: true }); });
+    expect(onFailedDisplaced).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ content: "my long words", photos: [photo] }));
+    expect(result.current.pendingMessage).toMatchObject({ content: "Archive" });
+  });
+
+  it("hands nothing back on its own Try again", async () => {
+    const { result, onFailedDisplaced } = await mountFailed({ message: "my long words", model: null });
+    act(() => result.current.retry());
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.pendingMessage).toMatchObject({ content: "my long words" }));
+    expect(result.current.pendingMessage?.failed).toBeFalsy();
+    expect(onFailedDisplaced).not.toHaveBeenCalled();
+  });
+
+  it("hands nothing back of a button's turn: its words were never typed", async () => {
+    const { result, onFailedDisplaced } = await mountFailed({ message: "Archive", model: null, button: true });
+    await act(async () => { await result.current.send({ message: "and this", model: null }); });
+    expect(onFailedDisplaced).not.toHaveBeenCalled();
+  });
+
+  /** Another tab's turn, followed here to its end over the transcript `messages`. */
+  async function followOtherTabsTurn(result: { current: ReturnType<typeof useChatSession> }, messages: SessionDetail["messages"]) {
+    fakeClock();
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    await advance(0);
+    expect(result.current.activeTaskId).toBe("t-1");
+    vi.mocked(getTaskStatus).mockResolvedValue(status({}));
+    vi.mocked(getSession).mockResolvedValue(session(messages) as never);
+    await advance(2000);
+    expect(result.current.isProcessing).toBe(false);
+    expect(result.current.session?.messages).toHaveLength(messages.length);
+  }
+
+  it("stays when another tab's turn runs and ends here, and is still handed back after it", async () => {
+    const { result, onFailedDisplaced } = await mountFailed({ message: "my long words", model: null });
+    await followOtherTabsTurn(result, [user("from the other tab"), agent("done")]);
+    expect(result.current.pendingMessage).toMatchObject({ content: "my long words", failed: true });
+
+    await act(async () => { await result.current.send({ message: "next", model: null }); });
+    expect(onFailedDisplaced).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ content: "my long words" }));
+  });
+
+  it("goes when that turn was its own after all: the transcript has it", async () => {
+    const { result } = await mountFailed({ message: "my long words", model: null });
+    const { clientTurnId } = result.current.pendingMessage!;
+    expect(clientTurnId).toBeTruthy();
+    await followOtherTabsTurn(result, [{ ...user("my long words"), clientTurnId }, agent("done")]);
+    expect(result.current.pendingMessage).toBeNull();
+  });
+
+  it("a turn refused as busy displaces nothing", async () => {
+    const { result, onFailedDisplaced } = await mountFailed({ message: "my long words", model: null });
+    vi.mocked(sendMessage).mockReturnValue(new Promise(() => {}) as never);
+    act(() => { void result.current.send({ message: "second", model: null }).catch(() => {}); });
+    expect(onFailedDisplaced).toHaveBeenCalledOnce();
+    // A third while the second is out changes no bubble and hands nothing back.
+    await act(async () => { await expect(result.current.send({ message: "third", model: null })).rejects.toBeInstanceOf(ChatTurnBusy); });
+    expect(onFailedDisplaced).toHaveBeenCalledOnce();
+    expect(result.current.pendingMessage).toMatchObject({ content: "second" });
   });
 });
 
@@ -143,10 +233,31 @@ describe("useChatSession — a send right after a Stop", () => {
       .mockResolvedValueOnce({ taskId: "t-2", session: null } as never);
     vi.mocked(getTaskStatus).mockResolvedValue(status({ status: "processing", taskId: "t-2" }));
 
-    await act(async () => { await result.current.send({ message: "again", model: null }); });
+    fakeClock();
+    act(() => { void result.current.send({ message: "again", model: null }); });
+    await advance(999);
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    await advance(1);
     expect(sendMessage).toHaveBeenCalledTimes(2);
     expect(result.current.activeTaskId).toBe("t-2");
     expect(result.current.pendingMessage?.content).toBe("again");
+  });
+
+  it("gives up on a chat still busy after the third try, 3 s in", async () => {
+    const { result } = await mount();
+    vi.mocked(sendMessage).mockRejectedValue(refused("chat_generating"));
+
+    fakeClock();
+    let thrown: unknown;
+    act(() => { void result.current.send({ message: "again", model: null }).catch(e => { thrown = e; }); });
+    await advance(2999);
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+    expect(thrown).toBeUndefined();
+    await advance(1);
+    expect((thrown as ApiError).code).toBe("chat_generating");
+    await advance(60_000);
+    expect(sendMessage).toHaveBeenCalledTimes(3);
+    expect(result.current.isProcessing).toBe(false);
   });
 
   it("the sent bubble shows the pictures of the elements it names", async () => {
@@ -179,8 +290,9 @@ describe("useChatSession — a send right after a Stop", () => {
     const { result } = await mount();
     vi.mocked(sendMessage).mockResolvedValueOnce({ taskId: "t-1", session: null } as never);
     vi.mocked(getTaskStatus).mockResolvedValue(status({ status: "processing", taskId: "t-1" }));
+    fakeClock();
     await act(async () => { await result.current.send({ message: "tea", model: null }); });
-    await waitFor(() => expect(result.current.activeTaskId).toBe("t-1"));
+    expect(result.current.activeTaskId).toBe("t-1");
 
     vi.mocked(getTaskStatus).mockResolvedValue(status({ rescuePending: true }));
     await act(async () => { await result.current.stop(); });
@@ -192,7 +304,8 @@ describe("useChatSession — a send right after a Stop", () => {
 
     // The stopped turn closes; only then does "coffee" go out.
     vi.mocked(getTaskStatus).mockResolvedValue(status({}));
-    await act(async () => { await next; });
+    await advance(2000);
+    await next;
     expect(sendMessage).toHaveBeenCalledTimes(2);
     expect(vi.mocked(sendMessage).mock.calls[1][1]).toMatchObject({ message: "coffee" });
   });
@@ -219,17 +332,14 @@ describe("useChatSession — the first status after a send", () => {
       { wrapper },
     );
     await waitFor(() => expect(hook.result.current.isLoading).toBe(false));
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+    fakeClock();
     vi.mocked(getTaskStatus).mockReset().mockResolvedValue(status({ status: "processing", taskId: "t-1" }));
     vi.mocked(getSession).mockResolvedValue(session([user("tea")]) as never);
     vi.mocked(sendMessage).mockResolvedValue({ taskId: "t-1", session: null } as never);
     await act(async () => { await hook.result.current.send({ message: "tea", model: null }); });
     return hook;
   }
-  const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
   const polls = () => vi.mocked(getTaskStatus).mock.calls.length;
-
-  afterEach(() => { vi.useRealTimers(); });
 
   it("shows a status written 0.5 s after dispatch without waiting the 2 s poll, then polls every 2 s", async () => {
     const { result, unmount } = await sendAndPoll(true);
@@ -360,7 +470,6 @@ describe("useChatSession — the first status after a send", () => {
 });
 
 describe("useChatSession — the Studio's turn end without the 2 s wait", () => {
-  const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
   const statusCalls = () => vi.mocked(getTaskStatus).mock.calls;
   const sessionReads = () => vi.mocked(getSession).mock.calls.length;
   /** A status the server holds until the test answers it. */
@@ -376,7 +485,7 @@ describe("useChatSession — the Studio's turn end without the 2 s wait", () => 
       { wrapper },
     );
     await waitFor(() => expect(hook.result.current.isLoading).toBe(false));
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+    fakeClock();
     vi.mocked(getTaskStatus).mockReset().mockResolvedValue(status({ status: "processing", taskId: "t-1" }));
     vi.mocked(getSession).mockReset().mockResolvedValue(session([user("tea")]) as never);
     vi.mocked(sendMessage).mockResolvedValue({ taskId: "t-1", session: null } as never);
@@ -385,8 +494,6 @@ describe("useChatSession — the Studio's turn end without the 2 s wait", () => 
   async function send(hook: Awaited<ReturnType<typeof sendWaiting>>) {
     await act(async () => { await hook.result.current.send({ message: "tea", model: null }); });
   }
-
-  afterEach(() => { vi.useRealTimers(); });
 
   it("asks the status to wait, shows the transcript read beside it at once, and starts no cycle sooner than 2 s", async () => {
     const hook = await sendWaiting();
@@ -494,19 +601,16 @@ describe("useChatSession — an image still drawing after its turn", () => {
     ...agent(`image-${status}`),
     cards: [{ kind: "image", generation: { id: "g1", status, errorCode: null, creditsCharged: 0, imageUrl: null } }],
   }) as unknown as Message;
-  const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
   const reads = () => vi.mocked(getSession).mock.calls.length;
 
   /** The chat as loaded, read under fake timers (a page that comes back to a stopped turn). */
   async function mountWith(messages: Message[]) {
     const hook = await mount();
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+    fakeClock();
     vi.mocked(getSession).mockResolvedValue(session(messages));
     await act(async () => { await hook.result.current.refresh(); });
     return hook;
   }
-
-  afterEach(() => { vi.useRealTimers(); });
 
   it("re-reads the chat every 4 s while a card draws with no turn running, and stops once it is made", async () => {
     const { result, unmount } = await mountWith([user("a lighthouse"), imageReply("running")]);

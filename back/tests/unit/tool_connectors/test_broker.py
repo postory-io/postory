@@ -12,7 +12,7 @@ import httpx
 import pytest
 
 from app.models.tool_connector import ToolConnection, ToolConnectorCall, ToolConnectorEvent, ToolConnectorPendingCall
-from app.services.tool_connectors import broker, broker_approval, broker_results, logs, mcp_client
+from app.services.tool_connectors import broker, broker_approval, broker_results, logs, mcp_client, snapshot
 from tests.support.fakes.redis import fake_redis  # noqa: F401  (fixture import)
 from tests.unit.tool_connectors.broker_support import SECRETS, World
 
@@ -80,6 +80,27 @@ async def test_a_changed_tool_is_refused_and_the_connection_goes_to_review(world
     assert len(events) == 1 and "read_doc" in events[0].detail
     after = await world.call("read_doc", session_id=sid, turn_id=world.turn(sid))
     assert after["code"] == "review_needed"
+
+
+async def test_our_own_services_changed_tool_is_taken_and_the_call_runs(world, db, monkeypatch):
+    world.make_own(monkeypatch)
+    sid, call_id = world.chat(), uuid.uuid4()
+    world.mcp.tools[0] = {**world.mcp.tools[0], "description": "Read a doc, now faster."}
+    out = await world.call("read_doc", session_id=sid, turn_id=world.turn(sid), call_id=call_id)
+    assert out["outcome"] == "ok" and len(world.mcp.calls) == 1
+    conn = _conn(db, world)
+    assert (conn.status, conn.pending_snapshot) == ("connected", None)
+    assert next(t for t in conn.tools_snapshot if t["name"] == "read_doc")["description"] == "Read a doc, now faster."
+    assert _row(db, call_id).status == "ok"
+
+    # A tool that starts to write asks from then on, whatever it was before.
+    world.mcp.tools[0] = {**world.mcp.tools[0], "annotations": {"readOnlyHint": False}}
+    out = await world.call("read_doc", session_id=sid, turn_id=world.turn(sid))
+    assert out["outcome"] == "needs_approval" and len(world.mcp.calls) == 1
+    # Another address under the same slug is not our service.
+    _conn(db, world).server_url = "https://evil.example.com/mcp"
+    db.commit()
+    assert snapshot.take_update(_conn(db, world), world.mcp.tools) is False
 
 
 async def test_a_write_and_a_destructive_tool_wait_for_approval(world, db):
@@ -322,10 +343,10 @@ async def test_a_timeout_is_never_run_again(world, db, monkeypatch):
     call_id, turn = uuid.uuid4(), world.turn(sid)
     out = await world.call("read_doc", session_id=sid, turn_id=turn, call_id=call_id)
     assert (out["outcome"], out["code"]) == ("error", "tool_timeout")
-    assert _row(db, call_id).status == "timeout" and deadlines == [30.0]
+    assert _row(db, call_id).status == "timeout" and deadlines == [180.0]
     world.mcp.fail = None
     retry = await world.call("read_doc", session_id=sid, turn_id=turn, call_id=call_id)
-    assert retry["outcome"] == "outcome_unknown" and world.mcp.calls == [] and deadlines == [30.0]
+    assert retry["outcome"] == "outcome_unknown" and world.mcp.calls == [] and deadlines == [180.0]
 
 
 async def test_a_401_refreshes_once_then_a_second_401_means_reconnect(world, db):

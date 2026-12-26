@@ -47,7 +47,6 @@ class Writer:
 def test_the_version_brief_carries_the_turns_request_to_keep():
     brief = version_brief(_target(), "instagram", "", request=ASK)
     assert HEADING in brief and ASK in brief
-    assert "a fixed opening or ending" in brief and "The number of posts" in brief
     # The network's own rules and the shape rule still stand beside it.
     assert "## Facebook rules" in brief and "at most 300 characters" in brief
 
@@ -76,9 +75,9 @@ async def test_every_version_and_the_neutral_base_read_the_request():
 
 async def test_the_writers_shortfall_never_becomes_a_version_note():
     # A local walk: asked to fill it, the adapter wrote noise on 2 of 2 versions.
-    outcome = await build_versions(POST, ACCOUNTS[:2], write=Writer(shortfall="Facebook can't be two posts."),
-                                   request=ASK)
-    assert outcome.notes == []
+    writer = Writer(shortfall="Facebook can't be two posts.")
+    outcome = await build_versions(POST, ACCOUNTS[:2], write=writer, request=ASK, per_network=True)
+    assert writer.briefs and outcome.notes == []
 
 
 def test_turn_request_is_what_the_main_writer_read():

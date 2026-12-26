@@ -111,7 +111,7 @@ export function LabelPicker({
                   aria-checked={checked}
                   disabled={busyId === label.id}
                   onClick={() => { void toggle(label, !checked); }}
-                  className="flex min-w-0 flex-1 items-center gap-2 px-1.5 py-1.5 text-left text-sm hover:bg-muted disabled:opacity-60"
+                  className="flex min-w-0 flex-1 items-center gap-2 px-1.5 py-1.5 pointer-coarse:min-h-11 text-left text-sm hover:bg-muted disabled:opacity-60"
                 >
                   <span
                     className={cn(
@@ -135,7 +135,7 @@ export function LabelPicker({
                     { id: "labels.picker.edit", defaultMessage: "Edit {name}" },
                     { name: label.name },
                   )}
-                  className="grid size-7 shrink-0 place-items-center rounded-lg text-foreground-tertiary opacity-0 hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+                  className="grid size-7 pointer-coarse:size-11 shrink-0 place-items-center rounded-lg text-foreground-tertiary opacity-0 hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
                 >
                   <Pencil className="size-3" aria-hidden />
                 </button>
@@ -151,13 +151,13 @@ export function LabelPicker({
           maxLength={40}
           placeholder={intl.formatMessage({ id: "labels.picker.new_placeholder", defaultMessage: "New tag" })}
           aria-label={intl.formatMessage({ id: "labels.picker.new_label", defaultMessage: "New tag name" })}
-          className="min-w-0 flex-1 rounded-xl border border-line2 bg-background px-2 py-1.5 text-sm text-foreground"
+          className="min-w-0 flex-1 rounded-xl border border-line2 bg-background px-2 py-1.5 text-sm text-foreground pointer-coarse:h-11"
         />
         <button
           type="submit"
           disabled={!name.trim() || creating}
           aria-label={intl.formatMessage({ id: "labels.picker.add", defaultMessage: "Add tag" })}
-          className="grid size-8 shrink-0 place-items-center rounded-lg border border-line2 text-foreground hover:bg-muted disabled:opacity-40"
+          className="grid size-8 pointer-coarse:size-11 shrink-0 place-items-center rounded-lg border border-line2 text-foreground hover:bg-muted disabled:opacity-40"
         >
           {creating ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
         </button>
@@ -225,7 +225,7 @@ function LabelEditor({
     else onClose();
   };
 
-  const smallButton = "rounded-xl border border-line2 px-2 py-1 text-xs text-foreground hover:bg-muted disabled:opacity-40";
+  const smallButton = "pointer-coarse:min-h-11 pointer-coarse:px-3 rounded-xl border border-line2 px-2 py-1 text-xs text-foreground hover:bg-muted disabled:opacity-40";
 
   if (confirming) {
     return (
@@ -247,7 +247,7 @@ function LabelEditor({
             type="button"
             disabled={busy}
             onClick={() => { void run(onDelete); }}
-            className="inline-flex items-center gap-1 rounded-xl border border-line2 px-2 py-1 text-xs text-block-text hover:bg-muted disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-xl border border-line2 px-2 py-1 pointer-coarse:min-h-11 pointer-coarse:px-3 text-xs text-block-text hover:bg-muted disabled:opacity-40"
           >
             {busy ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <Trash2 className="size-3" aria-hidden />}
             {intl.formatMessage({ id: "labels.picker.delete_yes", defaultMessage: "Delete tag" })}
@@ -270,13 +270,13 @@ function LabelEditor({
         maxLength={40}
         autoFocus
         aria-label={intl.formatMessage({ id: "labels.picker.name_label", defaultMessage: "Tag name" })}
-        className="w-full rounded-xl border border-line2 bg-background px-2 py-1.5 text-sm text-foreground"
+        className="w-full rounded-xl border border-line2 bg-background px-2 py-1.5 text-sm text-foreground pointer-coarse:h-11"
       />
       {colors.length > 0 && (
         <div
           role="radiogroup"
           aria-label={intl.formatMessage({ id: "labels.picker.color", defaultMessage: "Color" })}
-          className="flex flex-wrap gap-1.5"
+          className="flex flex-wrap gap-1.5 pointer-coarse:gap-2.5"
         >
           {colors.map((token) => (
             <button
@@ -288,7 +288,7 @@ function LabelEditor({
               data-testid="label-picker-swatch"
               onClick={() => setColor(token)}
               className={cn(
-                "size-5 rounded-full border border-line2",
+                "size-5 pointer-coarse:size-8 rounded-full border border-line2",
                 color === token && "ring-2 ring-foreground ring-offset-1 ring-offset-card",
               )}
               style={{ backgroundColor: labelDotColor(token) }}
@@ -304,7 +304,7 @@ function LabelEditor({
             if (blockWrite?.()) return;
             setConfirming(true);
           }}
-          className="mr-auto inline-flex items-center gap-1 rounded-xl px-1.5 py-1 text-xs text-block-text hover:bg-muted disabled:opacity-40"
+          className="mr-auto inline-flex items-center gap-1 rounded-xl px-1.5 py-1 pointer-coarse:min-h-11 text-xs text-block-text hover:bg-muted disabled:opacity-40"
         >
           <Trash2 className="size-3" aria-hidden />
           {intl.formatMessage({ id: "labels.picker.delete", defaultMessage: "Delete" })}

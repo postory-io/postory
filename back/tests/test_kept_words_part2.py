@@ -23,7 +23,6 @@ from app.agents.graph.pipeline.kept_words import changed_words_feedback
 from app.agents.graph.pipeline.planner import normalize_plan
 from app.agents.graph.pipeline.schemas import PostPlan
 from app.agents.graph.summaries import (
-    BOARD_REPLY_RULES,
     PART_PREVIEWS_CHARS,
     build_posts_consult_payload,
     build_posts_summary,
@@ -307,11 +306,6 @@ def test_parts_past_the_board_budget_are_named_not_shown():
     assert "not shown" in summary.split("Active posts")[1].split("[3]")[1]
     # Each thread's first part is always shown.
     assert summary.count("    part 1: ") == 3
-
-
-def test_the_reply_rules_put_the_listing_over_the_conversation():
-    assert "a part it does not show" in BOARD_REPLY_RULES
-    assert "never what the conversation says was" in BOARD_REPLY_RULES
 
 
 # --- r4: the copy must cover the user's message, not only add nothing to it ---------

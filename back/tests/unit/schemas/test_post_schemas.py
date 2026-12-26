@@ -7,13 +7,11 @@ The schemas here are load-bearing beyond simple coercion:
   call, and blank must normalize to None (not the string "").
 * ``connection_content_overrides`` is capped at 20 entries — the map is the per-account copy
   blob; an unbounded map is an unbounded JSONB write.
-* ``PartInput`` must NOT share a mutable ``media_ids`` default across instances, or one part's
-  media would leak onto another (the classic ``def f(x=[])`` bug in schema form).
 * ``UpdatePostRequest`` is ``model_fields_set``-driven: the whole PUT per-connection-settings
   algorithm distinguishes "field omitted" from "field set to null". If a Pydantic upgrade ever
   changed that semantics it would silently rewrite users' account settings.
-* ``PostStatus`` / ``UpdatePostStatusRequest`` pin the closed status set — ``session_shadow``
-  and ``published`` are deliberately NOT client-settable statuses.
+* ``UpdatePostStatusRequest`` takes a closed status set — ``session_shadow`` and ``published``
+  are deliberately NOT client-settable statuses.
 """
 
 from __future__ import annotations
@@ -25,9 +23,7 @@ from pydantic import ValidationError
 
 from app.schemas.post import (
     CreatePostRequest,
-    PartInput,
     PostResponse,
-    PostStatus,
     UpdatePostRequest,
     UpdatePostStatusRequest,
 )
@@ -98,26 +94,6 @@ def test_connection_platform_settings_validate_nested_values():
         )
 
 
-# ─── PartInput ───────────────────────────────────────────────────────────────
-
-
-def test_part_input_defaults():
-    """An empty part is id=None, content='', media_ids=[]."""
-    p = PartInput()
-    assert p.id is None
-    assert p.content == ""
-    assert p.media_ids == []
-
-
-def test_part_input_media_ids_not_shared_between_instances():
-    """The mutable ``media_ids`` default must be per-instance — one part's media must not
-    bleed onto another (the ``def f(x=[])`` trap in schema form)."""
-    a = PartInput()
-    b = PartInput()
-    a.media_ids.append(uuid.uuid4())
-    assert b.media_ids == []
-
-
 # ─── UpdatePostRequest model_fields_set semantics ────────────────────────────
 
 
@@ -135,15 +111,6 @@ def test_update_status_rejects_non_client_statuses(bad):
     """session_shadow (chat scaffolding) and published are not client-settable statuses."""
     with pytest.raises(ValidationError):
         UpdatePostStatusRequest(status=bad)
-
-
-def test_post_status_members_are_the_closed_set():
-    """adding/removing a member is a schema break — pin the exact set."""
-    assert {s.value for s in PostStatus} == {
-        "draft",
-        "scheduled",
-        "archived",
-    }
 
 
 # ─── PostResponse round-trip ─────────────────────────────────────────────────

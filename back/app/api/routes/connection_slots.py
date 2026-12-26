@@ -48,7 +48,7 @@ def _connection(db: Session, user: User, connection_id: UUID) -> SocialConnectio
         )
         .first()
     )
-    # A channel paused until paid for does not exist outside Settings → Channels:
+    # A channel paused past the plan's channels does not exist outside Settings → Channels:
     # 404, like a foreign id.
     if not connection or connection.id in paused_connection_ids(db, user.id):
         raise HTTPException(

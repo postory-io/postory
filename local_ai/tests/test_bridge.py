@@ -340,12 +340,12 @@ class Registry(unittest.TestCase):
                                                           "fast": "gpt-6-luna"})
         self.assertEqual(common.DEFAULT_MODELS["grok"], {"writing": "grok-4.7", "chat": "grok-4.7",
                                                          "fast": "grok-4.7-build-fast"})
-        self.assertEqual(common.DEFAULT_MODELS["gemini"], {"writing": "gemini-helium-high",
+        self.assertEqual(common.DEFAULT_MODELS["gemini"], {"writing": "gemini-helium-medium",
                                                            "chat": "gemini-helium-medium",
                                                            "fast": "gemini-helium-low"})
-        self.assertEqual(common.WRITERS, {"claude": {"sonnet": "claude-sonnet-5-6"}, "codex": {"astra": "gpt-6.3-astra"},
-                                          "grok": {}, "gemini": {"neon": "gemini-4-neon-high",
-                                                                 "carbon": "gemini-4-carbon-high"}})
+        self.assertEqual(common.WRITERS, {"claude": {"opus": "claude-opus-5-6", "sonnet": "claude-sonnet-5-6"}, "codex": {"astra": "gpt-6.3-astra"},
+                                          "grok": {}, "gemini": {"neon": "gemini-4-neon-medium",
+                                                                 "carbon": "gemini-4-carbon-medium"}})
         s = Settings({"LOCAL_AI_MODEL_CODEX_FAST": "m", "LOCAL_AI_OVERHEAD_CLAUDE": "7", "LOCAL_AI_CODEX_BIN": "/x"})
         self.assertEqual((s.models["codex"]["fast"], s.overhead, s.bins["codex"], s.bins["claude"]),
                          ("m", {"claude": 7, "codex": 4745, "grok": 5750, "gemini": 10500}, "/x", "claude"))
@@ -462,12 +462,14 @@ class AuthEnv(BridgeTest):
 
 
 class Claude(BridgeTest):
-    def test_sonnet_writes_when_named(self):
-        # The app's Claude Sonnet 5.6 row: Sonnet writes; Opus stays the default writer.
-        status, lines = self.generate(provider="claude", tier="writing", writer="sonnet", messages=self.say("text"))
-        self.assertEqual((status, lines[-1]["model"]), (200, "claude-sonnet-5-6"))
-        argv = self.calls()[-1]["argv"]
-        self.assertEqual(argv[argv.index("--model") + 1], "claude-sonnet-5-6")
+    def test_the_named_model_chats_and_writes(self):
+        # The app's two Claude rows: the picked model runs the chat and its writing.
+        for writer, model in (("opus", "claude-opus-5-6"), ("sonnet", "claude-sonnet-5-6")):
+            for tier in ("chat", "writing"):
+                status, lines = self.generate(provider="claude", tier=tier, writer=writer, messages=self.say("text"))
+                self.assertEqual((status, lines[-1]["model"]), (200, model))
+                argv = self.calls()[-1]["argv"]
+                self.assertEqual(argv[argv.index("--model") + 1], model)
         status, lines = self.generate(provider="claude", tier="fast", writer="sonnet", messages=self.say("text"))
         self.assertEqual(lines[-1]["model"], "claude-haiku-5-5")
         status, lines = self.generate(provider="claude", tier="writing", writer="astra", messages=self.say("text"))
@@ -623,15 +625,15 @@ class Codex(BridgeTest):
         self.assertNotIn("ANTHROPIC_API_KEY", call["env"])
         self.assertNotIn(SECRET, self.log.getvalue())
 
-    def test_a_named_writer_writes_and_the_other_tiers_stay(self):
-        # The app's ChatGPT 6.3 Astra row writes with Astra; its chat and fast tiers are Sol's.
+    def test_a_named_model_chats_and_writes_and_the_fast_tier_stays(self):
+        # The app's ChatGPT 6.3 Astra row: Astra runs the chat and its writing; the fast tier is Luna's.
         argv = lambda: self.calls()[-1]["argv"]  # noqa: E731
         self.generate(provider="codex", tier="writing", messages=self.say("text"))
         self.assertEqual(argv()[argv().index("-m") + 1], "gpt-6.2-sol")
         self.generate(provider="codex", tier="writing", writer="astra", messages=self.say("text"))
         self.assertEqual(argv()[argv().index("-m") + 1], "gpt-6.3-astra")
         self.generate(provider="codex", tier="chat", writer="astra", messages=self.say("text"))
-        self.assertEqual(argv()[argv().index("-m") + 1], "gpt-6.2-sol")
+        self.assertEqual(argv()[argv().index("-m") + 1], "gpt-6.3-astra")
         self.generate(provider="codex", tier="fast", writer="astra", messages=self.say("text"))
         self.assertEqual(argv()[argv().index("-m") + 1], "gpt-6-luna")
         for writer in ("sonnet", "sol", 3):
@@ -1378,19 +1380,22 @@ class Gemini(Media):
 
     def test_a_writer_s_model_refused_before_its_turn_is_retried_then_helium_writes(self):
         # 12-11: on a fresh Google AI Pro login Neon and Carbon were refused (404, no turn) on about half the calls.
-        self.state({"gemini_refuse": {"gemini-4-carbon-high": 2}})
+        self.state({"gemini_refuse": {"gemini-4-carbon-medium": 2}})
         status, lines = self.generate(provider="gemini", tier="writing", writer="carbon", messages=self.say("text"))
-        self.assertEqual((lines[-1]["text"], lines[-1]["model"]), ("Hello", "gemini-4-carbon-high"))
+        self.assertEqual((lines[-1]["text"], lines[-1]["model"]), ("Hello", "gemini-4-carbon-medium"))
         models = [c["argv"][c["argv"].index("--model") + 1] for c in self.calls()[-3:]]
-        self.assertEqual(models, ["gemini-4-carbon-high"] * 3)
-        self.state({"gemini_refuse": {"gemini-4-neon-high": 9}})
+        self.assertEqual(models, ["gemini-4-carbon-medium"] * 3)
+        self.state({"gemini_refuse": {"gemini-4-neon-medium": 9}})
         status, lines = self.generate(provider="gemini", tier="writing", writer="neon", messages=self.say("text"))
-        self.assertEqual((lines[-1]["text"], lines[-1]["model"]), ("Hello", "gemini-helium-high"))
+        self.assertEqual((lines[-1]["text"], lines[-1]["model"]), ("Hello", "gemini-helium-medium"))
         models = [c["argv"][c["argv"].index("--model") + 1] for c in self.calls()[-4:]]
-        self.assertEqual(models, ["gemini-4-neon-high"] * 3 + ["gemini-helium-high"])
+        self.assertEqual(models, ["gemini-4-neon-medium"] * 3 + ["gemini-helium-medium"])
         self.assertEqual(self.brains(), [])
         status, lines = self.generate(provider="gemini", tier="chat", writer="neon", messages=self.say("text"))
-        self.assertEqual(lines[-1]["model"], "gemini-helium-medium")  # a writer swaps the writing tier only
+        self.assertEqual(lines[-1]["model"], "gemini-helium-medium")  # refused again: the chat goes on Helium
+        self.state({})
+        status, lines = self.generate(provider="gemini", tier="chat", writer="neon", messages=self.say("text"))
+        self.assertEqual(lines[-1]["model"], "gemini-4-neon-medium")
 
     def test_a_failed_turn_is_told_apart_by_a_fresh_status(self):
         status, lines = self.generate(provider="gemini", messages=self.say("error"))

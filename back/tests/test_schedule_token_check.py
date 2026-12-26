@@ -23,6 +23,7 @@ from app.services.token_refresh import X_TOKEN_URL
 from tests.factories import (
     auth_headers,
     make_bluesky_connection,
+    make_connection,
     make_linkedin_connection,
     make_threads_connection,
     make_user,
@@ -178,6 +179,60 @@ def test_patch_flip_to_auto_refuses_a_dead_account(client, db, owner, post):
     assert response.json()["code"] == "reconnect_required"
     db.expire_all()
     assert db.get(ScheduledPost, row.id).mode == "reminder"
+
+
+# --- a network in preview its owner may no longer use --------------------------
+
+
+@pytest.mark.parametrize("path", ["create", "plan", "patch"])
+def test_auto_schedule_on_a_preview_network_is_refused_to_an_ex_reviewer(client, db, path):
+    """Refused at the save, as over the API and MCP, never found at send time."""
+    user = make_user(db, is_app_reviewer=False)
+    post = Post(id=uuid.uuid4(), user_id=user.id, content="hello", status="draft")
+    db.add(post)
+    db.flush()
+    connection = make_connection(db, user, platform="snapchat", platform_user_id="snap-1")
+    if path == "patch":
+        row = ScheduledPost(
+            post_id=post.id, social_connection_id=connection.id, user_id=user.id, status="pending",
+            mode="reminder", scheduled_at=datetime.now(timezone.utc) + timedelta(hours=3),
+        )
+        db.add(row)
+        db.commit()
+        response = client.patch(
+            f"/api/v1/scheduled-posts/{row.id}", headers=auth_headers(user), json={"mode": "auto"}
+        )
+    elif path == "plan":
+        response = _plan(client, db, user, post, connection)
+    else:
+        db.commit()
+        response = client.post(CREATE, headers=auth_headers(user), json={
+            "post_id": str(post.id), "mode": "auto",
+            "entries": [{"social_connection_id": str(connection.id), "scheduled_at": _when()}],
+        })
+
+    assert response.status_code == 403, response.text
+    assert response.json()["code"] == "network_not_available"
+
+
+@pytest.mark.parametrize("url", ["/api/publish-tasks/", "/api/publish-tasks/batch"])
+def test_publish_now_on_a_preview_network_is_refused_to_an_ex_reviewer(client, db, url):
+    user = make_user(db, is_app_reviewer=False)
+    post = Post(id=uuid.uuid4(), user_id=user.id, content="hello", status="draft")
+    db.add(post)
+    db.flush()
+    connection = make_connection(db, user, platform="snapchat", platform_user_id="snap-1")
+    db.commit()
+    body = {"post_id": str(post.id)}
+    if url.endswith("batch"):
+        body["connection_ids"] = [str(connection.id)]
+    else:
+        body |= {"connection_id": str(connection.id), "platform": "snapchat", "text": "hello"}
+
+    response = client.post(url, headers=auth_headers(user), json=body)
+
+    assert response.status_code == 403, response.text
+    assert response.json()["code"] == "network_not_available"
 
 
 # --- Threads: the free Graph probe ---------------------------------------------

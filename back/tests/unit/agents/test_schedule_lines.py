@@ -3,6 +3,13 @@ read from result codes only."""
 
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
+from app.agents.graph.agent_v2.actions import ScheduleAction
+from app.agents.graph.agent_v2.calendar_adapters import schedule_ops
+from app.agents.graph.agent_v2.refs import Targets
+from app.agents.graph.pipeline.schedule_ops import skipped_numbers
+from app.agents.graph.pipeline.schedule_schemas import ScheduleOp
 from app.agents.graph.schedule_finalize import result_line
 from app.agents.graph.schedule_refusals import _nothing_line, asks_user, past_proposal
 from app.services.agent_rescue_actions import stopped_line
@@ -36,10 +43,38 @@ def test_refusals_say_what_happened_never_try_again():
     assert line("delivery_changed", op="move") == "That post changed while I was moving it — tell me the time again."
     assert line("retry_needs_reconnect", op="retry", board_n=2, connection_ids=[X]) == \
         'Post 2 failed on X (account needs reconnecting) — reconnect it on Channels, then say "retry post 2".'
+    assert line("failed_off_post", op="retry", board_n=2, connection_ids=[X]) == \
+        "Post 2 failed only on X, and it's no longer set to go there, so I didn't send it. " \
+        'To send it there anyway, say "retry post 2 on X".'
     assert line("too_many_ops", params={"max": 10, "op": "schedule", "skipped": [11, 12, 13, 14]}) == \
         "I do up to 10 actions at once. Posts 11–14 weren't scheduled — ask again for them."
     for code in ("in_past", "reminder_only", "delivery_changed", "invalid_argument", "conflict", "not_failed"):
         assert "try again" not in line(code, op="move", at=AT)
+
+
+def _added(networks: list[str], calendar: list[str] = ()) -> list[ScheduleOp]:
+    """"Add <networks> to all of them" on the 8 board posts, as the chat agent's ops: one per post and network."""
+    action = ScheduleAction(kind="schedule", op="set_accounts", targets=["1"], accounts_mode="add", networks=networks)
+    targets = Targets(board=[f"p{n}" for n in range(1, 9)], calendar=list(calendar))
+    return [ScheduleOp.model_validate(op) for op in schedule_ops(action, targets)]
+
+
+@pytest.mark.parametrize("networks, start, end, left", [
+    (["linkedin", "bluesky"], 10, None, [6, 7, 8]),
+    (["linkedin", "bluesky", "threads"], 10, None, [4, 5, 6, 7, 8]),  # the cap cut post 4 between its networks
+    (["linkedin", "bluesky"], 4, 10, [3, 4, 5]),                      # a Stop after post 2
+])
+def test_the_posts_past_the_cap_are_named_by_their_ids(networks, start, end, left):
+    """The agent's ops carry the post's id and no number, so the reply said only "the rest"."""
+    state = {"posts": [{"id": f"p{n}"} for n in range(1, 9)]}
+    assert skipped_numbers(state, _added(networks)[start:end]) == left
+
+
+def test_posts_past_the_cap_by_number_are_named_as_before_and_a_calendar_one_keeps_the_general_line():
+    state = {"posts": [{"id": f"p{n}"} for n in range(1, 9)]}
+    by_number = [ScheduleOp(action="cancel", list="board", position=n) for n in (7, 8)]
+    assert skipped_numbers(state, by_number) == [7, 8]
+    assert skipped_numbers(state, _added(["linkedin"], calendar=["c1", "c2", "c3"])[7:]) == []
 
 
 def test_an_archive_names_the_publishes_it_cancelled():

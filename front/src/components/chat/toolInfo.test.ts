@@ -34,32 +34,7 @@ describe("the writer chip", () => {
   })
 })
 
-/**
- * Graph-engine names that reach the transcript as chips: internal node authors
- * (back/app/agents/graph/workflow.py _INTERNAL_AUTHORS) and progress markers
- * (progress_event(...) calls). One without an entry showed a raw English
- * "Manage Planner" in a Ukrainian chat.
- */
-const GRAPH_CHIPS = [
-  "intent_router",
-  "post_planner",
-  "edit_planner",
-  "thread_planner",
-  "manage_planner",
-  "schedule_planner",
-  "web_search",
-  "get_my_posts",
-  "extract_link_content",
-]
-
 describe("graph chips", () => {
-  it.each(GRAPH_CHIPS)("%s reads from the catalogue", (name) => {
-    const { label } = getToolInfo(name, MODELS)
-    expect(typeof label).toBe("object")
-    const id = (label as { id: string }).id
-    expect(en).toHaveProperty([id])
-  })
-
   it.each(["intent_router", "format_router", "post_planner", "edit_planner", "thread_planner", "manage_planner", "hand_off_to_writer", "extract_link_content"])(
     "%s is a running-only progress line, so a finished turn never reads as at work",
     (name) => {
@@ -85,10 +60,10 @@ const BACK_CHIPS = [
 ]
 
 describe("a chip after its turn", () => {
-  it.each(BACK_CHIPS)("%s is running-only, or says done and failed", (name) => {
+  // Every text a catalogue one: a name without an entry showed a raw English "Manage Planner" in a Ukrainian chat.
+  it.each(BACK_CHIPS)("%s reads from the catalogue, and is running-only or says done and failed", (name) => {
     const info = getToolInfo(name, MODELS)
-    if (info.transient) return
-    for (const text of [info.done, info.failed]) {
+    for (const text of info.transient ? [info.label] : [info.label, info.done, info.failed]) {
       expect(typeof text).toBe("object")
       const id = (text as { id: string }).id
       expect(en).toHaveProperty([id])

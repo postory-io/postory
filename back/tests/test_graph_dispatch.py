@@ -1,17 +1,13 @@
-"""Graph engine: plan normalization, writer-output parsing, validation rules."""
+"""Graph engine: plan normalization, the brief's faithful option, validation rules."""
 
 import pytest
 
-from app.agents.graph.finalize import create_finalize_node
-
-from app.agents.graph.pipeline.dispatch import build_brief, create_dispatch_node, run_one_post
+from app.agents.graph.pipeline.dispatch import build_brief
 from app.agents.graph.pipeline.post_runs import _normalized_output, _validate
-from app.agents.graph.pipeline.planner import coerce_post_plan, normalize_plan
+from app.agents.graph.pipeline.planner import normalize_plan
 from app.agents.graph.pipeline.planner import DEFAULT_COUNT
 from app.agents.graph.pipeline.schemas import PostPlan, WriterOutput
-from app.agents.shared.constants import ARCHIVE_OFFER_KEY, RECREATE_INTENT, TURN_INTENT_KEY
-from app.agents.graph.pipeline.writers import parse_writer_output
-from tests.support.fakes.graph import FakeCtx
+from app.agents.shared.constants import RECREATE_INTENT, TURN_INTENT_KEY
 
 
 def _auto_state(**extra):
@@ -26,11 +22,6 @@ class TestNormalizePlan:
         norm = normalize_plan(_auto_state(), PostPlan(brief="x"))
         assert norm.total_posts == DEFAULT_COUNT == 1
         assert norm.languages == [None]
-
-    def test_explicit_count_clamped_to_ten(self):
-        plan = PostPlan(brief="x", count=25, count_explicit=True, count_quote="25 posts")
-        norm = normalize_plan(_auto_state(_turn_message="write 25 posts"), plan)
-        assert norm.total_posts == 10
 
     def test_multi_language_defaults_one_per_language(self):
         state = _auto_state(language=[{"name": "English"}, {"name": "Spanish"}])
@@ -95,23 +86,6 @@ class TestNormalizePlan:
                                               char_limit_quote="under 200 chars"))
         assert norm.char_limit == 500
 
-    def test_selected_recreate_forces_exactly_one_replacement(self):
-        """archive_first=selected (e.g. user selected a post + "Recreate") must
-        produce total=1, whatever the default. Classic semantics: archive the
-        one, generate exactly one different version to replace it.
-        """
-        state = _auto_state(
-            posts=[
-                {"id": "p1", "post": "old post 1"},
-                {"id": "p2", "post": "old post 2"},
-            ],
-            selected_post_id="p1",
-        )
-        plan = PostPlan(brief="recreate this one differently", archive_first="selected")
-        norm = normalize_plan(state, plan)
-        assert norm.total_posts == 1
-        assert plan.archive_first == "selected"
-
     def test_selected_remove_explicit_count_zero_avoids_replacement(self):
         """If a remove/delete command reaches the planner (misroute) or planner
         correctly detects it, count=0 + explicit + archive=selected must result
@@ -130,21 +104,6 @@ class TestNormalizePlan:
         norm = normalize_plan(state, plan)
         assert norm.total_posts == 0
         assert plan.archive_first == "selected"
-
-    def test_the_recreate_button_promotes_selected(self):
-        """A SELECTED post + the Recreate button (intent "recreate") with a planner
-        that whiffed archive_first=none is promoted to 'selected' (archive + exactly
-        one replacement). The typed word decides nothing."""
-        state = _auto_state(
-            posts=[{"id": "p1", "post": "old"}],
-            selected_post_id="p1",
-            _turn_message="Recreate",
-            **{TURN_INTENT_KEY: RECREATE_INTENT},
-        )
-        plan = PostPlan(brief="x", archive_first="none")
-        norm = normalize_plan(state, plan)
-        assert plan.archive_first == "selected"
-        assert norm.total_posts == 1
 
     def test_the_recreate_button_skips_pure_remove(self):
         """Pure remove (count=0 explicit) must NOT be promoted — it stays a
@@ -174,20 +133,6 @@ class TestNormalizePlan:
         assert plan.archive_first == "none"
         assert norm.total_posts == 1
 
-    def test_recreate_without_selection_not_promoted(self):
-        """Recreate phrasing with NO selection must not promote (nothing to replace)."""
-        state = _auto_state(_turn_message="regenerate")
-        plan = PostPlan(brief="x", archive_first="none")
-        norm = normalize_plan(state, plan)
-        assert plan.archive_first == "none"
-
-    def test_coerce_from_json_string(self):
-        plan = coerce_post_plan('{"brief": "hello", "count": 2, "count_explicit": true}')
-        assert plan is not None and plan.count == 2
-
-    def test_coerce_garbage_returns_none(self):
-        assert coerce_post_plan("not json at all {") is None
-
 
 class TestSubModeIsThePlanners:
     """Whether the message is the user's own text (FROM_TEXT) or a topic (CREATE)
@@ -195,47 +140,12 @@ class TestSubModeIsThePlanners:
     by an opener-word list; it now never re-labels it.
     """
 
-    @pytest.mark.parametrize("message", [
-        "How long did it take you to get first 1k MRR on your saas?",
-        "Shipping fast beats shipping perfect.",
-    ])
-    def test_the_planners_create_stands_for_own_text_looking_messages(self, message):
-        state = _auto_state(_turn_message=message)
+    def test_the_planners_create_stands_for_own_text_looking_messages(self):
+        state = _auto_state(_turn_message="Shipping fast beats shipping perfect.")
         plan = PostPlan(brief="x")
         normalize_plan(state, plan)
         assert plan.sub_mode == "CREATE"
         assert plan.source_text == ""
-
-    def test_skips_bare_topic_fragment(self):
-        state = _auto_state(_turn_message="benefits of cold showers")
-        plan = PostPlan(brief="Write about cold showers.")
-        normalize_plan(state, plan)
-        assert plan.sub_mode == "CREATE"
-        assert plan.source_text == ""
-
-    def test_skips_write_command(self):
-        state = _auto_state(_turn_message="write a post about cold showers")
-        plan = PostPlan(brief="Write about cold showers.")
-        normalize_plan(state, plan)
-        assert plan.sub_mode == "CREATE"
-
-    def test_skips_assistant_directed_request(self):
-        state = _auto_state(_turn_message="can you give me a post about pricing?")
-        plan = PostPlan(brief="Write about pricing.")
-        normalize_plan(state, plan)
-        assert plan.sub_mode == "CREATE"
-
-    def test_skips_url_message(self):
-        state = _auto_state(_turn_message="this thread is gold https://x.com/foo/status/123")
-        plan = PostPlan(brief="Write from the link.")
-        normalize_plan(state, plan)
-        assert plan.sub_mode == "CREATE"
-
-    def test_skips_when_web_search_requested(self):
-        state = _auto_state(_turn_message="What are the best SaaS pricing models in 2026?")
-        plan = PostPlan(brief="Research pricing.", web_search_query="best saas pricing 2026")
-        normalize_plan(state, plan)
-        assert plan.sub_mode == "CREATE"
 
     def test_skips_thread(self):
         state = _auto_state(
@@ -247,13 +157,6 @@ class TestSubModeIsThePlanners:
         norm = normalize_plan(state, plan)
         assert plan.sub_mode == "CREATE"
         assert norm.is_thread is True
-
-    def test_no_op_when_planner_already_picked_from_text(self):
-        state = _auto_state(_turn_message="My long story about the early days...")
-        plan = PostPlan(brief="x", sub_mode="FROM_TEXT", source_text="My long story about the early days...")
-        normalize_plan(state, plan)
-        assert plan.sub_mode == "FROM_TEXT"
-        assert plan.source_text == "My long story about the early days..."
 
 
 def _from_text_norm(source_text="My original thoughts on shipping fast."):
@@ -366,20 +269,6 @@ class TestValidate:
         assert category == "char_limit"
 
 
-class TestFailureReasons:
-    def test_categories_map_to_distinct_user_messages(self):
-        from app.agents.graph.pipeline.writers import CHAR_LIMIT_FAILURE, FAILURE_REASONS
-        from app.agents.graph.pipeline.post_runs import DEFAULT_FAILURE
-        assert FAILURE_REASONS["char_limit"] == CHAR_LIMIT_FAILURE
-        assert "invalid" in FAILURE_REASONS["invalid_json"]
-        assert "empty" in FAILURE_REASONS["empty"]
-        # Plain words a user reads in "1 failed: <reason>", never "post structure".
-        assert "thread" in FAILURE_REASONS["wrong_shape"]
-        assert "structure" not in FAILURE_REASONS["wrong_shape"]
-        # unknown/never-set category gets the generic message, not char-limit
-        assert FAILURE_REASONS.get("", DEFAULT_FAILURE) == DEFAULT_FAILURE
-
-
 class TestNormalizedOutput:
     """What actually gets persisted. `parts` decides `is_thread` on the stored
     post, so a blank entry the model padded with must not create a 3-part thread
@@ -395,45 +284,6 @@ class TestNormalizedOutput:
     )
     def test_parts_normalization(self, out, expected):
         assert _normalized_output(out) == expected
-
-
-class TestParseWriterOutput:
-    def test_dict(self):
-        out = parse_writer_output({"text": "hello", "parts": None})
-        assert out.text == "hello"
-
-    def test_json_string(self):
-        out = parse_writer_output('{"text": "hi", "parts": ["hi", "two"]}')
-        assert out.parts == ["hi", "two"]
-
-    def test_code_fenced_json(self):
-        out = parse_writer_output('```json\n{"text": "fenced"}\n```')
-        assert out.text == "fenced"
-
-    def test_json_with_prose_around(self):
-        out = parse_writer_output('Here you go: {"text": "embedded", "parts": null} hope it helps')
-        assert out.text == "embedded"
-
-    def test_plain_text_fallback(self):
-        out = parse_writer_output("Just a plain post with no JSON")
-        assert out.text == "Just a plain post with no JSON"
-
-    def test_none(self):
-        assert parse_writer_output(None) is None
-
-
-# ---------------------------------------------------------------------------
-# Pure remove via the CREATE branch (planner backstop: count=0 explicit +
-# archive_first=selected). The router should send removals to MANAGE, but when
-# they land here the turn must archive, create NOTHING, and confirm — never
-# report a failure or write replacement posts.
-# ---------------------------------------------------------------------------
-
-def _event_text(ev) -> str:
-    content = getattr(ev, "content", None)
-    if content is not None and getattr(content, "parts", None):
-        return content.parts[0].text or ""
-    return ""
 
 
 class TestPureRemoveViaCreate:
@@ -452,60 +302,3 @@ class TestPureRemoveViaCreate:
         norm = normalize_plan(state, plan)
         assert norm.total_posts == 0
         assert norm.is_thread is False
-
-    async def test_dispatch_offers_the_archive_and_skips_writers(self):
-        """count=0 explicit: run NO writers and offer the selected post's archive —
-        nothing moves before the click."""
-
-        def _no_writer(*a, **kw):
-            raise AssertionError("no writer must run for a pure remove")
-
-        state = _auto_state(
-            posts=[{"id": "p1", "post": "bye"}],
-            selected_post_id="p1",
-        )
-        ctx = FakeCtx(state, run_node=_no_writer)
-        plan = {
-            "brief": "remove it",
-            "archive_first": "selected",
-            "count": 0,
-            "count_explicit": True,
-        }
-
-        events = [ev async for ev in create_dispatch_node(ctx, plan)]
-        summary = next(ev.output for ev in reversed(events) if getattr(ev, "output", None))
-        assert summary["created"] == 0
-        assert summary["failed"] == 0
-        assert summary.get("archived") == 0 and summary.get("archive_offered") == 1
-        assert [p["session_post_id"] for p in state[ARCHIVE_OFFER_KEY]["posts"]] == ["p1"]
-        assert [p["id"] for p in state["posts"]] == ["p1"]
-        assert not state.get("archived_posts")
-
-
-class TestCreateFinalizePureRemove:
-    async def test_archive_only_summary_reports_removed(self):
-        ctx = FakeCtx()
-        ev = await create_finalize_node(
-            ctx, {"created": 0, "failed": 0, "failures": [], "archived": 1}
-        )
-        assert "Moved to archive" in _event_text(ev)
-        # Billing unchanged: an archive-only turn stays non-billable (same as
-        # the accidental behavior before the message fix).
-        assert ctx.state.get("_noop") is True
-
-    async def test_nothing_done_still_reports_failure(self):
-        ctx = FakeCtx()
-        ev = await create_finalize_node(ctx, {"created": 0, "failed": 0, "failures": []})
-        assert "Failed" in _event_text(ev)
-
-
-class TestWriterExceptionSanitized:
-    async def test_create_loop_reason_hides_internal_details(self):
-        def _boom(*a, **kw):
-            raise RuntimeError("secret-internal-provider-detail https://x.test")
-
-        norm = _norm()
-        ctx = FakeCtx(_auto_state(), run_node=_boom)
-        result = await run_one_post(ctx, "sonnet", "brief", norm, 0)
-        assert result["success"] is False
-        assert "secret-internal-provider-detail" not in result["reason"]

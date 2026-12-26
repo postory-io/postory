@@ -34,7 +34,7 @@ class AssistantEditLog(Base):
     post_before: Mapped[Optional[str]] = mapped_column(Text)
     reply: Mapped[Optional[str]] = mapped_column(Text)
     post_after: Mapped[Optional[str]] = mapped_column(Text)
-    truncated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    truncated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
 
     __table_args__ = (
         CheckConstraint("content_state IN ('held', 'none', 'expired', 'deleted')", name="ck_assistant_edit_logs_content_state"),

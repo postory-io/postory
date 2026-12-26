@@ -24,7 +24,7 @@ from app.agents.graph.pipeline.assist_source import turn_link_facts
 from app.agents.graph.pipeline.reply_redraft import redraft_facts
 from app.agents.graph.pipeline.chat_source import chat_source_facts
 from app.agents.graph.summaries import BOARD_REPLY_RULES, NOT_A_POST_RULES
-from app.agents.model_config import chat_agent_model, with_last_message_cache
+from app.agents.model_config import chat_model_for, with_last_message_cache
 from app.agents.shared.consultant_blocks import (
     CONFIDENCE_RULES,
     DATA_TOOLS_RULES,
@@ -66,9 +66,6 @@ logger = logging.getLogger(__name__)
 # Author name. MUST be in summaries.CONVERSATION_AUTHORS and NOT in
 # workflow._INTERNAL_AUTHORS. Kept as "consultant" so older sessions' replies render.
 CONSULTANT_NAME = "consultant"
-
-# Its model, whatever the session's pick (constants.CHAT_AGENT_MODEL).
-CONSULTANT_MODEL = chat_agent_model()
 
 
 # The static instruction's advice on posts: no hook rule.
@@ -203,13 +200,11 @@ def consultant_instruction(context: ReadonlyContext) -> str:
 
 
 def create_consultant_agent(model_slug: Optional[str] = None, user_picked: bool = True) -> Agent:
-    """The Post assistant. Always on the chat's agent model (Gemini Helium, medium,
-    no fallback). ``model_slug``/``user_picked`` are unused here: the
-    session's pick drives the post writers alone."""
+    """The Post assistant, on the turn's model (``model_slug``, None the default; `chat_model_for`)."""
     return Agent(
         name=CONSULTANT_NAME,
         # Its tool rounds re-send the turn so far: the last message is marked too (model_config).
-        model=with_last_message_cache(chat_agent_model()),
+        model=with_last_message_cache(chat_model_for(model_slug, user_picked)),
         mode="single_turn",
         description="Post advice, brainstorming, feedback, post-history and account-data Q&A; hands off to the writer.",
         static_instruction=CONSULTANT_STATIC_INSTRUCTION,

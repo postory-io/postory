@@ -16,6 +16,9 @@ import pytest
 from app.agents.shared import product_facts
 from app.services.networks.registry import PROVIDERS, acting_for
 
+#: The chat's graph runs on a catalogue row.
+pytestmark = pytest.mark.usefixtures("model_rows")
+
 REVIEWER = SimpleNamespace(is_admin=False, is_app_reviewer=True)
 ADMIN = SimpleNamespace(is_admin=True, is_app_reviewer=False)
 PLAIN = SimpleNamespace(is_admin=False, is_app_reviewer=False)
@@ -28,14 +31,14 @@ def _media(provider) -> str:
 
 @pytest.mark.parametrize("viewer", [REVIEWER, ADMIN], ids=["reviewer", "admin"])
 def test_a_reviewer_or_admin_reads_the_preview_networks_as_publishing(viewer):
-    assert {p.platform for p in PREVIEW} == {"google_business"}
+    assert {p.platform for p in PREVIEW} == {"google_business", "snapchat"}
     with acting_for(viewer):
         networks = product_facts.network_facts()
         facts = product_facts.turn_product_facts()
     assert facts == product_facts.PREVIEW_PRODUCT_FACTS
     assert networks in facts
     assert ("Publishing and connected accounts: X (Twitter), Threads, Bluesky, LinkedIn, "
-            "Instagram, Facebook, TikTok, YouTube, Pinterest, Google Business Profile, Mastodon, "
+            "Instagram, Facebook, TikTok, YouTube, Pinterest, Snapchat, Google Business Profile, Mastodon, "
             "Telegram and Discord.") in networks
     for provider in PREVIEW:
         line = next(l for l in networks.splitlines() if l.startswith(f"- {provider.network_name}: "))

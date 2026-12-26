@@ -143,6 +143,16 @@ def _row_counts(session_id: str, user_id) -> tuple[int, int]:
     return sessions, events
 
 
+def _user_states(user_id) -> int:
+    from tests.support.concurrency import race_engine
+
+    with race_engine().connect() as conn:
+        return conn.execute(
+            text("SELECT count(*) FROM user_states WHERE app_name=:app AND user_id=:uid"),
+            {"app": APP_NAME, "uid": str(user_id)},
+        ).scalar()
+
+
 def test_list_paginated_returns_only_sidebar_columns_newest_first(adk_db):
     """The chat sidebar's whole contract: newest first, projected, bounded.
 
@@ -367,8 +377,11 @@ def test_delete_all_user_sessions_returns_the_count_and_spares_everyone_else(adk
     mine_uid, other_uid = uuid.uuid4(), uuid.uuid4()
     mine = [adk_db.seed(mine_uid, messages=[("user", "hi")]) for _ in range(3)]
     theirs = [adk_db.seed(other_uid, messages=[("user", "hi")]) for _ in range(2)]
+    # ADK writes one user_states row beside a user's first session.
+    assert (_user_states(mine_uid), _user_states(other_uid)) == (1, 1)
 
     assert asyncio.run(delete_all_user_sessions(mine_uid)) == 3
 
     assert [_row_counts(s, mine_uid) for s in mine] == [(0, 0)] * 3
     assert [_row_counts(s, other_uid) for s in theirs] == [(1, 1)] * 2
+    assert (_user_states(mine_uid), _user_states(other_uid)) == (0, 1)

@@ -1,6 +1,7 @@
 "use client"
 
 import { ArrowRightFromLine, ArrowRightToLine, AudioLines, Film, Image as ImageIcon, Images, UserRound, Volume2, type LucideIcon } from "lucide-react"
+import type { CSSProperties } from "react"
 import { useIntl, type IntlShape } from "react-intl"
 
 import { Hint } from "@/components/ui/tooltip"
@@ -84,9 +85,12 @@ function videoModelFeatures(m: AiVideoModel, { formatMessage }: IntlShape): Feat
  */
 export function VideoModelFeatures({ model, tabbable }: { model: AiVideoModel; tabbable: boolean }) {
   const intl = useIntl()
+  const features = videoModelFeatures(model, intl)
+  // A phone's row holds five: more make two even lines, never one icon alone on the second.
+  const columns = features.length > 5 ? Math.ceil(features.length / 2) : features.length
   return (
-    <span className="flex flex-wrap gap-0.5" data-testid={`ai-video-model-features-${model.id}`}>
-      {videoModelFeatures(model, intl).map(({ key, Icon, name, about }) => (
+    <span className="flex flex-wrap gap-0.5 max-sm:grid max-sm:grid-cols-[repeat(var(--columns),max-content)]" style={{ "--columns": columns } as CSSProperties} data-testid={`ai-video-model-features-${model.id}`}>
+      {features.map(({ key, Icon, name, about }) => (
         <Hint
           key={key}
           side="top"

@@ -11,17 +11,19 @@ _STATUS = {}
 
 @dataclass(frozen=True)
 class Row:
-    """One subscription model row of the catalogue (two per subscription, one per writer)."""
+    """One subscription model row of the catalogue: its model runs the chat and writes the posts, on ``medium``
+    effort; the provider's fast tier does the helpers' work."""
 
     slug: str
     provider: str
-    #: The bridge's named writer (its ``writing`` tier's model: ``local_ai/bridge/common.py`` ``WRITERS``);
-    #: None, the provider's own. The chat and fast tiers are the provider's either way.
+    #: The bridge's name for its model (``local_ai/bridge/common.py`` ``WRITERS``); None, the provider's own.
     writer: Optional[str]
     #: Its name in a model menu, under the subscription's header: the model that writes.
     name: str
-    #: Its line there: who writes and who assists.
+    #: Its line there: who does the user's work and who helps.
     description: str
+    #: Its calls' reasoning effort; None on an Ollama server, whose models take their own.
+    effort: Optional[str] = "medium"
 
     @property
     def label(self) -> str:
@@ -30,16 +32,17 @@ class Row:
 
 
 ROWS = (
-    Row("claude-subscription", "claude", None, "Claude Opus 5.6", "Opus writes, Sonnet and Haiku assist"),
-    Row("claude-subscription-sonnet", "claude", "sonnet", "Claude Sonnet 5.6", "Sonnet writes, Sonnet and Haiku assist"),
-    Row("codex-subscription", "codex", None, "ChatGPT 6.2 Sol", "GPT-6.2 Sol writes, Sol and Luna assist"),
+    Row("claude-subscription", "claude", "opus", "Claude Opus 5.6", "Opus chats and writes, Haiku assists"),
+    Row("claude-subscription-sonnet", "claude", "sonnet", "Claude Sonnet 5.6", "Sonnet chats and writes, Haiku assists"),
+    Row("codex-subscription", "codex", None, "ChatGPT 6.2 Sol", "Sol chats and writes, Luna assists"),
     # Short enough to fit one line in the menu.
-    Row("codex-subscription-astra", "codex", "astra", "ChatGPT 6.3 Astra", "GPT-6.3 Astra writes, Sol and Luna assist"),
-    Row("grok-subscription", "grok", None, "Grok 4.7", "Grok 4.7 writes, 4.7 Build Fast assists"),
-    Row("gemini-subscription", "gemini", None, "Gemini Helium", "Helium High writes, Medium and Low assist"),
+    Row("codex-subscription-astra", "codex", "astra", "ChatGPT 6.3 Astra", "Astra chats and writes, Luna assists"),
+    Row("grok-subscription", "grok", None, "Grok 4.7", "Grok 4.7 chats and writes, Fast assists",
+        effort="low"),  # as its API row: at medium it thinks for a minute over one short post
+    Row("gemini-subscription", "gemini", None, "Gemini Helium", "Helium chats and writes, Helium Low assists"),
     # Google AI Pro's further models.
-    Row("gemini-subscription-neon", "gemini", "neon", "Gemini 4 Neon", "Neon High writes, Helium assists"),
-    Row("gemini-subscription-carbon", "gemini", "carbon", "Gemini 4 Carbon", "Carbon High writes, Helium assists"),
+    Row("gemini-subscription-neon", "gemini", "neon", "Gemini 4 Neon", "Neon chats and writes, Helium assists"),
+    Row("gemini-subscription-carbon", "gemini", "carbon", "Gemini 4 Carbon", "Carbon chats and writes, Helium assists"),
 )
 ROW_OF = {row.slug: row for row in ROWS}
 
@@ -79,7 +82,7 @@ def ollama_rows() -> list[Row]:
     if not config:
         return []
     prefix = PROVIDERS[OLLAMA].model_prefix
-    return [Row(f"{prefix}{model}", OLLAMA, model, model, "On your Ollama server") for model in config["models"]]
+    return [Row(f"{prefix}{model}", OLLAMA, model, model, "On your Ollama server", effort=None) for model in config["models"]]
 
 
 def _rows() -> list[Row]:
@@ -114,7 +117,7 @@ def gone_rows() -> set[str]:
 def model_configs() -> dict[str, dict]:
     """The worker registry's virtual entries (``model_config._load_configs_from_db``), named by their labels
     (the words a chat names one by, a turn's model); {} when off."""
-    return {row.slug: {"provider": ROW_PROVIDER, "api_name": row.provider, "reasoning_effort": None,
+    return {row.slug: {"provider": ROW_PROVIDER, "api_name": row.provider, "reasoning_effort": row.effort,
                        "name": row.label} for row in _rows()}
 
 
@@ -126,7 +129,7 @@ def name_of(slug: str) -> Optional[str]:
 
 
 def writer_of(slug: Optional[str]) -> Optional[str]:
-    """The bridge's writer of a subscription row (None: the provider's own, and for any other slug); for an Ollama
+    """The bridge's name for a subscription row's model (None: the provider's own, and for any other slug); for an Ollama
     row, the model it runs (every tier of its turn runs that one model)."""
     row = ROW_OF.get(slug or "")
     return row.writer if row else server_model_of(slug)

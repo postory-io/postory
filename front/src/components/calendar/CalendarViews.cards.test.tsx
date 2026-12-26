@@ -23,6 +23,7 @@ import type { CalendarPostItem } from "@/types/calendar";
 
 import { CalendarViews } from "./CalendarViews";
 import { PEEK_DELAY_MS } from "./cards/CalendarPostCard";
+import { FOCUS_REFRESH_DEBOUNCE_MS } from "./liveRefresh";
 
 vi.mock("@/contexts/CalendarGateContext", () => ({
   useCalendarGate: () => ({ locked: false, blockWrite: () => false, blockDraft: () => false }),
@@ -285,16 +286,6 @@ describe("moving a card", () => {
     expect((options as { action?: unknown }).action).toBeUndefined();
   });
 
-  it("a refused move reads the window again, so a row that just published shows as it is", async () => {
-    vi.mocked(getTimelineRange).mockResolvedValue([row({ id: "solo", postId: "p2" })]);
-    vi.mocked(updateScheduledPost).mockRejectedValueOnce(new ApiError(409, "Already published"));
-    renderWith(views("month"));
-    await screen.findByTestId("calendar-post-card");
-    const reads = vi.mocked(getTimelineRange).mock.calls.length;
-    await keyboardMove(screen.getByTestId("calendar-post-card"), "{ArrowRight}{Enter}");
-    await waitFor(() => expect(vi.mocked(getTimelineRange).mock.calls.length).toBeGreaterThan(reads));
-  });
-
   it("a read already under way when a card moves never puts it back", async () => {
     vi.mocked(getTimelineRange).mockResolvedValue([row({ id: "solo", postId: "p2" })]);
     renderWith(views("month"));
@@ -303,8 +294,16 @@ describe("moving a card", () => {
     let answer: ((r: CalendarPostItem[]) => void) | undefined;
     vi.mocked(getTimelineRange).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
     const reads = vi.mocked(getTimelineRange).mock.calls.length;
-    act(() => window.dispatchEvent(new Event("focus")));
-    await waitFor(() => expect(vi.mocked(getTimelineRange).mock.calls.length).toBe(reads + 1), { timeout: 3000 });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      act(() => {
+        window.dispatchEvent(new Event("focus"));
+        vi.advanceTimersByTime(FOCUS_REFRESH_DEBOUNCE_MS);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(getTimelineRange).toHaveBeenCalledTimes(reads + 1);
     let land!: () => void;
     vi.mocked(updateScheduledPost).mockImplementationOnce(
       () => new Promise((resolve) => (land = () => resolve({ postId: "p2" } as never))),
@@ -316,17 +315,21 @@ describe("moving a card", () => {
     act(() => land());
   });
 
-  it("a refused move puts the card back and says the server's reason", async () => {
+  it("a refused move puts the card back, says the server's reason and reads the window again", async () => {
     vi.mocked(getTimelineRange).mockResolvedValue([row({ id: "solo", postId: "p2" })]);
     vi.mocked(updateScheduledPost).mockRejectedValueOnce(new ApiError(409, "Reconnect @tester before scheduling"));
     const { toast } = await import("sonner");
     renderWith(views("month"));
     const card = await screen.findByTestId("calendar-post-card");
+    // Never answered: it is the refusal, not the new read, that puts the card back.
+    vi.mocked(getTimelineRange).mockReturnValueOnce(new Promise(() => {}));
+    const reads = vi.mocked(getTimelineRange).mock.calls.length;
     await keyboardMove(card, "{ArrowRight}{Enter}");
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't reschedule post", { description: "Reconnect @tester before scheduling" }));
     expect(within(slot(DAY)).getByTestId("calendar-post-card")).toBeInTheDocument();
     expect(within(slot("2027-01-14")).queryByTestId("calendar-post-card")).toBeNull();
     expect(toast.success).not.toHaveBeenCalled();
+    await waitFor(() => expect(vi.mocked(getTimelineRange).mock.calls.length).toBeGreaterThan(reads));
   });
 
   it("a plan limit leaves the upgrade dialog to say it: no toast", async () => {
@@ -367,25 +370,7 @@ describe("moving a card", () => {
     );
   });
 
-  it("a draft moves its date through the post", async () => {
-    const d = draftItem({ postId: "pd", date: DAY, startTime: "10:00:00", scheduledAt: AT });
-    vi.mocked(getTimelineRange).mockResolvedValue([d]);
-    renderWith(views("month"));
-    const card = await screen.findByTestId("calendar-post-card");
-    await keyboardMove(card, "{ArrowRight}{Enter}");
-    // Only while it is still a draft: the server refuses a stale card (409 post_status_changed).
-    await waitFor(() =>
-      expect(updatePost).toHaveBeenCalledWith("pd", {
-        eventDate: "2027-01-14T09:00:00.000Z",
-        expectStatus: "draft",
-        // And only at the date it was read: another tab's move is never overwritten.
-        expectEventDate: AT,
-      }),
-    );
-    expect(updateScheduledPost).not.toHaveBeenCalled();
-  });
-
-  it("a draft's Undo writes its date back only while it is still at the moved-to date", async () => {
+  it("a draft moves its date through the post, and Undo writes it back only while it is still at the moved-to date", async () => {
     const d = draftItem({ postId: "pd", date: DAY, startTime: "10:00:00", scheduledAt: AT });
     vi.mocked(getTimelineRange).mockResolvedValue([d]);
     const { toast } = await import("sonner");
@@ -393,6 +378,13 @@ describe("moving a card", () => {
     const card = await screen.findByTestId("calendar-post-card");
     await keyboardMove(card, "{ArrowRight}{Enter}");
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    // Only while it is still a draft, at the date it was read: the server refuses a stale card.
+    expect(updatePost).toHaveBeenCalledExactlyOnceWith("pd", {
+      eventDate: "2027-01-14T09:00:00.000Z",
+      expectStatus: "draft",
+      expectEventDate: AT,
+    });
+    expect(updateScheduledPost).not.toHaveBeenCalled();
     fireToastAction(vi.mocked(toast.success));
     await waitFor(() =>
       expect(updatePost).toHaveBeenLastCalledWith("pd", {

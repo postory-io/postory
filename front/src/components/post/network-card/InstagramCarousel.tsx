@@ -90,7 +90,7 @@ export function InstagramCarousel({
     e.preventDefault();
   };
 
-  const arrow = "absolute top-1/2 z-[2] flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-black shadow-sm transition-opacity hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white max-sm:hidden";
+  const arrow = "tap-target absolute top-1/2 z-[2] flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-black shadow-sm transition-opacity hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white max-sm:hidden";
 
   return (
     <div
@@ -179,7 +179,7 @@ export function InstagramCarousel({
 }
 
 const SLIDE_CONTROL =
-  "flex size-7 cursor-pointer items-center justify-center text-white hover:bg-black/80 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:text-white/40 disabled:hover:bg-transparent";
+  "flex size-7 pointer-coarse:size-9 cursor-pointer items-center justify-center text-white hover:bg-black/80 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:text-white/40 disabled:hover:bg-transparent";
 
 /** The shown slide a place earlier or later, the view going with it: the pair at the slide's top left. */
 function SlideMove({ slides, index, onIndex, onReorder }: { slides: PostMedia[]; index: number; onIndex: (index: number) => void; onReorder: CarouselEdit["onReorder"] }) {

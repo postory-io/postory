@@ -9,10 +9,11 @@ The block the user is SHOWN (``_preview`` and friends) is ``publish_preview.py``
 imported back under the same names; a draft with several accounts is
 ``multi_publish.py``. Both split off at the 500-line cap.
 
-Preflight and publish-now live here — the one post action that still takes the
-user's confirmation. Queueing one for later is
-``schedule_ops.py`` and takes none: it imports ``post_and_target`` from here and
-runs the same preflight engine. What ``publish_draft`` answers after the
+Preflight and publish-now live here. The user's ask to publish, a scheduled
+task's too, is the yes; a click in Postory is waited for
+only where the user turned that setting on. Queueing one for later is
+``schedule_ops.py``: it imports ``post_and_target`` from here and runs the same
+preflight engine, with no token. What ``publish_draft`` answers after the
 dispatch — the wait for the delivery's real outcome — is ``publish_outcome.py``.
 
 The rules that are easy to get wrong:
@@ -24,7 +25,7 @@ The rules that are easy to get wrong:
   consumed, then the in-flight and delivered-to ones once more under the same
   advisory lock the dispatch takes, so the answer cannot go stale between the
   check and the write;
-* **the token is the user's consent, so it is verified in full.** Owner, grant,
+* **the token binds what was checked, so it is verified in full.** Owner, grant,
   post, account and kind all have to match the payload, and then the preflight is re-run and the fingerprints compared —
   ``draft_changed`` if the copy moved, ``preflight_failed`` if a gate that
   passed at preview time now refuses;
@@ -217,12 +218,11 @@ def preflight_body(db, caller, user, post, target) -> dict:
             body["approval_url"] = f"{settings.frontend_url.rstrip('/')}/ai-apps/approve?proposal={proposal_id}"
             body["approval_status"] = "pending"
         else:
-            # The user's setting moves the human step into the chat: no
-            # approval page exists for this token, so the agent's own
-            # "show the preview, wait for yes" is the consent step.
+            # No approval page: the user's ask to publish is the approval;
+            # the note says when to show it first.
             body["confirmation_token"] = confirm_store.mint_chat_approved(record)
             body["approval_required"] = False
-            body["approval_status"] = confirm_store.NEEDS_CHAT_YES
+            body["approval_status"] = confirm_store.NOT_REQUIRED
             body["note"] = chat_approval_text(cost)
             body["hint_id"] = "publish_chat_approval"
         body["expires_in"] = confirm_store.CONFIRM_TTL_SECONDS

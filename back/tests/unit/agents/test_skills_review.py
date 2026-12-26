@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agents.graph.pipeline.schemas import EditOperation, EditPlan, PostPlan, WriterOutput
+from app.agents.graph.pipeline.schemas import EditPlan, PostPlan, WriterOutput
 from app.agents.graph.pipeline.versions import account_instructions, base_account_instructions, build_versions
 from app.agents.shared import turn_skills
 from app.models.skill import Skill
@@ -123,15 +123,6 @@ EDIT_STATE = {"social_connection_id": "x-1", "_social_connection_data": {"writer
               turn_skills.ACTIVE_SKILLS_KEY: [_entry("sign-off", instructions=SIGN_OFF)]}
 
 
-def test_a_rewrite_reads_the_creators_instructions_and_the_skills():
-    from app.agents.graph.pipeline.edit_briefs import edit_skills
-
-    rewrite = edit_skills(EDIT_STATE, EditOperation(post_id="p1", op="rewrite", instruction="punchier"), {"id": "p1"})
-    assert "Write in lowercase." in rewrite and "— Postory" in rewrite and SIGN_OFF in rewrite
-    polish = edit_skills(EDIT_STATE, EditOperation(post_id="p1", op="polish", instruction="typos"), {"id": "p1"})
-    assert SIGN_OFF in polish and "Write in lowercase." not in polish and "— Postory" not in polish
-
-
 def test_the_last_shrink_attempt_keeps_the_edits_requirements():
     from app.agents.graph.pipeline.edit_briefs import _build_shrink_brief
 
@@ -166,13 +157,14 @@ async def test_a_translations_versions_take_no_skill():
 
     state = {"social_connection_id": "x-1", "social_connection_platform": "x", "_social_connection_data": {},
              "social_connection_ids": ["x-1", "th-1"],
-             CONTEXTS_KEY: {"th-1": {"platform": "threads", "username": "th", "text_limit": 500}},
+             CONTEXTS_KEY: {"th-1": {"platform": "threads", "username": "th", "text_limit": 500,
+                                     "writer_instructions": "Use lowercase only."}},
              "posts": [{"id": "p1", "post": "Hello.", "parts": None}],
              "_pending_post:p2": {"id": "p2", "post": "Привіт.", "parts": None, "translated_from": "p1"},
              turn_skills.ACTIVE_SKILLS_KEY: [_entry("rewrite-it", instructions="REWRITE IT ALL")]}
     await refresh_edited_versions(FakeCtx(state), write=write, style=no_style)
-    # Threads takes the translation itself by code: no writer, so no skill either.
-    assert all("REWRITE IT ALL" not in b for b in briefs)
+    # A writer runs for Threads only for its own instructions (one text everywhere).
+    assert briefs and all("Use lowercase only." in brief and "REWRITE IT ALL" not in brief for brief in briefs)
 
 
 # ───: the planners see the turn's skills ────────────────────────

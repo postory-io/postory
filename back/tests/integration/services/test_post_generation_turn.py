@@ -212,7 +212,7 @@ async def test_the_web_chats_stopped_photo_turn_is_still_billed(db, user, conn, 
     await asyncio.wait_for(turn.run_turn(json.loads(raw), raw, "w1"), 10)
     db.expire_all()
     (row,) = db.query(AgentRequest).filter(AgentRequest.task_id == task).all()
-    assert row.status == "success" and float(row.credits) == turn_total({"photos": 1})
+    assert row.status == "success" and float(row.credits) == turn_total({"photos": 1, "model": "sonnet"})
 
 
 # ── A worker that died ───────────────────────────────────────────────────────

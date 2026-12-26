@@ -53,13 +53,18 @@ SCHEDULABLE_POST_STATUSES = ("draft", "scheduled", "session_shadow", "archived")
 #: delivery cancellable (and keeps the scheduler from racing the tool's own
 #: response); the far bound keeps a compromised agent from parking posts a year
 #: out where nobody will look for them.
-# Read ONLY by `check_mcp_horizon` below, never by `schedule_post` — which is
+# Read ONLY by `mcp_time` below, never by `schedule_post` — which is
 # why the reply batch (`mcp/reply_publish_ops.py`) can queue rows 60 seconds
 # apart: it never calls that function, and its own floor is
 # `reply_pacing.REPLY_SPACING`. Do not "fix" this by moving the check into
 # `schedule_post`; it would make every queued reply unschedulable.
 MCP_MIN_LEAD = timedelta(minutes=2)
 MCP_HORIZON = timedelta(days=30)
+#: How late an AI app's or a script's time may arrive and still go out, at once: a daily
+#: pipeline asked for 07:30 and reached us at 08:22, was refused, and its post slipped
+#: (such runs arrive 40 to 90 minutes late). Under the 3 h a time sent without
+#: its offset is off by for the nearest user west of UTC, so that mistake stays refused.
+MCP_LATE_GRACE = timedelta(hours=2)
 
 
 @dataclass
@@ -140,8 +145,12 @@ def schedule_for_idempotency_key(
     )
 
 
-def check_mcp_horizon(scheduled_at: datetime, *, now: Optional[datetime] = None, far: bool = True) -> None:
-    """Bound an AI app's requested time. Raises ``ValueError``.
+def mcp_time(scheduled_at: datetime, *, now: Optional[datetime] = None, far: bool = True) -> datetime:
+    """The instant an AI app's requested time is queued for. Raises ``ValueError``.
+
+    A time too near, or passed no more than ``MCP_LATE_GRACE`` ago, is the earliest one
+    we take (now + ``MCP_MIN_LEAD``), so a pipeline that ran late still posts; an older
+    one is refused, for it is a wrong date or time zone rather than a late run.
 
     ``ValueError`` because the MCP error mapper turns one into
     ``invalid_argument`` with our own message, and no HTTP route uses this.
@@ -155,12 +164,13 @@ def check_mcp_horizon(scheduled_at: datetime, *, now: Optional[datetime] = None,
         if scheduled_at.tzinfo is None
         else scheduled_at
     )
-    if when < now + MCP_MIN_LEAD:
-        # The current time is named: an agent that guesses it asks for a past slot (3 times in a week).
+    if when < now - MCP_LATE_GRACE:
+        # The current time is named: an agent that guesses it asks for a past slot.
         raise ValueError(
-            "scheduled_at must be at least 2 minutes from now "
-            f"(now is {now.astimezone(timezone.utc):%Y-%m-%dT%H:%M}Z) so the schedule can still be cancelled."
+            "scheduled_at is more than 2 hours in the past "
+            f"(now is {now.astimezone(timezone.utc):%Y-%m-%dT%H:%M}Z). Check its date and time zone."
         )
+    when = max(when, now + MCP_MIN_LEAD)
     if far and when > now + MCP_HORIZON:
         raise ValueError(
             "scheduled_at must be within 30 days. Save the draft and schedule "
@@ -168,6 +178,7 @@ def check_mcp_horizon(scheduled_at: datetime, *, now: Optional[datetime] = None,
         )
     # The chat has no 30-day bound: still the far bound every stored time keeps.
     storable_instant(when, "scheduled_at")
+    return when
 
 
 def far_bound(caller) -> bool:
@@ -279,12 +290,6 @@ def schedule_post(
     # account that needs reconnecting would only fail when it is due.
     # The live half ran before the caller took its locks.
     if mode == "auto":
-        from app.services.publish.tiktok_consent import preview_required
-
-        for entry in entries:
-            conn = next(c for c in connections if c.id == entry.social_connection_id)
-            if conn.platform == "tiktok" and not (confirmed_settings or {}).get("tiktok"):
-                raise preview_required(user, post.id, conn, resolve_next_slot(db, conn) if is_next_slot(entry) else entry.scheduled_at)
         from app.services.schedule_token_check import require_publishable
 
         require_publishable(connections)
@@ -448,6 +453,10 @@ def schedule_post(
             if warning is not None:
                 warnings.append(warning)
 
+    if mode == "auto":
+        from app.services.publish import remembered
+
+        remembered.settle(db, user.id, post, [by_connection_id[e.social_connection_id] for e in net_new_entries])
     created: list[ScheduledPost] = []
     for entry in net_new_entries:
         sp = ScheduledPost(

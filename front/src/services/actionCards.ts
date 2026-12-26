@@ -145,7 +145,7 @@ export interface BackendActionCard {
   }[] | null;
   /** `media_saved`. */
   saved_files?: {
-    asset_id: string;
+    asset_id?: string | null;
     name: string;
     media_type: string;
     duration_seconds?: number | null;
@@ -474,7 +474,7 @@ export function transformActionCards(raw: BackendActionCard[] | null | undefined
     ...(card.kind === "settings_change" ? { setting: settingChange(card.setting) } : {}),
     ...(card.kind === "media_saved" ? {
       savedFiles: (card.saved_files ?? []).map((f) => ({
-        assetId: f.asset_id, name: f.name, mediaType: f.media_type,
+        assetId: f.asset_id ?? null, name: f.name, mediaType: f.media_type,
         durationSeconds: f.duration_seconds ?? null, url: f.url ?? null,
         chatPhotoId: f.chat_photo_id ?? null, photoN: f.photo_n ?? null, audioN: f.audio_n ?? null, width: f.width ?? null, height: f.height ?? null, large: f.large === true,
         voice: f.voice ?? null,

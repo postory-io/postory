@@ -85,8 +85,9 @@ export function useStudioProjects(query: string) {
     if (!canList || isLoading || isLoadingMore) return;
     let disposed = false;
     let refreshing = false;
-    const timer = window.setInterval(async () => {
-      if (refreshing) return;
+    const refresh = async () => {
+      // A tab in the background asks nothing; it reads once as it comes back.
+      if (refreshing || document.visibilityState === "hidden") return;
       refreshing = true;
       const request = requestRef.current;
       try {
@@ -102,7 +103,8 @@ export function useStudioProjects(query: string) {
           more = page.hasMore;
         } while (next && more && fresh.length < projects.length);
         if (disposed || request !== requestRef.current) return;
-        setProjects(fresh);
+        // Nothing changed: the same rows, so nothing that shows them re-renders.
+        setProjects((current) => JSON.stringify(current) === JSON.stringify(fresh) ? current : fresh);
         cursorRef.current = next;
         setHasMore(more);
         setError(false);
@@ -113,8 +115,15 @@ export function useStudioProjects(query: string) {
       } finally {
         refreshing = false;
       }
-    }, 5000);
-    return () => { disposed = true; window.clearInterval(timer); };
+    };
+    const timer = window.setInterval(() => void refresh(), 5000);
+    const onVisibility = () => void refresh();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [canList, isLoading, isLoadingMore, projects.length, query]);
 
   // Shared or made private on this page: the row says so at once, an older refresh never undoes it.
@@ -147,6 +156,8 @@ export function useStudioProjects(query: string) {
     window.dispatchEvent(new CustomEvent<ChatRename>(CHAT_RENAMED_EVENT, { detail: { sessionId: id, title } }));
   }, []);
 
+  const refetch = useCallback(() => load(false), [load]);
+
   return {
     projects,
     isLoading,
@@ -154,7 +165,7 @@ export function useStudioProjects(query: string) {
     error,
     hasMore,
     loadMore: () => load(true),
-    refetch: () => load(false),
+    refetch,
     remove,
     rename,
   };

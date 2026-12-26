@@ -41,7 +41,8 @@ function publishCount(n: number) {
 function fetchSharedCount() {
   getUnreadNotificationCount()
     .then(publishCount)
-    .catch(() => publishCount(0));
+    // A failed read says nothing about the count: the last known one stays.
+    .catch(() => {});
 }
 
 function startPolling() {

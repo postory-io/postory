@@ -63,6 +63,7 @@
   "post_scheduled",
   "post_set_saved",
   "post_set_used",
+  "published_comment_added",
   "signup_email_changed",
   "signup_password_dropped",
   "signup_refused",

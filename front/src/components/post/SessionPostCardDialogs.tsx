@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { useIntl } from "react-intl"
 import { CreatePostModal } from "@/components/post/CreatePostModal"
 import { PostToAccountDialog } from "@/components/post/PostToAccount"
+import { isBranded } from "@/components/post/tiktokAccount"
 import { getPost } from "@/services/posts"
 import { studioMutationError } from "@/lib/studioMutationError"
 import type { SessionPost, SessionPostPublishSnapshot } from "@/types/session"
@@ -72,6 +73,7 @@ export function SessionPostCardDialogs({
       <PostToAccountDialog
         connector={confirmConnector}
         isReply={!!currentFact?.isReply}
+        branded={isBranded(post.perConnectionSettings?.[confirmConnector?.id ?? ""]?.networkSettings ?? {})}
         priceReady={!backingId || !!currentFact && !currentFact.failed}
         priceReadFailed={!!backingId && !!currentFact?.failed}
         onRetryPrice={() => setReplyRead((read) => ({ ...read, revision: read.revision + 1 }))}

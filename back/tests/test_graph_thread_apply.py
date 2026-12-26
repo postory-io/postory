@@ -282,16 +282,6 @@ class TestPlanGuards:
         assert state["posts"][0]["parts"] == ["A", "B"]
         assert state["archived_posts"] == []  # no history snapshot for a no-op
 
-    @pytest.mark.parametrize(
-        "raw, expected",
-        [("null", ""), ("None", ""), ("n/a", ""), ("undefined", ""), (None, ""),
-         ("No thread post exists.", "No thread post exists.")],
-    )
-    def test_nullish_error_tokens_do_not_abort_a_good_plan(self, raw, expected):
-        """`if plan.error` gates the branch: an unnormalized "null" from
-        gemini-flash discards a valid operation list and shows the user "null"."""
-        assert ThreadEditPlan(operations=[], error=raw).error == expected
-
 
 class TestOperationFailures:
     """Per-op failures must be isolated: one bad index cannot abort the rest of

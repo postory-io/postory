@@ -100,6 +100,10 @@
 #   av                new 19.0.2        MEDIA Save frame: added it
 #                                       to requirements.txt only; pinned here from the
 #                                       image's freeze. No dependencies, no pin moves.
+#   exa-py            2.13.0 -> removed: its client waits with no limit;
+#                                       web search calls Exa over httpx. What it needed
+#                                       (requests, openai, httpcore, ...) stays: other
+#                                       packages require it.
 #
 # REGENERATE (only after intentionally changing a version in requirements.txt):
 #   # First bump the same package HERE too, otherwise the build cannot resolve:
@@ -154,7 +158,6 @@ distro==1.9.0
 dnspython==2.9.2
 docstring_parser==0.18.0
 email-validator==2.3.0
-exa-py==2.13.0
 exceptiongroup==1.3.1
 execnet==2.1.2
 fakeredis==2.37.0

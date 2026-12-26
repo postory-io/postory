@@ -74,8 +74,8 @@ OPERATION_TEXT: dict[str, dict[str, str]] = {
         "1 credit.",
     },
     "image_quote": {
-        "note": f"Show the user the price; call {_START_IMAGE} with only this confirmation_token after their "
-        "explicit yes.",
+        "note": f"No approval step for an API key: {_START_IMAGE} with only this confirmation_token starts it at "
+        "this price.",
     },
     "image_token_expired": {
         "message": f"This confirmation is expired or already used. Call {_IMAGE_QUOTE} for a new price and show "
@@ -90,8 +90,8 @@ OPERATION_TEXT: dict[str, dict[str, str]] = {
     },
     # AI videos (`video_ops`).
     "video_quote": {
-        "note": "Show the user the price and how long it takes (`takes`); call "
-        f"{_START_VIDEO} with only this confirmation_token after their explicit yes.",
+        "note": f"No approval step for an API key: {_START_VIDEO} with only this confirmation_token starts it at "
+        "this price; `takes` says how long it is made.",
     },
     "video_token_expired": {
         "message": f"This confirmation is expired or already used. Call {_VIDEO_QUOTE} for a new price and show "
@@ -102,9 +102,9 @@ OPERATION_TEXT: dict[str, dict[str, str]] = {
     },
     # Recreate in 1080p (`upscale_ops`).
     "upscale_quote": {
-        "note": "Show the user each upscaler's price and time; call "
-        f"{_START_UPSCALE} with only this confirmation_token after their explicit yes (another upscaler: "
-        f"{_UPSCALE_QUOTE} again with it). With split_note, first tell the user what it says.",
+        "note": f"No approval step for an API key: {_START_UPSCALE} with only this confirmation_token starts it at "
+        f"this price (another upscaler: {_UPSCALE_QUOTE} again with it). split_note, when present, says how a long "
+        "video is made.",
     },
     "upscale_token_expired": {
         "message": f"This confirmation is expired or already used. Call {_UPSCALE_QUOTE} for a new price and show "
@@ -119,9 +119,8 @@ OPERATION_TEXT: dict[str, dict[str, str]] = {
     },
     # Change in a video (`change_ops`).
     "change_quote": {
-        "note": "Show the user the price and time; call "
-        f"{_START_CHANGE} with only this confirmation_token after their explicit yes (other words, photos or "
-        f"model: {_CHANGE_QUOTE} again).",
+        "note": f"No approval step for an API key: {_START_CHANGE} with only this confirmation_token starts it at "
+        f"this price (other words, photos or model: {_CHANGE_QUOTE} again).",
     },
     "change_token_expired": {
         "message": f"This confirmation is expired or already used. Call {_CHANGE_QUOTE} for a new price and show "
@@ -144,8 +143,8 @@ OPERATION_TEXT: dict[str, dict[str, str]] = {
     },
     # The writing-profile rebuild (`voice_refresh_ops`).
     "voice_quote": {
-        "note": f"Show the user the price and what the rebuild replaces; call {_START_VOICE} with only this "
-        "confirmation_token after their explicit yes.",
+        "note": f"No approval step for an API key: {_START_VOICE} with only this confirmation_token starts it at "
+        "this price; `replaces` says what the rebuild writes over.",
     },
     "voice_already_running": {
         "note": f"A rebuild of this account's writing profile is already running; {_RUN} follows it. Nothing "

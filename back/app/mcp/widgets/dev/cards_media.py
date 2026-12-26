@@ -115,7 +115,7 @@ def _quote() -> dict:
         "model": {"id": "bytedance-seed/seedream-5-5", "label": "Seedream 5.5"},
         "aspect_ratio": "4:5", "resolution": "2K", "destination": _library_dest(),
         "models": [], "confirmation_token": "fixture-token-never-in-the-card", "expires_in": 600,
-        "approval_status": "needs_chat_yes", "note": "…", "hint_id": "image_quote",
+        "approval_status": "yes_or_prior_ask", "note": "…", "hint_id": "image_quote",
     }
 
 

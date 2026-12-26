@@ -118,14 +118,15 @@ async def get_my_performance(
     if not result.get("success"):
         return _failure(result)
     account_data.record_top(tool_context.state, result)
+    period = f"{result['since']} to {result['until']}" if result.get("since") else f"last {result['days']} days"
     return {
         "success": True,
         "note": DATA_NOTE,
         "views_available": not result["no_views"],
         "summary": result["summary"],
-        "summary_period": f"last {result['days']} days",
+        "summary_period": period,
         "top_posts": result["top"],
-        "top_posts_period": "all time" if all_time else f"last {result['days']} days",
+        "top_posts_period": "all time" if all_time else period,
         "freshness": _freshness(result),
     }
 
@@ -220,15 +221,19 @@ def chat_clock(state: Any):
 async def get_calendar(
     tool_context: ToolContext, date_from: str = "", date_to: str = "",
 ) -> dict[str, Any]:
-    """What is in the calendar for the chat's accounts over a span: only when the user asks what is planned,
-    queued or failed. `date_from`/`date_to`: YYYY-MM-DD, inclusive (default the next 7 days; at most 31). Up to
-    20 items, soonest first: local time, account, status (pending, reminded, publishing, published, failed;
-    "draft": a dated draft) and the first 140 characters.
+    """What is in the calendar for the chat's accounts (none selected: all) over a span: only when the user
+    asks what is planned, queued or failed. `date_from`/`date_to`: YYYY-MM-DD, inclusive (default: next 7
+    days; max 31). Up to 20 items, soonest first: local time, account, status (pending, reminded,
+    publishing, published, failed; "draft": a dated draft) and the first 140 characters.
     """
+    from app.agents.shared.connected_accounts import connected_accounts
     from app.services.sessions.accounts import chat_account_ids
 
     state = tool_context.state
-    missing = await account_data.needs_account(state)
+    ids = chat_account_ids(state) or [str(i) for i in [state.get("social_connection_id")] if i]
+    if not ids:  # the calendar is the user's, not the chat's: with no account selected, all of theirs
+        ids = [str(a["id"]) for a in await asyncio.to_thread(connected_accounts, state) if a.get("id")]
+    missing = None if ids else await account_data.needs_account(state)
     if missing:
         return _failure(missing)
     caller = account_data.studio_caller(state)
@@ -239,7 +244,6 @@ async def get_calendar(
         first, last, since, _until = _calendar_bounds(date_from, date_to, zone)
     except AccountDataError as exc:
         return {"success": False, "error": exc.code, "message": exc.message}
-    ids = chat_account_ids(state) or [str(state.get("social_connection_id"))]
     days = (last - first).days + 1
     items, more = await asyncio.to_thread(_plan_items, str(caller.user_id), ids, since, days, zone)
     if items is None:

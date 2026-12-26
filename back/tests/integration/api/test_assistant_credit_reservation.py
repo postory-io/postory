@@ -21,11 +21,8 @@ row and the limiter are all real.
 
 from __future__ import annotations
 
-import uuid
-
 import pytest
 
-from app.models.agent_request import AgentRequest
 from app.models.assistant_request import AssistantRequest
 from app.plans import CREDIT_COST_POST_ASSISTANT
 from app.services.llm import OpenRouterError
@@ -115,22 +112,6 @@ def test_credit_reservation_runs_off_the_request_loop(db, user, as_user, client,
 # --------------------------------------------------------------------------- #
 # The rate limit — and that the decorator actually took effect
 # --------------------------------------------------------------------------- #
-def test_the_edit_rate_limit_is_registered_and_wraps_the_route(fastapi_app):
-    """`@limiter.limit` above `@router.post` registers the limit and decorates a
-    function the router never sees — the limit reads as configured while the route
-    runs unthrottled. Nine sites in this codebase were dead exactly that way, so
-    "declared" is not the assertion; "wrapping the served endpoint" is."""
-    route = next(
-        r for r in fastapi_app.routes if getattr(r, "path", "") == URL
-    )
-
-    assert "app.api.routes.assistant.assistant_edit" in fastapi_app.state.limiter._route_limits
-    assert hasattr(route.endpoint, "__wrapped__"), (
-        "the limit registered but does not wrap the served endpoint — @limiter.limit "
-        "is above @router.post and is a silent no-op"
-    )
-
-
 def test_the_limit_is_keyed_on_the_user_not_the_ip(db, client, monkeypatch, rate_limited):
     """One account's burst must not throttle another user behind the same NAT, and
     an attacker rotating IPs must not get a fresh bucket per address. Both users

@@ -39,12 +39,13 @@ _GEMINI_DIRECT_PREFIX = "gemini/"
 # model id with dots as dashes. A model not listed gets no cost property.
 _PRICES_PER_MTOK = {
     "claude-sonnet-5-6": (2.00, 0.10, 10.00),
+    "claude-opus-5-6": (4.00, 0.20, 20.00),
     "claude-haiku-5-5": (0.10, 0.01, 0.50),
 }
 
 # Graph LLM nodes that ALWAYS run on the fast model (routers, planners, the
-# tool-less studio reply). Everything else with usage_metadata is either a
-# selected-model agent (below) or a writer_<slug> looked up in the model config.
+# planners). Everything else with usage_metadata is either an agent on the turn's model
+# (`agent_turn_model.TALKING_AUTHORS`) or a writer_<slug> looked up in the model config.
 _GRAPH_FAST_MODEL_AUTHORS = {
     "post_planner",
     "edit_planner",
@@ -57,13 +58,7 @@ _GRAPH_FAST_MODEL_AUTHORS = {
 }
 
 # The Studio intent router runs on its own model and effort (constants.ROUTER_MODEL_NAME).
-# The consultant, studio_reply and agent v2's chat_agent share it (constants.CHAT_AGENT_MODEL).
-_GRAPH_ROUTER_MODEL_AUTHORS = {
-    "intent_router",
-    "consultant",
-    "studio_reply",
-    "chat_agent",
-}
+_GRAPH_ROUTER_MODEL_AUTHORS = {"intent_router"}
 
 
 
@@ -150,8 +145,8 @@ def track_generation(
     left out when the response carries no stamp (a model outside `RetryingLiteLlm`):
     no number beats a wrong one.
 
-    ``selected_model_slug`` is the session's picked model — only consulted for the
-    agents in ``_SELECTED_MODEL_AUTHORS``."""
+    ``selected_model_slug`` is the turn's model — only consulted for the agents that run on it
+    (`agent_turn_model.TALKING_AUTHORS`), when the response names no model of its own."""
     if not analytics.enabled():
         return
     if not event.usage_metadata:
@@ -183,7 +178,9 @@ def track_generation(
     else:
         # Writer agents: look up model from DB config. Losing the model name is
         # acceptable; losing the spend record is not.
-        slug = _writer_slug(agent_name)
+        from app.services.agent_turn_model import TALKING_AUTHORS
+
+        slug = (selected_model_slug or agent_name) if agent_name in TALKING_AUTHORS else _writer_slug(agent_name)
         try:
             model = _config_model_id(slug)
         except Exception:

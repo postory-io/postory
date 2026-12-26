@@ -29,7 +29,8 @@ from app.services import agent_runner
 from app.services.networks.registry import acting_for
 from tests.support.fakes.redis import fake_redis  # noqa: F401  (fixture import)
 
-pytestmark = pytest.mark.unit
+#: The chat's graph runs on a catalogue row.
+pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("model_rows")]
 
 ADMIN = SimpleNamespace(id=uuid.uuid4(), is_admin=True, is_app_reviewer=False)
 USER = SimpleNamespace(id=uuid.uuid4(), is_admin=False, is_app_reviewer=False)
@@ -49,13 +50,6 @@ def test_v2_runs_for_a_home_chat_with_the_flag_on(monkeypatch, who, source, flag
     monkeypatch.setattr(agent_runner.settings, "agent_v2_enabled", flag)
     with acting_for(who):
         assert agent_runner.agent_v2_turn({"studio_source": source}) is v2
-
-
-def test_the_flag_is_on_everywhere_and_turns_off():
-    from app.config import Settings
-
-    assert Settings(environment="development", debug=True).agent_v2_enabled is True
-    assert Settings(environment="development", debug=True, agent_v2_enabled=False).agent_v2_enabled is False
 
 
 class _Runner:
@@ -99,7 +93,7 @@ async def test_run_agent_asks_for_the_v2_runner_only_through_the_gate(monkeypatc
     result = await agent_runner.run_agent("s-v2", ADMIN.id, "hi")
     assert asked == ([{"agent_v2": True}] if v2 else [{}])
     # The request row names the model that answered on v2; today's graph keeps the session's.
-    assert result.get("answered_model") == ("google/gemini-helium" if v2 else None)
+    assert (result.get("answered_model") or "").endswith("gemini-helium") is v2
 
 
 def test_a_v2_turn_a_writer_answered_names_the_writers_row(monkeypatch):
@@ -181,25 +175,35 @@ def test_agent_wf_routes_each_button_to_todays_node_and_the_rest_to_the_agent():
     assert "intent_router" not in nodes and "consultant" not in nodes
 
 
-def test_chat_agent_is_helium_low_in_chat_mode_with_the_read_tools():
-    agent = _nodes(v2_workflow.build_agent_workflow())["chat_agent"]
+def test_chat_agent_runs_on_the_turns_model_at_its_effort_in_chat_mode_with_the_read_tools(monkeypatch):
+    from tests.test_graph_model_config import seed_model_configs
+
+    seed_model_configs(monkeypatch, {"gemini-hydrogen": ("google", "gemini-4-hydrogen", "medium"),
+                                     "grok": ("x-ai", "grok-4.7", "medium")})
+    grok = _nodes(v2_workflow.build_agent_workflow("grok", True))["chat_agent"].model
+    assert grok.model == "openrouter/x-ai/grok-4.7" and grok._direct is None and grok._failover_enabled is False
+    agent = _nodes(v2_workflow.build_agent_workflow())["chat_agent"]  # no model: the default
     assert isinstance(agent, Agent) and agent.mode == "chat"
-    assert agent.model.model == "openrouter/google/gemini-helium"
-    assert agent.model._additional_args["extra_body"]["reasoning"]["effort"] == "low"
+    assert agent.model.model == "openrouter/google/gemini-4-hydrogen"
+    assert agent.model._additional_args["extra_body"]["reasoning"]["effort"] == "medium"
     assert isinstance(agent.model, AnsweringLlm) and agent.model._failover_enabled is False
     assert agent.model._additional_args["max_tokens"] and agent.model._additional_args["cache_control_injection_points"]
-    names = [getattr(t, "__name__", getattr(t, "name", "")) for t in agent.tools]
-    assert "hand_off_to_writer" not in names
-    assert names[-16:] == ["find_calendar_posts", "look_at_photo", "watch_video", "read_document", "read_link", "get_post_setup", "get_my_settings",
-                           "get_postory_help", "get_connect_link", "search_mentions", "get_my_replies",
-                           "get_account_data", "use_skill", "use_connector", "apply_actions", ""]
     assert type(agent.tools[-1]).__name__ == "ToolConnectorsToolset"  # the turn's connector tools
-    assert "refresh_channel" not in names  # a refresh is the data action, priced first
     # An accepted batch ends the turn before the per-turn block is built for a follow-up call (S3).
     from app.agents.graph.agent_v2.apply_tool import skip_reply_after_actions
 
     assert agent.before_model_callback[0] is skip_reply_after_actions
-    assert {"web_search", "get_my_posts", "get_calendar", "get_free_slots", "propose_replies"} <= set(names)
+    # An app's or a generation's turn acts only through the tools its rules allow.
+    from app.agents.graph.agent_v2.generation_rules import guard_tool
+
+    assert agent.before_tool_callback is guard_tool
+
+
+def test_every_kind_the_chat_offers_has_its_adapter_and_its_chip():
+    from app.agents.graph.agent_v2.executor import ACTION_CHIPS, ADAPTERS
+    from app.agents.graph.agent_v2.validate import SUPPORTED_KINDS
+
+    assert set(ADAPTERS) == set(SUPPORTED_KINDS) and set(SUPPORTED_KINDS) <= set(ACTION_CHIPS)
 
 
 def test_every_v2_author_is_conversational_and_no_v2_node_is_internal():
@@ -263,7 +267,7 @@ def v2_graph(monkeypatch, no_board_read):
 
     apply_adk_compat_shims()
     model = _Scripted(replies=[LONG_REPLY] + [f"reply {n}" for n in range(2, 20)], seen=[])
-    monkeypatch.setattr(v2_workflow, "chat_model", lambda effort: model)
+    monkeypatch.setattr(v2_workflow, "chat_model", lambda *_a: model)
     monkeypatch.setattr(v2_workflow, "with_last_message_cache", lambda m: m)
     monkeypatch.setattr(v2_workflow, "chat_agent_instruction", lambda ctx: "PER-TURN BLOCK")
     monkeypatch.setattr(v2_nodes, "start_account_language", lambda ctx: None)
@@ -331,7 +335,7 @@ async def _ask(monkeypatch, *answers):
         yield answers[len(calls) - 1]
 
     monkeypatch.setattr(RetryingLiteLlm, "generate_content_async", route)
-    llm = v2_workflow.chat_model("low")
+    llm = v2_workflow.chat_model()
     from google.adk.models.llm_request import LlmRequest
 
     out = [r async for r in llm.generate_content_async(LlmRequest())]

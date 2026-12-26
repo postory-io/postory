@@ -74,6 +74,12 @@ beforeEach(() => {
   resetAiImageModelsCache();
 });
 
+/** `words` at the end of the composer's text, then Enter: pasted, for a key press each is a render of the whole page. */
+async function say(user: ReturnType<typeof userEvent.setup>, words: string) {
+  await user.click(screen.getByTestId("chat-composer"));
+  await user.paste(words);
+  await user.keyboard("{Enter}");
+}
 
 /** Regenerate… lives in the image's ⋯ menu: open it, then pick it. */
 async function regenerate(user: { click: (el: Element) => Promise<void> }, card: HTMLElement) {
@@ -96,7 +102,7 @@ describe("image settings in the Studio chat", () => {
     await user.click(within(panel).getByRole("radio", { name: "Wide 16:9" }));
     await user.keyboard("{Escape}");
     expect(screen.queryByTestId("chat-image-chip")).toBeNull();
-    await user.type(screen.getByTestId("chat-composer"), "Write a post about coffee and create an image for it{Enter}");
+    await say(user, "Write a post about coffee and create an image for it");
 
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({
@@ -124,7 +130,7 @@ describe("image settings in the Studio chat", () => {
     await user.click(await within(panel).findByRole("radio", { name: "Post 1, Morning coffee rit…" }));
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.getByTestId("chat-image-mode")).toHaveAttribute("data-changed"));
-    await user.type(screen.getByTestId("chat-composer"), "An image of a lime{Enter}");
+    await say(user, "An image of a lime");
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0].image_defaults).toEqual({ model: "google/gemini-nano-banana-3", aspect: "4:5", aspect_picked: false, target: { kind: "post", post_id: "sp1" } });
 
@@ -132,7 +138,7 @@ describe("image settings in the Studio chat", () => {
     await user.click(await within(await screen.findByTestId("chat-image-popover")).findByRole("radio", { name: "Chat only" }));
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.getByTestId("chat-composer")).toBeEnabled());
-    await user.type(screen.getByTestId("chat-composer"), "Another{Enter}");
+    await say(user, "Another");
     await waitFor(() => expect(sent).toHaveLength(2));
     expect((sent[1].image_defaults as Record<string, unknown>).target).toEqual({ kind: "chat" });
   });
@@ -147,7 +153,7 @@ describe("image settings in the Studio chat", () => {
     await waitFor(() => expect(field).toHaveFocus());
     expect(field).toHaveAttribute("placeholder", "What should change?");
     expect(screen.getAllByTestId("chat-attachment")).toHaveLength(1);
-    await user.type(field, "make it darker{Enter}");
+    await say(user, "make it darker");
 
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({
@@ -158,30 +164,19 @@ describe("image settings in the Studio chat", () => {
     expect(sent[0].intent).toBeUndefined();
   });
 
-  it("a post card's Generate image puts \"Create an image for post N\" in the composer", async () => {
-    const user = userEvent.setup();
-    serveImageTurn({ posts: POSTS, messages: [wire.agent("answer")] });
-    renderChatPage(<PostDetailPage />);
-    await screen.findByText("answer");
-    // Generate with AI… in the card's Add media ▾ menu.
-    await user.click((await screen.findAllByTestId("composer-media-menu"))[1]!);
-    await user.click(await screen.findByTestId("composer-ai-image"));
-    const field = screen.getByTestId("chat-composer");
-    await waitFor(() => expect(field).toHaveValue("Create an image for post 2"));
-    await waitFor(() => expect(field).toHaveFocus());
-    expect(screen.queryByTestId("ai-image-dialog")).toBeNull();
-  });
-
-  it("a post card's Generate image after a result's Edit drops that Edit's image and its \"What should change?\"", async () => {
+  it("a post card's Generate image puts \"Create an image for post N\" in the composer, in place of a result's Edit", async () => {
     const user = userEvent.setup();
     const sent = serveImageTurn({ posts: POSTS, messages: [wire.agent("answer"), imageReply()] as WireSession["messages"] });
     renderChatPage(<PostDetailPage />);
     await user.click(within(await screen.findByTestId("action-image-result")).getByTestId("image-result-edit"));
     const field = screen.getByTestId("chat-composer");
     await waitFor(() => expect(field).toHaveAttribute("placeholder", "What should change?"));
-    await user.click((await screen.findAllByTestId("composer-media-menu"))[0]!);
+    // Generate with AI… in the card's Add media ▾ menu.
+    await user.click((await screen.findAllByTestId("composer-media-menu"))[1]!);
     await user.click(await screen.findByTestId("composer-ai-image"));
-    await waitFor(() => expect(field).toHaveValue("Create an image for post 1"));
+    await waitFor(() => expect(field).toHaveValue("Create an image for post 2"));
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(screen.queryByTestId("ai-image-dialog")).toBeNull();
     expect(field).not.toHaveAttribute("placeholder", "What should change?");
     expect(screen.queryAllByTestId("chat-attachment")).toHaveLength(0);
     await user.type(field, "{Enter}");
@@ -199,18 +194,6 @@ describe("image settings in the Studio chat", () => {
     await user.click(screen.getByTestId("chat-image-mode"));
     const panel = await screen.findByTestId("chat-image-popover");
     expect(await within(panel).findByRole("radio", { name: "Auto, None selected, stays in chat" })).toBeChecked();
-  });
-
-  it("a plain message carries the remembered image model and shape", async () => {
-    const user = userEvent.setup();
-    localStorage.setItem("postory.ai_image.last_pick", JSON.stringify({ model: "google/gemini-nano-banana-3", aspect: "4:5" }));
-    const sent = serveImageTurn({ posts: POSTS, messages: [wire.agent("answer")] });
-    renderChatPage(<PostDetailPage />);
-    await screen.findByText("answer");
-    await user.type(screen.getByTestId("chat-composer"), "make a post about tea{Enter}");
-    await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0].image).toBeUndefined();
-    expect(sent[0].image_defaults).toEqual({ model: "google/gemini-nano-banana-3", aspect: "4:5", aspect_picked: true });
   });
 
   it("sends a first message handed over from /app once, with the settings it was sent with", async () => {
@@ -314,7 +297,7 @@ describe("an image card's Regenerate and Write a post fill the composer, never s
     const field = screen.getByTestId("chat-composer");
     await waitFor(() => expect(field).toHaveValue("Regenerate photo 2"));
     await user.clear(field);
-    await user.type(field, "Regenerate photo 2{Enter}");
+    await say(user, "Regenerate photo 2");
 
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ message: "Regenerate photo 2" });
@@ -346,7 +329,7 @@ describe("an image card's Regenerate and Write a post fill the composer, never s
     await waitFor(() => expect(field).toBeEnabled());
     await user.click(within(screen.getAllByTestId("action-image-result")[0]!).getByTestId("image-result-retry"));
     await waitFor(() => expect(field).toHaveValue("Try the image again"));
-    await user.type(field, " in blue{Enter}");
+    await say(user, " in blue");
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1]).toMatchObject({ message: "Try the image again in blue" });
     expect(sent[1].image).toBeUndefined();

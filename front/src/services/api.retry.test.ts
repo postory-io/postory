@@ -18,11 +18,12 @@ import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, apiRequest, markFullPageNavigation } from "./api";
-import { isNavigatingAwayNow } from "./apiRetry";
+import { clearFullPageNavigation, isNavigatingAwayNow } from "./apiRetry";
 
 import { api } from "@/test/msw/base";
 import { server } from "@/test/msw/server";
 import { advance, freezeAt } from "@/test/support/time";
+import { goHidden, goVisible, restoreVisibility } from "@/test/support/visibility";
 
 // The suite shares one container with the other FE suites, so a worker can be
 // starved for seconds at a time. Nothing here touches a real network (MSW runs
@@ -55,6 +56,7 @@ const gateway = (status: number) => HttpResponse.json({ detail: "upstream" }, { 
 afterEach(() => {
   // Clears `isNavigatingAway` — the module-scope listener api.ts registered.
   window.dispatchEvent(new Event("pageshow"));
+  restoreVisibility();
 });
 
 describe("network failure on an idempotent request", () => {
@@ -295,6 +297,28 @@ describe("navigating away", () => {
 
     window.dispatchEvent(new Event("pointerdown"));
     expect(isNavigatingAwayNow()).toBe(!cleared);
+  });
+
+  // Android hands the authorize link to the provider's app: the page never leaves.
+  it("coming back to a page that never left clears the flag", () => {
+    markFullPageNavigation();
+    goHidden();
+    expect(isNavigatingAwayNow()).toBe(true);
+
+    goVisible();
+    expect(isNavigatingAwayNow()).toBe(false);
+  });
+
+  it("after a pagehide only the restore clears it", () => {
+    markFullPageNavigation();
+    window.dispatchEvent(new Event("pagehide"));
+    goHidden();
+    goVisible();
+    clearFullPageNavigation();
+    expect(isNavigatingAwayNow()).toBe(true);
+
+    window.dispatchEvent(new Event("pageshow"));
+    expect(isNavigatingAwayNow()).toBe(false);
   });
 });
 

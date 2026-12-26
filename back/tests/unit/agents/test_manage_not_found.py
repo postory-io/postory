@@ -8,7 +8,6 @@ to the archived answer. The planner names the action it could not run
 
 from __future__ import annotations
 
-import asyncio
 import uuid
 
 import pytest
@@ -22,8 +21,6 @@ from tests.support.fakes.redis import fake_redis  # noqa: F401  (fixture import)
 
 pytestmark = pytest.mark.usefixtures("fake_redis")
 
-NO_POST_TO_SAVE = "There's no post to save yet. Write one first, then I'll save it to drafts."
-
 
 def _state(posts=(), archived=(), message="save it as a draft") -> dict:
     return {"posts": list(posts), "archived_posts": list(archived), "selected_post_id": None,
@@ -34,17 +31,14 @@ async def _apply(state: dict, plan: ManagePlan) -> dict:
     return (await manage_apply_node(FakeCtx(state), plan)).output
 
 
-def _reply(summary: dict) -> str:
-    event = asyncio.run(manage_finalize_node(FakeCtx({}), summary))
-    return event.content.parts[0].text or ""
-
-
 async def test_a_save_the_planner_could_not_place_is_answered_about_saving():
     state = _state()
     summary = await _apply(state, ManagePlan(error="There isn't a post to save as a draft yet.",
                                              error_code="post_not_found", error_action="save_to_drafts"))
     assert summary == {"done": 0, "failed": 1,
                        "board_not_found": {"total": 0, "action": "save_to_drafts"}}
+    reply = (await manage_finalize_node(FakeCtx({}), summary)).content.parts[0].text
+    assert reply == "There's no post to save yet. Write one first, then I'll save it to drafts."
 
 
 async def test_an_empty_save_op_on_an_empty_board_saves_nothing():
@@ -69,12 +63,6 @@ async def test_a_save_position_past_the_board_names_the_save():
     op = ManageOperation(action="save_to_drafts", position=3)
     summary = await _apply(state, ManagePlan(operations=[op]))
     assert summary["board_not_found"] == {"total": 1, "action": "save_to_drafts"}
-
-
-def test_the_save_reply_says_there_is_no_post_to_save():
-    reply = _reply({"done": 0, "failed": 1, "board_not_found": {"total": 0, "action": "save_to_drafts"}})
-    assert reply == NO_POST_TO_SAVE
-    assert "delete" not in reply and "archive" not in reply
 
 
 def test_the_save_example_is_a_save():
@@ -192,10 +180,6 @@ async def test_a_restore_with_archived_posts_still_restores():
     summary = await _apply(state, ManagePlan(operations=[ManageOperation(action="restore_last")]))
     assert summary["done"] == 1 and "restore_not_found" not in summary
     assert [p["id"] for p in state["posts"]] == ["a1"]
-
-
-def test_error_action_takes_restore():
-    assert ManagePlan(error_action="restore_last").error_action == "restore_last"
 
 
 async def test_a_restore_the_planner_errored_on_still_restores_what_is_archived():

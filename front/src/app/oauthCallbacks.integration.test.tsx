@@ -15,7 +15,7 @@
  * The connector service is the seam: it is §25's subject, and mocking it is what
  * lets "was the code sent anywhere?" be a hard assertion rather than a guess.
  */
-import { cleanup, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockRouter, setSearchParams } from "@/test/setup";
@@ -25,7 +25,10 @@ const svc = vi.hoisted(() => ({
   connectX: vi.fn(),
   connectTikTok: vi.fn(),
   connectPinterest: vi.fn(),
+  connectSnapchat: vi.fn(),
   connectYouTube: vi.fn(),
+  connectMastodon: vi.fn(),
+  connectDiscord: vi.fn(),
   connectThreads: vi.fn(),
   connectLinkedIn: vi.fn(),
   connectBluesky: vi.fn(),
@@ -34,15 +37,30 @@ const svc = vi.hoisted(() => ({
 }));
 vi.mock("@/services/connectors", async (orig) => ({ ...(await orig<typeof import("@/services/connectors")>()), ...svc }));
 vi.mock("@/services/pinterest", async (orig) => ({ ...(await orig<typeof import("@/services/pinterest")>()), connectPinterest: svc.connectPinterest }));
+vi.mock("@/services/snapchat", async (orig) => ({ ...(await orig<typeof import("@/services/snapchat")>()), connectSnapchat: svc.connectSnapchat }));
 vi.mock("@/services/youtube", async (orig) => ({ ...(await orig<typeof import("@/services/youtube")>()), connectYouTube: svc.connectYouTube }));
+vi.mock("@/services/mastodon", async (orig) => ({ ...(await orig<typeof import("@/services/mastodon")>()), connectMastodon: svc.connectMastodon }));
+vi.mock("@/services/discord", async (orig) => ({ ...(await orig<typeof import("@/services/discord")>()), connectDiscord: svc.connectDiscord }));
+const ready = vi.hoisted(() => ({ capture: vi.fn() }));
+vi.mock("@/lib/analyticsReady", async (orig) => ({ ...(await orig<typeof import("@/lib/analyticsReady")>()), captureWhenReady: ready.capture }));
 vi.mock("sonner", async () => (await import("@/test/fakes/toast")).sonnerMock());
 
 import { toast } from "sonner";
-import { ApiError } from "@/services/api";
+import { ApiError, SOCIAL_ACCOUNT_CONFLICT_CODE } from "@/services/api";
 
 import TikTokCallback from "@/app/[lang]/accounts/tiktok/callback/page";
 import PinterestCallback from "@/app/[lang]/accounts/pinterest/callback/page";
+import SnapchatCallback from "@/app/[lang]/accounts/snapchat/callback/page";
 import YouTubeCallback from "@/app/[lang]/accounts/youtube/callback/page";
+import MastodonCallback from "@/app/[lang]/accounts/mastodon/callback/page";
+import DiscordCallback from "@/app/[lang]/accounts/discord/callback/page";
+import {
+  CLAIM_WAIT_MS,
+  OAUTH_CONNECT_CHANNEL,
+  clearOAuthPopupMarker,
+  listenForOAuthCallback,
+  markOAuthPopupOpen,
+} from "@/lib/oauthConnectChannel";
 import XCallback from "@/app/[lang]/accounts/x/callback/page";
 import ThreadsCallback from "@/app/[lang]/accounts/threads/callback/page";
 import LinkedInCallbackPage from "@/app/[lang]/accounts/linkedin/callback/page";
@@ -100,10 +118,34 @@ const CALLBACKS: CallbackSpec[] = [
     expectedArgs: ["auth-code", "st", ENTRY],
   },
   {
+    id: "snapchat",
+    Page: () => <IntlWrapper><SnapchatCallback /></IntlWrapper>,
+    messageType: "snapchat_oauth_callback",
+    connect: svc.connectSnapchat,
+    success: { code: "auth-code", state: "st" },
+    expectedArgs: ["auth-code", "st", ENTRY],
+  },
+  {
     id: "youtube",
     Page: () => <IntlWrapper><YouTubeCallback /></IntlWrapper>,
     messageType: "youtube_oauth_callback",
     connect: svc.connectYouTube,
+    success: { code: "auth-code", state: "st" },
+    expectedArgs: ["auth-code", "st", ENTRY],
+  },
+  {
+    id: "mastodon",
+    Page: () => <IntlWrapper><MastodonCallback /></IntlWrapper>,
+    messageType: "mastodon_oauth_callback",
+    connect: svc.connectMastodon,
+    success: { code: "auth-code", state: "st" },
+    expectedArgs: ["auth-code", "st", ENTRY],
+  },
+  {
+    id: "discord",
+    Page: () => <IntlWrapper><DiscordCallback /></IntlWrapper>,
+    messageType: "discord_oauth_callback",
+    connect: svc.connectDiscord,
     success: { code: "auth-code", state: "st" },
     expectedArgs: ["auth-code", "st", ENTRY],
   },
@@ -152,6 +194,8 @@ const CALLBACKS: CallbackSpec[] = [
 ];
 
 const WITH_POPUP = CALLBACKS.filter((c) => c.messageType !== null);
+/** The network a page names in `oauth_connect_failed`: the insights page connects Threads. */
+const networkOf = (id: string) => (id === "insights" ? "threads" : id);
 
 function fakeOpener() {
   const postMessage = vi.fn();
@@ -183,8 +227,8 @@ afterEach(() => {
 
 describe("popup handshake: the opener owns the code, the popup never spends it", () => {
   it.each(WITH_POPUP)(
-    "$id hands the params to the opener and closes without touching the API",
-    async ({ Page, messageType, connect, success }) => {
+    "$id hands the params to its own origins, never a wildcard, and closes without touching the API",
+    async ({ id, Page, messageType, connect, success }) => {
       const { postMessage } = fakeOpener();
       setSearchParams(success);
       const location = stubLocation("http://localhost:5550/accounts/x/callback");
@@ -195,46 +239,18 @@ describe("popup handshake: the opener owns the code, the popup never spends it",
       await vi.advanceTimersByTimeAsync(200);
 
       expect(postMessage).toHaveBeenCalled();
-      expect(postMessage.mock.calls[0][0]).toMatchObject({ type: messageType });
+      expect(postMessage.mock.calls[0][0]).toMatchObject({ type: messageType, ...success });
+      // "*" would hand a live authorization code to any site that opened us. Bluesky's list is below.
+      const own = "http://localhost:5550";
+      expect(new Set(postMessage.mock.calls.map((call) => call[1]))).toEqual(
+        new Set(id === "bluesky" ? [own, "http://127.0.0.1:5550"] : [own]),
+      );
+      expect(window.close).toHaveBeenCalled();
       // THE assertion: a popup that also POSTs burns the single-use code and
       // the opener's own exchange then fails on a successful authorization.
       expect(connect).not.toHaveBeenCalled();
     },
   );
-
-  it.each(WITH_POPUP)("$id never broadcasts the code with a wildcard origin", async ({ Page, success }) => {
-    const { postMessage } = fakeOpener();
-    setSearchParams(success);
-    const location = stubLocation("http://localhost:5550/callback");
-    Object.assign(location, { protocol: "http:", port: "5550", hostname: "localhost" });
-
-    render(<Page />);
-    await vi.advanceTimersByTimeAsync(200);
-
-    const targets = postMessage.mock.calls.map((call) => call[1] as string);
-    expect(targets.length).toBeGreaterThan(0);
-    // "*" would hand a live authorization code to any site that opened us.
-    expect(targets).not.toContain("*");
-    for (const target of targets) {
-      expect(target, "every target must be an explicit http(s) origin").toMatch(
-        /^https?:\/\/[^/]+$/,
-      );
-    }
-  });
-
-  it("x/threads/linkedin target exactly their own origin", async () => {
-    for (const spec of WITH_POPUP.filter((c) => c.id !== "bluesky")) {
-      const { postMessage } = fakeOpener();
-      setSearchParams(spec.success);
-
-      render(<spec.Page />);
-      await vi.advanceTimersByTimeAsync(0);
-
-      expect(postMessage.mock.calls[0][1], `${spec.id} target origin`).toBe(window.location.origin);
-      cleanup();
-      vi.advanceTimersByTime(3100);
-    }
-  });
 
   it("bluesky targets only the local origins its 127.0.0.1 redirect can land on", async () => {
     // AT Protocol forces the loopback IP for local clients while the app runs on
@@ -259,27 +275,31 @@ describe("popup handshake: the opener owns the code, the popup never spends it",
     // Pinned, not endorsed: every sibling hands the code back to the opener.
     // If this page is ever wired to the popup connect modal, it will double-spend
     // the code and this test is the thing that says so.
-    fakeOpener();
+    const { postMessage } = fakeOpener();
     setSearchParams({ code: "auth-code", state: "st" });
 
     render(<InsightsCallback />);
 
     await waitFor(() => expect(svc.connectThreads).toHaveBeenCalledTimes(1));
+    expect(postMessage).not.toHaveBeenCalled();
   });
 });
 
 describe("provider refusals never reach the API", () => {
-  it.each(CALLBACKS)("$id turns ?error= into a toast and a bounce to /accounts", async ({ Page, connect }) => {
+  it.each(CALLBACKS)("$id turns ?error= into a toast, a counted denial and a bounce to /accounts", async ({ id, Page, connect }) => {
     setSearchParams({ error: "access_denied" });
 
     render(<Page />);
 
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith("/settings/channels"));
     expect(connect).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Authorization was denied");
+    expect(ready.capture).toHaveBeenCalledExactlyOnceWith("oauth_connect_failed", {
+      platform: networkOf(id), entry_point: ENTRY, reason: "denied",
+    });
   });
 
-  it.each(CALLBACKS)("$id refuses to call the API with no authorization params", async ({ Page, connect }) => {
+  it.each(CALLBACKS)("$id refuses to call the API with no authorization params", async ({ id, Page, connect }) => {
     setSearchParams({});
 
     render(<Page />);
@@ -287,14 +307,17 @@ describe("provider refusals never reach the API", () => {
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith("/settings/channels"));
     expect(connect).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(ready.capture).toHaveBeenCalledWith("oauth_connect_failed", {
+      platform: networkOf(id), entry_point: ENTRY, reason: "no_callback_data",
+    });
   });
 });
 
 describe("the full-page exchange", () => {
-  it.each(CALLBACKS)("$id forwards every param plus the entry point, once", async (spec) => {
+  it.each(CALLBACKS)("$id forwards every param plus the entry point, once even when the effect re-runs", async (spec) => {
     setSearchParams(spec.success);
 
-    render(<spec.Page />);
+    const { rerender } = render(<spec.Page />);
 
     await waitFor(() => expect(spec.connect).toHaveBeenCalledTimes(1));
     expect(spec.connect).toHaveBeenCalledWith(...spec.expectedArgs);
@@ -303,9 +326,21 @@ describe("the full-page exchange", () => {
     expect(svc.consumeOAuthEntryPoint).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith("/settings/channels"));
     expect(toast.success).toHaveBeenCalledTimes(1);
+    // Hand the effect a FRESH `searchParams` object so its deps actually change
+    // and it re-fires — a stable ref would let the effect never re-run and the
+    // guard would pass for the wrong reason. This is what forces the page's own
+    // processedRef / module-level `_processed` guard to be the thing under test.
+    setSearchParams({ ...spec.success });
+    rerender(<spec.Page />);
+    await vi.advanceTimersByTimeAsync(0);
+
+    // A second POST re-uses a consumed code: the provider rejects it and the
+    // user is told the connect failed on a connect that already worked.
+    expect(spec.connect).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledTimes(1);
   });
 
-  it.each(CALLBACKS.filter((item) => ["x", "threads", "bluesky", "linkedin", "tiktok", "pinterest", "youtube"].includes(item.id)))(
+  it.each(WITH_POPUP)(
     "$id returns a popup-blocked welcome connection to the mandatory wizard",
     async (spec) => {
       svc.consumeOAuthEntryPoint.mockReturnValue("welcome");
@@ -318,24 +353,6 @@ describe("the full-page exchange", () => {
     },
   );
 
-  it.each(CALLBACKS)("$id spends the code once even when the effect re-runs", async (spec) => {
-    setSearchParams(spec.success);
-
-    const { rerender } = render(<spec.Page />);
-    await waitFor(() => expect(spec.connect).toHaveBeenCalledTimes(1));
-    // Hand the effect a FRESH `searchParams` object so its deps actually change
-    // and it re-fires — a stable ref would let the effect never re-run and the
-    // guard would pass for the wrong reason. This is what forces the page's own
-    // processedRef / module-level `_processed` guard to be the thing under test.
-    setSearchParams({ ...spec.success });
-    rerender(<spec.Page />);
-    await vi.advanceTimersByTimeAsync(0);
-
-    // A second POST re-uses a consumed code: the provider rejects it and the
-    // user is told the connect failed on a connect that already worked.
-    expect(spec.connect).toHaveBeenCalledTimes(1);
-  });
-
   it.each(CALLBACKS)("$id keeps the user moving when the exchange fails", async (spec) => {
     spec.connect.mockRejectedValue(new ApiError(500, "boom"));
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -347,6 +364,9 @@ describe("the full-page exchange", () => {
     // Never leave them parked on a spinner: /accounts is where the retry lives.
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith("/settings/channels"));
     expect(toast.success).not.toHaveBeenCalled();
+    expect(ready.capture).toHaveBeenCalledWith("oauth_connect_failed", {
+      platform: networkOf(spec.id), entry_point: ENTRY, reason: "exchange_error", status: 500,
+    });
   });
 });
 
@@ -357,9 +377,8 @@ describe("a logged-out landing never spends the code", () => {
   // that carried no Authorization header at all), the single-use code was burnt,
   // and the user got "Failed to connect Threads" on the login screen plus a
   // reported crash. The public callbacks must ask for the sign-in instead.
-  const PUBLIC = CALLBACKS.filter((c) => ["x", "threads", "bluesky", "linkedin", "tiktok", "pinterest", "youtube"].includes(c.id));
-
-  it.each(PUBLIC)("$id sends the user to /login without calling the API", async (spec) => {
+  // The insights page alone sits behind the signed-in layout.
+  it.each(WITH_POPUP)("$id sends the user to /login without calling the API", async (spec) => {
     localStorage.removeItem("auth_token");
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     setSearchParams(spec.success);
@@ -371,6 +390,10 @@ describe("a logged-out landing never spends the code", () => {
     expect(toast.error).toHaveBeenCalledTimes(1);
     // A missing login is not a crash — nothing here may reach Analytics.
     expect(consoleError).not.toHaveBeenCalled();
+    // The one failure the backend never sees: no request is made.
+    expect(ready.capture).toHaveBeenCalledWith("oauth_connect_failed", {
+      platform: networkOf(spec.id), entry_point: ENTRY, reason: "no_session",
+    });
   });
 });
 
@@ -387,6 +410,7 @@ describe("error reporting hygiene on the X callback", () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Your X account is suspended"));
     expect(consoleError).not.toHaveBeenCalled();
+    expect(await screen.findByText(/Connection failed/)).toBeInTheDocument();
   });
 
   it("applies the same rule on the Threads callback", async () => {
@@ -412,16 +436,60 @@ describe("error reporting hygiene on the X callback", () => {
   });
 });
 
-describe("bluesky is deliberately outside the (protected) tree", () => {
-  it("completes a connect with no auth layout mounted at all", async () => {
-    // The AT Protocol redirect lands on 127.0.0.1, a different browser origin
-    // from localhost, so the auth token is invisible and (protected) would
-    // bounce the user to /login mid-OAuth. This page must stand alone.
-    setSearchParams({ code: "c", state: "s", iss: "https://bsky.social" });
+describe("the landing five networks share", () => {
+  // OAuthConnectCallback: its flow is asked of one page, what each page hands it by the matrix above.
+  const spec = CALLBACKS.find((c) => c.id === "tiktok")!;
 
-    render(<BlueskyCallback />);
+  it("leaves a claimed code to the drawer and says this window can close", async () => {
+    const nonce = markOAuthPopupOpen(spec.messageType!);
+    const heard = vi.fn();
+    const stop = listenForOAuthCallback(spec.messageType!, heard, (data) => data.nonce === nonce);
+    setSearchParams(spec.success);
+    try {
+      render(<spec.Page />);
 
-    await waitFor(() => expect(svc.connectBluesky).toHaveBeenCalledTimes(1));
-    expect(mockRouter.replace).toHaveBeenCalledWith("/settings/channels");
+      expect(await screen.findByText("Finishing in your Postory tab — you can close this window.")).toBeInTheDocument();
+      expect(heard).toHaveBeenCalledTimes(1);
+      expect(window.close).toHaveBeenCalled();
+      expect(spec.connect).not.toHaveBeenCalled();
+      expect(mockRouter.replace).not.toHaveBeenCalled();
+    } finally {
+      stop();
+      clearOAuthPopupMarker(spec.messageType!);
+    }
+  });
+
+  it("unclaimed, spends the code and names the account it connected", async () => {
+    const nonce = markOAuthPopupOpen(spec.messageType!);
+    const drawerSide = new BroadcastChannel(OAUTH_CONNECT_CHANNEL);
+    const heard: unknown[] = [];
+    drawerSide.addEventListener("message", (event) => heard.push(event.data));
+    setSearchParams(spec.success);
+    try {
+      render(<spec.Page />);
+      expect(spec.connect).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(CLAIM_WAIT_MS);
+      await waitFor(() => expect(spec.connect).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(heard).toContainEqual({ kind: "done", type: spec.messageType, nonce, connection_id: "conn-1" }),
+      );
+    } finally {
+      drawerSide.close();
+      clearOAuthPopupMarker(spec.messageType!);
+    }
+  });
+
+  it("leaves an account of another user to the conflict dialog, and counts it", async () => {
+    spec.connect.mockRejectedValue(new ApiError(409, { code: SOCIAL_ACCOUNT_CONFLICT_CODE, message: "taken" }));
+    setSearchParams(spec.success);
+
+    render(<spec.Page />);
+
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith("/settings/channels"));
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(ready.capture).toHaveBeenCalledWith("oauth_connect_failed", {
+      platform: spec.id, entry_point: ENTRY, reason: "account_conflict", status: 409,
+    });
   });
 });

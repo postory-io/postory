@@ -1,18 +1,15 @@
 /**
+ * What the handlers fire on: api.errors.test.ts;
+ * the retry and a page being left: api.retry.test.ts.
  *
  * "Integration" here means the REAL `apiRequest`, the REAL service module, the
  * REAL global pub/sub and the REAL provider that subscribes to it, driven by MSW
  * responses copied from the FastAPI schemas. Nothing is mocked at a module seam.
  *
- * Three harness facts, so nobody rediscovers them:
- *  1. `apiRetry.ts` (imported by `api.ts`) installs its `pagehide`/`beforeunload`/
- *     `pageshow` listeners at MODULE scope, and `isNavigatingAway` is a module
- *     global there. A test that needs a fresh flag must `vi.resetModules()` +
- *     `await import("./api")`, or
- *     it poisons every later test in the file.
- *  2. The retry sleeps 700 ms. Without fake timers every retry case costs 700 ms
+ * Two harness facts, so nobody rediscovers them:
+ *  1. The retry sleeps 700 ms. Without fake timers every retry case costs 700 ms
  *     of wall clock — `freezeAt()` + `await advance(700)`.
- *  3. the analytics library is mocked globally with `__loaded: false`; a test asserting a
+ *  2. the analytics library is mocked globally with `__loaded: false`; a test asserting a
  *     capture — or the ABSENCE of one — must flip `__loaded = true` first, or it
  *     passes for the wrong reason.
  */
@@ -21,17 +18,15 @@ import analytics from "@/lib/analytics";
 import { createElement } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
-import { ApiError, apiRequest, isLimitError, isXReauthError, setLimitErrorHandler } from "@/services/api";
-import { createPost } from "@/services/posts";
+import { ApiError, apiRequest, isXReauthError, setLimitErrorHandler } from "@/services/api";
 import { createPublishTask } from "@/services/publish-tasks";
 import { createScheduledPosts } from "@/services/scheduled-posts";
-import { sendMessage } from "@/services/sessions";
 import { getUsage } from "@/services/usage";
 import { BillingLimitProvider } from "@/components/billing/BillingLimitProvider";
 import { XReauthProvider } from "@/components/connectors/XReauthProvider";
 
 import { limitDetail, usageFixture } from "@/test/factories/billing";
-import { limitError, nginxBadGateway, plainDetailError, xReauthError } from "@/test/factories/errors";
+import { nginxBadGateway, xReauthError } from "@/test/factories/errors";
 import { api } from "@/test/msw/base";
 import { captureRequests, sequence } from "@/test/msw/record";
 import { server } from "@/test/msw/server";
@@ -57,73 +52,6 @@ afterEach(() => {
   ph.__loaded = false;
 });
 
-describe("Quota wall, end to end", () => {
-  const detail = limitDetail({
-    code: "scheduled_posts_limit",
-    metric: "scheduled_posts",
-    current: 10,
-    limit: 10,
-    upgrade_message: "You have used all 10 scheduled posts on Free.",
-  });
-  const entries = [{ socialConnectionId: "c1", scheduledAt: "2026-07-20T09:00:00Z" }];
-
-  // The provider's dialog is lazy (lazyRootDialogs): its
-  // first render transforms the whole rootDialogs chunk, ~1 s on its own and
-  // more on a loaded full-suite run — past waitFor's 1 s default. Warm it here
-  // so the waitFor below measures the pub/sub, not the module transform.
-  beforeAll(async () => {
-    await import("@/components/providers/rootDialogs");
-  }, 30_000);
-
-  beforeEach(() => {
-    server.use(
-      http.post(api("/api/v1/scheduled-posts/"), () => HttpResponse.json({ detail }, { status: 429 })),
-    );
-  });
-
-
-  it("hands the handler the whole detail once, and still throws so the call site can suppress its own toast", async () => {
-    const seen: unknown[] = [];
-    setLimitErrorHandler((d) => seen.push(d));
-
-    const err = await createScheduledPosts("post-1", entries).catch((e) => e);
-
-    expect(seen).toEqual([detail]);
-    expect(isLimitError(err)).toBe(true);
-    expect((err as ApiError).status).toBe(429);
-  });
-});
-
-describe("Suppression contract", () => {
-  it("keeps the global dialog shut for the chat, which renders its own inline notice", async () => {
-    const seen: unknown[] = [];
-    setLimitErrorHandler((d) => seen.push(d));
-    server.use(http.post(api("/api/sessions/:id/messages"), () => limitError("credit_limit")));
-
-    const err = await sendMessage("s1", { message: "hi" }).catch((e) => e);
-
-    expect(seen).toEqual([]); // suppressLimitHandler: true
-    // Still CLASSIFIED as a limit error, so the chat can render the upgrade CTA
-    // and stay quiet about the raw 429.
-    expect(isLimitError(err)).toBe(true);
-  });
-});
-
-describe("A banned account is not a plan limit", () => {
-  it("never opens the upgrade dialog for a plain-string 403, and keeps the human message intact", async () => {
-    const seen: unknown[] = [];
-    setLimitErrorHandler((d) => seen.push(d));
-    server.use(http.post(api("/api/posts"), () => plainDetailError("Your account is suspended", 403)));
-
-    const err = await createPost("hello").catch((e) => e);
-
-    expect(seen).toEqual([]);
-    expect(isLimitError(err)).toBe(false);
-    expect((err as ApiError).status).toBe(403);
-    expect((err as ApiError).detail).toBe("Your account is suspended");
-    expect((err as ApiError).detailData).toBeNull();
-  });
-});
 
 describe("X reauth, end to end", () => {
   it("opens the reconnect modal and marks the error so every call site stays quiet", async () => {
@@ -187,36 +115,5 @@ describe("An aborted request hangs, on purpose", () => {
     expect(settled).toBe(false);
     expect(rejections).toEqual([]);
     expect(ph.captureException).not.toHaveBeenCalled();
-  });
-});
-
-describe("A full-page navigation is silence, not an outage", () => {
-  it("hangs, retries nothing and reports nothing when the page is already leaving", async () => {
-    // `isNavigatingAway` is a module global with no reset hatch — a fresh module
-    // instance is the only way to set it without poisoning later tests.
-    vi.resetModules();
-    const freshApi = await import("@/services/api");
-    const freshAnalytics = (await import("@/lib/analytics")).default as unknown as AnalyticsDouble;
-    freshAnalytics.__loaded = true;
-    server.use(http.get(api("/api/plans"), () => HttpResponse.error()));
-    const requests = captureRequests();
-
-    freshApi.markFullPageNavigation();
-    // Same contract as I22: the caller is left pending rather than rejected, so
-    // an unmounting page cannot console.error a phantom outage on its way out.
-    let settled = false;
-    void freshApi.apiRequest("/api/plans", { skipAuth: true }).then(
-      () => {
-        settled = true;
-      },
-      () => {
-        settled = true;
-      },
-    );
-    await new Promise((r) => setTimeout(r, 50));
-
-    expect(settled).toBe(false);
-    expect(await requests.count("/api/plans")).toBe(1);
-    expect(freshAnalytics.captureException).not.toHaveBeenCalled();
   });
 });

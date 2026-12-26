@@ -22,6 +22,7 @@ import pytest
 from fastmcp.exceptions import ToolError
 
 from app.models.mcp_oauth import McpOAuthGrant
+from app.models.notification import Notification
 from app.models.post import Post
 from app.models.post_plug_run import CANCELED, WATCHING, PostPlugRun
 from app.models.scheduled_post import ScheduledPost
@@ -46,6 +47,12 @@ def _now() -> datetime:
 def _post(db, post_id) -> Post:
     db.expire_all()
     return db.get(Post, post_id)
+
+
+def _pause_notices(db, user) -> list[Notification]:
+    return db.query(Notification).filter(
+        Notification.user_id == user.id, Notification.type == "repeat_paused",
+    ).all()
 
 
 async def _scheduled(db, user, connection, minutes=30):
@@ -693,6 +700,32 @@ async def test_a_copys_rows_are_not_queued_once_its_grant_was_revoked_after_the_
     assert queued == []
     assert _post(db, copy_id).status == "draft"
     assert _post(db, post.id).repeat_interval is None
+    assert _pause_notices(db, user) == []  # the revoke stopped the series: nothing waits on the user
+
+
+async def test_a_copy_its_grant_may_not_queue_pauses_the_series_and_says_so(db, fake_redis, solo, monkeypatch):
+    """The app still holds the series, so its draft blocks it: the user is told, and every read says it."""
+    from app.mcp.tools_drafts import get_draft
+    from app.mcp.tools_post_automation import set_repeat
+
+    user, x, _grant_id = solo
+    post, at = await _scheduled(db, user, x)
+    body = await set_repeat(post_id=str(post.id), interval="1d")
+    assert body["repeat"]["paused_by_post_id"] is None
+    db.commit()
+
+    def refuse(*_a, **_k):
+        raise repeat.GrantRefused("AI publishing is off")
+
+    monkeypatch.setattr(repeat, "hold_delivery_grant", refuse)
+    (copy_id,) = repeat.spawn_due(db, now=at + timedelta(hours=1))
+    (note,) = _pause_notices(db, user)
+    assert (note.data["post_id"], note.data["reason"]) == (str(copy_id), "grant_refused")
+
+    read = (await get_draft(post_id=str(post.id)))["draft"]["repeat"]
+    assert (read["paused_by_post_id"], read["next_occurrence_at"]) == (str(copy_id), None)
+    again = await set_repeat(post_id=str(post.id), interval="1d")
+    assert again["repeat"]["paused_by_post_id"] == str(copy_id) and "paused" in again["message"]
 
 
 async def test_a_copy_skips_a_plug_whose_app_lost_publish_before_its_removal_ran(db, fake_redis, solo):
@@ -964,14 +997,13 @@ def _gate(db, monkeypatch, user, x, gate):
         from app.services.networks.registry import get_provider
 
         monkeypatch.setattr(get_provider("x"), "paused", True)
-    elif gate in ("unsupported_platform", "tiktok_consent_required"):
-        platform = "pinterest" if gate == "unsupported_platform" else "tiktok"
-        return make_connection(db, user, platform=platform, platform_user_id="9", platform_username="other")
+    elif gate == "unsupported_platform":
+        return make_connection(db, user, platform="pinterest", platform_user_id="9", platform_username="other")
     return x
 
 
 #: Every account gate ``preflight`` has (``services/publish/preflight.account_issues``).
-_GATES = ["network_paused", "tiktok_consent_required", "connection_suspended", "unsupported_platform",
+_GATES = ["network_paused", "connection_suspended", "unsupported_platform",
           "reauth_required", "reconnect_required"]
 
 
@@ -982,7 +1014,7 @@ def test_the_table_covers_every_account_gate_preflight_has():
     from app.services.publish import preflight
 
     source = inspect.getsource(preflight.account_issues)
-    named = set(re.findall(r'"connection_id",\s*"(\w+)"', source)) | {preflight.NETWORK_PAUSED, "tiktok_consent_required"}
+    named = set(re.findall(r'"connection_id",\s*"(\w+)"', source)) | {preflight.NETWORK_PAUSED}
     assert named == set(_GATES)
 
 

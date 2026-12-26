@@ -75,15 +75,13 @@ DECLARED_RATE_LIMITS = frozenset(
         "app.api.routes.feeds.get_feed",
         # AI images: each generate is a paid model call in the worker; 30/hour per account.
         "app.api.routes.images.generate_image",
-        # AI videos: each generate is a paid video model call in the worker; 30/hour per account.
-        "app.api.routes.videos.generate_video",
         "app.api.routes.videos.refit_video_prompt",
-        # Upscale a video to 1080p: a paid upscaler call in the worker; 30/hour per account.
-        "app.api.routes.videos.upscale_video",
-        # Change in a video: a paid changer call in the worker; 30/hour per account.
         # Each call may send several platform DELETEs (a thread's parts).
         "app.api.routes.platform_deletions.delete_from_platform",
         "app.api.routes.platform_deletions.edit_on_platform",
+        "app.api.routes.platform_deletions.comment_on_platform",
+        "app.api.routes.platform_deletions.stop_comment_on_platform",
+        "app.api.routes.platform_deletions.stop_waiting_deliveries",
         "app.api.routes.v1.get_public_openapi",
         "app.api.routes.auth.login",
         "app.api.routes.auth.google_auth",

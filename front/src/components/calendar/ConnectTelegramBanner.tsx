@@ -75,7 +75,7 @@ export function ConnectTelegramBanner({
   return (
     <div
       className={cn(
-        "w-full lg:w-1/2 rounded-xl border border-line2 bg-panel px-4 py-3 flex items-start gap-3",
+        "w-full xl:w-1/2 rounded-xl border border-line2 bg-panel px-4 py-3 flex items-start gap-3",
         className
       )}
     >
@@ -105,7 +105,7 @@ export function ConnectTelegramBanner({
         onClick={handleDismiss}
         aria-label={dismissAriaLabel}
         className={cn(
-          "relative size-6 grid place-items-center shrink-0 transition-colors before:absolute before:-inset-1.5 before:content-[''] md:before:content-none",
+          "tap-target size-6 grid place-items-center shrink-0 transition-colors",
           "text-muted-foreground hover:text-foreground hover:bg-muted"
         )}
       >

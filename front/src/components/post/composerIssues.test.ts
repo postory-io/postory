@@ -88,7 +88,7 @@ describe("composerIssues: every reason the post can't go out, for the footer's l
     const issues = composerIssues(input({ connectors: [expired, BSKY] }))
     expect(issues).toEqual([expect.objectContaining({ key: "reconnect:x1", reconnect: true, focus: { kind: "channel", connectionId: "x1" } })])
     expect(composerIssues(input({ connectors: [expired, BSKY], modeFor: () => "reminder" }))).toEqual([])
-    const published = { x1: { id: "r1", socialConnectionId: "x1", status: "published", scheduledAt: "2026-11-14T09:00:00Z" } as ScheduledPost }
+    const published = { x1: { id: "r1", socialConnectionId: "x1", status: "published", scheduledAt: new Date("2026-11-16T09:00:00").toISOString() } as ScheduledPost }
     expect(composerIssues(input({ connectors: [expired, BSKY], existingRows: published }))).toEqual([])
   })
 
@@ -153,7 +153,7 @@ describe("composerIssues: what a network asks for", () => {
 })
 
 describe("focusIssue on a phone", () => {
-  afterEach(() => { document.body.innerHTML = "" })
+  afterEach(() => { vi.useRealTimers(); document.body.innerHTML = "" })
 
   it("brings the editor back from Preview and focuses the field once it shows", async () => {
     // The phone shows Preview: the editor pane is laid out but hidden.
@@ -173,11 +173,12 @@ describe("focusIssue on a phone", () => {
       setTimeout(() => pane.removeAttribute("data-phone-hidden"), 40)
     })
 
+    vi.useFakeTimers()
     focusIssue({ kind: "part", target: "shared", part: 1 }, {
       activeCopyTarget: "shared", setActiveCopyTarget: vi.fn(), setSharedCopyPinned: vi.fn(),
       openWhen: vi.fn(), showEditor,
     })
-    await new Promise((resolve) => setTimeout(resolve, 250))
+    await vi.advanceTimersByTimeAsync(250)
 
     expect(showEditor).toHaveBeenCalled()
     expect(focused).toEqual([false])

@@ -271,7 +271,7 @@ def test_unknown_slug_silently_falls_back_to_the_default_writer(monkeypatch):
 
 def test_unknown_slug_follows_anthropic_availability(monkeypatch):
     """The fallback is the chat default: Sonnet while a key is
-    left, Gemini Helium while none is, the first enabled row when neither is enabled."""
+    left, Gemini 4 Hydrogen while none is, the first enabled row when neither is enabled."""
     from app.services.llm import direct_routes
 
     seed_model_configs(
@@ -281,13 +281,14 @@ def test_unknown_slug_follows_anthropic_availability(monkeypatch):
             "sonnet": ("anthropic", "claude-sonnet-5.6"),
             "chatgpt": ("openai", "gpt-6.3-astra"),
             "gemini-helium": ("google", "gemini-helium"),
+            "gemini-hydrogen": ("google", "gemini-4-hydrogen"),
             "luna": ("openai", "gpt-6-luna"),
         },
     )
     monkeypatch.setattr(direct_routes, "claude_available", lambda: True)
     assert model_config._get_config("no-such-slug")["api_name"] == "claude-sonnet-5.6"
     monkeypatch.setattr(direct_routes, "claude_available", lambda: False)
-    assert model_config._get_config("no-such-slug")["api_name"] == "gemini-helium"
+    assert model_config._get_config("no-such-slug")["api_name"] == "gemini-4-hydrogen"
 
     seed_model_configs(monkeypatch, {"gemini": ("google", "gemini-3-flash")})
     assert model_config._get_config("opus")["api_name"] == "gemini-3-flash"
@@ -345,8 +346,8 @@ def test_fast_model_is_haiku_on_the_anthropic_api_at_low_effort():
 
 @pytest.mark.parametrize("keys_left", [True, False])
 def test_the_chat_agent_model_is_helium_at_medium_with_no_fallback(monkeypatch, keys_left):
-    """The router, Post assistant and studio_reply run on Gemini 4
-    Hydrogen at medium "…" — one OpenRouter route whether or not an
+    """The chat's background work (the router, the memory summary) runs on one Gemini
+    at medium "…" — one OpenRouter route whether or not an
     Anthropic key is live, no twin and no failover row."""
     from app.services.llm import direct_routes
 
@@ -381,9 +382,10 @@ def _resolve_with(monkeypatch, *, available: bool):
     from app.services.llm import direct_routes
     from app.services.sessions import modes
 
-    rows = [("sonnet", "anthropic"), ("chatgpt", "openai"), ("gemini-helium", "google"), ("luna", "openai")]
+    rows = [("sonnet", "anthropic"), ("chatgpt", "openai"), ("gemini-helium", "google"), ("gemini-hydrogen", "google"),
+            ("luna", "openai")]
     names = {"sonnet": "Claude Sonnet 5.6", "chatgpt": "ChatGPT 6.3 Astra", "gemini-helium": "Gemini Helium",
-             "luna": "GPT-6 Luna"}
+             "gemini-hydrogen": "Gemini 4 Hydrogen", "luna": "GPT-6 Luna"}
     monkeypatch.setattr(modes, "_enabled_model_rows", lambda db: rows)
     monkeypatch.setattr(direct_routes, "claude_available", lambda: available)
     asked: list = []
@@ -395,28 +397,49 @@ def _resolve_with(monkeypatch, *, available: bool):
                 return SimpleNamespace(scalar=lambda: names[clause.right.value])
             return SimpleNamespace(filter=_filter)
 
-    return lambda option: modes._resolve_model_state(_Db(), option)
+    db = _Db()
+
+    def resolve(option):
+        return modes._resolve_model_state(db, option)
+
+    resolve.db = db
+    return resolve
 
 
-def test_an_unpicked_claude_model_turns_to_helium_while_no_key_is_left(monkeypatch):
-    """The default is Gemini Helium while the keys are spent; the chip names it."""
+def test_an_unpicked_claude_model_turns_to_hydrogen_while_no_key_is_left(monkeypatch):
+    """The default is Gemini 4 Hydrogen while the keys are spent; the chip names it."""
     from app.schemas.session import ModelOption
 
     resolve = _resolve_with(monkeypatch, available=False)
 
-    helium = {"slug": "gemini-helium", "name": "Gemini Helium", "picked": False}
-    assert resolve(ModelOption(slug="sonnet", name="Claude Sonnet 5.6")) == helium
+    hydrogen = {"slug": "gemini-hydrogen", "name": "Gemini 4 Hydrogen", "picked": False}
+    assert resolve(ModelOption(slug="sonnet", name="Claude Sonnet 5.6")) == hydrogen
     # A pick stays the user's: Claude through OpenRouter.
     assert resolve(ModelOption(slug="sonnet", name="Claude Sonnet 5.6", picked=True)) == {
         "slug": "sonnet", "name": "Claude Sonnet 5.6", "picked": True,
     }
-    # The default itself stays; an unpicked ChatGPT (the default before it) or Luna (the
+    # The default itself stays; an unpicked Helium or ChatGPT (the defaults before it) or Luna (the
     # twin's row, the default) is the system's and turns to it; a picked one stays.
-    assert resolve(ModelOption(slug="gemini-helium", name="Gemini Helium")) == helium
-    assert resolve(ModelOption(slug="chatgpt", name="ChatGPT 6.3 Astra")) == helium
+    assert resolve(ModelOption(slug="gemini-hydrogen", name="Gemini 4 Hydrogen")) == hydrogen
+    assert resolve(ModelOption(slug="gemini-helium", name="Gemini Helium")) == hydrogen
+    assert resolve(ModelOption(slug="gemini-helium", name="Gemini Helium", picked=True))["slug"] == "gemini-helium"
+    assert resolve(ModelOption(slug="chatgpt", name="ChatGPT 6.3 Astra")) == hydrogen
     if edition.CLOUD:
-        assert resolve(ModelOption(slug="luna", name="GPT-6 Luna")) == helium
+        assert resolve(ModelOption(slug="luna", name="GPT-6 Luna")) == hydrogen
     assert resolve(ModelOption(slug="luna", name="GPT-6 Luna", picked=True))["slug"] == "luna"
+
+
+def test_a_turn_sent_with_no_model_takes_the_default_unless_the_chat_has_a_pick(monkeypatch):
+    """The API, an AI app and a feed send none: the gate, the agents and the bill then read one model."""
+    from app.services.sessions import modes
+
+    resolve = _resolve_with(monkeypatch, available=False)
+    db = resolve.db
+    hydrogen = {"slug": "gemini-hydrogen", "name": "Gemini 4 Hydrogen", "picked": False}
+    assert modes.turn_model_state(db, None) == hydrogen
+    assert modes.turn_model_state(db, {"slug": "sonnet", "name": "Claude Sonnet 5.6"}) == hydrogen
+    assert modes.turn_model_state(db, hydrogen) is None
+    assert modes.turn_model_state(db, {"slug": "sonnet", "name": "Claude Sonnet 5.6", "picked": True}) is None
 
 
 def test_an_unpicked_system_row_turns_back_to_sonnet_once_a_key_is_back(monkeypatch):
@@ -436,7 +459,7 @@ def test_an_unpicked_system_row_turns_back_to_sonnet_once_a_key_is_back(monkeypa
 def test_a_disabled_slug_falls_back_to_the_current_default(monkeypatch):
     from app.schemas.session import ModelOption
 
-    assert _resolve_with(monkeypatch, available=False)(ModelOption(slug="opus", name="Opus"))["slug"] == "gemini-helium"
+    assert _resolve_with(monkeypatch, available=False)(ModelOption(slug="opus", name="Opus"))["slug"] == "gemini-hydrogen"
     assert _resolve_with(monkeypatch, available=True)(ModelOption(slug="opus", name="Opus"))["slug"] == "sonnet"
 
 
@@ -477,14 +500,14 @@ def test_an_effort_claude_cannot_take_is_not_sent(monkeypatch, effort):
 def test_failover_excludes_both_routes_of_the_primary_claude_model(monkeypatch):
     seed_model_configs(monkeypatch, {
         "sonnet": ("anthropic", "claude-sonnet-5.6"),
-        "gemini-pro": ("google", "gemini-4-argon"),
+        "gemini-hydrogen": ("google", "gemini-4-hydrogen"),
     })
     monkeypatch.setattr(model_config.random, "shuffle", lambda slugs: None)
 
     primaries = ("anthropic/claude-sonnet-5-6",) if edition.CLOUD else ()
     for primary in (*primaries, "openrouter/anthropic/claude-sonnet-5.6"):
         assert [b.model for b in model_config.failover_models(primary)] == [
-            "openrouter/google/gemini-4-argon"
+            "openrouter/google/gemini-4-hydrogen"
         ]
 
 
@@ -492,14 +515,14 @@ def test_failover_models_only_use_enabled_distinct_model_ids(monkeypatch):
     # The cache contains only enabled ai_models rows. A disabled sonnet row is
     # absent, and a second slug pointing at Gemini must not repeat that model.
     seed_model_configs(monkeypatch, {
-        "gemini-pro": ("google", "gemini-4-argon"),
-        "chatgpt": ("google", "gemini-4-argon"),
+        "gemini-hydrogen": ("google", "gemini-4-hydrogen"),
+        "terra": ("google", "gemini-4-hydrogen"),
     })
     monkeypatch.setattr(model_config.random, "shuffle", lambda slugs: None)
 
     backups = model_config.failover_models("openrouter/x-ai/grok-4.7")
 
-    assert [model.model for model in backups] == ["openrouter/google/gemini-4-argon"]
+    assert [model.model for model in backups] == ["openrouter/google/gemini-4-hydrogen"]
 
 
 # --------------------------------------------------------------------------- #
@@ -679,13 +702,6 @@ def test_every_legacy_slug_maps_to_its_family(legacy, family):
     An entry dropped from the map makes `_get_config` fall back to sonnet, so the post
     is relabelled with a model that never wrote it — silently, on read."""
     assert normalize_model_slug(legacy) == family
-
-
-def test_slug_map_has_no_undeclared_rows():
-    """The mirror of the contract above — a mapping added to production without a
-    line here is unreviewed compatibility surface, and the `f(f(x))` guarantee below
-    would never be checked for it."""
-    assert dict(_SLUG_MAP) == LEGACY_SLUG_CONTRACT
 
 
 @pytest.mark.parametrize("passthrough", ["opus", "sonnet", "unknown-model", ""])

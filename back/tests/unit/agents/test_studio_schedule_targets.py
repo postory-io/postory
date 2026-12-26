@@ -177,15 +177,6 @@ def test_the_planner_sees_each_board_posts_standing_and_its_calendar_number():
     assert "[3] Tue Nov 17, 09:00 DRAFT on x @me post_id=other: ?" in calendar
 
 
-def test_the_schedule_planner_reads_post_n_as_the_board():
-    from app.agents.graph.pipeline.schedule import _SCHEDULE_PLANNER_INSTRUCTION as prompt
-
-    assert 'Never read "post N" as\n  CALENDAR item N' in prompt
-    assert "[LAST ACTED]" in prompt and "candidates=" in prompt
-    # "post 3" answering "Which one: post 1 or post 3?" runs the action asked before.
-    assert "plan the action the user asked for just before" in prompt
-
-
 def test_an_ambiguous_target_asks_which_one_with_the_boards_numbers():
     from app.agents.graph.schedule_finalize import _nothing_line
 

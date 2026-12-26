@@ -1,6 +1,7 @@
 """Deliveries Postory actually sent: the read-only history (``list_published``)
-and the one change a sent post takes over MCP, its text on the network
-(``edit_published_post``; ``published_post_ops``). Deleting
+and the two changes a sent post takes over MCP (``published_post_ops``): its text on
+the network (``edit_published_post``) and a comment under it
+(``comment_on_published_post``). Deleting
 it from the network is the user's own act, by hand or over /api/v1 only."""
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from pydantic import Field
 from app.mcp import published_ops, published_post_ops
 from app.mcp.auth import resolve_caller
 from app.mcp.common import clamp, decode_cursor, invalid_argument, is_bare_date, parse_uuid
+from app.mcp.draft_inputs import PartDelay
 from app.mcp.registry import SCOPE_PUBLISH, SCOPE_READ, RateClass, ToolClass, mcp_tool
 from app.mcp.tools_removal import post_target
 from app.mcp.user_time import caller_zone
@@ -143,4 +145,33 @@ async def edit_published_post(post_id: PostId, text: EditText, delivery_id: Deli
     return await anyio.to_thread.run_sync(
         published_post_ops.edit, caller, parse_uuid(post_id, "post_id"),
         parse_uuid(delivery_id, "delivery_id"), text,
+    )
+
+
+@mcp_tool(
+    title="Comment on a published post",
+    scope=SCOPE_PUBLISH,
+    tool_class=ToolClass.PUBLISH,
+    rate_class=RateClass.WRITE,
+    # A public comment, queued: `cancel_scheduled` and the app stop it until it goes.
+    destructive=False, open_world=True,
+    extract_targets=post_target,
+)
+async def comment_on_published_post(
+    post_id: PostId, text: EditText, delay_seconds: PartDelay = None,
+    delivery_ids: Annotated[Optional[list[str]], Field(max_length=50)] = None,
+) -> dict:
+    """Add the user's own comment (a link, say) under a post that went out: now, or
+    `delay_seconds` from now (60-7200). Only when asked. Not out yet: `update_draft`
+    `first_comment`.
+
+    `post_id`, `delivery_ids`: `list_published` items' `post_id` and `id`s; none named:
+    every account it is live on. Networks: {networks_with:first_comment}[$; on X it is
+    one post of the plan$]. Tell the user when each goes out (`added`) and who takes none
+    (`skipped`). `cancel_scheduled` with a `delivery_id` stops one that waits.
+    """
+    caller = resolve_caller()
+    return await anyio.to_thread.run_sync(
+        published_post_ops.comment, caller, parse_uuid(post_id, "post_id"), text, delay_seconds,
+        [parse_uuid(i, "delivery_ids") for i in delivery_ids or []], [],
     )

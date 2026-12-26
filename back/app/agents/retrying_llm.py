@@ -12,7 +12,7 @@ it is set through the global ``litellm.num_retries``.
 
 A call walks a chain of routes, each tried only while nothing has been yielded:
 
-0. the chat agent model (Gemini Helium) first on the direct Gemini API when its key is
+0. a Google model first on the direct Gemini API when its key is
    set (`gemini_direct`): any error there sends the call on to its OpenRouter
    route at once, with no same-route retry; a 402 keeps every call off it for a cooldown;
 1. a model built with ``openrouter_twin`` (`direct_routes.claude_model`) — the same
@@ -191,14 +191,14 @@ class RetryingLiteLlm(LiteLlm):
     # (`model_config.chat_agent_model`).
     _failover_enabled: bool = PrivateAttr(default=True)
     # The direct Gemini route tried before this model's own (`gemini_direct`); set only
-    # on the chat agent model with a Gemini key (`fast_models.chat_agent_model`).
+    # on a Google model with a Gemini key.
     _direct: Optional[gemini_direct.DirectGemini] = PrivateAttr(default=None)
     # A local run on a subscription (`services/llm/local_ai`): the tier its calls take there
     # (writing | chat | fast, set where each agent is built) and the engine a model built for a
     # slug pins (a provider, or local_ai.API for an API model named); None follows the turn's.
     _tier: Optional[str] = PrivateAttr(default=None)
     _engine: Optional[str] = PrivateAttr(default=None)
-    # The bridge's writer a subscription row's model pins (Sonnet, Astra; None, the provider's own).
+    # The bridge's name for the model a subscription row pins (Opus, Astra…; None, the provider's own).
     _writer: Optional[str] = PrivateAttr(default=None)
 
     def __init__(
@@ -277,7 +277,7 @@ class RetryingLiteLlm(LiteLlm):
             if gemini_direct.spent():
                 fallback = gemini_direct.COOLDOWN_REASON
             else:
-                route = _Route(self._direct.llm, gemini_direct.DIRECT_ROUTE)
+                route = _Route(self._direct.llm, self._direct.route)
                 route_start = time.monotonic()
                 yielded = False
                 try:

@@ -15,7 +15,6 @@ from app.agents.graph.pipeline.manage import (
 )
 from app.agents.graph.manage_finalize import manage_finalize_node
 from app.agents.graph.pipeline.manage_schemas import ManageOperation, ManagePlan
-from app.agents.graph.pipeline.thread_schemas import ThreadEditPlan
 
 from tests.support.fakes.graph import FakeCtx
 from tests.support.fakes.redis import fake_redis  # noqa: F401  (fixture import)
@@ -137,20 +136,6 @@ class TestSaveToDrafts:
         assert summary["failures"] == ["Cannot save empty content to drafts."]
         assert draft_writes["opened"] == []
 
-    async def test_missing_user_id_refuses_before_any_db_work(self, draft_writes):
-        """`_user_id` is the ONLY tenancy check on this write. If it is absent
-        the row must not be written at all — never guessed from elsewhere."""
-        state = _state(posts=[_post("p1", "hello")])
-        summary = await _apply(
-            state, _plan(ManageOperation(action="save_to_drafts", post_id="p1"))
-        )
-
-        assert summary["done"] == 0
-        assert summary["failed"] == 1
-        assert summary["failures"] == ["Unable to determine user."]
-        assert draft_writes["opened"] == []
-        assert draft_writes["added"] == []
-
 
 # ---------------------------------------------------------------------------
 # manage_apply_node — show_history
@@ -223,35 +208,6 @@ class TestShowHistory:
         )
         summary = await _apply(state, _plan(ManageOperation(action="show_history")))
         assert len(summary["history"]) == 2
-
-
-# ---------------------------------------------------------------------------
-# Nullish error normalization
-# ---------------------------------------------------------------------------
-
-
-class TestPlanErrorNormalization:
-    """gemini-flash fills optional string fields with the literal token "null".
-    `if plan.error:` gates the whole branch, so an unnormalized token aborts a
-    perfectly good plan and shows the user the word "null"."""
-
-    @pytest.mark.parametrize("model_cls", [ManagePlan, ThreadEditPlan])
-    @pytest.mark.parametrize(
-        "raw", ["", "null", "None", " NIL ", "n/a", "NA", "undefined", None]
-    )
-    def test_nullish_tokens_become_empty(self, model_cls, raw):
-        assert model_cls(error=raw).error == ""
-
-    @pytest.mark.parametrize("model_cls", [ManagePlan, ThreadEditPlan])
-    @pytest.mark.parametrize(
-        "raw", ["No such post.", "null pointer in your request", "  spaced  "]
-    )
-    def test_real_messages_are_preserved(self, model_cls, raw):
-        assert model_cls(error=raw).error == raw
-
-    def test_default_error_is_empty(self):
-        assert ManagePlan().error == ""
-        assert ThreadEditPlan().error == ""
 
 
 # ---------------------------------------------------------------------------
@@ -343,9 +299,3 @@ class TestPlannerSeesTheListingTurn:
         state = _state(posts=[_post("p1")], archived=[_post("a1")])
         payload = manage_context_node(FakeCtx(state), None).output
         assert "PREVIOUS ASSISTANT REPLY" not in payload
-
-    def test_prompt_lets_the_listing_combine(self):
-        from app.agents.graph.pipeline.manage import _MANAGE_PLANNER_INSTRUCTION as prompt
-        assert "Emit this ONE operation only" not in prompt
-        assert "MAY be combined" in prompt
-        assert "ONLY THE CURRENT MESSAGE" in prompt

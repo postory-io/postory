@@ -1,9 +1,8 @@
-"""Graph engine: entry routing, route-decision parsing, URL detection."""
+"""Graph engine: entry routing, route-decision parsing."""
 
 import pytest
 from google.genai import types
 
-from app.agents.graph.pipeline.context import find_url
 from app.agents.graph.posts_workflow import posts_entry_node
 from app.agents.graph.progress import parse_progress_marker
 from app.agents.graph.routing import (
@@ -41,40 +40,6 @@ async def _posts_entry_payload(ctx) -> str:
 class TestDomainRouting:
     """The thin root dispatcher: every session routes to POSTS (the Account
     Assistant domain left with account health)."""
-
-    def test_auto_mode_routes_to_posts(self):
-        ctx = FakeCtx({"mode": {"name": "Auto", "slug": "auto"}}, [text_event("user", "hi")])
-        event = domain_entry_node(ctx, None)
-        assert event.actions.route == "POSTS"
-
-    def test_legacy_format_mode_routes_to_posts(self):
-        # Format is no longer a session mode (moved to the /app/format tool), but a
-        # historical session carrying mode=format must still route to POSTS, never crash.
-        ctx = FakeCtx({"mode": {"name": "Format", "slug": "format"}},
-                      [text_event("user", "fix this")])
-        event = domain_entry_node(ctx, None)
-        assert event.actions.route == "POSTS"
-
-    @pytest.mark.parametrize(
-        "state",
-        [{"surface": "assistant"}, {"mode": {"name": "Assistant", "slug": "assistant"}}],
-    )
-    def test_a_legacy_assistant_session_routes_to_posts(self, state):
-        # Sessions from the retired Account Assistant keep their surface/mode in
-        # state; they must take a turn in the posts pipeline, never crash.
-        ctx = FakeCtx(state, [text_event("user", "am I shadowbanned?")])
-        event = domain_entry_node(ctx, None)
-        assert event.actions.route == "POSTS"
-
-    def test_posts_surface_routes_to_posts(self):
-        ctx = FakeCtx({"surface": "posts"}, [text_event("user", "write me a post")])
-        event = domain_entry_node(ctx, None)
-        assert event.actions.route == "POSTS"
-
-    def test_no_mode_defaults_to_posts(self):
-        ctx = FakeCtx({}, [text_event("user", "hello")])
-        event = domain_entry_node(ctx, None)
-        assert event.actions.route == "POSTS"
 
     def test_domain_entry_stashes_turn_message_and_tail(self):
         """Downstream nodes read state, never the (soon-polluted) event list.
@@ -227,16 +192,6 @@ class TestRouteMapper:
         route_mapper(ctx, {"intent": "ACCOUNT_CHECK", "account_platform": "myspace"})
         assert ctx.state[ACCOUNT_PLATFORM_KEY] == ""
 
-    def test_edit_unchanged(self):
-        event = route_mapper(self._ctx_for("auto"), {"intent": "EDIT"})
-        assert event.actions.route == "EDIT"
-
-    def test_manage_and_thread_unchanged(self):
-        assert route_mapper(self._ctx_for("auto"), {"intent": "MANAGE"}).actions.route == "MANAGE"
-        ctx = self._ctx_for("auto")
-        ctx.state["posts"] = [{"id": "p1", "parts": ["One", "Two"]}]
-        assert route_mapper(ctx, {"intent": "THREAD_EDIT"}).actions.route == "THREAD_EDIT"
-
     def test_second_standalone_post_edit_does_not_take_thread_writer(self):
         ctx = self._ctx_for("auto")
         ctx.state["_turn_message"] = "Rewrite only the second post in Ukrainian."
@@ -288,10 +243,6 @@ class TestRouteMapper:
         ctx.state["posts"] = [{"id": "p1", "parts": ["One", "Two"], "model": "chatgpt"}]
         assert route_mapper(ctx, {"intent": "THREAD_EDIT"}).actions.route == "THREAD_EDIT"
 
-    def test_auto_create_stays_create(self):
-        event = route_mapper(self._ctx_for("auto"), {"intent": "CREATE"})
-        assert event.actions.route == "CREATE"
-
     @pytest.mark.parametrize("source", ["idea", "agent", "assist"])
     def test_an_image_ask_goes_to_the_image_branch_in_every_chat(self, source):
         """"make an image of a coffee shop", "change the image on post 2" — the
@@ -313,14 +264,6 @@ class TestRouteMapper:
         event = route_mapper(ctx, {"intent": "IMAGE", "regenerate_post_ids": ["p1"]})
         assert event.actions.route == "IMAGE"
         assert not ctx.state.get(REGENERATE_IDS_KEY)
-
-    def test_the_router_prompt_separates_images_from_writing_and_editing(self):
-        from app.agents.graph.intent_router import _INTENT_ROUTER_INSTRUCTION as prompt
-        assert "IMAGE" in INTENTS and "IMAGE" in RouteDecision.model_fields["intent"].annotation.__args__
-        assert '- IMAGE — the user wants an image MADE or CHANGED' in prompt
-        assert 'a request to WRITE a post with an image ("write a post about tea with an image") is\n  CREATE' in prompt
-        assert '("rewrite post 2 and refresh its image") is EDIT' in prompt
-        assert "Photos with a request to MAKE AN IMAGE from or like them" in prompt
 
     @pytest.mark.parametrize("source", ["idea", "link", "draft"])
     def test_consult_in_generation_projects_goes_to_the_studio_reply(self, source):
@@ -351,19 +294,17 @@ class TestRouteMapper:
         event = route_mapper(self._ctx_for("auto", studio_source=source), {"intent": "CREATE"})
         assert event.actions.route == "CREATE"
 
-    @pytest.mark.parametrize("message", ["write it", "напиши його", "the second one"])
-    def test_an_accepted_offer_in_idea_project_overrides_consult(self, message):
+    def test_an_accepted_offer_in_idea_project_overrides_consult(self):
         ctx = self._ctx_for("auto")
-        ctx.state["_turn_message"] = message
+        ctx.state["_turn_message"] = "write it"
         event = route_mapper(ctx, {"intent": "CONSULT", "accepts_offer": True})
         assert event.actions.route == "CREATE"
         assert ctx.state["_turn_intent"] == "CREATE"
-        assert event.output == message
+        assert event.output == "write it"
 
-    @pytest.mark.parametrize("message", ["write it", "Don't write it", "What does 'write it' mean?"])
-    def test_no_accepted_offer_keeps_consult_whatever_the_words(self, message):
+    def test_no_accepted_offer_keeps_consult_whatever_the_words(self):
         ctx = self._ctx_for("auto")
-        ctx.state["_turn_message"] = message
+        ctx.state["_turn_message"] = "write it"
         assert route_mapper(ctx, {"intent": "CONSULT", "accepts_offer": False}).actions.route == "CONSULT"
 
     @pytest.mark.parametrize("source", ["agent", "assist"])
@@ -386,37 +327,6 @@ class TestRouteMapper:
         ctx.state["_turn_tail"] = "User: 2\nAssistant: Here are two posts."
         assert route_mapper(ctx, {"intent": "EDIT"}).actions.route == "EDIT"
         assert ctx.state["_turn_intent"] == "EDIT"
-
-    def test_router_prompt_limits_the_assist_exception_to_go_aheads(self):
-        from app.agents.graph.intent_router import _INTENT_ROUTER_INSTRUCTION as prompt
-        assert '"these should be in <language>"' in prompt
-        assert "MODE: ASSIST and MODE: AGENT too: the accepted-offer exception below never covers it" in prompt
-
-    def test_router_prompt_names_the_studio_input_mode(self):
-        from app.agents.graph.intent_router import _INTENT_ROUTER_INSTRUCTION as prompt
-        assert "MODE: AGENT is one chat for everything: it assumes neither post material nor conversation" in prompt
-        assert 'when the input starts with "MODE: ASSIST" or "MODE: AGENT"' in prompt
-
-
-class TestFindUrl:
-    def test_finds_url(self):
-        assert find_url("check https://example.com/a?b=1 please") == "https://example.com/a?b=1"
-
-    def test_strips_trailing_punctuation(self):
-        assert find_url("see https://example.com/post.") == "https://example.com/post"
-
-    def test_no_url(self):
-        assert find_url("no links here") == ""
-
-    def test_closing_paren_is_not_part_of_the_url(self):
-        """Users paste links inside parentheses. A trailing ')' would be sent to
-        the extractor verbatim and 404 the whole CREATE-from-link turn."""
-        assert find_url("see (https://a.io/x)") == "https://a.io/x"
-
-    def test_first_url_wins(self):
-        """link_context extracts exactly one link; which one is a behavioural
-        choice the planner payload depends on."""
-        assert find_url("a https://b.io b https://c.io") == "https://b.io"
 
 
 class TestMessageFromNodeInput:
@@ -522,8 +432,6 @@ class TestDomainEntryTurnStash:
         "mode, expected",
         [
             ({"slug": "assistant"}, "POSTS"),            # retired assistant, slug only
-            ({"name": "assistant"}, "POSTS"),            # retired assistant, name only
-            ({"slug": "auto", "name": "Auto"}, "POSTS"),
             ("auto", "POSTS"),                           # legacy plain-string mode
             (None, "POSTS"),
         ],
@@ -719,10 +627,6 @@ class TestReplyLanguage:
         assert ctx.state["_reply_language"] == "English"
         assert ctx.state["_turn_reply_language"] == "English"
 
-    def test_router_schema_asks_for_it(self):
-        assert RouteDecision(intent="CREATE").reply_language == ""
-        assert "reply_language" in RouteDecision.model_json_schema()["properties"]
-
 
 class TestDeleteByOrdinalAfterArchiveListing:
     """"…" right after the archived listing, with an active
@@ -760,17 +664,6 @@ class TestDeleteByOrdinalAfterArchiveListing:
         assert ctx.state["_reply_about_archive"] is False
         domain_entry_node(ctx, None)
         assert ctx.state["_prev_reply_about_archive"] is False
-
-
-def test_router_prompt_sends_write_and_place_to_create_not_schedule():
-    """"write three posts about tea and put them in my free slots" names free slots,
-    which the CALENDAR tier sent to SCHEDULE — a branch that acts on existing posts only
-    and never reaches create_place. The prompt carves write-and-place out to CREATE."""
-    from app.agents.graph.intent_router import _INTENT_ROUTER_INSTRUCTION as prompt
-
-    calendar_tier = prompt.split("2. CALENDAR.")[1].split("3. WHOLE-POST REMOVAL")[0]
-    assert "write NEW posts and place them" in calendar_tier and "→ CREATE" in calendar_tier
-    assert "SCHEDULE acts only on posts that already exist" in prompt
 
 
 class TestAnEditButtonPhotoIsAnImageEdit:

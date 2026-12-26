@@ -79,7 +79,7 @@ export function ToolSourceChip({ toolName, modelNames, isActive, failed, load, s
           {state === "failed" && (
             <p className="text-block-text">
               {intl.formatMessage({ id: "chat.tool_source.failed", defaultMessage: "Couldn't load this." })}{" "}
-              <button type="button" onClick={read} className="cursor-pointer underline underline-offset-2">
+              <button type="button" onClick={read} className="tap-target cursor-pointer underline underline-offset-2">
                 {intl.formatMessage({ id: "chat.tool_source.retry", defaultMessage: "Try again" })}
               </button>
             </p>

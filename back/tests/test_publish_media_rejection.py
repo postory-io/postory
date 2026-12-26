@@ -232,6 +232,72 @@ async def test_x_media_failed_state_is_terminal_4xx(mock_http):
     assert excinfo.value.detail == "X media processing failed: InvalidMedia"
 
 
+PENDING = {"state": "in_progress", "check_after_secs": 1}
+
+
+async def _upload_x_video(mock_http, monkeypatch, *answers):
+    """Upload one X video whose STATUS checks answer ``answers`` in turn, the last one for good:
+    a status code, or the ``processing_info`` of a 200. Returns ``(media id, checks made)``."""
+    from app.services import x_connector_media
+
+    async def _no_sleep(_secs):
+        return None
+
+    monkeypatch.setattr(x_connector_media.asyncio, "sleep", _no_sleep)
+    mock_http.post(f"{X_MEDIA_UPLOAD_URL}/initialize").respond(200, json={"data": {"id": "m-1"}})
+    mock_http.post(f"{X_MEDIA_UPLOAD_URL}/m-1/append").respond(204)
+    mock_http.post(f"{X_MEDIA_UPLOAD_URL}/m-1/finalize").respond(
+        200, json={"data": {"id": "m-1", "processing_info": PENDING}},
+    )
+    left = list(answers)
+
+    def _status(_request):
+        answer = left.pop(0) if len(left) > 1 else left[0]
+        if isinstance(answer, int):
+            return httpx.Response(answer, json={"title": "no"})
+        return httpx.Response(200, json={"data": {"id": "m-1", "processing_info": answer}})
+
+    route = mock_http.get(X_MEDIA_UPLOAD_URL).mock(side_effect=_status)
+    async with httpx.AsyncClient() as client:
+        try:
+            media_id = await x_connector_media._upload_media_to_x(client, "tok", b"video", "video/mp4", "tweet_video")
+        except HTTPException as exc:
+            return exc, route.call_count
+    return media_id, route.call_count
+
+
+@pytest.mark.parametrize("missed", [503, 429])
+async def test_x_media_waits_out_a_status_check_that_said_nothing(mock_http, monkeypatch, missed):
+    done = await _upload_x_video(mock_http, monkeypatch, missed, PENDING, missed, missed, {"state": "succeeded"})
+    assert done == ("m-1", 5)
+
+
+async def test_x_media_lasting_status_outage_is_a_retryable_502(mock_http, monkeypatch):
+    exc, checks = await _upload_x_video(mock_http, monkeypatch, 503)
+    assert (exc.status_code, checks) == (502, 3)
+    assert "X status 503" in exc.detail
+
+
+async def test_x_media_status_on_a_dead_grant_asks_for_a_reconnect(mock_http, monkeypatch):
+    from app.services.x_connector_media import MEDIA_AUTH_DETAIL
+
+    exc, checks = await _upload_x_video(mock_http, monkeypatch, 401)
+    assert (exc.status_code, exc.detail, checks) == (401, MEDIA_AUTH_DETAIL, 1)
+
+
+@pytest.mark.parametrize("last,outcome", [
+    ({"state": "succeeded"}, "m-1"),
+    ({"state": "failed", "error": {"message": "InvalidMedia"}}, 422),
+    (PENDING, 502),
+    (503, 502),
+])
+async def test_x_media_last_status_answer_decides(mock_http, monkeypatch, last, outcome):
+    from app.services.x_connector_media import STATUS_ROUNDS
+
+    done, checks = await _upload_x_video(mock_http, monkeypatch, *[PENDING] * (STATUS_ROUNDS - 1), last)
+    assert (getattr(done, "status_code", done), checks) == (outcome, STATUS_ROUNDS)
+
+
 async def test_x_media_init_5xx_is_a_retryable_502_logged_at_warning(mock_http, caplog):
     """X's 503 on initialize raises the publisher's retryable 502;
     the connector's own line is WARNING, so the publisher alone decides the level."""

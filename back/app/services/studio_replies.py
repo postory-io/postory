@@ -112,7 +112,7 @@ def _received_row(db: Session, user: User, ref: str, connection_id=None):
         query = query.filter(XReceivedReply.social_connection_id == connection_id)
     from app.services.plan_limits import paused_connection_ids
 
-    paused = paused_connection_ids(db, user.id)  # a channel paused until paid for is none of theirs
+    paused = paused_connection_ids(db, user.id)  # a channel paused past the plan's channels is none of theirs
     if paused:
         query = query.filter(SocialConnection.id.notin_(paused))
     rows = query.all()

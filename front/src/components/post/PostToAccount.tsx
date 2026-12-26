@@ -1,6 +1,7 @@
 "use client"
 
 import { PublishPriceNote } from "@/components/post/PublishCostText"
+import { TikTokDeclaration } from "@/components/post/TikTokDeclaration"
 import { usePublicationPrice } from "@/components/post/usePublicationPrice"
 import { publicationCost } from "@/lib/publicationCost"
 import type { ComponentProps, ReactNode } from "react"
@@ -119,8 +120,11 @@ export function PostToAccountDialog({
   priceReady = true,
   priceReadFailed = false,
   onRetryPrice,
+  branded = false,
 }: {
   connector: ConnectorResponse | null
+  /** The post is a paid partnership on TikTok (`isBranded`). */
+  branded?: boolean
   /** The first post as it goes out to this account: a link in it costs extra on X. */
   rootText?: string
   /** How many posts go out: on X a thread's parts each count. */
@@ -170,6 +174,7 @@ export function PostToAccountDialog({
             )}
           </AlertDialogDescription>
           <PublishPriceNote total={total} failed={failed || !!priceReadFailed} onRetry={() => { retry(); onRetryPrice?.() }} />
+          {connector?.platform === "tiktok" && <TikTokDeclaration branded={branded} />}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isLoading}>

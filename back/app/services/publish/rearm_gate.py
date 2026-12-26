@@ -50,8 +50,9 @@ def gate_publish_now(db: Session, user: User, sp: ScheduledPost) -> None:
     plan_limits.require_connection_active(db, user, conn.id)
     if sp.mode == "reminder":
         # Publish now turns this reminder into a new automatic delivery.
-        from app.services.networks.registry import require_publishing_enabled
+        from app.services.networks.registry import require_network_available, require_publishing_enabled
 
+        require_network_available(user, conn.platform)
         require_publishing_enabled(conn.platform)
     # 409 with the structured x_reauth_required code the FE maps to the X
     # migration modal. No-op for non-X / already-OAuth2 accounts.

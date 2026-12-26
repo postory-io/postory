@@ -107,7 +107,7 @@ function KeyFields({ entry, onSubmit, onCancel }: {
             href={entry.key_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex w-fit items-center gap-1 text-sm font-medium text-spot-text hover:underline"
+            className="tap-target inline-flex w-fit items-center gap-1 text-sm font-medium text-spot-text hover:underline"
             data-testid="tool-connector-key-link"
           >
             {intl.formatMessage({ id: "tool_connectors.key_connect.get_key", defaultMessage: "Create a key in your {name} account" }, { name: entry.name })}

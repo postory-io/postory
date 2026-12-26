@@ -1,4 +1,6 @@
 import type { IntlShape } from "react-intl"
+import { fileChangedText } from "@/lib/apiErrorText"
+import { FileChangedError } from "@/lib/fileChanged"
 import { ApiError } from "@/services/api"
 import { ALLOWED_IMAGE_TYPES, MAX_DOCUMENT_SIZE, MAX_IMAGE_SIZE } from "@/lib/mediaTypes"
 
@@ -27,6 +29,7 @@ export function localDocumentRefusal(file: File): LocalRefusal | null {
 
 /** A failed upload the user may try again: a network blip or a server fault, never a refusal of the file. */
 export function isRetryableUpload(err: unknown): boolean {
+  if (err instanceof FileChangedError) return false
   if (!(err instanceof ApiError)) return true
   if (err.code === "chat_photo_timeout" || err.code === "upload_not_found") return true
   return !err.code && (err.status >= 500 || err.status === 429 || err.status === 0)
@@ -38,6 +41,8 @@ export function photoRefusalMessage(reason: LocalRefusal | unknown, formatMessag
   const code = reason === "heic" || reason === "type" || reason === "too_large" || reason === "document_too_large"
     ? reason
     : reason instanceof ApiError ? reason.code : null
+  const changed = fileChangedText(reason, { formatMessage })
+  if (changed) return changed
   switch (code) {
     case "heic":
       return formatMessage({ id: "chat.attach.error_heic", defaultMessage: "A HEIC photo can't be attached. Save it as JPEG first." })

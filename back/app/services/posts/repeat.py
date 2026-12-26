@@ -2,8 +2,9 @@
 
 A series is its **origin**: a scheduled or published post with
 ``repeat_interval`` set from the web, MCP's ``set_repeat`` or ``/api/v1``.
-Its occurrences fall at ``anchor + k × interval`` (k ≥ 1), the anchor being the
-origin's own delivery time; each one becomes a fresh copy of the origin —
+Its occurrences fall at ``anchor + k × interval`` (k ≥ 1) on the user's own clock
+(``calendar_timezone.user_zone``: 09:00 stays 09:00 over a clock change), the
+anchor being the origin's own delivery time; each one becomes a fresh copy of the origin —
 parts, per-part delays, per-account settings, first comment, media, labels — scheduled
 through ``publish/schedule.schedule_post`` for the origin's accounts, each at
 the same offset from the anchor as on the origin, in the same mode. Rows of one
@@ -18,7 +19,8 @@ occurrence. Missed occurrences are skipped, never back-filled. A copy that
 could not be scheduled stays a draft in the calendar, and the series pauses
 until the user schedules or deletes it, so a broken account does not pile up
 one draft per interval; so does a copy whose media did not all copy (never a
-text-only publish of a post with attachments). The origin's media is kept past
+text-only publish of a post with attachments). The user is told once per such
+copy (:func:`_tell_paused`), and the state names it (``paused_by_post_id``). The origin's media is kept past
 its retention window while the series runs (``media_cleanup``). Clearing the
 interval (or deleting the origin) stops future copies; copies already made stay.
 
@@ -42,12 +44,11 @@ takes it over (the grant is cleared).
 
 from __future__ import annotations
 
-import copy as _copy
 import logging
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Iterable, Optional, Sequence
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from dateutil.relativedelta import relativedelta
 from fastapi import HTTPException, status
@@ -62,6 +63,7 @@ from app.models.social_connection import SocialConnection
 from app.models.user import User
 from app.schemas.scheduled_post import LATEST_SCHEDULED_AT
 from app.services import publish_failure_codes as failure_codes
+from app.services.calendar_timezone import user_zone
 from app.services.cloud_accounts import on_cloud
 from app.services.coded_http_error import CodedHTTPException
 
@@ -83,6 +85,10 @@ SPAWN_HORIZON = timedelta(hours=24)
 #: An occurrence closer than this is skipped — the schedule must stay
 #: cancellable (the same floor as an AI app's ``MCP_MIN_LEAD``).
 MIN_LEAD = timedelta(minutes=2)
+#: How long past the latest copied occurrence the next one must be. The saved zone
+#: follows the browser and a clock change moves an occurrence, so the one already
+#: copied can come up again an hour later, which the unique index does not see.
+SPAWN_GAP = timedelta(hours=12)
 
 #: The origin's delivery rows that define the series' accounts and anchor.
 #: A cancelled or skipped row is an account the user took off the post — but for one
@@ -125,9 +131,12 @@ class RepeatState:
     post_id: UUID
     interval: Optional[str]
     until: Optional[datetime]
+    #: None while the series is paused: nothing goes out until it goes on.
     next_occurrence_at: Optional[datetime]
     #: Set when this post is one occurrence of a series: its origin.
     source_post_id: Optional[UUID]
+    #: The unscheduled copy the series waits on, until it is scheduled or deleted.
+    paused_by_post_id: Optional[UUID] = None
     warnings: list[RepeatWarning] = field(default_factory=list)
 
 
@@ -148,26 +157,42 @@ def _utc(at: datetime) -> datetime:
     return at.replace(tzinfo=timezone.utc) if at.tzinfo is None else at
 
 
-def next_occurrence(anchor: datetime, interval: str, *, after: datetime) -> Optional[datetime]:
-    """The first ``anchor + k × interval`` (k ≥ 1) strictly after ``after``, or
+def next_occurrence(
+    anchor: datetime, interval: str, *, after: datetime, zone: tzinfo = timezone.utc
+) -> Optional[datetime]:
+    """The first ``anchor + k × interval`` (k ≥ 1) strictly after ``after``, in UTC, or
     None when it would fall past year 9999 (the series has no next copy).
 
-    Counted from the anchor every time, so a monthly series on the 31st does not
-    drift to the 28th after February.
+    Stepped on ``zone``'s wall clock, so the local hour holds over a clock change
+    (an hour the change skips is the hour after it). Counted from the anchor every
+    time, so a monthly series on the 31st does not drift to the 28th after February.
     """
     anchor, after = _utc(anchor), _utc(after)
     step = _STEP[interval]
-    k = 1
     try:
-        if interval != "1m":  # a fixed length: jump straight to the right k
-            length = anchor + step - anchor
-            if after > anchor:
-                k = max(1, int((after - anchor) / length))
-        while anchor + step * k <= after:
+        wall = anchor.astimezone(zone).replace(tzinfo=None, fold=0)
+
+        def at(k: int) -> datetime:
+            return (wall + step * k).replace(tzinfo=zone).astimezone(timezone.utc)
+
+        k = 1
+        if interval != "1m" and after > anchor:
+            # A fixed length: jump close to the right k, one short for what the zone's offset moved.
+            k = max(1, int((after - anchor) / (wall + step - wall)) - 1)
+        while at(k) <= after:
             k += 1
-        return anchor + step * k
+        return at(k)
     except (OverflowError, ValueError):
         return None
+
+
+def _after(post: Post, now: datetime) -> datetime:
+    """The moment the series' next occurrence must come after: ``MIN_LEAD`` from now,
+    and :data:`SPAWN_GAP` past the latest one copied."""
+    after = now + MIN_LEAD
+    if post.repeat_last_spawned_at is not None:
+        after = max(after, _utc(post.repeat_last_spawned_at) + SPAWN_GAP)
+    return after
 
 
 # --------------------------------------------------------------------------- #
@@ -267,7 +292,7 @@ def _series_accounts(db: Session, origin: Post) -> tuple[Optional[datetime], lis
 
 
 def _upcoming(
-    origin: Post, anchor: Optional[datetime], now: datetime, accounts: Sequence[_Account] = ()
+    origin: Post, anchor: Optional[datetime], now: datetime, accounts: Sequence[_Account], zone: tzinfo
 ) -> Optional[datetime]:
     """The series' next occurrence not yet copied, or None (no series, or ended).
 
@@ -275,10 +300,7 @@ def _upcoming(
     past the date range: a copy is made whole or not at all."""
     if origin.repeat_interval not in _STEP or anchor is None:
         return None
-    after = now + MIN_LEAD
-    if origin.repeat_last_spawned_at is not None:
-        after = max(after, _utc(origin.repeat_last_spawned_at))
-    upcoming = next_occurrence(anchor, origin.repeat_interval, after=after)
+    upcoming = next_occurrence(anchor, origin.repeat_interval, after=_after(origin, now), zone=zone)
     if upcoming is None:
         return None
     if origin.repeat_until is not None and upcoming > _utc(origin.repeat_until):
@@ -303,21 +325,25 @@ def _owned_post(db: Session, user: User, post_id: UUID) -> Post:
     return post
 
 
-def _state(db: Session, post: Post, now: datetime) -> RepeatState:
+def _state(db: Session, user: User, post: Post, now: datetime) -> RepeatState:
     anchor, accounts = _series_accounts(db, post) if post.repeat_interval else (None, [])
+    upcoming = _upcoming(post, anchor, now, accounts, user_zone(user)[1])
+    # A series with nothing left to copy has ended, whatever its last copy is.
+    paused_by = _paused(db, post) if upcoming is not None else None
     return RepeatState(
         post_id=post.id,
         interval=post.repeat_interval,
         until=post.repeat_until,
-        next_occurrence_at=_upcoming(post, anchor, now, accounts),
+        next_occurrence_at=None if paused_by else upcoming,
         source_post_id=post.repeat_source_id,
+        paused_by_post_id=paused_by,
         warnings=_warnings(accounts),
     )
 
 
 def repeat_state(db: Session, user: User, post_id: UUID, *, now: Optional[datetime] = None) -> RepeatState:
     """The post's repeat: its interval, end, next occurrence and warnings."""
-    return _state(db, _owned_post(db, user, post_id), now or datetime.now(timezone.utc))
+    return _state(db, user, _owned_post(db, user, post_id), now or datetime.now(timezone.utc))
 
 
 def set_repeat(
@@ -335,6 +361,7 @@ def set_repeat(
     ``grant_id``: the AI app or API key setting it (None: the user in the web
     app, who takes over a series an app set)."""
     now = now or datetime.now(timezone.utc)
+    zone = user_zone(user)[1]
     from app.plans import FEATURE_REPEAT_POSTS
     from app.services.plan_limits import plan_features
 
@@ -366,10 +393,7 @@ def set_repeat(
         )
     if until is not None:
         # An end before the first copy would make a series that never repeats.
-        after = now + MIN_LEAD
-        if post.repeat_last_spawned_at is not None:
-            after = max(after, _utc(post.repeat_last_spawned_at))
-        first = next_occurrence(anchor, interval, after=after)
+        first = next_occurrence(anchor, interval, after=_after(post, now), zone=zone)
         if first is None or first > _utc(until):
             raise CodedHTTPException(
                 status.HTTP_400_BAD_REQUEST,
@@ -382,14 +406,7 @@ def set_repeat(
     post.repeat_mcp_grant_id = grant_id
     db.commit()
     db.refresh(post)
-    return RepeatState(
-        post_id=post.id,
-        interval=post.repeat_interval,
-        until=post.repeat_until,
-        next_occurrence_at=_upcoming(post, anchor, now, accounts),
-        source_post_id=None,
-        warnings=_warnings(accounts),
-    )
+    return _state(db, user, post, now)
 
 
 def clear_repeat(db: Session, user: User, post_id: UUID, *, now: Optional[datetime] = None) -> RepeatState:
@@ -400,7 +417,7 @@ def clear_repeat(db: Session, user: User, post_id: UUID, *, now: Optional[dateti
     post.repeat_mcp_grant_id = None
     db.commit()
     db.refresh(post)
-    return _state(db, post, now or datetime.now(timezone.utc))
+    return _state(db, user, post, now or datetime.now(timezone.utc))
 
 
 def stop_grant_series(db: Session, user_id: UUID, grant_id: UUID) -> int:
@@ -425,8 +442,8 @@ def stop_grant_series(db: Session, user_id: UUID, grant_id: UUID) -> int:
 # --------------------------------------------------------------------------- #
 # spawning
 # --------------------------------------------------------------------------- #
-def _paused(db: Session, origin: Post) -> bool:
-    """True while the series' latest copy is a draft that never got scheduled."""
+def _paused(db: Session, origin: Post) -> Optional[UUID]:
+    """The series' latest copy while it is a draft with no delivery: the one the series waits on."""
     latest = (
         db.query(Post.id, Post.status)
         .filter(Post.repeat_source_id == origin.id)
@@ -434,9 +451,9 @@ def _paused(db: Session, origin: Post) -> bool:
         .first()
     )
     if latest is None or latest.status != "draft":
-        return False
+        return None
     has_rows = db.query(ScheduledPost.id).filter(ScheduledPost.post_id == latest.id).first()
-    return has_rows is None
+    return latest.id if has_rows is None else None
 
 
 def _make_copy(db: Session, origin: Post, occurrence: datetime, *, with_plug: bool = True) -> Post:
@@ -444,49 +461,15 @@ def _make_copy(db: Session, origin: Post, occurrence: datetime, *, with_plug: bo
 
     ``with_plug`` False: the copy takes no Auto-plug (the app that set the
     origin's may no longer publish, and its removal has not reached the origin yet)."""
-    from app.schemas.post import PartInput
-    from app.services.post_labels import copy_labels
+    from .copying import copy_post
 
-    from .ownership import load_connection
-    from .parts import apply_thread_parts
-
-    connection = load_connection(db, origin.user_id, origin.social_connection_id)
-    src_segs = sorted(origin.segments, key=lambda s: s.position)
-    parts = [PartInput(content=origin.content or "")]
-    parts += [PartInput(content=seg.content or "") for seg in src_segs]
-    copy = Post(
-        id=uuid4(),
-        user_id=origin.user_id,
-        content=parts[0].content,
-        status="draft",
-        model=origin.model,
-        social_connection_id=connection.id if connection else None,
-        main_account_gone=origin.main_account_gone,
-        topic_tag=origin.topic_tag,
-        community_id=origin.community_id,
-        share_with_followers=origin.share_with_followers,
-        is_ghost=bool(origin.is_ghost),
-        per_connection_settings=_copy.deepcopy(origin.per_connection_settings or {}),
-        first_comment=origin.first_comment,
-        first_comment_delay_seconds=origin.first_comment_delay_seconds,
-        plug_min_likes=origin.plug_min_likes if with_plug else None,
-        plug_window_minutes=origin.plug_window_minutes if with_plug else None,
-        plug_reply=origin.plug_reply if with_plug else None,
-        plug_repost=bool(origin.plug_repost) if with_plug else False,
-        # The plug's owner rides with the plug: an app's plug stays that app's.
-        plug_mcp_grant_id=origin.plug_mcp_grant_id if with_plug else None,
+    copy, _segments = copy_post(
+        db, origin, with_plug=with_plug,
         event_date=occurrence,
         created_via=CREATED_VIA_REPEAT,
         repeat_source_id=origin.id,
         repeat_occurrence_at=occurrence,
     )
-    db.add(copy)
-    apply_thread_parts(db, copy, parts, origin.user_id)
-    db.flush()
-    for src_seg, dst_seg in zip(src_segs, sorted(copy.segments, key=lambda s: s.position)):
-        dst_seg.delay_seconds = src_seg.delay_seconds
-    # The series' labels too: a copy is filed where its origin is, like a duplicate.
-    copy_labels(db, origin.id, copy.id)
     return copy
 
 
@@ -573,9 +556,10 @@ def hold_delivery_grant(db: Session, user: User, grant_id: UUID) -> None:
 def _schedule_copy(
     db: Session, user: User, copy_id: UUID, occurrence: datetime, accounts: list[_Account],
     grant_id: Optional[UUID] = None,
-) -> bool:
+) -> Optional[str]:
     """Schedule the copy for the series' accounts, one ``schedule_post`` per mode
-    (a grant's series: per auto-publish account, ``grant_batches``).
+    (a grant's series: per auto-publish account, ``grant_batches``). None when it
+    is scheduled, else why not: the refusal's own code (:func:`_failure_code`).
 
     All or nothing: each ``schedule_post`` commits, so when a later mode is
     refused the rows an earlier one made are taken back (``unschedule_post``)
@@ -622,8 +606,56 @@ def _schedule_copy(
                 "detail": getattr(exc, "detail", None),
             },
         )
-        return False
-    return True
+        return _failure_code(exc)
+    return None
+
+
+def _failure_code(exc: Exception) -> str:
+    """The refusal's machine code; ``refused`` for one that has none, ``error`` for a crash."""
+    if isinstance(exc, GrantRefused):
+        return exc.detail
+    code = getattr(exc, "code", None)
+    if isinstance(code, str) and code:
+        return code
+    return "refused" if getattr(exc, "status_code", None) is not None else "error"
+
+
+def _tell_paused(db: Session, origin_id: UUID, copy_id: UUID, reason: str) -> None:
+    """Tell the user their series waits on the copy just left as a draft: one
+    notification per copy, linking to it. Best effort, after the copy's commit
+    and outside the origin's lock (``upsert`` commits): it never raises.
+
+    Decided by what is stored now, not by ``reason``: a series the user or a
+    revoke stopped meanwhile, or whose copy is no longer waiting, says nothing."""
+    from app.services import notifications
+    from app.services.publish.mcp_authorization import grant_stopped
+    from app.utils.posts_list_url import posts_list_post_path
+
+    try:
+        origin = db.query(Post).populate_existing().filter(Post.id == origin_id).first()
+        if origin is None or origin.repeat_interval is None or _paused(db, origin) != copy_id:
+            return
+        grant_id = origin.repeat_mcp_grant_id
+        if grant_id is not None and grant_stopped(db, user_id=origin.user_id, grant_id=grant_id):
+            return  # the app's stop is committed; it clears the series next
+        notifications.upsert(
+            db,
+            origin.user_id,
+            type="repeat_paused",
+            dedup_key=f"copy:{copy_id}",
+            title="A repeating post is paused",
+            body="Its next copy could not be scheduled and is waiting as a draft. Schedule or delete it to continue.",
+            data={
+                "post_id": str(copy_id),
+                "origin_post_id": str(origin_id),
+                "reason": reason,
+                "cta": posts_list_post_path(copy_id),
+                "i18n": notifications.i18n("repeat_paused"),
+            },
+        )
+    except Exception:  # noqa: BLE001 - a notice never undoes the copy or stops the tick
+        db.rollback()
+        logger.exception("Repeat pause notification failed", extra={"post_id": str(copy_id)})
 
 
 def spawn_one(db: Session, origin_id: UUID, *, now: Optional[datetime] = None) -> Optional[UUID]:
@@ -652,7 +684,7 @@ def spawn_one(db: Session, origin_id: UUID, *, now: Optional[datetime] = None) -
     origin = db.query(Post).filter(Post.id == origin_id).one()
     user = db.query(User).filter(User.id == origin.user_id).first()
     anchor, accounts = _series_accounts(db, origin)
-    occurrence = _upcoming(origin, anchor, now, accounts)
+    occurrence = _upcoming(origin, anchor, now, accounts, user_zone(user)[1])
     grant_id = origin.repeat_mcp_grant_id
     if (
         user is None
@@ -709,8 +741,11 @@ def spawn_one(db: Session, origin_id: UUID, *, now: Optional[datetime] = None) -
             "Repeat copy media incomplete; left as a draft",
             extra={"failure_kind": "repeat_media_copy_failed", "post_id": str(copy_id)},
         )
-        return copy_id
-    _schedule_copy(db, user, copy_id, occurrence, accounts, grant_id)
+        failed = "media_copy_failed"
+    else:
+        failed = _schedule_copy(db, user, copy_id, occurrence, accounts, grant_id)
+    if failed is not None:
+        _tell_paused(db, origin_id, copy_id, failed)
     return copy_id
 
 

@@ -62,7 +62,7 @@ async def _turns(monkeypatch, *turns, slots=SLOTS, items=(), **state):
 
     apply_adk_compat_shims()
     model = _Model(replies=[r for turn in turns for r in turn], seen=[])
-    monkeypatch.setattr(v2_workflow, "chat_model", lambda effort: model)
+    monkeypatch.setattr(v2_workflow, "chat_model", lambda *_a: model)
     monkeypatch.setattr(v2_workflow, "with_last_message_cache", lambda m: m)
     monkeypatch.setattr(v2_workflow, "chat_agent_instruction", lambda ctx: "PER-TURN BLOCK")
     monkeypatch.setattr(v2_workflow, "executor_node", no_executor)

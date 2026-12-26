@@ -457,7 +457,7 @@ export function TelegramChannelCard({
                 className="w-full"
                 data-testid="telegram-deep-link"
               >
-                <Button className="w-full">
+                <Button className="w-full max-sm:h-auto max-sm:min-h-10 max-sm:whitespace-normal max-sm:py-2">
                   <ExternalLink className="size-4 mr-2" />
                   <FormattedMessage
                     id="settings.telegram.open_bot"
@@ -494,7 +494,7 @@ export function TelegramChannelCard({
               <button
                 onClick={handleCopy}
                 data-testid="telegram-copy-link"
-                className="text-xs text-muted-foreground hover:text-foreground flex items-center justify-center gap-1.5"
+                className="text-xs text-muted-foreground hover:text-foreground flex items-center justify-center gap-1.5 pointer-coarse:-my-2 pointer-coarse:py-3.5"
               >
                 {copied ? (
                   <>

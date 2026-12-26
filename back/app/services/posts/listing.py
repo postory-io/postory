@@ -192,7 +192,8 @@ def list_posts(
             published_conn = UUID(f.connection_id)
         except ValueError:
             published_conn = None
-    # With an account picked, its deliveries alone (Published's rule; All's too).
+    # With an account picked, its deliveries alone choose and date the posts (Published's rule; All's too);
+    # each card still names every account its post went to (``load_published_deliveries``).
     pub = published_at_subquery(user.id, published_conn) if published or every else None
     went_out = None
     list_at = None

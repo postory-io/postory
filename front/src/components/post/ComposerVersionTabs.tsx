@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, type KeyboardEvent } from "react"
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { Info, PenLine, RotateCcw } from "lucide-react"
 import { useIntl } from "react-intl"
 import { Button } from "@/components/ui/button"
@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 import type { ComposerView } from "@/components/post/composerContext"
 import { Hint } from "@/components/ui/tooltip"
 import { accountLabel } from "@/lib/platformNames"
-import { lineKey } from "@/lib/direction"
+import { lineKey, scrolledBy } from "@/lib/direction"
 
 /**
  * "All channels" and one tab per ticked channel. A channel's tab shows the
@@ -27,7 +27,43 @@ export function ComposerVersionTabs({ c }: { c: ComposerView }) {
     refreshVersionFromShared, keepVersion, assistantBusy, aiVersionIds,
   } = c
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
-  if (variantConnectors.length === 0) return null
+  // Many channels run past the strip's edge: the edge that hides some fades, and the open tab is brought into view.
+  const stripRef = useRef<HTMLDivElement>(null)
+  const [edges, setEdges] = useState({ start: false, end: false })
+  const measure = useCallback(() => {
+    const el = stripRef.current
+    if (!el) return
+    const start = scrolledBy(el) > 1
+    const end = scrolledBy(el) + el.clientWidth < el.scrollWidth - 1
+    setEdges((prev) => (prev.start === start && prev.end === end ? prev : { start, end }))
+  }, [])
+  const shown = variantConnectors.length > 0
+  useEffect(() => {
+    const el = stripRef.current
+    if (!shown || !el) return
+    el.addEventListener("scroll", measure, { passive: true })
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
+    observer?.observe(el)
+    return () => {
+      el.removeEventListener("scroll", measure)
+      observer?.disconnect()
+    }
+  }, [shown, measure])
+  useEffect(() => {
+    const el = stripRef.current
+    const tab = el?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+    if (!el || !tab) return
+    // Sideways only: `scrollIntoView` would also scroll the pane, which an issue's click scrolls to its field.
+    const box = el.getBoundingClientRect()
+    const rect = tab.getBoundingClientRect()
+    const gutter = 32
+    if (rect.left < box.left) el.scrollLeft += rect.left - box.left - gutter
+    else if (rect.right > box.right) el.scrollLeft += rect.right - box.right + gutter
+  }, [activeCopyTarget, shown])
+  // The tabs' own width changes with the channels and their marks, not the strip's.
+  const widthKey = variantConnectors.map((connector) => `${connector.id}:${versionedCopyIds.has(connector.id)}:${aiVersionIds.has(connector.id)}`).join("|")
+  useEffect(measure, [measure, activeCopyTarget, widthKey])
+  if (!shown) return null
 
   const options = ["shared", ...variantConnectors.map((connector) => connector.id)]
   const pick = (target: string) => {
@@ -53,73 +89,93 @@ export function ComposerVersionTabs({ c }: { c: ComposerView }) {
 
   return (
     <div className="flex flex-col gap-2" data-testid="composer-version-tabs">
-      <div
-        role="tablist"
-        aria-label={intl.formatMessage({ id: "composer.versions.label", defaultMessage: "Text per channel" })}
-        // The base line is an inset shadow and the sideways scrollbar is hidden:
-        // nothing hangs out of a box that scrolls (a stray vertical scrollbar).
-        className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--line2)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {options.map((target, index) => {
-          const connector = variantConnectors.find((item) => item.id === target)
-          const selected = activeCopyTarget === target
-          const own = !!connector && versionedCopyIds.has(connector.id)
-          return (
-            <button
-              key={target}
-              ref={(node) => { tabRefs.current[index] = node }}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              tabIndex={selected ? 0 : -1}
-              data-testid={connector ? "composer-version-tab" : "composer-version-tab-all"}
-              data-version-target={target}
-              onClick={() => pick(target)}
-              onKeyDown={(event) => onKeyDown(event, index)}
-              className={cn(
-                "inline-flex h-9 shrink-0 items-center gap-1.5 px-2.5 text-xs font-medium transition-colors cursor-pointer",
-                selected
-                  ? "text-ink shadow-[inset_0_-2px_0_var(--accent)]"
-                  : "text-dim hover:text-ink",
-              )}
-            >
-              {connector ? (
-                <>
-                  <PlatformAvatar
-                    platform={connector.platform}
-                    avatarUrl={connector.platform_avatar_url}
-                    username={connector.platform_username}
-                    displayName={connector.platform_display_name}
-                    size={18}
-                  />
-                  <span className="ltr-run max-w-32 truncate">{accountLabel(connector)}</span>
-                  {own && aiVersionIds.has(connector.id) && (
-                    <Hint content={intl.formatMessage({ id: "composer.versions.ai_written", defaultMessage: "Written by AI for this channel" })} tapToOpen={false}>
-                      <span
-                        data-testid="composer-version-ai"
-                        className="rounded-sm bg-spot/15 px-1 text-[10px] font-semibold leading-4 text-spot-text"
-                      >
-                        {intl.formatMessage({ id: "composer.versions.ai_badge", defaultMessage: "AI" })}
-                      </span>
-                    </Hint>
-                  )}
-                  {(own || invalid.has(connector.id)) && (
-                    <span
-                      aria-label={invalid.has(connector.id)
-                        ? intl.formatMessage({ id: "composer.versions.has_issue", defaultMessage: "has an issue" })
-                        : staleVersionIds.has(connector.id)
-                          ? intl.formatMessage({ id: "composer.versions.custom_stale", defaultMessage: "Custom text — shared text changed" })
-                          : intl.formatMessage({ id: "composer.versions.custom", defaultMessage: "Custom text" })}
-                      className={cn("size-1.5 rounded-full", invalid.has(connector.id) ? "bg-block" : "bg-accent")}
+      <div className="relative">
+        <div
+          ref={stripRef}
+          role="tablist"
+          aria-label={intl.formatMessage({ id: "composer.versions.label", defaultMessage: "Text per channel" })}
+          // The base line is an inset shadow and the sideways scrollbar is hidden:
+          // nothing hangs out of a box that scrolls (a stray vertical scrollbar).
+          className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--line2)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {options.map((target, index) => {
+            const connector = variantConnectors.find((item) => item.id === target)
+            const selected = activeCopyTarget === target
+            const own = !!connector && versionedCopyIds.has(connector.id)
+            return (
+              <button
+                key={target}
+                ref={(node) => { tabRefs.current[index] = node }}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                tabIndex={selected ? 0 : -1}
+                data-testid={connector ? "composer-version-tab" : "composer-version-tab-all"}
+                data-version-target={target}
+                onClick={() => pick(target)}
+                onKeyDown={(event) => onKeyDown(event, index)}
+                className={cn(
+                  "inline-flex h-9 shrink-0 items-center gap-1.5 px-2.5 text-xs font-medium pointer-coarse:h-11 transition-colors cursor-pointer",
+                  selected
+                    ? "text-ink shadow-[inset_0_-2px_0_var(--accent)]"
+                    : "text-dim hover:text-ink",
+                )}
+              >
+                {connector ? (
+                  <>
+                    <PlatformAvatar
+                      platform={connector.platform}
+                      avatarUrl={connector.platform_avatar_url}
+                      username={connector.platform_username}
+                      displayName={connector.platform_display_name}
+                      size={18}
                     />
-                  )}
-                </>
-              ) : (
-                intl.formatMessage({ id: "composer.versions.all_channels", defaultMessage: "All channels" })
-              )}
-            </button>
-          )
-        })}
+                    <span className="ltr-run max-w-32 truncate">{accountLabel(connector)}</span>
+                    {own && aiVersionIds.has(connector.id) && (
+                      <Hint content={intl.formatMessage({ id: "composer.versions.ai_written", defaultMessage: "Written by AI for this channel" })} tapToOpen={false}>
+                        <span
+                          data-testid="composer-version-ai"
+                          className="rounded-sm bg-spot/15 px-1 text-[10px] font-semibold leading-4 text-spot-text"
+                        >
+                          {intl.formatMessage({ id: "composer.versions.ai_badge", defaultMessage: "AI" })}
+                        </span>
+                      </Hint>
+                    )}
+                    {(own || invalid.has(connector.id)) && (
+                      <span
+                        aria-label={invalid.has(connector.id)
+                          ? intl.formatMessage({ id: "composer.versions.has_issue", defaultMessage: "has an issue" })
+                          : staleVersionIds.has(connector.id)
+                            ? intl.formatMessage({ id: "composer.versions.custom_stale", defaultMessage: "Custom text — shared text changed" })
+                            : intl.formatMessage({ id: "composer.versions.custom", defaultMessage: "Custom text" })}
+                        className={cn("size-1.5 rounded-full", invalid.has(connector.id) ? "bg-block" : "bg-accent")}
+                      />
+                    )}
+                  </>
+                ) : (
+                  intl.formatMessage({ id: "composer.versions.all_channels", defaultMessage: "All channels" })
+                )}
+              </button>
+            )
+          })}
+        </div>
+        {/* bottom-px: the base line stays whole under them. */}
+        <span
+          aria-hidden
+          data-testid="composer-version-fade-start"
+          className={cn(
+            "pointer-events-none absolute top-0 bottom-px left-0 w-8 bg-gradient-to-r from-background to-transparent transition-opacity rtl:bg-gradient-to-l",
+            edges.start ? "opacity-100" : "opacity-0",
+          )}
+        />
+        <span
+          aria-hidden
+          data-testid="composer-version-fade-end"
+          className={cn(
+            "pointer-events-none absolute top-0 bottom-px right-0 w-8 bg-gradient-to-l from-background to-transparent transition-opacity rtl:bg-gradient-to-r",
+            edges.end ? "opacity-100" : "opacity-0",
+          )}
+        />
       </div>
 
       {active && (
@@ -190,7 +246,7 @@ export function ComposerVersionTabs({ c }: { c: ComposerView }) {
                             type="button"
                             onClick={() => pick(connector.id)}
                             data-testid="composer-version-stale-handle"
-                            className="font-medium text-ink hover:underline underline-offset-2 cursor-pointer"
+                            className="tap-target font-medium text-ink hover:underline underline-offset-2 cursor-pointer"
                           >
                             {accountLabel(connector)}
                           </button>
@@ -206,7 +262,7 @@ export function ComposerVersionTabs({ c }: { c: ComposerView }) {
             type="button"
             onClick={() => staleOthers.forEach((connector) => refreshVersionFromShared(connector.id))}
             data-testid="composer-version-stale-all-update"
-            className="font-medium text-spot-text hover:underline underline-offset-2 cursor-pointer"
+            className="tap-target font-medium text-spot-text hover:underline underline-offset-2 cursor-pointer"
           >
             {intl.formatMessage({ id: "composer.versions.update", defaultMessage: "Update to the shared text" })}
           </button>
@@ -214,7 +270,7 @@ export function ComposerVersionTabs({ c }: { c: ComposerView }) {
             type="button"
             onClick={() => staleOthers.forEach((connector) => keepVersion(connector.id))}
             data-testid="composer-version-stale-all-keep"
-            className="hover:text-foreground hover:underline underline-offset-2 cursor-pointer"
+            className="tap-target hover:text-foreground hover:underline underline-offset-2 cursor-pointer"
           >
             {intl.formatMessage({ id: "composer.versions.keep", defaultMessage: "Keep mine" })}
           </button>
@@ -234,14 +290,14 @@ export function ComposerVersionTabs({ c }: { c: ComposerView }) {
           <button
             type="button"
             onClick={() => refreshVersionFromShared(active.id)}
-            className="font-medium text-spot-text hover:underline underline-offset-2 cursor-pointer"
+            className="tap-target font-medium text-spot-text hover:underline underline-offset-2 cursor-pointer"
           >
             {intl.formatMessage({ id: "composer.versions.update", defaultMessage: "Update to the shared text" })}
           </button>
           <button
             type="button"
             onClick={() => keepVersion(active.id)}
-            className="hover:text-foreground hover:underline underline-offset-2 cursor-pointer"
+            className="tap-target hover:text-foreground hover:underline underline-offset-2 cursor-pointer"
           >
             {intl.formatMessage({ id: "composer.versions.keep", defaultMessage: "Keep mine" })}
           </button>

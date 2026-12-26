@@ -129,8 +129,8 @@ def _functions(tree: ast.Module) -> dict[str, _Function]:
     return found
 
 
-def _module_offenders(source: str, module: str, is_package: bool = False) -> tuple[list[str], list[str]]:
-    tree = ast.parse(source)
+def _module_offenders(tree: ast.Module, module: str, is_package: bool = False) -> tuple[list[str], list[str], dict]:
+    """The callers that never fire it, the calls it cannot place, and the module's functions."""
     aliases = _aliases(tree, module, is_package)
     functions = _functions(tree)
     unresolved: list[str] = []
@@ -187,31 +187,24 @@ def _module_offenders(source: str, module: str, is_package: bool = False) -> tup
     for qualname, fn in functions.items():
         if fn.creates and f"{module}:{qualname}" not in ALLOWED and not covered(qualname):
             offenders.append(f"{module}:{qualname} (create_post at line {', '.join(map(str, fn.creates))})")
-    return offenders, unresolved
-
-
-def _app_modules():
-    for path in source_files():
-        module, is_package = _module_name(path)
-        yield path, module, is_package
+    return offenders, unresolved, functions
 
 
 def test_every_create_post_caller_fires_post_created():
     offenders: list[str] = []
     unresolved: list[str] = []
+    live: set[str] = set()
     callers = 0
-    for path, module, is_package in _app_modules():
+    for path in source_files():
         source = path.read_text(encoding="utf-8")
         if "create_post" not in source:
             continue
-        found, odd = _module_offenders(source, module, is_package)
+        module, is_package = _module_name(path)
+        found, odd, functions = _module_offenders(ast.parse(source), module, is_package)
         offenders += found
         unresolved += [f"{module}: {u}" for u in odd]
-        tree = ast.parse(source)
-        aliases = _aliases(tree, module, is_package)
-        callers += sum(
-            1 for n in ast.walk(tree) if isinstance(n, ast.Call) and _is_posts_create(n, aliases, [])
-        )
+        live |= {f"{module}:{q}" for q in functions}
+        callers += sum(len(fn.creates) for fn in functions.values())
     assert callers >= 4, "the scan found too few create_post calls; it no longer reads the code"
     assert not unresolved, (
         "A create_post call this guard cannot place (posts service or not?): import it by name "
@@ -222,16 +215,7 @@ def test_every_create_post_caller_fires_post_created():
         "(capture_post_created_safe after the commit, unless created.replayed), "
         "or add them to ALLOWED with why:\n" + "\n".join(offenders)
     )
-
-
-def test_allowlist_names_live_callers():
-    """A stale ``ALLOWED`` entry would silently cover a future function of the same name."""
-    live = set()
-    for path, module, is_package in _app_modules():
-        source = path.read_text(encoding="utf-8")
-        if "create_post" in source:
-            tree = ast.parse(source)
-            live |= {f"{module}:{q}" for q in _functions(tree)}
+    # A stale entry would silently cover a future function of the same name.
     assert not set(ALLOWED) - live, sorted(set(ALLOWED) - live)
 
 
@@ -266,6 +250,6 @@ def test_allowlist_names_live_callers():
      "def admin(db, d):\n    return blog_service.create_post(db, d, 1)\n", False),
 ])
 def test_guard_cases(source, offends):
-    offenders, unresolved = _module_offenders(source, "app.mcp.sample")
+    offenders, unresolved, _ = _module_offenders(ast.parse(source), "app.mcp.sample")
     assert not unresolved
     assert bool(offenders) is offends, offenders

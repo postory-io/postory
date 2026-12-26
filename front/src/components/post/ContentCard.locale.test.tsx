@@ -1,5 +1,5 @@
 import { screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { renderWithAuth } from "@/test/render/auth";
@@ -11,7 +11,6 @@ function renderThread(partCount: number) {
       <ContentCard
         content="Part one"
         model={null}
-        onGhostChange={vi.fn()}
         threadSlot={<div>parts</div>}
         threadMeta={{ partCount, totalChars: 20 }}
       />
@@ -29,7 +28,7 @@ it("the thread badge stays as it was in English", () => {
 it("a slot with no thread meta shows no thread badge and counts its text as one post", () => {
   renderWithAuth(
     <TooltipProvider>
-      <ContentCard content="Own text" model={null} platform="x" charLimit={280} onGhostChange={vi.fn()} threadSlot={<div>parts</div>} />
+      <ContentCard content="Own text" model={null} platform="x" charLimit={280} threadSlot={<div>parts</div>} />
     </TooltipProvider>,
     { referenceData: true },
   );

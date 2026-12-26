@@ -22,6 +22,7 @@ left out when the agent already wrote text beside the call (it is shown once).
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any, Optional
 
 from google.adk.models.llm_request import LlmRequest
@@ -41,7 +42,7 @@ from app.agents.graph.agent_v2.post_credits import over_credits_errors
 from app.agents.graph.agent_v2.rare_kinds import load_kinds, loaded_kinds, needed_kinds, schema_for
 from app.agents.graph.agent_v2.refs import pin_refs
 from app.agents.graph.agent_v2.validate import (
-    IDEAS_CODE, STILL_OVER_CODE, check_batch, exact_copies, named_left_out,
+    IDEAS_CODE, STILL_OVER_CODE, check_batch, exact_copies, named_left_out, saved_states,
 )
 
 logger = logging.getLogger(__name__)
@@ -68,8 +69,8 @@ PARAMETERS = {
     "type": "object",
     "properties": {
         "actions": schema_for(),
-        "message": {"type": "string", "description": f"One or two lines to the user, in the language you answer "
-                    f"in, saying what you are doing now (never that it is done). At most {MAX_MESSAGE_CHARS} "
+        "message": {"type": "string", "description": f"To the user, in the language you answer in: their "
+                    f"questions answered, what you are doing now (never that it is done). At most {MAX_MESSAGE_CHARS} "
                     f"characters."},
         "reply_language": {"type": "string", "description": "The language the user wrote in (English name)."},
         "answer_language": {"type": "string", "description": "The language their instructions for you say to "
@@ -131,6 +132,13 @@ def _set_languages(state: Any, language: str, quote: str, instructed: str = "") 
         state[REPLY_LANGUAGE_KEY] = instructed
 
 
+def said_lines(message: Any) -> str:
+    """``message`` with its lines kept (an answer may be a list) and room past what was asked for, so a long answer is
+    not cut in a word."""
+    lines = (" ".join(line.split()) for line in str(message or "").splitlines())
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()[:3 * MAX_MESSAGE_CHARS]
+
+
 async def apply_actions(tool_context: ToolContext, actions: Any = None, message: str = "",
                         reply_language: str = "", language_quote: str = "", answer_language: str = "") -> dict:
     state = tool_context.state
@@ -165,7 +173,8 @@ async def apply_actions(tool_context: ToolContext, actions: Any = None, message:
     from app.agents.graph.pipeline.chat_documents import own_text_documents
 
     documents = await own_text_documents(state, actions)  # a document's text is the user's own too
-    errors = bound + check_batch(state, actions, earlier, await load_scope(state), documents)
+    errors = bound + check_batch(state, actions, earlier, await load_scope(state), documents,
+                                 await saved_states(state, actions))
     errors += await held_image_errors(state, actions)
     errors += await person_still_errors(state, actions)  # a still with a person, on Seedance: plan it again
     if _rounds(state, turn) + 1 >= MAX_ERROR_ROUNDS:
@@ -195,7 +204,7 @@ async def apply_actions(tool_context: ToolContext, actions: Any = None, message:
         # A held batch's message may name the held step as done, and one whose words a generate_post field beat the
         # choice not used: its actions' own lines are the reply. One that waits for a click was
         # written before the agent knew it would: the agent replies again, knowing (skip_reply_after_actions).
-        "message": "" if held or confirm or placing or any(code == "field_over_words" for code, *_rest in warnings) else " ".join(str(message or "").split())[:MAX_MESSAGE_CHARS],
+        "message": "" if held or confirm or placing or any(code == "field_over_words" for code, *_rest in warnings) else said_lines(message),
         "said_beside": False,
         "held": held,
         "confirm": confirm,

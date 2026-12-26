@@ -98,7 +98,7 @@ async def _translate(db, monkeypatch, credits, languages):
         ran.append(operation.target_language)
         if operation.target_language == "English":
             return {"success": True, "kind": "same_language", "language": "English", "post_id": "p1"}
-        return {"success": True, "kind": "created", "post_id": f"copy{index}"}
+        return {"success": True, "kind": "created", "post_id": f"copy{index}", "writer": "gemini-hydrogen"}
 
     async def plan(ctx, node_input):
         return EditPlan(operations=[EditOperation(post_id="p1", op="translate", instruction="translate",
@@ -107,7 +107,7 @@ async def _translate(db, monkeypatch, credits, languages):
     monkeypatch.setattr(edits, "_run_edit_op", op)
     monkeypatch.setattr(edits, "resolve_edit_plan", plan)
     post = {"id": "p1", "post": "Text.", "parts": None, **language_stamp("Text.", "English")}
-    state = {"posts": [post], "_turn_message": "translate it"}
+    state = {"posts": [post], "_turn_message": "translate it", "models": {"slug": "gemini-hydrogen"}}
     with tc.metered(user.id) as meter:
         event = await edits.edit_dispatch_node(FakeCtx(state=state), None)
         return ran, event.output, tc.owed_by(user.id), dict(meter.holds)

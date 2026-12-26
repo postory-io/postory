@@ -228,23 +228,15 @@ describe("an account that needs a reconnect stays in the post", () => {
     expect(await screen.findByTestId("composer-when-popover")).toBeInTheDocument();
   });
 
-  it("opened under Publish now: the primary is Publish now…, and X stays in the post", async () => {
-    const { x, bsky, post } = expiredXAndBluesky();
-    openModal([x, bsky], post, { publishNow: true });
-
-    await waitFor(() => expect(channel("bob.bsky.social")).toHaveAttribute("aria-pressed", "true"));
-    await expectXKept();
-    expect(primary()).toHaveTextContent("Publish now…");
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-  });
-
-  it("Publish now… sends to Bluesky alone, and the save before it keeps X in the post", async () => {
+  it("Opened under Publish now, the primary is Publish now…; it sends to Bluesky alone, and the save before it keeps X in the post", async () => {
     const user = setup();
     const { x, bsky, post } = expiredXAndBluesky();
     const requests = captureRequests();
     openModal([x, bsky], post, { publishNow: true });
     await waitFor(() => expect(channel("bob.bsky.social")).toHaveAttribute("aria-pressed", "true"));
     await expectXKept();
+    expect(primary()).toHaveTextContent("Publish now…");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
 
     await user.click(primary());
     const confirm = await screen.findByRole("alertdialog");

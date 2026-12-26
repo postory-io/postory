@@ -4,6 +4,7 @@ a chat with the connection active in it, and a running turn of that chat."""
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import time
 import uuid
@@ -15,7 +16,7 @@ from sqlalchemy import text
 
 from app.models.tool_connector import ToolConnection
 from app.services import turn_queue
-from app.services.tool_connectors import broker, naming, snapshot
+from app.services.tool_connectors import broker, catalog, naming, snapshot
 from tests.factories import make_user
 
 MCP = "https://mcp.example.com/mcp"
@@ -40,6 +41,8 @@ class FakeMcp:
         self.fail: Exception | None = None
         #: After the call is counted (the server got it): a response to answer instead, or it raises.
         self.after_call = None
+        self.resources: dict[str, dict] = {}
+        self.reads: list[str] = []
         server.on("POST", url, self.handle)
         server.on("DELETE", url, httpx.Response(200))
 
@@ -60,6 +63,9 @@ class FakeMcp:
             if self.after_call is not None:
                 return self.after_call()
             result = self.answer(msg["params"])
+        elif msg["method"] == "resources/read" and msg["params"]["uri"] in self.resources:
+            self.reads.append(msg["params"]["uri"])
+            result = {"contents": [self.resources[msg["params"]["uri"]]]}
         else:
             return httpx.Response(200, json={"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32601}})
         # ASCII JSON, as servers send it: a lone surrogate travels as its JSON escape.
@@ -123,6 +129,13 @@ class World:
         self.db.commit()
         self.conn = conn
         return conn
+
+    def make_own(self, monkeypatch) -> None:
+        """The connection is our own service's (``catalog.own_service``), its catalog address the fake server's."""
+        ours = dataclasses.replace(catalog.entry(catalog.SOCIAL_READER), server_url=MCP)
+        monkeypatch.setattr(catalog, "entry", lambda slug: ours if slug == ours.slug else None)
+        self.conn.provider_slug = ours.slug
+        self.db.commit()
 
     def chat(self, *, active: list[str] | None = None, user_id: uuid.UUID | None = None) -> str:
         sid = str(uuid.uuid4())

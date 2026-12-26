@@ -33,12 +33,12 @@ export type { ChatInputOptions, ChatInputProps } from "./ChatInput.types"
 import { SimpleInput, FullInput } from "./ChatInputVariants"
 import { ChatInputSkeleton } from "./ChatInputSkeleton"
 import { useChatQuickActions } from "./useChatQuickActions"
-import { useChatTextareaAutosize } from "./useChatTextareaAutosize"
 import { AttachButton } from "./attachments/AttachButton"
 import { AttachedPostStrip } from "./attachments/AttachedPostTile"
 import { AttachmentStrip } from "./attachments/AttachmentStrip"
 import { useChatPosts } from "./attachments/ChatPostsContext"
 import { useAttachmentDrop } from "./attachments/useAttachmentDrop"
+import { askOver } from "./attachments/usePostHandoff"
 import { usePastedPostLink } from "./attachments/usePastedPostLink"
 import { NO_ATTACHMENTS } from "./attachments/useChatAttachments"
 import { GLASS_BOX } from "./composer/glass"
@@ -87,6 +87,7 @@ export function ChatInput({
   actions,
   referenceData,
   isLoadingRefs,
+  refreshRefs,
   canSubmit,
   onSubmit,
   placeholder: hostPlaceholder,
@@ -129,6 +130,9 @@ export function ChatInput({
     if (isControlled) onValueChange!("")
     else resetUncontrolledMessage()
   }, [isControlled, onValueChange, resetUncontrolledMessage])
+  // What the box holds now: a send refused seconds later was made with older words.
+  const latestMessage = React.useRef(message)
+  React.useLayoutEffect(() => { latestMessage.current = message }, [message])
 
   const textareaRef = React.useRef<HTMLTextAreaElement>(null)
 
@@ -330,21 +334,16 @@ export function ChatInput({
     const attachedPosts = posts.takeForSend()
     return { ...(photos.length ? { photos } : {}), ...(attachedPosts.length ? { attachedPosts } : {}) }
   }
-  /** A send that did not go out: its photos and posts in the strip again. */
-  const putBack = (files: SentFiles, editPhotoId: string | null) => {
-    attachments.restore(files.photos ?? [], editPhotoId)
-    posts.restore(files.attachedPosts ?? [])
-  }
 
   // A post video's Edit: its post and video, which the new clip replaces — kept while the box
-  // holds its words (edited too: a redo with tweaks), gone when the box empties or another card fills it.
+  // holds its words (edited too: a redo with tweaks), gone when the box empties or another card fills it;
+  // taken by the send, which puts it back if refused (`takeTurn`).
   const heldReplace = React.useRef<VideoReplace | null>(null)
   /** The Video pill's model was set by Make a video (the catalogue's default), not by the user's pick nor yet sent. */
   const videoPickedByFill = React.useRef(false)
-  const videoDefaultsFor = (): Pick<ChatInputOptions, "videoDefaults"> => {
+  const videoDefaultsFor = (replace: VideoReplace | null): Pick<ChatInputOptions, "videoDefaults"> => {
     // Sent once, the pick has served a message (a refusal's "Draw the start frame first" goes on with it).
     videoPickedByFill.current = false
-    const replace = heldReplace.current
     // An example's hold: its settings, never the remembered pick (`{}`: none for this chat).
     const held = videoSettings.heldDefaults()
     if (held) return { videoDefaults: replace ? { ...held, replacePostId: replace.sessionPostId, replaceMediaId: replace.mediaId } : held }
@@ -366,7 +365,10 @@ export function ChatInput({
   // carries them unchanged, dropped when the field is cleared or another card fills it.
   const heldTurn = React.useRef<ComposerTurn | null>(null)
   const heldAt = React.useRef<ReturnType<typeof settingsAt>>(null)
+  /** How many times a card has filled the box: a refused send never puts its own turn over a newer one. */
+  const fills = React.useRef(0)
   const hold = (turn: ComposerTurn | null) => {
+    fills.current += 1
     heldTurn.current = turn
     heldAt.current = settingsAt(turn?.turn, imageSettings)
     setHeldFill(turn ? { held: turn, at: heldAt.current } : null)
@@ -378,10 +380,12 @@ export function ChatInput({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the box emptied: its held turn goes with it
     setHeldFill(null)
   }, [message])
-  /** This send's card turn (none once edited, or `plain`: a Translate or skills send), taken; `back` puts it back when the send fails. */
+  /** This send's card turn (none once edited, or `plain`: a Translate or skills send) and the video it replaces, taken; `back` puts them back when the send fails. */
   const takeTurn = (savedMessage: string, photos: Pick<ChatInputOptions, "photos">, plain: boolean) => {
     const held = heldTurn.current
     heldTurn.current = null
+    const replace = heldReplace.current
+    heldReplace.current = null
     const kept = plain ? null : composerTurnFor(held, savedMessage, (photos.photos ?? []).map((p) => p.id))
     // "Recreate with <model>" runs on that model once, its words edited too; the chat's model stays.
     const oneOff = held?.recreate?.model
@@ -400,30 +404,15 @@ export function ChatInput({
       : null
     const at = heldAt.current
     setHeldFill(null)
-    return { send, model, chatModel, back: () => { if (held) { heldTurn.current = held; heldAt.current = at; setHeldFill({ held, at }) } } }
+    return { send, model, chatModel, replace, back: () => {
+      if (replace) heldReplace.current = replace
+      if (held) { heldTurn.current = held; heldAt.current = at; setHeldFill({ held, at }) }
+    } }
   }
 
   /** A message's image settings with an edited card turn's model, tier and the image it replaces or is a version of (``takeTurn``'s ``model``). */
   const withHeldModel = (defaults: Pick<ChatInputOptions, "imageDefaults">, model: { model: string; resolution?: string; replaceMediaId?: string; versionOf?: string } | null) =>
     model && defaults.imageDefaults ? { imageDefaults: { ...defaults.imageDefaults, ...model } } : defaults
-
-  /** A send the parent refused before sending (its own toast said why): the box as it was, no skill marked used. */
-  const keepUnsent = (savedMessage: string, photos: SentFiles, editPhotoId: string | null, back: () => void) => {
-    setMessage(savedMessage)
-    putBack(photos, editPhotoId)
-    back()
-  }
-
-  /** A send the chat already shows as "Not sent." (Try again, Edit): nothing comes back here, nothing is toasted. */
-  const sendFailed = (err: unknown, savedMessage: string, photos: SentFiles, editPhotoId: string | null, held: ReturnType<typeof takeTurn>) => {
-    if (isShownInChat(err)) return
-    setMessage(savedMessage)
-    putBack(photos, editPhotoId)
-    held.back()
-    // A card's image turn is refused by the image's own codes (a photo gone, too many for the model).
-    const line = held.send.imageTurn ? imageTurnRefusalText(err, intl, held.send.imageTurn.model, subscriptionNameOf(held.send.imageTurn.model)) : chatSendErrorMessage(err, intl.formatMessage)
-    if (line) toast(line)
-  }
 
   const handleSubmit = async () => {
     if (!onSubmit) return
@@ -432,6 +421,8 @@ export function ChatInput({
     if (simple && nothingToSend) return
     if (planFirst()) return
     if (skills.refuseOverflow()) return
+    // The full composer sends on a mode and a model, both picked.
+    if (!simple && !(effectiveCanSubmit && state.selectedMode && effectiveModel)) return
 
     // The Translate chip still on at send is the quick action's request: the
     // server adds the copies from these languages, never from the sentence's
@@ -439,77 +430,57 @@ export function ChatInput({
     const translate: Pick<ChatInputOptions, "intent" | "translateLanguages"> =
       quickActions.selectedTranslations.length > 0 ? { intent: "translate", translateLanguages: quickActions.selectedTranslations } : {}
 
-    if (simple) {
-      const editPhotoId = attachments.editPhotoId
-      const photos = takePhotos(translate.intent)
-      if (!photos) return
-      const ready = isReadyText(message) ? { readyText: true } : {}
-      resetSimpleDropdowns()
-      const savedMessage = message
-      const turn = skills.take()
-      const named = elements.chosen
-      const held = takeTurn(savedMessage, photos, Boolean(translate.intent || turn.skills?.length || photos.attachedPosts))
-      resetMessage()
-      try {
-        const sent = await onSubmit({
-          message: savedMessage.trim(),
-          mode: state.selectedMode ?? { slug: "", name: "" },
-          postType: state.selectedPostType,
-          charLimit: state.selectedLength ? parseInt(state.selectedLength) : null,
-          model: held.chatModel,
-          languages: state.selectedLanguages,
-          socialConnectionId: state.selectedConnectionId ?? undefined,
-          socialConnectionIds: state.selectedConnectionIds,
-          ...translate,
-          ...ready,
-          ...photos,
-          ...withHeldModel(imageDefaultsFor(photos, editPhotoId), held.model),
-          ...videoDefaultsFor(),
-          ...(turn.skills ? { skills: turn.skills } : {}),
-          ...(named.length ? { elementItems: named } : {}),
-          ...held.send,
-          ...(held.send.imageTurn ? { imagePricing } : {}),
-        })
-        if (sent === false) return keepUnsent(savedMessage, photos, editPhotoId, held.back)
-        skills.markUsed(turn.skills?.map((s) => s.id) ?? [])
-        elements.markUsed(named.map((item) => item.id))
-      } catch (err) {
-        sendFailed(err, savedMessage, photos, editPhotoId, held)
-      }
-    } else if (effectiveCanSubmit && state.selectedMode && effectiveModel) {
-      const editPhotoId = attachments.editPhotoId
-      const photos = takePhotos(translate.intent)
-      if (!photos) return
-      const savedMessage = message
-      const turn = skills.take()
-      const named = elements.chosen
-      const held = takeTurn(savedMessage, photos, Boolean(translate.intent || turn.skills?.length || photos.attachedPosts))
-      resetMessage()
-      try {
-        const sent = await onSubmit({
-          message: savedMessage.trim(),
-          mode: state.selectedMode,
-          postType: state.selectedPostType,
-          charLimit: state.selectedLength ? parseInt(state.selectedLength) : null,
-          model: held.chatModel,
-          languages: state.selectedLanguages,
-          socialConnectionId: state.selectedConnectionId ?? undefined,
-          socialConnectionIds: state.selectedConnectionIds,
-          ...translate,
-          ...photos,
-          ...withHeldModel(imageDefaultsFor(photos, editPhotoId), held.model),
-          ...videoDefaultsFor(),
-          ...(turn.skills ? { skills: turn.skills } : {}),
-          ...(named.length ? { elementItems: named } : {}),
-          ...held.send,
-          ...(held.send.imageTurn ? { imagePricing } : {}),
-        })
-        if (sent === false) return keepUnsent(savedMessage, photos, editPhotoId, held.back)
-        skills.markUsed(turn.skills?.map((s) => s.id) ?? [])
-        elements.markUsed(named.map((item) => item.id))
-      } catch (err) {
-        sendFailed(err, savedMessage, photos, editPhotoId, held)
-      }
+    const editPhotoId = attachments.editPhotoId
+    const files = takePhotos(translate.intent)
+    if (!files) return
+    const ready = isReadyText(message) ? { readyText: true } : {}
+    resetSimpleDropdowns()
+    const savedMessage = message
+    const turn = skills.take()
+    const named = elements.chosen
+    const held = takeTurn(savedMessage, files, Boolean(translate.intent || turn.skills?.length || files.attachedPosts))
+    const filledAt = fills.current
+    /** This send did not go out: the box as it was, words typed meanwhile kept under its own; a card's newer fill keeps its turn. */
+    const putBack = () => {
+      const refilled = fills.current !== filledAt
+      latestMessage.current = askOver(savedMessage, latestMessage.current)
+      setMessage(latestMessage.current)
+      attachments.restore(files.photos ?? [], refilled ? null : editPhotoId)
+      posts.restore(files.attachedPosts ?? [])
+      if (!refilled) held.back()
+    }
+    resetMessage()
+    try {
+      const sent = await onSubmit({
+        message: savedMessage.trim(),
+        mode: state.selectedMode ?? { slug: "", name: "" },
+        postType: state.selectedPostType,
+        charLimit: state.selectedLength ? parseInt(state.selectedLength) : null,
+        model: held.chatModel,
+        languages: state.selectedLanguages,
+        socialConnectionId: state.selectedConnectionId ?? undefined,
+        socialConnectionIds: state.selectedConnectionIds,
+        ...translate,
+        ...ready,
+        ...files,
+        ...withHeldModel(imageDefaultsFor(files, editPhotoId), held.model),
+        ...videoDefaultsFor(held.replace),
+        ...(turn.skills ? { skills: turn.skills } : {}),
+        ...(named.length ? { elementItems: named } : {}),
+        ...held.send,
+        ...(held.send.imageTurn ? { imagePricing } : {}),
+      })
+      // Refused before sending (the parent's own toast said why): no skill marked used.
+      if (sent === false) return putBack()
+      skills.markUsed(turn.skills?.map((s) => s.id) ?? [])
+      elements.markUsed(named.map((item) => item.id))
+    } catch (err) {
+      // The chat already shows it as "Not sent." (Try again, Edit): nothing comes back here, nothing is toasted.
+      if (isShownInChat(err)) return
+      putBack()
+      // A card's image turn is refused by the image's own codes (a photo gone, too many for the model).
+      const line = held.send.imageTurn ? imageTurnRefusalText(err, intl, held.send.imageTurn.model, subscriptionNameOf(held.send.imageTurn.model)) : chatSendErrorMessage(err, intl.formatMessage)
+      if (line) toast(line)
     }
   }
 
@@ -642,8 +613,6 @@ export function ChatInput({
     }
   }
 
-  useChatTextareaAutosize(textareaRef, message)
-
   const handleSelectModel = React.useCallback((model: DropdownOption | null) => {
     actions.setSelectedModel(model)
   }, [actions])
@@ -658,7 +627,7 @@ export function ChatInput({
   const trialImageCap = useTrialImageCap(!!imageSettings?.model)
 
   if (isLoadingRefs || !referenceData) {
-    return <ChatInputSkeleton simple={simple} footer={!!footer} rows={rows} className={className} />
+    return <ChatInputSkeleton simple={simple} footer={!!footer} rows={rows} className={className} onRetry={isLoadingRefs ? undefined : () => void refreshRefs()} />
   }
 
   // The setup controls: the account stack, the format and the model pill in every Studio
@@ -753,6 +722,7 @@ export function ChatInput({
         data-drop-active={drop.isDragging || undefined}
         className={cn(
           // The composer's glass box; a drag shows the drop rule instead.
+          "group/composer",
           GLASS_BOX,
           "overflow-hidden transition-[border-color,box-shadow] focus-within:border-spot-text/40",
           drop.isDragging && "border-dashed border-spot-text bg-panel",
@@ -874,7 +844,8 @@ export function ChatInput({
         {footer ? (
           <div className="border-t border-glass-line px-3 py-2">{footer}</div>
         ) : bare || hideQuickActions ? null : simple ? (
-          <div className="border-t border-glass-line px-3 py-2">
+          // On a phone on its side the keyboard leaves room for the text and Send alone.
+          <div className="border-t border-glass-line px-3 py-2 pointer-coarse:[@media(max-height:500px)]:group-has-[textarea:focus]/composer:hidden">
             <QuickActionsBar
               modeSlug={modeSlug ?? null}
               translations={referenceData.translations}

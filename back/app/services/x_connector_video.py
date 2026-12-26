@@ -1,8 +1,6 @@
 """Which of X's video renditions we hand a browser.
 
-Split out of `x_connector_tweet_parser` (already over the 500-line cap) rather
-than grown into it — the same call `x_connector_author` made. One concept:
-X publishes a ladder of mp4 renditions per video and exactly one of them
+One concept: X publishes a ladder of mp4 renditions per video and exactly one of them
 belongs in an inline `<video>`.
 """
 

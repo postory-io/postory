@@ -11,7 +11,8 @@ from typing import Any, Optional
 from app.agents.graph.pipeline.schemas import NormalizedPlan, PostPlan, WriterOutput
 from app.agents.shared.networks import canonical_platform, network_name, provider_of
 from app.agents.tools.post_limits import (
-    check_char_violation, counting_note, effective_char_target, platform_caps, turn_account_platform, x_account_limit,
+    LENGTH_BY_EYE, check_char_violation, counting_note, effective_char_target, platform_caps,
+    turn_account_platform, x_account_limit,
 )
 from app.agents.generation_turn import turn_char_limit
 from app.services.post_formats import PostFormatCard
@@ -109,5 +110,5 @@ def length_section(norm: NormalizedPlan) -> str:
     room = (f" Aim for under {max(norm.char_limit - 20, 1)} to be safe: content over the limit is rejected."
             if keeps_room(norm.char_limit, True) else " Content over it is rejected.")
     return (f"## Character limit\nThe {per} must be at most {norm.char_limit} characters ({norm.char_limit_desc}): a "
-            "maximum, never a target, the content decides the length. Count ALL characters including spaces and "
-            f"newlines.{counting_note(norm.content_platform)}{room}")
+            "maximum, never a target, the content decides the length. "
+            f"{LENGTH_BY_EYE}{counting_note(norm.content_platform)}{room}")

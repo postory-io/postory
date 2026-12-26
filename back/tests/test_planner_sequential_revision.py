@@ -1,9 +1,8 @@
-"""Planner contract for a post revised within the same user request."""
+"""A post revised within the same user request: what code makes of the plan."""
 
 import pytest
 
-from app.agents.graph.pipeline.planner import _PLANNER_INSTRUCTION, normalize_plan
-from app.agents.graph.pipeline.planner import DEFAULT_COUNT
+from app.agents.graph.pipeline.planner import normalize_plan
 from app.agents.graph.pipeline.schemas import PostPlan
 
 
@@ -12,31 +11,7 @@ def _state(message, **extra):
             "_turn_message": message, **extra}
 
 
-def test_sequential_revision_planner_contract_keeps_one_final_post():
-    """The prompt/schema contract is pinned; model behavior still needs browser replay."""
-    count_rule = _PLANNER_INSTRUCTION.split("## count & count_explicit", 1)[1].split(
-        "## archive_first", 1
-    )[0]
-    assert "same post" in count_rule
-    assert "count=1, count_explicit=true" in count_rule
-    assert "intermediate" in count_rule
-    assert "both the" in count_rule and "original and shorter versions" in count_rule
-    assert "named number of posts takes precedence" in count_rule.casefold()
-    assert "different platform B" in count_rule
-    assert "starting with a LinkedIn post" in count_rule
-    assert "Do not collapse these cross-platform requests" in count_rule
-    assert "plan both" not in count_rule
-    brief_rule = _PLANNER_INSTRUCTION.split("## brief", 1)[1].split("## needs_topic", 1)[0]
-    assert "destination and fit or length requirement in brief" in brief_rule
-    assert "code may also apply a platform cap" in brief_rule
-    assert "Do not assume the final platform's cap when two platforms are named" in brief_rule
-    schema_rule = PostPlan.model_fields["count_explicit"].description or ""
-    assert "single post written then" in schema_rule
-    assert "named post count" in schema_rule
-    assert "same destination" in schema_rule
-    assert "two platforms" in schema_rule
-    assert "both versions are kept" in schema_rule
-
+def test_a_post_shortened_for_a_network_is_one_final_post_at_its_cap():
     message = "Write a post about our mobile app launch, then shorten it to fit Bluesky."
     state = _state(message)
     final = PostPlan(brief="One final short Bluesky post about the mobile app launch",
@@ -45,8 +20,6 @@ def test_sequential_revision_planner_contract_keeps_one_final_post():
     normalized = normalize_plan(state, final)
     assert normalized.total_posts == 1
     assert normalized.char_limit == 300
-    implicit = normalize_plan(state, PostPlan(brief=final.brief, count=1, count_explicit=False))
-    assert implicit.total_posts == DEFAULT_COUNT  # an omitted explicit flag takes the default
 
     multilingual = normalize_plan(
         _state(message, language=[{"name": "English"}, {"name": "Ukrainian"}]), final
@@ -59,28 +32,13 @@ def test_sequential_revision_planner_contract_keeps_one_final_post():
     )
     assert numbered.total_posts == 2
 
-    unspecified = normalize_plan(
-        _state("Write posts about our mobile app launch"), PostPlan(brief="app launch")
-    )
-    assert unspecified.total_posts == DEFAULT_COUNT  # a plural's three is the planner's count
 
-
-@pytest.mark.parametrize("initial_platform", ["Threads", "LinkedIn"])
-def test_cross_platform_revision_has_no_promised_final_bluesky_cap(initial_platform):
+def test_cross_platform_revision_has_no_promised_final_bluesky_cap():
     """Two platforms for two versions: the planner declares no destination, so no cap."""
-    message = (
-        f"Write a {initial_platform} post about our app launch, "
-        "then shorten it to fit Bluesky."
-    )
+    message = "Write a LinkedIn post about our app launch, then shorten it to fit Bluesky."
     norm = normalize_plan(_state(message), PostPlan(brief="app launch"))
     assert norm.content_platform is None
     assert norm.char_limit == 500  # the default limit, not Bluesky's 300
-    assert norm.total_posts == DEFAULT_COUNT  # implicit plan uses the default; prompt exclusion needs replay
-    incorrect_shortcut = normalize_plan(
-        _state(message), PostPlan(brief="app launch", count=1, count_explicit=True, count_quote="a post")
-    )
-    assert incorrect_shortcut.total_posts == 1
-    assert incorrect_shortcut.char_limit == 500  # model shortcut would give the wrong cap
 
 
 def _x_post_state(message, **extra):

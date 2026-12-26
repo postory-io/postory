@@ -15,7 +15,7 @@ One refresh of one connected account fetches, in this order:
    pages, so "answered" keeps working without a walk of their replies timeline).
 
 **Provider ceilings.** X: :data:`X_POSTS_MAX_REQUESTS` timeline pages + one
-search + at most 40 conversations x 3 comment pages ≈ 135 X reads in
+search + at most 40 conversations, a few comment pages each, in
 the worst case (a real one takes 1-2 pages each; ``x_read_capacity`` stops a
 refresh while X limits reads). Threads and Instagram, whose counts
 cost a call per post (``pages_platform.per_post_insights``): insights are read
@@ -49,14 +49,14 @@ from sqlalchemy.orm import Session
 from app.models.social_connection import SocialConnection
 from app.models.x_import import XImportedPost, XImportRun
 from app.services import connection_processing_issue as pi
-from app.services.connection_processing_issue import Issue, set_issue
+from app.services.connection_processing_issue import Issue, clear_issue, set_issue
 
 # `execute.pages` is a test seam.
 from . import (  # noqa: F401
     never_posted, pages, platform_run, received_stream, refresh_profile, runs, voice,
 )
 from .classify import RECEIVED_STREAM, refresh_streams  # noqa: F401 — `execute.refresh_streams` callers
-from .pages_platform import per_post_insights
+from .pages_platform import REPLY_PERMISSION_MISSING, per_post_insights
 from .walk import (  # noqa: F401 — `execute.<name>` stays the one import
     StreamOutcome,
     _lands_connection,
@@ -202,6 +202,25 @@ def _covered_since(
     return max(oldest, since) if oldest is not None else started
 
 
+def _everything_read(streams, posts: Optional[StreamOutcome], outcomes: list) -> bool:
+    """Whether a refresh with no failed stream proves the card's "could not
+    fetch" warning old: it read the posts and, where the network has comments,
+    their walk landed ``complete`` and was not skipped — by the provider wall
+    (no outcome at all) or a missing reply permission."""
+    if posts is None:
+        return False
+    if RECEIVED_STREAM not in streams:
+        return True
+    comments = next((o for o in outcomes if o.stream == RECEIVED_STREAM), None)
+    return (
+        comments is not None
+        and comments.status == "complete"
+        and REPLY_PERMISSION_MISSING not in (
+            comments.stop_reason, *comments.details.get("walks", {}).values(),
+        )
+    )
+
+
 async def _execute(
     db: Session, run: XImportRun, connection, *, collect_posts: Optional[list] = None
 ) -> None:
@@ -243,7 +262,7 @@ async def _execute(
                 db, run, connection, _POSTS,
                 max_seen=REFRESH_MAX_POSTS, run_target=REFRESH_MAX_POSTS,
                 max_requests=X_POSTS_MAX_REQUESTS if is_x else None,
-                stop_on_overlap=False, rewrite=True, window_since=since,
+                rewrite=True, window_since=since,
                 collect=raw_posts,
                 page_context=_page_context(db, connection, since, kept),
             ))  # an X connect's page-0 UserUnavailable is walked twice
@@ -256,9 +275,9 @@ async def _execute(
                 and posts.stop_reason != "at_capacity"
             ):
                 outcomes.append(await received_stream.walk_received(
-                    db, run, connection, is_import=False,
+                    db, run, connection,
                     run_target=REFRESH_MAX_POSTS, done_before=posts.seen,
-                    timeline_items={_POSTS: raw_posts}, posts_only=True,
+                    timeline_items={_POSTS: raw_posts},
                 ))
     except runs.XDataRunCancelled:
         cancelled = True
@@ -317,6 +336,11 @@ async def _execute(
             f"Could not fetch {', '.join(o.stream for o in failed)} from "
             f"{platform_run.platform_name(connection.platform)} this time."
         )))
+    elif (
+        connection.processing_error_code == pi.CONNECT_STREAMS_FAILED
+        and _everything_read(streams, posts, outcomes)
+    ):
+        clear_issue(connection)  # this refresh read what the last one could not
     # Posts landed but a later page or stream (comments) was refused for the
     # token: the connection still asks for a reconnect. The charge is unchanged.
     platform_run.mark_token_expired(db, connection, outcomes)

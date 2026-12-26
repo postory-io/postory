@@ -90,6 +90,9 @@ export function useSingleTaskPolling(
                 : undefined,
               },
             );
+          } else if (task.failure_code === "cancelled") {
+            // Its user cancelled it before its upload: said where it was cancelled, no failure to retry.
+            toast.dismiss(active.toastId);
           } else if (task.status === "failed") {
             if (task.is_auth_error) {
               toast.error(

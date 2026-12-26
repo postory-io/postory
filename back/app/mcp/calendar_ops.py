@@ -110,7 +110,7 @@ def add_included(caller, params: dict, accounts: list, body: dict) -> None:
         body[key] = rows[:INCLUDED_CAP]
         if len(rows) > INCLUDED_CAP or any(part.get(f"{key}_has_more") for _a, part in parts):
             body[f"{key}_has_more"] = True
-    if body.get("drafts") == [] and any(part.get("drafts_outside_range") for _a, part in parts):
+    if any(part.get("drafts_outside_range") for _a, part in parts):
         body["drafts_outside_range"] = True
 
 
@@ -133,11 +133,14 @@ def _add_included(caller, params: dict, account, body: dict) -> None:
         body["drafts"] = page["items"]
         if page.get("has_more"):
             body["drafts_has_more"] = True
-        # An undated draft sits on the day it was made: an app asking for the days ahead read
-        # "no drafts" while two waited.
-        if not page["items"] and (params["since"] or params["until"]) and list_page(
-            caller, {**asked, "date_from": None, "date_to": None, "limit": 1}
-        )["items"]:
+        # An undated draft sits on the day it was made: an app asking for the days ahead read "no drafts" while
+        # two waited, then one draft of three with nothing said of the others.
+        outside = []
+        if params["since"]:
+            outside.append({"date_from": None, "date_to": params["since"] - timedelta(microseconds=1)})
+        if params["until"]:
+            outside.append({"date_from": params["until"], "date_to": None})
+        if any(list_page(caller, {**asked, **days, "limit": 1})["items"] for days in outside):
             body["drafts_outside_range"] = True
     if "published" in include:
         from app.mcp.published_ops import run_list_published

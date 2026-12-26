@@ -29,6 +29,7 @@ from tests.factories import (
     make_x_connection,
 )
 from tests.factories.adk_sessions import (  # noqa: F401  (fixture import)
+    adk_text_event,
     fake_adk,
     make_session_post,
     make_session_state,
@@ -38,14 +39,6 @@ from tests.support.fakes.redis import fake_redis  # noqa: F401  (fixture import)
 from app.services.task_redis import try_acquire_user_task
 
 pytestmark = pytest.mark.integration
-
-
-@pytest.fixture(autouse=True)
-def _customize_turns_run_inline(monkeypatch):
-    """Customize post queues its turn and waits for it: the turn runs here."""
-    from tests.support.turns import turns_run_inline
-
-    turns_run_inline(monkeypatch)
 
 
 def _shadow(db, user, content="old text", **kw):
@@ -242,7 +235,6 @@ def test_running_agent_refuses_edit_before_shadow_or_session_write(
     assert fake_adk.raw_state(user.id, sid)["posts"][0]["post"] == "original"
     db.refresh(shadow)
     assert shadow.content == "original"
-    assert fake_redis.llen(f"adk:session:deltas:{sid}") == 0
 
 
 def test_running_agent_refuses_archive_restore_and_history_delete(
@@ -376,133 +368,6 @@ def test_shadow_scalar_edit_restores_old_values_when_state_write_fails(
     db.refresh(shadow)
     assert (shadow.content, shadow.topic_tag) == ("old text", "old-tag")
     assert fake_adk.raw_state(user.id, sid)["posts"][0]["post"] == "old text"
-
-
-def test_customize_run_holds_task_slot_until_runner_returns(
-    client, db, fake_adk, user, as_user, fake_redis, monkeypatch,
-):
-    from app.services import agent_runner
-    from app.services.task_redis import get_session_task
-
-    post = make_post(db, user, status="draft")
-    seen = []
-
-    async def fake_run(session_id, user_id, _message, *, run_token, **_kw):
-        seen.append((str(user_id), session_id, get_session_task(session_id), run_token,
-                     bool(fake_redis.exists(f"task:hb:{run_token}"))))
-        return {"billable": False}
-
-    monkeypatch.setattr(agent_runner, "run_agent", fake_run)
-    monkeypatch.setattr("app.services.plan_limits.check_chat_credits", lambda *_args: None)
-    response = client.post(
-        "/api/posts/customize", json={"post_id": str(post.id)}, headers=as_user,
-    )
-
-    assert response.status_code == 200, response.text
-    assert len(seen) == 1 and seen[0][2] == seen[0][3] and seen[0][4]
-    assert get_session_task(seen[0][1]) is None
-
-
-def test_customize_slot_inspection_runs_off_the_request_loop(
-    client, db, fake_adk, user, as_user, fake_redis, monkeypatch,
-):
-    """Redis/Celery liveness checks run serially before any session is created."""
-    import asyncio
-
-    from app.services import agent_runner
-    from app.services.sessions import post_customize
-
-    post = make_post(db, user, status="draft")
-    original = post_customize.reserve_customize_slot
-    execution = []
-
-    def reserve(owner_id, session_id):
-        assert fake_adk.session_ids(owner_id) == []
-        try:
-            asyncio.get_running_loop()
-        except RuntimeError:
-            execution.append("worker")
-        else:
-            execution.append("event_loop")
-        return original(owner_id, session_id)
-
-    async def run(*_args, **_kwargs):
-        return {"billable": False}
-
-    monkeypatch.setattr(post_customize, "reserve_customize_slot", reserve)
-    monkeypatch.setattr(agent_runner, "run_agent", run)
-    monkeypatch.setattr("app.services.plan_limits.check_chat_credits", lambda *_args: None)
-    response = client.post(
-        "/api/posts/customize", json={"post_id": str(post.id)}, headers=as_user,
-    )
-
-    assert response.status_code == 200, response.text
-    assert execution == ["worker"]
-    assert len(fake_adk.session_ids(user.id)) == 1
-
-
-def test_customize_carries_the_accounts_x_tier_into_the_first_turn(
-    client, db, fake_adk, user, as_user, fake_redis, monkeypatch,
-):
-    """The customize turn runs before any send-message refresh, so it needs
-    the per-account block (a free X account's 280 cap reads its verified_type)."""
-    from app.services import agent_runner
-
-    account = make_x_connection(db, user, verified_type="none")
-    post = make_post(db, user, status="draft", social_connection_id=account.id)
-    seen = []
-
-    async def fake_run(session_id, user_id, _message, *, run_token, **_kw):
-        seen.append(fake_adk.raw_state(user_id, session_id))
-        return {"billable": False}
-
-    monkeypatch.setattr(agent_runner, "run_agent", fake_run)
-    monkeypatch.setattr("app.services.plan_limits.check_chat_credits", lambda *_args: None)
-    response = client.post("/api/posts/customize", json={"post_id": str(post.id)}, headers=as_user)
-
-    assert response.status_code == 200, response.text
-    assert seen[0]["social_connection_platform"] == "x"
-    assert seen[0]["_social_connection_data"]["verified_type"] == "none"
-
-
-def test_customize_refused_global_slot_creates_no_session_or_shadow(
-    client, db, fake_adk, user, as_user, fake_redis, monkeypatch,
-):
-    from app.services.task_redis import try_acquire_user_task
-
-    post = make_post(db, user, status="draft")
-    monkeypatch.setattr("app.services.plan_limits.check_chat_credits", lambda *_args: None)
-    for index in range(3):
-        assert try_acquire_user_task(str(user.id), f"occupied-{index}", f"task-{index}")
-    sessions_before = fake_adk.session_ids(user.id)
-    shadows_before = db.query(Post).filter(Post.user_id == user.id, Post.status == "session_shadow").count()
-
-    response = client.post("/api/posts/customize", json={"post_id": str(post.id)}, headers=as_user)
-
-    assert response.status_code == 409
-    assert "concurrent chats reached" in response.json()["detail"]
-    assert fake_adk.session_ids(user.id) == sessions_before
-    assert db.query(Post).filter(Post.user_id == user.id, Post.status == "session_shadow").count() == shadows_before
-
-
-def test_customize_reclaims_expired_set_members_before_global_cap(
-    client, db, fake_adk, user, as_user, fake_redis, monkeypatch,
-):
-    from app.services import agent_runner
-
-    post = make_post(db, user, status="draft")
-    for index in range(3):
-        fake_redis.sadd(f"task:user:{user.id}", f"expired-{index}")
-    monkeypatch.setattr("app.services.plan_limits.check_chat_credits", lambda *_args: None)
-
-    async def fake_run(*_args, **_kwargs):
-        return {"billable": False}
-
-    monkeypatch.setattr(agent_runner, "run_agent", fake_run)
-    response = client.post("/api/posts/customize", json={"post_id": str(post.id)}, headers=as_user)
-
-    assert response.status_code == 200
-    assert fake_redis.smembers(f"task:user:{user.id}") == set()
 
 
 def test_session_put_saves_modal_platform_settings_and_event_date_once(
@@ -1425,50 +1290,6 @@ def test_delete_archived_post_purges_only_that_entry(
     assert db.query(Post).filter(Post.id == foreign.id).count() == 1
 
 
-@pytest.mark.parametrize("with_media", [False, True])
-def test_customize_finishes_prepare_transaction_before_adk_and_model(
-    client, db, fake_adk, user, as_user, fake_redis, r2, monkeypatch, with_media,
-):
-    """Post snapshots survive rollback without a lazy ORM read reopening it."""
-    from app.services import agent_runner
-    from app.services.sessions import post_customize
-
-    post = make_post(db, user, content="first", status="draft", is_thread=with_media)
-    if with_media:
-        segment = make_post_segment(db, post, content="second", position=1)
-        media = make_post_media(db, post, segment_id=segment.id)
-        r2.put_object(Bucket="postory-media", Key=media.r2_key, Body=b"media")
-    observed = []
-    real_create = post_customize.create_adk_session
-    real_update = post_customize.update_session_state
-
-    async def create(*args, **kwargs):
-        observed.append(("create", db.in_transaction()))
-        return await real_create(*args, **kwargs)
-
-    async def update(*args, **kwargs):
-        observed.append(("update", db.in_transaction()))
-        return await real_update(*args, **kwargs)
-
-    async def run(*_args, **_kwargs):
-        observed.append(("model", db.in_transaction()))
-        return {"billable": False}
-
-    monkeypatch.setattr(post_customize, "create_adk_session", create)
-    monkeypatch.setattr(post_customize, "update_session_state", update)
-    monkeypatch.setattr(agent_runner, "run_agent", run)
-    monkeypatch.setattr("app.services.plan_limits.check_chat_credits", lambda *_args: None)
-    response = client.post(
-        "/api/posts/customize", json={"post_id": str(post.id)}, headers=as_user,
-    )
-
-    assert response.status_code == 200, response.text
-    expected = [("create", False)]
-    if with_media:
-        expected.append(("update", False))
-    assert observed == [*expected, ("model", False)]
-
-
 def test_update_post_saves_the_composers_channels_as_the_cards_accounts(
     client, db, fake_adk, user, as_user, fake_redis
 ):
@@ -1515,3 +1336,35 @@ def test_update_post_refuses_a_foreign_channel_in_its_accounts(
     )
     assert resp.status_code == 400
     assert fake_adk.raw_state(user.id, sid)["posts"][0]["per_connection_settings"] == settings
+
+
+@pytest.mark.parametrize("method, path, body", [
+    ("PUT", "posts/p1", {"post": "new text"}),
+    ("DELETE", "posts/p1", None),
+    ("POST", "posts/gone/restore", None),
+    ("DELETE", "posts/gone/archived", None),
+    ("POST", "select-post", {"post_ids": ["p1"]}),
+])
+def test_a_card_write_reads_the_chat_history_once_and_returns_it(
+    client, db, fake_adk, user, as_user, fake_redis, monkeypatch, method, path, body,
+):
+    """The board read before the write needs the state alone; only the response carries the messages."""
+    sid = _seed(fake_adk, user, make_session_post(id="p1", post="old text"), archived_posts=[
+        make_session_post(id="gone", post="archived", archived_at="2026-01-01T00:00:00+00:00")])
+    fake_adk.raw(user.id, sid).events = [adk_text_event("user", "write a post")]
+    db.commit()
+    full_reads = []
+    real_get = fake_adk.get_session
+
+    async def spy(**kwargs):
+        if getattr(kwargs.get("config"), "num_recent_events", None) != 0:
+            full_reads.append(kwargs["session_id"])
+        return await real_get(**kwargs)
+
+    monkeypatch.setattr(fake_adk, "get_session", spy)
+
+    response = client.request(method, f"/api/sessions/{sid}/{path}", json=body, headers=as_user)
+
+    assert response.status_code == 200, response.text
+    assert full_reads == [sid]
+    assert [m["content"] for m in response.json()["messages"]] == ["write a post"]

@@ -52,10 +52,6 @@ def test_another_users_item_is_404_and_stays(client, db, user, as_user):
     assert str(svc.get_element(db, other.id, theirs["id"]).id) == theirs["id"]
 
 
-def test_signed_out_is_401(client):
-    assert client.get("/api/elements").status_code == 401
-
-
 def test_a_taken_slug_is_refused(client, as_user):
     _create(client, as_user, slug="logo")
     other = _create(client, as_user, slug="other")
@@ -68,19 +64,19 @@ def test_a_taken_slug_is_refused(client, as_user):
     assert client.put(f"/api/elements/{other['id']}", json={"slug": "other"}, headers=as_user).status_code == 200
 
 
-@pytest.mark.parametrize("slug", ["2logo", "50", "-logo", "lo--go", "logo_1", "логотип", "", "a" * 65, "a" * 32])
-def test_a_bad_slug_is_422(client, as_user, slug):
-    resp = client.post("/api/elements", json={"name": "Logo", "text": "t", "slug": slug}, headers=as_user)
-    assert resp.status_code == 422, resp.text
-    assert resp.json()["detail"][0]["loc"][-1] == "slug"
+def test_a_bad_slug_is_422(client, as_user):
+    for slug in ("2logo", "50", "-logo", "lo--go", "logo_1", "логотип", "", "a" * 65, "a" * 32):
+        resp = client.post("/api/elements", json={"name": "Logo", "text": "t", "slug": slug}, headers=as_user)
+        assert resp.status_code == 422, resp.text
+        assert resp.json()["detail"][0]["loc"][-1] == "slug"
 
 
-@pytest.mark.parametrize("name, slug", [
-    ("2026 launch", "element-2026-launch"), ("Назва бренду", "nazva-brendu"), ("Brand color!", "brand-color"),
-    ("9" * 80, "element-" + "9" * 56),
-])
-def test_a_derived_slug_starts_with_a_letter(client, as_user, name, slug):
-    assert _create(client, as_user, name=name)["slug"] == slug
+def test_a_derived_slug_starts_with_a_letter(client, as_user):
+    for name, slug in (
+        ("2026 launch", "element-2026-launch"), ("Назва бренду", "nazva-brendu"), ("Brand color!", "brand-color"),
+        ("9" * 80, "element-" + "9" * 56),
+    ):
+        assert _create(client, as_user, name=name)["slug"] == slug
 
 
 def test_a_name_with_no_latin_form_gets_a_short_slug(client, as_user):

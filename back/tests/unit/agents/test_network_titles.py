@@ -24,6 +24,8 @@ CONTEXTS = {
     X1: {"platform": "x", "username": "me", "verified_type": None, "thread_state": "available"},
     PIN: {"platform": "pinterest", "username": "pins", "thread_state": "unsupported"},
 }
+# A turn whose user asked for a text per network: only then is a writer asked for each version.
+PER_NETWORK = SimpleNamespace(keep_wording=False, plan=SimpleNamespace(per_network=True, brief=""))
 
 
 def chat(main: str, *extra: str, post: dict | None = None) -> dict:
@@ -157,28 +159,35 @@ async def test_x_main_youtube_extra_gets_the_shared_text_and_the_main_title(monk
 
 
 async def test_youtube_main_x_extra_gets_the_main_title():
+    briefs = []
+
     async def write(brief, run_id, target):
-        assert '"title"' not in brief  # X's version is asked no title
+        briefs.append(brief)
         return WriterOutput(text="Short X post.")
 
     ctx = FakeCtx(state=chat(YT, X1, post=a_post()))
-    await versions.add_network_versions(ctx, "s", SimpleNamespace(keep_wording=False),
+    await versions.add_network_versions(ctx, "s", PER_NETWORK,
                                         {"success": True, "post_id": "p1"}, write=write, style=None,
                                         title={"title": "Main title", "tags": ["main"]})
     settings = ctx.state["_pending_post:p1"]["per_connection_settings"]
     assert settings[YT] == {"title": "Main title", "tags": ["main"]}
     assert "title" not in settings[X1] and settings[X1]["target"] is True
+    assert len(briefs) == 1 and '"title"' not in briefs[0]  # X's version is asked no title
 
 
 async def test_a_version_that_keeps_the_shared_text_still_gets_the_main_title():
+    asked = []
+
     async def write(brief, run_id, target):
+        asked.append(target.profile.platform)
         return None  # nothing usable: the shared text stands
 
     ctx = FakeCtx(state=chat(X1, YT, post=a_post()))
-    await versions.add_network_versions(ctx, "s", SimpleNamespace(keep_wording=False),
+    await versions.add_network_versions(ctx, "s", PER_NETWORK,
                                         {"success": True, "post_id": "p1"}, write=write, style=None,
                                         title={"title": "Main title", "tags": []})
     assert ctx.state["_pending_post:p1"]["per_connection_settings"][YT] == {"target": True, "title": "Main title"}
+    assert set(asked) == {"youtube"}
 
 
 async def test_an_edit_keeps_the_title_when_its_version_returns_none():

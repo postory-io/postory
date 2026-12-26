@@ -10,8 +10,8 @@ import type { PartInput } from "@/types/post"
 import type { InitialPart } from "@/hooks/useThreadComposer"
 
 /**
- * Thread editing shared by the drafts card (PostCard) and the chat card
- * (SessionPostCard). The hook owns the composer state and refs; each card
+ * Thread editing of the chat card (SessionPostCard); the posts list's card
+ * (PostCard) passes `editable: false` and only reads a thread. The hook owns the composer state and refs; each card
  * passes how it persists parts. It runs no effects — the "+ from the compact
  * preview" effect is `useAddPartOnExpand`, called where each card had it, so
  * effect order does not move.
@@ -28,16 +28,16 @@ export interface PostCardThreadOptions<T> {
   /** Extra reset after an unthread (the session card drops its hydrated parts). */
   onUnthreaded?: () => void
   /**
-   * True refuses the save and keeps editing (PostCard: the X link-in-part-1
-   * rule); `silent` (a background save) must not open a dialog.
+   * True refuses the save and keeps editing (the X link-in-part-1 rule);
+   * `silent` (a background save) must not open a dialog.
    */
   blocksFirstPart?: (content: string | undefined, opts?: { silent?: boolean }) => boolean
-  /** A save also drops the manual seed (the session card does, PostCard does not). */
+  /** A save also drops the manual seed (the session card does). */
   clearSeedOnSave?: boolean
   /**
    * The card itself sits in a dialog (the Studio posts sheet below 2xl): focus
    * moving elsewhere in that dialog leaves the card and saves. Without it any
-   * focus inside a dialog is skipped (PostCard's behaviour).
+   * focus inside a dialog is skipped.
    */
   hostedInDialog?: boolean
   invalidPartMessage?: string

@@ -18,7 +18,7 @@ from types import SimpleNamespace
 import pytest
 from fastmcp.exceptions import ToolError
 
-from app.agents.generation_turn import NO_AI_IMAGES_KEY, TURN_KEY
+from app.agents.generation_turn import TURN_KEY
 from app.mcp import generation_ops, generation_options
 from app.mcp.oauth_provider import MCP_SCOPES
 from app.models.agent_request import AgentRequest
@@ -97,7 +97,7 @@ def stack(db, monkeypatch, fake_redis, sessions):
 
     monkeypatch.setattr(settings, "studio_stub_turn", True)
     monkeypatch.setattr(generation_ops, "WAIT_S", 0)
-    monkeypatch.setattr(chat, "check_chat_credits", lambda db_, user_: None)
+    monkeypatch.setattr(chat, "check_chat_credits", lambda db_, user_, model=None: None)
     monkeypatch.setattr("app.services.plan_limits.credit_gates.credits_remaining", lambda db_, user_: 500.0)
     reference._cache.clear()
     user = make_user(db)
@@ -234,14 +234,6 @@ async def test_read_scope_alone_runs_nothing(db, stack, monkeypatch):
     assert _nothing_ran(db, stack) and not _rows(db, stack.user)
 
 
-async def test_claudes_connector_draws_no_image(db, stack, monkeypatch):
-    as_caller(monkeypatch, db, stack.user, claude_host=True)
-    assert (await _refused(image={}))["code"] == "not_offered_in_claude"
-    assert _nothing_ran(db, stack) and not _rows(db, stack.user)
-    body = await _queued(monkeypatch, connection_ids=[str(stack.x.id)])
-    assert stack.sessions[body["generation_id"]].state[NO_AI_IMAGES_KEY] is True
-
-
 # --------------------------------------------------------------------------- #
 # Refused, uncharged
 # --------------------------------------------------------------------------- #
@@ -345,6 +337,16 @@ async def test_no_credits_is_refused_and_leaves_no_chat(db, stack, monkeypatch):
     body = await _refused(connection_ids=[str(stack.x.id)], idempotency_key="k")
     assert body["code"] == "credit_limit" and _nothing_ran(db, stack)
     assert [(r.status, r.client_key) for r in _rows(db, stack.user)] == [("failed", None)]
+
+
+async def test_the_balance_is_checked_at_the_requests_own_models_price(db, stack, monkeypatch):
+    from app.services.sessions import chat
+
+    seen = []
+    monkeypatch.setattr(chat, "check_chat_credits", lambda db_, user_, model=None: seen.append(model))
+    await _generate(connection_ids=[str(stack.x.id)], model="opus", model_once=True)
+    await _generate(connection_ids=[str(stack.x.id)])
+    assert seen[0] == "opus" and seen[1] != "opus"
 
 
 @pytest.mark.parametrize("kw", [{"count": 0}, {"count": 11}, {"max_chars": 0}, {"max_credits": 0},
@@ -515,6 +517,16 @@ async def _refuse_first(db, user):
     ends(db, user, row, {}, status="noop")
     finalize_turn(payload, "", None, "done")
     await drop_refused_chat(payload)
+
+
+async def test_a_cap_under_the_models_own_message_starts_nothing(db, stack):
+    """Its model would answer first, at our cost, and be refused after (2026-12-26: Claude Opus under a cap of 5)."""
+    body = await _refused(connection_ids=[str(stack.x.id)], idempotency_key="k", max_credits=6)
+    assert (body["code"], body["credits_needed"], body["credits_allowed"]) == ("budget_exceeded", 7.0, 6.0)
+    assert "7 credits" in body["message"] and _nothing_ran(db, stack)
+    dear = await _refused(connection_ids=[str(stack.x.id)], idempotency_key="k", max_credits=9, model="opus")
+    assert (dear["credits_needed"], dear["credits_allowed"]) == (21.0, 9.0) and _nothing_ran(db, stack)
+    assert (await _generate(connection_ids=[str(stack.x.id)], idempotency_key="k", max_credits=9))["status"] == "succeeded"
 
 
 async def test_a_queued_run_is_polled_to_its_end(db, stack, monkeypatch):

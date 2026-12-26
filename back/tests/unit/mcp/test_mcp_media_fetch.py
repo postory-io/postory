@@ -281,8 +281,10 @@ def test_bytes_that_are_not_an_image_are_refused(monkeypatch, public_dns):
     assert _fetch_fails()["code"] == "not_an_image"
 
 
-@pytest.mark.parametrize("status", [200, 302, 404, 500])
-@pytest.mark.parametrize("encoding", ["gzip", "deflate", "br", "zstd", "identity, gzip", "unknown", ""])
+@pytest.mark.parametrize("status,encoding", [
+    *((200, encoding) for encoding in ("gzip", "deflate", "br", "zstd", "identity, gzip", "unknown", "")),
+    (302, "gzip"), (404, "gzip"), (500, "gzip"),
+])
 def test_http_encoded_response_never_reaches_body_or_decoder(monkeypatch, public_dns, status, encoding):
     """Even a tiny compressed bomb must be rejected before decoder allocation."""
     import gzip

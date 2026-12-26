@@ -189,6 +189,15 @@ function typeVariant(n: Notification, intl: IntlShape): Variant {
         href: storedPath(n.data) ?? "/settings/feeds",
         body: n.body,
       };
+    case "repeat_paused":
+      // A series' copy could not be scheduled, so the series waits: the deep
+      // link opens that draft in the posts list.
+      return {
+        icon: AlertTriangle,
+        iconClass: "text-wait-text",
+        href: storedPath(n.data) ?? postsListUrl(),
+        body: n.body,
+      };
     case "mcp_publish": {
       // An AI app published through the MCP connector. Every such delivery
       // notifies — that visibility is one of the controls the publish handshake

@@ -31,7 +31,9 @@ def test_user(db: Session) -> User:
         is_admin=True,
         status="active",
         is_email_verified=True,
-        created_at=datetime.now(timezone.utc),
+        # The billing window starts here and the rows take the database's now(): an account made
+        # "now" falls after its own rows when this process's clock is a few ms ahead (a host run).
+        created_at=datetime.now(timezone.utc) - timedelta(days=1),
         updated_at=datetime.now(timezone.utc),
     )
     db.add(user)

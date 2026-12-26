@@ -30,11 +30,11 @@ const tabsListVariants = cva(
   {
     variants: {
       variant: {
-        default: "rounded-full bg-mass/70 p-1 gap-0.5 group-data-[orientation=horizontal]/tabs:h-10",
+        default: "rounded-full bg-mass/70 p-1 gap-0.5 group-data-[orientation=horizontal]/tabs:h-10 group-data-[orientation=horizontal]/tabs:pointer-coarse:h-11",
         line: "gap-1 bg-transparent border-b border-line2",
         // overflow-y-hidden: a 28px trigger in the 32px list overflows its 26px content box by a pixel, and
         // overflow-x-auto would turn that into a vertical scrollbar; it still fits the padding box, so nothing clips.
-        outline: "rounded-full border border-line2 bg-transparent p-0.5 gap-0.5 overflow-y-hidden group-data-[orientation=horizontal]/tabs:h-8",
+        outline: "rounded-full border border-line2 bg-transparent p-0.5 gap-0.5 overflow-y-hidden group-data-[orientation=horizontal]/tabs:h-8 group-data-[orientation=horizontal]/tabs:pointer-coarse:h-10",
       },
     },
     defaultVariants: {
@@ -69,6 +69,8 @@ function TabsTrigger({
       className={cn(
         // Base styles
         "relative inline-flex flex-1 sm:flex-initial items-center justify-center gap-1.5 px-4 py-1.5 text-sm font-medium whitespace-nowrap transition-all duration-200 cursor-pointer",
+        // Under a finger a tab is as tall as its strip
+        "group-data-[variant=default]/tabs-list:pointer-coarse:self-stretch group-data-[variant=outline]/tabs-list:pointer-coarse:self-stretch",
         // Focus styles
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         // Disabled styles

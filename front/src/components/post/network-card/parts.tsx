@@ -86,6 +86,7 @@ const ENTITY_TONE: Record<CardPlatform, string> = {
   instagram: "text-[#00376b] dark:text-[#e0f1ff]",
   tiktok: "font-semibold",
   pinterest: "",
+  snapchat: "font-semibold",
   google_business: "text-[#1a73e8] dark:text-[#8ab4f8]",
   mastodon: "text-[#6364ff] dark:text-[#8c8dff]",
   telegram: "text-[#3390ec] dark:text-[#6ab2f2]",
@@ -163,7 +164,7 @@ export function CardText({
         e.stopPropagation()
         setOpen(true)
       }}
-      className={cn("cursor-pointer border-none bg-transparent p-0 hover:underline", tone)}
+      className={cn("tap-target cursor-pointer border-none bg-transparent p-0 hover:underline", tone)}
     >
       {label}
     </button>

@@ -26,7 +26,7 @@ READ_NOTE = (
 
 PRICE_NOTE = (
     "The card above shows this price with a button that starts it: the user may press it or say yes here. Say the price "
-    "in one line and end your turn. When they write as if it is started or made, call `{tool}` with this "
+    "in one line and end your turn, unless their ask already covers it (`note`): then start it now. When they write as if it is started or made, call `{tool}` with this "
     "`confirmation_token`: it answers what their press made, never a second charge."
 )
 

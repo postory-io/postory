@@ -7,7 +7,14 @@ from datetime import datetime, timezone
 from typing import Optional
 from urllib.parse import urlencode
 
-from aiosmtplib.errors import SMTPException
+from aiosmtplib.errors import (
+    SMTPDataError,
+    SMTPException,
+    SMTPHeloError,
+    SMTPNotSupported,
+    SMTPRecipientsRefused,
+    SMTPSenderRefused,
+)
 from fastapi_mail import (
     ConnectionConfig,
     FastMail,
@@ -152,6 +159,26 @@ def _get_mail_config() -> ConnectionConfig:
 MAIL_SEND_ATTEMPTS = 3
 MAIL_RETRY_DELAYS = (1.0, 3.0)
 
+#: Raised only when the server took no letter: no connection or sign-in, or its refusal by code.
+_NOT_TAKEN = (
+    ConnectionErrors, SMTPHeloError, SMTPNotSupported, SMTPSenderRefused, SMTPRecipientsRefused, SMTPDataError,
+)
+
+
+class MailOutcomeUnknown(Exception):
+    """No attempt was confirmed, and one of them may have reached the server: a new send may be a second copy."""
+
+
+def _not_taken(exc: BaseException | None) -> bool:
+    """Whether the server surely did not take the letter. A lost connection or a timeout never says
+    so: it can come after the whole letter was sent. Closing the connection can fail over a refusal,
+    so the errors before this one are read too."""
+    while exc is not None:
+        if isinstance(exc, _NOT_TAKEN):
+            return True
+        exc = exc.__context__
+    return False
+
 
 def _snapshot_attachments(message) -> list:
     """Bytes of each validated ``(UploadFile, meta)`` attachment, read once.
@@ -178,9 +205,11 @@ def _fresh_attachments(snapshot: list) -> list:
 
 
 async def send_mail(message) -> None:
-    """Send one message, retrying transient SMTP/DNS failures. Raises on give-up."""
+    """Send one message, retrying transient SMTP/DNS failures. Raises on give-up:
+    :class:`MailOutcomeUnknown` when any attempt may have reached the server, else its error."""
     fm = FastMail(_get_mail_config())
     attachments = _snapshot_attachments(message)
+    unknown = False
     for attempt in range(1, MAIL_SEND_ATTEMPTS + 1):
         if attachments and attempt > 1:
             message.attachments = _fresh_attachments(attachments)
@@ -188,7 +217,10 @@ async def send_mail(message) -> None:
             await fm.send_message(message)
             return
         except (ConnectionErrors, SMTPException, OSError, asyncio.TimeoutError) as exc:
+            unknown = unknown or not _not_taken(exc)
             if attempt == MAIL_SEND_ATTEMPTS:
+                if unknown:
+                    raise MailOutcomeUnknown("the mail server may have taken the letter") from exc
                 raise
             logger.warning(
                 "SMTP send attempt %s/%s failed (%s); retrying",

@@ -24,7 +24,11 @@ from app.services.videos.models import expected_seconds, known_model
 
 logger = logging.getLogger(__name__)
 RECOVER_EVERY_S = 30
+#: A row no worker has claimed, from its creation.
 PRE_SUBMIT_DEADLINE = timedelta(minutes=5)
+#: A claimed row with no job yet, from its claim: past the submit task's hard limit (``tasks.videos``, 630 s: a clip
+#: may be written anew first), so a read never closes one whose worker is still at it.
+SUBMIT_DEADLINE = timedelta(seconds=690)
 #: A subscription video's poll budget past its bridge deadline (the model's ``timeout_s``): the bridge ends a clip
 #: there itself (failed), so a poll reads its end inside this margin.
 SUBSCRIPTION_POLL_MARGIN = timedelta(seconds=60)
@@ -149,7 +153,9 @@ def revive(db, row: VideoGeneration) -> bool:
     submitted = row.submitted_at or row.created_at
     values = pipeline._values(row)
     if not job_id:
-        if (row.started_at or row.created_at) + PRE_SUBMIT_DEADLINE <= now:
+        due = (row.created_at + PRE_SUBMIT_DEADLINE if stage == "queued"
+               else (row.started_at or row.created_at) + SUBMIT_DEADLINE)
+        if due <= now:
             timeout_running(db, generation_id, values, status=stage, unsubmitted=True)
             db.refresh(row)
         return False  # an ambiguous submit is never repeated

@@ -120,7 +120,7 @@ def _soon(**delta) -> str:
 async def test_posts_refuses_a_bad_time_or_a_missing_scope_before_any_draft(fastapi_app, db, fake_redis, owner):
     user, _ = owner
     _, key = api_keys.create_key(db, user, name="script", scopes=[SCOPE_PUBLISH])
-    for when in ("tomorrow-ish", _soon(seconds=30), _soon(days=31)):
+    for when in ("tomorrow-ish", _soon(hours=-3), _soon(days=31)):
         response = await _call(fastapi_app, "POST", "/api/v1/posts", key, {
             "parts": [{"text": "t"}], "mode": "schedule", "scheduled_at": when,
         })

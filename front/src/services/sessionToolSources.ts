@@ -1,4 +1,4 @@
-import { apiRequest } from "./api";
+import { ApiError, apiRequest } from "./api";
 import type { components } from "@/types/api.generated";
 
 /** What one tool call of a chat brought into its turn — a web search's results, a read link's page, a
@@ -12,4 +12,20 @@ export async function getToolSource(sessionId: string, callId: string): Promise<
     `/api/sessions/${encodeURIComponent(sessionId)}/tool-sources/${encodeURIComponent(callId)}`,
     { method: "GET" },
   );
+}
+
+/** The card a connector of ours draws of one call's answer: its document and what it shows (`ConnectorWidget`). */
+export type ToolWidget = components["schemas"]["ToolWidgetResponse"];
+
+/** `GET …/tool-sources/{callId}/widget`, for a chip with `hasWidget`; null once the answer is no longer kept (30 days). */
+export async function getToolWidget(sessionId: string, callId: string): Promise<ToolWidget | null> {
+  try {
+    return await apiRequest<ToolWidget>(
+      `/api/sessions/${encodeURIComponent(sessionId)}/tool-sources/${encodeURIComponent(callId)}/widget`,
+      { method: "GET" },
+    );
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
 }

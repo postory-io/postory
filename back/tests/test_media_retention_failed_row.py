@@ -16,7 +16,7 @@ import botocore.exceptions
 import pytest
 
 from app.config import settings
-from app.services.media import SCHEDULE_STATUSES_HOLDING_MEDIA, cleanup_expired_media
+from app.services.media import cleanup_expired_media
 from tests.factories import (
     make_post,
     make_post_media,
@@ -36,14 +36,6 @@ def _exists(bucket, key: str) -> bool:
         return True
     except botocore.exceptions.ClientError:
         return False
-
-
-def test_failed_is_a_holding_status():
-    """Mirrors post_status.ACTIVE_STATUSES minus 'published': every row the user
-    can still fire holds its media."""
-    assert set(SCHEDULE_STATUSES_HOLDING_MEDIA) == {
-        "pending", "publishing", "reminded", "failed",
-    }
 
 
 @pytest.mark.parametrize("row_status", ["failed", "pending", "publishing", "reminded"])

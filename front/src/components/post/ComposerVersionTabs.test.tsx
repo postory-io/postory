@@ -4,10 +4,10 @@
  * as that channel's own tab (a YouTube own version went out old
  * while the user typed under All channels and saw nothing).
  */
-import { describe, expect, test, vi } from "vitest"
+import { afterEach, describe, expect, test, vi } from "vitest"
 
 import { makeConnector } from "@/test/factories/connectors"
-import { renderWithProviders, screen, userEvent } from "@/test/render"
+import { fireEvent, renderWithProviders, screen, userEvent } from "@/test/render"
 import type { ComposerView } from "@/components/post/composerContext"
 
 import { ComposerVersionTabs } from "./ComposerVersionTabs"
@@ -65,11 +65,6 @@ describe("ComposerVersionTabs — All channels names the own versions an edit mi
     expect(c.setActiveCopyTarget).toHaveBeenCalledWith("yt")
   })
 
-  test("no line without a stale own version: none, or own but in step", () => {
-    renderTabs()
-    expect(screen.queryByTestId("composer-version-stale-all")).not.toBeInTheDocument()
-  })
-
   test("an own version still in step with the shared text: no line", () => {
     renderTabs({ versioned: ["yt"], stale: [] })
     expect(screen.queryByTestId("composer-version-stale-all")).not.toBeInTheDocument()
@@ -85,5 +80,60 @@ describe("ComposerVersionTabs — All channels names the own versions an edit mi
     renderTabs({ versioned: ["yt", "x"], stale: ["yt"] })
     expect(screen.getByLabelText("Custom text — shared text changed")).toBeInTheDocument()
     expect(screen.getByLabelText("Custom text")).toBeInTheDocument()
+  })
+})
+
+// An issue of the last of many channels opened a tab that sat past the strip's edge.
+describe("ComposerVersionTabs — a strip wider than its box", () => {
+  const BOX = 200
+  const TAB = 100
+  const spies: { mockRestore: () => void }[] = []
+  /** Tabs of 100px in a box of 200px, placed by the strip's own scroll. */
+  const layOut = (tabs: number) => {
+    const strip = () => screen.getByRole("tablist")
+    spies.push(
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(BOX),
+      vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(tabs * TAB),
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        if (this.getAttribute("role") !== "tab") return { left: 0, right: BOX } as DOMRect
+        const left = screen.getAllByRole("tab").indexOf(this) * TAB - strip().scrollLeft
+        return { left, right: left + TAB } as DOMRect
+      }),
+    )
+    return strip
+  }
+  const faded = () => ["start", "end"].filter((edge) => screen.getByTestId(`composer-version-fade-${edge}`).classList.contains("opacity-100"))
+  afterEach(() => { spies.splice(0).forEach((spy) => spy.mockRestore()) })
+
+  test("the open channel's tab is brought in by the strip's own scroll, never the pane's", () => {
+    const into = vi.fn()
+    const own = HTMLElement.prototype.scrollIntoView
+    HTMLElement.prototype.scrollIntoView = into
+    try {
+      const strip = layOut(4)
+      renderTabs({ active: "th" })
+      // Its right edge at 400, the box's at 200, and a gutter past the fade.
+      expect(strip().scrollLeft).toBe(232)
+      expect(into).not.toHaveBeenCalled()
+      expect(faded()).toEqual(["start"])
+    } finally {
+      HTMLElement.prototype.scrollIntoView = own
+    }
+  })
+
+  test("a tab in view moves nothing, and the clipped end fades until it is reached", () => {
+    const strip = layOut(4)
+    renderTabs({ active: "yt" })
+    expect(strip().scrollLeft).toBe(0)
+    expect(faded()).toEqual(["end"])
+    strip().scrollLeft = 200
+    fireEvent.scroll(strip())
+    expect(faded()).toEqual(["start"])
+  })
+
+  test("two tabs that fit: no fade", () => {
+    layOut(2)
+    renderTabs({ active: "yt", connectors: [yt] })
+    expect(faded()).toEqual([])
   })
 })

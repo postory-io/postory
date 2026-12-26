@@ -17,6 +17,16 @@ RECONNECT_ERROR = "The account needs to be reconnected in Postory before retryin
 #: is ``published``/``success`` (part one is live) and its code is why the
 #: rest did not go out (``tasks/publisher/chain.stop_chain``).
 STOPPED_PREFIX = "The thread stopped part-way: the published parts stay live, the rest was not sent."
+#: The same row when what failed is a comment added after the post went out (``added_comment.failed``).
+COMMENT_PREFIX = "The post is live. The comment added to it was not sent."
+#: Its reasons where the post's own text would read as the post's failure.
+_COMMENT_TEXT_BY_CODE = {
+    codes.CLIENT_ERROR: "The platform rejected the comment. Check its text before adding it again.",
+    codes.OUTCOME_UNCONFIRMED: (
+        "The platform did not confirm whether the comment went out. Check the post there before adding it again."
+    ),
+    codes.CHANNEL_PAUSED: "The channel was paused when the comment was due. The user brings it back in Postory's Channels settings.",
+}
 #: A failed row with no code: failed before ``failure_code`` existed.
 GENERIC_ERROR = (
     "The delivery failed. Review its status in Postory before retrying; "
@@ -79,6 +89,8 @@ def public_delivery_error(
     last_error: Optional[str],
     status: Optional[str] = None,
     media_reason: Optional[str] = None,
+    *,
+    comment: bool = False,
 ) -> Optional[str]:
     """The fixed public text for a row's failure, or None when it has none.
 
@@ -87,10 +99,16 @@ def public_delivery_error(
     row's ``media_reason``, from the platform's fixed code) says why, in the
     same words as the failure alert; an unknown reason keeps the generic line.
     A ``published``/``success`` row with a code stopped part-way: its reason
-    follows :data:`STOPPED_PREFIX`.
+    follows :data:`STOPPED_PREFIX`, or :data:`COMMENT_PREFIX` when ``comment`` is what failed.
     """
     if not failure_code and not last_error:
         return None
+    if comment:
+        why = (
+            _COMMENT_TEXT_BY_CODE.get(failure_code)
+            or (RECONNECT_ERROR if failure_code in RECONNECT_FAILURE_CODES else _TEXT_BY_CODE.get(failure_code))
+        )
+        return f"{COMMENT_PREFIX} {why}" if why else COMMENT_PREFIX
     if failure_code in _TEXT_BY_CODE and status in ("published", "success"):
         return f"{STOPPED_PREFIX} {_TEXT_BY_CODE[failure_code]}"
     if failure_code == codes.CLIENT_ERROR and media_reason in codes.MEDIA_REASON_TEXT:

@@ -153,6 +153,21 @@ describe("photos in the Studio chat", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("another message sent past a failed one puts its words and photo back in the composer", async () => {
+    const user = userEvent.setup();
+    const sent: Record<string, unknown>[] = [];
+    serveFailingFirstSend(sent);
+    const field = await sendCaptionThatFails(user);
+
+    await user.type(field, "Something else{Enter}");
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toMatchObject({ message: "Something else" });
+    expect(sent[1].attachment_ids ?? []).toEqual([]);
+    await waitFor(() => expect(field).toHaveValue("Caption this"));
+    expect(screen.getByTestId("chat-attachment")).toHaveAttribute("data-status", "ready");
+    expect(screen.queryByText("Not sent.")).not.toBeInTheDocument();
+  });
+
   it("keeps Send waiting while a photo uploads", async () => {
     let finish: (v: Awaited<ReturnType<typeof uploadChatPhoto>>) => void = () => {};
     vi.mocked(uploadChatPhoto).mockReturnValue(new Promise((resolve) => { finish = resolve; }));

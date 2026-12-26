@@ -18,7 +18,7 @@ from app.agents.graph.pipeline.schedule_schemas import ScheduleOp
 from app.agents.shared.connected_accounts import CONNECTED_ACCOUNTS_KEY
 from app.agents.shared.turn_quotes import remember_asked_request, start_turn_request
 from tests.support.fakes.redis import fake_redis  # noqa: F401  (fixture import)
-from tests.unit.agents.test_draft_saves import THREADS, THREADS_2, X, _apply, _save, writes  # noqa: F401
+from tests.unit.agents.test_draft_saves import THREADS, THREADS_2, X, _apply, writes  # noqa: F401
 from tests.unit.agents.test_followups import BLUESKY, _save_state
 
 pytestmark = pytest.mark.usefixtures("fake_redis")
@@ -76,14 +76,6 @@ async def test_every_account_not_in_the_users_words_keeps_the_posts_own(writes):
     (row,) = writes
     assert row["social_connection_id"] == "x-1" and row["per_connection_settings"] == {}
     assert not summary.get("note")
-
-
-async def test_plain_save_unchanged(writes):
-    state = _on_x(_save_state("save it to drafts", accounts=[X, BLUESKY]))
-    summary = await _apply(state, _save())
-    (row,) = writes
-    assert row["social_connection_id"] == "x-1" and row["per_connection_settings"] == {}
-    assert summary["done"] == 1 and not summary.get("note")
 
 
 # -- schedule ---------------------------------------------------------------

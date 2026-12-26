@@ -98,7 +98,9 @@ class TestSaveToDrafts:
         sc_a, sc_b = make_x_connection(db, user), make_x_connection(db, user)
         state = st(_user_id=str(user.id), social_connection_id=str(sc_b.id),
                    posts=[{"id": "p1", "post": "text", "social_connection_id": str(sc_a.id)}])
-        await save_to_drafts_core(state, post_id="p1")
+        result = await save_to_drafts_core(state, post_id="p1")
+        # The accounts the draft is on, read from it: the post's own, not the chat's.
+        assert result == {"success": True, "message": "Saved to drafts!", "connection_ids": [str(sc_a.id)]}
         assert _drafts(db, user)[0].social_connection_id == sc_a.id
 
     async def test_unparseable_connection_id_saves_an_unassigned_draft(self, db, user):

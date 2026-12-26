@@ -21,6 +21,8 @@ function PopoverContent({
   className,
   align = "center",
   sideOffset = 4,
+  // Off the screen's edge, on a phone above all.
+  collisionPadding = 8,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   return (
@@ -29,6 +31,7 @@ function PopoverContent({
         data-slot="popover-content"
         align={align}
         sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
         className={cn(
           // Entry animation only — no exit animation. A filter selection kicks
           // off a heavy grid re-render right after closing; an exit animation

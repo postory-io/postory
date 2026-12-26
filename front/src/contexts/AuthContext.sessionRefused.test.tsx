@@ -7,7 +7,7 @@
  * The real provider and the real `services/api` fetch wrapper; MSW answers HTTP,
  * `window.location` is doubled (jsdom cannot reload).
  */
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -64,6 +64,7 @@ async function mountSignedIn() {
     </AuthProvider>,
   );
   await waitFor(() => expect(screen.getByTestId("email")).toHaveTextContent(user.email));
+  await act(async () => {}); // the provider listens for a refusal from its effect, after this paint
   const bootCalls = meCalls;
   return () => meCalls - bootCalls;
 }

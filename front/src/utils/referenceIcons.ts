@@ -78,6 +78,7 @@ export const aiModelIcons: Record<string, IconType | LucideIcon> = {
   opus: RiClaudeLine,
   sonnet: RiClaudeLine,
   chatgpt: RiOpenaiFill,
+  terra: RiOpenaiFill,
   luna: RiOpenaiFill,
   "gemini-pro": SiGoogle,
   "gemini-helium": SiGoogle,

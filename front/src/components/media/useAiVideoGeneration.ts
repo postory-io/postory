@@ -17,7 +17,7 @@ import { notifyCreditsSpent } from "@/services/usage"
 
 import { AI_VIDEO_START_REFUSALS } from "./aiVideoText"
 import { summarizeTakes, takeIds } from "./aiVariants"
-import { rateLimitedUntil } from "./useAiImageGeneration"
+import { rateLimitedUntil, startLeftNothing } from "./useAiImageGeneration"
 
 /** How often the dialog asks how the video is going. */
 export const VIDEO_POLL_MS = 3000
@@ -109,8 +109,8 @@ function settledPhase(generation: AiVideoGeneration): AiVideoPhase | null {
 
 /**
  * The Generate video dialog's state: the catalogue (read on open), one start at a
- * time — with a fresh idempotency key per press, of one take or several (`variants`,
- * each its own generation, polled every 3 s until it is done, failed or 25 minutes passed) — and what
+ * time — with a fresh idempotency key per press (a press after a lost answer sends the lost start
+ * again), of one take or several (`variants`, each its own generation, polled every 3 s until it is done, failed or 25 minutes passed) — and what
  * came of it: `phase` the set as one (`summarizeTakes`; one take is itself), `takes` each. A credit
  * shortfall is the global upgrade dialog's (apiRequest raises it); it leaves the dialog idle.
  */
@@ -129,8 +129,8 @@ export function useAiVideoGeneration(open: boolean) {
   const current = useRef(0)
   /** The unfinished ones of `followed` that are this window's. */
   const unfinished = useRef(new Set<string>())
-  // The start whose answer was lost: what was asked, and the key it was sent with.
-  const unanswered = useRef<{ ask: string; key: string } | null>(null)
+  // The start whose answer was lost: what was asked, and what was sent for it with its key.
+  const unanswered = useRef<{ ask: string; sent: GenerateAiVideoInput } | null>(null)
   const claim = useCallback((ids: string[]) => ids.forEach((id) => {
     followed.add(id)
     unfinished.current.add(id)
@@ -204,17 +204,22 @@ export function useAiVideoGeneration(open: boolean) {
     }
   }, [settle, setTake])
 
-  /** Start one (of `variants` takes); the generation the server answered with (null when none was started). */
-  const start = useCallback(async (input: Omit<GenerateAiVideoInput, "idempotencyKey">): Promise<AiVideoGeneration | null> => {
+  /**
+   * Start one (of `variants` takes); the generation the server answered with (null when none was started). `ask`: the
+   * user's own request, when `input` adds to it what may differ at the next press (the quote's references).
+   */
+  const start = useCallback(async (
+    input: Omit<GenerateAiVideoInput, "idempotencyKey">, ask: Omit<GenerateAiVideoInput, "idempotencyKey"> = input,
+  ): Promise<AiVideoGeneration | null> => {
     const run = ++current.current
     clearTimers()
     setTakes([])
     setHead({ kind: "working", generation: null })
     try {
-      // A start whose answer never came may be running and paid for: the same ask again carries the same key.
-      const ask = JSON.stringify(input)
-      if (unanswered.current?.ask !== ask) unanswered.current = { ask, key: crypto.randomUUID() }
-      const generation = await generateAiVideo({ ...input, idempotencyKey: unanswered.current.key })
+      // A start whose answer never came may be running and paid for: the same ask again is the same start, key and all.
+      const asked = JSON.stringify(ask)
+      if (unanswered.current?.ask !== asked) unanswered.current = { ask: asked, sent: { ...input, idempotencyKey: crypto.randomUUID() } }
+      const generation = await generateAiVideo(unanswered.current.sent)
       unanswered.current = null
       if (!alive.current || current.current !== run) return generation
       const ids = takeIds(generation)
@@ -228,20 +233,18 @@ export function useAiVideoGeneration(open: boolean) {
       ids.forEach((id) => { if (id !== generation.id || !first) void follow(id, run) })
       return generation
     } catch (err) {
+      if (startLeftNothing(err, AI_VIDEO_START_REFUSALS)) unanswered.current = null
       if (isLimitError(err)) {
-        unanswered.current = null
         setHead({ kind: "idle" })
         return null
       }
       const retryAt = rateLimitedUntil(err)
       if (retryAt !== undefined) {
-        unanswered.current = null
         setHead({ kind: "failed", code: "rate_limited", retryAt })
         return null
       }
       const refused = refusal(err)
       if (refused) {
-        unanswered.current = null
         setHead({ kind: "failed", code: refused.code, issue: refused.issue, replacement: refused.replacement, limit: videoStartLimits(err).limit })
         return null
       }

@@ -13,8 +13,8 @@ SPEC = Spec(
     signin=Signin(("auth", "login", "--claudeai"), host="claude.ai", pastes_code=True,
                   logout=("auth", "logout")),
     models={"writing": "claude-opus-5-6", "chat": "claude-sonnet-5-6", "fast": "claude-haiku-5-5"},
-    # The app's Claude Sonnet 5.6 row writes with Sonnet; Opus stays the default writer.
-    writers={"sonnet": "claude-sonnet-5-6"},
+    # The app's two rows: each model runs its chat and its writing; a request naming none (a web search) takes the tiers above.
+    writers={"opus": "claude-opus-5-6", "sonnet": "claude-sonnet-5-6"},
     capabilities=frozenset({"chat", "search"}),
     # Measured 2026-12-02 on one-line calls in the container: claude 2.1.334 adds ~585 tokens.
     overhead=585,

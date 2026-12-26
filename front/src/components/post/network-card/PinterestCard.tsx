@@ -10,16 +10,7 @@ import { CardAvatar, CardRoot, CardText, Stat, compact } from "./parts"
 import type { NetworkCardProps } from "./types"
 import { cappedFrameWidth, useCardMediaCap } from "./mediaCap"
 import { MediaAsk } from "./MediaAsk"
-
-/** A Pin's destination as Pinterest names it under the picture: its host, no "www.". */
-function linkDomain(link: unknown): string | null {
-  if (typeof link !== "string" || !link) return null
-  try {
-    return new URL(link).hostname.replace(/^www\./, "")
-  } catch {
-    return null
-  }
-}
+import { linkDomain } from "./linkDomain"
 
 /**
  * Pinterest (a Pin's close-up): the picture first at its own shape, rounded, a

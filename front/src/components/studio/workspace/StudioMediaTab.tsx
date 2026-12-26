@@ -244,7 +244,7 @@ export function StudioMediaTab({ messages, busy, actions }: StudioMediaTabProps)
                   data-testid={`studio-media-filter-${item.id}`}
                   onClick={() => setFilter(item.id)}
                   className={cn(
-                    "rounded-full px-2.5 py-1 text-xs transition-colors",
+                    "tap-target rounded-full px-2.5 py-1 text-xs transition-colors",
                     filter === item.id ? "bg-ink/10 text-ink" : "text-faint hover:text-ink",
                   )}
                 >
@@ -503,7 +503,7 @@ function MediaTile({ item, catalogue, checked, selecting, busy, actions, addingE
             </DropdownMenuItem>
           )}
           {changeable && (
-            <DropdownMenuItem disabled={busy} data-testid="studio-media-change" onSelect={() => actions?.compose(changeVideoFill(photo, photo.seconds ?? null))}>
+            <DropdownMenuItem disabled={busy} data-testid="studio-media-change" onSelect={() => { if (!openUpgrade("video_editing")) actions?.compose(changeVideoFill(photo, photo.seconds ?? null)) }}>
               <Brush className="size-4" aria-hidden />{formatMessage({ id: "ai_video.change.title", defaultMessage: "Change video" })}
             </DropdownMenuItem>
           )}

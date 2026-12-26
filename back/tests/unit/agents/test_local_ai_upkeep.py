@@ -13,6 +13,8 @@ import importlib.util
 from pathlib import Path
 from typing import Iterator, Optional
 
+import pytest
+
 from app import edition
 from app.edition import source_files, source_path
 import app
@@ -45,7 +47,16 @@ def _sources() -> Iterator[tuple[str, ast.Module]]:
             yield str(source_path(path)), ast.parse(path.read_text(), str(path))
 
 
-SOURCES = dict(_sources())
+#: Every app file's tree, held only while this file runs: some 1,900 trees kept for the whole run slow every
+#: garbage collection of the tests after it.
+SOURCES: dict[str, ast.Module] = {}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _read_sources():
+    SOURCES.update(_sources())
+    yield
+    SOURCES.clear()
 
 
 def _module(rel: str) -> str:

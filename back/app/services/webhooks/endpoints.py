@@ -163,7 +163,7 @@ def _connections(db: Session, user_id, values: Optional[Iterable[str]]) -> Optio
         SocialConnection.user_id == user_id, SocialConnection.id.in_(ids),
     )).scalars())
     if found:
-        # A channel paused until paid for is not one of the user's accounts here.
+        # A channel paused past the plan's channels is not one of the user's accounts here.
         from app.services.plan_limits import paused_connection_ids
 
         found -= paused_connection_ids(db, user_id)

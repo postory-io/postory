@@ -221,6 +221,8 @@ export function DeleteFromPlatformDialog({ postId, open, onOpenChange, connectio
             disabled={busy || chosen.length === 0}
             onClick={(e) => { e.preventDefault(); void confirm() }}
             variant="danger"
+            // Every ticked network by name: several of them wrap inside the button.
+            className="h-auto min-h-10 min-w-0 shrink whitespace-normal py-2"
           >
             {busy ? <Loader2 className="size-4 animate-spin" /> : null}
             {confirmLabel}

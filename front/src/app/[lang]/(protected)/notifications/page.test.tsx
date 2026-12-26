@@ -20,7 +20,7 @@ import { useNotificationsList } from "@/hooks/useNotifications";
 import { getTelegramStatus } from "@/services/telegram";
 import { notificationFixture, paginatedNotifications } from "@/test/factories/misc";
 import { renderWithProviders, screen, userEvent } from "@/test/render";
-import { setSearchParams } from "@/test/setup";
+import { mockRouter, setSearchParams } from "@/test/setup";
 
 import NotificationsPage from "./page";
 
@@ -144,6 +144,47 @@ describe("NotificationsPage — selection across a refetch", () => {
     for (const box of screen.getAllByRole("checkbox", { name: "Select notification" })) {
       expect(box).not.toBeChecked();
     }
+  });
+});
+
+describe("NotificationsPage — a page past the end", () => {
+  it("steps back to the last page instead of saying all is read", () => {
+    setSearchParams({ page: "2" });
+    const data = paginatedNotifications([], { page: 2, total: 20 });
+    const renders = countRenders({ data, isLoading: false, error: null });
+
+    const { rerender } = renderWithProviders(<NotificationsPage />);
+
+    expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+    expect(mockRouter.replace).toHaveBeenCalledWith("/notifications");
+    expect(screen.queryByTestId("notifications-empty")).not.toBeInTheDocument();
+    expect(renders.count).toBeLessThanOrEqual(3);
+
+    // The frame after the move still holds the old, empty answer.
+    setSearchParams({});
+    rerender(<NotificationsPage />);
+    expect(screen.queryByTestId("notifications-empty")).not.toBeInTheDocument();
+    expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it("still offers a retry when the read after the delete failed", () => {
+    setSearchParams({ page: "2" });
+    const data = paginatedNotifications([], { page: 2, total: 20 });
+    countRenders({ data, isLoading: false, error: "boom" });
+
+    renderWithProviders(<NotificationsPage />);
+
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("says all is read only when there is nothing on any page", () => {
+    setSearchParams({ page: "2" });
+    countRenders({ data: paginatedNotifications([], { page: 2, total: 0 }), isLoading: false, error: null });
+
+    renderWithProviders(<NotificationsPage />);
+
+    expect(screen.getByTestId("notifications-empty")).toBeInTheDocument();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 });
 

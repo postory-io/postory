@@ -62,16 +62,6 @@ def test_an_old_stored_writer_list_is_not_returned_and_the_next_save_drops_it(cl
     assert "writer_preferences_list" not in user.agent_preferences
 
 
-@pytest.mark.parametrize("method", ["get", "put"])
-def test_requires_authentication(client, method):
-    """Both verbs 401 without a token."""
-    fn = getattr(client, method)
-    kwargs = {"json": _full_payload()} if method == "put" else {}
-    resp = fn("/api/creator-settings", **kwargs)
-
-    assert_status(resp, 401)
-
-
 def test_settings_are_isolated_per_user(client, db, user, second_user):
     """A PUT by user A never leaks into user B's GET — B still sees its defaults."""
     a_hdr = auth_headers(user)
@@ -181,18 +171,18 @@ def test_general_subscription_flags_merge_with_latest_preferences_from_storage(d
 # ─── local subscription flags (one per registry provider) ──────
 
 
-@pytest.mark.parametrize("provider", list(PROVIDERS))
-def test_a_flag_put_alone_keeps_its_siblings_and_the_instructions(client, db, user, provider):
+def test_a_flag_put_alone_keeps_its_siblings_and_the_instructions(client, db, user):
     """A new provider row in local_ai_contracts.PROVIDERS is saved and read here with no other change."""
     hdr = auth_headers(user)
-    assert_status(client.put("/api/creator-settings", json=_full_payload(
-        local_subscriptions=dict.fromkeys(PROVIDERS, True)), headers=hdr), 200)
-    resp = client.put("/api/creator-settings", json={"agent_preferences": {"local_subscriptions": {provider: False}}},
-                      headers=hdr)
-    assert_status(resp, 200)
-    prefs = resp.json()["agent_preferences"]
-    assert prefs["local_subscriptions"] == {**dict.fromkeys(PROVIDERS, True), provider: False}
-    assert prefs["assistant_preferences"] == {"content": "assistant voice", "enabled": True}
+    for provider in PROVIDERS:
+        assert_status(client.put("/api/creator-settings", json=_full_payload(
+            local_subscriptions=dict.fromkeys(PROVIDERS, True)), headers=hdr), 200)
+        resp = client.put("/api/creator-settings", json={"agent_preferences": {"local_subscriptions": {provider: False}}},
+                          headers=hdr)
+        assert_status(resp, 200)
+        prefs = resp.json()["agent_preferences"]
+        assert prefs["local_subscriptions"] == {**dict.fromkeys(PROVIDERS, True), provider: False}
+        assert prefs["assistant_preferences"] == {"content": "assistant voice", "enabled": True}
 
 
 def test_grok_and_gemini_are_saved_independently_and_listed_with_their_capabilities(client, db, user, monkeypatch):
@@ -231,21 +221,21 @@ def test_an_unknown_subscription_key_is_a_422_and_nothing_is_stored(client, db, 
     assert not (user.agent_preferences or {}).get("local_subscriptions")
 
 
-@pytest.mark.parametrize(("bridge", "ollama"), [(False, False), (True, False), (False, True), (True, True)])
-def test_me_lists_the_registry_providers_only_where_local_ai_is_available(client, db, user, monkeypatch, bridge, ollama):
-    monkeypatch.setattr("app.services.llm.local_ai_access.bridge_available", lambda: bridge)
-    monkeypatch.setattr("app.services.llm.local_ai_access.ollama_available", lambda: ollama)
-    body = client.get("/api/auth/me", headers=auth_headers(user)).json()
+def test_me_lists_the_registry_providers_only_where_local_ai_is_available(client, db, user, monkeypatch):
+    for bridge, ollama in ((False, False), (True, False), (False, True), (True, True)):
+        monkeypatch.setattr("app.services.llm.local_ai_access.bridge_available", lambda on=bridge: on)
+        monkeypatch.setattr("app.services.llm.local_ai_access.ollama_available", lambda on=ollama: on)
+        body = client.get("/api/auth/me", headers=auth_headers(user)).json()
 
-    assert body["local_ai_available"] is (bridge or ollama)
-    assert body["local_subscriptions"] == dict.fromkeys(PROVIDERS, False)
-    # Each provider is listed where its transport runs: the bridge's in development, Ollama's in the open edition.
-    on = {"bridge": bridge, "ollama": ollama}
-    assert body["local_ai_providers"] == [
-        {"key": key, "name": spec.name, "description": spec.description,
-         "capabilities": list(spec.capabilities), "transport": spec.transport}
-        for key, spec in PROVIDERS.items() if on[spec.transport]
-    ]
+        assert body["local_ai_available"] is (bridge or ollama)
+        assert body["local_subscriptions"] == dict.fromkeys(PROVIDERS, False)
+        # Each provider is listed where its transport runs: the bridge's in development, Ollama's in the open edition.
+        on = {"bridge": bridge, "ollama": ollama}
+        assert body["local_ai_providers"] == [
+            {"key": key, "name": spec.name, "description": spec.description,
+             "capabilities": list(spec.capabilities), "transport": spec.transport}
+            for key, spec in PROVIDERS.items() if on[spec.transport]
+        ]
 
 
 def test_the_ai_models_are_kept_one_kind_at_a_time(client, db, user):

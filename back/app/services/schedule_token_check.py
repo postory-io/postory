@@ -11,8 +11,9 @@ Two halves:
   publish-now and ``/publish-tasks`` already make (``require_x_oauth2``, then
   ``delivery_rearm.reconnect_required``). Each path calls it inside its own
   transaction, so a plan stays all-or-nothing.
-* :func:`verify_schedule_tokens` — a paused network for a new automatic delivery
-  (409 ``network_paused``, before any credential is read), the stored state, then
+* :func:`verify_schedule_tokens` — a network the owner may not use (403
+  ``network_not_available``) or a paused one (409 ``network_paused``) for a new
+  automatic delivery, before any credential is read, the stored state, then
   the FREE live half, run before the path takes any lock:
 
   - X: refresh-if-due through the OAuth token endpoint only. Every X API v2 read is
@@ -181,13 +182,15 @@ def verify_schedule_tokens(
     """Refuse a schedule whose account cannot publish, as far as free calls can tell.
 
     Sync, for the threadpool route handlers; call it before taking any lock.
-    An account that gains a NEW automatic delivery on a paused network is refused
-    409 ``network_paused`` first, before any credential check, refresh or probe;
-    ``retimed_ids`` are accounts whose automatic delivery already
+    An account that gains a NEW automatic delivery on a network in preview its owner
+    may not use (a reviewer since demoted) or on a paused one is refused
+    403 ``network_not_available`` / 409 ``network_paused`` first, before any credential
+    check, refresh or probe; ``retimed_ids`` are accounts whose automatic delivery already
     exists and only moves — it keeps its admission (``require_credentials``).
     Raises the reconnect error of the first dead account.
     """
-    from app.services.networks.registry import require_publishing_enabled
+    from app.models.user import User
+    from app.services.networks.registry import require_network_available, require_publishing_enabled
 
     unique = list({connection.id: connection for connection in connections}.values())
     if not unique:
@@ -195,6 +198,7 @@ def verify_schedule_tokens(
     retimed = set(retimed_ids)
     for connection in unique:
         if connection.id not in retimed:
+            require_network_available(db.get(User, connection.user_id), connection.platform)
             require_publishing_enabled(connection.platform)
     require_credentials(unique)
     from app.services.cloud_accounts import on_cloud
@@ -281,6 +285,10 @@ async def _refresh_if_due(db: Session, connection: SocialConnection) -> Optional
             from app.services.token_refresh_pinterest import ensure_pinterest_token_fresh
 
             return await ensure_pinterest_token_fresh(connection, db)
+        if connection.platform == "snapchat":
+            from app.services.token_refresh_snapchat import ensure_snapchat_token_fresh
+
+            return await ensure_snapchat_token_fresh(connection, db)
         if connection.platform == "instagram":
             return await ensure_instagram_token_fresh(
                 connection, db, finish_prepare=db.commit
@@ -292,7 +300,7 @@ async def _refresh_if_due(db: Session, connection: SocialConnection) -> Optional
             connection.id,
         )
     except CodedHTTPException as exc:
-        # Google (YouTube, Business Profile), TikTok and Pinterest say "the token
+        # Google (YouTube, Business Profile), TikTok, Pinterest and Snapchat say "the token
         # endpoint did not answer" as a coded 503: unknown, never a refusal. Read
         # by its code, never its message; any other code still raises.
         if exc.code != TOKEN_CHECK_UNAVAILABLE:

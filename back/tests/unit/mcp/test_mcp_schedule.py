@@ -115,7 +115,7 @@ async def test_schedule_refuses_outside_the_horizon_before_spending_anything(
     post = make_post(db, user)
 
     with pytest.raises(ToolError) as raised:
-        await schedule_draft(post_id=str(post.id), scheduled_at=_soon(1))
+        await schedule_draft(post_id=str(post.id), scheduled_at=_soon(-3 * 60))
     assert _error(raised)["code"] == "invalid_argument"
     db.expire_all()
     assert db.query(ScheduledPost).count() == 0

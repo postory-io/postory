@@ -15,6 +15,9 @@ interface Args {
   draftsOnly: boolean;
   hasConnectors: boolean;
   connectorsLoading: boolean;
+  /** The accounts' read failed: an empty list says nothing about them. */
+  connectorsError: boolean;
+  refreshConnectors: () => Promise<unknown>;
   composer: CalendarPostComposerState;
 }
 
@@ -23,6 +26,8 @@ export function useGatedOpeners({
   draftsOnly,
   hasConnectors,
   connectorsLoading,
+  connectorsError,
+  refreshConnectors,
   composer,
 }: Args) {
   // Connect-account gate: subscribed users with no connected account get the
@@ -40,9 +45,15 @@ export function useGatedOpeners({
     // but the toolbar controls are live from first paint. Same rule the sibling
     // guard already follows: `blockDraft()` does not block while usage loads.
     if (connectorsLoading) return false;
+    // A failed read knows as little: the composer opens and fills in once this
+    // read lands, as it does over the first load.
+    if (connectorsError) {
+      void refreshConnectors();
+      return false;
+    }
     setConnectModalOpen(true);
     return true;
-  }, [hasConnectors, draftsOnly, connectorsLoading]);
+  }, [hasConnectors, draftsOnly, connectorsLoading, connectorsError, refreshConnectors]);
 
   const gatedComposePost = useCallback(
     (date?: string, time?: string | null, slot?: AddPostSlot) => {

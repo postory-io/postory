@@ -23,6 +23,8 @@ def fresh_process(script: str) -> dict:
 
 
 def test_chat_create_and_send_state_never_import_litellm():
+    """Too: a send queues its turn for the turn worker, so the site's process never
+    loads the agent runner, the graph or litellm for it. One process: each costs an app import."""
     result = fresh_process('''
         import json, sys, time
         from types import SimpleNamespace as N
@@ -33,8 +35,12 @@ def test_chat_create_and_send_state_never_import_litellm():
         from app.services.session_connection_state import build_social_connection_state
         from app.services.sessions.create import build_initial_state
         from app.services.sessions.chat import build_turn_state_delta
+        from app.services import agent_error, turn_queue
 
-        assert 'litellm' not in sys.modules, 'app.main imported litellm'
+        def loaded():
+            return [m for m in ('litellm', 'app.services.agent_runner', 'app.agents.graph.workflow',
+                                'google.adk.runners') if m in sys.modules]
+        assert loaded() == [], f'importing the send path loaded {loaded()}'
 
         conn = N(
             id=uuid4(), platform='x', platform_username='someone',
@@ -67,6 +73,8 @@ def test_chat_create_and_send_state_never_import_litellm():
         import app.services.sessions.turn_skills as turn_skills
         chat.ensure_seeded = lambda db, user_id: None
         turn_skills.skill_catalog = lambda db, user_id, **_: []
+        import app.services.sessions.modes as modes
+        modes._enabled_model_rows = lambda db: [('sonnet', 'anthropic')]
         turn_skills.always_skills = lambda db, user_id, *_, **__: []
         turn_skills.writing_style = lambda db, user_id: None
 
@@ -91,21 +99,3 @@ def test_chat_create_and_send_state_never_import_litellm():
         print(json.dumps({'connection_seconds': connection_seconds}))
     ''')
     assert result["connection_seconds"] >= 0
-
-
-def test_customize_post_queues_its_turn_without_the_agent_stack():
-    """Customize post queues its turn for the turn worker and waits; the
-    site's process never loads the agent runner, the graph or litellm for it."""
-    result = fresh_process('''
-        import json, sys
-
-        import app.main
-        import app.services.sessions.post_customize
-        from app.services import agent_error, turn_queue  # its lazy imports
-        from app.services.session_connection_state import build_social_connection_state
-
-        loaded = [m for m in ('litellm', 'app.services.agent_runner', 'app.agents.graph.workflow',
-                              'google.adk.runners') if m in sys.modules]
-        print(json.dumps({'loaded': loaded}))
-    ''')
-    assert result["loaded"] == []

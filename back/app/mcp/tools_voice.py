@@ -2,7 +2,7 @@
 
 A paid start, so two calls (product decisions 3.6, 3.8): without a token it
 prices the rebuild of one account's writing profile (1 credit, the app's price)
-and mints a confirmation; after the user's yes the token alone starts it, here
+and mints a confirmation; the token alone starts it, here
 waited for up to :data:`WAIT_S`. One still building answers its run, which
 ``get_import_run`` follows (a read: polling is no write). The build itself runs
 detached from this call (``account_voice.spawn_voice_run``), so a client that
@@ -79,7 +79,7 @@ async def refresh_voice_profile(
     `keeps`, `confirmation_token`.[$ Nothing charged.$] Show [$the price and
     `replaces`|`replaces`$].
 
-    **2. Start**: only the token, after the user's explicit yes in this chat
+    **2. Start**: only the token, once the user's yes or ask covers it
     (single-use, 10 min). Waits ~25 s: `run_id`, `status` (`completed`,
     `failed`; else `get_import_run` follows it)[$, `credits_charged` (1 only if
     built)$]. `get_voice_profile` reads the profile.

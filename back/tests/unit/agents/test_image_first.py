@@ -156,18 +156,6 @@ def test_the_schedule_reply_leads_with_the_image():
     assert event.content.parts[0].text.startswith("Here is your image — photo 1, added to post 1.\n\n")
 
 
-def test_the_router_carries_the_image_ask_as_fields():
-    from app.agents.graph.intent_router import _INTENT_ROUTER_INSTRUCTION
-    from app.agents.graph.route_decision import RouteDecision
-
-    assert {"image_requested", "image_quote"} <= set(RouteDecision.model_fields)
-    rule = " ".join(_INTENT_ROUTER_INSTRUCTION.split())
-    assert "set image_requested=true ONLY when the intent is MANAGE (a save to drafts) or SCHEDULE" in rule
-    # The priority tiers keep the intent once; the field rule above says how it is set.
-    assert "\"add an AI image to it, then save it as a draft\", \"fix the typo and save it to drafts\") stays MANAGE" in rule
-    assert '"Add an image and schedule it for 9" and "make it shorter and schedule it for Fri 9" stay SCHEDULE' in rule
-
-
 @pytest.mark.parametrize("intent", ["MANAGE", "SCHEDULE"])
 def test_with_no_post_on_the_board_nothing_is_drawn_and_the_branch_runs_alone(intent):
     # The last turn asked a question instead of writing: an image drawn now would go only to

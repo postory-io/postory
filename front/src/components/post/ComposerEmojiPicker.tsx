@@ -65,7 +65,7 @@ export function ComposerEmojiPicker({
             setOpen(false)
             onPick(emoji)
           }}
-          className="isolate flex h-[19rem] w-full flex-col"
+          className="isolate flex h-[min(19rem,calc(var(--radix-popover-content-available-height)-0.5rem))] w-full flex-col"
         >
           <EmojiPicker.Search
             placeholder={intl.formatMessage({ id: "composer.emoji.search", defaultMessage: "Search emoji…" })}
@@ -92,7 +92,7 @@ export function ComposerEmojiPicker({
                 Emoji: ({ emoji, ...props }) => (
                   <button
                     {...props}
-                    className="flex size-8 items-center justify-center rounded-md text-lg data-[active]:bg-muted"
+                    className="flex size-8 pointer-coarse:h-10 pointer-coarse:w-auto pointer-coarse:flex-1 pointer-coarse:text-xl items-center justify-center rounded-md text-lg data-[active]:bg-muted"
                   >
                     {emoji.emoji}
                   </button>

@@ -14,11 +14,14 @@ const CLOUD = join(FRONT, "cloud");
 const IMPORT = /(?:from\s+|import\s+|import\(\s*|require\(\s*)["']([^"']+)["']/g;
 const ENDINGS = ["", ".ts", ".tsx", ".mjs", ".js", ".json", ".css", "/index.ts", "/index.tsx"];
 
+/** Closed though it stands in src, where Next.js looks for it: open-core/manifest.json leaves it out. */
+const CLOSED = join(SRC, "middleware.ts");
+
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return entry.name === "(cloud)" ? [] : sources(path);
-    return /\.tsx?$/.test(entry.name) && !/\.(?:test|spec)\.tsx?$/.test(entry.name) ? [path] : [];
+    return /\.tsx?$/.test(entry.name) && !/\.(?:test|spec)\.tsx?$/.test(entry.name) && path !== CLOSED ? [path] : [];
   });
 }
 

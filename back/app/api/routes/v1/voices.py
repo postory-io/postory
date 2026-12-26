@@ -37,7 +37,7 @@ class VoiceSampleQuoteBody(_Body):
 
 
 class MakeVoiceBody(_Body):
-    confirmation_token: str = Field(..., max_length=128, description="The quote's single-use token, after the user's yes.")
+    confirmation_token: str = Field(..., max_length=128, description="The quote's single-use token.")
 
 
 class VoiceAnswer(Answer):
@@ -54,7 +54,7 @@ class VoiceAnswer(Answer):
 @router.post("/voices/quote", response_model=VoiceAnswer, openapi_extra=op("generate_voice"))
 async def post_voice_sample_quote(caller: ApiCaller, body: VoiceSampleQuoteBody) -> Response:
     """Pick the user's connected ElevenLabs or MiniMax for a new voice. `quote`: its `confirmation_token` is for
-    `POST /voices` after the user's yes. `connect_needed`: neither is ready; `services` says what each needs. Nothing
+    `POST /voices`. `connect_needed`: neither is ready; `services` says what each needs. Nothing
     is made."""
     return await invoke("generate_voice", caller, **body.model_dump(exclude_none=True))
 

@@ -6,6 +6,7 @@ import { Component, useEffect, type ReactNode } from "react";
 import { useCrashText } from "@/lib/i18n/crashText";
 import { recoverIfStaleBundle } from "@/lib/staleBundle";
 import { scrubSensitiveUrl } from "@/lib/scrubSensitiveUrl";
+import { watchLostStylesheets } from "@/lib/stylesheetRetry";
 import { isLimitError, isSessionRefusal } from "@/services/api";
 
 // Deduplicate console.error reports within a short window
@@ -82,6 +83,7 @@ function reportStackOverflow(error: unknown, event: ErrorEvent) {
 
 function ErrorListeners() {
   useEffect(() => {
+    const unwatchStylesheets = watchLostStylesheets();
     const onError = (event: ErrorEvent) => {
       try {
         const error = event.error;
@@ -251,6 +253,7 @@ function ErrorListeners() {
     };
 
     return () => {
+      unwatchStylesheets();
       window.removeEventListener("error", onError);
       window.removeEventListener("unhandledrejection", onRejection);
       console.error = originalConsoleError;

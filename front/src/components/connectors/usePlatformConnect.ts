@@ -103,6 +103,8 @@ export function usePlatformConnect({
   const attemptRef = useRef(0);
   // State twin of `attemptRef`: keys the other-tab poll, so a retry re-arms it.
   const [attemptId, setAttemptId] = useState(0);
+  // And of `startedAtRef`: what that poll calls new.
+  const [launchedAt, setLaunchedAt] = useState(0);
   // This attempt navigates the tab itself (the Chrome intent) — its stall clock.
   const [sameTab, setSameTab] = useState(false);
   const launchRef = useRef<ConnectLaunch | null>(null);
@@ -262,6 +264,7 @@ export function usePlatformConnect({
   useConnectionAppeared(
     phase === "connecting" || phase === "stalled" ? network : null,
     attemptId,
+    launchedAt,
     handleAppeared,
     handleExpired,
   );
@@ -292,7 +295,9 @@ export function usePlatformConnect({
 
     attemptRef.current += 1;
     setAttemptId(attemptRef.current);
-    startedAtRef.current = Date.now();
+    const startedAt = Date.now();
+    startedAtRef.current = startedAt;
+    setLaunchedAt(startedAt);
     settledRef.current = false;
     // A retry gets a fresh authorization, so the previous attempt's answers are
     // no longer duplicates to guard against — nor may they still be claimed.

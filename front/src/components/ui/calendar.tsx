@@ -32,20 +32,20 @@ function Calendar({
         nav: "absolute inset-x-0 top-0 flex h-8 items-center justify-between",
         button_previous: cn(
           buttonVariants({ variant: "ghost", size: "icon-sm" }),
-          "text-muted-foreground hover:text-foreground"
+          "tap-target text-muted-foreground hover:text-foreground"
         ),
         button_next: cn(
           buttonVariants({ variant: "ghost", size: "icon-sm" }),
-          "text-muted-foreground hover:text-foreground"
+          "tap-target text-muted-foreground hover:text-foreground"
         ),
         month_grid: "w-full border-collapse",
         weekdays: "flex",
-        weekday: "w-9 text-xs font-medium text-faint",
+        weekday: "w-9 pointer-coarse:w-10 text-xs font-medium text-faint",
         week: "mt-1 flex w-full",
-        day: "relative size-9 p-0 text-center text-sm focus-within:relative focus-within:z-20",
+        day: "relative size-9 pointer-coarse:size-10 p-0 text-center text-sm focus-within:relative focus-within:z-20",
         day_button: cn(
           buttonVariants({ variant: "ghost", size: "icon-sm" }),
-          "size-9 rounded-lg text-sm font-normal tabular-nums aria-selected:opacity-100"
+          "size-9 pointer-coarse:size-10 rounded-lg text-sm font-normal tabular-nums aria-selected:opacity-100"
         ),
         // rdp v10 adds these classNames to the day cell. Endpoints get an accent
         // button; the muted band lives on the cell so the range reads as one bar.

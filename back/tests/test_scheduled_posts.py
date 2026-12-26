@@ -817,45 +817,16 @@ class TestReconcileScheduledStatus:
         db.add(sp)
         return sp
 
-    def test_failed_only_stays_scheduled(
-        self, db, test_user, test_post, test_connection
+    @pytest.mark.parametrize("status", ["failed", "cancelled", "skipped"])
+    def test_an_unpublished_row_keeps_the_post_scheduled(
+        self, db, test_user, test_post, test_connection, status
     ):
-        """A failed row is an attention state — keep the post in Scheduled."""
+        """A failed row is an attention state; cancelled and skipped ones stay shown with
+        their chips. Only zero rows demote the post."""
         from app.services.post_status import reconcile_post_scheduled_status
 
         test_post.status = "scheduled"
-        self._row(db, test_user, test_post, test_connection, status="failed")
-        db.commit()
-
-        changed = reconcile_post_scheduled_status(db, test_post.id)
-        db.refresh(test_post)
-        assert changed is False
-        assert test_post.status == "scheduled"
-
-    def test_all_cancelled_stays_scheduled(
-        self, db, test_user, test_post, test_connection
-    ):
-        """Cancelled rows keep the post in Scheduled (shown with chips);
-        only zero rows demote it."""
-        from app.services.post_status import reconcile_post_scheduled_status
-
-        test_post.status = "scheduled"
-        self._row(db, test_user, test_post, test_connection, status="cancelled")
-        db.commit()
-
-        changed = reconcile_post_scheduled_status(db, test_post.id)
-        db.refresh(test_post)
-        assert changed is False
-        assert test_post.status == "scheduled"
-
-    def test_skipped_only_stays_scheduled(
-        self, db, test_user, test_post, test_connection
-    ):
-        """A skipped reminder row also keeps the post in Scheduled."""
-        from app.services.post_status import reconcile_post_scheduled_status
-
-        test_post.status = "scheduled"
-        self._row(db, test_user, test_post, test_connection, status="skipped")
+        self._row(db, test_user, test_post, test_connection, status=status)
         db.commit()
 
         changed = reconcile_post_scheduled_status(db, test_post.id)

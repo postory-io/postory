@@ -48,6 +48,7 @@ from app.mcp import audit, draft_network_settings, drafts_batch_ops, drafts_ops
 from app.mcp.draft_params import asset_ids_param, comment_params, coerce_posts, post_params, refuse_media, when
 from app.mcp.auth import resolve_caller
 from app.mcp.common import (
+    IdempotencyKey,
     bad_cursor,
     invalid_argument,
     clamp,
@@ -113,7 +114,6 @@ PostId = Annotated[str, Field(max_length=36)]
 CommunityId = Annotated[Optional[str], Field(max_length=32)]
 TopicTag = Annotated[Optional[str], Field(max_length=50)]
 IsoDate = Annotated[Optional[str], Field(max_length=40)]
-IdempotencyKey = Annotated[Optional[str], Field(max_length=36)]
 #: A label name: ``list_drafts(tag=…)``, ``labels`` on the writes.
 LabelName = Annotated[Optional[str], Field(max_length=MAX_LABEL_NAME_CHARS)]
 LabelNames = Annotated[
@@ -281,7 +281,6 @@ async def create_draft(
     `scheduled_at` (ISO 8601, no offset = the user's clock; 2 min-30 days,
     or "next_slot"; `slots_off`: give a time): also queues it on each account; no
     `schedule_draft` after. All checked first (refused: none saved).
-    {creator_confirmed}: the user confirms at its `preview_url`.
 
     `first_comment`: a reply to part 1 after the last part
     (+`first_comment_delay_seconds`), {networks_with:first_comment} only.

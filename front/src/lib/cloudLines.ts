@@ -21,14 +21,13 @@ export interface CloudLines {
   calendarGate?: (format: Format) => { title: string; message: string };
   deleteSubscriptionWarning?: Line;
   restrictedSubscriptionPaused?: Line;
-  channelUnpaid?: Line;
-  profileReadOnlyUnpaid?: (format: Format) => ReactNode;
+  channelPaused?: Line;
+  profileReadOnlyPaused?: (format: Format) => ReactNode;
   feedPausedPlan?: Line;
   feedWaitPlan?: Line;
   feedCheckWaitPlan?: (format: Format, fresh: number, waiting: number) => string;
   feedAccountsPaused?: (format: Format, accounts: string) => string;
   feedEntryAccountSuspended?: Line;
-  channelsPlanFull?: (format: Format, limit: number) => string;
   webhookOffPlan?: Line;
   setLabelsSkipped?: Line;
   autoPlugNoPlan?: Line;

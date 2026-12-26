@@ -102,7 +102,29 @@ describe("useUnreadNotificationCount", () => {
     await waitFor(() => expect(result.current.count).toBe(0));
   });
 
-  it("falls back to zero rather than breaking the header when the count fails", async () => {
+  it("keeps the last known count when a refresh fails, and drops it on sign-out", async () => {
+    vi.mocked(getUnreadNotificationCount).mockResolvedValue(3);
+    let user: ReturnType<typeof makeUser> | null = makeUser();
+    const { result, rerender } = renderHook(() => useUnreadNotificationCount(), {
+      wrapper: ({ children }: { children: React.ReactNode }) => (
+        <AuthContext.Provider value={makeAuthValue({ user })}>{children}</AuthContext.Provider>
+      ),
+    });
+    await waitFor(() => expect(result.current.count).toBe(3));
+
+    vi.mocked(getUnreadNotificationCount).mockRejectedValue(new Error("offline"));
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    expect(getUnreadNotificationCount).toHaveBeenCalledTimes(2);
+    expect(result.current.count).toBe(3);
+
+    user = null;
+    rerender();
+    expect(result.current.count).toBe(0);
+  });
+
+  it("stays at zero rather than breaking the header when the first count fails", async () => {
     vi.mocked(getUnreadNotificationCount).mockRejectedValue(new Error("500"));
     const { result } = renderHook(() => useUnreadNotificationCount(), {
       wrapper: wrapper(makeUser()),

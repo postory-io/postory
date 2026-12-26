@@ -327,7 +327,7 @@ function ReplyRow({ reply, text, length, maxChars, checked, sendable, expanded, 
         </p>
         <p translate="no" className={cn("notranslate whitespace-pre-wrap text-ink", !expanded && "line-clamp-2")}>{reply.comment}</p>
         {long && !expanded && (
-          <button type="button" onClick={onExpand} className="text-xs text-spot-text hover:underline max-sm:min-h-10">
+          <button type="button" onClick={onExpand} className="tap-target text-xs text-spot-text hover:underline max-sm:min-h-10">
             {formatMessage({ id: "studio.reply_card.show_more", defaultMessage: "Show" })}
           </button>
         )}

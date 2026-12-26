@@ -32,8 +32,7 @@ PAGE_SIZE = X_DATA_PAGE_SIZE
 #: click and the hourly sweep alike. It is not a flat hold: `pricing.quote_update`
 #: holds the smaller of this and the owner's balance, and the walk's per-stream
 #: new-row ceiling is derived back from that hold, so a user with 3 credits gets a
-#: shallower walk instead of a refusal. An update walk normally stops
-#: far earlier, on the first page that brings nothing new (`known_overlap`).
+#: shallower walk instead of a refusal.
 #:
 #: 200 rather than one page's worth: an update saves everything posted since the
 #: newest saved item, with no 20-item cap. What bounds it

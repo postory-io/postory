@@ -1,19 +1,9 @@
-"""Recover a lost chat worker's queued state and partial drafts off the HTTP path."""
+"""Recover a lost chat worker's partial drafts off the HTTP path."""
 
-import asyncio
 import logging
 from typing import Optional
-from uuid import UUID
 
-from app.services.adk_session import (
-    close_session_service,
-    mark_session_idle,
-    discard_pending_deltas,
-    peek_pending_deltas,
-    reset_session_service,
-    update_session_state,
-)
-from app.services.agent_queued_deltas import flush_queued_deltas_once
+from app.services.adk_session import mark_session_idle
 from app.services.agent_run_rescue import rescue_incomplete_run_sync
 from app.services.task_redis import (
     extend_orphan_rescue_hold, get_redis, mark_task_rescued, release_rescue_hold, was_task_rescued,
@@ -25,36 +15,9 @@ logger = logging.getLogger(__name__)
 ORPHAN_HOLD_TTL = 300
 
 
-class QueuedDeltaFlushFailure(RuntimeError):
-    """Retry only the orphan's queued-edit flush, never its model generation."""
-
-
 class TranscriptRescueFailure(RuntimeError):
     """The closing line (or the user's message) could not be written: the rescue keeps its
     hold and its caller its record, for a retry. A deleted session is no failure (closed)."""
-
-
-def _flush_queued_deltas(session_id: str, user_id: str) -> None:
-    """Apply state edits queued while the dead run still owned the busy flag."""
-    if not peek_pending_deltas(session_id):
-        return
-
-    reset_session_service()
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    try:
-        loop.run_until_complete(flush_queued_deltas_once(
-            UUID(user_id), session_id, update_session_state,
-        ))
-    finally:
-        try:
-            loop.run_until_complete(loop.shutdown_asyncgens())
-            try:
-                loop.run_until_complete(close_session_service())
-            except Exception:
-                logger.error("[AGENT_TASK] Orphan session-service dispose failed", exc_info=True)
-        finally:
-            loop.close()
 
 
 def _run_ended(task_id: str) -> bool:
@@ -71,6 +34,16 @@ def _run_ended(task_id: str) -> bool:
             turn.state == turn_queue.RUNNING and not turn_queue.worker_alive(turn.worker))
     except Exception:
         return False
+
+
+def _queued_model(task_id: str) -> Optional[str]:
+    """The model the turn was queued with, which prices it; None when its record is gone."""
+    from app.services import turn_queue
+
+    try:
+        return turn_queue.model_of(task_id)
+    except Exception:  # noqa: BLE001 — the session's own model prices it then
+        return None
 
 
 def _record_lost_run(session_id: str, user_id: str, task_id: str, model_slug: Optional[str] = None) -> None:
@@ -114,28 +87,6 @@ def rescue_orphaned_run(session_id: str, user_id: str, task_id: str, *, final_at
         return
     release = True
     try:
-        try:
-            _flush_queued_deltas(session_id, user_id)
-        except Exception as exc:
-            logger.error(
-                "[AGENT_TASK] Orphan queued-state flush failed session=%s task=%s",
-                session_id, task_id, exc_info=True,
-            )
-            if not final_attempt:
-                release = False
-                raise QueuedDeltaFlushFailure(session_id) from exc
-            try:
-                queued = peek_pending_deltas(session_id)
-                logger.error(
-                    "[AGENT_TASK] Final orphan flush failed; dropping queued edit keys session=%s keys=%s",
-                    session_id, [list(delta) for delta in queued],
-                )
-                discard_pending_deltas(session_id)
-            except Exception:
-                logger.error(
-                    "[AGENT_TASK] Could not discard final orphan queued edits session=%s",
-                    session_id, exc_info=True,
-                )
         if not alive():
             # The transcript once (the Redis marker, and the task's marker in the state its
             # closing line carries); the row on every rescue of the task, whoever closed it.
@@ -158,7 +109,7 @@ def rescue_orphaned_run(session_id: str, user_id: str, task_id: str, *, final_at
                         release = False
                         raise TranscriptRescueFailure(session_id) from exc
             try:
-                _record_lost_run(session_id, user_id, task_id)
+                _record_lost_run(session_id, user_id, task_id, _queued_model(task_id))
             except TurnNotSettled:
                 release = False  # held for the retry, which writes the row
                 raise

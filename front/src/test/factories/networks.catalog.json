@@ -1839,48 +1839,80 @@
       "release": "public",
       "settings_schema": {
         "additionalProperties": false,
+        "description": "How a post goes out on TikTok (Content Posting API), by its Content Sharing\nGuidelines (read 2026-12-25): the owner picks who can view it (no default) from\nwhat the account allows; comments, Duet and Stitch start off; the commercial\ndisclosure starts off. The guidelines ask for the choice, not for a page of its\nown. The first five are remembered per account; a post's own facts (disclosure,\nAI label, title, cover) never are.",
         "properties": {
           "allow_comment": {
             "default": false,
+            "description": "Off unless the owner turns it on; left out, the account's last choice is used.",
             "title": "Allow Comment",
             "type": "boolean",
             "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
+            "x-postory-remembered": true,
+            "x-postory-requires": [
+              "post_mode=DIRECT_POST"
+            ],
+            "x-postory-widget": "tiktok_interactions"
           },
           "allow_duet": {
             "default": false,
             "title": "Allow Duet",
             "type": "boolean",
             "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
+            "x-postory-remembered": true,
+            "x-postory-requires": [
+              "post_mode=DIRECT_POST",
+              "post_type=video"
+            ],
+            "x-postory-widget": "tiktok_interactions"
           },
           "allow_stitch": {
             "default": false,
             "title": "Allow Stitch",
             "type": "boolean",
             "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
+            "x-postory-remembered": true,
+            "x-postory-requires": [
+              "post_mode=DIRECT_POST",
+              "post_type=video"
+            ],
+            "x-postory-widget": "tiktok_interactions"
           },
           "brand_content_toggle": {
             "default": false,
+            "description": "Branded content: a paid partnership with another brand. It cannot be private.",
             "title": "Brand Content Toggle",
             "type": "boolean",
             "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
+            "x-postory-requires": [
+              "post_mode=DIRECT_POST"
+            ],
+            "x-postory-widget": "tiktok_disclosure"
           },
           "brand_organic_toggle": {
             "default": false,
+            "description": "The post promotes the owner's own brand or business.",
             "title": "Brand Organic Toggle",
             "type": "boolean",
             "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
+            "x-postory-requires": [
+              "post_mode=DIRECT_POST"
+            ],
+            "x-postory-widget": "tiktok_disclosure"
           },
           "is_aigc": {
-            "default": false,
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "TikTok's AI-generated label. Left out: on for a video made with AI in Postory, else off.",
             "title": "Is Aigc",
-            "type": "boolean",
             "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
+            "x-postory-widget": "tiktok_aigc"
           },
           "photo_cover_index": {
             "default": 0,
@@ -1889,10 +1921,31 @@
             "title": "Photo Cover Index",
             "type": "integer",
             "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
+            "x-postory-requires": [
+              "post_type=photo"
+            ],
+            "x-postory-widget": "tiktok_cover"
+          },
+          "photo_title": {
+            "anyOf": [
+              {
+                "maxLength": 90,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Photo Title",
+            "x-postory-applies-to": "first_part",
+            "x-postory-requires": [
+              "post_type=photo"
+            ]
           },
           "post_mode": {
             "default": "DIRECT_POST",
+            "description": "DIRECT_POST: published on the profile. MEDIA_UPLOAD: sent to the account's TikTok inbox, where its owner finishes and posts it in the TikTok app; the settings that need DIRECT_POST are then chosen there.",
             "enum": [
               "DIRECT_POST",
               "MEDIA_UPLOAD"
@@ -1900,7 +1953,8 @@
             "title": "Post Mode",
             "type": "string",
             "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
+            "x-postory-remembered": true,
+            "x-postory-widget": "tiktok_post_mode"
           },
           "post_type": {
             "default": "video",
@@ -1929,9 +1983,16 @@
               }
             ],
             "default": null,
+            "description": "Who can view the post. The account's owner chooses it: ask them, never pick it for them. Left out, the account's last choice is used.",
             "title": "Privacy Level",
             "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
+            "x-postory-no-default": true,
+            "x-postory-options": "/api/accounts/tiktok/{connection_id}/creator",
+            "x-postory-remembered": true,
+            "x-postory-requires": [
+              "post_mode=DIRECT_POST"
+            ],
+            "x-postory-widget": "tiktok_privacy"
           },
           "video_cover_timestamp_ms": {
             "default": 0,
@@ -1939,7 +2000,11 @@
             "title": "Video Cover Timestamp Ms",
             "type": "integer",
             "x-postory-applies-to": "first_part",
-            "x-postory-creator-preview": true
+            "x-postory-requires": [
+              "post_mode=DIRECT_POST",
+              "post_type=video"
+            ],
+            "x-postory-widget": "tiktok_cover"
           }
         },
         "title": "TikTokSettings",

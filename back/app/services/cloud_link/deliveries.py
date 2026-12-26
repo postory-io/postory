@@ -210,7 +210,7 @@ def _tell(x: Exchange, row: PublishTask, error, code, media_reason) -> None:
     notify_publish_failure(
         x.db, user_id=row.user_id, post_id=row.post_id,
         connection=x.db.get(SocialConnection, row.social_connection_id), platform=row.platform, failure_code=code,
-        dedup_key=f"publish_task:{row.id}", media_reason=media_reason,
+        dedup_key=f"publish_task:{row.id}", media_reason=media_reason, delivery=row,
     )
 
 

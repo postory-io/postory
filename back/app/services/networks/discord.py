@@ -25,7 +25,7 @@ from app.services.networks.base import (
     TextRules,
 )
 from app.services.networks.deletion import account_delete_state
-from app.services.networks.settings_models import DiscordSettings
+from app.services.networks.settings_models import DiscordSettings, NetworkSettings
 
 #: The post's channel: one of the server's own (``DiscordSettings.channel_id``).
 CHANNEL_FIELD = "channel_id"
@@ -93,7 +93,9 @@ class DiscordProvider(NetworkProvider):
 
         return await delete_from_discord(db, account, platform_post_id)
 
-    async def edit_post(self, db: Any, account: Any, platform_post_id: str, text: str) -> None:
+    async def edit_post(
+        self, db: Any, account: Any, platform_post_id: str, text: str, *, settings: NetworkSettings | None = None,
+    ) -> None:
         from app.services.discord_servers.publish import edit_on_discord
 
         await edit_on_discord(db, account, platform_post_id, text)

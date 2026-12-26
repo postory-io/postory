@@ -23,7 +23,7 @@
   --pa-card-line: color-mix(in srgb, var(--line2) 70%, transparent);
   --pa-card-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent), 0 30px 60px -36px color-mix(in srgb, var(--ink) 32%, transparent);
   position: relative; isolation: isolate;
-  min-height: 100vh;
+  min-height: 100vh; min-height: 100dvh;
   display: flex; flex-direction: column;
   background-color: var(--bg);
   color: var(--ink);
@@ -62,6 +62,7 @@
   color: var(--ink); font-family: var(--body); font-size: 14px; font-weight: 600; text-decoration: none;
   transition: border-color .15s ease;
 }
+@media (pointer: coarse) { .pa-head a.pa-back { height: 44px; } }
 .pa-head a.pa-back:hover { border-color: color-mix(in srgb, var(--ink) 25%, var(--line2)); }
 .pa-head a.pa-back:focus-visible { outline: 2px solid var(--spot-text); outline-offset: 3px; }
 
@@ -272,14 +273,14 @@
 .pa-wiz {
   --gut: 34px;
   position: relative; isolation: isolate;
-  min-height: 100vh;
+  min-height: 100vh; min-height: 100dvh;
   background-color: var(--bg);
   color: var(--ink);
 }
 /* its bar: the logo, the numbered steps in the middle, the way past on the right */
-.pa-wiz .pa-head-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 620px) minmax(0, 1fr); gap: 32px; }
+.pa-wiz .pa-head-in { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, 620px) minmax(max-content, 1fr); gap: 32px; }
 .pa-wiz-steps { min-width: 0; }
-.pa-wiz-aside { display: flex; justify-content: flex-end; min-width: 0; }
+.pa-wiz-aside { display: flex; justify-content: flex-end; min-width: 0; } /* long buttons take room from the steps, never lie on them */
 /* its steps are `welcome-stage.css`; a ui Card inside one (the API key's) is a panel, not a second step */
 .pa-wiz .pa-wiz-inset [data-slot="card"] { gap: 0; padding: 0; border: 1px solid var(--line2); border-radius: 14px; background: var(--card); box-shadow: none; }
 .pa-wiz .pa-wiz-inset [data-slot="card-title"] {
@@ -293,7 +294,8 @@
   /* the steps on a row of their own, under the logo */
   .pa-wiz .pa-head-in { grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; height: auto; padding-top: 8px; padding-bottom: 12px; }
   .pa-wiz-steps { grid-column: 1 / -1; grid-row: 2; padding-top: 8px; }
-  .pa-wiz-aside { min-height: 40px; }
+  /* two buttons with long words (French) stand under each other, never over the logo */
+  .pa-wiz-aside { min-height: 40px; flex-wrap: wrap; }
 }
 
 @media (max-width: 640px) {

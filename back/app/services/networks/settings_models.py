@@ -51,9 +51,9 @@ NO_DEFAULT = "x-postory-no-default"
 #: web composer reads them. A provider lists and makes them
 #: (``NetworkProvider.account_choices`` / ``create_account_choice``).
 OPTIONS = "x-postory-options"
-#: On a field's schema: the creator picks it on Postory's own review screen for
-#: that delivery (TikTok's rules); a value stored on a draft is never sent.
-CREATOR_PREVIEW = "x-postory-creator-preview"
+#: On a field's schema: left unset on a post, it takes what the account's owner chose
+#: the last time (``services/publish/remembered``); set at every delivery.
+REMEMBERED = "x-postory-remembered"
 #: The longest name of a choice a user makes (a Pinterest board's).
 ACCOUNT_CHOICE_LABEL_MAX = 50
 
@@ -225,21 +225,74 @@ class InstagramSettings(NetworkSettings):
 TikTokPostType = Literal["video", "photo"]
 TikTokPostMode = Literal["DIRECT_POST", "MEDIA_UPLOAD"]
 TikTokPrivacy = Literal["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "SELF_ONLY"]
-_CREATOR_CHOICE = {**_extra(), CREATOR_PREVIEW: True}
+#: Where the composer reads what a TikTok account allows (``connectors_tiktok.py``).
+TIKTOK_CREATOR_PATH = "/api/accounts/tiktok/{connection_id}/creator"
+#: TikTok's ceiling on a photo post's title, in UTF-16 units.
+TIKTOK_PHOTO_TITLE_MAX = 90
+_DIRECT = "post_mode=DIRECT_POST"
+_VIDEO, _PHOTO = "post_type=video", "post_type=photo"
+
+
+def _remembered(widget: str | None = None, requires: list[str] | None = None, **extra: Any) -> dict[str, Any]:
+    return {**_extra(widget=widget, requires=requires), REMEMBERED: True, **extra}
 
 
 class TikTokSettings(NetworkSettings):
+    """How a post goes out on TikTok (Content Posting API), by its Content Sharing
+    Guidelines (read 2026-12-25): the owner picks who can view it (no default) from
+    what the account allows; comments, Duet and Stitch start off; the commercial
+    disclosure starts off. The guidelines ask for the choice, not for a page of its
+    own. The first five are remembered per account; a post's own facts (disclosure,
+    AI label, title, cover) never are."""
+
     post_type: TikTokPostType = Field("video", json_schema_extra=_extra(widget="post_type"))
-    post_mode: TikTokPostMode = Field("DIRECT_POST", json_schema_extra=_CREATOR_CHOICE)
-    privacy_level: TikTokPrivacy | None = Field(None, json_schema_extra=_CREATOR_CHOICE)
-    allow_comment: bool = Field(False, json_schema_extra=_CREATOR_CHOICE)
-    allow_duet: bool = Field(False, json_schema_extra=_CREATOR_CHOICE)
-    allow_stitch: bool = Field(False, json_schema_extra=_CREATOR_CHOICE)
-    brand_organic_toggle: bool = Field(False, json_schema_extra=_CREATOR_CHOICE)
-    brand_content_toggle: bool = Field(False, json_schema_extra=_CREATOR_CHOICE)
-    is_aigc: bool = Field(False, json_schema_extra=_CREATOR_CHOICE)
-    photo_cover_index: int = Field(0, ge=0, le=34, json_schema_extra=_CREATOR_CHOICE)
-    video_cover_timestamp_ms: int = Field(0, ge=0, json_schema_extra=_CREATOR_CHOICE)
+    post_mode: TikTokPostMode = Field(
+        "DIRECT_POST", json_schema_extra=_remembered("tiktok_post_mode"),
+        description="DIRECT_POST: published on the profile. MEDIA_UPLOAD: sent to the account's TikTok inbox, where "
+                    "its owner finishes and posts it in the TikTok app; the settings that need DIRECT_POST are then "
+                    "chosen there.",
+    )
+    privacy_level: TikTokPrivacy | None = Field(
+        None, json_schema_extra=_remembered(
+            "tiktok_privacy", [_DIRECT], **{NO_DEFAULT: True, OPTIONS: TIKTOK_CREATOR_PATH}),
+        description="Who can view the post. The account's owner chooses it: ask them, never pick it for them. Left "
+                    "out, the account's last choice is used.",
+    )
+    allow_comment: bool = Field(
+        False, json_schema_extra=_remembered("tiktok_interactions", [_DIRECT]),
+        description="Off unless the owner turns it on; left out, the account's last choice is used.",
+    )
+    allow_duet: bool = Field(False, json_schema_extra=_remembered("tiktok_interactions", [_DIRECT, _VIDEO]))
+    allow_stitch: bool = Field(False, json_schema_extra=_remembered("tiktok_interactions", [_DIRECT, _VIDEO]))
+    brand_organic_toggle: bool = Field(
+        False, json_schema_extra=_extra(widget="tiktok_disclosure", requires=[_DIRECT]),
+        description="The post promotes the owner's own brand or business.",
+    )
+    brand_content_toggle: bool = Field(
+        False, json_schema_extra=_extra(widget="tiktok_disclosure", requires=[_DIRECT]),
+        description="Branded content: a paid partnership with another brand. It cannot be private.",
+    )
+    is_aigc: bool | None = Field(
+        None, json_schema_extra=_extra(widget="tiktok_aigc"),
+        description="TikTok's AI-generated label. Left out: on for a video made with AI in Postory, else off.",
+    )
+    photo_title: str | None = Field(None, max_length=TIKTOK_PHOTO_TITLE_MAX, json_schema_extra=_extra(requires=[_PHOTO]))
+    photo_cover_index: int = Field(
+        0, ge=0, le=34, json_schema_extra=_extra(widget="tiktok_cover", requires=[_PHOTO]))
+    video_cover_timestamp_ms: int = Field(
+        0, ge=0, json_schema_extra=_extra(widget="tiktok_cover", requires=[_DIRECT, _VIDEO]))
+
+    @field_validator("photo_title", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value: Any) -> Any:
+        return (value.strip() or None) if isinstance(value, str) else value
+
+    @field_validator("photo_title")
+    @classmethod
+    def _title_fits(cls, value: str | None) -> str | None:
+        if value and len(value.encode("utf-16-le")) // 2 > TIKTOK_PHOTO_TITLE_MAX:
+            raise PydanticCustomError("string_too_long", "A TikTok photo title takes up to 90 characters")
+        return value
 
 
 #: Where the composer reads a Pinterest account's boards (and makes one):
@@ -258,6 +311,37 @@ class PinterestSettings(NetworkSettings):
     })
     title: str | None = Field(None, max_length=100, json_schema_extra=_extra())
     link: str | None = Field(None, max_length=2048, pattern=r"^https?://\S+$", json_schema_extra=_extra())
+
+    @field_validator("title", "link", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value: Any) -> Any:
+        return (value.strip() or None) if isinstance(value, str) else value
+
+
+#: Snapchat's kinds of post (``snapchat.SnapchatProvider.post_types`` ids).
+SnapchatPostType = Literal["spotlight", "story", "saved_story"]
+#: How long a Story stays up (``customized_ttl.ttl``).
+SnapchatStoryDuration = Literal["ONE_DAY", "TWO_DAYS", "THREE_DAYS", "ONE_WEEK"]
+#: A Spotlight's language and country (``locale``, required by the API): the
+#: languages Postory speaks.
+SnapchatLocale = Literal[
+    "en_US", "es_ES", "de_DE", "fr_FR", "it_IT", "pt_BR", "nl_NL", "pl_PL", "cs_CZ", "uk_UA", "ru_RU", "tr_TR",
+    "he_IL", "ar_SA", "id_ID", "vi_VN", "th_TH", "zh_CN", "ja_JP", "ko_KR",
+]
+
+
+class SnapchatSettings(NetworkSettings):
+    """The kind of post; a Saved Story's title (45 characters, the user's to give:
+    saved empty on a draft, refused at schedule and publish until set); a
+    Spotlight's or Story's link; how long a Story stays up; a Spotlight's language."""
+
+    post_type: SnapchatPostType = Field("spotlight", json_schema_extra=_extra(widget="post_type"))
+    title: str | None = Field(None, max_length=45, json_schema_extra={
+        **_extra(requires=["post_type=saved_story"]), NO_DEFAULT: True})
+    link: str | None = Field(None, max_length=2048, pattern=_URL, json_schema_extra={
+        **_extra(requires=["post_type=spotlight|story"]), "x-postory-input": "url"})
+    story_duration: SnapchatStoryDuration = Field("ONE_DAY", json_schema_extra=_extra(requires=["post_type=story"]))
+    locale: SnapchatLocale = Field("en_US", json_schema_extra=_extra(requires=["post_type=spotlight"]))
 
     @field_validator("title", "link", mode="before")
     @classmethod

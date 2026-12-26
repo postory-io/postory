@@ -62,9 +62,9 @@ def test_connect_refresh_and_reconnect(client, db, mock_http, monkeypatch):
     assert stored_token and "grant-original" not in stored_token
     connection.token_expires_at = datetime.now(timezone.utc)
     db.commit()
-    r = client.get(f"{base}/{connection_id}/creator-info", headers=headers)
+    r = client.get(f"{base}/{connection_id}/creator", headers=headers)
     assert r.status_code == 200, r.text
-    assert r.json() == creator
+    assert r.json()["creator"]["nickname"] == "Reviewer" and [o["value"] for o in r.json()["options"]] == ["SELF_ONLY"]
     assert parse_qs(tokens.calls[1].request.content.decode())["refresh_token"] == ["refresh-original"]
     assert query.calls.last.request.headers["Authorization"] == "Bearer grant-rotated"
     db.expire_all()
@@ -72,7 +72,7 @@ def test_connect_refresh_and_reconnect(client, db, mock_http, monkeypatch):
     assert connect() == connection_id
     assert "follower_count" not in profiles.calls.last.request.url.params["fields"]
     assert client.get(detail_url, headers=headers).json()["profile_insights"]["followers_count"] is None
-    assert client.get(f"{base}/{connection_id}/creator-info", headers=headers).status_code == 403
+    assert client.get(f"{base}/{connection_id}/creator", headers=headers).status_code == 403
 
 
 def test_display_api_refresh_reaches_the_users_archive(client, db, mock_http):

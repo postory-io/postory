@@ -43,8 +43,8 @@ export function aiVideoToolSummary(kind: "model" | "upscaler" | "changer", tool:
   switch (`${kind}:${tool.key}`) {
     case "model:seedance-2.6":
       return intl.formatMessage({ id: "ai_video.model_summary_seedance", defaultMessage: "Best quality: ads, cinematic shots, complex motion, up to 30 s. No real people in photos." })
-    case "model:seedance-2.5-draft":
-      return intl.formatMessage({ id: "ai_video.model_summary_seedance_draft", defaultMessage: "Seedance 2.5 as a cheap 480p draft: keep the take you like, then recreate it in 1080p and save most of the price." })
+    case "model:seedance-2.6-flash":
+      return intl.formatMessage({ id: "ai_video.model_summary_seedance_flash", defaultMessage: "Seedance 2.6 for less than half the price and faster, up to 30 s; small print can blur. No real people in photos." })
     case "model:happywan":
       return intl.formatMessage({ id: "ai_video.model_summary_happywan_times", defaultMessage: "Real people from their own photo, beside your product, place and voice. Up to 45 s in one take. Slower: about 4 minutes for a short clip, up to 30 for a long 1080p one; small print can blur." })
     case "model:grok-imagine-lite":
@@ -149,10 +149,6 @@ export function aiVideoFailureText(
     case "too_many_references":
     case "model_unknown":
       return intl.formatMessage({ id: "ai_video.failed_choice", defaultMessage: "This model can't make that combination. Change the settings and try again." })
-    case "reference_photo_not_supported":
-      return intl.formatMessage({ id: "ai_video.failed_scene_photo", defaultMessage: "This model can't put a photo into the scene. Pick a way below." })
-    case "frame_with_references":
-      return intl.formatMessage({ id: "ai_video.failed_frame_with_photos", defaultMessage: "A video can't start on a photo and also put photos into the scene. Pick a way below." })
     case "reference_unavailable":
       return intl.formatMessage({ id: "ai_video.failed_reference_gone", defaultMessage: "A photo, video or audio can't be used any more. Pick another and try again." })
     case "reference_photo_not_supported":

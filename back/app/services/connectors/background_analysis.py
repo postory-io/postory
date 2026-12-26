@@ -290,7 +290,7 @@ async def run_threads_background_analysis(
 
         if all_posts and not skip_enrichment:
             # Phase 2b: Run bio+niches analysis (uses bio refreshed at start).
-            await enrich_bio_best_effort(connection, all_posts[:50])
+            await enrich_bio_best_effort(connection, all_posts[:50], db=db)
         if all_posts:
             connection.last_posts = list(all_posts)
 

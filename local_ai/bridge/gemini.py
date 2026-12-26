@@ -37,11 +37,11 @@ SPEC = Spec(
                   refused="Got an error:", keeps=(".gemini/antigravity-cli/antigravity-oauth-token",),
                   home=HOME_ENV, exits=False),
     # `agy models`, 2026-12-22 (agy 1.5.25): gemini-helium-{low,medium,high,xhigh}.
-    models={"writing": "gemini-helium-high", "chat": "gemini-helium-medium",
+    models={"writing": "gemini-helium-medium", "chat": "gemini-helium-medium",
             "fast": "gemini-helium-low"},
     # 12-11, on Google AI Pro: `agy models` adds gemini-4-neon-{low,medium,high,xhigh} and gemini-4-carbon-{low,
     # medium,high} (see MODEL_TRIES).
-    writers={"neon": "gemini-4-neon-high", "carbon": "gemini-4-carbon-high"},
+    writers={"neon": "gemini-4-neon-medium", "carbon": "gemini-4-carbon-medium"},
     capabilities=frozenset({"chat", "image"}),
     # generate_image's own list, 2026-12-05; the first is the default.
     image_aspects=("1:1", "3:4", "4:3", "9:16", "16:9", "2:3", "3:2"),

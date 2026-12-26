@@ -163,12 +163,12 @@ def _skills(db, user):
     return {s.slug for s in db.query(Skill).filter(Skill.user_id == user.id, Skill.is_default.is_(False))}
 
 
-@pytest.mark.parametrize("typed, named", [
-    ("delete /qa-off; delete @logo", ["qa-off"]), ("(/qa-off), '/qa-own'.", ["qa-off", "qa-own"]),
-    ("/QA-OWN's text", ["qa-own"]), ("/qa-own-more /qa-own_x x/qa-own /qa-own/x /qa-own.md", []),
-])
-def test_a_skills_command_is_named_whatever_mark_follows_it(db, kit, typed, named):
-    assert _slugs(_turn(db, kit, typed), SKILL) == named
+def test_a_skills_command_is_named_whatever_mark_follows_it(db, kit):
+    for typed, named in (
+        ("delete /qa-off; delete @logo", ["qa-off"]), ("(/qa-off), '/qa-own'.", ["qa-off", "qa-own"]),
+        ("/QA-OWN's text", ["qa-own"]), ("/qa-own-more /qa-own_x x/qa-own /qa-own/x /qa-own.md", []),
+    ):
+        assert _slugs(_turn(db, kit, typed), SKILL) == named
 
 
 def test_a_new_command_is_never_another_changes(db, kit):

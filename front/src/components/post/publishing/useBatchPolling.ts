@@ -58,8 +58,10 @@ export function useBatchPolling(
             continue;
           }
           const completed = response.tasks.filter((task) => task.status === "completed");
-          const failed = response.tasks.filter((task) => task.status === "failed");
-          const terminal = completed.length + failed.length;
+          const ended = response.tasks.filter((task) => task.status === "failed");
+          // One its user cancelled before its upload is no failure: said where it was cancelled.
+          const failed = ended.filter((task) => task.failure_code !== "cancelled");
+          const terminal = completed.length + ended.length;
 
           if (terminal < response.tasks.length) {
             // Part 1 is live and the next part waits for its delay: the batch
@@ -118,13 +120,15 @@ export function useBatchPolling(
           window.dispatchEvent(new CustomEvent(PUBLISH_BATCH_FINISHED_EVENT, {
             detail: { postId: batch.postId },
           }));
-          const finishedResult = { postId: batch.postId, results: response.tasks };
+          const finishedResult = { postId: batch.postId, results: response.tasks.filter((task) => task.failure_code !== "cancelled") };
           const openResults = () => {
             if (!isCurrentOwner(owner)) return;
             setBatchResult(finishedResult);
             setResultsOpen(true);
           };
-          if (failed.length === 0 && batch.quiet) {
+          if (failed.length === 0 && completed.length === 0) {
+            toast.dismiss(batch.toastId);
+          } else if (failed.length === 0 && batch.quiet) {
             // The wait's toast closed long ago: the card and the chat say it is out.
           } else if (failed.length === 0) {
             toast.success(

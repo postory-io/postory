@@ -41,13 +41,18 @@ def _thread(db, user):
     return post, seg, first
 
 
-def test_upload_to_a_saved_part_lands_on_it_at_once(client, db, user, as_user, r2):
+def test_an_upload_lands_on_the_part_it_names_and_never_on_part_one_for_another_posts(client, db, user, as_user, r2):
     post, seg, _first = _thread(db, user)
+    other = make_post(db, user, content="o", status="draft", is_thread=True)
+    foreign = make_post_segment(db, other, content="o2", position=1)
 
-    media_id = _upload(client, as_user, post.id, segment_id=str(seg.id))
-
-    row = db.get(PostMedia, media_id)
-    assert (row.segment_id, row.unplaced) == (seg.id, False)
+    for placement, placed in (
+        ({"segment_id": str(seg.id)}, (seg.id, False)),
+        ({"segment_id": str(foreign.id)}, (None, True)),
+        ({}, (None, False)),  # none named: part 1
+    ):
+        row = db.get(PostMedia, _upload(client, as_user, post.id, **placement))
+        assert (row.post_id, row.segment_id, row.unplaced) == (post.id, *placed)
 
 
 def test_upload_to_an_unsaved_part_is_on_no_part(client, db, user, as_user, r2):
@@ -68,25 +73,6 @@ def test_upload_to_an_unsaved_part_is_on_no_part(client, db, user, as_user, r2):
     body = client.get(f"/api/posts/{post.id}", headers=as_user).json()
     assert [m["id"] for m in body["media"]] == [str(first.id)]
     assert body["segments"][0]["media"] == []
-
-
-def test_a_segment_not_of_this_post_is_unplaced_never_part_one(client, db, user, as_user, r2):
-    post, _seg, _first = _thread(db, user)
-    other = make_post(db, user, content="o", status="draft", is_thread=True)
-    foreign = make_post_segment(db, other, content="o2", position=1)
-
-    media_id = _upload(client, as_user, post.id, segment_id=str(foreign.id))
-
-    row = db.get(PostMedia, media_id)
-    assert (row.post_id, row.segment_id, row.unplaced) == (post.id, None, True)
-
-
-def test_no_placement_is_part_one_as_before(client, db, user, as_user, r2):
-    post = make_post(db, user, status="draft")
-
-    row = db.get(PostMedia, _upload(client, as_user, post.id))
-
-    assert (row.segment_id, row.unplaced) == (None, False)
 
 
 def test_the_save_places_an_unplaced_row_on_its_new_part(db, user):

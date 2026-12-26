@@ -292,15 +292,18 @@ async def read_post_media(state: Any) -> bool:
 async def read_connectors(state: Any, session_id: str = "") -> Optional[list]:
     """The user's tool connections for this turn's block and ``use_connector``, off the
     loop: our own facts only (``tool_connectors.turn_entries``); None with none, in an AI app's turn, or when
-    the read failed. What this chat's connectors already ran is kept beside it (``tool_connectors.RECENT_KEY``)."""
+    the read failed. What this chat's connectors already ran is kept beside it (``tool_connectors.RECENT_KEY``), and
+    whether one of them reads public social media (``tool_connectors.SOCIAL_KEY``)."""
     import asyncio
 
     from app.agents.graph.pipeline.carousel import mcp_run
     from app.agents.shared import tool_connectors as tc
+    from app.services.tool_connectors.catalog import SOCIAL_READER
 
     user_id = state.get("_user_id")
     if session_id:
         state[tc.RECENT_KEY] = None
+    state[tc.SOCIAL_KEY] = None
     if not user_id or mcp_run(state):
         return None
     try:
@@ -310,6 +313,9 @@ async def read_connectors(state: Any, session_id: str = "") -> Optional[list]:
     except Exception:  # noqa: BLE001 — the turn goes on without them
         logger.warning("[GRAPH:v2] tool connections not read", exc_info=True)
         return None
+    social = [r.usable for r in rows if r.provider_slug == SOCIAL_READER]
+    # One switched off or to reconnect stays None: the connectors' own line says what it needs.
+    state[tc.SOCIAL_KEY] = (any(social) or None) if social else False
     return tc.turn_entries(rows, tc.stored_ids(state)) or None
 
 

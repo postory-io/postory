@@ -160,7 +160,7 @@ export function SharePreviewButton({ postId, className, withLabel = false, unsav
                 href={link.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs text-spot-text hover:underline"
+                className="tap-target inline-flex items-center gap-1 text-xs text-spot-text hover:underline"
               >
                 <ExternalLink className="size-3" />
                 {intl.formatMessage({ id: "share_preview.open", defaultMessage: "Open preview" })}

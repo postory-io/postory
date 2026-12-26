@@ -112,10 +112,6 @@ class TestACarouselIsOnePost:
         section = carousel_brief_section(6)
         assert '"1/6", "2/6" … "6/6"' in section
         assert "Slide 1" not in section
-        assert "Never a word such as" in section
-
-    def test_the_markers_yield_to_a_user_who_asked_for_no_slide_numbers(self):
-        assert "Where the user asked for no slide numbers, no marker at all" in carousel_brief_section(6)
 
     def test_no_carousel_section_for_a_plain_post_or_a_thread(self):
         state = _state("write a post about tea")

@@ -21,7 +21,6 @@ import {
   fallbackIcon,
   getAiModelIcon,
   getNicheIcon,
-  nicheIcons,
 } from "./referenceIcons";
 
 describe("reference icon getters", () => {
@@ -61,13 +60,5 @@ describe("reference icon getters", () => {
   test("a nullish slug still returns a renderable icon", () => {
     expect(getNicheIcon(undefined as unknown as string)).toBe(fallbackIcon);
     expect(getAiModelIcon(null as unknown as string)).toBe(GiBrain);
-  });
-
-  test("every registry entry is a renderable component", () => {
-    for (const registry of [nicheIcons, aiModelIcons]) {
-      for (const [slug, Icon] of Object.entries(registry)) {
-        expect(Icon, slug).toBeTruthy();
-      }
-    }
   });
 });

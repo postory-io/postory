@@ -148,6 +148,14 @@ def test_resolve_identity_rejects_did_whose_doc_handle_differs(monkeypatch):
         identity.resolve_identity("alice.bsky.social")
 
 
+def test_resolve_identity_takes_a_handle_in_any_case(monkeypatch):
+    doc = {"alsoKnownAs": ["at://alice.bsky.social"]}
+    monkeypatch.setattr(identity, "resolve_handle", lambda h: "did:plc:alice")
+    monkeypatch.setattr(identity, "resolve_did", lambda d: doc)
+
+    assert identity.resolve_identity("Alice.bsky.social") == ("did:plc:alice", "Alice.bsky.social", doc)
+
+
 def test_resolve_identity_rejects_did_that_does_not_resolve_back(monkeypatch):
     """DID path: the doc's handle must resolve back to the same DID, or the binding
     is one-directional (spoofable). Raises the 'bi-directionally' error."""

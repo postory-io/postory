@@ -31,6 +31,7 @@ interface BackendChatMessage {
   tool_failed?: boolean | null;
   tool_error?: string | null;
   source_call_id?: string | null;
+  has_widget?: boolean | null;
   connector_name?: string | null;
   kb_sources?: BackendKbSource[] | null;
   account_sources?: BackendAccountSource[] | null;
@@ -68,8 +69,10 @@ interface BackendSessionPost {
   per_connection_settings?: Record<string, BackendPerConnectionSettings & { post_type?: string | null }>;
   placement?: {
     state: SessionPostPlacement["state"]; at?: string | null; connection_ids?: string[] | null; post_id?: string | null;
+    published_post_id?: string | null;
     times?: { connection_id: string; at: string }[] | null; partial?: boolean; sent?: SessionPostPlacement["sent"] | null;
     deleted?: boolean; waiting?: SessionPostPlacement["waiting"] | null;
+    stoppable?: SessionPostPlacement["stoppable"] | null;
     publishes?: { task_id: string; connection_id: string; at: string }[] | null;
   } | null;
   media_rev?: number;
@@ -201,11 +204,13 @@ function transformSessionPost(p: BackendSessionPost) {
         at: p.placement.at ?? null,
         connectionIds: p.placement.connection_ids ?? [],
         postId: p.placement.post_id ?? null,
+        ...(p.placement.published_post_id ? { publishedPostId: p.placement.published_post_id } : {}),
         ...(p.placement.times?.length ? { times: p.placement.times.map((t) => ({ connectionId: t.connection_id, at: t.at })) } : {}),
         ...(p.placement.partial ? { partial: true } : {}),
         ...(p.placement.deleted ? { deleted: true } : {}),
         ...(p.placement.sent && Object.keys(p.placement.sent).length ? { sent: p.placement.sent } : {}),
         ...(p.placement.waiting && Object.keys(p.placement.waiting).length ? { waiting: p.placement.waiting } : {}),
+        ...(p.placement.stoppable && Object.keys(p.placement.stoppable).length ? { stoppable: p.placement.stoppable } : {}),
         ...(p.placement.publishes?.length
           ? { publishes: p.placement.publishes.map((d) => ({ taskId: d.task_id, connectionId: d.connection_id, at: d.at })) } : {}),
       },
@@ -255,6 +260,22 @@ function transformArchiveOffer(offer: BackendArchiveOffer | null | undefined): A
       at: p.at ?? null,
     })),
   };
+}
+
+/**
+ * An AI video lands on its post after the turn, by the worker, which leaves the board's `media_rev` as it was:
+ * the videos standing on a post move its `mediaRev`, so the read after the video brings it onto the card. Which
+ * ones, never how many: a new video in the old one's place leaves the count as it was.
+ */
+function withLandedVideos(posts: SessionPost[], messages: BackendSessionDetail["messages"]): SessionPost[] {
+  const landed = new Map<string, number>();
+  for (const card of messages.flatMap((m) => transformActionCards(m.cards) ?? [])) {
+    for (const place of card.video?.placedOn ?? []) {
+      const which = parseInt((place.mediaId ?? "").slice(0, 8), 16) || 1;
+      landed.set(place.sessionPostId, (landed.get(place.sessionPostId) ?? 0) + which);
+    }
+  }
+  return posts.map((post) => landed.has(post.id) ? { ...post, mediaRev: (post.mediaRev ?? 0) + landed.get(post.id)! } : post);
 }
 
 /** A board post's media as the owner's card reads it (`BoardPostMedia`): a read-only view of another user's chat. */
@@ -320,6 +341,7 @@ export function transformSessionDetail(d: BackendSessionDetail): SessionDetail {
       ...(m.tool_failed ? { toolFailed: true } : {}),
       ...(m.tool_error ? { toolError: m.tool_error } : {}),
       ...(m.source_call_id ? { sourceCallId: m.source_call_id } : {}),
+      ...(m.has_widget ? { hasWidget: true } : {}),
       ...(m.connector_name ? { connectorName: m.connector_name } : {}),
       kbSources: m.kb_sources
         ? m.kb_sources.map((s) => ({
@@ -345,7 +367,7 @@ export function transformSessionDetail(d: BackendSessionDetail): SessionDetail {
       ...(m.capture ? { capture: m.capture } : {}),
     })),
     latestPost: d.latest_post ? transformGeneratedPost(d.latest_post) : null,
-    posts: withReadOnlyMedia((d.posts || []).map(transformSessionPost), d.board_media),
+    posts: withLandedVideos(withReadOnlyMedia((d.posts || []).map(transformSessionPost), d.board_media), d.messages),
     archivedPosts: (d.archived_posts || []).map(transformSessionPost),
     selectedPostId: d.selected_post_id,
     selectedPostIds: d.selected_post_ids ?? (d.selected_post_id ? [d.selected_post_id] : []),

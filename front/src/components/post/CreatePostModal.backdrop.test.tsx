@@ -86,15 +86,6 @@ beforeEach(() => {
 })
 
 describe("an attached image on a background", () => {
-  it("shows on its tile, and goes to the post with the save, on the same attachment", async () => {
-    await open(single())
-    await frame("m1")
-    expect(updatePost).not.toHaveBeenCalled()
-    await save()
-    await waitFor(() => expect(sent()?.mediaSwaps).toEqual([{ media_id: "m1", asset_id: "framed-1" }]))
-    expect(deleteMedia).not.toHaveBeenCalled()
-  })
-
   it("framed twice, starts from the first result and saves the last", async () => {
     await open(single())
     await frame("m1")
@@ -104,9 +95,10 @@ describe("an attached image on a background", () => {
     await waitFor(() => expect(sent()?.mediaSwaps).toEqual([{ media_id: "m1", asset_id: "framed-2" }]))
   })
 
-  it("a refused save keeps it on the tile, and the next one sends it again", async () => {
+  it("waits on its tile for the save; a refused save keeps it there, and the next one sends it again, on the same attachment", async () => {
     await open(single())
     await frame("m1")
+    expect(updatePost).not.toHaveBeenCalled()
     vi.mocked(updatePost).mockRejectedValueOnce(new ApiError(409, "media_swap_gone"))
     await save()
     await waitFor(() => expect(updatePost).toHaveBeenCalledTimes(1))
@@ -114,6 +106,7 @@ describe("an attached image on a background", () => {
     await save()
     await waitFor(() => expect(updatePost).toHaveBeenCalledTimes(2))
     expect(sent()?.mediaSwaps).toEqual([{ media_id: "m1", asset_id: "framed-1" }])
+    expect(deleteMedia).not.toHaveBeenCalled()
   })
 
   it("moved after it was framed, keeps its picture and its place", async () => {

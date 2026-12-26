@@ -24,7 +24,9 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
+from app import edition
 from app.models.x_import import XImportedPost, XImportRun
+from app.services import connection_processing_issue as pi
 from app.services.x_data import execute, history_coverage, refresh, refresh_profile, runs
 from app.services.x_data.walk import StreamOutcome
 from tests.factories import (
@@ -250,6 +252,76 @@ def test_a_failed_profile_costs_nothing(db, no_enqueue, monkeypatch):
 
 async def _no_comments(*a, **k):
     return StreamOutcome("received_replies", pages=1)
+
+
+# --------------------------------------------------------------------------- #
+# The card's "could not fetch" warning
+# --------------------------------------------------------------------------- #
+def _refresh_with(db, monkeypatch, connection, user, comments, posts=None):
+    """One delivered refresh whose comments walk lands as ``comments``."""
+    _stub_walk(monkeypatch, posts or StreamOutcome("posts", pages=1, seen=5, details={"profile": True}))
+
+    async def walk(*a, **k):
+        return comments
+
+    monkeypatch.setattr(execute.received_stream, "walk_received", walk)
+    run = refresh.start_refresh(db, connection, trigger="user", user=user, reuse_fresh=False).run
+    run = _execute(db, run)
+    db.refresh(connection)
+    return run
+
+
+def _comments(**fields):
+    return StreamOutcome("received_replies", attempted=True, **fields)
+
+
+@pytest.mark.parametrize("make_connection", [make_x_connection, make_threads_connection])
+def test_a_clean_refresh_clears_the_warning_a_failed_comments_walk_left(
+    db, no_enqueue, monkeypatch, make_connection,
+):
+    user = _owner(db)
+    connection = make_connection(db, user)
+    run = _refresh_with(db, monkeypatch, connection, user, _comments(status="failed", stop_reason="http_503"))
+    assert run.status == "partial"
+    assert connection.processing_error_code == pi.CONNECT_STREAMS_FAILED
+    run = _refresh_with(db, monkeypatch, connection, user, _comments(pages=1, stop_reason="caught_up"))
+    assert run.status == "completed"
+    assert (connection.processing_error_code, connection.processing_error) == (None, None)
+
+
+@pytest.mark.parametrize("comments", [
+    _comments(status="partial", pages=1),
+    _comments(stop_reason="reply_permission_missing"),
+    _comments(stop_reason="caught_up", details={"walks": {"1": "reply_permission_missing"}}),
+])
+def test_a_refresh_that_did_not_read_the_comments_keeps_the_warning(db, no_enqueue, monkeypatch, comments):
+    user = _owner(db)
+    connection = make_threads_connection(db, user)
+    pi.set_issue(connection, pi.Issue(pi.CONNECT_STREAMS_FAILED, "Could not fetch comments."))
+    db.commit()
+    assert _refresh_with(db, monkeypatch, connection, user, comments).credits_charged == (1 if edition.CLOUD else 0)
+    assert connection.processing_error_code == pi.CONNECT_STREAMS_FAILED
+
+
+def test_a_refresh_the_provider_wall_stopped_keeps_the_warning(db, no_enqueue, monkeypatch):
+    user = _owner(db)
+    connection = make_x_connection(db, user)
+    pi.set_issue(connection, pi.Issue(pi.CONNECT_STREAMS_FAILED, "Could not fetch comments."))
+    db.commit()
+    walled = StreamOutcome(
+        "posts", pages=10, seen=90, status="partial", stop_reason="at_capacity", details={"profile": True},
+    )
+    _refresh_with(db, monkeypatch, connection, user, _comments(pages=1), posts=walled)
+    assert connection.processing_error_code == pi.CONNECT_STREAMS_FAILED
+
+
+def test_a_clean_refresh_leaves_another_warning_alone(db, no_enqueue, monkeypatch):
+    user = _owner(db)
+    connection = make_threads_connection(db, user)
+    pi.set_issue(connection, pi.Issue(pi.THREADS_FOLLOWERS_STALE, "The follower count may be old."))
+    db.commit()
+    assert _refresh_with(db, monkeypatch, connection, user, _comments(pages=1)).status == "completed"
+    assert connection.processing_error_code == pi.THREADS_FOLLOWERS_STALE
 
 
 # --------------------------------------------------------------------------- #

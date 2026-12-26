@@ -55,16 +55,16 @@ Until TikTok audits the app:
 - posts made before the audit stay private after it.
 
 The form asks how you use the Content Posting API and for a video of the whole path to a post. It must show the
-review screen with the creator's name, the choice of who can see the post with nothing chosen beforehand, the switches
-for comments, duet and stitch, the branded content choice and the music consent. Postory's screen has them all.
+post's TikTok settings with the creator's name, the choice of who can see the post with nothing chosen beforehand, the switches
+for comments, duet and stitch, the branded content choice and the music consent. Postory's settings have them all.
 TikTok says the audit takes 2 to 4 weeks.
 
 ## What to know
 
-- **You confirm every post.** TikTok requires the creator to choose who can see a post, and its other options, on the
-  page of the app that sends it. Scheduling or publishing opens that page; an AI app, the API or a workflow gets its
-  link to give you. Changing the time or the post needs a new confirmation.
-- For the same reason TikTok cannot be used through Postory Cloud from a linked copy: it needs your own app.
+- **You choose who can see a post.** TikTok requires the creator to pick this, and comments, duet and stitch,
+  themselves, so nothing is picked for you the first time. The choices are in the post's TikTok settings; an AI app,
+  the API or a workflow sets them too. The next post starts with the account's last choice.
+- TikTok cannot be used through Postory Cloud from a linked copy: it needs your own app.
 - One video (up to 10 minutes and 4 GB, 23 to 60 fps, 360 to 4096 px a side) or 1 to 35 photos (JPEG, PNG or WebP, up
   to 20 MB each). Captions: 2,200 characters.
 - Instead of posting at once, a post can go to your TikTok inbox as a draft, to be finished in the TikTok app.

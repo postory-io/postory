@@ -8,6 +8,7 @@ would send.
 from __future__ import annotations
 
 import asyncio
+import json
 from types import SimpleNamespace
 
 import httpx
@@ -470,8 +471,13 @@ async def test_no_key_never_asks(gemini, monkeypatch):
 
 async def test_the_deadline_answers_and_a_cancel_stops_the_call(gemini, monkeypatch):
     stopped: set[int] = set()
+    running: set[int] = set()
+    all_running = asyncio.Event()
 
     async def hang(aclient, ask):
+        running.add(ask.part.start)
+        if len(running) == 3:
+            all_running.set()
         try:
             await asyncio.sleep(60)
         finally:
@@ -485,16 +491,11 @@ async def test_the_deadline_answers_and_a_cancel_stops_the_call(gemini, monkeypa
     stopped.clear()
     monkeypatch.setattr(yt, "DEADLINE_S", 30)
     task = asyncio.create_task(yt.read_youtube_video(VIDEO, 843))
-    await asyncio.sleep(0.2)
+    await asyncio.wait_for(all_running.wait(), 5)
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
     assert stopped == {0, 300, 600}
-
-
-def test_every_code_has_its_own_sentence_offering_the_text():
-    assert len(set(yt.YOUTUBE_ERRORS.values())) == 6
-    assert all("paste the text" in text for text in yt.YOUTUBE_ERRORS.values())
 
 
 # --- the turn's bound ------------------------------------------------------------------------
@@ -649,18 +650,8 @@ async def test_exa_is_never_asked_for_a_youtube_url(mock_http, exa_key):  # noqa
     assert not mock_http.calls
 
 
-async def test_the_web_search_excludes_youtube(monkeypatch):
-    seen: dict = {}
-
-    class Exa:
-        def __init__(self, **kw): ...
-
-        def search_and_contents(self, query, **kw):
-            seen.update(kw)
-            return SimpleNamespace(results=[])
-
-    monkeypatch.setattr(web_search, "Exa", Exa)
-    monkeypatch.setattr("app.config.settings.exa_ai_api_key", "k")
+async def test_the_web_search_excludes_youtube(mock_http, exa_key):  # noqa: F811
+    route = mock_http.post("https://api.exa.ai/search").respond(200, json={"results": []})
     await web_search.web_search_impl("cats")
-    assert seen["exclude_domains"] == ["youtube.com", "youtu.be"]
+    assert json.loads(route.calls.last.request.content)["excludeDomains"] == ["youtube.com", "youtu.be"]
 

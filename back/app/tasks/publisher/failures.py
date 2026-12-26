@@ -393,6 +393,10 @@ def handle_direct_publish_failure(
             failure_codes.carried_media_reason(e)
             if code == failure_codes.CLIENT_ERROR else None
         )
+        from app.models.publish_task import PublishTask
+
+        # A comment added to a post that is out fails on the post's own row: both reports read it there.
+        delivery = db.query(PublishTask).filter(PublishTask.id == publish_task_id).first() if publish_task_id else None
         outcomes.capture_post_published(
             user_id=user_id,
             post_id=post_id,
@@ -409,6 +413,7 @@ def handle_direct_publish_failure(
             failure_code=code,
             media_reason=media_reason,
             media_count=media_count,
+            delivery=delivery,
         )
         # The FE poller surfaces this live, but only while the tab is
         # open — deduped per (post, connection) so the alert and the
@@ -446,6 +451,7 @@ def handle_direct_publish_failure(
             published_part_count=published_count,
             part_count=part_count,
             media_reason=media_reason,
+            delivery=delivery,
         )
 
     def _with_partial_progress(message: str) -> str:

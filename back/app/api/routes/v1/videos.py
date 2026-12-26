@@ -5,7 +5,7 @@
 
 * ``POST /videos/quote`` prices one clip and checks it can start (the model's options,
   the photos, the destination and its room, the limits, the balance); its single-use
-  ``confirmation_token`` (10 minutes) is for ``POST /videos`` after the user's yes.
+  ``confirmation_token`` (10 minutes) is for ``POST /videos``.
   Nothing is made or charged.
 * ``POST /videos`` starts it with that token and waits up to ~20 s; a clip takes 1-10
   minutes, so it usually answers ``pending``, and ``GET /videos/{generation_id}``
@@ -77,7 +77,7 @@ class VideoQuoteBody(_Body):
 
 
 class StartVideoBody(_Body):
-    confirmation_token: str = Field(..., max_length=128, description="The quote's single-use token, after the user's yes.")
+    confirmation_token: str = Field(..., max_length=128, description="The quote's single-use token.")
 
 
 class VideoAnswer(Answer):
@@ -118,7 +118,7 @@ class VideoAnswer(Answer):
 )
 async def post_video_quote(caller: ApiCaller, body: VideoQuoteBody) -> Response:
     """[$Price an AI video and check|Check an AI video and see$] it can start; the answer's single-use
-    `confirmation_token` is for `POST /videos` after the user's yes. Nothing is
+    `confirmation_token` is for `POST /videos`. Nothing is
     made[$ or charged. `credit_limit` (402) carries `buy_url`$]."""
     try:
         require_ref(body.skill)
@@ -158,8 +158,8 @@ class UpscaleAnswer(VideoAnswer):
 )
 async def post_video_upscale_quote(caller: ApiCaller, body: UpscaleQuoteBody) -> Response:
     """[$Price recreating|Quote recreating$] a video below 1080p in 1080p, with every upscaler's [$price and $]time; the answer's
-    single-use `confirmation_token` (for the `upscaler` named, ByteDance Standard by default) is for `POST /videos/upscale` after
-    the user's yes. Nothing is made[$ or charged$]. `upscale_not_needed`: 1080p already; a video longer than
+    single-use `confirmation_token` (for the `upscaler` named, ByteDance Standard by default) is for
+    `POST /videos/upscale`. Nothing is made[$ or charged$]. `upscale_not_needed`: 1080p already; a video longer than
     the upscaler's `part_seconds` is split, made in `parts` and joined back (`split_note`); `upscale_too_long`: past
     its `max_seconds`, parts too."""
     return await invoke("upscale_video", caller, **body.model_dump(exclude_none=True))
@@ -195,7 +195,7 @@ class ChangeAnswer(VideoAnswer):
 )
 async def post_video_change_quote(caller: ApiCaller, body: ChangeQuoteBody) -> Response:
     """[$Price changing|Quote changing$] something inside a video (the same clip, its motion and sound kept), with both changers'[$ price
-    and$] time; the answer's single-use `confirmation_token` is for `POST /videos/change` after the user's yes. Nothing
+    and$] time; the answer's single-use `confirmation_token` is for `POST /videos/change`. Nothing
     is made[$ or charged$]. `change_too_long` / `change_too_short`: past the changer's lengths."""
     return await invoke("change_video", caller, **body.model_dump(exclude_none=True))
 
@@ -254,10 +254,11 @@ class FrameBody(_Body):
     video_id: str = Field(..., max_length=36, description="A library `asset_id` (`GET /media-library`), a draft `media_id` or a chat video id.")
     at_seconds: float = Field(..., ge=0, le=36000, description="The moment, in seconds from the video's start.")
     folder: Optional[str] = Field(None, max_length=100, description="A media library folder (id or name, or `root`). Omitted: a library video's own folder, else where new files land.")
+    keep: bool = Field(True, description="Save it to the media library. `false` without a `folder`: a temporary image, in no library, whose `asset.id` is an image input of the AI generations for a day.")
 
 
 class FrameAnswer(Answer):
-    asset: Optional[dict[str, Any]] = Field(None, description="The frame's library file (an image), as `GET /media-library` lists it.")
+    asset: Optional[dict[str, Any]] = Field(None, description="The frame's library file (an image), as `GET /media-library` lists it; a temporary one has `temporary` true and `auto_delete_at`.")
     duplicate: Optional[bool] = Field(None, description="The same frame was saved before: that file.")
     at_seconds: Optional[float] = Field(None, description="The frame's own time: the one on screen at the moment asked.")
 

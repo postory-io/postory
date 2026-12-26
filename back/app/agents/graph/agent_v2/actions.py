@@ -26,11 +26,11 @@ from typing import Annotated, Any, Literal, Optional, Union
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, WithJsonSchema, field_validator, model_validator
 
 from app.agents.graph.agent_v2.edition_kinds import NOT_OFFERED
-from app.services.backdrops.presets import NAMES as _BACKDROPS
+from app.services.backdrops.presets import AS_BACKGROUND as _AS_BACKGROUND, NAMES as _BACKDROPS
 from app.edition_text import sold
 
 MAX_ACTIONS = 8
-MAX_MESSAGE_CHARS = 300
+MAX_MESSAGE_CHARS = 600
 MAX_POSTS = 10
 
 Ref = str
@@ -87,7 +87,7 @@ class Place(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
     where: Literal["drafts", "free_slots", "at"]
-    publish: bool = Field(default=False, description="True only when the user asks to schedule or publish them.")
+    publish: bool = Field(default=False, description="True only when they ask to schedule or publish; else drafts.")
     at: list[str] = Field(default_factory=list, description="where=at: local 'YYYY-MM-DDTHH:MM', one per post or one for all.")
     day_only: bool = Field(default=False, description=DAY_ONLY)
     at_zone: str = Field(default="", description=AT_ZONE)
@@ -195,11 +195,10 @@ class EditAction(_Action):
     from_source: bool = Field(default=False, description="It adds facts from the chat's link or video.")
     photos: list[int] = Field(default_factory=list, description="Chat photo numbers (drawn ones too) to put on "
                               "the post.")
-    photos_replace: bool = Field(default=False, description="The photos take the place of the photos on it.")
+    photos_replace: bool = Field(default=False, description="They replace the photos on it.")
     library_file: str = Field(default="", description="A library file's id to put on the post; \"$N\": "
                               "save_file action N's.")
-    library_files: list[str] = Field(default_factory=list, description="Several library files' ids, in order, in "
-                                     "one action.")
+    library_files: list[str] = Field(default_factory=list, description="Several, in order.")
     part: int = Field(default=0, description="A thread's part the photos or library file go on, from 1; 0: part 1.")
     remove_media: list[str] = Field(default_factory=list, description="Media ids to take off the post.")
     alt_for: str = Field(default="", description="Write alt text for this media id, or \"all\" its images.")
@@ -258,8 +257,7 @@ class ThreadAction(_Action):
     target: Ref
     ops: list[PartOp] = Field(min_length=1)
     rewrite: bool = Field(default=False, description="The user asks to reword the WHOLE parts the edit ops name "
-                          "(shorten, rephrase, tone); one piece of a part: fragment. False for adding, removing, "
-                          "reordering: their words are kept.")
+                          "(shorten, rephrase, tone); one piece of a part: fragment.")
     every_part: bool = Field(default=False, description="The change is for the whole thread, no part named.")
     model: str = ""
     model_once: bool = Field(default=False, description=MODEL_ONCE)
@@ -277,8 +275,7 @@ class Setting(BaseModel):
                        "cover (thumbnail_media_id): a library file_id or the post's own media_id from get_post_setup "
                        "as a JSON string; a Pinterest board/Discord channel: its id, or name on a post made here; "
                        "null clears.")
-    photo: int = Field(default=0, description="A YouTube cover from a chat photo: its number (value then empty). "
-                       "The cover is never put on the post's media.")
+    photo: int = Field(default=0, description="A YouTube cover from a chat photo: its number (value then empty).")
     shortened: bool = Field(default=False, description="value is the user's own title cut to the network's limit.")
     network: str = ""
     accounts: list[str] = Field(default_factory=list, description="Account ids, only when the user named "
@@ -292,10 +289,10 @@ class ScheduleAction(_Action):
     op: Literal["schedule", "next_slot", "move", "cancel", "set_accounts", "set_settings", "use_shared_text",
                 "fix_issues", "retry", "duplicate"] = Field(
         description="next_slot: the next free slot; move: a scheduled post to a new time; cancel: unschedule (it "
-        "stays a draft); set_accounts: which accounts that post goes to; set_settings: its network settings; "
+        "stays a draft) or stop one going out; set_accounts: which accounts that post goes to; set_settings: its network settings; "
         "use_shared_text: the named accounts drop their own text; fix_issues: what get_post_setup's issues name (\"fix the "
         "X issue\": networks x); "
-        "retry: a failed post again (at, else a publish offer); duplicate: a copy as a new board post (accounts: "
+        "retry: a post again where it failed (at, else now); duplicate: a copy as a new board post (accounts: "
         "the copy's; at: schedules it).")
     targets: list[Ref] = Field(min_length=1)
     at: str = Field(default="", description="schedule/move/retry/duplicate: local 'YYYY-MM-DDTHH:MM'.")
@@ -313,17 +310,17 @@ class ScheduleAction(_Action):
 
 
 class AccountsAction(_Action):
-    """The chat's "Write for" accounts (where NEW posts go); it runs before the batch's later actions."""
+    """The chat's "Write for" accounts (where NEW posts go)."""
 
     kind: Literal["accounts"]
     mode: Literal["add", "remove", "only"] = Field(description="add: these too; remove: not these; only: these "
-                                                   "instead (\"now we write for LinkedIn\").")
+                                                   "instead.")
     accounts: list[str] = Field(default_factory=list, description="Account ids the user named by @handle.")
     networks: list[str] = Field(default_factory=list, description="Networks the user named, when not accounts.")
 
 
 class PublishAction(_Action):
-    """Publish now, at once, with no card to confirm; one per post."""
+    """Publish now, at once; one per post."""
 
     kind: Literal["publish"]
     target: Ref
@@ -385,7 +382,8 @@ class ManageAction(_Action):
         default=None, description="save_element: what it is (get_my_settings part elements); a new one with "
         "photos needs it; null keeps it.")
     element_text: Optional[str] = Field(default=None, description="Its whole text after the change; a "
-                                        "picture's: what it shows (look_at_photo), not its prompt.")
+                                        "picture's: what it shows (look_at_photo), not its prompt; a "
+                                        "background's: \"soft gradient background\" and its colours.")
     element_photos: Optional[list[int]] = Field(default=None, description="Its images: chat photo numbers; []: none.")
     element_keep_images: bool = Field(default=False, description="Adds element_photos to the images it has.")
     element_voice: Optional[str] = Field(default=None, description="A character's own voice, its slug; \"\" "
@@ -429,6 +427,9 @@ class ImageAction(_Action):
     part: int = Field(default=0, description="A thread's part it goes on, from 1; 0: part 1.")
     replace: int = Field(default=0, description="One target, an image that is no chat photo: its place among that part's "
                          "media in get_post_setup.")
+    background: bool = Field(default=False, description="A background to lay a picture on (подложка, фон): `prompt` is only "
+                             "its colours, a brand's as words, and mood (\"smooth lemon yellow to black gradient\"), never a "
+                             "logo, text or scene. Drawn soft, 16:9, chat only, from no photo.")
 
     @model_validator(mode="before")
     @classmethod
@@ -444,6 +445,12 @@ class ImageAction(_Action):
     def _kept_off_posts(self) -> "ImageAction":
         """chat_only beats the targets; only a replace still reads one, for the image the new one is made from."""
         self.targets = [t for t in dict.fromkeys(self.targets) if str(t).strip()]
+        if self.background:  # ready-made's look: words only, 16:9, no logo or photo drawn into it, never post media
+            words = self.prompt.strip()
+            if not words.startswith(_AS_BACKGROUND.split("{words}")[0]):
+                self.prompt = _AS_BACKGROUND.format(words=words.rstrip("."))
+            self.chat_only, self.replace, self.fresh, self.aspect = True, 0, True, "16:9"
+            self.from_photos, self.example_photos, self.from_images = [], [], []
         if self.chat_only and not self.replace:
             self.targets, self.part = [], 0
         return self
@@ -501,16 +508,14 @@ class VideoAction(_Action):
     next_step: str = Field(default="", description="Under its card, in their language: what comes after.")
     start_photo: int = Field(default=0, description="0: this message's first photo.")
     end_photo: int = Field(default=0, description="Only when asked to end on it.")
-    start_image: int = Field(default=0, description="Or the picture image action N of this call draws, or the still "
-                             "its video frame_at action N takes.")
+    start_image: int = Field(default=0, description="Or what image or frame_at action N of this call makes.")
     end_image: int = Field(default=0, description="Its end the same way.")
     reference_photos: list[int] = Field(default_factory=list, description="Photos of what is in it (a logo), not frames.")
-    reference_images: list[int] = Field(default_factory=list, description="Or the pictures image or frame_at actions "
-                                        "N of this call make, as reference photos.")
+    reference_images: list[int] = Field(default_factory=list, description="Or what image or frame_at actions N make.")
     reference_videos: list[VideoNumber] = Field(
-        default_factory=list, description="Video N clips whose motion, camera or style it follows (a model that takes "
-        "them); not the one remade.")
-    audio: list[str] = Field(default_factory=list, description="Its sound (a model that takes audio): Audio N numbers (\"7\"), "
+        default_factory=list, description="Video N clips whose motion, camera or style it follows; "
+        "not the one remade.")
+    audio: list[str] = Field(default_factory=list, description="Its sound: Audio N numbers (\"7\"), "
                              "library audio ids, or \"$N\": what audio or save_file action N makes; empty: this message's audio.")
     continue_video: VideoNumber = Field(default=0, description="Video N it carries on from its end (next part, same "
                                 "model); prompt: only what happens next. No frames.")
@@ -529,11 +534,13 @@ class VideoAction(_Action):
     upscale: _UPSCALER_KEYS = Field(  # type: ignore[valid-type]
         default="", description="from_video recreated in 1080p: auto, unless the words name an upscaler; nothing else set.")
     change: _CHANGER_KEYS = Field(  # type: ignore[valid-type]
-        default="", description="from_video changed inside, its looks only (motion, gestures, speech and sound kept): prompt says what; reference_photos "
+        default="", description="from_video changed inside, its looks only: prompt says what; reference_photos "
         "a person or thing put in. auto unless named.")
-    frame_at: Optional[float] = Field(default=None, description="from_video's still at this second saved as a chat "
-                                      "photo and to Media (free); nothing else set.")
+    frame_at: Optional[float] = Field(default=None, description="from_video's still at this second as a chat photo "
+                                      "(free); beside it only keep_frame.")
+    keep_frame: bool = Field(default=False, description="Only when they ask for that still in Media too.")
     target: Ref = Field(default="", description="The board post; empty: the chat.")
+    replace: bool = Field(default=False, description="In place of the target post's video.")
 
     @field_validator("audio", mode="before")
     @classmethod
@@ -599,8 +606,8 @@ class BackdropAction(_Action):
     background: str = Field(default="", description="An Elements @slug (their brand backgrounds are there), a library "
                             "image's id, or `preset:` and " + ", ".join(_BACKDROPS) + ".")
     background_photo: int = Field(default=0, description="Or a chat photo as the background.")
-    background_image: int = Field(default=0, description="Or the background image action N of this call draws (chat_only; "
-                                  "an empty scene, no text).")
+    background_image: int = Field(default=0, description="Or the background image action N of this call draws "
+                                  "(its background true).")
     shape: Optional[Literal["auto", "background", "1:1", "4:5", "16:9", "9:16"]] = Field(
         default=None, description="auto (as made): even margins around the picture; background: the background's own shape.")
     padding: Optional[int] = Field(default=None, ge=0, le=30, description="Margin, % of the short side; as made 8.")
@@ -738,11 +745,10 @@ class NotificationsAction(_Action):
 
 
 class RenewalAction(_Action):
-    """Cancel (on false) or resume a renewal (part renewals): plan; storage, paid space;
-    channels, paid channels."""
+    """Cancel (on false) or resume a renewal (part renewals): plan; storage, paid space."""
 
     kind: Literal["renewal"]
-    renewal: Literal["plan", "storage", "channels"]
+    renewal: Literal["plan", "storage"]
     on: bool
 
 
@@ -776,15 +782,21 @@ class ShareAction(_Action):
 
 
 class PublishedAction(_Action):
-    """A post that went out: edit: part 1's text on its network, at once; delete: only the user deletes it there,
-    the code answers with its link."""
+    """A post that went out: comment: the user's own comment added under the live post (a link, a first comment
+    asked after it was published), now or later; stop: its waiting comment, thread parts or upload never go
+    out; edit: part 1's text on its network, at once; delete: only the user deletes it there, the code answers with
+    its link."""
 
     kind: Literal["published"]
-    op: Literal["edit", "delete"]
+    op: Literal["comment", "stop", "edit", "delete"]
     target: Ref
-    text: str = Field(default="", description="edit: part 1's whole new text.")
+    text: str = Field(default="", description="comment: its whole text; edit: part 1's whole new text.")
+    delay_minutes: int = Field(default=0, description="comment: minutes from now until it goes out, 0 (at once) "
+                               "to 120.")
+    accounts: list[str] = Field(default_factory=list, description="comment, stop: account ids, only if the user "
+                                "named some.")
     their_words: bool = Field(default=False, description="text is the user's own words, copied exactly.")
-    account: str = Field(default="", description="The account's id, when it went out on several.")
+    account: str = Field(default="", description="edit: the account's id, when it went out on several.")
 
 
 WeekDays = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun", "weekdays", "weekend", "every_day"]
@@ -873,6 +885,14 @@ class Batch(BaseModel):
     actions: list[Action] = Field(min_length=1, max_length=MAX_ACTIONS)
 
 
+class KeptBatch(BaseModel):
+    """An accepted batch as the executor reads it: no cap, for one the user's click approves may hold more than a call
+    does (a schedule op for each of ten new posts, ``click_gate.placing_actions``)."""
+
+    model_config = ConfigDict(extra="ignore")
+    actions: list[Action] = Field(min_length=1)
+
+
 def batch_schema() -> dict:
     """``actions``' JSON schema, every kind whole (a chat gets its rare ones on demand: ``rare_kinds``), in the plain subset every route takes: refs
     inlined, a kind's ``const`` as a one-value ``enum``, ``oneOf`` as ``anyOf``, an optional field as
@@ -908,7 +928,7 @@ def batch_schema() -> dict:
     return inline(raw["properties"]["actions"])
 
 
-__all__ = ["ACTION_KINDS", "Action", "AudioAction", "AutoPlugAction", "BackdropAction", "Batch", "ChoiceAction", "CreateAction", "DataAction", "FeedAction", "LabelAction", "SetAction", "LibraryAction",
+__all__ = ["ACTION_KINDS", "Action", "AudioAction", "AutoPlugAction", "BackdropAction", "Batch", "ChoiceAction", "CreateAction", "DataAction", "FeedAction", "KeptBatch", "LabelAction", "SetAction", "LibraryAction",
            "MANAGE_POSTS", "MAX_ACTIONS",
            "MediaAction", "MAX_MESSAGE_CHARS", "MAX_POSTS", "NotificationsAction", "PostingTimesAction", "PublishedAction", "RenewalAction", "RepeatAction",
            "ShareAction", "SlotAsk", "SupportAction", "VideoAction",

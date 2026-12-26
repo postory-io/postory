@@ -247,6 +247,32 @@ async def test_media_upload_waits_for_processing(monkeypatch, server):
     assert json.loads(server.calls[-1].content)["media_ids"] == ["m1"]
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("answer, uploads", [(422, 2), (404, 1), (500, 1)])
+async def test_only_an_attachment_the_server_could_not_process_goes_up_again(monkeypatch, server, answer, uploads):
+    import app.services.publish.media_selection as media_selection
+    import app.services.r2_storage as r2_storage
+
+    item = SimpleNamespace(id=uuid4(), r2_key="k", alt_text=None, mime_type="video/mp4", media_type="video")
+    memory: dict = {}
+    _publish_stubs(monkeypatch, _connection())
+    monkeypatch.setattr(media_selection, "load_publish_media", lambda *a, **kw: [item])
+    monkeypatch.setattr(r2_storage, "generate_presigned_get_url", lambda key: "https://r2.example/k")
+    monkeypatch.setattr(publish, "_recall", lambda key: dict(memory.get(key, {})))
+    monkeypatch.setattr(publish, "_remember", lambda key, uploaded: memory.__setitem__(key, dict(uploaded)))
+
+    async def download(url):
+        return b"bytes"
+
+    monkeypatch.setattr(publish, "_download", download)
+    server.answers["POST /api/v2/media"] = httpx.Response(202, json={"id": "m1"})
+    server.answers["GET /api/v1/media/m1"] = httpx.Response(answer, json={"error": "no"})
+    for _ in range(2):
+        with pytest.raises(HTTPException):
+            await _send(media_ids=None, post_id=uuid4(), reply_to=None, spoiler_text=None)
+    assert [request.url.path for request in server.calls].count("/api/v2/media") == uploads
+
+
 async def _noop():
     return None
 

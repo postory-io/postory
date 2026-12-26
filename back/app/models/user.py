@@ -153,7 +153,7 @@ class User(Base):
     # semantics as ``password_reset_expires``. That is what lets the rollout skip
     # a backfill: every link already in flight when the column was added keeps
     # working, and so do the tokens written by paths that do not set it
-    # (the e2e seeding router).
+    # (the admin panel).
     email_verification_expires: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
@@ -163,7 +163,7 @@ class User(Base):
     # Product analytics `user_registered` event is best-effort. Written only through
     # ``mark_email_verified``; first verification wins, never overwritten.
     # NULL on rows verified before this column existed (no backfill) and on
-    # rows verified directly (e2e seeding).
+    # rows verified directly.
     email_verified_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
@@ -442,6 +442,8 @@ class User(Base):
     )
 
     __table_args__ = (
+        # One mailbox, one account: unique on lower(email).
+        Index("ix_users_email_lower_unique", func.lower(email), unique=True),
         Index("ix_users_google_id", "google_id", unique=True, postgresql_where=google_id.isnot(None)),
         # Partial index for the hourly grace/trial sweep: only the legacy cohort
         # mid-migration has a deadline at all, so indexing the NULLs would be

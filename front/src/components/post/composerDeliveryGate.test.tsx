@@ -62,7 +62,6 @@ function stage<T>(given: Record<string, unknown>): T {
     mediaHasUploadErrors: false,
     initialPublishNow: false,
     onApplyContent: undefined,
-    addToDraftsMode: false,
     primaryButton: { label: "Update", handler: vi.fn(), disabled: false, reason: null },
     nothingToSchedule: false,
     settledState: null,
@@ -90,9 +89,11 @@ describe("delivery actions and the opened post's plan", () => {
     expect(publish?.disabled).toBe(true)
   })
 
-  it("an account the post already went to directly is no destination", () => {
-    const given = { variantConnectionIds: new Set(["a", "b"]), heldPostAccounts: new Set(["a"]) }
+  it("an account the post already went to is queued only when picked again", () => {
+    const existingRows = { a: { status: "published", scheduledAt: new Date("2030-01-07T10:00:00").toISOString() } }
+    const given = { variantConnectionIds: new Set(["a", "b"]), existingRows, schedules: { a: { date: "2030-01-07", time: "10:00" } } }
     expect(queue(given).queueIds).toEqual(["b"])
+    expect(queue({ ...given, schedules: { a: { date: "2030-01-08", time: "10:00" } } }).queueIds).toEqual(["a", "b"])
   })
 
   it("while the plan is being read: no queue, Publish now or Schedule, a text save only", async () => {

@@ -34,29 +34,20 @@ def test_no_fk_user_tables_list_has_not_drifted(db):
     rows = db.execute(
         text(
             """
-            SELECT c.table_name
-            FROM information_schema.columns c
-            JOIN information_schema.tables t
-              ON t.table_schema = c.table_schema
-             AND t.table_name = c.table_name
-            WHERE c.table_schema = 'public'
-              -- BASE TABLE only. A deploy-window compat VIEW (a table
+            SELECT t.relname
+            FROM pg_class t
+            JOIN pg_attribute c
+              ON c.attrelid = t.oid AND c.attname = 'user_id' AND NOT c.attisdropped
+            WHERE t.relnamespace = 'public'::regnamespace
+              -- Tables only. A deploy-window compat VIEW (a table
               -- rename's expand step) exposes the base table's columns
               -- under the old name and carries no constraints of its own, so
               -- it would read as an untracked table while the rows behind it
               -- are already exported and purged through the real table.
-              AND t.table_type = 'BASE TABLE'
-              AND c.column_name = 'user_id'
+              AND t.relkind IN ('r', 'p')
               AND NOT EXISTS (
-                SELECT 1
-                FROM information_schema.table_constraints tc
-                JOIN information_schema.key_column_usage kcu
-                  ON kcu.constraint_name = tc.constraint_name
-                 AND kcu.constraint_schema = tc.constraint_schema
-                WHERE tc.constraint_type = 'FOREIGN KEY'
-                  AND tc.table_schema = 'public'
-                  AND tc.table_name = c.table_name
-                  AND kcu.column_name = 'user_id'
+                SELECT 1 FROM pg_constraint f
+                WHERE f.conrelid = t.oid AND f.contype = 'f' AND c.attnum = ANY (f.conkey)
               )
             """
         )

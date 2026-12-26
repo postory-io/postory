@@ -326,16 +326,45 @@ async def test_a_late_retry_gets_its_own_row_not_a_horizon_error(
     assert replay["replayed"] is True
     assert replay["already_scheduled"] is True
 
-    # And a genuinely NEW schedule at that same time is still refused —
-    # re-ordering the check did not remove it.
-    with pytest.raises(ToolError) as raised:
-        await schedule_draft(
-            post_id=str(other.id),
-            scheduled_at=when,
-        )
-    assert _error(raised)["code"] == "invalid_argument"
+    # A NEW schedule at that same, now too near time goes out at the earliest
+    # one instead (`mcp_time`), and the answer says so.
+    late = await schedule_draft(post_id=str(other.id), scheduled_at=when)
+    assert late["scheduled_at"] > first["scheduled_at"]
+    assert "first one possible" in late["note"] and "first one possible" not in first["note"]
     db.expire_all()
+    assert db.query(ScheduledPost).count() == 2
+
+
+async def test_a_late_run_goes_out_at_once_and_its_retry_is_the_same_delivery(db, fake_redis, solo):
+    """A pipeline that asked for 07:30 and arrived at 08:22 posts;
+    a day-old time is a mistake and is refused."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.mcp.tools_publish import schedule_draft
+
+    user, _connection, _grant = solo
+    post, key = make_post(db, user), str(uuid.uuid4())
+    call = {"post_id": str(post.id), "scheduled_at": _soon(-52), "idempotency_key": key}
+    first = await schedule_draft(**call)
+    db.expire_all()
+    ahead = db.query(ScheduledPost).one().scheduled_at.replace(tzinfo=timezone.utc) - datetime.now(timezone.utc)
+    assert timedelta(minutes=1) < ahead <= timedelta(minutes=2)
+    assert "first one possible" in first["note"]
+
+    replay = await schedule_draft(**call)
+    assert replay["replayed"] is True and replay["scheduled_post_id"] == first["scheduled_post_id"]
+    # Another late time means the same "as soon as possible": one delivery, its real time answered.
+    other_late = await schedule_draft(**{**call, "scheduled_at": _soon(-40)})
+    assert other_late["scheduled_post_id"] == first["scheduled_post_id"]
+    assert other_late["scheduled_at"] == first["scheduled_at"]
     assert db.query(ScheduledPost).count() == 1
+    # The key does not answer for a time still ahead.
+    with pytest.raises(ToolError) as raised:
+        await schedule_draft(**{**call, "scheduled_at": _soon(300)})
+    assert _error(raised)["code"] == "conflict"
+    with pytest.raises(ToolError) as raised:
+        await schedule_draft(post_id=str(make_post(db, user).id), scheduled_at=_soon(-24 * 60))
+    assert _error(raised)["code"] == "invalid_argument"
 
 
 async def test_an_offset_bearing_retry_is_the_same_delivery(db, fake_redis, solo):

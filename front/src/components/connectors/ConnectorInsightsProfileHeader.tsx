@@ -93,7 +93,7 @@ export function ConnectorInsightsProfileHeader({
               target="_blank"
               rel="noreferrer"
               data-testid="tiktok-profile-link"
-              className={cn("flex w-fit items-center gap-1 text-sm underline underline-offset-2", data.bio ? "mt-2" : "mt-3")}
+              className={cn("tap-target flex w-fit items-center gap-1 text-sm underline underline-offset-2", data.bio ? "mt-2" : "mt-3")}
             >
               {intl.formatMessage({ id: "connectors.tiktok.open_profile", defaultMessage: "View TikTok profile" })}
               <ArrowUpRight aria-hidden className="size-3.5" />

@@ -140,4 +140,38 @@ describe("useStudioProjects", () => {
       vi.useRealTimers();
     }
   });
+
+  it("asks nothing while the tab is hidden, once as it comes back, and keeps equal rows as they are", async () => {
+    vi.useFakeTimers();
+    let visibility: DocumentVisibilityState = "visible";
+    const seen = vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
+    const show = (state: DocumentVisibilityState) => { visibility = state; document.dispatchEvent(new Event("visibilitychange")); };
+    const page = (title: string) => ({ projects: [{ id: "a", kind: "ai", title } as never], nextCursor: null, hasMore: false });
+    try {
+      list.mockImplementation(async () => page("Chat"));
+      const { result, unmount } = renderHook(() => useStudioProjects(""), { wrapper: withUser(makeUser()) });
+      await act(async () => { await vi.advanceTimersByTimeAsync(251); });
+      const { projects, refetch } = result.current;
+      expect(projects).toHaveLength(1);
+
+      const calls = list.mock.calls.length;
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(list).toHaveBeenCalledTimes(calls + 1);
+      expect(result.current.projects).toBe(projects);
+      expect(result.current.refetch).toBe(refetch);
+
+      show("hidden");
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(list).toHaveBeenCalledTimes(calls + 1);
+
+      list.mockImplementation(async () => page("Renamed"));
+      await act(async () => { show("visible"); await vi.advanceTimersByTimeAsync(0); });
+      expect(list).toHaveBeenCalledTimes(calls + 2);
+      expect(result.current.projects[0].title).toBe("Renamed");
+      unmount();
+    } finally {
+      seen.mockRestore();
+      vi.useRealTimers();
+    }
+  });
 });

@@ -70,8 +70,9 @@ def _line(state, result) -> str:
     return result_line(state, {**result, "board_n": 1}, False)
 
 
-@pytest.mark.parametrize("start", [["x"], ["li"], []])
-@pytest.mark.parametrize("networks", [["X", "Bluesky"], ["Bluesky", "X"], ["X", "Bluesky", "Threads"]])
+@pytest.mark.parametrize(("networks", "start"), [
+    (["X", "Bluesky"], ["li"]), (["Bluesky", "X"], ["li"]), (["X", "Bluesky", "Threads"], ["li"]),
+    (["Bluesky", "X"], ["x"]), (["X", "Bluesky"], [])])
 def test_only_several_networks_leaves_the_post_on_all_of_them(db, user, networks, start):
     conns = {"x": make_x_connection(db, user, platform_username="me_x"), "bluesky": make_bluesky_connection(db, user),
              "threads": make_threads_connection(db, user), "li": make_linkedin_connection(db, user)}

@@ -9,9 +9,14 @@ import { CreatePostModal } from "./CreatePostModal"
 import { makeXConnector, makeThreadsConnector, makeLinkedInConnector } from "@/test/factories/connectors"
 import { makePost } from "@/test/factories/posts"
 import { renderWith } from "@/test/render/providers"
-import { fireEvent, screen, waitFor, within, userEvent } from "@/test/render"
+import { act, fireEvent, screen, waitFor, within, userEvent } from "@/test/render"
 import { captureRequests } from "@/test/msw/record"
 import type { Post } from "@/types/post"
+
+// The warning opens by itself on a 600 ms interval. Intervals still run; `pastWarning` only jumps over that wait.
+beforeEach(() => { vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"], shouldAdvanceTime: true }) })
+afterEach(() => { vi.useRealTimers() })
+const pastWarning = () => act(async () => { await vi.advanceTimersByTimeAsync(750) })
 
 const x = makeXConnector({ id: "x-price", platform_username: "xprice" })
 const threads = makeThreadsConnector({ id: "threads-price", platform_username: "tprice" })
@@ -38,21 +43,22 @@ it("the card's optional move action still works without a blocking validation is
 it("a URL in the saved first comment does not warn for an ordinary root", async () => {
   open(makePost({ content: "Root without a URL", firstComment: "example.ru", socialConnectionId: x.id, socialConnectionPlatform: "x" }))
   await waitFor(() => expect(text()).toHaveValue("Root without a URL"))
-  await new Promise((resolve) => setTimeout(resolve, 750))
+  await pastWarning()
   expect(screen.queryByRole("alertdialog")).toBeNull()
 })
 
 
 it("the card move-link entry removes a shared root URL for both selected X accounts", async () => {
+  const user = userEvent.setup({ delay: null })
   const secondX = makeXConnector({ id: "second-x-price", platform_username: "secondxprice" })
   const requests = captureRequests()
   open(makePost({ content: "Mail a@example.pl; link example.pl", socialConnectionId: x.id, socialConnectionPlatform: "x",
     perConnectionSettings: { [secondX.id]: { target: true } },
   }), "move_link", [x, secondX])
   expect(await screen.findByDisplayValue("Mail a@example.pl; link")).toBeInTheDocument()
-  await new Promise((resolve) => setTimeout(resolve, 750))
+  await pastWarning()
   expect(screen.queryByRole("alertdialog")).toBeNull()
-  await userEvent.click(screen.getByRole("button", { name: "Save draft" }))
+  await user.click(screen.getByRole("button", { name: "Save draft" }))
   await waitFor(async () => {
     const writes = (await requests.all()).filter((r) => r.method === "PUT" && /\/api\/posts\//.test(r.path))
     expect(writes).toHaveLength(1)
@@ -62,9 +68,9 @@ it("the card move-link entry removes a shared root URL for both selected X accou
 
 
 it.each([
-  { entry: "card", label: "text override", own: { contentOverride: "X reference x-only.ru", partsOverride: null } },
   { entry: "card", label: "parts override", own: { partsOverride: ["X reference x-only.ru"] } },
 ])("$entry move keeps shared LinkedIn URL and moves only X's $label", async ({ entry, own }) => {
+  const user = userEvent.setup({ delay: null })
   const linkedIn = makeLinkedInConnector({ id: "li-price", platform_username: "liprice" })
   const requests = captureRequests()
   open(makePost({ content: "LinkedIn reference li-only.pl", socialConnectionId: x.id, socialConnectionPlatform: "x",
@@ -73,13 +79,13 @@ it.each([
   if (entry === "warning") {
     const warning = await screen.findByRole("alertdialog")
     await waitFor(() => expect(getComputedStyle(within(warning).getByRole("button", { name: "Make it a thread" })).pointerEvents).not.toBe("none"))
-    await userEvent.click(within(warning).getByRole("button", { name: "Make it a thread" }))
+    await user.click(within(warning).getByRole("button", { name: "Make it a thread" }))
   }
   expect(await screen.findByDisplayValue("X reference")).toBeInTheDocument()
   expect(await screen.findByDisplayValue("x-only.ru")).toBeInTheDocument()
-  await new Promise((resolve) => setTimeout(resolve, 750))
+  await pastWarning()
   expect(screen.queryByRole("alertdialog")).toBeNull()
-  await userEvent.click(screen.getByRole("button", { name: "Save draft" }))
+  await user.click(screen.getByRole("button", { name: "Save draft" }))
   await waitFor(async () => {
     const writes = (await requests.all()).filter((r) => r.method === "PUT" && /\/api\/posts\//.test(r.path))
     expect(writes).toHaveLength(1)

@@ -303,6 +303,7 @@ function TooltipTrigger({
 function TooltipContent({
   className,
   sideOffset = 4,
+  collisionPadding = 8,
   onPointerDown,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Content>) {
@@ -312,6 +313,7 @@ function TooltipContent({
       <TooltipPrimitive.Content
         data-slot="tooltip-content"
         sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
         onPointerDown={(event) => {
           onPointerDown?.(event)
           tap?.onContentPointerDown(event)

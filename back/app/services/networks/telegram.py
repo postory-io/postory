@@ -36,7 +36,7 @@ from app.services.networks.base import (
     TextRules,
 )
 from app.services.networks.deletion import account_delete_state
-from app.services.networks.settings_models import TelegramSettings
+from app.services.networks.settings_models import NetworkSettings, TelegramSettings
 
 #: A caption's ceiling under media (``sendPhoto`` ``caption``: 0-1024).
 CAPTION_LIMIT = 1024
@@ -104,10 +104,14 @@ class TelegramProvider(NetworkProvider):
 
         return await delete_from_telegram(db, account, platform_post_id)
 
-    async def edit_post(self, db: Any, account: Any, platform_post_id: str, text: str) -> None:
+    async def edit_post(
+        self, db: Any, account: Any, platform_post_id: str, text: str, *, settings: NetworkSettings | None = None,
+    ) -> None:
         from app.services.telegram_channels.publish import edit_on_telegram
 
-        await edit_on_telegram(db, account, platform_post_id, text)
+        await edit_on_telegram(
+            db, account, platform_post_id, text, disable_link_preview=bool(settings and settings.disable_link_preview),
+        )
 
 
 PROVIDER = TelegramProvider()

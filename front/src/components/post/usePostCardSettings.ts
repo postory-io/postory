@@ -160,65 +160,6 @@ export function usePostCardSettings({
     }
   }
 
-  const setTopicTagLocal = (value: string | null) => {
-    patchActiveSettings({ topicTag: value })
-  }
-
-  const handleTopicTagBlur = async (committedValue?: string | null) => {
-    if (!save) return
-    const tagToSave = committedValue !== undefined ? committedValue : editedTopicTag
-    const prevEntry = activeId ? settingsMap[activeId] : undefined
-    const previousTag = prevEntry?.topicTag ?? null
-    if (tagToSave === previousTag) return
-    if (isLocked) {
-      warnLocked()
-      patchActiveSettings({ topicTag: previousTag })
-      return
-    }
-    patchActiveSettings({ topicTag: tagToSave })
-    await persist({ topicTag: tagToSave }, () => patchActiveSettings({ topicTag: previousTag }))
-  }
-
-  const setCommunityIdLocal = (value: string | null) => {
-    patchActiveSettings({ communityId: value })
-  }
-
-  const handleCommunityIdBlur = async (committedValue?: string | null) => {
-    if (!save) return
-    const idToSave = committedValue !== undefined ? committedValue : editedCommunityId
-    const prevEntry = activeId ? settingsMap[activeId] : undefined
-    const previousCommunity = prevEntry?.communityId ?? null
-    if (idToSave === previousCommunity) return
-    if (isLocked) {
-      warnLocked()
-      patchActiveSettings({ communityId: previousCommunity })
-      return
-    }
-    const wasEmpty = previousCommunity === null
-    const nextShare = idToSave
-      ? (wasEmpty ? true : (prevEntry?.shareWithFollowers ?? true))
-      : true
-    patchActiveSettings({ communityId: idToSave, shareWithFollowers: nextShare })
-    await persist(
-      { communityId: idToSave, shareWithFollowers: nextShare },
-      () => patchActiveSettings({
-        communityId: previousCommunity,
-        shareWithFollowers: prevEntry?.shareWithFollowers ?? true,
-      }),
-    )
-  }
-
-  const handleShareWithFollowersChange = async (value: boolean) => {
-    if (!save) return
-    if (isLocked) {
-      warnLocked()
-      return
-    }
-    const prev = activeId ? settingsMap[activeId]?.shareWithFollowers ?? true : true
-    patchActiveSettings({ shareWithFollowers: value })
-    await persist({ shareWithFollowers: value }, () => patchActiveSettings({ shareWithFollowers: prev }))
-  }
-
   const handleGhostChange = async (value: boolean) => {
     if (!save) return
     if (isLocked) {
@@ -240,11 +181,6 @@ export function usePostCardSettings({
     editedIsGhost,
     mergeSettingsFromServer,
     seedConnection,
-    setTopicTagLocal,
-    handleTopicTagBlur,
-    setCommunityIdLocal,
-    handleCommunityIdBlur,
-    handleShareWithFollowersChange,
     handleGhostChange,
   }
 }

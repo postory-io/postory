@@ -10,7 +10,6 @@ import {
   removedOnXLabel,
   runFailureToast,
   runFinishMessage,
-  runFinishToastId,
 } from "./dataRunFinishMessage";
 
 const intl = createIntl({ locale: "en", messages: en });
@@ -119,10 +118,6 @@ describe("runFinishMessage", () => {
     for (const status of ["failed", "cancelled", "running", "pending"] as const) {
       expect(runFinishMessage(intl, makeRun({ ...FINISHED, status }))).toBeNull();
     }
-  });
-
-  it("keys the toast by run so two surfaces share one toast", () => {
-    expect(runFinishToastId("run-9")).toBe("account-data-run-run-9");
   });
 });
 

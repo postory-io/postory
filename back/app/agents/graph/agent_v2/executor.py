@@ -14,6 +14,8 @@ work was a link that could not be read (:func:`failed_link_only`). Else, for act
 * its adapter (:data:`ADAPTERS`) through today's nodes, their chips passed on;
 * the barrier (:func:`barrier`): what it staged put on the board now, as the runner's merge
   would, so the next action sees it;
+* a create that schedules posts the batch still changes, or draws on, is scheduled in a step of its own after
+  the last of those changes (``placed_later``);
 * its ledger entry ``{ok, noop, text, post_ids, code, line, photos}`` kept in state, flushed with the next chip:
   a resumed run skips the actions already done.
 
@@ -42,7 +44,7 @@ from app.agents.generation_facts import note_reply
 from app.agents.graph.agent_v2.account_adapters import run_accounts
 from app.agents.graph.agent_v2.account_settings_adapters import run_posting_times
 from app.agents.graph.agent_v2.automation_adapters import run_auto_plug, run_repeat
-from app.agents.graph.agent_v2.actions import Batch
+from app.agents.graph.agent_v2.actions import Batch, KeptBatch
 from app.agents.graph.agent_v2.adapters import ActionResult, run_create
 from app.agents.graph.agent_v2.audio_edit_adapters import run_audio
 from app.agents.graph.agent_v2.backdrop_adapters import run_backdrop
@@ -57,7 +59,7 @@ from app.agents.graph.agent_v2.set_adapters import run_set
 from app.agents.graph.agent_v2.user_settings_adapters import run_label, run_notifications
 from app.agents.graph.agent_v2.media_data_adapters import run_data, run_media
 from app.agents.graph.agent_v2.post_link_adapters import run_published, run_share
-from app.agents.graph.agent_v2 import click_gate, edition_adapters, saved_models
+from app.agents.graph.agent_v2 import click_gate, edition_adapters, placed_later, saved_models
 from app.agents.graph.agent_v2.video_adapters import run_video
 from app.agents.graph.agent_v2.apply_tool import BATCH_KEY, turn_id
 from app.agents.graph.agent_v2.nodes import scoped
@@ -86,8 +88,8 @@ ACTION_CHIPS = {"create": "hand_off_to_writer", "edit": "edit_planner", "thread"
                 "label": "manage_planner", "set": "manage_planner", "notifications": "manage_planner", "renewal": "manage_planner",
                 "support": "manage_planner",
                 "video": "manage_planner", "audio": "manage_planner", "backdrop": "manage_planner"}
-#: Kinds that change a post's text, parts or picture: a later save, schedule or publish of the same post
-#: waits on it (today's edit-first and image-first rule: nothing goes out without the change asked with it).
+#: Kinds that change a post's text, parts or picture (``media`` too, but for its save to the library): a later save,
+#: schedule or publish of the same post waits on it (today's edit-first and image-first rule: nothing goes out without the change asked with it).
 CHANGES_POST = ("edit", "thread", "image", "backdrop")
 #: Schedule ops that change a post's setup (its accounts, its network settings): a later send of the post
 #: waits on them too ("publish it in this community": never published outside it), as today's refused setup
@@ -132,6 +134,7 @@ def answered_by_code(action: Any, state: Any = None) -> bool:
 
         return translate_click(state)
     return kind in ("video", "audio", "backdrop") or (kind, op) in (("manage", "delete_forever"), ("library", "delete_files"), ("published", "delete"),
+                          ("published", "comment"), ("published", "stop"),
                           ("manage", "disconnect"))
 
 
@@ -195,7 +198,8 @@ def depends_on(action: dict, earlier: Optional[list[dict]] = None, made: Optiona
         names = _names(refs, made, state)
         for n, other in enumerate(earlier or [], 1):
             changes = other.get("kind") in CHANGES_POST or (
-                other.get("kind") == "schedule" and other.get("op") in SETUP_OPS)
+                other.get("kind") == "schedule" and other.get("op") in SETUP_OPS) or (
+                other.get("kind") == "media" and other.get("op") != "save_to_library")
             if changes and _names(_refs(other), made, state) & names:
                 out.add(n)
     if action.get("kind") == "thread":
@@ -231,7 +235,7 @@ def _skipped_line(failed: list[dict]) -> str:
 def start_action(state: Any, n: int, search: dict) -> None:
     """Action ``n``'s switches and the per-turn keys today's router resets for one branch."""
     from app.agents.graph.pipeline.authorization import ASKS_TO_REPLACE_ALL_KEY
-    from app.agents.graph.pipeline.create_place import PLAN_ACTIONS_KEY
+    from app.agents.graph.pipeline.create_place import PLACE_LATER_KEY, PLAN_ACTIONS_KEY
     from app.agents.graph.pipeline.last_created import PENDING_CREATED_KEY
     from app.agents.graph.pipeline.regeneration import COMBINE_KEY, REGENERATE_IDS_KEY
     from app.agents.shared.constants import (
@@ -260,6 +264,7 @@ def start_action(state: Any, n: int, search: dict) -> None:
     state["_turn_destination_platform"] = None
     state[TURN_DESTINATION_ACCOUNT_KEY] = None
     state[PLAN_ACTIONS_KEY] = None
+    state[PLACE_LATER_KEY] = None
     state[TURN_DRAW_QUEUE_KEY] = None
     state[PENDING_CREATED_KEY] = None
     # Each action's archive offer is read after it and all are one offer at the end (AV2-004).
@@ -276,9 +281,11 @@ def start_action(state: Any, n: int, search: dict) -> None:
 
 
 def end_switches(state: Any) -> None:
+    from app.agents.graph.pipeline.create_place import PLACE_LATER_KEY
     from app.agents.shared.constants import NO_REPLAN_KEY, NO_REWRITE_KEY, RUN_SCOPE_KEY
 
     clear_action_settings(state)
+    state[PLACE_LATER_KEY] = None
     state[RUN_SCOPE_KEY] = None
     state[NO_REPLAN_KEY] = None
     state[NO_REWRITE_KEY] = None
@@ -476,7 +483,7 @@ async def executor_node(ctx: Context, node_input: Any):
     from app.services.llm import local_ai
     local_ai.rebind(state)
     raw = list(kept["actions"])
-    actions = Batch.model_validate({"actions": raw}).actions
+    actions = KeptBatch.model_validate({"actions": raw}).actions
     done = _ledger(state, turn)
     # A batch of formats alone costs the post assistant's price: one reservation, the turn noop (format_turn);
     # with a page or a video read for it, it is a turn as any other.
@@ -549,6 +556,7 @@ async def _run_batch(ctx: Context, state: Any, turn: str, kept: dict, actions: l
     """The batch's actions in order and its one reply (module docstring); ``executor_node`` bills it."""
     from app.agents.graph.pipeline.archive_offer import make_offer
     from app.agents.graph.pipeline.blocker_line import RECORD_KEY, batch_line, start_record, take_record
+    from app.agents.graph.pipeline.create_place import PLACE_LATER_KEY
     from app.agents.graph.pipeline.last_created import PENDING_CREATED_KEY
     from app.agents.graph.progress import progress_event
     from app.agents.graph.pipeline.setup_undo import TURN_SETUP_UNDO_KEY
@@ -568,11 +576,24 @@ async def _run_batch(ctx: Context, state: Any, turn: str, kept: dict, actions: l
     # What waits for the user's click (click_gate): held whole, or a create's own placing held after it runs.
     confirm = {int(n) for n in kept.get("confirm") or []}
     placing = {int(n) for n in kept.get("confirm_place") or []}
-    for n, action in enumerate(actions, 1):
+    total = len(actions)
+    # A create's scheduling that waits for the batch's changes to its posts: a step of its own, numbered past the batch.
+    waits = placed_later.plan(state, actions, raw, held | confirm | placing)
+    later = {total + k: n for k, n in enumerate(waits, 1)}
+    raw = [*raw, *(placed_later.step([f"${n}"]) for n in later.values())]
+    actions = [*actions, *KeptBatch.model_validate({"actions": raw[total:]}).actions] if later else actions
+    order = [s for n in range(1, total + 1) for s in (n, *(k for k, made_by in later.items() if waits[made_by] == n))]
+    for n in order:
+        action = actions[n - 1]
         if str(n) in done:
             logger.info("[GRAPH:v2] executor: action %d already done this turn, skipped", n)
             continue
         made = {int(k): list(v.get("post_ids") or []) for k, v in done.items()}
+        if n in later:
+            if not (posts := made.get(later[n])):
+                continue  # nothing was written, as the create's own line says
+            raw[n - 1] = placed_later.step(placed_later.new_posts(state, posts))
+            action = action.model_copy(update={"targets": raw[n - 1]["targets"]})
         failed = [done.get(str(d)) or {} for d in depends_on(raw[n - 1], raw[:n - 1], made, state)
                   if not (done.get(str(d)) or {}).get("ok")]
         kept_refs = unheld(raw[n - 1], failed, made, state) if failed else None
@@ -586,18 +607,27 @@ async def _run_batch(ctx: Context, state: Any, turn: str, kept: dict, actions: l
             result = ActionResult(ok=False, noop=True, text=HELD_LINE, code="held_account")
         elif failed and kept_refs is None:
             result = ActionResult(ok=False, noop=True, text=_skipped_line(failed), code="dependency_failed")
+        elif n in confirm and click_gate.names_several(raw[n - 1], made):
+            result = ActionResult(ok=False, noop=True, text=click_gate.SEVERAL_LINE, code="many_posts")
+        elif n in confirm and (offered := click_gate.on_its_account(state, raw[n - 1])) is None:
+            result = ActionResult(ok=False, noop=True, text=HELD_LINE, code="held_account")
         elif n in confirm:
+            raw[n - 1] = offered
+            state[BATCH_KEY] = {**kept, "actions": raw[:total]}  # a resumed run offers it for the same account
             result = ActionResult(ok=False, noop=True, text=click_gate.CLICK_LINE, code=CLICK_CODE)
         else:
             if n in placing:  # its posts stay on the board; the card's Approve schedules them
                 action = action.model_copy(update={"place": None})
             start_action(state, n, search)
+            state[PLACE_LATER_KEY] = n in waits or placed_later.sent_later(state, n, action, raw[:total])
             if len(actions) > 1:  # its "won't go out" posts are recorded; the one line ends the reply
                 start_record(state)
             yield scoped(progress_event(ACTION_CHIPS.get(action.kind, "chat_agent")))
             result = None
             try:
-                async for item in _run_one(action_context(ctx, len(actions)), action.kind, action, made):
+                running = placed_later.run(ctx, raw[later[n] - 1], raw[n - 1]["targets"], action.targets) \
+                    if n in later else _run_one(action_context(ctx, total), action.kind, action, made)
+                async for item in running:
                     if isinstance(item, ActionResult):
                         result = item
                     else:
@@ -650,7 +680,7 @@ async def _run_batch(ctx: Context, state: Any, turn: str, kept: dict, actions: l
     for entry in entries:
         text = str(entry.get("text") or "").strip()
         if entry.get("code") in ("dependency_failed", "failed", "no_result", "unsupported",
-                                 "held_account", "not_allowed", CLICK_CODE) \
+                                 "held_account", "not_allowed", "many_posts", CLICK_CODE) \
                 or text in fixed_lines():
             text = await localize_reply(state, text)
         if text and text not in lines:

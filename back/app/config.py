@@ -15,7 +15,7 @@ _DEFAULT_JWT_SECRET = "change-this-in-production-to-a-secure-random-string"
 #: The page each provider sends the user back to, registered in that provider's app.
 _CALLBACKS = {
     **{f"{network}_redirect_uri": f"/accounts/{network}/callback" for network in (
-        "google_business", "youtube", "tiktok", "pinterest", "discord", "threads", "x", "bluesky", "linkedin")},
+        "google_business", "youtube", "tiktok", "pinterest", "snapchat", "discord", "threads", "x", "bluesky", "linkedin")},
     "meta_redirect_uri_facebook": "/accounts/facebook/callback",
     "meta_redirect_uri_instagram": "/accounts/instagram/callback",
     "x_auth_redirect_uri": "/auth/x/callback",
@@ -75,6 +75,12 @@ class Settings(EditionSettings):
     youtube_client_id: Optional[str] = None
     youtube_client_secret: Optional[str] = None
     youtube_redirect_uri: str = ""
+
+    # Snapchat connect (services/connectors/snapchat.py): the OAuth app made in Snap's
+    # Ads Manager → Business Details. Empty = off (503).
+    snapchat_client_id: Optional[str] = None
+    snapchat_client_secret: Optional[str] = None
+    snapchat_redirect_uri: str = ""
 
     # OpenRouter: every model (chat, writing, pictures, videos) and the embeddings.
     openrouter_api_key: Optional[str] = None
@@ -251,7 +257,7 @@ class Settings(EditionSettings):
     # https://<account>.r2.cloudflarestorage.com. Any other server (MinIO, Ceph, a
     # self-hosted gateway) also forces path-style addressing, since virtual-host
     # style needs wildcard DNS they rarely have — see r2_storage.get_r2_client.
-    # The e2e stack points it at a local MinIO for the real presign → PUT chain.
+    # Dev points it at a local MinIO for the real presign → PUT chain.
     r2_endpoint_url: Optional[str] = None
     # The same store's address as a browser and the networks reach it, when R2_ENDPOINT_URL is one only
     # this server sees (http://minio:9000 in a compose file). Unset: R2_ENDPOINT_URL signs for everyone.
@@ -497,18 +503,6 @@ class Settings(EditionSettings):
                 "DEBUG must be false when ENVIRONMENT=production — refusing to boot "
                 "a debug build in production (it would skip the security checks "
                 "and expose debug surfaces)."
-            )
-
-        # ENVIRONMENT=e2e mounts the /api/_e2e/* seeding routes, which create
-        # users and mint tokens. Couple it to DEBUG the same way production is
-        # coupled above, in the opposite direction: an e2e config must be
-        # unmistakably a debug config, so it can never be mistaken for — or
-        # promoted into — a hardened deployment.
-        if self.environment.strip().lower() == "e2e" and not self.debug:
-            raise ValueError(
-                "DEBUG must be true when ENVIRONMENT=e2e — the e2e environment "
-                "mounts the /api/_e2e/* seeding routes and is never a hardened "
-                "deployment."
             )
 
         self.check_edition_at_boot(is_production)

@@ -1,6 +1,6 @@
 """The inbound size caps on the chat surface (``app.schemas.session``).
 
-Chat credits are metered per REQUEST (``CREDIT_COST_CHAT = 1.0``), never per
+Chat credits are metered per REQUEST (``services/chat_prices``), never per
 token, and nothing downstream truncates the CURRENT turn: ``domain_entry_node``
 stashes ``message`` whole into ``_turn_message`` and ``build_consultant_payload``
 interpolates it whole into the consultant prompt (only PRIOR turns get the

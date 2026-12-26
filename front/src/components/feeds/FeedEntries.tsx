@@ -73,7 +73,7 @@ export function FeedEntries({ feedId, version }: { feedId: string; version: numb
                     {entryStatusLabel(intl, row.status)}
                   </Badge>
                   {row.url ? (
-                    <a href={row.url} target="_blank" rel="noopener noreferrer" className="min-w-0 truncate font-medium underline-offset-2 hover:underline">
+                    <a href={row.url} target="_blank" rel="noopener noreferrer" className="min-w-0 truncate font-medium underline-offset-2 hover:underline pointer-coarse:py-3">
                       {row.title ?? row.url}
                     </a>
                   ) : (
@@ -83,12 +83,12 @@ export function FeedEntries({ feedId, version }: { feedId: string; version: numb
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
                   {why && <span data-testid="feed-entry-why">{why}</span>}
                   {row.post_id && (
-                    <Link href={postsListPostUrl(row.post_id)} className="text-spot-text underline underline-offset-2" data-testid="feed-entry-draft">
+                    <Link href={postsListPostUrl(row.post_id)} className="text-spot-text underline underline-offset-2 pointer-coarse:py-3" data-testid="feed-entry-draft">
                       {intl.formatMessage({ id: "feeds.open_draft", defaultMessage: "Open draft" })}
                     </Link>
                   )}
                   {row.session_id && row.status !== "skipped" && (
-                    <Link href={`/studio/${row.session_id}`} className="underline underline-offset-2 hover:text-spot-text" data-testid="feed-entry-chat">
+                    <Link href={`/studio/${row.session_id}`} className="underline underline-offset-2 hover:text-spot-text pointer-coarse:py-3" data-testid="feed-entry-chat">
                       {intl.formatMessage({ id: "feeds.open_chat", defaultMessage: "Studio chat" })}
                     </Link>
                   )}

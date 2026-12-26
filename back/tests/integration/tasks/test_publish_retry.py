@@ -162,7 +162,7 @@ def test_redelivery_of_published_row_is_skipped(db, single_post_setup, monkeypat
 
 
 def test_platform_rejection_fails_once_with_a_clean_message(
-    db, single_post_setup, monkeypatch
+    db, single_post_setup, monkeypatch, caplog
 ):
     """A 4xx from the connector: one attempt, terminal 'failed', no retry armed.
 
@@ -172,7 +172,13 @@ def test_platform_rejection_fails_once_with_a_clean_message(
     are pinned here: the attempt is not repeated, and `last_error` — which is
     read verbatim into the failure email/telegram — carries the platform's own
     message with no "400: " glued to the front.
+
+    It is logged at WARNING without a traceback: the product analytics handler files any
+    ERROR record with exc_info as a publisher crash, and no code change can
+    prevent a refusal the platform decided.
     """
+    import logging
+
     import app.tasks.publisher as publisher
     from fastapi import HTTPException
 
@@ -193,7 +199,8 @@ def test_platform_rejection_fails_once_with_a_clean_message(
         lambda *a, **k: None,
     )
 
-    result = publisher.publish_scheduled_post.apply(args=[str(single_post_setup.sp.id)])
+    with caplog.at_level(logging.WARNING, logger="app.tasks.publisher"):
+        result = publisher.publish_scheduled_post.apply(args=[str(single_post_setup.sp.id)])
 
     assert not result.failed(), f"task raised instead of failing cleanly: {result.result!r}"
     assert result.result["status"] == "failed"
@@ -209,53 +216,12 @@ def test_platform_rejection_fails_once_with_a_clean_message(
         "X rejected the post: You are not permitted to perform this action."
     ), f"status-code prefix leaked into the user-facing error: {sp.last_error!r}"
 
-
-def test_platform_rejection_is_not_reported_as_a_backend_exception(
-    db, single_post_setup, monkeypatch, caplog
-):
-    """A terminal 4xx is logged at WARNING, without a traceback.
-
-    The product analytics handler turns any ERROR record carrying exc_info into a captured
-    `$exception`, so logging a platform refusal at ERROR filed it in Error
-    Tracking as a publisher crash — a stack ending at `raise HTTPException` in
-    x_connector_publish, which no code change can prevent because the platform,
-    not the publisher, decided. The failure still has to be visible (this logger
-    is on the product analytics WARNING whitelist), so the level is what's pinned here,
-    not the silence.
-    """
-    import logging
-
-    import app.tasks.publisher as publisher
-    from fastapi import HTTPException
-
-    async def fake_publish_to_x(**kwargs):
-        raise HTTPException(status_code=400, detail="X rejected the post: nope.")
-
-    monkeypatch.setattr("app.services.x_connector.publish_to_x", fake_publish_to_x)
-    monkeypatch.setattr(publisher.scheduled, "reconcile_post_scheduled_status", lambda *a, **k: None)
-    monkeypatch.setattr(publisher.outcomes, "capture_post_published", lambda **kw: None)
-    monkeypatch.setattr(
-        "app.services.publish_failure_alert.notify_publish_failure",
-        lambda *a, **k: None,
-    )
-
-    with caplog.at_level(logging.WARNING, logger="app.tasks.publisher"):
-        publisher.publish_scheduled_post.apply(args=[str(single_post_setup.sp.id)])
-
     failures = [
         r for r in caplog.records
         if r.name == "app.tasks.publisher" and "Failed to publish" in r.getMessage()
     ]
     assert failures, "the failure must still be logged — it is the only ops signal"
-    for record in failures:
-        assert record.levelno == logging.WARNING, (
-            "a platform rejection logged at ERROR becomes an error-tracking issue"
-        )
-        # `exc_info=False` leaves the attribute False, not None — either way the
-        # Product analytics handler falls through to its non-exception branch.
-        assert not record.exc_info, (
-            "a traceback here is unactionable: the raise site is our own 4xx translation"
-        )
+    assert all(r.levelno == logging.WARNING and not r.exc_info for r in failures)
 
 
 def test_unexpected_publish_failure_still_reports_with_a_traceback(

@@ -112,14 +112,14 @@ export function InsightsTabStrip({
       <span
         aria-hidden
         className={cn(
-          "pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-panel to-transparent transition-opacity",
+          "pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-panel to-transparent transition-opacity rtl:bg-gradient-to-l",
           edges.start ? "opacity-100" : "opacity-0",
         )}
       />
       <span
         aria-hidden
         className={cn(
-          "pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-panel to-transparent transition-opacity",
+          "pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-panel to-transparent transition-opacity rtl:bg-gradient-to-r",
           edges.end ? "opacity-100" : "opacity-0",
         )}
       />

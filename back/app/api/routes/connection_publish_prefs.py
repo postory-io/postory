@@ -32,17 +32,20 @@ def _connection(db: Session, user: User, connection_id: UUID) -> SocialConnectio
         .filter(SocialConnection.id == connection_id, SocialConnection.user_id == user.id)
         .first()
     )
-    # A channel paused until paid for does not exist outside Settings → Channels:
+    # A channel paused past the plan's channels does not exist outside Settings → Channels:
     # 404, like a foreign id.
     if not connection or connection.id in paused_connection_ids(db, user.id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connection not found")
     return connection
 
 
-def _answer(connection: SocialConnection, prefs) -> PublishPrefsResponse:
+def _answer(db: Session, connection: SocialConnection, prefs) -> PublishPrefsResponse:
     from app.services.publish.account_prefs import finisher_view
+    from app.services.publish.remembered import last_choices
 
-    return PublishPrefsResponse(connection_id=connection.id, **finisher_view(connection, prefs))
+    return PublishPrefsResponse(
+        connection_id=connection.id, last_settings=last_choices(db, connection), **finisher_view(connection, prefs),
+    )
 
 
 @router.get("/{connection_id}/publish-prefs")
@@ -51,11 +54,11 @@ def get_publish_prefs(
     current_user: CurrentUser,
     db: DbSession,
 ) -> PublishPrefsResponse:
-    """The account's finisher (saved, or none)."""
+    """The account's finisher (saved, or none) and its last remembered settings."""
     from app.services.post_plan import load_prefs
 
     connection = _connection(db, current_user, connection_id)
-    return _answer(connection, load_prefs(db, connection.id))
+    return _answer(db, connection, load_prefs(db, connection.id))
 
 
 @router.put("/{connection_id}/publish-prefs")
@@ -77,4 +80,4 @@ def update_publish_prefs(
     prefs = account_prefs.apply(
         db, current_user, connection, account_prefs.PrefsChange(finisher=sent or {"finisher_enabled": None}),
     )
-    return _answer(connection, prefs)
+    return _answer(db, connection, prefs)

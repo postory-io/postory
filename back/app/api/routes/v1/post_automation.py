@@ -33,8 +33,9 @@ class _Body(BaseModel):
 class RepeatAnswer(Answer):
     post_id: Optional[str] = None
     #: ``interval`` (null: no repeat), ``until`` (+ ``until_local``),
-    #: ``next_occurrence_at`` (+ ``_local``; null when none is left),
-    #: ``source_post_id`` (a copy's original) and ``warnings`` (``x_duplicate_content``).
+    #: ``next_occurrence_at`` (+ ``_local``; null when none is left or paused),
+    #: ``source_post_id`` (a copy's original), ``paused_by_post_id`` (the unscheduled
+    #: copy the series waits on; null: not paused) and ``warnings`` (``x_duplicate_content``).
     repeat: Optional[dict] = None
     message: Optional[str] = None
 
@@ -59,7 +60,8 @@ async def put_repeat(caller: ApiCaller, post_id: PostId, body: SetRepeatBody) ->
     schedule): each occurrence is a new post on the same accounts, made up to
     24 h before it goes out. A post sent only by
     Publish now cannot repeat: duplicate it, schedule the copy, repeat that. A
-    copy that cannot be scheduled stays a draft and pauses the series.
+    copy that cannot be scheduled stays a draft and pauses the series until it
+    is scheduled or deleted (`paused_by_post_id`).
     Revoking this key stops the series and cancels its queued copies. Not
     scheduled, sent only by Publish now, a reply or a copy of a series: `409
     conflict`; a delivery on a network that takes no repeat: `422

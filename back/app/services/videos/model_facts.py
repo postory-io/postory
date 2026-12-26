@@ -14,7 +14,7 @@ from app.services.videos.catalog.base import CONTINUE_BY_FRAME, CONTINUE_BY_REFE
 _ROLE_WORDS = {
     "main": "the main model, best quality: realistic scenes, several shots in one clip, Elements, sound and dialogue",
     "ugc": "the default for a UGC video, one person talking to the camera",
-    "draft": "a cheap rough take to check an idea before the real one", "people": "the one for real people",
+    "fast": "the main model's scenes for less than half its price and faster; small print can blur", "people": "the one for real people",
     "avatar": "a real person from their own photo beside a product, a place and a voice, up to 45 s in one take",
     "cheap": "the cheapest: brings a photo to life",
 }

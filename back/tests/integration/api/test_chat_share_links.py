@@ -347,14 +347,14 @@ def test_a_token_link_is_closed_in_a_post_a_prompt_and_as_a_bare_path(db):
     assert chat.posts and chat.messages[0].media[0].url == "https://cdn.test/i.png"
 
 
-@pytest.mark.parametrize("before, kept", [
-    ("Approval:/r/", False), ("(/r/", False), ("https://postory.io:443/r/", False), ("www.postory.io/share/", False),
-    ("https://a.test/?next=https://postory.io/r/", False), ("https://postory.io/api/public/review/", False),
-    ("https://cdn.test/api/public/share/", True), ("https://a.test/r/", True), ("a.test/p/", True),
-])
-def test_only_our_own_token_links_are_closed(before, kept):
+def test_only_our_own_token_links_are_closed():
     token = "Aa0-_" * 6 + "zz"
-    assert shared_chat_view._without_tokens(f"{before}{token}") == before + (token if kept else "…")
+    for before, kept in (
+        ("Approval:/r/", False), ("(/r/", False), ("https://postory.io:443/r/", False), ("www.postory.io/share/", False),
+        ("https://a.test/?next=https://postory.io/r/", False), ("https://postory.io/api/public/review/", False),
+        ("https://cdn.test/api/public/share/", True), ("https://a.test/r/", True), ("a.test/p/", True),
+    ):
+        assert shared_chat_view._without_tokens(f"{before}{token}") == before + (token if kept else "…")
 
 
 def test_a_connectors_media_is_shown_and_its_document_address_never(db, monkeypatch):

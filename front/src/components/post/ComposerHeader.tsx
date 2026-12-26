@@ -135,7 +135,7 @@ export function ComposerHeader({
     <header
       data-testid="composer-header"
       className={cn(
-        "flex h-16 shrink-0 items-center gap-2 border-b border-line2 bg-panel px-4 pt-[env(safe-area-inset-top)] md:pt-0",
+        "flex h-16 short:h-13 shrink-0 items-center gap-2 border-b border-line2 bg-panel px-4 pt-[env(safe-area-inset-top)] md:pt-0",
         BAR_CONTROL_CLASS,
       )}
     >

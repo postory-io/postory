@@ -1,5 +1,5 @@
-"""chat_agent's model: today's chat model (`model_config.chat_agent_model`, Gemini Helium on the
-direct Gemini API, then on OpenRouter; no other model) that asks once more when it answers nothing.
+"""chat_agent's model: the turn's own, picked or the default (`model_config.chat_model_for`), on that
+model's routes alone, that asks once more when it answers nothing.
 
 Live 2026-11-28 Gemini 4 Hydrogen, the model then, at low effort ended 2 of 14
 chat_agent calls with STOP, no parts and no usage after ~8.5 s; ADK marks that MODEL_RETURNED_NO_CONTENT and the
@@ -22,7 +22,7 @@ error.
 from __future__ import annotations
 
 import logging
-from typing import AsyncGenerator
+from typing import AsyncGenerator, Optional
 
 from google.adk.models.llm_request import LlmRequest
 from google.adk.models.llm_response import LlmResponse
@@ -30,7 +30,7 @@ from google.genai import types
 
 from app.agents.graph.agent_v2.history import HISTORY_OPENINGS
 
-from app.agents.model_config import chat_agent_model
+from app.agents.model_config import chat_model_for
 from app.agents.retrying_llm import RetryingLiteLlm
 
 logger = logging.getLogger(__name__)
@@ -129,6 +129,6 @@ class AnsweringLlm(RetryingLiteLlm):
         raise EmptyModelAnswer(f"{self.model} answered nothing {ANSWER_ATTEMPTS} times")
 
 
-def chat_model(effort: str) -> AnsweringLlm:
-    """`chat_agent_model` at ``effort``, the same routes and arguments, as an AnsweringLlm."""
-    return chat_agent_model(effort, cls=AnsweringLlm)
+def chat_model(slug: Optional[str] = None, picked: bool = False) -> AnsweringLlm:
+    """`chat_model_for` as an AnsweringLlm."""
+    return chat_model_for(slug, picked, cls=AnsweringLlm)

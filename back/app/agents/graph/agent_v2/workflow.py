@@ -27,6 +27,8 @@ and out of ``event_authors._INTERNAL_AUTHORS``.
 
 from __future__ import annotations
 
+from typing import Optional
+
 from google.adk import Workflow
 from google.adk.agents import Agent
 from google.adk.tools import FunctionTool
@@ -89,8 +91,6 @@ AGENT_WORKFLOW_NAME = "agent_wf"
 CHAT_WORKFLOW_NAME = "agent_chat"
 #: The reply's author. MUST be in summaries.CONVERSATION_AUTHORS and NOT in _INTERNAL_AUTHORS.
 CHAT_AGENT_NAME = "chat_agent"
-#: Its effort (low effort for v2).
-CHAT_AGENT_EFFORT = "low"
 
 def _untitled(node, names: bool = False):
     """A JSON schema without pydantic's ``title`` keys; ``names``: ``node`` maps property names (kept whole)."""
@@ -130,13 +130,14 @@ CHAT_AGENT_TOOLS = [
 CHAT_AGENT_TOOLSETS = [ToolConnectorsToolset()]
 
 
-def create_chat_agent() -> Agent:
-    """The one agent of v2: a fresh `chat_model` at low effort each graph build, in chat mode."""
+def create_chat_agent(model_slug: Optional[str] = None, picked: bool = False) -> Agent:
+    """The one agent of v2, in chat mode, on the turn's model (``model_slug``, None the default; `chat_model`)
+    at its row's effort."""
     return Agent(
         name=CHAT_AGENT_NAME,
         # Its tool rounds re-send the turn so far: the last message is marked too (model_config);
         # an empty answer is asked once more (agent_v2/model.py).
-        model=with_last_message_cache(chat_model(CHAT_AGENT_EFFORT)),
+        model=with_last_message_cache(chat_model(model_slug, picked)),
         # Chat mode: the session's conversation is its contents (module docstring).
         mode="chat",
         description="The Postory assistant: conversation and reads of the user's posts, numbers and calendar.",
@@ -162,10 +163,10 @@ def create_chat_agent() -> Agent:
     )
 
 
-def build_agent_workflow() -> Workflow:
+def build_agent_workflow(model_slug: Optional[str] = None, picked: bool = False) -> Workflow:
     agent_entry = FunctionNode(func=agent_entry_node, name="agent_entry")
     agent_source = FunctionNode(func=agent_source_node, name="agent_source")
-    agent_chat = Workflow(name=CHAT_WORKFLOW_NAME, edges=[("START", create_chat_agent())])
+    agent_chat = Workflow(name=CHAT_WORKFLOW_NAME, edges=[("START", create_chat_agent(model_slug, picked))])
     # rerun_on_resume: writers run inside it, as in create_dispatch; its ledger skips what was done.
     executor = FunctionNode(func=executor_node, name="executor", rerun_on_resume=True)
     agent_done = FunctionNode(func=agent_done_node, name="agent_done")

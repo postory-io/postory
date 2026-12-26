@@ -117,7 +117,7 @@ export function useThreadComposer({ postId, sessionId, platform, mediaCap, maxVi
   const { planFirst } = useAccessState()
   const ownUploads = useThreadUploads({ sessionId, onStandIn })
   const store = uploads ?? ownUploads
-  const { uploadsByKey, uploadsModel, setUploadsByKey, enqueue, cancel, keyAt, setPartKeys, attach } = store
+  const { uploadsByKey, uploadsModel, setUploadsByKey, enqueue, cancel, keyAt, setPartKeys, attach, dropPart, takeOff, watchPart } = store
   const [ownParts, setParts, partsModel] = useUploadModelState<EditorPart[]>(() =>
     initialParts.length > 0
       ? initialParts.map((p, index) => ({
@@ -184,9 +184,12 @@ export function useThreadComposer({ postId, sessionId, platform, mediaCap, maxVi
       if (pid && !sessionId && mediaEditable) {
         for (const m of target.media) {
           if (deferMediaRemoval?.(m.id)) continue
-          apiDeleteMedia(pid, m.id).catch(() => {})
+          takeOff(pid, m.id)
         }
       }
+
+      // Its files still on their way (or failed) go with it, before an un-thread too.
+      if (mediaEditable) dropPart(key)
 
       const remaining = parts.filter((p) => p.key !== key)
       // Dropping to a single part means it's no longer a thread → un-thread,
@@ -198,7 +201,7 @@ export function useThreadComposer({ postId, sessionId, platform, mediaCap, maxVi
       }
       setParts(remaining)
     },
-    [parts, onUnthread, sessionId, setParts, deferMediaRemoval, mediaEditable],
+    [parts, onUnthread, sessionId, setParts, deferMediaRemoval, mediaEditable, dropPart, takeOff],
   )
 
   const movePart = useCallback((key: string, dir: -1 | 1) => {
@@ -316,6 +319,7 @@ export function useThreadComposer({ postId, sessionId, platform, mediaCap, maxVi
       if (newItems.length === 0) return
 
       setUploadsByKey((prev) => ({ ...prev, [key]: [...(prev[key] || []), ...newItems] }))
+      const partRemoved = watchPart(key)
       try {
         const pid = await ensurePostIdResolved()
         if (!pid) throw new Error("Post is not ready for media uploads")
@@ -338,9 +342,11 @@ export function useThreadComposer({ postId, sessionId, platform, mediaCap, maxVi
         return
       }
 
+      // Removed while the draft was being made: nothing to upload.
+      if (partRemoved()) return
       enqueue(newItems.map((item) => ({ ...item, key, postId: resolvedPostId.current!, placement: placementFor(key) })))
     },
-    [partsModel, uploadsModel, roomOn, ensurePostIdResolved, enqueue, user?.plan, formatMessage, setUploadsByKey, maxVideos, placementFor],
+    [partsModel, uploadsModel, roomOn, ensurePostIdResolved, enqueue, user?.plan, formatMessage, setUploadsByKey, maxVideos, placementFor, watchPart],
   )
 
   const deleteMedia = useCallback(
@@ -420,6 +426,7 @@ export function useThreadComposer({ postId, sessionId, platform, mediaCap, maxVi
           upload.id === uploadId ? retryItem : upload,
         ),
       }))
+      const partRemoved = watchPart(key)
       try {
         const pid = await ensurePostIdResolved()
         if (!pid) throw new Error("Post is not ready for media uploads")
@@ -440,9 +447,10 @@ export function useThreadComposer({ postId, sessionId, platform, mediaCap, maxVi
         toast.error(formatMessage({ id: "composer.media.start_media_upload_failed", defaultMessage: "Couldn't start media upload" }))
         return
       }
+      if (partRemoved()) return
       enqueue([{ ...retryItem, key, postId: resolvedPostId.current!, placement: placementFor(key) }])
     },
-    [uploadsModel, roomOn, ensurePostIdResolved, enqueue, formatMessage, setUploadsByKey, placementFor],
+    [uploadsModel, roomOn, ensurePostIdResolved, enqueue, formatMessage, setUploadsByKey, placementFor, watchPart],
   )
 
   const cancelUpload = useCallback((key: string, uploadId: string) => {

@@ -69,8 +69,6 @@ class PreflightIssue:
 
     def to_dict(self) -> dict:
         result = {"field": self.field, "code": self.code, "message": self.message}
-        if self.code == "tiktok_consent_required":
-            result.update(self.exc.fields)
         if isinstance(self.exc, CreditShortfall):
             result.update(credits_needed=self.exc.cost, credits_available=self.exc.balance)
         return result
@@ -141,8 +139,8 @@ def _collect(issues: list[PreflightIssue], field_name: str, code: str, fn) -> bo
         fn()
         return True
     except Exception as exc:  # noqa: BLE001 — the gate's refusal IS the result
-        if getattr(exc, "code", None) == "trial_limit":
-            code = "trial_limit"  # nothing to buy: a trial's own wall, not the balance
+        if getattr(exc, "code", None) in ("trial_limit", "not_offered_in_claude"):
+            code = exc.code  # nothing to buy: a trial's own wall, or Claude's listing, not the balance
         issues.append(_issue(field_name, code, exc))
         return False
 
@@ -241,7 +239,7 @@ def account_issues(
     allowed_platforms: Optional[Iterable[str]] = None,
 ) -> list[PreflightIssue]:
     """The account gates of :func:`preflight` (every issue on ``connection_id``),
-    in its order: network paused (then nothing else) → TikTok's confirmation →
+    in its order: network paused (then nothing else) →
     account suspended → platform allowed → the X reauth check → needs-reconnect.
 
     Their one home: ``preflight`` runs them before any content gate, and a
@@ -258,11 +256,6 @@ def account_issues(
     issues: list[PreflightIssue] = []
     if not _collect(issues, "connection_id", NETWORK_PAUSED, lambda: require_publishing_enabled(conn.platform)):
         return issues
-    if conn.platform == "tiktok":
-        from app.services.publish.tiktok_consent import preview_required
-
-        error = preview_required(user, post.id, conn, scheduled_at)
-        issues.append(_issue("connection_id", error.code, error))
 
     _collect(
         issues,

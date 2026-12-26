@@ -48,7 +48,7 @@ async def get_bluesky_auth_url(handle: str | None = None, user_id=None) -> dict:
             detail="Bluesky connection is not configured.",
         )
 
-    username = "".join(ch for ch in (handle or "") if ord(ch) >= 32).strip().removeprefix("@")
+    username = "".join(ch for ch in (handle or "") if ord(ch) >= 32).strip().removeprefix("@").lower()
     # A handle is a domain, so a bare name ("alice") is never valid — and it is
     # the one thing people type into an optional "handle" field. Bluesky's own
     # login completes it the same way; a custom-domain user who types a bare

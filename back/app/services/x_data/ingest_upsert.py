@@ -124,9 +124,8 @@ def _insert_batch(
     # `xmax = 0` is the only thing that separates an INSERT from a DO UPDATE in
     # one RETURNING: DO NOTHING returns inserted rows only, but DO UPDATE returns
     # every touched row, and counting those as new would tell the walker that a
-    # page of rows it already held was new — the `known_overlap` stop would never
-    # fire and a rewrite walk would bill the whole page cap every time. It is
-    # also why an upgrade is never billed: it is returned with `xmax <> 0`.
+    # page of rows it already held was new. It is also why an upgrade never
+    # counts as new: it is returned with `xmax <> 0`.
     rows = db.execute(
         stmt.returning(literal_column("(xmax = 0)").label("inserted"), model.platform_post_id)
     ).fetchall()

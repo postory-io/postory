@@ -4,7 +4,7 @@ import { createIntl } from "react-intl";
 import en from "@/locales/en.json";
 import { ApiError } from "@/services/api";
 
-import { apiErrorText, isDeliveryClaimConflict, refusalDetail } from "./apiErrorText";
+import { apiErrorText, isDeliveryClaimConflict, refusalDetail, refusalText } from "./apiErrorText";
 
 /** An error the server raised with a code (`back/app/services/coded_http_error.py`). */
 function coded(status: number, detail: string, code: string, fields: Record<string, unknown> = {}) {
@@ -78,6 +78,21 @@ describe("apiErrorText", () => {
     expect(apiErrorText(new TypeError("Failed to fetch"), deIntl)).toBe(deIntl.formatMessage({ id: "api_error.network" }));
     expect(apiErrorText(new Error("The file is empty."), enIntl)).toBe("The file is empty.");
     expect(apiErrorText("nope", deIntl)).toBeUndefined();
+  });
+});
+
+describe("refusalText", () => {
+  // Prod-shaped: a connect refused for want of a plan put its JSON in the toast.
+  it("never shows a structured refusal's JSON to an English reader", () => {
+    const lapsed = new ApiError(402, { code: "subscription_required", message: "Start your free trial to open Postory." });
+    expect(refusalText(lapsed, enIntl, lapsed.detail, "Failed to connect Bluesky")).toBe("Start your free trial to open Postory.");
+    const bare = new ApiError(400, { code: "unheard_of" });
+    expect(refusalText(bare, enIntl, bare.detail, "Failed to connect Bluesky")).toBe("Failed to connect Bluesky");
+  });
+
+  it("keeps the server's plain sentence", () => {
+    const plain = new ApiError(400, "Your X account is suspended");
+    expect(refusalText(plain, enIntl, plain.detail, "Failed to connect X")).toBe("Your X account is suspended");
   });
 });
 

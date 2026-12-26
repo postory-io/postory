@@ -129,11 +129,11 @@ async def test_mcp_lists_drafts_and_schedules_a_preview_account_for_admins_and_r
 
 async def test_the_connect_tools_enum_names_preview_networks_only_to_whom_they_are_open(monkeypatch):
     """The registered schema is built at import, so this test reads the networks in preview there
-    (Google Business Profile), not Instagram and Facebook put back by ``meta_preview``."""
+    (Google Business Profile, Snapchat), not Instagram and Facebook put back by ``meta_preview``."""
     from app.mcp import tools_accounts
     from app.mcp.server import mcp
 
-    PREVIEW = ("google_business",)  # noqa: N806
+    PREVIEW = ("google_business", "snapchat")  # noqa: N806
 
     tool = await mcp.get_tool(tools_accounts.CONNECT_TOOL)
     assert not set(PREVIEW) & set(tool.parameters["properties"]["network"]["enum"])

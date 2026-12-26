@@ -95,16 +95,16 @@ def test_update_clears_the_first_comment(client, user_token):
     assert resp.json()["first_comment_delay_seconds"] is None
 
 
-@pytest.mark.parametrize("delay", [30, 7201, -60])
-def test_a_delay_outside_one_minute_to_two_hours_is_refused(client, user_token, delay):
-    payload = {"content": "a", "parts": [{"content": "a"}, {"content": "b", "delay_seconds": delay}]}
-    assert client.post("/api/posts", json=payload, headers=_h(user_token)).status_code == 422
-    resp = client.post(
-        "/api/posts",
-        json={"content": "a", "first_comment": "c", "first_comment_delay_seconds": delay},
-        headers=_h(user_token),
-    )
-    assert resp.status_code == 422
+def test_a_delay_outside_one_minute_to_two_hours_is_refused(client, user_token):
+    for delay in (30, 7201, -60):
+        payload = {"content": "a", "parts": [{"content": "a"}, {"content": "b", "delay_seconds": delay}]}
+        assert client.post("/api/posts", json=payload, headers=_h(user_token)).status_code == 422
+        resp = client.post(
+            "/api/posts",
+            json={"content": "a", "first_comment": "c", "first_comment_delay_seconds": delay},
+            headers=_h(user_token),
+        )
+        assert resp.status_code == 422
 
 
 def test_comment_over_a_free_x_accounts_limit_is_refused_with_its_code(
@@ -297,7 +297,7 @@ def test_publish_prefs_default_then_saved(client, user_token, test_user, db):
     got = client.get(f"/api/accounts/{threads.id}/publish-prefs", headers=_h(user_token)).json()
     assert got == {
         "connection_id": str(threads.id), "supported": True, "finisher_enabled": False,
-        "finisher_text": None, "finisher_delay_seconds": None, "finisher_min_parts": 2,
+        "finisher_text": None, "finisher_delay_seconds": None, "finisher_min_parts": 2, "last_settings": {},
     }
     saved = client.put(
         f"/api/accounts/{threads.id}/publish-prefs",

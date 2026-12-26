@@ -3,9 +3,7 @@
 These are meta-tests over ``Base.metadata`` and the per-worker template DB. They
 are cheap (< 1 s) and each one guards a drift that ships silently the day someone
 runs ``alembic revision --autogenerate`` and commits the output. The frozen
-allowlists live in ``tests/factories/db_meta.py``; a genuine current drift is
-pinned with ``xfail(strict=True)`` naming the §4 bug so it flips to a real
-assertion the moment the drift is fixed.
+allowlists live in ``tests/factories/db_meta.py``.
 """
 
 from __future__ import annotations
@@ -20,13 +18,8 @@ from app.database import Base
 
 from tests.factories.db_meta import (
     FKS_WITHOUT_ONDELETE,
-    MIGRATION_ONLY_INDEXES,
-    WALLET_INDEX_TABLES,
     db_columns,
-    db_constraints,
     db_fks,
-    db_indexes,
-    env_subset_removed_tables,
     metadata_diff,
 )
 
@@ -59,18 +52,6 @@ def _all_model_classes() -> dict[str, type]:
 # --------------------------------------------------------------------------- #
 # model registration
 # --------------------------------------------------------------------------- #
-def test_every_model_class_is_registered_in_base_metadata():
-    """A mapped class whose table is missing from ``Base.metadata`` is a table
-    Alembic never sees — no migration is ever generated for it."""
-    missing = [
-        name
-        for name, cls in _all_model_classes().items()
-        if cls.__tablename__ not in Base.metadata.tables
-    ]
-
-    assert missing == [], f"model classes absent from Base.metadata: {missing}"
-
-
 def test_every_model_class_is_reexported_from_app_models():
     """``alembic/env.py`` builds its target metadata from ``from app.models import``,
     so a class the package does not re-export is invisible to autogenerate."""
@@ -81,45 +62,17 @@ def test_every_model_class_is_reexported_from_app_models():
     assert not_reexported == [], f"not re-exported from app.models: {not_reexported}"
 
 
+# I2 (what autogenerate would add or drop) is test_schema_and_session.py::test_autogenerate_proposes_no_table_or_column_changes.
+
+
 # --------------------------------------------------------------------------- #
-# the autogenerate table surface
+# the whole diff — what `alembic check` reports
 # --------------------------------------------------------------------------- #
-def test_full_metadata_diff_drops_no_table(db):
-    """With every model imported, the model set and the migrated DB agree on the
-    table list — no ``add_table``/``remove_table`` in either direction."""
-    table_ops = [
-        d for d in metadata_diff(db.connection()) if d["op"].endswith("_table")
-    ]
-
-    assert table_ops == [], f"table-level drift: {table_ops}"
-
-
-def test_unknown_unowned_table_still_reports_drift(db):
-    """Excluding ADK's tables must not hide an undeclared product table."""
-    from sqlalchemy import text
-
-    # The per-test transaction rolls this DDL back with the fixture's data.
-    db.execute(text("CREATE TABLE schema_drift_counterexample (id integer PRIMARY KEY)"))
-    removed = {
-        diff["table"]
-        for diff in metadata_diff(db.connection())
-        if diff["op"] == "remove_table"
-    }
-    assert "schema_drift_counterexample" in removed
-
-
-def test_autogenerate_under_env_imports_drops_nothing():
-    """This is the surface a real ``alembic revision --autogenerate`` sees, so it
-    is where the drift actually bites — not the fully-imported metadata above."""
-    removed = env_subset_removed_tables(_db_url())
-
-    assert removed == [], f"env.py autogenerate would DROP: {removed}"
-
-
-def _db_url() -> str:
-    from app.config import settings
-
-    return settings.database_url
+def test_models_and_the_migrated_database_do_not_differ(db):
+    """Tables, columns, types, server defaults, indexes and unique constraints: any entry is new drift, which
+    `alembic check` reports and the next autogenerate slips into an unrelated migration. A migration that adds an
+    index or a default declares it in the model too."""
+    assert metadata_diff(db.connection()) == []
 
 
 # --------------------------------------------------------------------------- #
@@ -211,73 +164,6 @@ def test_every_model_server_default_exists_in_the_database(db):
 
 
 # --------------------------------------------------------------------------- #
-# index parity
-# --------------------------------------------------------------------------- #
-def _model_index_names() -> set[str]:
-    return {
-        ix.name
-        for table in Base.metadata.tables.values()
-        for ix in table.indexes
-    }
-
-
-def _db_plain_indexes(conn) -> dict[str, str]:
-    """DB indexes that are not PK- or unique-constraint-backed, across every
-    model-owned table except the wallet table (owned by another test file)."""
-    plain: dict[str, str] = {}
-    for table_name in Base.metadata.tables:
-        if table_name in WALLET_INDEX_TABLES:
-            continue
-        pk = set(db_constraints(conn, table_name, "p"))
-        uniq = set(db_constraints(conn, table_name, "u"))
-        for name, ddl in db_indexes(conn, table_name).items():
-            if name in pk or name in uniq:
-                continue
-            plain[name] = ddl
-    return plain
-
-
-# The two model↔DB index-name mismatches (§4 bug 6). DB-side names on the left;
-# the profile-audit one is checked directly by test_index_name_drift below.
-_DB_SIDE_NAME_DRIFTS = frozenset({"ix_profile_audit_runs_target_user"})
-_MODEL_SIDE_NAME_DRIFTS = frozenset({"ix_profile_audit_runs_target_user_id"})
-
-
-def test_every_db_index_is_model_declared_or_allowlisted(db):
-    """A plain DB index nobody declares and no allowlist explains is either a
-    forgotten model attribute or an index autogenerate is about to drop."""
-    conn = db.connection()
-    unexplained = (
-        set(_db_plain_indexes(conn))
-        - _model_index_names()
-        - MIGRATION_ONLY_INDEXES
-        - _DB_SIDE_NAME_DRIFTS
-    )
-
-    assert unexplained == set(), (
-        f"DB indexes not in a model or MIGRATION_ONLY_INDEXES: {sorted(unexplained)}"
-    )
-
-
-def test_every_model_index_exists_in_the_database(db):
-    """A model that declares an index the DB lacks means the migration was never
-    written — the query calendar silently table-scans in production."""
-    conn = db.connection()
-    db_all = set()
-    for table_name in Base.metadata.tables:
-        db_all |= set(db_indexes(conn, table_name))
-    absent = (
-        _model_index_names()
-        - db_all
-        - _MODEL_SIDE_NAME_DRIFTS
-        # wallet index-name drift is pinned in test_wallet_constraints.py
-        - {"ix_wallet_transactions_stripe_payment_intent_id"}
-    )
-
-    assert absent == set(), f"model declares index the DB lacks: {sorted(absent)}"
-
-
-# --------------------------------------------------------------------------- #
 # FK parity, incl. ondelete  (THE EXIT CRITERION)
 # --------------------------------------------------------------------------- #
 def test_every_no_ondelete_fk_points_at_users(db):
@@ -329,8 +215,3 @@ def test_fk_ondelete_rules_are_only_cascade_setnull_or_the_frozen_seven(db):
 
 
 # I8 (calendar enum parity) went with calendar tasks.
-
-
-# --------------------------------------------------------------------------- #
-# create_all() is NOT a substitute for the migrations (pins §0.1)
-# --------------------------------------------------------------------------- #

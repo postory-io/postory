@@ -40,7 +40,6 @@ def wire(db):
                 }})
         assert response.status_code == 200, response.text
         result = response.json()["result"]
-        call.last = {"tool": name, "args": {"connection_id": str(conn.id), "refresh": False, **args}, "result": result}
         if not error:
             assert not result.get("isError"), result
         return json.loads(result["content"][0]["text"])
@@ -139,6 +138,8 @@ async def test_received_author_text_id_and_effective_filters_share_counts(db, wi
     exact=await call("list_received_replies",selection="unique",reply_id=answered.platform_post_id,unanswered_only=False)
     assert exact["items"][0]["id"] == "202" and exact["items"][0]["answered"]
     assert (await call("list_received_replies",selection="unique",author="Builder"))["items"] == []
+    latest=await call("list_received_replies",selection="latest")
+    assert [i["id"] for i in latest["items"]] == ["201"] and latest["selection"]["status"] == "matched"
 
 
 async def test_bound_cursors_reject_filter_account_and_prep_reuse(db, wire):
@@ -173,50 +174,6 @@ def test_long_bluesky_id_and_frozen_window_cursor_roundtrip():
     assert len(cursor)<=1024
     replay,payload=bind(params,cursor,"a"*36,"received_replies")
     assert payload["i"]==pid and replay["since"]==since and replay["until"]==until
-
-
-async def test_export_actual_http_results_for_browser_harness(db, wire, tmp_path):
-    """Captured pages are real authenticated tool outputs, not hand-shaped cards."""
-    user, conn, call = wire
-    initial = {}
-    for name in ("list_posts", "list_received_replies"):
-        body = await call(name, selection="latest")
-        assert body["selection"]["status"] == "not_found"
-        assert body["freshness"]["stale"] is True
-        initial[name] = call.last
-    post(db,user,conn,"501","Solo announcement: a focused read should show only this post.")
-    received(db,user,conn,"601","Solo question: what did you ship?",author="person_one")
-    for i in range(502,507):
-        post(db,user,conn,str(i),f"Buildlog {i}: selection candidates stay compact and can be chosen by ID.")
-        received(db,user,conn,str(i+100),f"Question {i}: does this keep my chosen filters?")
-    exports = {}
-    for card, tool, exact, query in [("posts","list_posts","post_id","Buildlog"),
-                                     ("received_replies","list_received_replies","reply_id","Question")]:
-        states, pages = {"initial-empty": initial[tool]}, {}
-        for label, args in [
-            ("latest", {"selection":"latest"}),
-            ("unique", {"selection":"unique", exact:"501" if card=="posts" else "601"}),
-            ("empty", {"selection":"unique","q":"NoSavedMatch"}),
-            ("ambiguous", {"selection":"unique","q":query,"limit":2}),
-            ("list", {"limit":2}),
-        ]:
-            body = await call(tool, **args)
-            expected = {"latest":"matched", "unique":"matched", "empty":"not_found", "ambiguous":"ambiguous"}
-            if label in expected:
-                assert body["selection"]["status"] == expected[label]
-            else:
-                assert "selection" not in body and len(body["items"]) == 2
-            states[label] = call.last
-            if label == "ambiguous":
-                while body.get("next_cursor"):
-                    token = body["next_cursor"]
-                    body = await call(tool, **args, cursor=token)
-                    assert body["selection"]["status"] == "ambiguous"
-                    pages[token] = call.last
-        exports[card] = {"states": states, "pages": pages}
-    path=tmp_path / "actual-http-results.json"
-    path.write_text(json.dumps(exports))
-    print(f"\nHARNESS_EXPORT={path}")
 
 
 async def test_explicit_blank_filters_are_not_silently_discarded(db, wire):

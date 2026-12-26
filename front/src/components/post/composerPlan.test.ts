@@ -69,16 +69,20 @@ describe("reconcilePlan", () => {
     expect([...next.held]).toEqual(["a"])
   })
 
-  test("A post that went out only by Publish now opens with those accounts held, never planned again", () => {
+  test("A post that went out only by Publish now opens with those accounts held, and one goes again only when ticked knowing it", () => {
     const sent = post({ perConnectionSettings: {}, deliveredConnectionIds: ["a", "b"] })
     const { next, base } = opened({ post: sent })
     expect(next.selected.size).toBe(0)
     expect([...next.held].sort()).toEqual(["a", "b"])
     expect(next.schedules).toEqual({})
-    // Ticking one of them is refused: the same text again is Duplicate's.
+    // Ticked again by the user, it is planned through the next read.
     const retick = { ...stateOf(next), selected: new Set(["a"]) }
     const again = reconcilePlan(source({ post: sent }), base, retick)!
-    expect(again.next.selected.has("a")).toBe(false)
+    expect([...again.next.selected]).toEqual(["a"])
+    // Ticked before a Publish now made elsewhere reached it: never sent twice.
+    const draft = opened({ post: post({ perConnectionSettings: {} }) })
+    const ticked = { ...stateOf(draft.next), selected: new Set([...draft.next.selected, "b"]) }
+    expect(reconcilePlan(source({ post: sent }), draft.base, ticked)!.next.selected.has("b")).toBe(false)
   })
 
   test("A new account ticked beside a Publish-now delivery is planned, the delivered one stays held", () => {

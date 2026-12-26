@@ -113,7 +113,8 @@ def test_the_core_never_names_the_cloud_folder():
     named = [
         f"{path.relative_to(BACK)}:{node.lineno}"
         for path in CORE.rglob("*.py")
-        for node in ast.walk(ast.parse(path.read_text()))
+        if "cloud" in (source := path.read_text())
+        for node in ast.walk(ast.parse(source))
         if isinstance(node, (ast.Import, ast.ImportFrom))
         and any(n.split(".")[0] == "cloud" for n in (
             [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""]))

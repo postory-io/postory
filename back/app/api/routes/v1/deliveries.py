@@ -38,8 +38,8 @@ class DeliveriesAnswer(Answer):
     next_cursor: Optional[str] = None
     drafts: Optional[list[dict[str, Any]]] = None
     drafts_outside_range: Optional[bool] = Field(
-        default=None, description="Only with `include=drafts` and a range that holds no draft: true when these "
-        "accounts have drafts on other days (`GET /drafts` lists them).")
+        default=None, description="Only with `include=drafts` and a range: true when these accounts have more drafts "
+        "on days outside it (`GET /drafts` lists them).")
     published: Optional[list[dict[str, Any]]] = None
     publish_now_failed: Optional[list[dict[str, Any]]] = None
     next_post_at: Optional[str] = Field(

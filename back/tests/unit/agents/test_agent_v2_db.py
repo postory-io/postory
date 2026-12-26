@@ -132,7 +132,14 @@ def test_a_board_post_repeats_from_its_saved_draft_and_stops(db, me, fake_redis)
     [result] = _results(aa.run_repeat(ctx, RepeatAction(kind="repeat", target="1", every="week", quote="q"), {}))
     assert result.ok and result.text.startswith("Post 1 repeats every week now")
     db.expire_all()
-    assert db.get(Post, post.id).repeat_interval == "1w"
+    assert db.get(Post, post.id).repeat_interval == "1w" and "paused" not in result.text
+    waiting = make_post(db, me.user, social_connection_id=me.x.id, status="draft", repeat_source_id=post.id,
+                        repeat_occurrence_at=datetime.now(timezone.utc) + timedelta(days=1))
+    db.commit()
+    [paused] = _results(aa.run_repeat(ctx, RepeatAction(kind="repeat", target="1", every="week", quote="q"), {}))
+    assert paused.ok and "It's paused now" in paused.text and "the next one" not in paused.text
+    db.delete(db.get(Post, waiting.id))
+    db.commit()
     [stop] = _results(aa.run_repeat(ctx, RepeatAction(kind="repeat", target="1", every="stop", quote="q"), {}))
     assert stop.ok and "doesn't repeat any more" in stop.text
     db.expire_all()

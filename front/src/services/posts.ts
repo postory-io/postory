@@ -8,6 +8,7 @@ import type { SessionDetail } from "@/types/session"
 import { transformSessionDetail, type BackendSessionDetail } from "./sessions"
 import { networkSettingsOf, serializeConnectionPlatformSettings, type BackendPerConnectionSettings } from "./networks"
 import type { McpClientKind } from "@/types/mcpClient"
+import type { NextPart } from "@/types/scheduled-post"
 import type { PostLabel } from "@/types/postLabel"
 import type { components } from "@/types/api.generated"
 
@@ -145,6 +146,7 @@ interface BackendPublishedDelivery {
   published_part_count?: number
   failure_code?: string | null
   tiktok_inbox?: boolean
+  next_part?: NextPart | null
 }
 
 /** `FailedDeliveryResponse`: a failed Publish now still waiting on the user (the Failed tab). */
@@ -265,6 +267,7 @@ export function transformPost(d: BackendPost): Post {
             publishedPartCount: pd.published_part_count ?? 0,
             failureCode: pd.failure_code ?? null,
             ...(pd.tiktok_inbox ? { tiktokInbox: true } : {}),
+            ...(pd.next_part ? { nextPart: pd.next_part } : {}),
           })),
         }
       : {}),
@@ -628,15 +631,6 @@ export async function deletePost(postId: string, opts?: { undeliveredOnly?: bool
 /** Delete the whole Archive for good. It takes no filter: the server refuses any other parameter or status. */
 export async function deleteAllPostsByStatus(status: "archived"): Promise<void> {
   await apiRequest<void>(`/api/posts?status=${status}`, { method: "DELETE" })
-}
-
-/** Create a new session from a post (for customization) */
-export async function customizePost(postId: string): Promise<string> {
-  const response = await apiRequest<{ id: string }>("/api/posts/customize", {
-    method: "POST",
-    body: { post_id: postId },
-  })
-  return response.id
 }
 
 /** Create a shadow DB post for a session post to enable media uploads */

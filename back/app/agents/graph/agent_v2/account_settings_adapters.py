@@ -31,6 +31,8 @@ logger = logging.getLogger(__name__)
 DAYS = {"mon": (0,), "tue": (1,), "wed": (2,), "thu": (3,), "fri": (4,), "sat": (5,), "sun": (6,),
         "weekdays": (0, 1, 2, 3, 4), "weekend": (5, 6), "every_day": tuple(range(7))}
 UNCHANGED_LINE = "The posting times for {account} are like that already."
+#: A change approved for an account disconnected since its card was shown.
+GONE_LINE = "That account is no longer connected, so nothing was changed."
 
 
 async def _card_reply(ctx: Any, setting: Optional[dict] = None, failure: str = "", ask: str = "",
@@ -52,16 +54,26 @@ async def _card_reply(ctx: Any, setting: Optional[dict] = None, failure: str = "
                        code="" if cards else ("needs_account" if ask else "refused"))
 
 
+def _is_id(value: str) -> bool:
+    try:
+        return bool(uuid.UUID(str(value or "").strip()))
+    except ValueError:
+        return False
+
+
 def _account(state: Any, account: str) -> tuple[Optional[str], str]:
     """The account whose id the action names, else the chat's account, or the question to ask, listing the
-    user's accounts (``account_reads.pick_account``: no handle or network word is read)."""
+    user's accounts (``account_reads.pick_account``: no handle or network word is read). An id not in
+    their list was there when the change was offered (``validate``): it is gone (:data:`GONE_LINE`), not asked."""
     from app.agents.graph.agent_v2.account_reads import pick_account
-    from app.agents.shared.connected_accounts import connected_accounts
+    from app.agents.shared.connected_accounts import connected_accounts, connected_known
 
     connection, _refused = pick_account(state, account)
     if connection:
         return connection, ""
     accounts = connected_accounts(state)
+    if _is_id(account) and connected_known(state):
+        return None, GONE_LINE
     if not accounts:
         return None, "You have no account connected for that."
     listed = ", ".join(f"{a.get('platform')} @{a.get('username')}" if a.get("username") else str(a.get("platform"))

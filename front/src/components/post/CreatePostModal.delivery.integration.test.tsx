@@ -452,9 +452,6 @@ describe("editing a delivery plan", () => {
     });
     await planRead();
 
-    // @bob is already PUBLISHED: its channel stays ticked, a click says so.
-    await user.click(channel("bob"));
-    expect(toast.info).toHaveBeenCalledWith("Already published there — it stays part of this post.");
     await tick(user, "carol");
     await openWhen(user);
     const slotA = setRow("alice", 5);
@@ -471,13 +468,122 @@ describe("editing a delivery plan", () => {
       update: [{ scheduled_post_id: rowA.id, scheduled_at: slotA.iso }],
       // @bob is already PUBLISHED. Asking the API to remove it returns 409 and
       // kills the whole save — @alice's new time and @carol's new delivery with
-      // it — so an unchecked published row is simply left as history.
+      // it — so a published row not picked again is simply left as history.
       remove_ids: [],
       source: "manual",
     });
   });
 
-  it("re-timing an account that already published schedules it AGAIN instead of 409ing", async () => {
+  it("a post already on one account goes to new ones only: its channel keeps the check without the ring, the tabs, preview and send are the new ones'", async () => {
+    const user = setup();
+    const a = makeXConnector({ platform_username: "alice" });
+    const b = makeThreadsConnector({ platform_username: "bob" });
+    const c = makeBlueskyConnector({ platform_username: "carol.bsky.social" });
+    const post = makePost({
+      socialConnectionId: a.id,
+      perConnectionSettings: { [a.id]: { target: true, contentOverride: "What alice posted" } },
+    });
+    const published = makeScheduledPost({
+      postId: post.id, socialConnectionId: a.id, status: "published", scheduledAt: futureSlot(-3).iso,
+    });
+    const requests = captureRequests();
+    openModal({ connectors: [a, b, c], initialPost: post, initialScheduledPosts: [published] });
+    await planRead();
+    expect(channel("alice")).toHaveAttribute("aria-pressed", "false");
+    expect(channel("alice")).toHaveAttribute("data-state", "published");
+
+    await tick(user, "bob");
+    await tick(user, "carol.bsky.social");
+    expect(channel("alice")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getAllByTestId("composer-version-tab").map((tab) => tab.getAttribute("data-version-target")))
+      .toEqual([b.id, c.id]);
+    expect(screen.getAllByTestId("composer-preview-account")).toHaveLength(2);
+
+    await user.click(primary("Schedule"));
+    await waitFor(async () => {
+      expect(await requests.count("/api/v1/scheduled-posts/plans/")).toBe(1);
+    });
+    const [plan] = await requests.matching("/api/v1/scheduled-posts/plans/");
+    const body = plan.jsonBody as { create: { social_connection_id: string }[]; update: unknown[]; remove_ids: string[] };
+    expect(body.create.map((entry) => entry.social_connection_id).sort()).toEqual([b.id, c.id].sort());
+    expect(body.update).toEqual([]);
+    expect(body.remove_ids).toEqual([]);
+    // It stays the post's: its account, its mark and its own text are saved as they were.
+    const save = (await requests.all()).find((call) => call.method === "PUT" && call.path === `/api/posts/${post.id}`);
+    const saved = save?.jsonBody as Record<string, unknown>;
+    expect(saved.social_connection_id).toBe(a.id);
+    expect((saved.target_connection_ids as string[]).slice().sort()).toEqual([a.id, b.id, c.id].sort());
+    expect(saved.connection_content_overrides).toMatchObject({ [a.id]: "What alice posted" });
+  });
+
+  it("a channel the post already went to can be picked again: it warns, the footer's time moves it, and it goes out as a new delivery", async () => {
+    const user = setup();
+    const a = makeXConnector({ platform_username: "alice" });
+    const b = makeThreadsConnector({ platform_username: "bob" });
+    const post = makePost({ status: "archived", content: "Once more", socialConnectionId: a.id });
+    const requests = captureRequests();
+    openModal({
+      connectors: [a, b],
+      initialPost: post,
+      initialScheduledPosts: [makeScheduledPost({
+        postId: post.id, socialConnectionId: a.id, status: "published", scheduledAt: futureSlot(-3).iso,
+      })],
+    });
+    await planRead();
+
+    await user.click(channel("alice"));
+    expect(channel("alice")).toHaveAttribute("aria-pressed", "true");
+    expect(channel("alice")).toHaveAttribute("data-state", "published");
+    expect(screen.getByTestId("composer-channels-again")).toHaveTextContent("It will be published there again");
+
+    // A second click leaves it out: only its check stays.
+    await user.click(channel("alice"));
+    expect(channel("alice")).toHaveAttribute("aria-pressed", "false");
+    expect(channel("alice")).toHaveAttribute("data-state", "published");
+    expect(screen.queryByTestId("composer-channels-again")).toBeNull();
+
+    await user.click(channel("alice"));
+    await tick(user, "bob");
+    // One time for both, though alice had her own when she was published.
+    expect(primary("Schedule")).toBeEnabled();
+    await user.click(primary("Schedule"));
+    await waitFor(async () => {
+      expect(await requests.count("/api/v1/scheduled-posts/plans/")).toBe(1);
+    });
+    const [plan] = await requests.matching("/api/v1/scheduled-posts/plans/");
+    const body = plan.jsonBody as { create: { social_connection_id: string; scheduled_at: string }[]; update: unknown[]; remove_ids: string[] };
+    expect(body.create.map((entry) => entry.social_connection_id).sort()).toEqual([a.id, b.id].sort());
+    expect(new Set(body.create.map((entry) => entry.scheduled_at)).size).toBe(1);
+    expect(body.update).toEqual([]);
+    expect(body.remove_ids).toEqual([]);
+  });
+
+  it("a channel a Publish now reached is published there again only when picked, and the confirm says it", async () => {
+    const user = setup();
+    const a = makeXConnector({ platform_username: "alice" });
+    const b = makeThreadsConnector({ platform_username: "bob" });
+    publishSpies.dispatchBatch.mockResolvedValue(true);
+    openModal({
+      connectors: [a, b],
+      initialPost: makePost({ status: "archived", content: "Once more", socialConnectionId: a.id, deliveredConnectionIds: [a.id] }),
+      initialScheduledPosts: [],
+    });
+    await planRead();
+    expect(channel("alice")).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(channel("alice"));
+    expect(channel("alice")).toHaveAttribute("aria-pressed", "true");
+    await menu(user, "Publish now…");
+    const confirm = await screen.findByRole("alertdialog");
+    expect(confirm).toHaveTextContent("so it will be there twice");
+    const publish = within(confirm).getByRole("button", { name: "Publish now" });
+    await waitFor(() => expect(publish).toBeEnabled());
+    await user.click(publish);
+    await waitFor(() => expect(publishSpies.dispatchBatch).toHaveBeenCalledTimes(1));
+    expect((publishSpies.dispatchBatch.mock.calls as unknown[][])[0][1]).toEqual([a.id]);
+  });
+
+  it("I6b: re-timing an account that already published shows that time on the chip and schedules it AGAIN instead of 409ing", async () => {
     const user = setup();
     const a = makeXConnector({ platform_username: "alice" });
     const post = makePost({ socialConnectionId: a.id });
@@ -490,9 +596,16 @@ describe("editing a delivery plan", () => {
     const requests = captureRequests();
     openModal({ connectors: [a], initialPost: post, initialScheduledPosts: [published] });
 
-    await openWhen(user);
+    const popover = await openWhen(user);
+    const chip = () => screen.getByRole("button", { name: /^When: / });
+    const before = chip().getAttribute("aria-label");
     const slot = setRow("alice", 6);
-    await user.click(primary("Update"));
+    await waitFor(() => expect(primary("Schedule")).toBeEnabled());
+    expect(chip()).not.toHaveAccessibleName("When: Different times");
+    expect(chip().getAttribute("aria-label")).not.toBe(before);
+    // The popover's read-only fields show that same time, not the opening's.
+    expect(within(popover).getByLabelText("Time")).toHaveValue(slot.time);
+    await user.click(primary("Schedule"));
 
     await waitFor(async () => {
       expect(await requests.count("/api/v1/scheduled-posts/plans/")).toBe(1);
@@ -522,26 +635,6 @@ describe("editing a delivery plan", () => {
     expect(within(popover).getByLabelText("Date")).toBeDisabled();
     expect(within(popover).getByLabelText("Time")).toHaveValue(sent.time);
     expect(within(popover).queryByTestId("composer-when-reminder")).not.toBeInTheDocument();
-  });
-
-  it("One published channel given a new time in its own row shows that time on the chip, not Different times", async () => {
-    const user = setup();
-    const a = makeXConnector({ platform_username: "alice" });
-    const post = makePost({ socialConnectionId: a.id });
-    const published = makeScheduledPost({
-      postId: post.id, socialConnectionId: a.id, status: "published", scheduledAt: futureSlot(-3).iso,
-    });
-    openModal({ connectors: [a], initialPost: post, initialScheduledPosts: [published] });
-
-    const popover = await openWhen(user);
-    const chip = () => screen.getByRole("button", { name: /^When: / });
-    const before = chip().getAttribute("aria-label");
-    const again = setRow("alice", 5);
-    await waitFor(() => expect(primary("Update")).toBeEnabled());
-    expect(chip()).not.toHaveAccessibleName("When: Different times");
-    expect(chip().getAttribute("aria-label")).not.toBe(before);
-    // The popover's read-only fields show that same time, not the opening's.
-    expect(within(popover).getByLabelText("Time")).toHaveValue(again.time);
   });
 
   it("A TikTok upload delivered to the inbox says so on the disabled Update", async () => {
@@ -801,12 +894,12 @@ describe("editing a delivery plan", () => {
         expect.objectContaining({ description: expect.stringContaining("still go live") }),
       ),
     );
-    // Still ticked — the delivery has NOT gone away.
-    expect(channel("alice")).toHaveAttribute("aria-pressed", "true");
+    // Still the post's, on its way — the delivery has NOT gone away.
+    expect(channel("alice")).toHaveAttribute("data-state", "publishing");
     expect(onScheduledChange).toHaveBeenCalled();
   });
 
-  it("A duplicate active delivery blocks every save until it is resolved", async () => {
+  it("A duplicate active delivery blocks every save until it is cancelled", async () => {
     const user = setup();
     const a = makeXConnector({ platform_username: "alice" });
     const post = makePost({ socialConnectionId: a.id });
@@ -823,20 +916,7 @@ describe("editing a delivery plan", () => {
     const popover = await openWhen(user);
     expect(within(popover).getByRole("alert")).toHaveTextContent(/more than one active delivery/i);
     expect(await requests.count("/api/v1/scheduled-posts/plans/")).toBe(0);
-  });
 
-  it("Cancelling the duplicate re-enables the save", async () => {
-    const user = setup();
-    const a = makeXConnector({ platform_username: "alice" });
-    const post = makePost({ socialConnectionId: a.id });
-    const at = futureSlot(9).iso;
-    const rows = [
-      makeScheduledPost({ postId: post.id, socialConnectionId: a.id, scheduledAt: at }),
-      makeScheduledPost({ postId: post.id, socialConnectionId: a.id, scheduledAt: at }),
-    ];
-    openModal({ connectors: [a], initialPost: post, initialScheduledPosts: rows });
-
-    await openWhen(user);
     await user.click(await screen.findByRole("button", { name: /Cancel extra/ }));
     const dialog = await screen.findByRole("alertdialog");
     await user.click(within(dialog).getByRole("button", { name: "Cancel delivery" }));
@@ -942,8 +1022,9 @@ describe("un-threading an existing post", () => {
     expect(body.parts?.[0].content).toBe("rewritten after the collapse");
   });
 
-  it("The survivor's media follows it into the single post, keeping the media guards armed", async () => {
+  it("The survivor's media follows it into the single post: the media guards stay armed, the save carries its ids", async () => {
     const user = setup();
+    const requests = captureRequests();
     const { video } = openPartTwoCarriesMedia();
 
     await screen.findByPlaceholderText("Add part 2...");
@@ -960,17 +1041,9 @@ describe("un-threading an existing post", () => {
     await user.click(await screen.findByRole("button", { name: "1 issue" }));
     expect(screen.getByTestId("composer-issue")).toHaveTextContent("Bluesky Post accepts clip.mp4 up to 286 MB.");
     expect(primary("Schedule")).toBeDisabled();
-  });
+    await user.keyboard("{Escape}");
 
-  it("The collapse payload carries the SURVIVOR's media ids", async () => {
-    const user = setup();
-    const requests = captureRequests();
-    const { video } = openPartTwoCarriesMedia();
-
-    await screen.findByPlaceholderText("Add part 2...");
-    await removePart(user, 0);
     await user.click(primary("Save draft"));
-
     const body = await savedBody(requests);
     expect(body.parts).toHaveLength(1);
     expect(body.parts?.[0].content).toBe("part two");
@@ -1364,41 +1437,37 @@ describe("row actions on an existing delivery", () => {
     );
   });
 
-  it.each(["Close composer", "Escape"])(
-    "I25b: after a save whose text went through, a %s then Discard tells the host the post changed",
-    async (how) => {
-      const user = setup();
-      const a = makeXConnector({ platform_username: "alice" });
-      const post = makePost({ content: "old text", socialConnectionId: a.id });
-      const row = makeScheduledPost({ postId: post.id, socialConnectionId: a.id, scheduledAt: futureSlot(5).iso });
-      server.use(
-        http.put(api("/api/v1/scheduled-posts/plans/:postId"), () =>
-          HttpResponse.json({ detail: "changed" }, { status: 409 }),
-        ),
-      );
-      const opened = openModal({ connectors: [a], initialPost: post, initialScheduledPosts: [row] });
-      await planRead();
+  it("After a save whose text went through, Close then Discard tells the host the post changed", async () => {
+    const user = setup();
+    const a = makeXConnector({ platform_username: "alice" });
+    const post = makePost({ content: "old text", socialConnectionId: a.id });
+    const row = makeScheduledPost({ postId: post.id, socialConnectionId: a.id, scheduledAt: futureSlot(5).iso });
+    server.use(
+      http.put(api("/api/v1/scheduled-posts/plans/:postId"), () =>
+        HttpResponse.json({ detail: "changed" }, { status: 409 }),
+      ),
+    );
+    const opened = openModal({ connectors: [a], initialPost: post, initialScheduledPosts: [row] });
+    await planRead();
 
-      typeInto(composer(), "new text");
-      await setWhen(user, 9);
-      await user.click(primary("Update"));
-      await waitFor(() => expect(toast.error).toHaveBeenCalled());
-      expect(opened.onPostCreated).not.toHaveBeenCalled();
+    typeInto(composer(), "new text");
+    await setWhen(user, 9);
+    await user.click(primary("Update"));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(opened.onPostCreated).not.toHaveBeenCalled();
 
-      if (how === "Escape") await user.keyboard("{Escape}");
-      else await user.click(screen.getByRole("button", { name: "Close composer" }));
-      const dialog = await screen.findByRole("alertdialog");
-      await user.click(within(dialog).getByRole("button", { name: "Discard changes" }));
+    await user.click(screen.getByRole("button", { name: "Close composer" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Discard changes" }));
 
-      await waitFor(() => expect(opened.onPostCreated).toHaveBeenCalledWith(post.id));
-      // Not "scheduled": Studio reads it as a schedule that went
-      // through (a success toast, the draft unlinked).
-      expect(opened.onScheduledChange).not.toHaveBeenCalled();
-      // Reported once the composer is shut, as a save that closes reports.
-      expect(opened.onOpenChange.mock.invocationCallOrder.at(-1)!)
-        .toBeLessThan(opened.onPostCreated.mock.invocationCallOrder[0]);
-    },
-  );
+    await waitFor(() => expect(opened.onPostCreated).toHaveBeenCalledWith(post.id));
+    // Not "scheduled": Studio reads it as a schedule that went
+    // through (a success toast, the draft unlinked).
+    expect(opened.onScheduledChange).not.toHaveBeenCalled();
+    // Reported once the composer is shut, as a save that closes reports.
+    expect(opened.onOpenChange.mock.invocationCallOrder.at(-1)!)
+      .toBeLessThan(opened.onPostCreated.mock.invocationCallOrder[0]);
+  });
 
   it("Discard after no save reports nothing", async () => {
     const user = setup();
@@ -1549,7 +1618,7 @@ describe("versions and refused batches", () => {
     expect(body.connection_content_overrides).toEqual({});
   });
 
-  it("A refused Publish now keeps the post; the confirm closes and Publish now… retries", async () => {
+  it("A refused Publish now keeps the post; the confirm closes, Schedule is open and Publish now… retries", async () => {
     // The scheduled-half retry toast went with the half-now, half-later plan;
     // a plain Publish now that the batch refuses keeps the post, and the
     // confirm closes so the refusal's toast is not under it.
@@ -1573,6 +1642,7 @@ describe("versions and refused batches", () => {
     expect(onScheduledChange).not.toHaveBeenCalled();
     expect(composer()).toHaveValue("both, now");
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(primary("Schedule")).toBeEnabled());
 
     await menu(user, "Publish now…");
     const retry = await screen.findByRole("alertdialog");
@@ -1605,11 +1675,51 @@ describe("versions and refused batches", () => {
     await menu(user, "Publish now…");
     const confirm = await screen.findByRole("alertdialog");
     expect(confirm).toHaveTextContent("This publishes immediately to 2 selected channels. The scheduled delivery is cancelled, so it goes out only once.");
-    await user.click(within(confirm).getByRole("button", { name: "Publish now" }));
+    // Off until the price is read, as every publish confirm.
+    const publish = within(confirm).getByRole("button", { name: "Publish now" });
+    await waitFor(() => expect(publish).toBeEnabled());
+    await user.click(publish);
 
     await waitFor(() => expect(publishSpies.dispatchBatch).toHaveBeenCalledTimes(1));
     expect([...(publishSpies.dispatchBatch.mock.calls as unknown[][])[0][1] as string[]].sort()).toEqual([a.id, b.id].sort());
     expect((await requests.all()).filter((r) => r.path.includes("/scheduled-posts") && r.method !== "GET")).toEqual([]);
+  });
+
+  it.each([
+    ["the batch refuses it", () => { publishSpies.dispatchBatch.mockResolvedValue(false); }],
+    ["the save before it fails", () => {
+      server.use(http.put(api("/api/posts/:postId"), () => serverError(), { once: true }));
+    }],
+  ])("I33: a scheduled post whose Publish now is refused (%s) keeps its delivery through the next Update", async (_why, refuse) => {
+    const user = setup();
+    const a = makeXConnector({ platform_username: "alice" });
+    const post = makePost({ status: "scheduled", content: "Tomorrow", socialConnectionId: a.id });
+    refuse();
+    const requests = captureRequests();
+    const { onOpenChange, onScheduledChange } = openModal({
+      connectors: [a],
+      initialPost: post,
+      initialScheduledPosts: [
+        makeScheduledPost({ postId: post.id, socialConnectionId: a.id, status: "pending", scheduledAt: futureSlot(9).iso }),
+      ],
+    });
+    await planRead();
+
+    await menu(user, "Publish now…");
+    const confirm = await screen.findByRole("alertdialog");
+    // Off until the price is read, as every publish confirm.
+    const publish = within(confirm).getByRole("button", { name: "Publish now" });
+    await waitFor(() => expect(publish).toBeEnabled());
+    await user.click(publish);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+
+    typeInto(composer(), "Tomorrow, fixed");
+    await waitFor(() => expect(primary("Update")).toBeEnabled());
+    await user.click(primary("Update"));
+
+    await waitFor(() => expect(onScheduledChange).toHaveBeenCalledWith(post.id, { title: "Changes saved" }));
+    expect(await requests.matching("/api/v1/scheduled-posts/plans/")).toEqual([]);
   });
 
   // "signals the scheduled half when a mixed publish batch is accepted" and "calls a

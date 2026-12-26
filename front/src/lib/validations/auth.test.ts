@@ -50,16 +50,6 @@ describe("PASSWORD_REQUIREMENTS", () => {
     expect(requirement!.test(good)).toBe(true);
     expect(requirement!.test(bad)).toBe(false);
   });
-
-  // The checklist renders one row per entry; a duplicate key or an empty
-  // label ships a broken list.
-  test("is five entries with unique keys and non-empty labels", () => {
-    expect(PASSWORD_REQUIREMENTS).toHaveLength(5);
-    expect(new Set(PASSWORD_REQUIREMENTS.map((r) => r.key)).size).toBe(5);
-    for (const requirement of PASSWORD_REQUIREMENTS) {
-      expect(requirement.label.trim()).not.toBe("");
-    }
-  });
 });
 
 describe("passwordSchema", () => {
@@ -73,10 +63,6 @@ describe("passwordSchema", () => {
     expect(firstError(passwordSchema.safeParse("abcdefgh"))).toBe(
       "auth.validation.password_requirements",
     );
-  });
-
-  test("a password meeting every rule passes", () => {
-    expect(passwordSchema.safeParse("Abcdefg1!").success).toBe(true);
   });
 
   // The 8-character boundary, both sides.

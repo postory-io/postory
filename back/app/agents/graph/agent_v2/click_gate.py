@@ -9,7 +9,8 @@ chat does not run on the model's word in a turn that took such text in:
   word runs as asked, no click (the product's design).
 * :data:`CHAT_GATED` — a sent post changed, instructions, a skill or an Elements text that ride every later chat, a
   no-login link to a post, an Auto-plug, a feed, a renewal, a message to the team: held once THIS CHAT took outside
-  text in, in any turn (its text stays in the chat's history). Rare asks; a click costs little there.
+  text in, in any turn (its text stays in the chat's history). Rare asks; a click costs little there. An account's
+  finisher written or turned on too (``posting_times``): its text goes out after every later thread.
 * ``share`` op ``chat`` — the whole chat made public: always held (its quote gate only proves a span of the message
   was copied).
 
@@ -46,6 +47,8 @@ POSTORY = "Postory"
 CLICK_LINE = "This waits for you: it runs only when you press Approve on the card below."
 DENIED_LINE = "Not done: nothing was changed."
 SPENT_LINE = "Not done: that card was already used or has expired. Ask me again."
+#: A held action on one post whose ``$N`` made several (a create that redid two): never the first one taken.
+SEVERAL_LINE = "I didn't do one step: it takes one post, and several were made. Tell me its number and ask me again."
 
 #: Ops of a kind that are held; ``None``: every op.
 TURN_GATED: dict[str, Optional[frozenset]] = {
@@ -57,7 +60,7 @@ TURN_GATED: dict[str, Optional[frozenset]] = {
 CHAT_GATED: dict[str, Optional[frozenset]] = {
     "manage": frozenset({"set_instructions", "save_skill", "save_element"}),
     "share": frozenset({"preview", "review"}),
-    "published": frozenset({"edit"}),
+    "published": frozenset({"edit", "comment"}),
     "auto_plug": None,
     "feed": frozenset({"create", "update"}),
     "renewal": None,
@@ -81,6 +84,8 @@ def needs_click(action: Any, turn: bool, chat: bool) -> bool:
         return False  # a copy on the board, sent nowhere
     if action.kind == "repeat" and action.every == "stop":
         return False
+    if action.kind == "posting_times":  # only new words that go out; times, switches off and a cleared text run
+        return chat and (bool((action.finisher_text or "").strip()) or action.finisher_on is True)
     return (turn and _in(TURN_GATED, action)) or (chat and _in(CHAT_GATED, action))
 
 
@@ -110,21 +115,42 @@ def held_numbers(state: Any, actions: list, invocation_id: Optional[str]) -> tup
 # --------------------------------------------------------------------------- #
 # Held in the turn
 # --------------------------------------------------------------------------- #
-def pinned(action: dict, made: dict) -> dict:
-    """``action`` with each ``$N`` post ref named by the posts action N made (``"id:<board id>"``): the click's
-    turn has no batch to read them from."""
-    def names(ref: Any) -> list[str]:
-        text = str(ref or "").strip()
-        if text.startswith("$") and text[1:].isdigit():
-            return [f"id:{pid}" for pid in made.get(int(text[1:])) or []]
-        return [text]
+def _names(ref: Any, made: dict) -> list[str]:
+    """The posts ``ref`` names: a ``$N`` the ones action N made (``"id:<board id>"``), any other itself."""
+    text = str(ref or "").strip()
+    if text.startswith("$") and text[1:].isdigit():
+        return [f"id:{pid}" for pid in made.get(int(text[1:])) or []]
+    return [text]
 
+
+def names_several(action: dict, made: dict) -> bool:
+    """An action on one post (``target``) whose ``$N`` made more than one: refused (:data:`SEVERAL_LINE`)."""
+    return bool(action.get("target")) and len(_names(action["target"], made)) > 1
+
+
+def pinned(action: dict, made: dict) -> dict:
+    """``action`` with each ``$N`` post ref named by the posts action N made: the click's turn has no batch to read
+    them from."""
     out = dict(action)
     if out.get("targets"):
-        out["targets"] = [name for ref in out["targets"] for name in names(ref)]
+        out["targets"] = [name for ref in out["targets"] for name in _names(ref, made)]
     if out.get("target"):
-        out["target"] = (names(out["target"]) or [""])[0]
+        out["target"] = (_names(out["target"], made) or [""])[0]
     return out
+
+
+def on_its_account(state: Any, action: dict) -> Optional[dict]:
+    """A held finisher, or a held bio, writing profile or posting language (``PAGE_SECTIONS``), with the account it is
+    offered for: the chat's, when it names none, may be another by the click. None when the chat has none to take."""
+    from app.agents.graph.agent_v2.account_reads import pick_account
+    from app.agents.graph.agent_v2.validate import PAGE_SECTIONS
+
+    one_accounts = action.get("kind") == "posting_times" or (
+        action.get("op") == "set_instructions" and action.get("section") in PAGE_SECTIONS)
+    if not one_accounts or str(action.get("account") or "").strip():
+        return action
+    account, _refused = pick_account(state, "")
+    return {**action, "account": account} if account else None
 
 
 def placing_actions(action: dict, post_ids: list[str]) -> list[dict]:
@@ -138,7 +164,7 @@ def placing_actions(action: dict, post_ids: list[str]) -> list[dict]:
         return [{**common, "op": "next_slot", "targets": refs, "from_day": place.get("from_day") or "",
                  "until_day": place.get("until_day") or ""}]
     times = list(place.get("at") or [])
-    if len(times) > 1 and len(times) == len(refs):
+    if len(times) > 1:  # one each, in order; a post past the last time stays on the board
         return [{**common, "op": "schedule", "targets": [ref], "at": at} for ref, at in zip(refs, times)]
     return [{**common, "op": "schedule", "targets": refs, "at": (times or [""])[0]}]
 
@@ -155,6 +181,17 @@ def _post_name(state: Any, ref: str) -> str:
         if words:
             return words[:60] + ("…" if len(words) > 60 else "")
     return ref
+
+
+def _account_name(state: Any, account: str) -> str:
+    """"X @me" — a connected account as the user knows it; any other id as it is."""
+    from app.agents.shared.connected_accounts import connected_accounts
+    from app.agents.shared.networks import account_handle, network_name
+
+    found = next((a for a in connected_accounts(state) if str(a.get("id")) == account), None)
+    if found is None:
+        return account
+    return f"{network_name(found.get('platform'))} {account_handle(found.get('platform'), found.get('username'))}".strip()
 
 
 def _instant(state: Any, at: str, zone_name: Any, day_only: bool) -> str:
@@ -189,6 +226,8 @@ def _fields(state: Any, action: dict) -> dict:
         shown["targets"] = [_post_name(state, str(r)) for r in shown["targets"]]
     if shown.get("target"):
         shown["target"] = _post_name(state, str(shown["target"]))
+    if shown.get("account"):
+        shown["account"] = _account_name(state, str(shown["account"]))
     if isinstance(shown.get("at"), str) and shown["at"].strip():
         shown["at"] = _instant(state, shown["at"], shown.pop("at_zone", ""), bool(shown.pop("day_only", False)))
     return shown
@@ -279,6 +318,6 @@ async def answer_click(ctx: Any):
     yield Event(route=HELD_ROUTE)
 
 
-__all__ = ["CHAT_GATED", "CLICK_LINE", "HELD_KEY", "HELD_ROUTE", "TURN_GATED", "answer_click", "card",
-           "held_numbers", "hold", "is_held_offer", "needs_click", "pinned", "placing_actions", "places",
-           "statuses"]
+__all__ = ["CHAT_GATED", "CLICK_LINE", "HELD_KEY", "HELD_ROUTE", "SEVERAL_LINE", "TURN_GATED", "answer_click",
+           "card", "held_numbers", "hold", "is_held_offer", "names_several", "needs_click", "on_its_account", "pinned",
+           "placing_actions", "places", "statuses"]

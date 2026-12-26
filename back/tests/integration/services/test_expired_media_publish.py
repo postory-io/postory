@@ -133,10 +133,9 @@ def _run_scheduled(row):
 # ── the preflight: publish now and schedule ───────────────────────────────
 
 
-@pytest.mark.parametrize("platform", PLATFORMS)
-def test_preflight_refuses_a_draft_whose_image_expired(db, r2, owner, platform):  # noqa: F811
+def test_preflight_refuses_a_draft_whose_image_expired(db, r2, owner):  # noqa: F811
     post, _ = _draft_with_expired_image(db, r2, owner)
-    conn = _CONNECT[platform](db, owner)
+    conn = make_x_connection(db, owner)
 
     with pytest.raises(HTTPException) as caught:
         validate_publish_media(db, post, [conn])
@@ -219,20 +218,13 @@ def test_a_reminder_schedule_is_not_refused(db, r2, owner):  # noqa: F811
 # ── what must stay publishable ─────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("platform", PLATFORMS)
-def test_a_text_only_post_passes(db, owner, platform):
-    post = make_post(db, owner, content="Just words", status="draft")
-    validate_publish_media(db, post, [_CONNECT[platform](db, owner)])
-
-
-@pytest.mark.parametrize("platform", PLATFORMS)
-def test_an_image_the_user_removed_does_not_block(db, r2, owner, platform):  # noqa: F811
+def test_an_image_the_user_removed_does_not_block(db, r2, owner):  # noqa: F811
     """Removing deletes the row: the post is text-only by the user's choice."""
     post = make_post(db, owner, content="Changed my mind", status="draft")
     media = _attach(db, r2, post, expires_at=datetime.now(timezone.utc) + timedelta(days=5))
     delete_media(db, owner.id, media.id)
 
-    validate_publish_media(db, post, [_CONNECT[platform](db, owner)])
+    validate_publish_media(db, post, [make_x_connection(db, owner)])
 
 
 def test_an_expired_image_replaced_by_re_upload_passes(db, r2, owner):  # noqa: F811

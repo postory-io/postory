@@ -21,8 +21,10 @@ export function placementFor(
       at: null,
       connectionIds: [accountId],
       postId: placement.postId,
+      ...(placement.publishedPostId ? { publishedPostId: placement.publishedPostId } : {}),
       ...(sent === "partial" ? { partial: true } : {}),
       ...(placement.waiting?.[accountId] ? { waiting: { [accountId]: placement.waiting[accountId] } } : {}),
+      ...(placement.stoppable?.[accountId] ? { stoppable: { [accountId]: placement.stoppable[accountId] } } : {}),
     }
   }
   const names = placement.connectionIds
@@ -32,6 +34,7 @@ export function placementFor(
     connectionIds: names.length > 0 ? [accountId] : [],
     ...(placement.times ? { times: placement.times.filter((time) => time.connectionId === accountId) } : {}),
     waiting: placement.waiting?.[accountId] ? { [accountId]: placement.waiting[accountId] } : undefined,
+    stoppable: placement.stoppable?.[accountId] ? { [accountId]: placement.stoppable[accountId] } : undefined,
     sent: undefined,
   }
 }

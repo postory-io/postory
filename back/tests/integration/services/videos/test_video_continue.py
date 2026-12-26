@@ -161,7 +161,7 @@ def test_no_model_named_takes_the_clips_own(db, queue, provider, r2):
     db.query(VideoGeneration).filter(VideoGeneration.id == first.id).update(
         {"status": "succeeded", "stored_asset_id": clip.id})
     db.commit()
-    row, _ = _ask(db, user, model=None, duration_s=4, continue_video=_ref(clip))
+    row, _ = _ask(db, user, model=None, duration_s=4, resolution="720p", continue_video=_ref(clip))
     assert row.model == SEEDANCE.id
     # The same library clip put on a draft (a new media id) is its library file's too.
     from app.models.post_media import PostMedia
@@ -173,7 +173,8 @@ def test_no_model_named_takes_the_clips_own(db, queue, provider, r2):
                       file_name="clip.mp4", status="uploaded", width=480, height=854, duration_seconds=5.0)
     db.add(media)
     db.commit()
-    row, _ = _ask(db, user, model=None, duration_s=4, continue_video={"kind": "post_media", "id": str(media.id)})
+    row, _ = _ask(db, user, model=None, duration_s=4, resolution="720p",
+                  continue_video={"kind": "post_media", "id": str(media.id)})
     assert row.model == SEEDANCE.id
 
 

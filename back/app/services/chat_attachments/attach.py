@@ -21,7 +21,7 @@ One path for the agent (``agents/graph/pipeline/post_photos``) and the manual
 
 A copy's ``file_name`` is :func:`photo_file_name` — the chat photo's id, written by
 this code — so a photo already on the post (or its library file there, :func:`is_photo`) is not copied twice, "use this one
-instead" takes off the chat photos it replaces (:func:`remove_chat_photos`), and an
+instead" takes off the chat photos it replaces (:func:`replaced_media`), and an
 image card reads which board posts hold its image now (:func:`file_photo_key`,
 ``sessions/image_offers``).
 """
@@ -58,6 +58,7 @@ _EXTENSIONS = {**dict(FORMATS.values()), "video/mp4": "mp4", "video/quicktime": 
 POST_FULL = "chat_photo_post_full"
 NOT_ALLOWED = "chat_photo_not_allowed"
 UNAVAILABLE = "chat_photo_unavailable"
+NOT_TAKEN_OFF = "Some of the earlier media couldn't be taken off the post. Remove it from the post's media row."
 
 
 class AttachRefused(CodedHTTPException):
@@ -91,6 +92,15 @@ class Outcome:
     @property
     def removed(self) -> int:
         return len(self.removed_media)
+
+
+@dataclass
+class _Swap:
+    """A replace under way: the media that come off (``{id: type}``), and the new ones stored meanwhile
+    (``(chat number, row)``), on no part (``unplaced``) until those are off (:func:`_swap_in`)."""
+
+    going: dict[UUID, str]
+    stored: list[tuple[int, PostMedia]] = field(default_factory=list)
 
 
 def photo_platform(state: Optional[dict], post: dict, destination: Optional[str] = None) -> str:
@@ -363,7 +373,7 @@ def photo_alt(state: Optional[dict], photo: ChatAttachment, platform: str, db: O
 def attach_chat_photo(
     db: Session, user: User, post_id: UUID, photo: ChatAttachment, *, number: int, platform: str,
     relock: Optional[Callable[[], Post]] = None, replacing: Optional[UUID] = None, state: Optional[dict] = None,
-    part: int = 1, place: Optional[tuple[Optional[UUID], bool]] = None,
+    part: int = 1, place: Optional[tuple[Optional[UUID], bool]] = None, swap: Optional[_Swap] = None,
 ) -> Optional[PostMedia]:
     """Copy one chat photo onto part 1 of the post (``part``: that thread part, its room checked);
     None when it is already there (:func:`is_photo`). ``place``: the composer's ``(segment_id, unplaced)`` for the
@@ -373,6 +383,8 @@ def attach_chat_photo(
     refusals (``HTTPException``: quota, mid-publish) and ``storage_unavailable``.
     ``replacing``: a media the copy is about to take the place of (an image turn's
     replace, ``images.chat_turn``) — left out of the limit and the network's rule.
+    ``swap``: a replace's copy — its room is the part's once the replace is done, and it waits on no part
+    (:func:`attach_photos`).
     ``state``: the chat's, for the copy's alt (:func:`photo_alt`)."""
     from app.services import media_library, r2_storage
     from app.services.chat_attachments.library import picked
@@ -390,6 +402,8 @@ def attach_chat_photo(
     if place is None:
         segment_id = _segment_for(post, part)  # 422 part_out_of_range for a part the post does not have
         held = [m for m in _existing_part_media(db, post, part) if replacing is None or m.id != replacing]
+        if swap is not None:
+            held = [*(m for m in held if m.id not in swap.going), *(row for _n, row in swap.stored)]
         if any(is_photo(m, photo) for m in held):
             db.commit()
             return None
@@ -398,6 +412,8 @@ def attach_chat_photo(
         if refused is not None:
             db.commit()
             raise refused
+        if swap is not None:
+            segment_id, unplaced = None, True
     alt = photo_alt(state, photo, platform, db)
     release_for_owner_edit(db, user_id=user.id, post_id=post.id)
     if photo.source_asset_id:
@@ -405,7 +421,8 @@ def attach_chat_photo(
 
         return attach_from_library(db, user, post.id, photo.source_asset_id, chat_photo=photo, file_name=name,
                                    alt_text=alt, part=part,
-                                   **({"segment_id": segment_id, "unplaced": unplaced} if place is not None else {}))
+                                   **({"segment_id": segment_id, "unplaced": unplaced}
+                                      if place is not None or swap is not None else {}))
     row = claim_row(db, user, post, file_name=name, mime_type=mime, file_size=size, segment_id=segment_id,
                     commit=True, unplaced=unplaced)
     target_key = row.r2_key
@@ -421,14 +438,14 @@ def attach_chat_photo(
     return row
 
 
-def remove_chat_photos(db: Session, user: User, post_id: UUID, keep: set[str], *, any_image: bool = False,
-                       part_only: bool = False, segment_id: Optional[UUID] = None,
-                       keep_assets: frozenset = frozenset(), any_video: bool = False) -> list[str]:
-    """Take off the post's chat photos (by their :func:`photo_file_name`) but ``keep`` (and those of the library
-    files ``keep_assets``: the same photos, :func:`is_photo`); return the media types removed (:func:`remove_media`). ``any_image``: the post's own images too, whatever
-    their source (a library file, a drawn image) — "replace the photo with photo 1" replaces the photo the
-    post shows (a library image stayed and the chat photo went on beside it). ``part_only``: only
-    the thread part ``segment_id`` names (None: part 1), a chat copy on another part stays; else
+def replaced_media(db: Session, user: User, post_id: UUID, keep: set[str], *, any_image: bool = False,
+                   part_only: bool = False, segment_id: Optional[UUID] = None,
+                   keep_assets: frozenset = frozenset(), any_video: bool = False) -> dict[UUID, str]:
+    """``{media id: type}`` of the post's chat photos (by their :func:`photo_file_name`) a replace takes off: all but
+    ``keep`` (and those of the library files ``keep_assets``: the same photos, :func:`is_photo`). ``any_image``: the
+    post's own images too, whatever their source (a library file, a drawn image) — "replace the photo with photo 1"
+    replaces the photo the post shows (a library image stayed and the chat photo went on beside
+    it). ``part_only``: only the thread part ``segment_id`` names (None: part 1), a chat copy on another part stays; else
     every part's chat copies and part 1's images, as before. ``any_video``: with ``any_image``, its videos too — a
     video put on in their place replaces the post's media whatever it is (a network takes one video, alone)."""
     from sqlalchemy import and_, or_
@@ -438,16 +455,23 @@ def remove_chat_photos(db: Session, user: User, post_id: UUID, keep: set[str], *
         else PostMedia.file_name.startswith(FILE_PREFIX)
     kinds = ("image", "video") if any_video else ("image",)
     its_image = and_(PostMedia.media_type.in_(kinds), on_part, PostMedia.unplaced.is_(False))
-    media = [
-        (media_id, kind) for media_id, file_name, kind, asset_id in db.query(
+    return {
+        media_id: kind for media_id, file_name, kind, asset_id in db.query(
             PostMedia.id, PostMedia.file_name, PostMedia.media_type, PostMedia.asset_id,
         ).filter(
             PostMedia.post_id == post_id, PostMedia.user_id == user.id,
             PostMedia.status.in_(("pending", "uploaded")), or_(chat_copy, its_image) if any_image else chat_copy,
-        ).all() if file_photo_key(file_name) not in keep and (asset_id is None or asset_id not in keep_assets)
-    ]
-    remove_media(db, user, post_id, [media_id for media_id, _ in media])
-    return [kind for _, kind in media]
+        ).order_by(PostMedia.position).all()
+        if file_photo_key(file_name) not in keep and (asset_id is None or asset_id not in keep_assets)
+    }
+
+
+def remove_chat_photos(db: Session, user: User, post_id: UUID, keep: set[str], *, any_image: bool = False) -> list[str]:
+    """Take off the post's chat photos but ``keep`` (:func:`replaced_media`); return the media types removed
+    (:func:`remove_media`)."""
+    going = replaced_media(db, user, post_id, keep, any_image=any_image)
+    remove_media(db, user, post_id, list(going))
+    return list(going.values())
 
 
 def remove_media(db: Session, user: User, post_id: UUID, media_ids: list) -> None:
@@ -491,14 +515,28 @@ def _photos(count: int) -> str:
     return f"{count} photo" if count == 1 else f"{count} photos"
 
 
+def _why(exc: Exception) -> str:
+    """Why a photo did not go on, for its ``Outcome.refused`` line."""
+    from app.mcp.errors import McpFailure
+    from app.services.plan_limits import LimitExceeded
+
+    if isinstance(exc, AttachRefused):
+        return exc.message
+    if isinstance(exc, McpFailure):
+        return "storage is unavailable right now" if exc.code == "storage_unavailable" else exc.message
+    said = exc.detail if isinstance(exc, HTTPException) else exc.upgrade_message if isinstance(exc, LimitExceeded) else None
+    return said if isinstance(said, str) and said else "it could not be added"
+
+
 def attach_photos(
     db: Session, user: User, state: Optional[dict], session_post: dict,
     photos: list[tuple[int, ChatAttachment]], *, platform: str, replace: bool = False, part: int = 1,
 ) -> Outcome:
     """Copy ``photos`` (``(chat number, row)``, in order) onto the post's card — onto thread part ``part`` (
     422 ``part_out_of_range`` raises for a part it does not have); with ``replace`` that part's earlier chat
-    photos come off first. A refusal of the post itself (its draft gone) raises; one of a photo becomes a line of
-    the outcome."""
+    photos make room for them, taken off only once a new one is stored (:func:`_swap_in`). A refusal of the post
+    itself (its draft gone) raises, and so does a failure that left the post as it was; one of a photo becomes a
+    line of the outcome."""
     from app.services.media_library_attach import _segment_for
 
     # An audio sent in the chat is only ever a video's sound: never a post's media.
@@ -510,33 +548,110 @@ def attach_photos(
     outcome = Outcome(post_id=str(post_id), created_shadow=created)
     outcome.refused += [(n, "an audio file sent in the chat is only a video's sound") for n, _p in audio]
     outcome.video_numbers = {number for number, photo in photos if photo.mime_type.startswith("video/")}
+    swap: Optional[_Swap] = None
     if replace:
-        outcome.removed_media = remove_chat_photos(db, user, post_id, {photo_key(photo.id) for _, photo in photos},
-                                                   any_image=True, part_only=True, segment_id=segment_id,
-                                                   keep_assets=frozenset(p.source_asset_id for _, p in photos
-                                                                         if p.source_asset_id),
-                                                   any_video=bool(outcome.video_numbers))
+        going = replaced_media(db, user, post_id, {photo_key(photo.id) for _, photo in photos},
+                               any_image=True, part_only=True, segment_id=segment_id,
+                               keep_assets=frozenset(p.source_asset_id for _, p in photos if p.source_asset_id),
+                               any_video=bool(outcome.video_numbers))
+        if going:
+            _locked(db, user, post_id)  # a post that went out, or is going out now, refuses before anything is stored
+            swap = _Swap(going)
+        db.commit()
+    failed: Optional[Exception] = None
     for index, (number, photo) in enumerate(photos):
         try:
             row = attach_chat_photo(db, user, post_id, photo, number=number, platform=platform, state=state,
-                                    part=part)
+                                    part=part, swap=swap)
         except AttachRefused as refused:
             db.rollback()
             if refused.code == POST_FULL:
                 outcome.left_out = [n for n, _p in photos[index:]]
-                outcome.notes.append(_limit_note(platform, refused.fields["limit"], len(outcome.added), outcome.left_out))
+                on = len(outcome.added if swap is None else swap.stored)
+                outcome.notes.append(_limit_note(platform, refused.fields["limit"], on, outcome.left_out))
                 break
             outcome.refused.append((number, refused.message))
             continue
         except HTTPException as exc:
             db.rollback()
-            detail = exc.detail if isinstance(exc.detail, str) else "it could not be added"
-            outcome.refused.append((number, detail))
+            outcome.refused.append((number, _why(exc)))
             if exc.status_code == status.HTTP_409_CONFLICT:
                 break  # the post is being published: nothing more goes on now
             continue
-        (outcome.added if row is not None else outcome.already).append(number)
+        except Exception as exc:  # storage, a plan's limit: said beside what did go on
+            db.rollback()
+            logger.exception("chat photo %s not stored for post %s", number, post_id)
+            failed = exc
+            outcome.refused.append((number, _why(exc)))
+            continue
+        if row is None:
+            outcome.already.append(number)
+        elif swap is not None:
+            swap.stored.append((number, row))
+        else:
+            outcome.added.append(number)
+    if swap is not None and (swap.stored or outcome.already and failed is None):
+        _swap_in(db, user, post_id, outcome, swap, platform=platform, part=part)
+    if failed is not None and not (outcome.added or outcome.already or outcome.removed):
+        raise failed
     return outcome
+
+
+def _swap_in(db: Session, user: User, post_id: UUID, outcome: Outcome, swap: _Swap, *, platform: str, part: int) -> None:
+    """A replace's second half, its new files stored: the media they replace come off, then each new one goes on
+    ``part``. The outcome names what came off and what went on, whatever fails between; a post that refuses the
+    first removal (it went out, it is being published) raises, nothing changed on it. A media the user took off
+    meanwhile (404) is off already: the new ones still go on, and it is not said as taken off here."""
+    from app.services.posts.media_claim import compensate
+
+    for media_id, kind in swap.going.items():
+        try:
+            remove_media(db, user, post_id, [media_id])
+        except Exception as exc:
+            db.rollback()
+            if isinstance(exc, HTTPException) and exc.status_code == status.HTTP_404_NOT_FOUND:
+                continue
+            if isinstance(exc, HTTPException) and not outcome.removed:
+                for _number, row in swap.stored:
+                    compensate(db, row)
+                raise
+            logger.exception("media %s not taken off post %s", media_id, post_id)
+            outcome.notes.append(NOT_TAKEN_OFF)
+            break
+        outcome.removed_media.append(kind)
+    for number, row in swap.stored:
+        try:
+            _place(db, user, post_id, row, platform=platform, part=part)
+        except Exception as exc:
+            db.rollback()
+            if not isinstance(exc, HTTPException):
+                logger.exception("chat photo %s not placed on post %s", number, post_id)
+            compensate(db, row)
+            outcome.refused.append((number, _why(exc)))
+            continue
+        outcome.added.append(number)
+
+
+def _place(db: Session, user: User, post_id: UUID, row: PostMedia, *, platform: str, part: int) -> None:
+    """A stored, ``unplaced`` file onto the post's ``part``, its room read again under the post's lock."""
+    from app.services import post_generation_receipts as receipts
+    from app.services.delivery_rearm import release_for_owner_edit
+    from app.services.media_library_attach import _segment_for
+    from app.services.posts.media_from_url import _existing_part_media
+    from app.services.posts.media_url_rules import _Candidate
+
+    post = _locked(db, user, post_id)
+    segment_id = _segment_for(post, part)
+    refused = room_refusal(platform, _existing_part_media(db, post, part),
+                           _Candidate(row.media_type, row.mime_type, row.file_size),
+                           max_items=post_media_limit(db, post, platform))
+    if refused is not None:
+        raise refused
+    release_for_owner_edit(db, user_id=user.id, post_id=post_id)
+    change = receipts.begin(db, post_id)
+    row.segment_id, row.unplaced = segment_id, False
+    receipts.end(db, change)
+    db.commit()
 
 
 __all__ = [

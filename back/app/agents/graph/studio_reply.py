@@ -12,13 +12,14 @@ a video the chat had read).
 """
 
 import logging
+from typing import Optional
 
 from google.adk.agents import Agent
 from google.adk.agents.readonly_context import ReadonlyContext
 
 from app.agents.graph.pipeline.chat_source import chat_source_facts
 from app.agents.graph.summaries import BOARD_REPLY_RULES, NOT_A_POST_RULES
-from app.agents.model_config import chat_agent_model
+from app.agents.model_config import chat_model_for
 from app.agents.shared.consultant_blocks import NEVER_INVENT, STYLE_TONE, preferences_block, turn_block
 from app.agents.shared.llm_usage import log_model_usage
 from app.agents.shared.product_facts import POSTORY_PRODUCT_FACTS, preview_facts_callback
@@ -31,7 +32,6 @@ logger = logging.getLogger(__name__)
 # Author name. MUST be in summaries.CONVERSATION_AUTHORS and NOT in
 # workflow._INTERNAL_AUTHORS, or its answers never reach the transcript.
 STUDIO_REPLY_NAME = "studio_reply"
-STUDIO_REPLY_MODEL = chat_agent_model()
 
 
 # The same for every chat and turn, so the provider caches it as one prefix: what changes
@@ -97,10 +97,11 @@ def studio_reply_instruction(context: ReadonlyContext) -> str:
 {preferences_block(state)}"""
 
 
-def create_studio_reply_agent() -> Agent:
+def create_studio_reply_agent(model_slug: Optional[str] = None, user_picked: bool = True) -> Agent:
+    """Its agent, on the turn's model (``model_slug``, None the default; `chat_model_for`)."""
     return Agent(
         name=STUDIO_REPLY_NAME,
-        model=STUDIO_REPLY_MODEL,
+        model=chat_model_for(model_slug, user_picked),
         mode="single_turn",
         description="Short tool-less answers inside idea/link/draft post projects.",
         static_instruction=STUDIO_REPLY_STATIC_INSTRUCTION,

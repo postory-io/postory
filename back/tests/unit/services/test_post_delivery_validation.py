@@ -194,9 +194,9 @@ def test_a_refusal_names_the_first_comment_and_the_finisher_never_a_part_number(
         [PartText("Hook"), PartText("b" * 301), PartText("f" * 301, KIND_FINISHER), PartText("c" * 301, KIND_COMMENT)],
     )
     assert [i.message for i in issues] == [
-        "Bluesky text exceeds 300 graphemes in part 2",
-        "Bluesky text exceeds 300 graphemes in the finisher",
-        "Bluesky text exceeds 300 graphemes in the first comment",
+        "Bluesky text exceeds 300 characters in part 2",
+        "Bluesky text exceeds 300 characters in the finisher",
+        "Bluesky text exceeds 300 characters in the first comment",
     ]
     assert [i.field for i in issues] == ["parts[1].text", "parts[2].text", "parts[3].text"]
 

@@ -3,7 +3,8 @@
 A post that went out has no status of its own, so the page asks by delivery
 (``services/posts/published.py``): a published schedule row or a successful
 direct publish. It sorts, pages and date-filters on the latest delivery
-(``published_at``), and the account filter keeps deliveries to that account.
+(``published_at``); the account filter picks and dates the posts by that
+account's deliveries, and each card still names every account its post went to.
 """
 
 from __future__ import annotations
@@ -66,11 +67,18 @@ def test_account_and_date_filters_read_the_deliveries(client, db, user, as_user,
     on_x = make_post(db, user, status="archived")
     make_scheduled_post(db, user, on_x, x_connection, status="published", published_at=T0)
     on_threads = make_post(db, user, status="archived")
-    make_scheduled_post(db, user, on_threads, other, status="published", published_at=T0 + timedelta(days=3))
+    make_publish_task(db, user, post=on_threads, connection=other, status="success",
+                      completed_at=T0 + timedelta(days=3))
+    make_publish_task(db, user, post=on_threads, connection=x_connection, status="success",
+                      completed_at=T0 + timedelta(days=4))
     db.commit()
 
     by_account = _published(client, as_user, connection_id=str(other.id))
-    assert [p["id"] for p in by_account["posts"]] == [str(on_threads.id)]
+    (card,) = by_account["posts"]
+    assert card["id"] == str(on_threads.id)
+    # Every account it went to; the picked one's copy first, so the card's time is the day it sits under.
+    assert [d["platform"] for d in card["published_deliveries"]] == ["threads", "x"]
+    assert card["published_at"] == card["published_deliveries"][0]["published_at"]
 
     window = _published(client, as_user, date_from="2026-06-09T00:00:00Z", date_to="2026-06-11T00:00:00Z")
     assert [p["id"] for p in window["posts"]] == [str(on_x.id)]
@@ -168,18 +176,6 @@ def test_a_publish_now_copy_deleted_from_its_platform_names_its_account(client, 
     assert single["platform_deleted_connection_ids"] == [str(x_connection.id)]
     (card,) = _published(client, as_user)["posts"]
     assert card["platform_deleted_connection_ids"] == [str(x_connection.id)]
-
-
-def test_the_account_filter_keeps_only_that_accounts_copies(client, db, user, as_user, x_connection):
-    threads = make_connection(db, user, platform="threads")
-    post = make_post(db, user, status="archived")
-    make_scheduled_post(db, user, post, x_connection, status="published", published_at=T0)
-    make_scheduled_post(db, user, post, threads, status="published", published_at=T0)
-    db.commit()
-
-    (card,) = _published(client, as_user, connection_id=str(threads.id))["posts"]
-    assert [d["platform"] for d in card["published_deliveries"]] == ["threads"]
-
 
 
 def test_a_copy_stopped_partway_carries_its_code_on_either_table(client, db, user, as_user, x_connection):

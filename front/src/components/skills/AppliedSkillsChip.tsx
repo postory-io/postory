@@ -29,7 +29,7 @@ export function AppliedSkillsChip({ skills }: { skills: SkillUsedRef[] }) {
           href={SKILLS_SETTINGS_PATH}
           data-testid="applied-skill-chip"
           aria-label={intl.formatMessage({ id: "skills.applied.label", defaultMessage: "Skill: {name}" }, { name: skill.name })}
-          className={cn(SKILL_TEXT, "min-w-0 truncate hover:underline")}
+          className={cn(SKILL_TEXT, "min-w-0 truncate hover:underline pointer-coarse:-my-3 pointer-coarse:py-3")}
         >
           /{skill.slug}
           {skill.auto && (

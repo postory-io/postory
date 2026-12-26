@@ -1,10 +1,10 @@
 """What an MCP client on a ``pst_`` API key is told about publishing.
 
 A key with publish permission is the consent (a script or a
-pipeline must not wait for a yes), so the instructions and the publishing
-tools' descriptions served to such a client drop the "show it and wait" rule.
-An AI app signed in over OAuth gets the registered texts unchanged: it has a
-person in its chat, and the ChatGPT listing promises their yes first.
+pipeline must not wait for a yes), and the opt-in approval page never applies to
+it, so the publishing texts served to such a client name neither. An AI app
+signed in over OAuth gets the registered texts: there the user's ask is the yes,
+and the page may be on.
 
 ``REPLACEMENTS`` pairs are exact pieces of the registered texts;
 ``tests/unit/mcp/test_key_publish_no_approval.py`` reds when one is no longer there.
@@ -24,29 +24,26 @@ INSTRUCTIONS_KEY = "instructions"
 
 REPLACEMENTS: dict[str, list[tuple[str, str]]] = {
     INSTRUCTIONS_KEY: [(
-        "Publish now: `preflight_publish`, end your turn; `publish_draft` only on "
-        "the user's next-message yes; approval_url: user approves there, never "
-        "operate it.",
-        "Publish now: `preflight_publish`, then `publish_draft` with its token; this "
-        "API key needs no approval.",
+        "`publish_draft`). Asked to see first: show, wait. approval_url: "
+        "user approves there, never operate it.",
+        "`publish_draft`). This API key needs no approval.",
     )],
     "preflight_publish": [(
         "**Approval, per the user's Postory setting:**\n"
         "- **`approval_url` returned**: the user signs into Postory at that link and\n"
         "  approves this exact delivery there, by hand; a yes in the chat does not count.\n"
-        "- **no `approval_url`**: the user approves in the chat: they see the preview (each\n"
-        "  account, full text of every part, media[$, any price$]), and `publish_draft` follows\n"
-        "  a yes in their next message, not in this same turn.",
+        "- **no `approval_url`**: the user's ask to publish is the approval, in the chat\n"
+        "  or a task they scheduled, and `publish_draft` can follow in the same turn.\n"
+        "  Asked to see it first, or never asked to publish: they see the preview (each\n"
+        "  account, full text of every part, media[$, any price$]) and answer.",
         "**No approval:** this connection uses the user's API key, so there is no\n"
         "yes to wait for: call `publish_draft` with the token.",
     )],
     "publish_draft": [
-        ("accounts now, once the user has approved it.", "accounts now."),
         (
             "**Approval:** where preflight returned an `approval_url`, it is the user's approval\n"
-            "there; a yes in the chat does not count. Where it did not, it is a yes in the\n"
-            "user's message after they saw the preview, so not in the same turn as\n"
-            "`preflight_publish`.\n"
+            "there; a yes in the chat does not count. Where it did not, the user's own ask to\n"
+            "publish is enough, a scheduled task's too.\n"
             "`browser_approval_required`: the user has since turned on approval in\n"
             "Postory: preflight again.",
             "**No approval:** this connection uses the user's API key: call this right\n"
@@ -54,18 +51,13 @@ REPLACEMENTS: dict[str, list[tuple[str, str]]] = {
         ),
         ("\n`approval_pending`: the token stays good while the user decides.", ""),
     ],
-    "get_replies_to_answer": [(
-        "it previews[$ and prices$] first, and the user's yes on\n"
-        "that preview comes before the send, which uses the token.",
-        "it previews[$ and prices$] first, then the send uses the token.",
-    )],
     "answer_replies": [(
         "- **`approval_url` returned**: the user approves the batch in Postory at that\n"
         "  link, by hand; a yes in the chat does not count.\n"
-        "- **no `approval_url`**: the user approves in the chat: they see every reply (who\n"
-        "  it answers and the exact text)[$, any `cost.credits_total`$] and that replies use the\n"
-        "  account queue, at least a minute apart. The second call follows a yes given\n"
-        "  after they saw [$that price|them$], not one given before.",
+        "- **no `approval_url`**: the user's ask to send them is the approval, a scheduled\n"
+        "  task's too. Asked only for drafts, or to see them first:\n"
+        "  they see every reply (who it answers, the exact text)[$, any `cost.credits_total`$] and\n"
+        "  answer. Replies use the account queue, at least a minute apart.",
         "This connection uses the user's API key: there is no yes to wait for.\n"
         "Replies use the account queue, at least a minute apart.",
     )],

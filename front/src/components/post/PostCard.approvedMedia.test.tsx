@@ -14,6 +14,7 @@ import { describe, expect, test, vi } from "vitest"
 import { makePost, makePostMedia, makeScheduledPost, makeXConnector } from "@/test/factories"
 import { renderWithProviders, screen } from "@/test/render"
 import type { ApprovedDelivery, ScheduledPost } from "@/types/scheduled-post"
+import { listCardVocabulary } from "@/app/[lang]/(protected)/calendar/_lib/list/listCardVocabulary"
 import { PostListRow } from "@/app/[lang]/(protected)/calendar/_lib/list/PostListRow"
 
 import { PostCard } from "./PostCard"
@@ -68,7 +69,8 @@ const shown = () => screen.getAllByTestId("media-image").map((img) => img.getAtt
 describe("the list's card (Cards)", () => {
   const renderCard = (rows: ScheduledPost[]) =>
     renderWithProviders(
-      <PostCard post={post} currentStatus="scheduled" onPostChange={vi.fn()} connectors={[alice]} scheduledPosts={rows} />,
+      <PostCard post={post} currentStatus="scheduled" onPostChange={vi.fn()} connectors={[alice]} scheduledPosts={rows}
+        vocabulary={listCardVocabulary(post, rows, [alice], "scheduled")} />,
     )
 
   test("a frozen row's approved attachments, in their approved order", () => {
@@ -89,7 +91,8 @@ describe("the list's card (Cards)", () => {
   describe("once published", () => {
     const renderPublished = (rows: ScheduledPost[]) =>
       renderWithProviders(
-        <PostCard post={publishedPost} currentStatus="archived" onPostChange={vi.fn()} connectors={[alice]} scheduledPosts={rows} />,
+        <PostCard post={publishedPost} currentStatus="archived" onPostChange={vi.fn()} connectors={[alice]} scheduledPosts={rows}
+          vocabulary={listCardVocabulary(publishedPost, rows, [alice], "published")} />,
       )
 
     test("a frozen delivery: the order it sent, not the draft's", () => {

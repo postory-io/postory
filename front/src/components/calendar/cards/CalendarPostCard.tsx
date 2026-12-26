@@ -7,9 +7,11 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { NextPartWhen } from "@/components/post/NextPartWhen";
 import { partsOutLabel } from "@/lib/nextPart";
 import { PUBLISH_BATCH_FINISHED_EVENT } from "@/components/post/publishing/publishingContext";
+import { StopWaitingDialog } from "@/components/post/StopWaitingDialog";
 import { ReplyTargetLine } from "@/components/post/ReplyTargetLine";
 import { atHandle } from "@/lib/platformNames";
 import { cn } from "@/lib/utils";
+import type { WaitingDelivery } from "@/services/platformDeletions";
 import type { PostFeedPatch } from "@/lib/calendarPostPatch";
 import type { CalendarPostItem } from "@/types/calendar";
 import type { PostLabel } from "@/types/postLabel";
@@ -166,7 +168,9 @@ function CalendarPostCardInner({
   const del = useCardDelete(item, onChanged, () => onClick(item));
   // The peek's Publish now; its flow holds the peek shut too.
   const { canPublishNow, publishNow } = useCardPublishNow(item, del.delivery, () => onClick(item));
-  const held = menuOpen || rowFlows > 0 || del.delivery.publishFlow;
+  // The peek's Stop: its confirm outlives the peek.
+  const [stopping, setStopping] = useState<WaitingDelivery | null>(null);
+  const held = menuOpen || !!stopping || rowFlows > 0 || del.delivery.publishFlow;
   // Where the panel opens, measured as it opens (peekPlacement).
   const [placement, setPlacement] = useState<PeekPlacement>({ side: "right", align: "start" });
   const [frame, setFrame] = useState<PeekFrame | null>(null);
@@ -266,12 +270,14 @@ function CalendarPostCardInner({
     <CardStatusIcon kind={statusKind} failureCode={item.failureCode} title={statusTitle} size={size} />
   );
   const timeEl = clock.time ? (
-    <span data-testid="card-time" className="shrink-0 font-mono text-[10.5px] font-medium tabular-nums text-dim">
+    <span data-testid="card-time" className="shrink-0 font-mono text-[10.5px] font-medium tabular-nums text-dim @max-[6.25rem]:tracking-tighter">
       {time}
     </span>
   ) : null;
   // Part-way out, beside the time: "1/2" on a one-line row, the whole of it where the card has lines.
   const waiting = statusKind === "publishing" ? item.nextPart : undefined;
+  // Out, with a comment added to it still to go.
+  const comment = statusKind === "published" ? item.nextPart : undefined;
   // The "⋯" sits at the source header's right; a post whose
   // source has no header keeps it at the foot's end.
   const hasHeader = !!resolvePostSource(item, intl);
@@ -320,8 +326,9 @@ function CalendarPostCardInner({
       // the row is the target, and its peek — on hover, "P" or a tap — carries
       // its moves (Open, Publish now…, Reschedule…, Duplicate, Share preview,
       // Archive/Remove); the rest (Retry, Tags) are the composer's, behind Open.
-      <div className="flex min-h-[24px] min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 py-0.5 pl-1 pr-1 pointer-coarse:min-h-11 @max-[9.5rem]:gap-x-1">
-        <CardSourceMark item={item} size={15} />
+      <div className="flex min-h-[24px] min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 py-0.5 pl-1 pr-1 pointer-coarse:min-h-11 @max-[9.5rem]:gap-x-1 @max-[6.25rem]:gap-x-0.5 @max-[6.25rem]:px-0.5">
+        {/* A tablet's Week or Month column: the time and the status alone fill the first line. */}
+        <span className="contents @max-[6.25rem]:hidden"><CardSourceMark item={item} size={15} /></span>
         {timeEl}
         {waiting && (
           <span data-testid="card-parts-out" aria-hidden className="shrink-0 font-mono text-[10.5px] font-semibold tabular-nums text-spot-2-text">
@@ -365,7 +372,7 @@ function CalendarPostCardInner({
     // The foot: the accounts' avatars at the left, the time and the status at
     // the right: up to three, then "+N" (five on Day).
     const foot = (
-      <div data-testid="card-foot" className="flex min-w-0 items-center gap-1.5">
+      <div data-testid="card-foot" className="flex min-w-0 items-center gap-1.5 @max-[6.25rem]:flex-wrap @max-[6.25rem]:gap-y-1">
         <CardAvatars rows={state.rows} extra={state.extraTargets} size={rich ? 24 : 20} max={rich ? 5 : 3} />
         <CardPostTypeBadge name={typeName} className={cn(!rich && "@max-[11rem]:hidden")} />
         <ClientReviewBadge review={review} wordClassName={cn(!rich && "@max-[13rem]:hidden")} />
@@ -401,6 +408,11 @@ function CalendarPostCardInner({
         {waiting && (
           <span data-testid="card-next-part" className="text-[11px] font-medium leading-snug text-spot-2-text">
             {partsOutLabel(waiting, intl)} · <NextPartWhen at={waiting.at} />
+          </span>
+        )}
+        {comment && (
+          <span data-testid="card-comment-waits" className="text-[11px] font-medium leading-snug text-dim">
+            <NextPartWhen at={comment.at} comment />
           </span>
         )}
         <CardGlyphs item={item} state={state} words notes={rich} labelDots={false} />
@@ -660,6 +672,10 @@ function CalendarPostCardInner({
               } : undefined}
               onReschedule={reschedule}
               retry={directRetry && { busy: directRetry.busy, start: () => void directRetry.start() }}
+              onStop={(delivery) => {
+                setPanel(null);
+                setStopping(delivery);
+              }}
               onDuplicate={() => void dup.duplicate()}
               duplicateBusy={dup.busy}
               del={{
@@ -688,6 +704,16 @@ function CalendarPostCardInner({
         </PopoverContent>
       </Popover>
       {del.dialogs}
+      {stopping && (
+        <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className="contents">
+          <StopWaitingDialog
+            postId={item.postId}
+            delivery={stopping}
+            onOpenChange={(open) => { if (!open) setStopping(null); }}
+            onStopped={refresh}
+          />
+        </span>
+      )}
     </>
   );
 }

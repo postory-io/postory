@@ -89,7 +89,7 @@ export function PublishFailuresDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl grid-cols-1">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl grid-cols-1">
         <DialogHeader className="pr-6">
           <DialogTitle>{formatMessage({ id: "publish_failures.title", defaultMessage: "Publishes that need attention" })}</DialogTitle>
           <DialogDescription>

@@ -65,7 +65,6 @@ def probe(db, monkeypatch) -> list[tuple]:
     monkeypatch.setattr(locks, "take_delivery_lock", take)
     monkeypatch.setattr(locking, "lock_post", lock)
     monkeypatch.setattr(schedule, "load_post_for_schedule", load)
-    monkeypatch.setattr("app.api.routes.posts_tiktok.load_post_for_schedule", load)
     return seen
 
 
@@ -212,27 +211,6 @@ async def test_mcp_cancel(db, solo, fake_redis, probe):
     body = await cancel_scheduled(scheduled_post_id=queued["scheduled_post_id"])
 
     assert body["status"] == "cancelled"
-    _all_after_the_post_lock(probe, post.id)
-
-
-async def test_tiktok_confirmation(db, probe):
-    """The confirmation locks the draft, then the delivery (refused after both here)."""
-    from fastapi import HTTPException
-
-    from app.api.routes.posts_tiktok import Confirmation, confirm
-
-    user = make_user(db)
-    conn = make_connection(db, user, platform="tiktok", platform_username="creator")
-    post = _post(db, user, conn, status="draft")
-    body = Confirmation.model_construct(
-        idempotency_key=uuid4(),
-        options=SimpleNamespace(post_mode="MEDIA_UPLOAD"),
-        previous_delivery="a delivery this account never had",
-    )
-
-    with pytest.raises(HTTPException):
-        await confirm(post.id, conn.id, body, user, db)
-
     _all_after_the_post_lock(probe, post.id)
 
 

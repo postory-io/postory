@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils"
 /** An attached photo or video: the "+" tile's square (64 px, its radius), the file cropped to fill it. */
 export const THUMB = "group/thumb relative block size-16 shrink-0 overflow-hidden rounded-xl bg-line2"
 /** An attached photo's × in its corner: on hover and focus, always on touch. */
-export const THUMB_REMOVE = "absolute right-1 top-1 flex size-5 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover/thumb:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:none)]:opacity-100"
+export const THUMB_REMOVE = "absolute right-1 top-1 flex size-5 pointer-coarse:size-6 pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover/thumb:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:none)]:opacity-100"
 const ATTACH_TILE = "inline-flex size-16 cursor-pointer items-center justify-center rounded-xl bg-glass-chip text-dim outline-none transition-colors hover:bg-glass-chip-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-[state=open]:bg-glass-chip-hover"
 
 /** A menu row of the "+" (its icon in a small tile). */

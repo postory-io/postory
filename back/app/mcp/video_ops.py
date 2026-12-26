@@ -2,8 +2,8 @@
 ``mcp/tools_videos.py``.
 
 The clips are the web dialog's (``services/videos``): the same models and
-prices, the same request (``jobs.request_generation``: its checks, the hourly and
-running limits and the credit check against the shown price less every open hold,
+prices, the same request (``jobs.request_generation``: its checks, the
+running limit and the credit check against the shown price less every open hold,
 under the credits lock), the same worker and the same charge — at the price the server gives
 (``services/ai_prices``), never more than the price shown, only for a clip that was stored. This module adds
 the paid-start handshake ``image_ops`` takes (product decisions 3.6, 3.8):
@@ -12,7 +12,7 @@ the paid-start handshake ``image_ops`` takes (product decisions 3.6, 3.8):
   photos, the destination and its room, the limits, the balance — prices it and mints
   a single-use, chat-approved confirmation (``confirm_store``, kind ``video``) bound
   to the user, the grant and the whole resolved request;
-* :func:`start` spends it after the user's yes. A retry of the same token from the
+* :func:`start` spends it. A retry of the same token from the
   same grant answers the generation it made (its ``idempotency_key`` is derived from
   the token and the grant) BEFORE the token is consumed; another grant or another
   request beside it is a mismatch; a token of another kind is refused unburnt;
@@ -49,7 +49,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from fastapi import HTTPException
 
-from app.mcp import confirm_store, live_start, model_defaults
+from app.mcp import confirm_store, live_start, model_defaults, paid_quote
 from app.mcp.errors import McpFailure, Unavailable
 from app.mcp.gates import require_writer
 from app.mcp.image_ops import _NO_FOLDER, _balance, _credits, _folder_of, _sent_folder
@@ -63,10 +63,6 @@ logger = logging.getLogger(__name__)
 
 #: The namespace a token's generation key is derived in.
 NAMESPACE_VIDEO = uuid5(NAMESPACE_URL, "https://postory.io/mcp/generate_video")
-QUOTE_NOTE = (
-    "Show the user the price and how long it takes (`takes`); call generate_video with only this "
-    "confirmation_token after an explicit yes."
-)
 #: The tool's answer states, by the row's status.
 STATES = {
     "queued": "pending", "running": "pending", "finalizing": "pending",
@@ -473,25 +469,21 @@ def _destination(db, user, request: dict, choice: dict) -> dict:
 
 
 def _short(price: int, balance: float, *, user=None) -> McpFailure:
+    """``credit_limit`` with the buy link. ``user``: a new clip's own refusal, which also names the clips the
+    balance does cover (a change or an upscale has no other clip to offer)."""
     from app.mcp.links import buy_url, credits_way, purchase_links_allowed
+    from app.services.videos.models import fits_within
 
-    # What the link does for THIS account: a trial starts its plan, a pack is no way for it.
-    way = f"It works once the user {credits_way(user)} at buy_url." if user is not None else "See plans and credits at buy_url."
+    message = "This video costs more credits than this Postory account has left."
+    if purchase_links_allowed():
+        # What the link does for THIS account: a trial starts its plan, a pack is no way for it.
+        message += (f" It works once the user {credits_way(user, short_by=price - balance)} at buy_url."
+                    if user is not None else " See plans and credits at buy_url.")
+    fits = fits_within(balance) if user is not None else ""
+    if fits:
+        message += f" The credits left cover one video of: {fits}."
     return McpFailure(
-        "This video costs more credits than this Postory account has left. "
-        + (way if purchase_links_allowed() else ""),
-        code="credit_limit", credits_needed=price, credits_available=balance, buy_url=buy_url(),
-    )
-
-
-def rate_limited(retry_after: int) -> McpFailure:
-    """The hourly video limit (``videos.jobs.HOURLY_LIMIT``), with when the next start fits."""
-    from app.services.videos.jobs import HOURLY_LIMIT
-
-    return McpFailure(
-        f"You have reached Postory's limit of {HOURLY_LIMIT} AI videos per hour. The next one can start in "
-        f"{retry_after} seconds; a confirmation stays valid until it expires.",
-        code="rate_limited", retry_after=retry_after, limit=HOURLY_LIMIT,
+        message, code="credit_limit", credits_needed=price, credits_available=balance, buy_url=buy_url(),
     )
 
 
@@ -516,9 +508,6 @@ def _require_video(db, user, choice: dict, variants: int) -> None:
 def _require_room(db, user_id, starts: int = 1) -> None:
     from app.services.videos import jobs
 
-    wait = jobs.hourly_wait(db, user_id, starts)
-    if wait is not None:
-        raise rate_limited(wait)
     if jobs.open_count(db, user_id) + starts > jobs.RUNNING_LIMIT:
         raise _too_many()
 
@@ -679,9 +668,7 @@ def quote(caller, request: dict) -> dict:
             "models": _models_offer(choice, frames, clips, bool(request.get("reference_videos")), len(photos), audios),
             "confirmation_token": confirm_store.mint_chat_approved(record),
             "expires_in": confirm_store.CONFIRM_TTL_SECONDS,
-            "approval_status": confirm_store.NEEDS_CHAT_YES,
-            "note": QUOTE_NOTE,
-            "hint_id": "video_quote",
+            **paid_quote.approval(caller, show="the price and how long it takes (`takes`)", tool="generate_video", hint_id="video_quote"),
         }
     finally:
         db.close()
@@ -971,8 +958,6 @@ def _request(db, user, caller, payload: dict, dest: dict, key: UUID):
         # The limits re-checked under the credits lock (a start raced this one), a photo
         # deleted between the check and the start, the queue down: nothing was charged.
         code = _coded(exc)
-        if code == "rate_limited":
-            raise rate_limited(int((getattr(exc, "fields", None) or {}).get("retry_after") or 1)) from exc
         if code == "too_many_running":
             raise _too_many() from exc
         # A photo deleted, or the draft changed (no longer editable, its part gone, its media

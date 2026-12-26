@@ -397,6 +397,17 @@ async def call_checked(server_url: str, auth: ServerAuth, name: str, args: dict,
         await session.close()
 
 
+async def read_resource(server_url: str, auth: ServerAuth, uri: str, *, deadline_s: float = DEADLINE_S,
+                        max_bytes: int = CALL_MAX_BYTES) -> list[dict]:
+    """``resources/read`` of ``uri``: its contents as the raw dicts."""
+    session = await _open(server_url, auth, deadline_s, max_bytes)
+    try:
+        contents = (await session.rpc("resources/read", {"uri": uri})).get("contents")
+        return [c for c in contents if isinstance(c, dict)] if isinstance(contents, list) else []
+    finally:
+        await session.close()
+
+
 async def call_tool(server_url: str, auth: ServerAuth, name: str, args: dict, *,
                     deadline_s: float = DEADLINE_S, max_bytes: int = CALL_MAX_BYTES) -> dict:
     """``tools/call`` of ``name`` with ``args``: the server's result dict

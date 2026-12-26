@@ -36,8 +36,10 @@ export type PostCardMenuAction =
   /** The post's address in the app, its owner's only. */
   | "copy_link"
   | "ghost"
-  /** The rows only a post that went out has: Stats, Edit on X, Delete from X (read when the menu opens). */
+  /** The rows only a post that went out has: Stats, Edit on X, Add a comment, Delete from X (read when the menu opens). */
   | "published"
+  /** Going out now: stop the rest of a thread, or an upload not started (read when the menu opens). */
+  | "stop"
   | "to_drafts"
   | "restore"
   | "archive"
@@ -49,6 +51,10 @@ export type PostCardMenuAction =
 export interface PostCardActionInput {
   surface: PostCardSurface
   phase: PostCardPhase
+  /** Publishing, with a part already live and the next one waiting: it takes a comment as a published post does. */
+  partlyOut?: boolean
+  /** Something of it may still wait and be stopped (`StopWaitingDialog`). */
+  canStop?: boolean
   /** In the Archive (a post that went out lives there too). */
   archived?: boolean
   /** Its network takes a ghost post (Threads). */
@@ -80,21 +86,21 @@ const present = <T,>(list: (T | false | null | undefined)[]): T[] => list.filter
  * or Archive (its Delete removes the post from the chat).
  */
 const SURFACE: Record<PostCardSurface, { buttons: boolean; actions: ReadonlySet<PostCardMenuAction> }> = {
-  chat: { buttons: true, actions: new Set(["open", "save", "published", "delete"]) },
+  chat: { buttons: true, actions: new Set(["open", "save", "published", "stop", "delete"]) },
   list: {
     buttons: true,
-    actions: new Set(["open", "publish_now", "open_in_chat", "duplicate", "copy_link", "ghost", "published", "to_drafts", "restore", "archive", "delete_permanently"]),
+    actions: new Set(["open", "publish_now", "open_in_chat", "duplicate", "copy_link", "ghost", "published", "stop", "to_drafts", "restore", "archive", "delete_permanently"]),
   },
   // The Compact row: no buttons, every move in its "⋯", none it would edit in place (Ghost).
   compact: {
     buttons: false,
-    actions: new Set(["open", "publish_now", "open_in_chat", "duplicate", "copy_link", "published", "to_drafts", "restore", "archive", "delete_permanently"]),
+    actions: new Set(["open", "publish_now", "open_in_chat", "duplicate", "copy_link", "published", "stop", "to_drafts", "restore", "archive", "delete_permanently"]),
   },
 }
 
 export function postCardActions({
-  surface, phase, archived = false, canGhost = false, canAddPart = false, canMedia = true, canDuplicate = true,
-  canSave = false,
+  surface, phase, partlyOut = false, archived = false, canGhost = false, canAddPart = false, canMedia = true, canDuplicate = true,
+  canSave = false, canStop = false,
 }: PostCardActionInput): PostCardActionModel {
   const { buttons, actions } = SURFACE[surface]
   const wentOut = phase === "published"
@@ -115,8 +121,8 @@ export function postCardActions({
     : phase === "failed" ? "retry"
     : null
   const offered = (list: (PostCardMenuAction | false)[]) => present(list).filter((key) => actions.has(key))
-  // A chat card that went out has no editor to open (its placement is the record).
-  const open = !(surface === "chat" && (wentOut || sending))
+  // A chat card that went out opens its published post, never the chat's own copy; one still going out opens nothing.
+  const open = !(surface === "chat" && sending)
   // The move that removes the post: the chat's Delete, the list's Archive, the Archive's Delete permanently.
   const remove = offered([
     "delete",
@@ -132,7 +138,8 @@ export function postCardActions({
       canDuplicate && "duplicate",
       !archived && "copy_link",
       canGhost && editable && "ghost",
-      wentOut && "published",
+      (wentOut || (sending && partlyOut)) && "published",
+      canStop && "stop",
     ]),
     end: offered([
       phase === "scheduled" && !archived && "to_drafts",

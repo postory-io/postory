@@ -85,7 +85,7 @@ def _read(user_id: Any, state: Any, entry: Mapping, named: Optional[list[str]], 
                                                  SocialConnection.id.in_(ids)).all() if ids else []
         from app.services.plan_limits import paused_connection_ids
 
-        paused = paused_connection_ids(db, user.id) if rows else set()  # paused until paid for
+        paused = paused_connection_ids(db, user.id) if rows else set()  # paused past the plan's channels
         accounts = {str(c.id): {"platform": c.platform, "limit": connection_limit(c)} for c in rows
                     if c.id not in paused}
         return {"issues": issues, "accounts": accounts, "over": over}

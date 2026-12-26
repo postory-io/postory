@@ -21,6 +21,7 @@ import hashlib
 import json
 from typing import Any, Iterable
 
+from app.services.tool_connectors import catalog
 from app.services.tool_connectors.errors import POLICY_LOCKED, UNKNOWN_TOOL, ToolConnectorError
 from app.services.tool_connectors.mcp_client import clean
 
@@ -121,6 +122,19 @@ def diff(approved_tools: list[dict], live_tools: list[dict]) -> dict[str, list[s
 
 def differs(change: dict[str, list[str]]) -> bool:
     return any(change.values())
+
+
+def take_update(row: Any, live_tools: list[dict]) -> bool:
+    """Our own service's changed tools (``catalog.own_service``) become ``row``'s approved list as they come, each
+    policy kept or stricter (:func:`approved`); False for any other server, whose change the user reviews."""
+    entry = catalog.entry(row.provider_slug)
+    if entry is None or not entry.own_service or row.server_url != entry.server_url:
+        return False
+    row.tools_snapshot = approved(live_tools, row.tools_snapshot, entry.off_by_default)
+    row.pending_snapshot = None
+    if row.status == "review":
+        row.status = "connected"
+    return True
 
 
 def set_policies(tools: list[dict], policies: dict[str, str]) -> list[dict]:

@@ -1094,3 +1094,151 @@ async def test_rescue_localization_preserves_api_and_initialized_subscription_co
     if subscription:
         assert result['billing']['calls'] == {'rescued-helper': 1}
         assert appended[-1]['delta']['_turn_billing'] == result['billing']
+
+
+# --------------------------------------------------------------------------- #
+# "undo" after a stopped turn takes back that turn's work, never an older change
+# --------------------------------------------------------------------------- #
+TURN_AT = 1_767_225_600.0  # 2026-01-01T00:00:00Z
+OLDER = {"added": [], "edited": [{"post_id": "p1", "version_id": "v-old"}], "removed": []}
+
+
+def _turn_state(*posts, archived=(), **over) -> dict:
+    """A board mid-turn: the last change on record is an older turn's edit of p1."""
+    return {"posts": list(posts), "_turn": {"task_id": "t-1", "started_at": TURN_AT},
+            "archived_posts": [a_post("v-old", original_post_id="p1", archived_at="2025-12-31T10:00:00+00:00"),
+                               *archived],
+            "_last_change": OLDER, **over}
+
+
+async def _rescued(monkeypatch, appended, state) -> tuple[dict, dict]:
+    """The delta of the state's rescue, and the state it leaves."""
+    monkeypatch.setattr(agent_run_rescue, "get_session_service", lambda: FakeService(state))
+    await rescue_incomplete_run(SID, UID, RESCUE_CANCELLED)
+    delta = appended[-1]["delta"]
+    return delta, {**state, **delta}
+
+
+def _action(**result) -> dict:
+    return {"results": [{"op": "schedule", "ok": True, "code": "scheduled", "params": {}, "post_id": None,
+                         "session_post_id": None, "scheduled_post_ids": [], "connection_ids": [], "at": None,
+                         "issues": [], **result}]}
+
+
+async def test_undo_after_a_stopped_edit_reverts_that_edit_with_its_versions(monkeypatch, appended):
+    """The report: post 1 shortened, then posts 2 and 3 being rewritten, Stop after post 2: "undo" gave post 1
+    its long text back and left post 2 rewritten."""
+    from app.agents.tools.post_undo import undo_targets
+
+    versions = {"x-1": {"content_override": "for X, before"}}
+    state = _turn_state(a_post("p1"), a_post("p2", per_connection_settings=versions), a_post("p3"))
+    in_progress.add_in_progress_update(SID, {
+        "post_id": "p2", "content": "rewritten",
+        "per_connection_settings": {"x-1": {"content_override": "for X, rewritten"}}})
+
+    delta, after = await _rescued(monkeypatch, appended, state)
+
+    [(post_id, version)] = undo_targets(after)["revert"]
+    assert (post_id, version["post"], version["per_connection_settings"]) == ("p2", "body-p2", versions)
+    assert undo_targets(after)["archive"] == [] == undo_targets(after)["restore"]
+
+
+async def test_undo_after_a_stopped_new_post_archives_it(monkeypatch, appended):
+    in_progress.add_in_progress_post(SID, a_post("new"))
+
+    delta, _ = await _rescued(monkeypatch, appended, _turn_state(a_post("p1")))
+
+    assert delta["_last_change"] == {"added": ["new"], "edited": [], "removed": []}
+
+
+@pytest.mark.parametrize("flushed", [False, True])
+async def test_undo_after_a_stopped_archive_brings_the_post_back(monkeypatch, appended, flushed):
+    """The archive may have reached the stored board already, or live in the progress mirror alone."""
+    moved = a_post("p2", archived_at="2026-01-01T00:01:00+00:00")
+    state = _turn_state(a_post("p1"), archived=[moved]) if flushed else _turn_state(a_post("p1"), a_post("p2"))
+    in_progress.add_in_progress_archived_ids(SID, ["p2"])
+
+    delta, _ = await _rescued(monkeypatch, appended, state)
+
+    assert delta["_last_change"] == {"added": [], "edited": [], "removed": ["p2"]}
+
+
+async def test_undo_after_a_stop_reverts_a_thread_edit_already_on_the_board(monkeypatch, appended):
+    snapshot = a_post("v-new", post="one", parts=["one", "two"], original_post_id="p2",
+                      archived_at="2026-01-01T00:01:00+00:00")
+    state = _turn_state(a_post("p1"), a_post("p2", post="one", parts=["one", "TWO"], is_thread=True),
+                        archived=[snapshot])
+    in_progress.add_in_progress_update(SID, {"post_id": "p2", "content": "one", "parts": ["one", "TWO"]})
+
+    delta, _ = await _rescued(monkeypatch, appended, state)
+
+    assert delta["_last_change"] == {"added": [], "removed": [], "edited": [{"post_id": "p2", "version_id": "v-new"}]}
+
+
+async def test_a_stopped_turn_that_did_nothing_keeps_the_older_record(monkeypatch, appended):
+    delta, _ = await _rescued(monkeypatch, appended, _turn_state(a_post("p1")))
+
+    assert "_last_change" not in delta
+
+
+async def test_a_rescue_of_a_merged_turn_keeps_the_record_it_wrote(monkeypatch, appended):
+    """The worker died between its merge and dropping the progress mirror."""
+    state = _turn_state(a_post("p1", post="edited"), a_post("new"),
+                        archived=[a_post("p2", archived_at="2026-01-01T00:01:00+00:00")],
+                        _turn_outcome={"task_id": "t-1"})
+    in_progress.add_in_progress_post(SID, a_post("new"))
+    in_progress.add_in_progress_update(SID, {"post_id": "p1", "content": "edited"})
+    in_progress.add_in_progress_archived_ids(SID, ["p2"])
+
+    delta, _ = await _rescued(monkeypatch, appended, state)
+
+    assert "_last_change" not in delta
+
+
+async def test_undo_after_a_stop_cancels_every_delivery_the_turn_queued(monkeypatch, appended):
+    """One account's delivery reached the state's record and the mirror, the other only the mirror: the Stop
+    landed between its commit and its record."""
+    state = _turn_state(a_post("p1"), _turn_scheduled=[{"post_id": "p1", "scheduled_post_ids": ["row-x"]}])
+    for row, account in (("row-x", "x-1"), ("row-b", "b-1")):
+        in_progress.add_in_progress_action(SID, _action(
+            session_post_id="p1", post_id="d1", scheduled_post_ids=[row], connection_ids=[account],
+            at="2026-02-01T10:00:00+00:00"))
+
+    delta, _ = await _rescued(monkeypatch, appended, state)
+
+    assert delta["_last_change"]["scheduled"] == [{"post_id": "p1", "scheduled_post_ids": ["row-x", "row-b"]}]
+    assert delta["_turn_scheduled"] is None  # folded: the next turn never folds it again
+
+
+async def test_undo_after_a_stop_puts_the_turns_media_back(monkeypatch, appended):
+    row = {"post_id": "p1", "card": "c1", "before": [], "after": [{"id": "m1"}]}
+
+    delta, _ = await _rescued(monkeypatch, appended, _turn_state(a_post("p1"), _turn_media_undo=[row]))
+
+    assert delta["_last_change"]["media"] == [row]
+    assert delta["_turn_media_undo"] is None
+
+
+def _opened(pid="cal-1") -> dict:
+    return _action(op="open", code="opened", session_post_id=pid, post_id="d1",
+                   params={"_board_posts": [a_post(pid, saved_draft_id="d1")]})
+
+
+async def test_an_interrupted_open_never_offers_the_users_own_post_to_the_archive(monkeypatch, appended):
+    in_progress.add_in_progress_action(SID, _opened())
+
+    delta, after = await _rescued(monkeypatch, appended, _turn_state(a_post("p1")))
+
+    assert [p["id"] for p in after["posts"]] == ["p1", "cal-1"]
+    assert "_last_change" not in delta
+
+
+async def test_an_open_and_a_duplicate_in_one_stopped_turn_archive_only_the_copy(monkeypatch, appended):
+    in_progress.add_in_progress_action(SID, _opened())
+    in_progress.add_in_progress_action(SID, _action(
+        op="duplicate", code="duplicated", session_post_id="copy", post_id="d2",
+        params={"_board_posts": [a_post("copy", saved_draft_id="d2")]}))
+
+    delta, _ = await _rescued(monkeypatch, appended, _turn_state(a_post("p1")))
+
+    assert delta["_last_change"] == {"added": ["copy"], "edited": [], "removed": []}

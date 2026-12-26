@@ -41,7 +41,7 @@ interface ScheduledPostsListProps {
   filteredAccountLabel?: string | null
   onClearFilters?: () => void
   /** The calendar card's vocabulary for a post's card (the posts list's). */
-  vocabularyOf?: (post: Post) => PostCardVocabulary
+  vocabularyOf: (post: Post) => PostCardVocabulary
 }
 
 interface DateGroup {
@@ -90,7 +90,7 @@ export function ScheduledPostsList({
           onPostChange={onPostChange}
           connectors={connectors}
           scheduledPosts={scheduledPostsMap.get(post.id)}
-          vocabulary={vocabularyOf?.(post)}
+          vocabulary={vocabularyOf(post)}
         />
       )}
     </div>

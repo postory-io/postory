@@ -278,6 +278,8 @@ export async function startUpscale(input: {
   folderId?: string | null
   /** The chat's offer card this press spends: the card shows what it makes. */
   offerId?: string | null
+  /** The press's key when the caller keeps one (a start whose answer was lost); else a fresh one. */
+  idempotencyKey?: string
 }): Promise<AiVideoGeneration> {
   return apiRequest<AiVideoGeneration>("/api/videos/upscale", {
     method: "POST",
@@ -290,7 +292,7 @@ export async function startUpscale(input: {
       ...(input.sessionId ? { session_id: input.sessionId } : {}),
       ...(input.folderId ? { folder_id: input.folderId } : {}),
       ...(input.offerId ? { offer_id: input.offerId } : {}),
-      idempotency_key: crypto.randomUUID(),
+      idempotency_key: input.idempotencyKey ?? crypto.randomUUID(),
     },
   })
 }

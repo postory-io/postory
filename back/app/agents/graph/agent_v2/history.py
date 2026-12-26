@@ -16,10 +16,20 @@ the first take wrote each call as "[I called apply_actions with {...}]" in its o
 16 turns of such lines Hydrogen answered 4 of 27 requests with that line as text, no call made (
 E1 walk). So an earlier call leaves the agent's turn; a read's result stays, as a data note
 on the user's side (its memory of a read: refs, dates, numbers; a ``read_link`` page's text and the help sheet
-not again: the tool gives them back, ``STUBBED_FIELDS``); an ``apply_actions`` result goes,
-its outcome being the results the executor wrote in the chat after it, and so does a ``use_skill`` one: a skill
-holds for its own turn. Read from the parts' kinds
+not again: the tool gives them back, ``STUBBED_FIELDS``); a refused ``apply_actions`` round goes, and so does a
+``use_skill`` one: a skill holds for its own turn. Read from the parts' kinds
 and the turn's last user message, never their words.
+
+The one round that stays native is an ACCEPTED ``apply_actions`` (:func:`accepted_rounds`). Its ``message`` ("I'm
+drawing a new picture…") is in the chat as Postory's line; with the call gone the agent saw only turns answered by
+such a sentence, and answered so itself, nothing drawn (Gemini Helium). That request replayed:
+no call in 9 of 32 answers without the earlier calls, in 0 of 32 with them; a prompt rule against it did not help
+(1 of 8).
+
+An earlier turn may have run on another model (the user switches it mid-chat), and a thinking block or a thought
+signature is good for the model that made it alone: another provider refuses the request (a 400). So no earlier turn
+keeps either, whoever wrote it (:func:`without_thoughts`); this turn's own rounds do, one model on any of its routes.
+The direct Gemini route signs an unsigned call itself (``gemini_direct.sign_unsigned_calls``).
 """
 
 from __future__ import annotations
@@ -82,6 +92,31 @@ def without_tool_rounds(content: types.Content) -> Optional[types.Content]:
     return types.Content(role=role, parts=parts)
 
 
+def without_thoughts(content: types.Content) -> Optional[types.Content]:
+    """``content`` with no thinking and no thought signature (module docstring), None when nothing is left; the
+    session's own objects are never changed."""
+    parts = content.parts or []
+    if not any(p.thought or p.thought_signature for p in parts):
+        return content
+    kept = [p.model_copy(update={"thought_signature": None}) if p.thought_signature else p
+            for p in parts if not p.thought]
+    return content.model_copy(update={"parts": kept}) if kept else None
+
+
+def accepted_rounds(contents: list[types.Content]) -> set[int]:
+    """The indexes of each accepted ``apply_actions`` round, its call and its result (module docstring)."""
+    from app.agents.graph.agent_v2.apply_tool import TOOL_NAME
+
+    kept: set[int] = set()
+    for index in range(len(contents) - 1):
+        calls = [p.function_call for p in contents[index].parts or [] if p.function_call]
+        results = [p.function_response for p in contents[index + 1].parts or [] if p.function_response]
+        if (len(calls) == len(results) == 1 and calls[0].name == results[0].name == TOOL_NAME
+                and (results[0].response or {}).get("status") == "ok"):
+            kept |= {index, index + 1}
+    return kept
+
+
 def current_turn_start(contents: list[types.Content]) -> int:
     """The index of this turn's user message: the last user content that is no tool result."""
     for index in range(len(contents) - 1, -1, -1):
@@ -92,13 +127,19 @@ def current_turn_start(contents: list[types.Content]) -> int:
 
 
 def flatten_earlier_tool_rounds(callback_context: Any, llm_request: LlmRequest) -> Optional[LlmResponse]:
-    """``before_model_callback``: earlier turns' tool rounds out of their native form (module docstring)."""
+    """``before_model_callback``: earlier turns' tool rounds out of their native form, but the accepted
+    ``apply_actions`` ones, and their thinking out of all (module docstring)."""
     contents = llm_request.contents or []
     start = current_turn_start(contents)
     earlier: list[types.Content] = []
     changed = 0
-    for content in contents[:start]:
-        if not any(p.function_call or p.function_response for p in content.parts or []):
+    accepted = accepted_rounds(contents[:start])
+    for index, original in enumerate(contents[:start]):
+        content = without_thoughts(original)
+        changed += content is not original
+        if content is None:
+            continue
+        if index in accepted or not any(p.function_call or p.function_response for p in content.parts or []):
             earlier.append(content)
             continue
         changed += 1
@@ -106,8 +147,8 @@ def flatten_earlier_tool_rounds(callback_context: Any, llm_request: LlmRequest) 
             earlier.append(flat)
     if changed:
         llm_request.contents = earlier + contents[start:]
-        logger.debug("[CHAT_AGENT] %d earlier tool round content(s) taken out of native form", changed)
+        logger.debug("[CHAT_AGENT] %d earlier content(s) without their tool rounds or thinking", changed)
     return None
 
 
-__all__ = ["DATA_NOTE", "HISTORY_OPENINGS", "current_turn_start", "flatten_earlier_tool_rounds", "without_tool_rounds"]
+__all__ = ["DATA_NOTE", "HISTORY_OPENINGS", "accepted_rounds", "current_turn_start", "flatten_earlier_tool_rounds", "without_thoughts", "without_tool_rounds"]

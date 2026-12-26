@@ -30,7 +30,7 @@ from app.services.networks.base import (
     TextRules,
 )
 from app.services.networks.deletion import account_delete_state
-from app.services.networks.settings_models import FacebookSettings
+from app.services.networks.settings_models import FacebookSettings, NetworkSettings
 
 #: A reel's longest video (the Reels API).
 REEL_MAX_VIDEO_SECONDS = 90
@@ -141,7 +141,9 @@ class FacebookProvider(NetworkProvider):
 
         return await delete_from_facebook(db, account, platform_post_id)
 
-    async def edit_post(self, db: Any, account: Any, platform_post_id: str, text: str) -> None:
+    async def edit_post(
+        self, db: Any, account: Any, platform_post_id: str, text: str, *, settings: NetworkSettings | None = None,
+    ) -> None:
         from app.services.connectors.facebook_graph import edit_on_facebook
 
         await edit_on_facebook(db, account, platform_post_id, text)

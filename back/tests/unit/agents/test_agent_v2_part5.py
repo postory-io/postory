@@ -1,6 +1,6 @@
 """The Home chat edits a sent post's text on its network and makes, revokes and reads a
-post's preview and client review links. No DB, no model: the batch takes the ``share`` and ``published`` kinds,
-their checks, and the reply lines said from the operations' answers and refusals (codes and fields).
+post's preview and client review links. No DB, no model: the ``share`` and ``published`` kinds'
+checks, and the reply lines said from the operations' answers and refusals (codes and fields).
 A delete from a network runs nothing and is answered by code with the post's links."""
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ import uuid
 
 import pytest
 
-from app.agents.graph.agent_v2.actions import Batch, PublishedAction, ShareAction, batch_schema
+from app.agents.graph.agent_v2.actions import Batch, PublishedAction, ShareAction
 from app.agents.graph.agent_v2.executor import answered_by_code
 from app.agents.graph.agent_v2.post_link_adapters import (
     _COMMENTS, _LINK, _Refused, delete_line, edit_line, edit_refusal_line, review_line, share_line,
@@ -33,17 +33,6 @@ def _state(message: str) -> dict:
 def _codes(message: str, *actions: dict) -> list[tuple[str, str]]:
     batch = Batch.model_validate({"actions": list(actions)})
     return [(e["field"], e["code"]) for e in check_batch(_state(message), batch.actions, [])]
-
-
-def test_the_batch_takes_share_and_published_and_the_schema_lists_them():
-    batch = Batch.model_validate({"actions": [
-        {"kind": "share", "op": "review", "target": f"cal:{POST}", "quote": "send it to my client"},
-        {"kind": "published", "op": "edit", "target": f"cal:{POST}", "text": "New", "their_words": True,
-         "quote": "change it"},
-    ]})
-    assert [type(a) for a in batch.actions] == [ShareAction, PublishedAction]
-    kinds = {opt["properties"]["kind"]["enum"][0] for opt in batch_schema()["items"]["anyOf"]}
-    assert {"share", "published"} <= kinds
 
 
 def test_the_chats_own_link_names_no_post_and_changes_only_on_the_users_words():

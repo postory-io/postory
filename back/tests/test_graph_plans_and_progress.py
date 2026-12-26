@@ -149,15 +149,16 @@ def test_every_branch_schema_shares_the_same_parser(model_cls, minimal):
 # --------------------------------------------------------------------------- #
 # nullish error tokens
 # --------------------------------------------------------------------------- #
-@pytest.mark.parametrize("raw", ["", "null", "NONE", " n/a ", "undefined", None])
+@pytest.mark.parametrize("raw", ["", "null", "None", " n/a ", "NA", " NIL ", "undefined", None])
 def test_nullish_error_tokens_scrub_to_empty(raw):
     """Every branch gates on ``if plan.error``. A literal "null" here aborts a
     valid plan and surfaces the word "null" to the user as the failure reason."""
     assert _clean_error_value(raw) == ""
 
 
-def test_a_real_error_message_survives():
-    assert _clean_error_value("No posts to edit.") == "No posts to edit."
+@pytest.mark.parametrize("raw", ["No posts to edit.", "null pointer in your request", "  spaced  "])
+def test_a_real_error_message_survives(raw):
+    assert _clean_error_value(raw) == raw
 
 
 @pytest.mark.parametrize("model_cls", [EditPlan, ThreadEditPlan, ManagePlan])

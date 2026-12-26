@@ -9,7 +9,8 @@
  * every delivery of the account — whatever the calendar's filters show.
  */
 import { useEffect, useState } from "react";
-import { getAccountSlots } from "@/services/accountSlots";
+import { PUBLISH_BATCH_FINISHED_EVENT } from "@/components/post/publishing/publishingContext";
+import { getAccountSlots, type PostingSlots } from "@/services/accountSlots";
 
 export interface FreeSlot {
   at: Date;
@@ -67,6 +68,28 @@ export function useFreeSlots(
 }
 
 /**
+ * One read per account at a time for `useNextFreeSlots`: a list of cards on one
+ * account shares the answer on its way, never a settled one (slots change in the
+ * chat, an AI app, Settings and by the clock). A placement drops what is on its
+ * way — read before it — and this listener, there since the module loaded, runs
+ * before the cards' own, which then read again.
+ */
+const pendingReads = new Map<string, Promise<PostingSlots>>();
+if (typeof window !== "undefined") {
+  window.addEventListener(PUBLISH_BATCH_FINISHED_EVENT, () => pendingReads.clear());
+}
+
+function sharedAccountSlots(connectionId: string): Promise<PostingSlots> {
+  const pending = pendingReads.get(connectionId);
+  if (pending) return pending;
+  const read: Promise<PostingSlots> = getAccountSlots(connectionId).finally(() => {
+    if (pendingReads.get(connectionId) === read) pendingReads.delete(connectionId);
+  });
+  pendingReads.set(connectionId, read);
+  return read;
+}
+
+/**
  * Each of `ids`' next free posting slot (its slots API's first `upcoming`, the one
  * Queue takes: `services/publish/queue.py`), read once per account and again for
  * every account when `version` changes — a post placed since took a slot. Missing
@@ -83,7 +106,7 @@ export function useNextFreeSlots(ids: readonly string[], version: string | numbe
       const keep = (at: string | null) => {
         if (live) setRead((prev) => ({ version, slots: { ...(prev.version === version ? prev.slots : {}), [id]: at } }));
       };
-      getAccountSlots(id).then((answer) => keep(answer.upcoming[0] ?? null), () => keep(null));
+      sharedAccountSlots(id).then((answer) => keep(answer.upcoming[0] ?? null), () => keep(null));
     }
     return () => {
       live = false;

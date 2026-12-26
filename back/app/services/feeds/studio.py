@@ -29,9 +29,6 @@ from app.models.feed import FeedEntry, FeedSource
 from app.services.feeds.parse import clean_link
 from app.models.user import User
 
-#: What one item's turn does: its article read and one post written (``plans.turn_price``).
-ITEM_PARTS = {"posts": 1, "links": 1}
-
 logger = logging.getLogger(__name__)
 
 #: The brief's summary is cut here: enough for the writer, the link carries the rest.
@@ -139,19 +136,35 @@ async def _stub_turn(db: Session, user: User, session_id: str, entry: FeedEntry)
         },
         with_events=False,
     )
-    record_agent_request(db, user.id, session_id, status="success", model=None, parts=item_parts())
+    record_agent_request(db, user.id, session_id, status="success", model=None, parts=item_parts(item_model(db, user)))
     plan_limits.settle_extra_credits(db, user)
 
 
-def item_parts() -> dict:
-    """Background feed turns retain the regular API price."""
-    return ITEM_PARTS
+def item_model(db: Session, user: User) -> Optional[str]:
+    """The model an item's chat runs on (``sessions/create``): the user's own choice; None, the app's default."""
+    from app.services import model_choice
+
+    return (model_choice.text_option(db, user.agent_preferences) or {}).get("slug")
+
+
+def item_parts(model: Optional[str] = None) -> dict:
+    """What one item's turn does on ``model``: its article read and one post written (``plans.turn_price``).
+    Background feed turns retain the regular API price."""
+    return {"posts": 1, "links": 1, **({"model": model} if model else {})}
+
+
+def item_price_text(db: Session, user: User) -> str:
+    """What each new article costs this user, said after what becomes of it; nothing where this edition sells nothing."""
+    from app.edition_text import sold
+    from app.plans import turn_total
+
+    return sold(f", {turn_total(item_parts(item_model(db, user))):g} credits each (a post and its link read)")
 
 
 def check_item_credits(db: Session, user: User) -> None:
     from app.plans import turn_total
     from app.services.plan_limits import check_credit_limit
-    check_credit_limit(db, user, cost=turn_total(ITEM_PARTS))
+    check_credit_limit(db, user, cost=turn_total(item_parts(item_model(db, user))))
 
 
 async def start_turn(

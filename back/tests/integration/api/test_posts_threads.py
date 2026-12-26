@@ -210,41 +210,9 @@ def test_apply_parts_upsert_preserves_media_on_edit(db, media_thread, test_user)
     assert m1.segment_id == seg_id
 
 
-def test_apply_parts_vanished_segment_deletes_its_media(
-    db, media_thread, test_user, monkeypatch
-):
-    """Dropping a part removes its segment AND cascades its media.
-
-    The R2 half is the next test's; patched here because this stack has no R2
-    credentials and the orphan cleanup (on commit) would raise before the DB
-    assertions wherever the credentials are absent.
-    """
-    import app.services.r2_storage as r2
-
-    monkeypatch.setattr(r2, "delete_objects", lambda keys: list(keys))
-
-    m = media_thread.media
-    _apply_thread_parts(db, media_thread.post, [
-        PartInput(content="p1", media_ids=[m[0].id]),
-        PartInput(content="p2", media_ids=[m[1].id]),
-    ], test_user.id)
-    db.commit()
-    db.expire_all()
-
-    # Collapse to a single post — segment (and its media m[1]) must be gone.
-    _apply_thread_parts(db, media_thread.post, [
-        PartInput(content="p1", media_ids=[m[0].id]),
-    ], test_user.id)
-    db.commit()
-    db.expire_all()
-
-    assert media_thread.post.segments == []
-    assert db.query(PostMedia).filter(PostMedia.id == m[1].id).first() is None
-    assert db.query(PostMedia).filter(PostMedia.id == m[0].id).first() is not None
-
-
-def test_apply_parts_vanished_segment_deletes_r2_objects(db, media_thread, test_user, monkeypatch):
-    """Dropping a part with media must delete its R2 objects, not just DB rows."""
+def test_apply_parts_vanished_segment_deletes_its_media_and_r2_objects(db, media_thread, test_user, monkeypatch):
+    """Dropping a part removes its segment, its media rows and their R2 objects, and
+    nothing of the part that stays."""
     import app.services.r2_storage as r2
 
     deleted_keys: list[str] = []
@@ -258,15 +226,18 @@ def test_apply_parts_vanished_segment_deletes_r2_objects(db, media_thread, test_
     db.commit()
     db.expire_all()
 
-    # Drop part 2 — its media's R2 key must be scheduled for deletion.
+    # Collapse to a single post.
     _apply_thread_parts(db, media_thread.post, [
         PartInput(content="p1", media_ids=[m[0].id]),
     ], test_user.id)
     db.commit()
+    db.expire_all()
 
     assert "k1" in deleted_keys
     assert "k0" not in deleted_keys
+    assert media_thread.post.segments == []
     assert db.query(PostMedia).filter(PostMedia.id == m[1].id).first() is None
+    assert db.query(PostMedia).filter(PostMedia.id == m[0].id).first() is not None
 
 
 def test_get_thread_parts_media_groups_correctly(db, media_thread, test_user):

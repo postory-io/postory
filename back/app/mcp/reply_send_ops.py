@@ -74,14 +74,9 @@ def _require_surface(record: Optional[dict], caller) -> None:
 _DRAFT_CHANGED = (
     "This reply's text changed after this preview (a newer answer_replies "
     "preview rewrites the same draft), so it was not sent and not charged. "
-    "Call answer_replies again with the replies still to send, show that "
-    "preview, and confirm with its confirmation_token after the user's yes. "
+    "Call answer_replies again with the replies still to send and confirm with "
+    "its confirmation_token. "
     "Do not use preflight_publish or publish_draft for replies."
-)
-#: An API key is the consent: nothing is waited for.
-_DRAFT_CHANGED_KEY = _DRAFT_CHANGED.replace(
-    "show that preview, and confirm with its confirmation_token after the user's yes. ",
-    "and confirm with its confirmation_token. ",
 )
 
 
@@ -92,8 +87,7 @@ def _reconfirm(db, caller, user, post, target, entry: dict):
     except McpFailure as exc:
         if exc.code != "draft_changed":
             raise
-        text = _DRAFT_CHANGED_KEY if confirm_store.by_api_key(caller) else _DRAFT_CHANGED
-        raise McpFailure(text, code="draft_changed", message_id="reply_draft_changed") from exc
+        raise McpFailure(_DRAFT_CHANGED, code="draft_changed", message_id="reply_draft_changed") from exc
 
 
 def _changed_note(results: list, rest: bool = False) -> Optional[str]:
@@ -316,7 +310,7 @@ def _send_now(db, caller, user, record: dict, entry: dict, *, at, key) -> dict:
 def _queue(db, caller, user, record: dict, entry: dict, *, at, key) -> dict:
     """Any queued item: ordinary ``scheduled_posts`` rows, one spacing apart.
 
-    ``check_mcp_horizon`` is deliberately NOT called — it is what would refuse a
+    ``mcp_time`` is deliberately NOT called — it is what would refuse a
     row less than two minutes out, and it has never been part of the schedule
     write itself (``services/publish/schedule.py``, beside ``MCP_MIN_LEAD``).
     """

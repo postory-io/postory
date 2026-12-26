@@ -22,7 +22,7 @@ import type { ActionCard } from "@/types/session";
 
 import { EMPTY_VIDEO, useVideoCardDialog, VideoFrames, videoMakingProps, VideoProgress, videoSpecs, type VideoCardActions } from "./videoCardParts";
 import { cardLimits, useVideoCardRun, videoRunning, type VideoCardOverride } from "./videoCardRun";
-import { realPersonFill, sceneModel, VIDEO_CHOICE_CODES, videoChoiceFill, type VideoChoiceWay } from "./videoCardFills";
+import { realPersonFill, sceneModel, VIDEO_CHOICE_CODES, videoChoiceFill, videoChoiceText, type VideoChoiceWay } from "./videoCardFills";
 import { retiredCardSwitch } from "./videoCardRetired";
 import { VideoConfirmOffer } from "./VideoConfirmOffer";
 import { VideoResultCard } from "./VideoResultCard";
@@ -39,7 +39,7 @@ interface VideoOfferLineProps {
   live?: boolean;
 }
 
-const LINK = "shrink-0 text-[11px] text-spot-text hover:underline disabled:opacity-50";
+const LINK = "tap-target shrink-0 text-[11px] text-spot-text hover:underline disabled:opacity-50";
 
 /** Failures a second press of the same inputs may get past (nothing was charged). */
 // provider_error / storage_unavailable: OpenRouter's 5xx or 429 at the submit, the store — the back's own retryable ones
@@ -218,7 +218,7 @@ function VideoOfferBody({ card, postIds = [], disabled = false, actions, live = 
 
       <div aria-live="polite" className="text-xs empty:hidden">
         {reason ? (
-          <p className="text-destructive" data-testid="video-offer-failed">{aiVideoFailureText(reason, intl, { model: generation?.model ?? video.model, catalogue, ...cardLimits(run, generation) })}</p>
+          <p className="text-destructive" data-testid="video-offer-failed">{choose ? videoChoiceText(reason, intl) : aiVideoFailureText(reason, intl, { model: generation?.model ?? video.model, catalogue, ...cardLimits(run, generation) })}</p>
         ) : (canStart || canUpscale) && short ? (
           <p className="text-dim" data-testid="video-offer-short">
             {formatMessage({ id: "ai_video.chat.short", defaultMessage: "Not enough credits for this video." })}

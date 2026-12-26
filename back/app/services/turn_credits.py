@@ -30,14 +30,14 @@ import threading
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Any, Iterator, Mapping, Optional
+from typing import Any, Iterable, Iterator, Mapping, Optional
 from uuid import UUID
 
-from app.plans import CREDIT_COST_CHAT, SUBSCRIPTION_PART, turn_total
+from app.plans import SUBSCRIPTION_PART, turn_total
 
 logger = logging.getLogger(__name__)
 
-#: The turn's acts, ``{key: {"part", "seconds"?}}``; emptied as each turn starts (``sessions.chat``, ``routing``).
+#: The turn's acts, ``{key: {"part", "seconds"?, "model"?}}`` (``model``: a post's writer); emptied as each turn starts (``sessions.chat``, ``routing``).
 TURN_CHARGES_KEY = "_turn_charges"
 #: Why a turn runs on fewer credits than its message costs (``sessions.chat._check_turn_credits``): the
 #: Fix & Format skill chosen for it, the answer to a refresh the last turn priced, or the Create image
@@ -60,7 +60,7 @@ KEEP_BUY_LINK_NOTE = (
 )
 
 
-from app.services.turn_subscription import SUB, parts_of, photo_parts, stopped_parts
+from app.services.turn_subscription import PRICE_KEYS, SUB, parts_of, photo_parts, stopped_parts
 
 
 def _engine(slug: Optional[str] = None, picked: bool = False) -> Optional[str]:
@@ -96,12 +96,32 @@ def _resolved_acts(acts: Mapping[str, Mapping[str, Any]], engine: Optional[str])
 def acted(parts: Optional[Mapping[str, Any]], versions: int = 0) -> bool:
     """Whether a turn billed ``parts`` finished an act: priced, or done on a subscription at no price."""
     free = set((parts or {}).get(SUBSCRIPTION_PART) or {}) - {"provider", "providers", "chat", "calls", "call_providers"}
-    return bool(versions or free or any(key != SUBSCRIPTION_PART for key in parts or {}))
+    return bool(versions or free or set(parts or {}) - PRICE_KEYS - {SUBSCRIPTION_PART})
 
 
 def message_price() -> float:
     """The message's own price in the turn running here: nothing on a local subscription."""
-    return 0.0 if _chat_sub(_meter()) else turn_total()
+    return 0.0 if _chat_sub(_meter()) else turn_total({"model": chat_model()})
+
+
+def price_by(slug: Optional[str]) -> None:
+    """The model the turn running here answers with, its price's for the whole turn (the default's with none)."""
+    from app.services.chat_prices import default_slug
+
+    meter = _meter()
+    if meter is not None:
+        meter.model = slug or default_slug()
+
+
+def chat_model() -> Optional[str]:
+    """:func:`price_by`'s model; None with no turn here."""
+    meter = _meter()
+    return meter.model if meter is not None else None
+
+
+def post_acts(keys: Iterable[Any], model: Optional[str]) -> dict[str, dict]:
+    """New posts ``model`` writes, one a key, as :func:`reserve` and :func:`charge` take them."""
+    return {str(key): {"part": "posts", **({"model": model} if model else {})} for key in keys}
 
 
 def bill_parts(charges: Optional[Mapping[str, Any]], *, photos_only: bool = False) -> dict[str, Any]:
@@ -111,7 +131,8 @@ def bill_parts(charges: Optional[Mapping[str, Any]], *, photos_only: bool = Fals
 
     meter = _meter()
     extras = {"chat_sub": _chat_sub(meter), "calls": local_ai.turn_usage().get("calls"),
-              "call_providers": local_ai.turn_usage().get("call_providers"), "provider": _engine()}
+              "call_providers": local_ai.turn_usage().get("call_providers"), "provider": _engine(),
+              "model": chat_model()}
     if photos_only:
         return photo_parts(charges, **extras)
     return parts_of(charges, free_versions=meter.free_versions if meter is not None else 0, **extras)
@@ -122,6 +143,8 @@ class TurnMeter:
     """One running turn's acts and reservations (module docstring)."""
 
     user_id: str
+    #: The model that answers the turn (:func:`price_by`).
+    model: Optional[str] = None
     charges: dict[str, dict] = field(default_factory=dict)
     holds: dict[int, tuple[dict[str, dict], int]] = field(default_factory=dict)
     versions: int = 0
@@ -145,7 +168,7 @@ class TurnMeter:
             count += held_versions
         if not acts and not count and not self.chat:
             return 0.0
-        return turn_total(parts_of(acts, count, chat_sub=_chat_sub(self)))
+        return turn_total(parts_of(acts, count, chat_sub=_chat_sub(self), model=self.model))
 
 
 _METER: ContextVar[Optional[TurnMeter]] = ContextVar("turn_credit_meter", default=None)
@@ -203,6 +226,7 @@ def snapshot() -> dict[str, Any]:
     with meter.lock:
         return {"charges": {key: dict(entry) for key, entry in meter.charges.items()},
                 "versions": meter.versions, "chat": meter.chat,
+                **({"model": meter.model} if meter.model else {}),
                 **({"free_versions": meter.free_versions} if meter.free_versions else {}),
                 **({SUB: sub} if (sub := _chat_sub(meter)) else {})}
 
@@ -233,7 +257,7 @@ def unpriced_base() -> float:
     """The message's own price while :func:`owed_by` does not hold it yet (a turn that did nothing
     priced): an offer the user clicks after this turn is priced against the balance less it. None on a
     local subscription."""
-    return 0.0 if owes_message() or _chat_sub(_meter()) else CREDIT_COST_CHAT
+    return 0.0 if owes_message() or _chat_sub(_meter()) else turn_total({"model": chat_model()})
 
 
 def owes_message() -> bool:
@@ -343,7 +367,7 @@ def _try_reserve(meter: TurnMeter, hold_id: int, gone: threading.Event, acts: Ma
         with meter.lock:
             before = meter.total()
             if chat and not (before or acts or versions):
-                cost = 0.0 if sub else turn_total()
+                cost = 0.0 if sub else turn_total({"model": meter.model})
             else:
                 cost = meter.total(acts, versions)
             # What costs nothing on a local subscription is never refused, the balance below zero too.
@@ -497,7 +521,7 @@ def limit_line(exc: Any) -> str:
 
 __all__ = [
     "BUY_CREDITS_PATH", "CREDIT_LIMIT", "Hold", "KEEP_BUY_LINK_NOTE", "READ_PARTS", "SUB", "Shortfall", "TURN_CHARGES_KEY",
-    "TurnMeter", "UNDER_FLOOR_FORMAT", "UNDER_FLOOR_IMAGE", "UNDER_FLOOR_KEY", "UNDER_FLOOR_REFRESH", "add_versions", "answer_is_free", "bill_parts",
-    "budget_line", "buy_link", "buy_path", "charge", "charged", "cost_with", "floor_refusal", "limit_line", "link_note", "message_price", "metered", "needs_line", "on_subscription", "noted_reads", "over_budget", "owed_by", "owed_by_turn", "owes_message", "parts_of", "photo_act", "photo_parts", "refusal_line", "refused_by_budget", "refused_read", "reserve", "snapshot", "turn_acts",
+    "TurnMeter", "UNDER_FLOOR_FORMAT", "UNDER_FLOOR_IMAGE", "UNDER_FLOOR_KEY", "UNDER_FLOOR_REFRESH", "add_versions", "answer_is_free", "bill_parts", "chat_model",
+    "budget_line", "buy_link", "buy_path", "charge", "charged", "cost_with", "floor_refusal", "limit_line", "link_note", "message_price", "metered", "needs_line", "on_subscription", "noted_reads", "over_budget", "owed_by", "owed_by_turn", "owes_message", "parts_of", "photo_act", "photo_parts", "post_acts", "price_by", "refusal_line", "refused_by_budget", "refused_read", "reserve", "snapshot", "turn_acts",
     "acted", "bigger_plan_link", "stopped_parts", "unpriced_base",
 ]

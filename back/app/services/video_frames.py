@@ -5,9 +5,11 @@ from the stored file's own URL (HTTP ranges: only the bytes from the keyframe be
 file's rotation, as a PNG (a JPEG when the PNG is past ``max_bytes``). The app's button takes the frame in the
 browser first and calls the server only when the browser could not; the agent, MCP and API call it always.
 
-:func:`frame_to_chat` makes it an unsent photo of the chat that holds the video (the composer's tile, Save to
-Media, Download); :func:`frame_to_library` a file of the user's media library. Both read the source by the user's
-own row, never a URL from the caller.
+:func:`frame_to_chat` and :func:`frame_to_temporary` make it an unsent chat photo with no library file (the
+composer's tile, an input of the next generation): the sweep deletes it a day later, or 30 days after a chat took it
+(``binding.TEMPORARY_PHOTO_DAYS``). Only an ask to keep it makes it a file of the user's media library
+(:func:`frame_to_library`): a still cut on the way to the next clip only littered it ("…").
+All read the source by the user's own row, never a URL from the caller.
 """
 
 from __future__ import annotations
@@ -182,13 +184,7 @@ def frame_to_chat(db: Session, user, attachment_id: uuid.UUID, at_seconds: float
     """The frame of the user's chat video ``attachment_id`` as an unsent chat photo (what a confirmed upload makes):
     the composer sends it by ``attachment_ids``, Save to Media and Download take it as any chat photo. The upload's
     quota and the library's room judge it as they judge an upload. Raises :class:`FrameRefused`."""
-    import hashlib
-
     from app.models.chat_attachment import ChatAttachment
-    from app.services import plan_limits, r2_storage
-    from app.services.chat_attachments import uploads
-    from app.services.media_library import _lock_library, _public_url
-    from app.services.media_quota import check_upload_quota
 
     source = db.query(ChatAttachment).filter(
         ChatAttachment.id == attachment_id, ChatAttachment.user_id == user.id,
@@ -199,6 +195,26 @@ def frame_to_chat(db: Session, user, attachment_id: uuid.UUID, at_seconds: float
     url = _source_url(source.r2_key, source.public_url)
     db.rollback()  # nothing held across the decode and the PUT
     frame = grab(url, at_seconds)
+    return _store_temporary(db, user, frame), frame
+
+
+def frame_to_temporary(db: Session, user, clip_id: uuid.UUID, at_seconds: float):
+    """The frame of any of the user's videos (named as :func:`frame_to_library` names it) as an unsent chat photo no
+    library file stands behind: ``(row, frame)``. Its id is an image input of the generations; the sweep deletes it
+    ``cleanup.UNSENT_MAX_AGE`` later. Raises :class:`FrameRefused`."""
+    frame, _name, _folder = frame_of(db, user.id, clip_id, at_seconds)
+    return _store_temporary(db, user, frame), frame
+
+
+def _store_temporary(db: Session, user, frame: Frame):
+    import hashlib
+
+    from app.models.chat_attachment import ChatAttachment
+    from app.services import plan_limits, r2_storage
+    from app.services.chat_attachments import uploads
+    from app.services.media_library import _lock_library, _public_url
+    from app.services.media_quota import check_upload_quota
+
     _lock_library(db, user.id)
     check_upload_quota(db, user, len(frame.data))
     plan_limits.check_library_room(db, user, len(frame.data))
@@ -223,7 +239,7 @@ def frame_to_chat(db: Session, user, attachment_id: uuid.UUID, at_seconds: float
             logger.error("video frame: could not drop object %s", key, exc_info=True)
         raise
     db.refresh(row)
-    return row, frame
+    return row
 
 
 #: ``frame_to_library``'s folder when none is named: the library video's own (a draft's or chat's: where new files land).

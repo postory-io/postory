@@ -99,6 +99,15 @@ describe("shouldPreventOverlayDismiss", () => {
     expect(shouldPreventOverlayDismiss(interactOutsideOn(plain))).toBe(false);
   });
 
+  // Retry on "Failed to delete media" opened "Discard post?" over the composer.
+  test("a click on a message's own button never dismisses the window under it", () => {
+    const toaster = mount('<ol data-sonner-toaster><li><button>Retry</button></li></ol>');
+    const plain = mount('<div id="plain">overlay</div>');
+
+    expect(shouldPreventOverlayDismiss(interactOutsideOn(toaster.querySelector("button")!))).toBe(true);
+    expect(shouldPreventOverlayDismiss(interactOutsideOn(plain))).toBe(false);
+  });
+
   test("the selector covers all six popper shapes", () => {
     expect(RADIX_POPPER_SELECTOR.split(",")).toHaveLength(6);
   });

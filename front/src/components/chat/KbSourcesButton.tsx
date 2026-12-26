@@ -74,7 +74,7 @@ export function KbSourcesButton({ sources }: { sources: KbSourceRef[] }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mt-1 inline-flex items-center gap-2 rounded-lg border border-line2 bg-panel px-2.5 py-1.5 transition-colors cursor-pointer hover:border-spot-text hover:bg-spot-text/[0.05]"
+        className="tap-target mt-1 inline-flex items-center gap-2 rounded-lg border border-line2 bg-panel px-2.5 py-1.5 transition-colors cursor-pointer hover:border-spot-text hover:bg-spot-text/[0.05]"
       >
         <span className="flex items-center">
           {preview.map((s, i) => (

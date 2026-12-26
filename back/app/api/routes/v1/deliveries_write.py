@@ -140,9 +140,7 @@ async def post_reschedule(
     caller: ApiCaller, scheduled_post_id: ScheduledPostId, body: RescheduleBody,
 ) -> Response:
     """Move a queued delivery to `scheduled_at` (2 minutes to 30 days away),
-    keeping its text[$,| and$] media[$ and price. Free$]; the posting pace is checked. A {creator_confirmed}
-    delivery was confirmed for its time, so a new one is `409 tiktok_consent_required` with a `preview_url`: the
-    account's owner confirms it there; until then the old time stands."""
+    keeping its text[$,| and$] media[$ and price. Free$]; the posting pace is checked."""
     return await invoke(
         "reschedule_delivery", caller, scheduled_post_id=scheduled_post_id,
         scheduled_at=body.scheduled_at,

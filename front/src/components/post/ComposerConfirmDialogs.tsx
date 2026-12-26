@@ -16,6 +16,8 @@ import {
 import { PublishCostLine } from "@/components/post/PublishCostText"
 import { XLinkBlockedDialog } from "@/components/post/XLinkBlockedDialog"
 import { DeliveryPlanConfirmDialog } from "@/components/post/DeliveryPlanConfirmDialog"
+import { TikTokDeclaration } from "@/components/post/TikTokDeclaration"
+import { isBranded } from "@/components/post/tiktokAccount"
 import { ArchiveScheduleWarning } from "@/components/post/ScheduleWarningDialogs"
 import { isQueuedDelivery } from "@/components/post/composerScheduleDiff"
 import type { ComposerView } from "@/components/post/composerContext"
@@ -58,6 +60,7 @@ export function ComposerConfirmDialogs({ c }: { c: ComposerView }) {
     intl.formatMessage({ id, defaultMessage }, values)
   const accountFallback = t("schedule_section.account_fallback", "Channel")
   const unsavedNote = hasPendingEdits ? t("composer.confirm.unsaved_edits_lost", "Your unsaved edits will be lost.") : null
+  const publishingCount = Object.values(existingRows).filter((row) => row.status === "publishing").length
   // A row's Publish now over unsaved edits saves them first when Update could;
   // when it can't, Publish Now is off — it would send the
   // saved version and drop the edits — and the confirm says what to fix, or
@@ -107,6 +110,8 @@ export function ComposerConfirmDialogs({ c }: { c: ComposerView }) {
                 parts: c.effectivePartsFor(id).map((part) => part.content),
                 isReply: !!c.initialPost?.replyTo,
                 replacesSchedule: isQueuedDelivery(existingRows[id]?.status),
+                branded: isBranded(c.settingsForConnection(id).networkSettings),
+                again: c.channelGoesAgain(id) && c.channelStateOf(connector) !== "deleted",
                 username: connector.platform_username ?? null,
                 name: connector.platform_display_name ?? accountFallback,
                 // An account's own version may live in partsOverrides alone (a
@@ -234,6 +239,9 @@ export function ComposerConfirmDialogs({ c }: { c: ComposerView }) {
                   : t("composer.confirm.remove_desc", "This will permanently remove this scheduled entry. The original post will remain in your drafts."))}
             </AlertDialogDescription>
             {rowActionPending?.type === "publish" && rowPublishPrice !== null && <PublishCostLine total={rowPublishPrice} />}
+            {rowActionPending?.type === "publish" && rowActionScheduledPost?.socialConnectionPlatform === "tiktok" && (
+              <TikTokDeclaration branded={isBranded(c.settingsForConnection(rowActionScheduledPost.socialConnectionId).networkSettings)} />
+            )}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isRowActionLoading}>{t("schedule_row.keep", "Keep it")}</AlertDialogCancel>
@@ -283,6 +291,7 @@ export function ComposerConfirmDialogs({ c }: { c: ComposerView }) {
             <AlertDialogTitle>{t("composer.confirm.archive_title", "Move to archive?")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t("composer.confirm.archive_desc", "This post will be moved to your Archive. You can find and restore it later from the Archive tab.")}
+              {unsavedNote ? ` ${unsavedNote}` : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -313,9 +322,11 @@ export function ComposerConfirmDialogs({ c }: { c: ComposerView }) {
               r.status === "reminded"
           ).length
         }
-        publishingCount={
-          Object.values(existingRows).filter((row) => row.status === "publishing").length
-        }
+        publishingCount={publishingCount}
+        // One really on its way out keeps the post, and the edits, open here; one waiting for a retry stops at once.
+        note={hasPendingEdits && publishingCount > 0
+          ? t("composer.confirm.unsaved_edits_lost_if_archived", "If the post is archived, your unsaved edits will be lost.")
+          : unsavedNote}
         onArchiveAndCancel={handleArchiveAndCancel}
         isLoading={isArchiveLoading}
       />

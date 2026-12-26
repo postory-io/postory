@@ -37,6 +37,7 @@ const MEDIA_REASONS = [
   "pinterest_trial_access", "pinterest_sandbox_board",
   "youtube_no_channel", "youtube_long_video", "youtube_upload_limit", "youtube_upload_unconfirmed",
   "youtube_rejected", "youtube_processing_failed",
+  "snapchat_link", "snapchat_link_vertical", "snapchat_media", "snapchat_rejected",
   "instagram_trial_followers",
 ]
 
@@ -145,6 +146,7 @@ describe("stoppedPartwayMessage", () => {
 
   it("is null for a whole delivery and for any row that is not published", () => {
     const fmt = formatFor(en, "en")
+    expect(stoppedPartwayMessage({ status: "published", failureCode: "comment_not_sent", publishedPartCount: 1 }, fmt)).toBe("The comment wasn't sent.")
     expect(stoppedPartwayMessage({ status: "published", failureCode: null, publishedPartCount: 3 }, fmt)).toBeNull()
     expect(stoppedPartwayMessage({ status: "failed", failureCode: "auth", publishedPartCount: 1 }, fmt)).toBeNull()
   })

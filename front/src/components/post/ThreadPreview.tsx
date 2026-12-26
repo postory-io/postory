@@ -225,7 +225,7 @@ export function ThreadPreview({
         <button
           type="button"
           onClick={handleShowAll}
-          className="mt-1 self-start pl-12 text-[11px] text-spot-text hover:underline cursor-pointer bg-transparent border-none p-0 text-left"
+          className="tap-target mt-1 self-start pl-12 text-[11px] text-spot-text hover:underline cursor-pointer bg-transparent border-none p-0 text-left"
         >
           {intl.formatMessage(
             { id: "thread_preview.show_all", defaultMessage: "Show all {count, plural, one {# post} other {# posts}}" },
@@ -259,7 +259,7 @@ export function ThreadPreview({
             e.stopPropagation()
             setExpanded(false)
           }}
-          className={cn("mt-1 self-start text-sm text-spot-text hover:underline cursor-pointer bg-transparent border-none p-0 text-left", firstPartInCardHeader && "pl-12")}
+          className={cn("tap-target mt-1 self-start text-sm text-spot-text hover:underline cursor-pointer bg-transparent border-none p-0 text-left", firstPartInCardHeader && "pl-12")}
         >
           {intl.formatMessage({ id: "thread_preview.show_less", defaultMessage: "Show less posts" })}
         </button>

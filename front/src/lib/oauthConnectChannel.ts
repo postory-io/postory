@@ -76,6 +76,8 @@ export interface OAuthDoneBroadcast {
   /** Echoed from the marker, so only the modal that started it settles; null
    *  when no marker could be written (the modal then holds null as well). */
   nonce: string | null;
+  /** The account it connected; absent from a popup on an older build. */
+  connection_id?: string;
 }
 
 /**
@@ -164,13 +166,13 @@ export function readOAuthPopupNonce(type: string): string | null {
  * exchange itself and the modal would otherwise spin until its stall deadline
  * over an account that is already connected.
  */
-export function broadcastOAuthDone(type: string, nonce: string | null): void {
+export function broadcastOAuthDone(type: string, nonce: string | null, connectionId?: string): void {
   // A null nonce is not "nothing to say": it is what a popup whose opener could
   // not write the marker has, and the modal on the other side holds null too.
   const channel = openChannel();
   if (!channel) return;
   try {
-    const done: OAuthDoneBroadcast = { kind: "done", type, nonce };
+    const done: OAuthDoneBroadcast = { kind: "done", type, nonce, connection_id: connectionId };
     channel.postMessage(done);
   } catch {
     /* nothing left to try — the modal falls back to its stall panel */

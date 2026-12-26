@@ -33,6 +33,24 @@ beforeEach((context) => {
 setNetworksCatalog(networksCatalog());
 afterEach(() => setNetworksCatalog(networksCatalog()));
 
+// sonner and vaul put their stylesheets into the page on import, and jsdom matches every rule on each
+// getByRole({ name }): 12% of the composer files' time. No app style is loaded here (`css: false`).
+beforeEach(() => {
+  document.head.querySelectorAll("style").forEach((style) => style.remove());
+});
+
+// --- Tabs ----------------------------------------------------------------- //
+// This file's tabs hear each other and no other file's. Vitest runs files in worker threads of one process, and
+// Node's BroadcastChannel reaches all of them: another file's turn on the same chat, or its save of the same
+// post, made this file's page read again, and its scripted answers came one read early.
+const SharedChannel = globalThis.BroadcastChannel;
+const FILE_TABS = crypto.randomUUID();
+globalThis.BroadcastChannel = class extends SharedChannel {
+  constructor(name: string) {
+    super(`${name}:${FILE_TABS}`);
+  }
+};
+
 // --- MSW ------------------------------------------------------------------ //
 // onUnhandledRequest: "error" is the point of the whole setup — an un-stubbed
 // call fails the test naming the URL instead of hanging until the timeout.

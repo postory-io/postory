@@ -107,18 +107,19 @@ describe("while setup is open", () => {
     expect(within(card).getByRole("heading")).toHaveTextContent("Where do you want to post?");
     expect(within(card).getAllByRole("button", { name: "Hide" })).toHaveLength(1);
     expect(tileIds()).toEqual([]);
-    for (const name of ["Instagram", "LinkedIn", "X", "Facebook", "YouTube", "Threads"]) {
+    for (const name of ["LinkedIn", "X", "Facebook", "YouTube", "Threads", "Instagram"]) {
       fireEvent.click(within(card).getByRole("button", { name }));
-      // The picker opens over Home: never a link to Settings, never one network's sign-in.
+      expect(within(card).getByRole("button", { name: `Connect ${name}` })).toBeInTheDocument();
       expect(within(card).queryByRole("link")).toBeNull();
-      fireEvent.click(within(card).getByRole("button", { name: `Connect ${name}` }));
-      const picker = await screen.findByTestId("add-account-menu");
-      for (const tile of ["instagram", "instagram_standalone"]) {
-        expect(within(picker).getByTestId(`add-account-${tile}`)).toBeInTheDocument();
-      }
-      fireEvent.click(screen.getByRole("button", { name: "Close" }));
-      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     }
+    // The picker opens over Home: never a link to Settings, never one network's sign-in.
+    fireEvent.click(within(card).getByRole("button", { name: "Connect Instagram" }));
+    const picker = await screen.findByTestId("add-account-menu");
+    for (const tile of ["instagram", "instagram_standalone"]) {
+      expect(within(picker).getByTestId(`add-account-${tile}`)).toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     fireEvent.click(within(card).getByRole("button", { name: "More" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });

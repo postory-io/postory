@@ -192,27 +192,9 @@ describe("re-render safety", () => {
     expect(renders.length).toBe(settled);
   });
 
-  /**
-   * An unstable `overflowIds` array re-renders forever.
-   *
-   * `calculateLayout` lists the raw `overflowIds` array in its dependency list,
-   * so a caller that rebuilds it every render gets a new callback every render;
-   * the `useLayoutEffect` that depends on it queues another rAF, which calls
-   * `setVisibleIds` with a brand-new array, which re-renders. Ten frames here
-   * produce ten renders and it never stops — on a real page that is a pegged
-   * CPU core for as long as the composer is open in an unrecognised mode
-   * (`getDropdownVisibility` returns a fresh `[]` for any mode not in
-   * `MODE_DROPDOWNS`).
-   *
-   * Fix: depend on the derived key, not the array —
-   *   const stableOverflowIds = React.useMemo(
-   *     () => (overflowIdKey ? overflowIdKey.split("|") : []), [overflowIdKey])
-   * and use `stableOverflowIds` everywhere `overflowIds` is read inside
-   * `calculateLayout`, its dep list, the ResizeObserver effect and
-   * `stableVisibleIds` — exactly the treatment `fixedIds` already gets.
-   * Un-skip with the fix.
-   */
-  it.skip("Settles even when the caller rebuilds the id array each render", () => {
+  /** A caller that rebuilds its array each render (`getDropdownVisibility` answers a fresh `[]` for an unknown
+   *  mode) once had the layout run again on every frame, for as long as the composer was open. */
+  it("settles even when the caller rebuilds the id array each render", () => {
     const { renders, pump } = mount({
       containerWidth: 260,
       fixed: { mode: 100 },
@@ -226,7 +208,7 @@ describe("re-render safety", () => {
     expect(renders.length).toBe(settled);
   });
 
-  it.skip("An empty unstable id array does not spin either", () => {
+  it("an empty unstable id array does not spin either", () => {
     // The real-world trigger: an unknown mode slug, where
     // `getDropdownVisibility` hands back a fresh `[]` on every render.
     const { renders, pump } = mount({

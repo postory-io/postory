@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { AppText } from "@/components/i18n/AppText";
 import { homeMedia } from "@/components/landing/home/homeMedia";
 import { SetupPostersProvider } from "@/components/onboarding/setupPosters";
 import { bandMedia, bandPosters } from "@/components/start/band/bandMedia";
@@ -24,8 +25,10 @@ export const metadata: Metadata = {
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
   // The header's Setup popover shows its next step with the band's poster.
   return (
-    <SetupPostersProvider posters={bandPosters(bandMedia((name) => homeMedia(name)))}>
-      <ProtectedLayoutClient>{children}</ProtectedLayoutClient>
-    </SetupPostersProvider>
+    <AppText>
+      <SetupPostersProvider posters={bandPosters(bandMedia((name) => homeMedia(name)))}>
+        <ProtectedLayoutClient>{children}</ProtectedLayoutClient>
+      </SetupPostersProvider>
+    </AppText>
   );
 }

@@ -205,22 +205,24 @@ def test_a_channel_with_no_handle_goes_by_its_title(client, db, mock_http):
     assert r.status_code == 200 and r.json()["platform_username"] == "Janet Studio"
 
 
-@pytest.mark.parametrize("title, handle, username, shown", [
-    ("A", "@janetstudio", "janetstudio", "janetstudio"),
-    ("🔥", "@janetstudio", "janetstudio", "janetstudio"),
-    ("A", None, CHANNEL, CHANNEL),
-    ("Janet Studio", "@___", "Janet Studio", "Janet Studio"),
-    ("YouTube", "@janetstudio", "janetstudio", "janetstudio"),
-    (" youtube", None, CHANNEL, CHANNEL),
-])
-def test_a_name_no_text_can_be_told_from_is_never_stored(client, db, mock_http, title, handle, username, shown):
+def test_a_name_no_text_can_be_told_from_is_never_stored(client, db, mock_http):
     """So no chat, AI app, label or webhook can carry it."""
     user = _owner(db)
     mock_http.post(yt.TOKEN_URL).mock(return_value=httpx.Response(200, json=_grant()))
-    mock_http.get(yt.CHANNELS_URL).mock(return_value=httpx.Response(200, json=_channel(title=title, customUrl=handle)))
-    assert _callback(client, auth_headers(user)).status_code == 200
-    row = db.query(SocialConnection).filter_by(user_id=user.id, platform="youtube").one()
-    assert (row.platform_username, row.platform_display_name) == (username, shown)
+    for title, handle, username, shown in (
+        ("A", "@janetstudio", "janetstudio", "janetstudio"),
+        ("🔥", "@janetstudio", "janetstudio", "janetstudio"),
+        ("A", None, CHANNEL, CHANNEL),
+        ("Janet Studio", "@___", "Janet Studio", "Janet Studio"),
+        ("YouTube", "@janetstudio", "janetstudio", "janetstudio"),
+        (" youtube", None, CHANNEL, CHANNEL),
+    ):
+        mock_http.get(yt.CHANNELS_URL).mock(return_value=httpx.Response(200, json=_channel(title=title, customUrl=handle)))
+        assert _callback(client, auth_headers(user)).status_code == 200
+        row = db.query(SocialConnection).filter_by(user_id=user.id, platform="youtube").one()
+        assert (row.platform_username, row.platform_display_name) == (username, shown)
+        db.delete(row)
+        db.commit()
 
 
 def _refuse_limit(*args, **kwargs):

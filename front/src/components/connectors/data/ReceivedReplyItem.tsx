@@ -64,7 +64,7 @@ function TimeLink({
         rel="noopener noreferrer"
         aria-label={`${openOnLabel(intl, platform)} (${when})`}
         className={cn(
-          "shrink-0 whitespace-nowrap text-xs text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline",
+          "tap-target shrink-0 whitespace-nowrap text-xs text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline",
           className,
         )}
       >
@@ -125,7 +125,7 @@ export function ReceivedParentLine({
         target="_blank"
         rel="noopener noreferrer"
         data-testid="received-reply-parent"
-        className={`${className} transition-colors hover:text-foreground`}
+        className={`${className} transition-colors hover:text-foreground pointer-coarse:-mb-2.5 pointer-coarse:mt-0.5 pointer-coarse:py-2.5`}
       >
         {content}
       </a>

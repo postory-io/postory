@@ -7,6 +7,7 @@ import { PlatformAvatar } from "@/components/ui/platform-avatar"
 import { PlatformBadge } from "@/components/ui/platform-badge"
 import { ThreadPreview } from "@/components/post/ThreadPreview"
 import { NetworkCardSurface, NetworkPostCard } from "@/components/post/network-card/NetworkPostCard"
+import { MediaAskAction } from "@/components/post/network-card/MediaAsk"
 import { accountAuthor } from "@/components/post/network-card/oneAccount"
 import { isCardPlatform } from "@/components/post/network-card/types"
 import { PostTypePicker } from "@/components/post/PostTypePicker"
@@ -41,7 +42,10 @@ export function ComposerPreviewPane({ c }: { c: ComposerView }) {
     effectivePartsFor, canonicalParts, newPostMedia, threadMedia, threadInitialParts, settingsForConnection,
     firstComment, firstCommentDelaySeconds, commentOverrides, publishPrefs, ensurePublishPrefs, user,
     newPostIsGhost, initialPost, patchConnectionPlatformSettings, channelStateOf,
+    setMode, assistantBusy, mediaDisabledForGhost, isPreparingMediaDraft, mediaIsUploading, openMediaMenu,
   } = c
+  // Where the editor's Media menu is shut, or a file is already on its way, the empty frame's ask is no button (a Set keeps no media).
+  const mediaShut = setMode || assistantBusy || mediaDisabledForGhost || isPreparingMediaDraft || mediaIsUploading
   const accounts = variantConnectors.length > 0 ? variantConnectors : composerConnector ? [composerConnector] : []
   // All channels previews the first; a channel's tab previews that channel.
   const connector = accounts.find((item) => item.id === activeCopyTarget) ?? accounts[0] ?? null
@@ -121,7 +125,7 @@ export function ComposerPreviewPane({ c }: { c: ComposerView }) {
                 { handle: accountLabel(item), network: networkName(item.platform) },
               )}
               className={cn(
-                "inline-flex rounded-full transition-opacity cursor-pointer",
+                "tap-target inline-flex rounded-full transition-opacity cursor-pointer",
                 item.id !== connector?.id && "opacity-60 hover:opacity-100",
               )}
             >
@@ -168,22 +172,24 @@ export function ComposerPreviewPane({ c }: { c: ComposerView }) {
       )}
       {connector && network && isCardPlatform(connector.platform) && (look === "media_first" || !empty) ? (
         // Media leads on a media-first network: its empty frame says what to add, before any text.
-        <NetworkCardSurface>
-          <NetworkPostCard
-            post={{
-              platform: connector.platform,
-              author: accountAuthor(connector),
-              parts,
-              // No counts of our own making: the icons alone until it is out.
-              stats: null,
-              time: formatMessage({ id: "network_card.time_now", defaultMessage: "now" }),
-              postType,
-              postTypeLabel: typeName,
-              settings: values,
-              choiceLabel,
-            }}
-          />
-        </NetworkCardSurface>
+        <MediaAskAction onAdd={mediaShut ? null : openMediaMenu}>
+          <NetworkCardSurface>
+            <NetworkPostCard
+              post={{
+                platform: connector.platform,
+                author: accountAuthor(connector),
+                parts,
+                // No counts of our own making: the icons alone until it is out.
+                stats: null,
+                time: formatMessage({ id: "network_card.time_now", defaultMessage: "now" }),
+                postType,
+                postTypeLabel: typeName,
+                settings: values,
+                choiceLabel,
+              }}
+            />
+          </NetworkCardSurface>
+        </MediaAskAction>
       ) : empty ? (
         <p className="text-xs text-muted-foreground">
           {formatMessage({ id: "composer.preview.empty", defaultMessage: "Start writing to see the preview." })}

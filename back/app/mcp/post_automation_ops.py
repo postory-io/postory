@@ -41,6 +41,11 @@ _X_DUPLICATE_TEXT = (
     "X refuses a post identical to a recent one from the same account, so a copy on X may be refused."
 )
 
+_REPEAT_PAUSED_TEXT = (
+    "The repeat is set but paused: its latest copy (`paused_by_post_id`) is a draft that is not scheduled. "
+    "Schedule, archive or delete that draft and the next copies follow."
+)
+
 
 def _iso(value) -> Optional[str]:
     if value is None:
@@ -65,6 +70,7 @@ def _repeat_body(user, state) -> dict:
         "next_occurrence_at": _iso(state.next_occurrence_at),
         "next_occurrence_at_local": _local(user, state.next_occurrence_at),
         "source_post_id": str(state.source_post_id) if state.source_post_id else None,
+        "paused_by_post_id": str(state.paused_by_post_id) if state.paused_by_post_id else None,
     }
     if state.warnings:
         body["warnings"] = [
@@ -337,7 +343,7 @@ def set_repeat(caller, post_id: UUID, interval: str, until: Optional[datetime]) 
             except CodedHTTPException as exc:
                 db.rollback()
                 raise _repeat_refusal(db, caller, user, post, exc) from None
-            message = "The post repeats."
+            message = "The post repeats." if state.paused_by_post_id is None else _REPEAT_PAUSED_TEXT
         return {"post_id": str(post.id), "repeat": _repeat_body(user, state), "message": message}
     finally:
         db.close()

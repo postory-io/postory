@@ -54,7 +54,7 @@ LIBRARY_KEYS = (
     "v", "widget", "mode", "files", "folders", "folder", "q", "total", "has_more", "more",
     "over_limit", "link", "generate",
 )
-SAVED_KEYS = ("v", "widget", "mode", "file", "duplicate", "link")
+SAVED_KEYS = ("v", "widget", "mode", "file", "duplicate", "link", "temporary")
 MEDIA_KEYS = ("v", "widget", "mode", "source_url", "source_host", "media_index")
 
 
@@ -170,10 +170,13 @@ def _destination(value: Any) -> Optional[dict]:
 
 
 def saved_payload(tool: str, body: dict, arguments: Optional[dict]) -> Optional[dict]:
-    """``save_media_to_library`` → the one file, where it is filed."""
+    """``save_media_to_library`` → the one file, where it is filed; a video's still nobody kept is in no library
+    (``temporary``: no link there)."""
     tile = _tile(body.get("asset"))
     if tile is None:
         return None
+    if body["asset"].get("temporary") is True:
+        return {**_base("saved"), "file": tile, "duplicate": False, "temporary": True}
     return {**_base("saved"), "file": tile, "duplicate": body.get("duplicate") is True,
             "link": links.media_library_url()}
 

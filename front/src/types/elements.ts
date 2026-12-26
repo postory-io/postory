@@ -19,7 +19,7 @@ export interface ElementFile {
 /** What an element is, which says how a chat, an image or a video uses it (back/app/models/element.py). */
 export type ElementCategory = "character" | "prop" | "location" | "brand" | "voice" | "other";
 
-export const ELEMENT_CATEGORIES: readonly ElementCategory[] = ["character", "prop", "location", "brand", "voice", "other"];
+export const ELEMENT_CATEGORIES: readonly ElementCategory[] = ["brand", "prop", "character", "location", "voice", "other"];
 
 /** The categories that take photos only (back/app/models/element.py PHOTO_ONLY): the models take who or what is
  *  in a picture from photos, a reference video carries motion. */

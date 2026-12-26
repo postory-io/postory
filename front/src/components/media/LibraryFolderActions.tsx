@@ -31,7 +31,7 @@ interface LibraryFolderMenuProps {
   onLayerOpenChange?: (open: boolean) => void
 }
 
-/** A folder row's Rename / Delete menu, as a chat row's in the Studio panel (shown on hover, focus and phones). */
+/** A folder row's Rename / Delete menu, as a chat row's in the Studio panel (shown on hover, focus, phones and touch screens). */
 export function LibraryFolderMenu({ folder, inverted, onRename, onDelete, onLayerOpenChange }: LibraryFolderMenuProps) {
   const intl = useIntl()
   const [open, setOpen] = useState(false)
@@ -51,14 +51,14 @@ export function LibraryFolderMenu({ folder, inverted, onRename, onDelete, onLaye
           data-testid="library-folder-menu"
           aria-label={intl.formatMessage({ id: "media_library.folder_actions", defaultMessage: "Folder actions for {name}" }, { name: folder.name })}
           className={cn(
-            "absolute top-1/2 right-1 size-7 -translate-y-1/2 rounded-[8px] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 max-md:opacity-100",
+            "absolute top-1/2 right-1 size-7 -translate-y-1/2 rounded-[8px] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 max-md:opacity-100 [@media(hover:none)]:opacity-100",
             inverted ? "text-background hover:bg-background/15 hover:text-background" : "text-dim hover:bg-foreground/[0.08] hover:text-foreground",
           )}
         >
           <MoreHorizontal className="size-4" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      <DropdownMenuContent align="start" collisionPadding={12}>
         <DropdownMenuItem onSelect={() => onRename(folder)}>
           <Pencil className="size-4" aria-hidden />
           {intl.formatMessage({ id: "media_library.rename_folder", defaultMessage: "Rename" })}

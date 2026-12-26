@@ -11,6 +11,7 @@ import { renderWithProviders, screen, userEvent, waitFor } from "@/test/render";
 import { setPathname } from "@/test/setup";
 import { stubLocation } from "@/test/fakes/browser";
 
+import { PageLanguages } from "./PageLanguages";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useAccountLanguage } from "./useAccountLanguage";
 
@@ -33,6 +34,8 @@ async function choose(name: string) {
 }
 
 describe("LanguageSwitcher", () => {
+
+
 
   it("saves it to the account and redraws an app page in place, what was typed still there", async () => {
     const location = stubLocation("http://localhost/calendar");

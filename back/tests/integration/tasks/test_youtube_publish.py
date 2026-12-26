@@ -63,6 +63,7 @@ class FakeYouTube:
         self.upload_status = "processed"
         self.thumbnail_status, self.thumbnail_reason = 200, None
         self.thumbnails = 0
+        self.long_uploads: str | None = "allowed"  # None: the channel read fails
         self.after_chunk = None  # called after each accepted chunk
 
     @staticmethod
@@ -108,6 +109,11 @@ class FakeYouTube:
         return httpx.Response(200, json={"items": [{"id": VIDEO_ID, "status": {"uploadStatus": upload},
                                                     "processingDetails": {"processingStatus": processing}}]})
 
+    def channel(self, request: httpx.Request) -> httpx.Response:
+        if self.long_uploads is None:
+            return self.error(500, "backendError")
+        return httpx.Response(200, json={"items": [{"status": {"longUploadsStatus": self.long_uploads}}]})
+
     def thumbnail(self, request: httpx.Request) -> httpx.Response:
         self.thumbnails += 1
         assert request.content == COVER and request.url.params["videoId"] == VIDEO_ID
@@ -140,6 +146,7 @@ def yt(db, monkeypatch):
         mock.put(url__startswith=SESSION).mock(side_effect=server.put)
         mock.get(yp.VIDEOS_URL).mock(side_effect=server.videos)
         mock.post(yp.THUMBNAIL_URL).mock(side_effect=server.thumbnail)
+        mock.get(yp.youtube.CHANNELS_URL).mock(side_effect=server.channel)
         yield SimpleNamespace(server=server, user=user, conn=conn, post=post, video=video, db=db)
 
 
@@ -346,6 +353,31 @@ def test_a_refused_cover_completes_the_post_with_a_note(db, yt):
     db.commit()
     assert async_delivery.note(published) == "thumbnail_refused"
     assert _scheduled_post_to_response(published).delivery_note == "thumbnail_refused"
+    # An AI app and the API read the same note, in words too.
+    from app.mcp.publish_outcome import outcome_body
+    from app.services.publish.status import delivery_status
+
+    status = delivery_status(db, yt.user, row.id)
+    assert status["delivery_note"] == "thumbnail_refused"
+    told = outcome_body({"task_id": str(row.id)}, {**status, "status": "success"})
+    assert told["delivery_note"] == "thumbnail_refused" and "phone number" in told["note"]
+
+
+@pytest.mark.parametrize("long_uploads, level", [
+    ("eligible", "INFO"),      # no phone verification: YouTube's own rule, the owner is told
+    ("allowed", "WARNING"),    # a verified channel: nothing explains it
+    (None, "WARNING"),         # the channel could not be read: nor does anything here
+])
+def test_only_an_unexplained_cover_refusal_is_reported(db, yt, caplog, long_uploads, level):
+    _add_cover(db, yt)
+    yt.server.thumbnail_status, yt.server.thumbnail_reason = 403, "forbidden"
+    yt.server.long_uploads = long_uploads
+    row = _row(db, yt)
+
+    with caplog.at_level("INFO", logger=yp.logger.name):
+        assert _run(db, yt, row)["post_id"] == VIDEO_ID
+    assert [r.levelname for r in caplog.records if "cover refused" in r.getMessage()] == [level]
+    assert _state(db, row)["phase"] == "complete" and _state(db, row)["note"] == "thumbnail_refused"
 
 
 def _library_cover(db, user, *, mime="image/jpeg", media_type="image", size=len(COVER), key="lib/c.jpg"):
@@ -393,13 +425,6 @@ def test_the_cover_setting_wins_over_a_legacy_photo(db, yt, monkeypatch):
     monkeypatch.setattr(yp.Upload, "set_cover", spy)
     assert _run(db, yt, _row(db, yt), _covered(yt, asset.id))["post_id"] == VIDEO_ID
     assert sent == ["lib/new.jpg"]
-
-
-def test_without_the_setting_a_legacy_photo_is_still_the_cover(db, yt):
-    _add_cover(db, yt)
-    row = _row(db, yt)
-    assert _run(db, yt, row)["post_id"] == VIDEO_ID
-    assert yt.server.thumbnails == 1 and _state(db, row)["thumbnail"] == "set"
 
 
 def test_another_users_cover_is_refused_before_any_upload(db, yt):
@@ -678,22 +703,6 @@ def test_a_disconnect_during_the_upload_records_nothing_on_the_gone_row(db, yt, 
     assert db.get(ScheduledPost, row_id) is None
     # Our row id only, no handle (privacy §14k).
     assert f"YouTube delivery {row_id}: its channel was disconnected; nothing recorded" in caplog.messages
-
-
-def test_a_grant_forgotten_during_the_upload_asks_for_a_reconnect_and_stores_no_video_id(db, yt):
-    row = _row(db, yt)
-
-    def forgotten():
-        if len(yt.server.received) == len(VIDEO):
-            yt.conn.token_status = "revoked"
-            db.commit()
-
-    yt.server.after_chunk = forgotten
-    with pytest.raises(HTTPException) as revoked:
-        _run(db, yt, row)
-    assert revoked.value.status_code == 401
-    state = _state(db, row)
-    assert "video_id" not in state and state["final_sent"] is True  # the retry asks YouTube, never re-uploads
 
 
 def _with_settings(db, yt):

@@ -371,6 +371,7 @@ import app.tasks.images  # noqa: F401, E402
 import app.tasks.videos  # noqa: F401, E402
 import app.tasks.video_notes  # noqa: F401, E402
 import app.tasks.connector_revoke  # noqa: F401, E402
+import app.tasks.tool_connector_revoke  # noqa: F401, E402
 import app.tasks.youtube_data  # noqa: F401, E402
 
 for _module in edition_parts.TASK_MODULES:

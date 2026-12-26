@@ -13,17 +13,15 @@ const descriptors = [
   ...Object.values(PANEL_WORDS),
 ]
 
-/** Every `<platform>.<field>` and enum value a catalog's settings schemas declare, but the ones the
- *  creator picks on TikTok's review screen alone (`x-postory-creator-preview`): it has their words. */
+/** Every `<platform>.<field>` and enum value a catalog's settings schemas declare. */
 function schemaCodes(catalog: NetworksCatalog): { fields: string[]; options: string[] } {
   const fields: string[] = []
   const options: string[] = []
   for (const network of catalog.networks) {
     const properties = (network.settings_schema.properties ?? {}) as Record<
-      string, { enum?: string[]; items?: { enum?: string[] }; "x-postory-creator-preview"?: boolean }
+      string, { enum?: string[]; items?: { enum?: string[] } }
     >
     for (const [name, property] of Object.entries(properties)) {
-      if (property["x-postory-creator-preview"]) continue
       fields.push(`${network.platform}.${name}`)
       for (const value of property.enum ?? property.items?.enum ?? []) options.push(`${network.platform}.${name}=${value}`)
     }

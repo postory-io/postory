@@ -27,9 +27,9 @@ function validate(opts: { ids: string[]; parts: PartInput[]; media: PostMedia[];
     threadMedia: isThread ? opts.media : [], newPostMedia: isThread ? [] : opts.media, newPostUploads: [],
     selectedPublishAccounts: new Set(opts.ids), selectedScheduleAccounts: new Set(opts.ids),
     contentOverrides: {}, partsOverrides: {}, activeCopyTarget: "shared",
-    settingsForConnection: () => DEFAULT_PLATFORM_SETTINGS,
+    settingsForConnection: () => DEFAULT_PLATFORM_SETTINGS, lastPending: () => false,
     schedules: Object.fromEntries(opts.ids.map((id) => [id, { date: "2099-01-01", time: "10:00" }])),
-    existingRows: {}, scheduleModeForAccount: () => "auto", variantConnectionIds: new Set(opts.ids),
+    existingRows: {}, scheduleModeForAccount: () => "auto", postConnectionIds: new Set(opts.ids), variantConnectionIds: new Set(opts.ids),
     canonicalParts: () => opts.parts, effectivePartsFor: () => opts.parts,
     firstComment: "", commentOverrides: {}, initialPost: opts.initialPost,
   } as unknown as ComposerAssistantScopeStage

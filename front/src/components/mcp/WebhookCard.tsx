@@ -97,7 +97,8 @@ export function WebhookCard({
             onCancel={() => setEditing(false)}
           />
         ) : (
-          <div className="flex flex-col gap-3 @[34rem]:flex-row @[34rem]:items-start @[34rem]:justify-between">
+          // Six buttons take 560px: beside them on a tablet the address broke into one word a line.
+          <div className="flex flex-col gap-3 @3xl:flex-row @3xl:items-start @3xl:justify-between">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <WebhookIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

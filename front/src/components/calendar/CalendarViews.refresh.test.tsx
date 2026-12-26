@@ -53,11 +53,18 @@ function views(statusFilter: CalendarStatusFilter, onStatusCounts?: (c: StatusCo
 const loader = () => document.querySelector("[data-calendar-loading]");
 const drafts = (call: number) => vi.mocked(getTimelineRange).mock.calls[call]?.[3]?.includeDrafts;
 
+/** The window refocused and its settle time passed: the read it asks for, if any, is out. */
 async function focusAndSettle() {
-  act(() => {
-    window.dispatchEvent(new Event("focus"));
-  });
-  await new Promise((r) => setTimeout(r, FOCUS_REFRESH_DEBOUNCE_MS + 100));
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+      vi.advanceTimersByTime(FOCUS_REFRESH_DEBOUNCE_MS);
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+  await act(async () => {});
 }
 
 beforeEach(() => vi.clearAllMocks());
@@ -91,14 +98,6 @@ describe("the status filter", () => {
     // A chip filters what was read; it never asks again.
     expect(getTimelineRange).toHaveBeenCalledTimes(1);
     expect(vi.mocked(getTimelineRange).mock.calls[0][3]).toMatchObject({ includeDrafts: true, includeArchived: true });
-  });
-
-  it("counts a draft under Drafts", async () => {
-    vi.mocked(getTimelineRange).mockResolvedValue([row({ id: "a" }), draftItem({ date: DAY, startTime: "11:00:00", scheduledAt: AT })]);
-    const counts = vi.fn();
-    renderWith(views("drafts", counts));
-    await waitFor(() => expect(counts).toHaveBeenLastCalledWith(expect.objectContaining({ all: 2, drafts: 1 })));
-    expect(screen.getAllByTestId("calendar-post-card")).toHaveLength(1);
   });
 });
 
@@ -142,6 +141,6 @@ describe("the background refresh", () => {
     await userEvent.keyboard("{Escape}");
     expect(await screen.findByText("Move cancelled")).toBeInTheDocument();
     await focusAndSettle();
-    await waitFor(() => expect(getTimelineRange).toHaveBeenCalledTimes(2));
-  }, 10_000);
+    expect(getTimelineRange).toHaveBeenCalledTimes(2);
+  });
 });

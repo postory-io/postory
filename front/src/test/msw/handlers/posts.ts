@@ -51,15 +51,11 @@ export function postHandlers({ posts = [], nextCursor = null }: PostHandlerOptio
     http.get(api("/api/posts/:id/review-request"), () => HttpResponse.json({ request: null })),
     // No repeat saved: the composer reads it for every post it opens.
     http.get(api("/api/posts/:id/repeat"), ({ params }) => HttpResponse.json({
-      post_id: String(params.id), interval: null, until: null, next_occurrence_at: null, source_post_id: null, warnings: [],
+      post_id: String(params.id), interval: null, until: null, next_occurrence_at: null, source_post_id: null, paused_by_post_id: null, warnings: [],
     })),
     http.post(api("/api/posts/:id/duplicate"), () => HttpResponse.json(backendPost(), { status: 201 })),
     http.post(api("/api/posts/session-shadow"), () => HttpResponse.json({ db_post_id: uuid() })),
     http.post(api("/api/posts/from-session"), () => HttpResponse.json(backendPost(), { status: 201 })),
-    http.post(api("/api/posts/customize"), async ({ request }) => {
-      const body = (await request.json()) as { content?: string };
-      return HttpResponse.json({ content: body.content ?? "customized" });
-    }),
     ...postMediaHandlers(),
   ];
 }

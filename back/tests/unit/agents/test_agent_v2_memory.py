@@ -4,6 +4,7 @@ trims the oldest turns when a summary failed. No model is called: the summarizer
 
 from __future__ import annotations
 
+import logging
 from typing import AsyncGenerator
 
 import pytest
@@ -12,6 +13,7 @@ from google.adk.events.event import Event
 from google.adk.events.event_actions import EventActions, EventCompaction
 from google.adk.flows.llm_flows.context._contents import _get_contents
 from google.adk.models.base_llm import BaseLlm
+from google.adk.models.lite_llm import LiteLlm
 from google.adk.models.llm_request import LlmRequest
 from google.adk.models.llm_response import LlmResponse
 from google.adk.sessions import InMemorySessionService
@@ -22,6 +24,10 @@ from app.agents.graph.agent_v2.memory import (
     COMPACTION_TOKENS, KEEP_EVENTS, MIN_FOLD_CHARS, compaction_config, foldable_chars, trim_oldest_turns,
 )
 from app.agents.graph.agent_v2.workflow import CHAT_AGENT_NAME, create_chat_agent
+from app.agents.model_config import fast_model
+
+#: The chat's graph runs on a catalogue row.
+pytestmark = pytest.mark.usefixtures("model_rows")
 
 SUMMARY = "Conversation language: English. The user wants three posts about cat adoption."
 
@@ -65,6 +71,7 @@ def _config(threshold: int, keep: int, min_chars: int = 0):
 
 def test_the_v2_app_compacts_by_tokens_with_our_summarizer():
     config = compaction_config()
+    assert config.summarizer._llm.model == fast_model().model      # the cheap one, whatever the chat runs on
     assert (config.token_threshold, config.event_retention_size) == (COMPACTION_TOKENS, KEEP_EVENTS) == (30_000, 20)
     assert config.compaction_interval is None and config.overlap_size is None      # no sliding window
     assert "{conversation_history}" in config.summarizer._prompt_template
@@ -124,6 +131,10 @@ def test_what_a_later_request_drops_is_not_worth_a_summary():
         role="model", parts=[types.Part(text="t" * 9_000, thought=True), types.Part(text="ok")]))
     assert foldable_chars([result("use_skill", {"text": "s" * 40_000}), thought]) == 2
     assert foldable_chars([result("get_my_posts", {"posts": "p" * 5_000})]) > 5_000   # a read is replayed
+    batch = Event(author=CHAT_AGENT_NAME, invocation_id="i0", timestamp=1.0, content=types.Content(role="model", parts=[
+        types.Part(function_call=types.FunctionCall(id="c", name="apply_actions", args={"message": "b" * 5_000}))]))
+    assert foldable_chars([batch, result("apply_actions", {"status": "ok"})]) > 5_000   # so is an accepted batch
+    assert foldable_chars([batch, result("apply_actions", {"status": "error"})]) == 0
 
 
 def test_the_summary_is_never_a_chat_message():
@@ -154,3 +165,21 @@ def test_the_backstop_drops_the_oldest_whole_turns_and_keeps_this_one():
     small = LlmRequest(contents=[head, *turns[:2], now])
     trim_oldest_turns(None, small)
     assert len(small.contents) == 4                                                 # under the limit: untouched
+
+
+async def test_the_summary_line_names_the_model_and_the_route_that_answered(monkeypatch, caplog):
+    async def answer(self, llm_request, stream=False):
+        yield LlmResponse(
+            content=types.Content(role="model", parts=[types.Part(text="Conversation language: English")]),
+            usage_metadata=types.GenerateContentResponseUsageMetadata(
+                prompt_token_count=900, cached_content_token_count=600, candidates_token_count=40))
+
+    monkeypatch.setattr(LiteLlm, "generate_content_async", answer)
+    events = [Event(author="user", invocation_id="i1",
+                    content=types.Content(role="user", parts=[types.Part(text="hi")]))]
+
+    with caplog.at_level(logging.INFO, logger="app.agents.graph.agent_v2.memory"):
+        assert await compaction_config(min_chars=0).summarizer.maybe_summarize_events(events=events)
+
+    line = next(r.getMessage() for r in caplog.records if "agent=memory_summary" in r.getMessage())
+    assert f"model={fast_model().model} route=openrouter/" in line and "cached=600" in line

@@ -10,6 +10,7 @@ import { InstagramCard } from "./InstagramCard"
 import { LinkedInCard } from "./LinkedInCard"
 import { MastodonCard } from "./MastodonCard"
 import { PinterestCard } from "./PinterestCard"
+import { SnapchatCard } from "./SnapchatCard"
 import { TelegramCard } from "./TelegramCard"
 import { ThreadsCard } from "./ThreadsCard"
 import { TikTokCard } from "./TikTokCard"
@@ -32,6 +33,7 @@ export const NETWORK_CARDS: Record<CardPlatform, ComponentType<NetworkCardProps>
   facebook: FacebookCard,
   tiktok: TikTokCard,
   pinterest: PinterestCard,
+  snapchat: SnapchatCard,
   google_business: GoogleBusinessCard,
   mastodon: MastodonCard,
   telegram: TelegramCard,

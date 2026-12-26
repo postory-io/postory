@@ -59,6 +59,14 @@ export function LocalAiSettings() {
   const { user, refreshUser } = useAuth();
   const [saving, setSaving] = useState(false);
   const flags = user?.local_subscriptions;
+  // The server's own words are English; one it adds before we have its line here shows them.
+  const about: Record<string, string> = {
+    claude: intl.formatMessage({ id: "settings.local_ai.about.claude", defaultMessage: "Chat, post writing and web search with Claude Opus, Sonnet and Haiku, through Claude Code. Needs Claude Pro or Max." }),
+    codex: intl.formatMessage({ id: "settings.local_ai.about.codex", defaultMessage: "Chat, post writing, web search and ChatGPT Images, through OpenAI Codex. Needs ChatGPT Plus or Pro." }),
+    grok: intl.formatMessage({ id: "settings.local_ai.about.grok", defaultMessage: "Chat, post writing, Grok Imagine pictures and video, through Grok Build. No web search. Needs SuperGrok or X Premium+." }),
+    gemini: intl.formatMessage({ id: "settings.local_ai.about.gemini", defaultMessage: "Chat, post writing and Nano Banana pictures, through Google Antigravity. No web search. Needs a Google AI plan." }),
+    ollama: intl.formatMessage({ id: "settings.local_ai.about.ollama", defaultMessage: "Chat, post writing and editing on the models your own Ollama server runs, on this computer or another one. Text only; the agent needs a model with tools." }),
+  };
   const providers = localAiProviders(user);
   // Only a subscription has an account: an Ollama server is set in its own form (`OllamaSettings`).
   const accounts = useSubscriptionAccounts(providers.filter(({ key, transport }) => flags?.[key] === true && transport !== "ollama").map(({ key }) => key).join(","));
@@ -92,7 +100,7 @@ export function LocalAiSettings() {
                 {createElement(getSubscriptionProviderIcon(key), { className: "mt-0.5 size-5 shrink-0", "aria-hidden": true })}
                 <div className="min-w-0 flex-1 space-y-1">
                   <label htmlFor={`local-ai-${key}`} className="block text-sm font-medium">{name}</label>
-                  <p id={`local-ai-${key}-about`} className="text-sm text-muted-foreground">{description}</p>
+                  <p id={`local-ai-${key}-about`} className="text-sm text-muted-foreground">{about[key] ?? description}</p>
                   {on && transport === "ollama" && <OllamaSettings />}
                   {on && transport !== "ollama" && accounts && <AccountLine provider={key} name={name} account={accounts.find((a) => a.key === key)} />}
                 </div>

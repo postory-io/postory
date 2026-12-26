@@ -11,7 +11,7 @@ import uuid
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String, Text, func
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -30,6 +30,11 @@ class TelegramConnection(Base):
     """
 
     __tablename__ = "telegram_connections"
+    # One bot connection a user: the constraint and the index, as the migration built both.
+    __table_args__ = (
+        UniqueConstraint("user_id", name="telegram_connections_user_id_key"),
+        Index("ix_telegram_connections_user_id", "user_id"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
@@ -38,8 +43,6 @@ class TelegramConnection(Base):
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
-        unique=True,
-        index=True,
     )
     chat_id: Mapped[int] = mapped_column(
         BigInteger, nullable=False, index=True

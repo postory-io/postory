@@ -82,6 +82,12 @@ function LinkedInCallbackInner() {
       const { entryPoint, returnPath } = leave();
 
       if (error) {
+        // As the connect modal reports it: the backend never sees a denial.
+        captureWhenReady("oauth_connect_failed", {
+          platform: "linkedin",
+          entry_point: entryPoint,
+          reason: "denied",
+        });
         queueMicrotask(() => setStatus("error"));
         toast.error(
           intl.formatMessage({ id: "connectors.connect.denied", defaultMessage: "Authorization was denied" }),
@@ -91,6 +97,11 @@ function LinkedInCallbackInner() {
       }
 
       if (!code || !state) {
+        captureWhenReady("oauth_connect_failed", {
+          platform: "linkedin",
+          entry_point: entryPoint,
+          reason: "no_callback_data",
+        });
         queueMicrotask(() => setStatus("error"));
         toast.error(
           intl.formatMessage({
@@ -123,9 +134,9 @@ function LinkedInCallbackInner() {
       }
 
       connectLinkedIn(code, state, entryPoint)
-        .then(() => {
+        .then((connection) => {
           // social_account_connected is fired server-side from POST /accounts/linkedin/callback.
-          broadcastOAuthDone(payload.type, nonce);
+          broadcastOAuthDone(payload.type, nonce, connection.id);
           toast.success(
             intl.formatMessage({
               id: "accounts.linkedin_callback.connected",

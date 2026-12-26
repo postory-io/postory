@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 # The chat's agent model (Gemini Helium, no fallback) at the router's low effort:
 # the router alone
 # decides the reply language (constants.py).
-ROUTER_MODEL = chat_agent_model(ROUTER_MODEL_EFFORT, tier="fast")  # the fast tier on a local subscription
+ROUTER_MODEL = chat_agent_model(ROUTER_MODEL_EFFORT)
 
 
 # The classifier intents.

@@ -25,24 +25,31 @@ chat, ``caller.in_app``, only the 2 minutes: ``far_bound``), the same content/me
 runs (``services/publish/retime.validate_retime``) and the per-account pace for
 the NEW time with this row itself left out — ``exclude_post_id`` drops every
 undelivered row of that post on that account, which is exactly the row being
-moved. The batch's earlier items count, as they do for ``schedule``. **Which
-pace** is ``pace_ops.require_pace_for``'s call: a queued reply is held to the
-reply floor and reply cap, everything else to the post gap and post cap.
+moved. A batch is paced as one set (:func:`_settle_pace`): the old times of all
+the rows it moves are left out and its earlier items count at their new ones, so
+a whole day shifts an hour and two posts swap times. **Which pace** is
+``pace_ops.require_pace_for``'s call: a queued reply is held to the reply floor
+and reply cap, everything else to the post gap and post cap.
 
 **Apply** takes the locks in the order ``services/scheduled_posts_write.py`` declares —
-account pace lock, then the advisory delivery lock, then the row lock — re-reads
-the row, refuses if its status, mode or time moved since the check
-(``delivery_changed``), re-checks the pace and writes the one column. Nothing
-commits between the first lock and that write, and a refusal raises before the
-commit, so the caller's rollback releases every lock (no lock outlives a refusal,
-see db_locks.py).
+account pace lock, then the advisory delivery locks sorted by post, then the row
+locks — re-reads each row, refuses the one whose status, mode or time moved since
+the check (``delivery_changed``), settles the pace again and writes the one column
+of every row that passes, in one commit: written one by one, a row refused midway
+would leave its siblings inside the gap. With nothing to write it rolls back, so no
+lock outlives a refusal (see db_locks.py).
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Optional
+
 from sqlalchemy.orm import lazyload
 
 from app.mcp import delivery_ops, identity, pace_ops, reply_target_ops
+from app.mcp.bulk_drafts_ops import _refusals
 from app.mcp.common import (
     iso,
     paused_owned_connection,
@@ -73,6 +80,13 @@ _OTHER_ACCOUNT = (
 )
 
 
+def _other_account(connection, account: dict) -> McpFailure:
+    return McpFailure(
+        _OTHER_ACCOUNT, code="invalid_argument",
+        handle=connection.platform_username, batch_handle=account["handle"],
+    )
+
+
 def batch_connection(db, caller, sp, account: dict, missing: McpFailure):
     """``sp``'s connection for a cancel or reschedule batch item.
 
@@ -94,10 +108,7 @@ def batch_connection(db, caller, sp, account: dict, missing: McpFailure):
     if connection is None:
         raise missing
     if account and connection.id != account["id"]:
-        raise McpFailure(
-            _OTHER_ACCOUNT, code="invalid_argument",
-            handle=connection.platform_username, batch_handle=account["handle"],
-        )
+        raise _other_account(connection, account)
     return connection
 
 
@@ -165,18 +176,6 @@ def _require_movable(sp) -> None:
         )
 
 
-def _require_creator_confirmation(user, sp, connection, at) -> None:
-    """TikTok's creator confirms each delivery for one account, content and TIME
-    (``publish/tiktok_consent``): moved in place, it would be refused when due
-    (``tiktok_preview_changed``) and never go out. So the new time is confirmed on
-    its preview page, as on the web (``scheduled_posts_write``); the queued one
-    stands until then."""
-    if connection.platform == "tiktok":
-        from app.services.publish.tiktok_consent import preview_required
-
-        raise preview_required(user, sp.post_id, connection, at)
-
-
 def _instant(sp, at, text: str) -> pacing.Instant:
     """This batch's own uncommitted re-time, on the lane ``sp.post`` is on.
 
@@ -198,14 +197,24 @@ def _texts(sp) -> list[str]:
     return delivery_ops._delivery_parts(sp)
 
 
-def check(db, caller, user, item, batch, seen, account) -> dict:
-    """Check one re-time. Raises the item's refusal, or returns what
-    :func:`apply` writes."""
-    from app.services.publish import check_mcp_horizon, far_bound
+@dataclass(eq=False)
+class _Move:
+    """One re-time that passed every check but the pace."""
+
+    sp: Any
+    connection: Any
+    at: datetime
+    texts: list[str]
+    #: A Studio move to a time the user wrote is warned (``pace_ops.pace_for``).
+    pace_warning: Optional[dict] = None
+
+
+def _ready(db, caller, user, item, seen, account) -> _Move:
+    """Every check of one re-time but the pace. Raises the item's refusal."""
+    from app.services.publish import far_bound, mcp_time
     from app.services.publish.retime import validate_retime
 
-    at = item["scheduled_at"]
-    check_mcp_horizon(at, far=far_bound(caller))
+    at = mcp_time(item["scheduled_at"], far=far_bound(caller))
     sp, connection = _row(db, caller, user, item["scheduled_post_id"], account=account)
     if sp.id in seen:
         raise McpFailure(
@@ -215,80 +224,181 @@ def check(db, caller, user, item, batch, seen, account) -> dict:
     # The reply gate inside `validate_retime` raises an HTTPException for its web
     # caller; without this the agent hears `conflict` instead of
     # `reply_target_answered` / `reply_target_taken`. The reply CAP is a pace
-    # refusal on the reply lane (`reply_daily_limit`, raised just below).
+    # refusal on the reply lane (`reply_daily_limit`, raised with the pace).
     with reply_target_ops.typed_refusals():
         validate_retime(db, sp, prospective_mode="auto", check_media=True)
-    texts = _texts(sp)
-    pace_ops.pace_for(
-        caller, db, connection, at, post=sp.post, texts=texts,
-        exclude_post_id=sp.post_id, extra=batch[connection.id],
-    )
-    _require_creator_confirmation(user, sp, connection, at)
-    batch[connection.id].append(_instant(sp, at, pacing.normalize_text(texts)))
-    claim_batch_account(account, connection)
     seen.add(sp.id)
+    return _Move(sp, connection, at, _texts(sp))
+
+
+def _settle_pace(db, caller, moves: list[_Move], extra=()) -> dict[_Move, McpFailure]:
+    """The refusals of ``moves`` (one account) paced as one set.
+
+    Each is checked with the old times of every move left out and the earlier
+    moves at their new times (``extra``: others that count). A refused one stays
+    where it is, so its old time counts again and the rest are settled anew: one
+    that passed only because that row was leaving is refused too.
+    """
+    refused: dict[_Move, McpFailure] = {}
+    moving = list(moves)
+    while moving:
+        leaving = {move.sp.post_id for move in moving}
+        placed = list(extra)
+        stays = None
+        for move in moving:
+            try:
+                _verdict, move.pace_warning = pace_ops.pace_for(
+                    caller, db, move.connection, move.at, post=move.sp.post,
+                    texts=move.texts, exclude_post_id=leaving, extra=placed,
+                )
+            except McpFailure as exc:
+                refused[move], stays = exc, move
+                break
+            placed.append(_instant(move.sp, move.at, pacing.normalize_text(move.texts)))
+        if stays is None:
+            break
+        moving.remove(stays)
+    return refused
+
+
+def _entry(move: _Move) -> dict:
     return {
-        "scheduled_post_id": sp.id,
-        "post_id": sp.post_id,
-        "connection_id": connection.id,
-        "scheduled_at": at,
+        "scheduled_post_id": move.sp.id,
+        "post_id": move.sp.post_id,
+        "connection_id": move.connection.id,
+        "scheduled_at": move.at,
         # What the check SAW. The apply refuses if the row has since moved,
         # so a re-time never lands on top of somebody else's change.
-        "from_scheduled_at": sp.scheduled_at,
+        "from_scheduled_at": move.sp.scheduled_at,
     }
+
+
+def check(db, caller, user, item, batch, seen, account) -> dict:
+    """Check one re-time. Raises the item's refusal, or returns what
+    :func:`apply` writes."""
+    move = _ready(db, caller, user, item, seen, account)
+    placed = batch[move.connection.id]
+    for refusal in _settle_pace(db, caller, [move], placed).values():
+        raise refusal
+    placed.append(_instant(move.sp, move.at, pacing.normalize_text(move.texts)))
+    claim_batch_account(account, move.connection)
+    return _entry(move)
+
+
+def check_batch(db, caller, user, items: list) -> list:
+    """Per item, in order: what :func:`apply_batch` writes, or its refusal.
+
+    The batch's account is that of its first item that passes everything, the
+    pace included; an item on another account is refused alone.
+    """
+    results: list = [None] * len(items)
+    ready: dict[int, _Move] = {}
+    seen: set = set()
+    for index, item in enumerate(items):
+        try:
+            ready[index] = _ready(db, caller, user, item, seen, {})
+        except _refusals() as exc:
+            results[index] = exc
+    account: dict = {}
+    paced: dict = {}
+    for index, move in ready.items():
+        key = move.connection.id
+        if account and key != account["id"]:
+            results[index] = _other_account(move.connection, account)
+            continue
+        if key not in paced:
+            paced[key] = _settle_pace(
+                db, caller, [other for other in ready.values() if other.connection.id == key]
+            )
+        if move in paced[key]:
+            results[index] = paced[key][move]
+            continue
+        claim_batch_account(account, move.connection)
+        results[index] = _entry(move)
+    return results
+
+
+def _still_ready(db, caller, user, entry: dict) -> _Move:
+    """The entry's row re-read under its lock, or the refusal of one that changed."""
+    from app.services.publish import far_bound, mcp_time
+    from app.services.publish.retime import validate_retime
+
+    at = mcp_time(entry["scheduled_at"], far=far_bound(caller))
+    sp, connection = _row(db, caller, user, entry["scheduled_post_id"], locked=True)
+    if sp.post_id != entry["post_id"] or sp.social_connection_id != entry["connection_id"]:
+        raise McpFailure(_CHANGED, code="delivery_changed", message_id="delivery_changed")
+    _require_movable(sp)
+    if not same_instant(sp.scheduled_at, entry.get("from_scheduled_at")):
+        raise McpFailure(
+            _CHANGED, code="delivery_changed", message_id="delivery_changed",
+            scheduled_at=iso(sp.scheduled_at),
+        )
+    with reply_target_ops.typed_refusals():
+        validate_retime(db, sp, prospective_mode="auto", check_media=True)
+    return _Move(sp, connection, at, _texts(sp))
+
+
+def apply_batch(db, caller, user, entries: list[dict]) -> list:
+    """Move one account's rows in one commit. Per entry, in order: its answer,
+    or the refusal of a row left where it was."""
+    from app.services.publish import account_pace_lock
+    from app.services.publish.locks import take_delivery_lock
+
+    if not entries:
+        return []
+    connection_id = entries[0]["connection_id"]
+    results: list = [None] * len(entries)
+    ready: dict[int, _Move] = {}
+    # Lock order, from `services/scheduled_posts_write.py`: the account pace lock first
+    # (every AI-app dispatch path takes it before the delivery lock), then the
+    # advisory delivery locks (several: sorted by post, `locks.lock_post_delivery`),
+    # then the rows. Inverting it deadlocks against the web routes on the same
+    # (post, account). All are transaction-scoped and released by the commit or
+    # rollback below.
+    in_order = sorted(range(len(entries)), key=lambda index: str(entries[index]["post_id"]))
+    with account_pace_lock(db, user.id, connection_id):
+        for index in in_order:
+            take_delivery_lock(db, user.id, entries[index]["post_id"], connection_id)
+        for index in in_order:
+            try:
+                ready[index] = _still_ready(db, caller, user, entries[index])
+            except _refusals() as exc:
+                results[index] = exc
+        refused = _settle_pace(db, caller, [ready[index] for index in sorted(ready)])
+        for index, move in ready.items():
+            exc = refused.get(move)
+            if isinstance(exc, RateLimited):
+                # A pace refusal is about THIS account at THIS time, not a spent
+                # per-user bucket: it refuses one item, never the rest of the batch.
+                # Same code, message and `next_allowed_at`.
+                exc = McpFailure(exc.message, code=exc.code, **exc.fields)
+            if exc is not None:
+                results[index] = exc
+                continue
+            move.sp.scheduled_at = move.at
+            # Read back before the commit: afterwards every attribute is expired and
+            # touching one costs a fresh SELECT outside the locks just released.
+            results[index] = {
+                "scheduled_post_id": str(move.sp.id),
+                "previous_scheduled_at": iso(entries[index]["from_scheduled_at"]),
+                "scheduled_at": iso(move.at),
+                "status": move.sp.status,
+            }
+            if move.pace_warning:
+                results[index]["pace_warning"] = move.pace_warning
+        if any(isinstance(result, dict) for result in results):
+            db.commit()
+        else:
+            db.rollback()
+    return results
 
 
 def apply(db, caller, user, entry: dict) -> dict:
     """Move one row. Commits on success; raises with nothing written otherwise."""
-    from app.services.publish import account_pace_lock, check_mcp_horizon, far_bound
-    from app.services.publish.locks import take_delivery_lock
-    from app.services.publish.retime import validate_retime
-
-    at = entry["scheduled_at"]
-    check_mcp_horizon(at, far=far_bound(caller))
-    row_id, post_id, connection_id = entry["scheduled_post_id"], entry["post_id"], entry["connection_id"]
-    # Lock order, from `services/scheduled_posts_write.py`: the account pace lock first
-    # (every AI-app dispatch path takes it before the delivery lock), then the
-    # advisory delivery lock, then the row. Inverting it deadlocks against the
-    # web routes on the same (post, account). All three are transaction-scoped
-    # and released by the commit below — or by the caller's rollback (`bulk_delivery_ops._commit`).
-    with account_pace_lock(db, user.id, connection_id):
-        take_delivery_lock(db, user.id, post_id, connection_id)
-        sp, connection = _row(db, caller, user, row_id, locked=True)
-        if sp.post_id != post_id or sp.social_connection_id != connection_id:
-            raise McpFailure(_CHANGED, code="delivery_changed", message_id="delivery_changed")
-        _require_movable(sp)
-        if not same_instant(sp.scheduled_at, entry.get("from_scheduled_at")):
-            raise McpFailure(
-                _CHANGED, code="delivery_changed", message_id="delivery_changed",
-                scheduled_at=iso(sp.scheduled_at),
-            )
-        with reply_target_ops.typed_refusals():
-            validate_retime(db, sp, prospective_mode="auto", check_media=True)
-        try:
-            # A Studio move to a time the user wrote is warned (`pace_for`).
-            _verdict, pace_warning = pace_ops.pace_for(
-                caller, db, connection, at, post=sp.post,
-                texts=_texts(sp), exclude_post_id=sp.post_id,
-            )
-        except RateLimited as exc:
-            # A pace refusal is about THIS account at THIS time, not a spent
-            # per-user bucket: it refuses one item, never the rest of the batch.
-            # Same code, message and `next_allowed_at`.
-            raise McpFailure(exc.message, code=exc.code, **exc.fields) from exc
-        sp.scheduled_at = at
-        # Read back before the commit: afterwards every attribute is expired and
-        # touching one costs a fresh SELECT outside the locks just released.
-        body = {
-            "scheduled_post_id": str(sp.id),
-            "previous_scheduled_at": iso(entry["from_scheduled_at"]),
-            "scheduled_at": iso(at),
-            "status": sp.status,
-        }
-        if pace_warning:
-            body["pace_warning"] = pace_warning
-        db.commit()
-    return body
+    [result] = apply_batch(db, caller, user, [entry])
+    if isinstance(result, Exception):
+        raise result
+    return result
 
 
-__all__ = ["apply", "check", "batch_connection", "claim_batch_account"]
+__all__ = ["apply", "apply_batch", "batch_connection", "check", "check_batch", "claim_batch_account"]

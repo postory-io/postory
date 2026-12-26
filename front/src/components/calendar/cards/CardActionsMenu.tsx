@@ -1,16 +1,19 @@
 "use client";
 import { useEffect, useEffectEvent, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { Archive, ArrowLeft, BarChart3, CalendarClock, CalendarX2, Check, Copy, MoreHorizontal, Pencil, RefreshCw, Send, SkipForward, Tag, Trash2 } from "lucide-react";
+import { Archive, ArrowLeft, BarChart3, CalendarClock, CalendarX2, Check, CircleStop, Copy, MessageSquarePlus, MoreHorizontal, Pencil, RefreshCw, Send, SkipForward, Tag, Trash2 } from "lucide-react";
 import { useIntl } from "react-intl";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SharePreviewButton } from "@/components/share/SharePreviewButton";
 import { ClientReviewButton } from "@/components/review/ClientReviewButton";
 import { reviewLive, reviewStatusLabel } from "@/components/review/clientReviewStatus";
+import { AddCommentDialog } from "@/components/post/AddCommentDialog";
 import { DeleteFromPlatformDialog } from "@/components/post/DeleteFromPlatformDialog";
 import { EditOnPlatformDialog } from "@/components/post/EditOnPlatformDialog";
+import { StopWaitingDialog, stopWaitingLabel } from "@/components/post/StopWaitingDialog";
 import { platformLabel } from "@/components/post/scheduleRowInsight";
+import { networkOffers } from "@/lib/capabilities";
 import { networkCapability } from "@/lib/networkLimits";
-import { getPlatformDeletions, isEditable, type PlatformDelivery } from "@/services/platformDeletions";
+import { getPlatformDeletions, isEditable, offersComment, type PlatformDelivery, type WaitingDelivery } from "@/services/platformDeletions";
 import { deliveryIdOf } from "@/lib/calendarTimelineItems";
 import { PUBLISH_BATCH_FINISHED_EVENT } from "@/components/post/publishing/publishingContext";
 import { rowsOf } from "@/lib/calendarGroups";
@@ -26,6 +29,7 @@ import { isApprovedRearm } from "../move/dropTime";
 import { PostScheduleDialogs } from "./PostScheduleDialogs";
 import { useCardPublishNow } from "./useCardPublishNow";
 import { usePostScheduleActions } from "./usePostScheduleActions";
+import { useWaitingRows } from "./useWaitingRows";
 import type { PostFeedPatch } from "@/lib/calendarPostPatch";
 import type { CalendarPostItem } from "@/types/calendar";
 import type { PostLabel } from "@/types/postLabel";
@@ -52,6 +56,9 @@ export function cardMenuOptions(item: CalendarPostItem) {
     // account may is the delivery's own, read when the menu opens.
     mayEditOnPlatform: published && !item.platformDeleted && !!item.hasPlatformIds
       && (networkCapability(item.socialConnectionPlatform, "edit_published") ?? "unsupported") !== "unsupported",
+    // A live post, or one part-way out (its next part waits), on a network that takes a comment.
+    mayComment: !unscheduled && !item.platformDeleted && networkOffers(item.socialConnectionPlatform, "first_comment")
+      && ((published && !!item.hasPlatformIds) || (item.status === "publishing" && !!item.nextPart)),
   };
 }
 
@@ -132,10 +139,15 @@ export function CardActionsMenu({
   // The account Stats and Delete from the platform act on.
   const [statsFor, setStatsFor] = useState<CalendarPostItem | null>(null);
   const [deleteFor, setDeleteFor] = useState<CalendarPostItem | null>(null);
-  // Each live delivery's own edit state (`GET …/platform-deletions`), read on open
-  // only for a card on a network that edits; the one being edited.
-  const [editable, setEditable] = useState<PlatformDelivery[]>([]);
+  // Each live delivery's own state (`GET …/platform-deletions`), read on open only
+  // for a card on a network that edits or takes a comment; the one being edited,
+  // the ones a comment is written for.
+  const [deliveries, setDeliveries] = useState<PlatformDelivery[]>([]);
   const [editing, setEditing] = useState<PlatformDelivery | null>(null);
+  const [commenting, setCommenting] = useState<PlatformDelivery[] | null>(null);
+  // What of a card going out now still waits, and the delivery being stopped.
+  const stopRows = useWaitingRows(item, open);
+  const [stopping, setStopping] = useState<WaitingDelivery | null>(null);
   const [labelsDirty, setLabelsDirty] = useState(false);
   // Reschedule… hands the focus to the card's own form: the closing menu must
   // not pull it back to its trigger.
@@ -149,9 +161,12 @@ export function CardActionsMenu({
   // outlives a Delete from the platform.
   const editRows = rows.flatMap((r) => {
     if (!cardMenuOptions(r).mayEditOnPlatform) return [];
-    const delivery = editable.find((d) => d.delivery_id === deliveryIdOf(r));
-    return delivery ? [{ r, delivery }] : [];
+    const delivery = deliveries.find((d) => d.delivery_id === deliveryIdOf(r));
+    return delivery && isEditable(delivery) ? [{ r, delivery }] : [];
   });
+  // Add a comment…: one row for all of the card's own accounts.
+  const mayComment = rows.some((r) => cardMenuOptions(r).mayComment);
+  const ownDeliveries = mayComment ? deliveries.filter((d) => rows.some((r) => deliveryIdOf(r) === d.delivery_id)) : [];
   const isDraft = item.postStatus === "draft";
   // A post in the Archive (the Archive filter's card): it opens, duplicates,
   // takes tags, goes Back to Draft or is deleted for good — the List's
@@ -168,15 +183,15 @@ export function CardActionsMenu({
 
   const onOpenChange = (next: boolean) => {
     setOpen(next);
-    if (next && rows.some((r) => cardMenuOptions(r).mayEditOnPlatform)) {
-      getPlatformDeletions(item.postId).then((all) => setEditable(all.filter(isEditable)), (err: unknown) => {
-        setEditable([]);
+    if (next && (mayComment || rows.some((r) => cardMenuOptions(r).mayEditOnPlatform))) {
+      getPlatformDeletions(item.postId).then(setDeliveries, (err: unknown) => {
+        setDeliveries([]);
         console.error("Loading a post's deliveries failed", err);
       });
     }
     if (!next) {
-      // Each open reads its own: no edit state carries over to the next.
-      setEditable([]);
+      // Each open reads its own: no delivery's state carries over to the next.
+      setDeliveries([]);
       setView("main");
       // Tags save one by one; the feed refetches once, when the menu closes.
       if (labelsDirty) {
@@ -227,7 +242,7 @@ export function CardActionsMenu({
       data-row-id={opts?.rowId}
       onClick={onClick}
       className={cn(
-        "flex w-full items-center gap-2 px-2 py-1.5 text-left text-sm text-foreground hover:bg-muted disabled:opacity-50",
+        "flex w-full items-center gap-2 px-2 py-1.5 text-left text-sm text-foreground hover:bg-muted disabled:opacity-50 pointer-coarse:min-h-11",
         opts?.tone,
       )}
     >
@@ -247,7 +262,7 @@ export function CardActionsMenu({
             onClick={stop}
             onKeyDown={stop}
             className={cn(
-              "shrink-0 size-6 rounded-lg border border-line2 bg-background inline-flex items-center justify-center text-foreground/80 transition-all duration-150 hover:border-foreground hover:bg-background-secondary",
+              "tap-target shrink-0 size-6 rounded-lg border border-line2 bg-background inline-flex items-center justify-center text-foreground/80 transition-all duration-150 hover:border-foreground hover:bg-background-secondary",
               "data-[state=open]:opacity-100",
               triggerClassName,
             )}
@@ -257,7 +272,7 @@ export function CardActionsMenu({
         </PopoverTrigger>
         <PopoverContent
           align="end"
-          className={cn("p-1.5", view === "main" ? "w-56" : "w-80 max-w-[calc(100vw-1rem)] p-3")}
+          className={cn("max-h-(--radix-popover-content-available-height) overflow-y-auto p-1.5", view === "main" ? "w-56" : "w-80 max-w-[calc(100vw-1rem)] p-3")}
           data-testid="card-actions-menu"
           // Portaled, yet React bubbles its events to the card: keep a click
           // here from opening the composer behind it.
@@ -330,7 +345,7 @@ export function CardActionsMenu({
                   label forwards a click on the words to it. An archived post
                   goes out nowhere: nothing to preview. */}
               {item.postStatus !== "archived" && (
-                <label className="flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 text-sm text-foreground hover:bg-muted" data-testid="card-menu-share">
+                <label className="flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 text-sm text-foreground hover:bg-muted pointer-coarse:min-h-11" data-testid="card-menu-share">
                   <SharePreviewButton postId={item.postId} className="grid size-3.5 shrink-0 place-items-center [&_svg]:size-3.5 [&_svg]:stroke-2" />
                   <span>{intl.formatMessage({ id: "share_preview.button", defaultMessage: "Share preview" })}</span>
                 </label>
@@ -338,7 +353,7 @@ export function CardActionsMenu({
               {/* A draft or a post still to go out can go to a client for approval;
                   the row says the status once one was asked. */}
               {(isDraft || (!unscheduled && (item.status === "pending" || item.status === "reminded"))) && (
-                <label className="flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 text-sm text-foreground hover:bg-muted" data-testid="card-menu-review">
+                <label className="flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 text-sm text-foreground hover:bg-muted pointer-coarse:min-h-11" data-testid="card-menu-review">
                   <ClientReviewButton postId={item.postId} summary={item.clientReview} className="grid size-3.5 shrink-0 place-items-center [&_svg]:size-3.5 [&_svg]:stroke-2" />
                   <span className="min-w-0 truncate">
                     {item.clientReview && reviewLive(item.clientReview.status)
@@ -372,6 +387,33 @@ export function CardActionsMenu({
                     setEditing(delivery);
                   },
                   { testId: "card-menu-edit-platform", rowId: `edit-${r.id}` },
+                ),
+              )}
+              {ownDeliveries.some(offersComment) &&
+                row(
+                  <MessageSquarePlus className="size-3.5" />,
+                  intl.formatMessage({ id: "calendar.post_actions.add_comment", defaultMessage: "Add a comment…" }),
+                  () => {
+                    setView("main");
+                    if (blockWrite()) {
+                      setOpen(false);
+                      return;
+                    }
+                    setOpenState(false);
+                    setCommenting(ownDeliveries);
+                  },
+                  { testId: "card-menu-add-comment" },
+                )}
+              {stopRows.map(({ r, delivery }) =>
+                row(
+                  <CircleStop className="size-3.5" />,
+                  stopWaitingLabel(intl, delivery, false) + who(r),
+                  () => {
+                    setOpenState(false);
+                    setView("main");
+                    setStopping(delivery);
+                  },
+                  { testId: "card-menu-stop", rowId: `stop-${r.id}` },
                 ),
               )}
               {deleteRows.map((r) =>
@@ -457,6 +499,36 @@ export function CardActionsMenu({
               }
             }}
             onEdited={refresh}
+          />
+        </span>
+      )}
+      {commenting && (
+        <span onClick={stop} onKeyDown={stop} className="contents">
+          <AddCommentDialog
+            postId={item.postId}
+            deliveries={commenting}
+            onOpenChange={(next) => {
+              if (!next) {
+                setCommenting(null);
+                onMenuOpenChange?.(false);
+              }
+            }}
+            onAdded={refresh}
+          />
+        </span>
+      )}
+      {stopping && (
+        <span onClick={stop} onKeyDown={stop} className="contents">
+          <StopWaitingDialog
+            postId={item.postId}
+            delivery={stopping}
+            onOpenChange={(next) => {
+              if (!next) {
+                setStopping(null);
+                onMenuOpenChange?.(false);
+              }
+            }}
+            onStopped={refresh}
           />
         </span>
       )}

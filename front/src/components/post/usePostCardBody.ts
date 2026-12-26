@@ -41,8 +41,8 @@ export interface PostCardBodyOptions {
 }
 
 /**
- * PostCard's body text: the inline-edit save on blur and the one-tap
- * "Fix & format". The posts list's card only — the chat card formats by a chat turn.
+ * PostCard's body text: the one-tap "Fix & format" and its save, retried
+ * before a publish. The posts list's card only — the chat card formats by a chat turn.
  */
 export function usePostCardBody({
   post,
@@ -75,8 +75,7 @@ export function usePostCardBody({
    * Where the body text on this card lives. A single-delivery card edits THAT
    * account's version — its parts override when it has one (the publisher
    * ignores a text override while parts exist), else its text override. With no
-   * single delivery account it edits the Original. Inline edits and Fix & format
-   * both go through here so they can never write different fields.
+   * single delivery account it edits the Original.
    */
   const bodyTextPatch = (text: string) => {
     if (!singleDeliveryConnectionId) return { content: text }
@@ -154,10 +153,8 @@ export function usePostCardBody({
     return task
   }
 
-  const handleBlur = () => { void flushBody() }
-
   // One-tap "Fix & format": fixes grammar + reformats the post via the metered
-  // post-assistant, then persists the result (same as a manual edit + blur).
+  // post-assistant, then persists the result.
   const handleFixFormat = async () => {
     if (isFormatting) return
     const text = editedContent.trim()
@@ -201,5 +198,5 @@ export function usePostCardBody({
     }
   }
 
-  return { isFormatting, handleBlur, flushBody, handleFixFormat }
+  return { isFormatting, flushBody, handleFixFormat }
 }

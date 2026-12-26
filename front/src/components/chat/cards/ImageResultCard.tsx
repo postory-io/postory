@@ -73,7 +73,7 @@ interface ImageResultCardProps {
   latest?: boolean;
 }
 
-const LINK = "shrink-0 text-[11px] text-spot-text hover:underline disabled:opacity-50";
+const LINK = "tap-target shrink-0 text-[11px] text-spot-text hover:underline disabled:opacity-50";
 
 /**
  * An image turn's result under its reply: the image (its viewer has

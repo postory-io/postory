@@ -9,8 +9,7 @@ DB post the card's media live on (``sessions.posts.card_post_id``). Each issue i
 account_id, kind}``; ``kind`` is the popover's fix (text, settings, media, reconnect, accounts).
 
 Left out, as the popover leaves them out: the money gates (plan cap, credits, in flight), a plan-paused
-account (``connection_suspended``, a slot cap) and TikTok's preview consent (made on TikTok's own preview
-screen only); an account already out or publishing (past every gate). The parity contract with the popover
+account (``connection_suspended``, a slot cap); an account already out or publishing (past every gate). The parity contract with the popover
 is the same verdict, not the same rows: the same accounts blocked, each for the same kind, the browser's one
 row per account among these (the server names every missing setting; the browser its first). Ghost on a
 thread is the one the browser shows as a greyed switch and the server refuses: a settings issue here.
@@ -25,7 +24,7 @@ from typing import Any, Mapping, Optional
 #: Preflight gates the card's popover never lists (module docstring).
 LEFT_OUT = frozenset({
     "scheduled_posts_limit", "publishing_limit", "credit_limit", "trial_limit", "too_many_in_progress",
-    "connection_suspended", "tiktok_consent_required", "not_found",
+    "connection_suspended", "not_found",
 })
 #: The issue a card on no account has (the popover's "Pick a channel").
 NO_CHANNEL = "no_channel"
@@ -99,14 +98,37 @@ def _lock_rows(db, user, post_ids: list[uuid.UUID]) -> list:
                                           ScheduledPost.status.in_((*_LOCKS, "failed"))).all()
 
 
-def _latest_locks(rows: list) -> dict[str, dict]:
-    """Each account's latest delivery among ``rows`` as its lock (:func:`card_locks`)."""
+def failed_publishes(db, user, post_ids: list[uuid.UUID]) -> list:
+    """Each failed Publish now (``PublishTask``) of ``post_ids`` that still waits on the user (the "failed publishes"
+    badge's rule), the latest last."""
+    from app.models.publish_task import PublishTask
+    from app.services.delivery_supersede import live_task_failure_clause, task_attempt_time
+
+    return sorted(db.query(PublishTask).filter(PublishTask.user_id == user.id, PublishTask.post_id.in_(post_ids),
+                                               live_task_failure_clause()).all(), key=task_attempt_time)
+
+
+def _direct_sends(db, user, post_ids: list[uuid.UUID]) -> list:
+    """The Publish now deliveries of ``post_ids`` that went out or are going, those that went out last."""
+    from app.models.publish_task import PublishTask
+
+    tasks = db.query(PublishTask).filter(
+        PublishTask.user_id == user.id, PublishTask.post_id.in_(post_ids), PublishTask.social_connection_id.isnot(None),
+        PublishTask.status.in_(("pending", "publishing", "success"))).all()
+    return sorted(tasks, key=lambda t: t.status != "success")
+
+
+def _latest_locks(rows: list, failed_tasks: list) -> dict[str, dict]:
+    """Each account's latest delivery among ``rows`` as its lock (:func:`card_locks`); one with none and a failed
+    Publish now is failed."""
     out: dict[str, dict] = {}
     for row in sorted(rows, key=lambda r: r.updated_at or r.scheduled_at):
         at = row.scheduled_at
         at = (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).isoformat() if at else None
         out[str(row.social_connection_id)] = ({"lock": _LOCKS[row.status], "at": at} if row.status in _LOCKS
                                              else {"lock": None, "failed": True, "at": at})
+    for task in failed_tasks:
+        out.setdefault(str(task.social_connection_id), {"lock": None, "failed": True})
     return out
 
 
@@ -114,18 +136,42 @@ def card_locks(db, user, session_post: Mapping[str, Any]) -> dict[str, dict]:
     """``{account id: {"lock": queued|publishing|published, "at": iso}}`` — the card's deliveries (its saved
     draft's and its shadow's), the latest per account; a failed one is ``{"lock": None, "failed": True}``."""
     ids = _delivery_post_ids(session_post)
-    return _latest_locks(_lock_rows(db, user, ids)) if ids else {}
+    return _latest_locks(_lock_rows(db, user, ids), failed_publishes(db, user, ids)) if ids else {}
+
+
+def _failure_texts(db, user, session_post: Mapping[str, Any], locks: dict) -> dict[str, str]:
+    """``{account id: why its delivery failed}`` of the card's failed accounts, as each row's fixed public text
+    (``publish/error_summary``): the failed delivery ``locks`` reads, else the failed Publish now."""
+    from app.services.publish.error_summary import public_delivery_error
+
+    if not any(lock.get("failed") for lock in locks.values()):
+        return {}
+    ids = _delivery_post_ids(session_post)
+    rows = sorted((r for r in _lock_rows(db, user, ids) if r.status == "failed"),
+                  key=lambda r: r.updated_at or r.scheduled_at)
+    latest = {str(r.social_connection_id): r for r in [*failed_publishes(db, user, ids), *rows]}
+    return {cid: text for cid, r in latest.items() if (locks.get(cid) or {}).get("failed")
+            and (text := public_delivery_error(r.failure_code, r.last_error, r.status, r.media_reason))}
 
 
 def board_locks(db, user, posts: list) -> dict[str, dict[str, dict]]:
     """:func:`card_locks` of every board post in one read: ``{board post id: {account id: lock}}``, a post with
-    no delivery left out (the chat's board shows each account's delivery state)."""
+    no delivery left out (the chat's board shows each account's delivery state), and its Publish now
+    sends, which :func:`card_locks` leaves to the claims: unread, the agent took a post that was live for a draft
+    and answered "updated" to a comment asked under it."""
     wanted = {str(p.get("id")): _delivery_post_ids(p) for p in posts if isinstance(p, Mapping) and p.get("id")}
     every = list({i for ids in wanted.values() for i in ids})
     rows = _lock_rows(db, user, every) if every else []
+    failed = failed_publishes(db, user, every) if every else []
+    direct = _direct_sends(db, user, every) if every else []
     out = {}
     for sid, ids in wanted.items():
-        if locks := _latest_locks([r for r in rows if r.post_id in ids]):
+        locks = _latest_locks([r for r in rows if r.post_id in ids], [f for f in failed if f.post_id in ids])
+        for task in direct:
+            cid = str(task.social_connection_id)
+            if task.post_id in ids and not (locks.get(cid) or {}).get("lock"):  # a queued copy is the news
+                locks[cid] = {"lock": "published" if task.status == "success" else "publishing", "at": None}
+        if locks:
             out[sid] = locks
     return out
 
@@ -263,8 +309,8 @@ def over_write_limit(db, user, state: Mapping[str, Any], session_post: Mapping[s
 
 def card_facts(db, user, state: Mapping[str, Any]) -> list[dict]:
     """Per board post (in board order) what its card shows, for the schedule planner (``schedule_targets``):
-    ``{"accounts": [{"id", "primary", "text": own|shared, "settings": {non-default}, "lock", "at"}],
-    "issues": [...], "over": :func:`over_write_limit`, when any}``. A post whose facts cannot be read gets ``{}`` (logged), never a failed turn."""
+    ``{"accounts": [{"id", "primary", "text": own|shared, "settings": {non-default}, "lock", "at",
+    "failed", "error": why it failed}], "issues": [...], "over": :func:`over_write_limit`, when any}``. A post whose facts cannot be read gets ``{}`` (logged), never a failed turn."""
     import logging
 
     from app.agents.tools.post_limits import main_account_id
@@ -274,12 +320,14 @@ def card_facts(db, user, state: Mapping[str, Any]) -> list[dict]:
     for session_post in [p for p in state.get("posts") or [] if isinstance(p, dict)]:
         try:
             locks = card_locks(db, user, session_post)
+            errors = _failure_texts(db, user, session_post, locks)
             main = main_account_id(state, session_post)
             pcs = session_post.get("per_connection_settings") or {}
             accounts = [{"id": cid, "primary": cid == main,
                          "text": "own" if has_own_version(pcs.get(cid)) else "shared",
                          "settings": non_default_settings(db, user, cid, pcs.get(cid)),
-                         **{k: v for k, v in (locks.get(cid) or {}).items() if v}}
+                         **{k: v for k, v in (locks.get(cid) or {}).items() if v},
+                         **({"error": errors[cid]} if cid in errors else {})}
                         for cid in card_accounts(db, user, state, session_post, locks)]
             issues = card_issues(db, user, state, session_post, locks=locks)
             over = over_write_limit(db, user, state, session_post, issues, locks=locks)
@@ -343,5 +391,5 @@ def non_default_settings(db, user, connection_id: str, entry: Any) -> dict:
 
 
 __all__ = ["FACTS_MAX_POSTS", "LEFT_OUT", "NO_CHANNEL", "account_issues", "board_locks", "card_accounts", "card_facts",
-           "card_issues", "card_locks", "card_post", "issue_kind", "load_board_locks", "load_card_facts",
-           "non_default_settings", "over_write_limit"]
+           "card_issues", "card_locks", "card_post", "failed_publishes", "issue_kind", "load_board_locks",
+           "load_card_facts", "non_default_settings", "over_write_limit"]

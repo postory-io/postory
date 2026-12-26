@@ -179,7 +179,7 @@ def dispatch_batch(
     from app.services.post_variants import effective_connection_settings
     from app.services.publish_media_preflight import validate_publish_media
 
-    from app.services.networks.registry import PROVIDERS, require_publishing_enabled
+    from app.services.networks.registry import PROVIDERS, require_network_available, require_publishing_enabled
 
     from app.services.post_delivery_validation import validate_effective_parts
     from app.services.post_plan import (
@@ -205,11 +205,8 @@ def dispatch_batch(
                 detail=f"{conn.platform.title()} is not supported in multi-publish",
             )
         if conn.id not in retry_by_connection:
+            require_network_available(user, conn.platform)
             require_publishing_enabled(conn.platform)
-        if conn.platform == "tiktok":
-            from app.services.publish.tiktok_consent import preview_required
-
-            raise preview_required(user, post.id, conn)
         plan_limits.require_connection_active(db, user, conn.id)
         if conn.platform == "x":
             require_x_oauth2(conn)
@@ -263,6 +260,9 @@ def dispatch_batch(
         publish_credits.delivery_row_cost(user, retry_by_connection[conn.id]) if conn.id in frozen else
         publish_credits.post_price(db, user, post, conn, parts=parts)
         for conn, parts, _entry in resolved])
+    from app.services.publish import remembered
+
+    remembered.settle(db, user.id, post, media_targets)
     batch_id = uuid4()
     rows: list[PublishTask] = []
     from app.services.threads_util import get_thread_parts_media

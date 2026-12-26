@@ -24,7 +24,7 @@ from app.agents.shared.constants import scoped_run_id
 from app.agents.shared.llm_usage import log_model_usage
 from app.agents.graph.pipeline.schemas import WriterOutput
 from app.agents.tools.post_language import clean_language
-from app.agents.model_config import WRITER_EFFORT_CAP, get_model_for_agent, loaded_model_slugs
+from app.agents.model_config import get_model_for_agent, loaded_model_slugs
 from app.agents.shared.fence import FENCE_NOTE
 from app.agents.shared.preference_helpers import PRECEDENCE_LINE
 
@@ -346,7 +346,7 @@ def create_graph_writer(
     subscription = local_ai.act_engine(slug, picked=_WRITER_MODEL_PICKED.get())
     return Agent(
         name=_writer_name(slug),
-        model=get_model_for_agent(slug, user_picked=_WRITER_MODEL_PICKED.get(), effort_cap=WRITER_EFFORT_CAP),
+        model=get_model_for_agent(slug, user_picked=_WRITER_MODEL_PICKED.get()),
         mode="single_turn",
         description=f"Writes one social media post using the {slug} model.",
         instruction=instruction or WRITER_CORE,

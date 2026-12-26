@@ -89,33 +89,48 @@ def _inputs(db: Session, user_id: UUID, pairs: list[tuple[Any, str]]) -> list[di
 def ai_detail(db: Session, user_id: UUID, asset_id: UUID) -> Optional[dict]:
     """The generation that made the caller's library file ``asset_id``, in full; None for a file no
     generation of theirs made."""
-    image = db.query(ImageGeneration).filter(
-        ImageGeneration.asset_id == asset_id, ImageGeneration.user_id == user_id,
-    ).order_by(ImageGeneration.created_at, ImageGeneration.id).first()
-    if image is not None:
-        from app.services.images.models import get_model, model_label as image_model_label
+    return ai_details(db, user_id, [asset_id]).get(asset_id)
 
-        model = get_model(image.model)
-        return {
-            "kind": "image", "generation_id": image.id,
-            "model_id": image.model, "model_name": image_model_label(image.model),
-            "current_model_id": model.id if model is not None else None,
-            "prompt": image.prompt, "sent_prompt": image.sent_prompt, "created_at": image.created_at,
-            "aspect": image.aspect, "resolution": image.resolution,
-            "inputs": _inputs(db, user_id, [(ref, "example" if ref.get("role") == "example" else "photo")
-                                            for ref in image.references or [] if isinstance(ref, dict)]),
-        }
+
+def ai_details(db: Session, user_id: UUID, asset_ids: list[UUID]) -> dict[UUID, dict]:
+    """:func:`ai_detail` of each file of a page that has one: one query per kind of generation, however many files."""
     from app.models.video_generation import VideoGeneration
-    from app.services.videos.models import get_model as video_model, model_label, retired
 
-    video = db.query(VideoGeneration).filter(
-        VideoGeneration.asset_id == asset_id, VideoGeneration.user_id == user_id,
-    ).order_by(VideoGeneration.created_at, VideoGeneration.id).first()
-    from app.services.videos.models import EDIT_MODEL, changer_of, upscaler_of
+    out: dict[UUID, dict] = {}
+    left = list(asset_ids)
+    for model, detail in ((ImageGeneration, _image_detail), (VideoGeneration, _video_detail)):
+        if not left:
+            break
+        rows = db.query(model).filter(model.asset_id.in_(left), model.user_id == user_id).distinct(
+            model.asset_id).order_by(model.asset_id, model.created_at, model.id).all()
+        for row in rows:
+            if (found := detail(db, user_id, row)) is not None:
+                out[row.asset_id] = found
+        left = [asset_id for asset_id in left if asset_id not in out]
+    return out
+
+
+def _image_detail(db: Session, user_id: UUID, image: ImageGeneration) -> dict:
+    from app.services.images.models import get_model, model_label
+
+    model = get_model(image.model)
+    return {
+        "kind": "image", "generation_id": image.id,
+        "model_id": image.model, "model_name": model_label(image.model),
+        "current_model_id": model.id if model is not None else None,
+        "prompt": image.prompt, "sent_prompt": image.sent_prompt, "created_at": image.created_at,
+        "aspect": image.aspect, "resolution": image.resolution,
+        "inputs": _inputs(db, user_id, [(ref, "example" if ref.get("role") == "example" else "photo")
+                                        for ref in image.references or [] if isinstance(ref, dict)]),
+    }
+
+
+def _video_detail(db: Session, user_id: UUID, video) -> Optional[dict]:
+    from app.services.videos.models import EDIT_MODEL, changer_of, get_model as video_model, model_label, retired, upscaler_of
 
     # An edit of the user's clips or a clip recreated in 1080p (``videos.upscale``): no prompt made the clip itself,
     # none makes it again.
-    if video is None or video.model == EDIT_MODEL or upscaler_of(video.model) is not None:
+    if video.model == EDIT_MODEL or upscaler_of(video.model) is not None:
         return None
     if changer_of(video.model) is not None:
         # Changed (``videos.change``): the words and the changer said, made from its clip and photos; no model makes it

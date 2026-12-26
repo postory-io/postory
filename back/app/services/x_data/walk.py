@@ -1,4 +1,4 @@
-"""One stream's walk: the page loop, the seen budget, the new-row ceiling.
+"""One stream's walk: the page loop and the seen budget.
 
 Split out of ``x_data/execute.py``, when items replaced pages as
 the unit of the target and the file crossed the 500-line cap.
@@ -76,7 +76,7 @@ class StreamOutcome:
     stream: str
     pages: int = 0
     new_rows: int = 0
-    #: Items that survived classification — what an import's budget is spent on.
+    #: Items that survived classification — what the walk's budget is spent on.
     seen: int = 0
     status: str = "complete"
     stop_reason: Optional[str] = None
@@ -155,49 +155,36 @@ async def _walk_stream(
     connection,
     stream: str,
     *,
-    max_items: Optional[int] = None,
     max_seen: Optional[int] = None,
     max_requests: Optional[int] = None,
     run_target: int,
     done_before: int = 0,
-    stop_on_overlap: bool,
     rewrite: bool,
-    items_stop_reason: str = "target_met",
     collect: Optional[list] = None,
     window_since: Optional[datetime] = None,
     metrics_only: bool = False,
     page_context: Optional[dict] = None,
 ) -> StreamOutcome:
-    """Fetch pages from the HEAD until one of this stream's budgets is spent.
+    """Fetch pages from the HEAD until this stream's budget is spent.
 
-    Two budgets, each optional, each with its own stop reason:
+    ``max_seen`` — items LOOKED AT; the walk stops with ``count_met``. Items
+    already stored count against it, which is what makes "the last N posts" mean
+    what the user read.
 
-    * ``max_seen`` — items LOOKED AT. The import walk's whole contract; it stops
-      with ``count_met``. Items already stored count against it, which is what
-      makes "the last N posts" mean what the user read.
-    * ``max_items`` — genuinely NEW rows. The update walk's ceiling, derived from
-      its hold (``pricing.update_items_per_stream``); it stops with
-      ``items_stop_reason`` — ``budget_met`` when the owner's balance is what
-      shortened the ceiling, ``target_met`` otherwise.
-
-    ``max_requests`` is the third, and it is a PROVIDER budget rather than a
-    user-facing one: a free walk (connect, voice refresh) buys exactly one page
-    per stream and stops with ``page_budget``. It exists because a 20-item page
-    rarely yields 20 originals, so a ``max_items = PAGE_SIZE`` ceiling alone made
-    every connect fetch a second page nobody asked for. None means the runaway
+    ``max_requests`` is a PROVIDER budget rather than a user-facing one: the most
+    pages the walk may read, stopping with ``page_budget``. None means the runaway
     guard (``pages.MAX_PROVIDER_REQUESTS_PER_STREAM``) and nothing else.
 
     ``max_seen`` is never overshot: the page that reaches it is cut right after
     the last item it allows (``_within_allowance``), before anything is saved,
     collected (the comment anchors) or counted as seen by the prune — the
-    refresh promises at most 200 posts. ``max_items`` may still be overshot by
-    the last page: its rows are kept, the settlement is flat.
+    refresh promises at most 200 posts.
 
     ``run_target`` is the WHOLE run's item target and ``done_before`` what the
     run's earlier streams contributed to it; both exist only to draw the
     progress bar, and neither is ever money. The progress unit follows the
-    budget — seen for an import, new rows for an update — so a deep import does
-    not sit at 2% for minutes and then jump to done.
+    budget — items seen where ``max_seen`` is set — so a long walk does not sit
+    at 2% for minutes and then jump to done.
 
     ``collect``, when given, receives every RAW parser dict this walk fetched, in
     page order (the timeline's, newest-first). It exists for ``last_posts``: the
@@ -311,36 +298,6 @@ async def _walk_stream(
             break
         if max_seen is not None and outcome.seen >= max_seen:
             outcome.stop_reason = "count_met"
-            break
-        if max_items is not None and outcome.new_rows >= max_items:
-            outcome.stop_reason = items_stop_reason
-            break
-        elif (
-            stop_on_overlap
-            and counts.new == 0
-            and counts.upgraded == 0
-            and counts.seen > 0
-        ):
-            # The head overlapped what we already hold. Pinned tweets are not in
-            # TimelineAddEntries, and one known item on an otherwise new page
-            # still leaves new > 0, so this is not trigger-happy.
-            #
-            # `counts.seen > 0` is what makes it an OVERLAP rather than an empty
-            # page: reposts and id-less entries are dropped by `classify_post` /
-            # the walker's own parser before the walk ever sees them, so a
-            # repost-heavy head yields `new == 0` with nothing overlapping at
-            # all. Without this clause a reposter's "New only", every autoupdate
-            # tick and their first connect stopped on page one, imported nothing
-            # and billed the 1-credit floor — for ever.
-            #
-            # `counts.upgraded == 0` is the same argument for the other
-            # placeholder: a head page of Postory-published
-            # PROVISIONAL rows is progress — the provider's metrics and text
-            # just landed on rows that had neither — so the walk must continue
-            # to the older provisional rows and the externally published posts
-            # behind them, inside the run's existing page ceiling. An upgrade is
-            # still not billed: only `new` reaches `new_posts`/`new_replies`.
-            outcome.stop_reason = "known_overlap"
             break
         if is_x and outcome.pages % QUOTA_CHECK_EVERY_PAGES == 0:
             # The provider wall, mid-walk. Checked at create and at dequeue only,

@@ -181,7 +181,7 @@ THREADS_FRAME_RATE = "threads_frame_rate"
 TIKTOK_POSTING_LIMIT = "tiktok_posting_limit"
 #: spam_risk_user_banned_from_posting.
 TIKTOK_ACCOUNT_BANNED = "tiktok_account_banned"
-#: privacy_level_option_mismatch — the creator's privacy options changed since the preview.
+#: privacy_level_option_mismatch — the account no longer offers the audience the post has.
 TIKTOK_PRIVACY_CHANGED = "tiktok_privacy_changed"
 #: unaudited_client_can_only_post_to_private_accounts — until TikTok's audit.
 TIKTOK_PRIVATE_ACCOUNT_REQUIRED = "tiktok_private_account_required"
@@ -228,6 +228,17 @@ YOUTUBE_REJECTED = "youtube_rejected"
 #: uploadStatus failed or processingStatus failed/terminated.
 YOUTUBE_PROCESSING_FAILED = "youtube_processing_failed"
 
+# Snapchat: the refusal's ``error_code`` or a Spotlight's review ``status``
+# (``connectors/snapchat_publish``).
+#: The link is no full address, or Snap would not take it (unsafe, spam).
+SNAPCHAT_LINK = "snapchat_link"
+#: A link on a video that is not vertical 9:16.
+SNAPCHAT_LINK_VERTICAL = "snapchat_link_vertical"
+#: MEDIA_INVALID.
+SNAPCHAT_MEDIA = "snapchat_media"
+#: The Spotlight's review ended REJECTED.
+SNAPCHAT_REJECTED = "snapchat_rejected"
+
 # Instagram: the refusal's ``error_subcode`` (``connectors/instagram_graph``).
 #: 2207081 with code 10 (which alone means "no permission") — the account has
 #: fewer followers than Instagram asks of one that makes trial reels.
@@ -244,6 +255,7 @@ MEDIA_REASONS = frozenset({
     PINTEREST_TRIAL_ACCESS, PINTEREST_SANDBOX_BOARD,
     YOUTUBE_NO_CHANNEL, YOUTUBE_LONG_VIDEO, YOUTUBE_UPLOAD_LIMIT, YOUTUBE_UPLOAD_UNCONFIRMED,
     YOUTUBE_REJECTED, YOUTUBE_PROCESSING_FAILED,
+    SNAPCHAT_LINK, SNAPCHAT_LINK_VERTICAL, SNAPCHAT_MEDIA, SNAPCHAT_REJECTED,
     INSTAGRAM_TRIAL_FOLLOWERS,
 })
 
@@ -283,7 +295,7 @@ MEDIA_REASON_TEXT = {
     ),
     TIKTOK_PRIVACY_CHANGED: (
         "Your TikTok account's privacy settings changed. Open the post's TikTok "
-        "preview and choose who can view it again."
+        "settings and choose who can view it again."
     ),
     TIKTOK_PRIVATE_ACCOUNT_REQUIRED: sold(
         "Until TikTok approves Postory's app, only private TikTok accounts can post "
@@ -329,6 +341,10 @@ MEDIA_REASON_TEXT = {
     ),
     YOUTUBE_REJECTED: "YouTube rejected the video. Check it in YouTube Studio.",
     YOUTUBE_PROCESSING_FAILED: "YouTube couldn't process the video. Check the file, then try again.",
+    SNAPCHAT_LINK: "Snapchat didn't accept the link. Use another one or remove it, then try again.",
+    SNAPCHAT_LINK_VERTICAL: "Snapchat takes a link only on a vertical 9:16 video. Remove the link or change the video.",
+    SNAPCHAT_MEDIA: "Snapchat couldn't use this file. Check the video or photo, then try again.",
+    SNAPCHAT_REJECTED: "Snapchat's review rejected this Spotlight. Check it in Snapchat before you try again.",
     INSTAGRAM_TRIAL_FOLLOWERS: (
         "Instagram needs more followers on this account before it can post a trial reel. "
         "Turn off Trial reel in the post's Instagram settings, then try again."

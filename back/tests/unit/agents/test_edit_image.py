@@ -53,15 +53,3 @@ def test_a_post_named_past_the_end_gets_no_card():
     state = {"posts": _posts("a", "b")}
     assert edit_image_offer(state, _plan(referenced_position=5)).startswith("There's no post 5")
     assert TURN_DRAW_QUEUE_KEY not in state
-
-
-def test_the_planner_never_points_the_image_model_at_a_previous_image():
-    """"refresh its image in the same style" planned "…in the same style as the previous
-    image" — a picture the image model never sees. With the replaced image as base the prompt
-    is the change only; with none, the style is written out."""
-    from app.agents.graph.pipeline.edit_planner_prompt import _EDIT_PLANNER_INSTRUCTION
-
-    rule = " ".join(_EDIT_PLANNER_INSTRUCTION.split())
-    assert 'never says "in the same style as the previous image"' in rule
-    assert "with the replaced image as base" in rule and "say only the change" in rule
-    assert "with no base, write the style out" in rule

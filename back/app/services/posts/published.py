@@ -20,6 +20,8 @@ from app.models.scheduled_post import ScheduledPost
 from app.models.social_connection import SocialConnection
 from app.schemas.post import PublishedDeliveryResponse
 from app.services.mcp_client_names import client_identity_for_grant, prime_client_names
+from app.services.publish import added_comment
+from app.services.publish.waiting import next_part
 
 #: The account columns a delivery card reads. The full entity drags its
 #: last_posts/last_replies mirrors (up to ~1 MB, repeated on every joined row)
@@ -94,11 +96,13 @@ def platform_deleted_ids(db: Session, delivery_ids) -> set[UUID]:
 
 
 def load_published_deliveries(
-    db: Session, user_id, post_ids: list, connection_id: UUID | None = None
+    db: Session, user_id, post_ids: list, first_connection_id: UUID | None = None
 ) -> dict[UUID, list[PublishedDeliveryResponse]]:
-    """Each post's copies that went out, newest first — the same set
-    ``published_at_subquery`` dates the post by (with ``connection_id``, that
-    account's only), two queries for the page plus one for deletions.
+    """Each post's copies that went out, newest first, on every account: two
+    queries for the page plus one for deletions. An account picked in the list
+    chooses its posts, never hides where else they went; its copies
+    (``first_connection_id``) come first, so the card's time is the one
+    ``published_at_subquery`` placed the post by.
 
     A copy deleted from its platform (its root part's ``platform_deletions`` row
     done) keeps its row but loses its link: the permalink would open nothing.
@@ -126,9 +130,6 @@ def load_published_deliveries(
         )
         .options(CARD_CONNECTION_COLUMNS)
     )
-    if connection_id is not None:
-        scheduled = scheduled.filter(ScheduledPost.social_connection_id == connection_id)
-        direct = direct.filter(PublishTask.social_connection_id == connection_id)
     rows = [("scheduled", sp, conn, sp.published_at or sp.scheduled_at) for sp, conn in scheduled]
     rows += [("direct", pt, conn, pt.completed_at or pt.created_at) for pt, conn in direct]
     if not rows:
@@ -138,7 +139,7 @@ def load_published_deliveries(
     prime_client_names(db, [row.mcp_grant_id for _, row, _, _ in rows])
 
     out: dict[UUID, list[PublishedDeliveryResponse]] = {}
-    for kind, row, conn, at in sorted(rows, key=lambda r: r[3], reverse=True):
+    for kind, row, conn, at in sorted(rows, key=lambda r: (r[2].id == first_connection_id, r[3]), reverse=True):
         identity = client_identity_for_grant(db, row.mcp_grant_id)
         out.setdefault(row.post_id, []).append(
             PublishedDeliveryResponse(
@@ -156,8 +157,9 @@ def load_published_deliveries(
                 client_kind=identity.kind if identity else None,
                 client_label=identity.label if identity else None,
                 published_part_count=row.published_part_count or 0,
-                failure_code=row.failure_code,
-                tiktok_inbox=kind == "scheduled" and _tiktok_phase(row) == "inbox",
+                failure_code=added_comment.shown_code(row),
+                tiktok_inbox=_tiktok_phase(row) == "inbox",
+                next_part=next_part(row),
             )
         )
     return out

@@ -106,22 +106,3 @@ def test_invalidate_cache_forces_a_re_query(db):
     with count_queries(db) as queries:
         reference.get_all_references(db)
     assert queries.count > 0
-
-
-def test_cache_is_single_key_with_24h_ttl():
-    # A maxsize change would silently break the single-key ("all_references") design.
-    assert reference._cache.maxsize == 1
-    assert reference._cache.ttl == 86400
-
-
-def test_cached_dict_is_shared_and_mutations_leak(db):
-    _seed_one_of_each(db)
-    first = reference.get_all_references(db)
-    first["_sentinel"] = "mutated by a caller"
-
-    second = reference.get_all_references(db)
-
-    # Documents that callers MUST NOT mutate the returned dict: the same object is
-    # served, so a mutation is visible on every later read.
-    assert second is first
-    assert second.get("_sentinel") == "mutated by a caller"

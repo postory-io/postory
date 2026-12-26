@@ -10,10 +10,14 @@ call had it. Fakes only: no model is called.
 
 from types import SimpleNamespace
 
+import pytest
 from google.adk.models.llm_request import LlmRequest
 from google.genai import types
 
 from app.agents.shared.turn_instruction import anchored_turn_instruction, turn_anchor_index
+
+#: The chat's graph runs on a catalogue row.
+pytestmark = pytest.mark.usefixtures("model_rows")
 
 TURN_TEXT = "## Current date and time\n2026-11-17 15:00 (UTC)\nCreator: Bob"
 
@@ -159,3 +163,20 @@ def test_the_consultant_sends_its_turn_block_through_the_anchored_callback():
         callback.__qualname__.startswith("anchored_turn_instruction")
         for callback in agent.canonical_before_model_callbacks
     )
+
+
+async def test_a_turns_block_keeps_its_first_words_while_a_tool_changes_what_it_is_built_from():
+    """A link read mid-turn becomes the chat's source: a block built anew would change what Claude's
+    thinking was created after, and the follow-up call is refused."""
+    state = {"facts": "before"}
+    insert = anchored_turn_instruction(lambda _context: state["facts"])
+
+    async def sent(invocation):
+        request = LlmRequest(contents=[_user("read it")])
+        await insert(SimpleNamespace(invocation_id=invocation, agent_name="chat_agent"), request)
+        return request.contents[0].parts[0].text
+
+    first = await sent("turn-1")
+    state["facts"] = "after"
+    assert "before" in first and await sent("turn-1") == first
+    assert "after" in await sent("turn-2")

@@ -349,7 +349,7 @@ def next_main(db, user: User, state: Mapping[str, Any], live: Iterable[str],
 
 
 def user_account_ids(db, user_id: Any) -> set[str]:
-    """Every account the user has connected, but one paused until paid for."""
+    """Every account the user has connected, but one paused past the plan's channels."""
     from app.models.social_connection import SocialConnection
     from app.services.plan_limits import paused_connection_ids
 

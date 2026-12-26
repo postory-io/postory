@@ -31,7 +31,7 @@ from app.services.chat_attachments.attach import (
     photo_platform,
 )
 from app.services.studio_drafts import save_session_post
-from tests.factories import make_credit_purchase, make_post, make_x_connection
+from tests.factories import make_credit_purchase, make_post, make_post_media, make_x_connection
 from tests.factories.adk_sessions import make_session_post
 from tests.support.fakes.graph import FakeCtx
 from tests.support.fakes.r2 import r2  # noqa: F401  (fixture import)
@@ -138,6 +138,157 @@ def test_replace_takes_the_earlier_chat_photo_off(db, user, r2):
     swapped = attach_photos(db, user, {}, post, [(2, rows[1])], platform="x", replace=True)
     assert swapped.removed == 1 and swapped.added == [2]
     assert [m.file_name.split("-")[2] for m in _media(db, first.post_id)] == ["2"]
+
+
+def _numbers(db, post_id) -> list[str]:
+    """The chat numbers of the photos on the post, its waiting (``unplaced``) files failing the test."""
+    rows = _media(db, post_id)
+    assert not any(m.unplaced for m in rows)
+    return [m.file_name.split("-")[2] for m in rows]
+
+
+def _replace_turn(user, rows, post_id) -> tuple[dict, list[str]]:
+    """"Use photo N instead" for the last of ``rows`` on a post that holds the others: ``(state, the lines)``."""
+    state = {**_registry(rows), "_user_id": str(user.id), "posts": [make_session_post(id="a", db_post_id=post_id)]}
+    return state, asyncio.run(edit_attach_photos(state, _edit_plan(photos_add=[len(rows)], photos_replace=True)))
+
+
+def _storage_down(*_args, **_kwargs):
+    raise RuntimeError("storage is down")
+
+
+def test_a_replacement_the_network_refuses_leaves_the_old_photo(db, user, r2):
+    rows = _photos(db, user, 2)
+    first = attach_photos(db, user, {}, make_session_post(), [(1, rows[0])], platform="threads")
+    rows[1].file_size = 50_000_000  # over the network's image limit
+    db.commit()
+
+    kept = attach_photos(db, user, {}, make_session_post(db_post_id=first.post_id), [(2, rows[1])],
+                         platform="threads", replace=True)
+
+    assert kept.added == [] and kept.removed == 0 and [n for n, _why in kept.refused] == [2]
+    assert _numbers(db, first.post_id) == ["1"]
+
+
+@pytest.mark.parametrize("failure", ["quota", "storage"])
+def test_a_replacement_that_is_not_stored_leaves_the_old_photo(db, user, r2, monkeypatch, failure):
+    from app.services import media as media_service
+    from app.services.plan_limits import LimitExceeded
+
+    rows = _photos(db, user, 2)
+    first = attach_photos(db, user, {}, make_session_post(), [(1, rows[0])], platform="x")
+
+    def _full(*_args, **_kwargs):
+        raise LimitExceeded("media_library_full", "media_library", 1, 1, "free")
+
+    if failure == "quota":
+        monkeypatch.setattr(media_service, "check_upload_quota", _full)
+    else:
+        monkeypatch.setattr(r2_storage, "copy_object", _storage_down)
+
+    state, lines = _replace_turn(user, rows, first.post_id)
+
+    assert len(lines) == 1 and "couldn't be added" in lines[0]
+    assert _numbers(db, first.post_id) == ["1"] and not state["posts"][0].get("media_rev")
+    assert db.query(PostMedia).filter(PostMedia.post_id == uuid.UUID(first.post_id)).count() == 1
+
+
+def test_an_old_file_the_library_never_had_outlives_a_replacement_that_is_not_stored(db, user, r2, monkeypatch):
+    """Its removal deletes the stored file itself, so there is no putting it back."""
+    rows = _photos(db, user, 1)
+    draft = make_post(db, user, content="draft")
+    old = make_post_media(db, draft, media_type="image")
+    db.commit()
+    assert old.asset_id is None
+    dropped: list[str] = []
+    monkeypatch.setattr("app.services.media.delete_object", dropped.append)
+    monkeypatch.setattr(r2_storage, "copy_object", _storage_down)
+    state = {**_registry(rows), "_user_id": str(user.id), "posts": [make_session_post(id="a", saved_draft_id=str(draft.id))]}
+
+    asyncio.run(edit_attach_photos(state, _edit_plan(photos_add=[1], photos_replace=True)))
+
+    assert [m.id for m in _media(db, draft.id)] == [old.id] and old.r2_key not in dropped
+
+
+def test_a_replace_puts_on_what_was_stored_and_names_what_was_not(db, user, r2, monkeypatch):
+    rows = _photos(db, user, 3)
+    first = attach_photos(db, user, {}, make_session_post(), [(1, rows[0])], platform="x")
+    real, down = r2_storage.copy_object, rows[2].r2_key
+
+    def _copy(source, *args, **kwargs):
+        return _storage_down() if source == down else real(source, *args, **kwargs)
+
+    monkeypatch.setattr(r2_storage, "copy_object", _copy)
+    swapped = attach_photos(db, user, {}, make_session_post(db_post_id=first.post_id),
+                            [(2, rows[1]), (3, rows[2])], platform="x", replace=True)
+
+    assert swapped.removed == 1 and swapped.added == [2]
+    assert swapped.refused == [(3, "storage is unavailable right now")]
+    assert _numbers(db, first.post_id) == ["2"]
+
+
+def test_a_replace_whose_second_removal_fails_says_what_came_off(db, user, r2, monkeypatch):
+    from app.services import media as media_service
+
+    rows = _photos(db, user, 3)
+    first = attach_photos(db, user, {}, make_session_post(), [(1, rows[0]), (2, rows[1])], platform="x")
+    real, taken = media_service.delete_media, []
+
+    def _delete(session, user_id, media_id):
+        if taken:
+            raise RuntimeError("storage is down")
+        taken.append(media_id)
+        real(session, user_id, media_id)
+
+    monkeypatch.setattr(media_service, "delete_media", _delete)
+    state, lines = _replace_turn(user, rows, first.post_id)
+
+    assert lines == ["Took the earlier photo off post 1.", "Added photo 3 to post 1.",
+                     "Some of the earlier media couldn't be taken off the post. Remove it from the post's media row."]
+    assert _numbers(db, first.post_id) == ["2", "3"] and state["posts"][0]["media_rev"] == 1
+
+
+@pytest.mark.parametrize("olds", [1, 2])
+def test_a_replace_goes_on_when_the_user_takes_an_old_photo_off_meanwhile(db, user, r2, monkeypatch, olds):
+    from app.services import media as media_service
+    from app.services.chat_attachments import attach
+
+    rows = _photos(db, user, olds + 1)
+    first = attach_photos(db, user, {}, make_session_post(), list(enumerate(rows[:olds], 1)), platform="x")
+    real, by_user = attach.remove_media, []
+
+    def _remove(session, owner, post_id, media_ids):
+        if not by_user:  # the user's own delete, just before the replace's
+            by_user.extend(media_ids)
+            media_service.delete_media(session, owner.id, media_ids[0])
+        real(session, owner, post_id, media_ids)
+
+    monkeypatch.setattr(attach, "remove_media", _remove)
+    swapped = attach_photos(db, user, {}, make_session_post(db_post_id=first.post_id),
+                            [(olds + 1, rows[olds])], platform="x", replace=True)
+
+    assert swapped.added == [olds + 1] and swapped.removed == olds - 1  # only what the replace itself took off
+    assert swapped.refused == [] and swapped.notes == []
+    assert _numbers(db, first.post_id) == [str(olds + 1)]
+
+
+def test_a_replace_on_a_post_that_starts_publishing_meanwhile_changes_nothing(db, user, r2, monkeypatch):
+    from fastapi import HTTPException
+
+    from app.services.chat_attachments import attach
+
+    rows = _photos(db, user, 2)
+    first = attach_photos(db, user, {}, make_session_post(), [(1, rows[0])], platform="x")
+
+    def _busy(*_args, **_kwargs):
+        raise HTTPException(409, "This post is being published right now.")
+
+    monkeypatch.setattr(attach, "remove_media", _busy)
+    _state, lines = _replace_turn(user, rows, first.post_id)
+
+    assert lines == ["This post is being published right now."]
+    assert _numbers(db, first.post_id) == ["1"]
+    assert db.query(PostMedia).filter(PostMedia.post_id == uuid.UUID(first.post_id)).count() == 1
 
 
 # --------------------------------------------------------------------------- #

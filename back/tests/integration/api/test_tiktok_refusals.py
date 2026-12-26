@@ -1,18 +1,18 @@
 """TikTok's explicit refusals: terminal with a reason, never retried as a lost transfer."""
 from datetime import datetime, timedelta, timezone
-from uuid import UUID, uuid4
 
 import httpx
 import pytest
 
 from app.config import settings
 from app.models.scheduled_post import ScheduledPost
-from app.services.connectors.tiktok import API
+from app.services import publish_failure_codes as codes
+from app.services.connectors.tiktok import API, CREATOR_CANNOT_POST, declined
 from app.services.publish.error_summary import public_delivery_error
 from app.services.publish.async_delivery import transfer_started
 from app.tasks.publisher import publish_scheduled_post
 from tests.factories import auth_headers
-from tests.integration.api.test_tiktok_delivery import api_response, creator, setup  # noqa: F401
+from tests.integration.api.test_tiktok_delivery import api_response, ask, choose, creator, queued, setup  # noqa: F401
 from tests.factories.credits import grant_channels
 
 
@@ -21,38 +21,53 @@ def refusal(status, code):
 
 
 def confirmed_row(client, db, setup, mock_http, monkeypatch, *, direct=False):  # noqa: F811
-    user, conn, post, file = setup
-    route = f"/api/posts/{post.id}/tiktok/{conn.id}"
-    headers = auth_headers(user)
     creator(mock_http)
-    preview = client.get(route + "/preview", headers=headers).json()
     monkeypatch.setattr(settings, "frontend_url", "https://postory.io")
-    opts = {"post_type": "video", "post_mode": "DIRECT_POST" if direct else "MEDIA_UPLOAD"}
-    if direct:
-        opts.update(privacy_level="SELF_ONLY")
-    body = {"version": preview["version"], "caption": "approved", "media_ids": [str(file.id)],
-            "options": opts, "music_consent": True, "idempotency_key": str(uuid4())}
-    response = client.post(route + "/confirm", headers=headers, json=body)
-    assert response.status_code == 200, response.text
-    row = db.get(ScheduledPost, UUID(response.json()["delivery_id"]))
-    row.status = "publishing"
-    db.commit()
-    return row
+    return queued(client, db, setup, **({"privacy_level": "SELF_ONLY"} if direct else {"post_mode": "MEDIA_UPLOAD"}))
+
+
+#: Every code TikTok answers with that we know: what the row fails as, and why.
+KNOWN_CODES = [
+    ("spam_risk_too_many_posts", "client_error", "tiktok_posting_limit"),
+    ("reached_active_user_cap", "client_error", "tiktok_posting_limit"),
+    ("spam_risk_too_many_pending_share", "client_error", "tiktok_posting_limit"),
+    ("spam_risk_user_banned_from_posting", "client_error", "tiktok_account_banned"),
+    ("privacy_level_option_mismatch", "client_error", "tiktok_privacy_changed"),
+    ("unaudited_client_can_only_post_to_private_accounts", "client_error", "tiktok_private_account_required"),
+    ("url_ownership_unverified", "client_error", "tiktok_media_download"),
+    ("video_pull_failed", "client_error", "tiktok_media_download"),
+    ("photo_pull_failed", "client_error", "tiktok_media_download"),
+    ("app_version_check_failed", "client_error", "tiktok_app_update"),
+    ("file_format_check_failed", "client_error", "tiktok_file_format"),
+    ("duration_check_failed", "client_error", "tiktok_duration"),
+    ("frame_rate_check_failed", "client_error", "tiktok_frame_rate"),
+    ("picture_size_check_failed", "client_error", "tiktok_photo_size"),
+    ("publish_cancelled", "client_error", "tiktok_cancelled"),
+    ("spam_risk_text", "client_error", "tiktok_spam_text"),
+    ("spam_risk", "client_error", "tiktok_spam_text"),
+    ("invalid_param", "client_error", None),
+    ("internal", "client_error", None),
+    ("rate_limit_exceeded", "rate_limited", None),
+    ("access_token_invalid", "auth", None),
+    ("scope_not_authorized", "auth", None),
+    ("auth_removed", "auth", None),
+]
+
+
+def test_every_known_code_maps_to_its_failure_and_public_reason():
+    for code, failure_code, reason in KNOWN_CODES:
+        exc = declined(code)
+        assert codes.carried_media_reason(exc) == reason, code
+        assert exc.status_code == {"client_error": 422, "rate_limited": 429, "auth": 401}[failure_code], code
+        text = public_delivery_error(failure_code, "raw", "failed", reason)
+        assert code not in text
+        assert not reason or "TikTok" in text, code
 
 
 @pytest.mark.parametrize("status,code,failure_code,reason", [
     (403, "spam_risk_too_many_posts", "client_error", "tiktok_posting_limit"),
-    (403, "reached_active_user_cap", "client_error", "tiktok_posting_limit"),
-    (403, "spam_risk_too_many_pending_share", "client_error", "tiktok_posting_limit"),
-    (403, "spam_risk_user_banned_from_posting", "client_error", "tiktok_account_banned"),
-    (400, "privacy_level_option_mismatch", "client_error", "tiktok_privacy_changed"),
-    (403, "unaudited_client_can_only_post_to_private_accounts", "client_error", "tiktok_private_account_required"),
-    (403, "url_ownership_unverified", "client_error", "tiktok_media_download"),
-    (403, "app_version_check_failed", "client_error", "tiktok_app_update"),
     (400, "invalid_param", "client_error", None),
     (429, "rate_limit_exceeded", "rate_limited", None),
-    (401, "access_token_invalid", "auth", None),
-    (401, "scope_not_authorized", "auth", None),
 ])
 def test_init_refusal_is_terminal_with_its_reason(client, db, setup, mock_http, monkeypatch,  # noqa: F811
                                                   status, code, failure_code, reason):
@@ -89,63 +104,30 @@ def test_creator_refusal_before_init_is_terminal(client, db, setup, mock_http, m
     assert not init.called and not transfer_started(row)
 
 
-@pytest.mark.parametrize("fail_reason,failure_code,reason", [
-    ("file_format_check_failed", "client_error", "tiktok_file_format"),
-    ("duration_check_failed", "client_error", "tiktok_duration"),
-    ("frame_rate_check_failed", "client_error", "tiktok_frame_rate"),
-    ("picture_size_check_failed", "client_error", "tiktok_photo_size"),
-    ("video_pull_failed", "client_error", "tiktok_media_download"),
-    ("photo_pull_failed", "client_error", "tiktok_media_download"),
-    ("publish_cancelled", "client_error", "tiktok_cancelled"),
-    ("spam_risk_text", "client_error", "tiktok_spam_text"),
-    ("spam_risk", "client_error", "tiktok_spam_text"),
-    ("spam_risk_too_many_posts", "client_error", "tiktok_posting_limit"),
-    ("spam_risk_user_banned_from_posting", "client_error", "tiktok_account_banned"),
-    ("internal", "client_error", None),
-    ("auth_removed", "auth", None),
-])
-def test_failed_transfer_carries_its_reason(client, db, setup, mock_http, monkeypatch,  # noqa: F811
-                                            fail_reason, failure_code, reason):
+def test_failed_transfer_carries_its_reason(client, db, setup, mock_http, monkeypatch):  # noqa: F811
     row = confirmed_row(client, db, setup, mock_http, monkeypatch)
-    mock_http.post(API + "/post/publish/inbox/video/init/").mock(return_value=api_response({"publish_id": "transfer"}))
-    mock_http.post(API + "/post/publish/status/fetch/").mock(
-        return_value=api_response({"status": "FAILED", "fail_reason": fail_reason}))
+    _poll_flow(mock_http, poll=lambda request: api_response({"status": "FAILED", "fail_reason": "duration_check_failed"}))
     publish_scheduled_post.apply(args=[str(row.id)])
     db.refresh(row)
-    assert (row.status, row.failure_code, row.media_reason) == ("failed", failure_code, reason), row.last_error
-    text = public_delivery_error(row.failure_code, row.last_error, row.status, row.media_reason)
-    assert fail_reason not in text
-    if reason:
-        assert text.startswith("TikTok") or "TikTok" in text
+    assert (row.status, row.failure_code, row.media_reason) == ("failed", "client_error", "tiktok_duration"), row.last_error
 
 
-@pytest.mark.parametrize("code", ["spam_risk_too_many_posts", "spam_risk_user_banned_from_posting", "reached_active_user_cap"])
-def test_preview_says_the_creator_cannot_post(client, db, setup, mock_http, code):  # noqa: F811
-    user, conn, post, file = setup
-    route = f"/api/posts/{post.id}/tiktok/{conn.id}"
-    headers = auth_headers(user)
-    mock_http.post(API + "/post/publish/creator_info/query/").mock(return_value=refusal(403, code))
-    response = client.get(route + "/preview", headers=headers)
+def test_the_composer_is_told_the_creator_cannot_post(client, db, setup, mock_http):  # noqa: F811
+    assert CREATOR_CANNOT_POST == {"spam_risk_too_many_posts", "spam_risk_user_banned_from_posting", "reached_active_user_cap"}
+    code = "reached_active_user_cap"
+    user, conn, _post, _file = setup
+    lookup = mock_http.post(API + "/post/publish/creator_info/query/")
+    lookup.mock(return_value=refusal(403, code))
+    response = client.get(f"/api/accounts/tiktok/{conn.id}/creator", headers=auth_headers(user))
     assert response.status_code == 409, response.text
     assert response.json()["code"] == "tiktok_creator_cannot_post"
     assert response.json()["provider_code"] == code
-    body = {"version": "0" * 64, "caption": "c", "media_ids": [str(file.id)], "music_consent": True,
-            "options": {"post_type": "video", "post_mode": "DIRECT_POST", "privacy_level": "SELF_ONLY"},
-            "idempotency_key": str(uuid4())}
-    confirm = client.post(route + "/confirm", headers=headers, json=body)
-    assert (confirm.status_code, confirm.json()["code"]) == (409, "tiktok_creator_cannot_post")
-    assert not db.query(ScheduledPost).filter_by(post_id=post.id).count()
-
-
-def test_preview_other_refusal_stays_a_request_failure(client, db, setup, mock_http):  # noqa: F811
-    user, conn, post, _file = setup
-    mock_http.post(API + "/post/publish/creator_info/query/").mock(
-        return_value=httpx.Response(503, json={"error": {"code": "internal_error"}}))
-    response = client.get(f"/api/posts/{post.id}/tiktok/{conn.id}/preview", headers=auth_headers(user))
+    lookup.mock(return_value=httpx.Response(503, json={"error": {"code": "internal_error"}}))
+    response = client.get(f"/api/accounts/tiktok/{conn.id}/creator", headers=auth_headers(user))
     assert response.status_code == 502 and response.json()["code"] == "tiktok_request_failed"
 
 
-# ── TikTok beside other accounts: the others go ahead (defect 6) ─────────────
+# ── TikTok beside other accounts: one ask, every delivery ─────────────
 @pytest.fixture
 def mixed(db, setup):  # noqa: F811
     from tests.factories import make_connection
@@ -161,52 +143,20 @@ def mixed(db, setup):  # noqa: F811
     return user, tiktok_conn, other, post
 
 
-def test_schedule_with_tiktok_schedules_the_others(client, db, mixed):
+@pytest.mark.parametrize("surface", ["schedule", "plan"])
+def test_tiktok_is_scheduled_with_the_other_accounts(client, db, mixed, surface):
     user, tiktok_conn, other, post = mixed
+    choose(db, (user, tiktok_conn, post, None), privacy_level="SELF_ONLY")
     when = (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat()
-    response = client.post("/api/v1/scheduled-posts/", headers=auth_headers(user), json={
-        "post_id": str(post.id), "entries": [
-            {"social_connection_id": str(tiktok_conn.id), "scheduled_at": when},
-            {"social_connection_id": str(other.id), "scheduled_at": when}]})
-    assert response.status_code == 201, response.text
+    entries = [{"social_connection_id": str(c.id), "scheduled_at": when} for c in (tiktok_conn, other)]
+    if surface == "schedule":
+        response = client.post("/api/v1/scheduled-posts/", headers=auth_headers(user),
+                               json={"post_id": str(post.id), "entries": entries})
+    else:
+        response = client.put(f"/api/v1/scheduled-posts/plans/{post.id}", headers=auth_headers(user), json={"create": entries})
+    assert response.status_code in (200, 201), response.text
     rows = db.query(ScheduledPost).filter_by(post_id=post.id).all()
-    assert [r.social_connection_id for r in rows] == [other.id]
-    url = response.json()["tiktok_preview_url"]
-    assert "/calendar/tiktok?" in url and f"account={tiktok_conn.id}" in url and "at=" in url
-    alone = client.post("/api/v1/scheduled-posts/", headers=auth_headers(user), json={
-        "post_id": str(post.id), "entries": [{"social_connection_id": str(tiktok_conn.id), "scheduled_at": when}]})
-    assert (alone.status_code, alone.json()["code"]) == (409, "tiktok_consent_required")
-
-
-def test_plan_with_tiktok_applies_the_others(client, db, mixed):
-    user, tiktok_conn, other, post = mixed
-    when = (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat()
-    response = client.put(f"/api/v1/scheduled-posts/plans/{post.id}", headers=auth_headers(user), json={
-        "create": [{"social_connection_id": str(tiktok_conn.id), "scheduled_at": when},
-                   {"social_connection_id": str(other.id), "scheduled_at": when}]})
-    assert response.status_code == 200, response.text
-    assert [r.social_connection_id for r in db.query(ScheduledPost).filter_by(post_id=post.id)] == [other.id]
-    assert f"account={tiktok_conn.id}" in response.json()["tiktok_preview_url"]
-
-
-def test_publish_now_with_tiktok_publishes_the_others(client, db, mixed, monkeypatch):
-    from types import SimpleNamespace
-
-    from app.api.routes import publish_tasks as route
-    from app.services.publish import batch as publish_batch
-
-    user, tiktok_conn, other, post = mixed
-    calls = []
-    monkeypatch.setattr(publish_batch.publish_post_task, "delay",
-                        lambda **kwargs: calls.append(kwargs) or SimpleNamespace(id=f"celery-{len(calls)}"))
-    monkeypatch.setattr(publish_batch, "try_acquire_publish_task", lambda *_args: True)
-    monkeypatch.setattr(route, "get_user_publish_tasks", lambda *_args: set(), raising=False)
-    response = client.post("/api/publish-tasks/batch", headers=auth_headers(user), json={
-        "post_id": str(post.id), "connection_ids": [str(tiktok_conn.id), str(other.id)]})
-    assert response.status_code == 200, response.text
-    assert [c["connection_id"] for c in calls] == [str(other.id)]
-    url = response.json()["tiktok_preview_url"]
-    assert f"account={tiktok_conn.id}" in url and "at=" not in url
+    assert {r.social_connection_id for r in rows} == {tiktok_conn.id, other.id}
 
 
 def _poll_flow(mock_http, *, init=None, poll=None):
@@ -261,64 +211,12 @@ def test_other_poll_refusal_keeps_the_connection_valid(client, db, setup, mock_h
     assert row.status == "failed" and conn.token_status == "valid"
 
 
-def test_confirm_refuses_a_video_outside_tiktok_spec(client, db, setup, mock_http, monkeypatch):  # noqa: F811
-    """The web confirm schedules through the same media preflight: a 15 fps video gets
-    TikTok's frame-rate issue and no delivery row."""
-    user, conn, post, file = setup
+def test_a_video_outside_tiktok_spec_is_not_queued(client, db, setup):  # noqa: F811
+    """A 15 fps video gets TikTok's frame-rate issue and no delivery row."""
+    _user, _conn, post, file = setup
     file.frame_rate, file.width, file.height = 15.0, 1080, 1920
-    db.commit()
-    route = f"/api/posts/{post.id}/tiktok/{conn.id}"
-    headers = auth_headers(user)
-    creator(mock_http)
-    preview = client.get(route + "/preview", headers=headers).json()
-    body = {"version": preview["version"], "caption": "approved", "media_ids": [str(file.id)],
-            "options": {"post_type": "video", "post_mode": "MEDIA_UPLOAD"}, "music_consent": True,
-            "idempotency_key": str(uuid4())}
-    response = client.post(route + "/confirm", headers=headers, json=body)
+    choose(db, setup, post_mode="MEDIA_UPLOAD")
+    response = ask(client, setup)
     assert response.status_code == 400, response.text
     assert "23-60 frames per second" in response.text
     assert not db.query(ScheduledPost).filter_by(post_id=post.id).count()
-
-
-def test_several_tiktok_accounts_wait_in_one_link(client, db, mixed):
-    """Two TikTok accounts on one post: the link names the first and carries the other, alone or beside other networks."""
-    from urllib.parse import parse_qs, urlsplit
-
-    from tests.factories import make_connection
-
-    user, tiktok_conn, other, post = mixed
-    second = make_connection(db, user, platform="tiktok", granted_scopes="video.upload video.publish",
-                             token_expires_at=datetime.now(timezone.utc) + timedelta(hours=8))
-    grant_channels(db, user)
-    db.commit()
-    when = (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat()
-
-    def send(*accounts):
-        return client.post("/api/v1/scheduled-posts/", headers=auth_headers(user), json={
-            "post_id": str(post.id), "entries": [{"social_connection_id": str(a.id), "scheduled_at": when} for a in accounts]})
-
-    alone = send(tiktok_conn, second)
-    assert (alone.status_code, alone.json()["code"]) == (409, "tiktok_consent_required")
-    beside = send(tiktok_conn, second, other)
-    assert beside.status_code == 201, beside.text
-    for url in (alone.json()["preview_url"], beside.json()["tiktok_preview_url"]):
-        query = parse_qs(urlsplit(url).query)
-        assert query["account"] == [str(tiktok_conn.id)] and query["at"] == [when]
-        assert query["next"] == [f"{second.id}@{when}"]
-
-
-def test_next_free_slot_beside_others_keeps_its_time(client, db, mixed):
-    """`when: next_slot` for TikTok beside another account: the confirmation starts at that slot, never at "post now"."""
-    from tests.test_posting_queue import _save_slots
-
-    user, tiktok_conn, other, post = mixed
-    for conn in (tiktok_conn, other):
-        _save_slots(db, user, conn)
-    db.commit()
-    entries = [{"social_connection_id": str(c.id), "when": "next_slot"} for c in (tiktok_conn, other)]
-    created = client.post("/api/v1/scheduled-posts/", headers=auth_headers(user),
-                          json={"post_id": str(post.id), "entries": entries})
-    assert created.status_code == 201, created.text
-    assert "at=" in created.json()["tiktok_preview_url"]
-    plan = client.put(f"/api/v1/scheduled-posts/plans/{post.id}", headers=auth_headers(user), json={"create": entries[:1]})
-    assert plan.status_code == 409 and "at=" in plan.json()["preview_url"]

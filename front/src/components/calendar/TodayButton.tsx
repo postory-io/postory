@@ -23,7 +23,7 @@ export function TodayButton({ disabled, onClick, className }: {
       onClick={onClick}
       className={cn(
         ROW_BOX_CLASS,
-        "px-3 text-foreground transition-colors hover:bg-muted/50",
+        "tap-target px-3 text-foreground transition-colors hover:bg-muted/50",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         "disabled:cursor-default disabled:text-faint disabled:hover:bg-transparent",
         className,

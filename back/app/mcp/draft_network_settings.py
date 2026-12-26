@@ -16,10 +16,7 @@ batch refuses before its first draft is saved, and answers it in MCP's shape:
 ``network_settings_invalid`` with ``platform``, ``connection_id`` and
 ``errors [{field, code}]``. A field whose schema widget is ``cover`` (a
 library file's id: YouTube's ``thumbnail_media_id``) is checked by the cover
-check (``publish_media_youtube.cover_problem``) at save too. A field the
-creator picks on Postory's review screen per delivery
-(``x-postory-creator-preview``, TikTok's) is refused with ``creator_preview``:
-stored on a draft it would never be sent.
+check (``publish_media_youtube.cover_problem``) at save too.
 
 ``network_settings`` wins over the call's ``post_type``, ``topic_tag``,
 ``community_id`` and ``share_with_followers`` for the account it names: it is
@@ -106,29 +103,6 @@ def _check_fields(conn, fields: dict) -> None:
     )
 
 
-def _check_creator_preview(conn, fields: dict) -> None:
-    """A field the creator picks on Postory's review screen for each delivery
-    (``x-postory-creator-preview``, TikTok's rules): a value is refused, never saved
-    and silently not sent; ``null`` (clear) passes. The schedule or publish answers
-    that screen's link (``preview_url``)."""
-    provider = networks.provider(conn.platform)
-    keys = [k for k in (provider.creator_preview_keys() if provider is not None else ()) if fields.get(k) is not None]
-    if not keys:
-        return
-    network = networks.name(conn.platform)
-    raise McpFailure(
-        f"network_settings for {conn.id}: {', '.join(keys)} {'is' if len(keys) == 1 else 'are'} picked by the "
-        f"creator on Postory's {network} review screen for each delivery, never set on a draft. Leave "
-        f"{'it' if len(keys) == 1 else 'them'} out: schedule_draft or publish_draft answers that screen's link "
-        "(preview_url) for the user to open.",
-        code="creator_preview",
-        message_id="creator_preview",
-        connection_id=str(conn.id),
-        platform=conn.platform,
-        fields=keys,
-    )
-
-
 def _invalid(conn, errors: list) -> McpFailure:
     # A whole-model rule has no field (``__root__``): its code names it.
     names = ", ".join(dict.fromkeys(
@@ -193,8 +167,7 @@ def check(db, user, targets, settings: Optional[dict], stored: Optional[dict] = 
     """Refuse ``network_settings`` before anything is written: an id that is not
     an account of the draft (``targets``), a field its network has not, a value
     its model refuses (merged over the account's ``stored`` entry, as the save
-    will), a cover that is not the user's live JPEG or PNG library file, a value
-    for a field the creator picks on Postory's review screen (``creator_preview``)."""
+    will), a cover that is not the user's live JPEG or PNG library file."""
     if not settings:
         return
     from fastapi import HTTPException
@@ -203,7 +176,6 @@ def check(db, user, targets, settings: Optional[dict], stored: Optional[dict] = 
 
     for cid, fields in settings.items():
         conn = _target(targets, cid)
-        _check_creator_preview(conn, fields)
         _check_fields(conn, fields)
         values = _input(conn, fields).model_dump(exclude_unset=True)
         try:

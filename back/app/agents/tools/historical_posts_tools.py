@@ -80,7 +80,7 @@ def _no_account_error(user_id: str) -> dict[str, Any]:
 
     db = SessionLocal()
     try:
-        # A channel paused until paid for is no connected account.
+        # A channel paused past the plan's channels is no connected account.
         paused = paused_connection_ids(db, UUID(user_id))
         query = db.query(SocialConnection.id).filter(SocialConnection.user_id == UUID(user_id))
         if paused:
@@ -465,7 +465,7 @@ def _fetch_recent_or_by_date(
         from app.services.voice_corpus import archive_voice
 
         if owned is not None and UUID(sc_id) in paused_connection_ids(db, UUID(user_id)):
-            owned = None  # paused until paid for: not the user's to read
+            owned = None  # paused past the plan's channels: not the user's to read
 
         if owned is not None and archive_voice(db, UUID(sc_id), owned.platform):
             return _fetch_x_archive(db, sc_id, mode, limit, df, dt, owned.platform)

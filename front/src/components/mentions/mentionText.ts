@@ -82,3 +82,19 @@ export function caretOffset(
   document.body.removeChild(mirror)
   return offset
 }
+
+/** The least a caret's list keeps of its height: two rows and the edge of a third, so it shows it scrolls. */
+const LEAST_LIST_PX = 96
+
+/**
+ * The side of the caret its list opens on and the tallest it may be there, in what is seen of
+ * the page: a phone's keyboard, or a phone on its side, leaves less than the list's full height.
+ */
+export function caretListSide(caretTop: number, caretBottom: number, fullPx: number): { above: boolean; maxHeight: number } {
+  const viewport = window.visualViewport
+  const seenTop = viewport?.offsetTop ?? 0
+  const over = caretTop - seenTop - 12
+  const under = seenTop + (viewport?.height ?? window.innerHeight) - caretBottom - 12
+  const above = under < fullPx && over > under
+  return { above, maxHeight: Math.max(LEAST_LIST_PX, Math.min(fullPx, above ? over : under)) }
+}

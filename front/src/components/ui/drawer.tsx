@@ -13,6 +13,38 @@ function settleKeptDrawer(event: React.PointerEvent<HTMLDivElement>, open: boole
   })
 }
 
+/**
+ * vaul sets the drawer's height in pixels while a field in it has the focus, and keeps the first one it measured:
+ * a phone turned on its side and back left the drawer at the sideways height. Once the phone has turned and no
+ * keyboard covers it, the drawer is as tall as its content again.
+ */
+function useHeightAfterTurn(ref: React.RefObject<HTMLDivElement | null>) {
+  React.useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const width = window.innerWidth
+    let turned = false
+    let frame = 0
+    const onResize = () => {
+      turned ||= window.innerWidth !== width
+      if (!turned) return
+      cancelAnimationFrame(frame)
+      // After vaul's own handler of the same event.
+      frame = requestAnimationFrame(() => {
+        if (window.innerHeight - viewport.height < KEYBOARD_PX) ref.current?.style.removeProperty("height")
+      })
+    }
+    viewport.addEventListener("resize", onResize)
+    return () => {
+      cancelAnimationFrame(frame)
+      viewport.removeEventListener("resize", onResize)
+    }
+  }, [ref])
+}
+
+/** Less than this off the page's height is a browser bar, not a keyboard (vaul's own threshold). */
+const KEYBOARD_PX = 60
+
 function Drawer({
   shouldScaleBackground = true,
   ...props
@@ -61,10 +93,13 @@ function DrawerContent({
   children,
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Content>) {
+  const ref = React.useRef<HTMLDivElement>(null)
+  useHeightAfterTurn(ref)
   return (
     <DrawerPortal>
       <DrawerOverlay />
       <DrawerPrimitive.Content
+        ref={ref}
         className={cn(
           "fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto flex-col rounded-t-3xl border-t border-line2 bg-card shadow-pop",
           className

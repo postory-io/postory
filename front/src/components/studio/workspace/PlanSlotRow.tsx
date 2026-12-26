@@ -5,7 +5,7 @@ import { useIntl } from "react-intl";
 
 import { FreeSlotRow } from "@/components/calendar/FreeSlotRow";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-
+import { cn } from "@/lib/utils";
 import type { PlanDrag } from "./PlanEntries";
 import type { PlanPostEntry, PlanSlotEntry } from "./planItems";
 import { accountHandle, type PlanSlotPost, type StudioAccountRef } from "./types";
@@ -37,7 +37,7 @@ export function PlanSlotRow({ slot, accounts, avatars, drag, onMove, onPickSlot,
     at: new Date(slot.at),
     accounts: slot.accountIds.flatMap((id) => accounts.find((account) => account.id === id) ?? []),
     avatars,
-    className: over ? "border-spot-text text-spot-text" : undefined,
+    className: cn("tap-target", over && "border-spot-text text-spot-text"),
   };
   const pick = onPickSlot && (() => { if (!blockWrite?.()) onPickSlot(slot.at, slot.accountIds); });
   return (

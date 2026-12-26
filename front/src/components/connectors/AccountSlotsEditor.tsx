@@ -192,19 +192,19 @@ export function AccountSlotsEditor({ connectionId, readOnly = false }: AccountSl
             <ul className="divide-y divide-line2 border-y border-line2">
               {WEEKDAYS.map((weekday) => (
                 <li key={weekday} className="flex items-start gap-3 py-2">
-                  <span className="w-10 shrink-0 pt-1 text-xs text-dim">
+                  <span className="w-10 shrink-0 pt-1 text-xs text-dim pointer-coarse:pt-3">
                     {dayName(weekday)}
                   </span>
                   <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
                     {byDay(weekday).length === 0 && (
-                      <span className="pt-1 text-xs text-muted-foreground">
+                      <span className="pt-1 text-xs text-muted-foreground pointer-coarse:pt-3">
                         {intl.formatMessage({ id: "connectors.slots.no_slots_day", defaultMessage: "No slots" })}
                       </span>
                     )}
                     {byDay(weekday).map((slot) => (
                       <span
                         key={slot.time}
-                        className="inline-flex h-7 items-center gap-1 rounded-md border border-line2 bg-panel pl-2 pr-1 font-mono text-xs"
+                        className="inline-flex h-7 items-center gap-1 rounded-md border border-line2 bg-panel pl-2 pr-1 font-mono text-xs pointer-coarse:h-10 pointer-coarse:text-sm"
                       >
                         {slot.time}
                         {!readOnly && (
@@ -212,7 +212,7 @@ export function AccountSlotsEditor({ connectionId, readOnly = false }: AccountSl
                             type="button"
                             onClick={() => remove(slot)}
                             disabled={busy}
-                            className="inline-flex size-5 items-center justify-center rounded text-dim hover:bg-mass hover:text-foreground"
+                            className="inline-flex size-5 pointer-coarse:size-9 items-center justify-center rounded text-dim hover:bg-mass hover:text-foreground"
                             aria-label={intl.formatMessage(
                               { id: "connectors.slots.remove", defaultMessage: "Remove {day} {time}" },
                               { day: dayName(slot.weekday, "long"), time: slot.time },
@@ -224,7 +224,7 @@ export function AccountSlotsEditor({ connectionId, readOnly = false }: AccountSl
                       </span>
                     ))}
                     {!readOnly && (addingDay === weekday ? (
-                      <span className="inline-flex h-7 items-center gap-1">
+                      <span className="inline-flex h-7 items-center gap-1 pointer-coarse:h-10">
                         <TimeField
                           autoFocus
                           value={dayTime}
@@ -238,13 +238,13 @@ export function AccountSlotsEditor({ connectionId, readOnly = false }: AccountSl
                             { id: "connectors.slots.day_time", defaultMessage: "New slot time for {day}" },
                             { day: dayName(weekday, "long") },
                           )}
-                          className="h-7 w-auto px-2 font-mono text-xs"
+                          className="h-7 w-auto px-2 font-mono text-xs max-md:text-base pointer-coarse:h-10"
                         />
                         <button
                           type="button"
                           onClick={addToDay}
                           disabled={busy || !/^\d{2}:\d{2}$/.test(dayTime)}
-                          className="inline-flex size-7 items-center justify-center rounded-md border border-line2 text-dim hover:bg-mass hover:text-foreground disabled:opacity-50"
+                          className="inline-flex size-7 pointer-coarse:size-10 items-center justify-center rounded-md border border-line2 text-dim hover:bg-mass hover:text-foreground disabled:opacity-50"
                           aria-label={intl.formatMessage(
                             { id: "connectors.slots.add_to_day", defaultMessage: "Add slot on {day}" },
                             { day: dayName(weekday, "long") },
@@ -255,7 +255,7 @@ export function AccountSlotsEditor({ connectionId, readOnly = false }: AccountSl
                         <button
                           type="button"
                           onClick={() => setAddingDay(null)}
-                          className="inline-flex size-7 items-center justify-center rounded-md text-dim hover:bg-mass hover:text-foreground"
+                          className="inline-flex size-7 pointer-coarse:size-10 items-center justify-center rounded-md text-dim hover:bg-mass hover:text-foreground"
                           aria-label={intl.formatMessage({ id: "connectors.voice.cancel", defaultMessage: "Cancel" })}
                         >
                           <X className="size-3.5" />
@@ -266,7 +266,7 @@ export function AccountSlotsEditor({ connectionId, readOnly = false }: AccountSl
                         type="button"
                         onClick={() => openDay(weekday)}
                         disabled={busy}
-                        className="inline-flex size-7 items-center justify-center rounded-md border border-dashed border-line2 text-dim hover:bg-mass hover:text-foreground"
+                        className="inline-flex size-7 pointer-coarse:size-10 items-center justify-center rounded-md border border-dashed border-line2 text-dim hover:bg-mass hover:text-foreground"
                         aria-label={intl.formatMessage(
                           { id: "connectors.slots.open_day", defaultMessage: "Add a slot on {day}" },
                           { day: dayName(weekday, "long") },
@@ -306,7 +306,7 @@ export function AccountSlotsEditor({ connectionId, readOnly = false }: AccountSl
                   onValueChange={setTime}
                   disabled={busy}
                   aria-label={intl.formatMessage({ id: "connectors.slots.time", defaultMessage: "Time" })}
-                  className="h-8 w-auto px-2 text-sm"
+                  className="h-8 w-auto px-2 text-sm max-md:text-base pointer-coarse:h-10"
                 />
                 <Button
                   variant="outline"

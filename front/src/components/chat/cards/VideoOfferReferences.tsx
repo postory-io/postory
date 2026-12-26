@@ -15,6 +15,7 @@ import { AttachMenu, Captioned, THUMB, THUMB_REMOVE } from "@/components/media/p
 import { ReferenceFace } from "@/components/media/ReferenceFace";
 import type { AiVideoReference } from "@/components/media/useAiVideoForm";
 import { useElements } from "@/hooks/useElements";
+import { fileChangedText } from "@/lib/apiErrorText";
 import { ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES, MODEL_AUDIO_TYPES } from "@/lib/mediaTypes";
 import { cn } from "@/lib/utils";
 import type { AiVideoModel } from "@/services/aiVideos";
@@ -125,8 +126,8 @@ export function VideoOfferReferences({ refs, onChange, model, continued, disable
     setUploading((now) => [...now, { key, name: file.name }]);
     try {
       addAssets([await uploadLibraryFile(file)]);
-    } catch {
-      toast.error(intl.formatMessage({ id: "media_library.upload_failed", defaultMessage: "Couldn't upload that file" }));
+    } catch (error) {
+      toast.error(fileChangedText(error, intl) ?? intl.formatMessage({ id: "media_library.upload_failed", defaultMessage: "Couldn't upload that file" }));
     } finally {
       setUploading((now) => now.filter((u) => u.key !== key));
     }

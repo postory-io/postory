@@ -14,7 +14,7 @@ export const GLASS_BOX =
   "rounded-3xl border border-glass-line bg-glass shadow-glass backdrop-blur-[48px] backdrop-saturate-150";
 
 const TOOL_BASE =
-  "inline-flex h-9 shrink-0 cursor-pointer items-center rounded-[10px] border border-transparent bg-glass-chip text-sm text-dim transition-colors " +
+  "tap-target inline-flex h-9 shrink-0 cursor-pointer items-center rounded-[10px] border border-transparent bg-glass-chip text-sm text-dim transition-colors " +
   // Open by `aria-expanded`: a tooltip on the same button overwrites the popover's `data-state`.
   "hover:bg-glass-chip-hover hover:text-ink aria-expanded:bg-glass-chip-hover aria-expanded:text-ink " +
   "outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50";

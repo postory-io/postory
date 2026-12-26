@@ -203,6 +203,7 @@ async def _sync_shadow_post(db, current_user: User, post: dict, data: UpdateSess
     scheduler and publisher read, so if it can't be updated we leave BOTH copies on
     the pre-edit content and fail the request — a 200 here would tell the user
     their edit saved while the row that actually publishes still holds the old text.
+    Its steps that wait for the post's row lock run off the event loop.
 
     ``draft`` is a saved card's draft (:func:`card_draft`): parts go onto it with
     their media, and the shadow takes their text only (it keeps its own media).
@@ -223,14 +224,18 @@ async def _sync_shadow_post(db, current_user: User, post: dict, data: UpdateSess
             if edit_lease_token:
                 await run_off_loop(require_edit_lease, session_id, edit_lease_token)
             studio_revision = uuid4()
-            resolved = resolve_thread_parts(post.get("post", ""), data.parts)
-            _saved_parts(db, current_user, saved, resolved, datetime.now(timezone.utc), studio_revision, check=False)
-            db.flush()
+
+            def write_draft_parts() -> None:
+                resolved = resolve_thread_parts(post.get("post", ""), data.parts)
+                _saved_parts(db, current_user, saved, resolved, datetime.now(timezone.utc), studio_revision, check=False)
+                db.flush()
+
+            await run_off_loop(write_draft_parts)
             return saved.id, studio_revision
         if db_post:
             from app.services.publish.copy_edit import capture, reconcile
 
-            before = capture(db, db_post, current_user.id)
+            before = await run_off_loop(capture, db, db_post, current_user.id)
             if edit_lease_token:
                 await run_off_loop(require_edit_lease, session_id, edit_lease_token)
             previous_revision = normalized_revision(db_post.updated_at)
@@ -238,27 +243,31 @@ async def _sync_shadow_post(db, current_user: User, post: dict, data: UpdateSess
             if previous_revision is not None and revision <= previous_revision:
                 revision = previous_revision + timedelta(microseconds=1)
             studio_revision = uuid4()
-            # When parts were provided, apply the full thread (text + per-part
-            # media) to the card's post so each part keeps its own media;
-            # otherwise just mirror the single content. This is the source of
-            # truth the publisher reads (get_thread_parts_media).
-            if with_parts:
-                resolved = resolve_thread_parts(post.get("post", ""), data.parts)
-                if saved is not None:
-                    _saved_parts(db, current_user, saved, resolved, revision, studio_revision, check=False)
-                    sync_shadow_thread_text(db, db_post, [p.content for p in resolved], current_user.id,
-                                            delays=post.get("part_delays"))
+
+            def write_shadow() -> None:
+                # When parts were provided, apply the full thread (text + per-part
+                # media) to the card's post so each part keeps its own media;
+                # otherwise just mirror the single content. This is the source of
+                # truth the publisher reads (get_thread_parts_media).
+                if with_parts:
+                    resolved = resolve_thread_parts(post.get("post", ""), data.parts)
+                    if saved is not None:
+                        _saved_parts(db, current_user, saved, resolved, revision, studio_revision, check=False)
+                        sync_shadow_thread_text(db, db_post, [p.content for p in resolved], current_user.id,
+                                                delays=post.get("part_delays"))
+                    else:
+                        apply_thread_parts(db, db_post, resolved, current_user.id)
                 else:
-                    apply_thread_parts(db, db_post, resolved, current_user.id)
-            else:
-                db_post.content = post.get("post", db_post.content)
-            mirror_shadow_settings(db_post, post)
-            if "event_date" in provided and data.event_date is not None:
-                db_post.event_date = data.event_date
-            db_post.updated_at = revision
-            db_post.studio_edit_revision = studio_revision
-            db.flush()
-            reconcile(db, db_post, current_user.id, before, owner_edit=True)
+                    db_post.content = post.get("post", db_post.content)
+                mirror_shadow_settings(db_post, post)
+                if "event_date" in provided and data.event_date is not None:
+                    db_post.event_date = data.event_date
+                db_post.updated_at = revision
+                db_post.studio_edit_revision = studio_revision
+                db.flush()
+                reconcile(db, db_post, current_user.id, before, owner_edit=True)
+
+            await run_off_loop(write_shadow)
             return db_post.id, studio_revision
     except HTTPException:
         # A deliberate 4xx from the sync helpers (validation) — keep its
@@ -309,7 +318,8 @@ async def _mirror_saved_draft(db, current_user: User, state: dict, post: dict, d
     if edit_lease_token:
         await run_off_loop(require_edit_lease, session_id, edit_lease_token)
     try:
-        update_session_draft(db, current_user, state, post, draft, commit=False, event_date=event_date)
+        await run_off_loop(
+            update_session_draft, db, current_user, state, post, draft, commit=False, event_date=event_date)
     except HTTPException:
         db.rollback()
         raise
@@ -336,9 +346,13 @@ async def _mirror_saved_draft_accounts(db, current_user: User, state: dict, post
 
     if edit_lease_token:
         await run_off_loop(require_edit_lease, session_id, edit_lease_token)
-    try:
+
+    def write_accounts() -> None:
         update_session_draft_accounts(db, current_user, state, post, draft, event_date=event_date)
         refuse_undeliverable_schedule(db, draft, current_user.id)
+
+    try:
+        await run_off_loop(write_accounts)
     except HTTPException:
         db.rollback()
         raise
@@ -411,7 +425,7 @@ async def update_session_post(db, current_user: User, session_id: str, session, 
         )
 
     if data.media_swaps and media_post_id:
-        _swap_card_media(db, current_user, media_post_id, data.media_swaps)
+        await run_off_loop(_swap_card_media, db, current_user, media_post_id, data.media_swaps)
 
     # History keeps a copy of the OLD version only when this save changed the
     # content (main text, thread parts, their media, any account's own text

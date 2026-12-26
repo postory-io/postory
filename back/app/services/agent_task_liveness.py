@@ -1,12 +1,9 @@
-"""Heartbeat and orphan recovery for at-most-once chat turns.
+"""Orphan recovery for at-most-once chat turns.
 
-``start_agent_task_heartbeat`` beats for the API's own ``sync:`` work (Customize post
-preparing its chat); the turn worker beats for its turns from its liveness thread
-(``app.turn_worker.liveness``).
+The turn worker beats for its turns from its liveness thread (``app.turn_worker.liveness``).
 """
 
 import logging
-import threading
 
 from app.services.task_redis import (
     TASK_TTL,
@@ -15,7 +12,6 @@ from app.services.task_redis import (
     clear_task_keys,
     get_redis,
     release_rescue_hold,
-    renew_task_slot,
 )
 
 logger = logging.getLogger(__name__)
@@ -23,7 +19,6 @@ logger = logging.getLogger(__name__)
 # A dead run reaches its user about HEARTBEAT_TTL after its last beat (the page's poll, else the
 # 15 s sweep): 60 s told a killed Grok turn's user a minute late (tester2). The beat is
 # a daemon thread, so blocking model I/O never delays it; 30 s is three missed beats.
-HEARTBEAT_INTERVAL = 10
 HEARTBEAT_TTL = 30
 ORPHAN_AGE = 30
 OLD_STALE_AGE = 540
@@ -31,39 +26,6 @@ ORPHAN_CLAIM_TTL = 120
 ORPHAN_HOLD_TTL = 300
 BUSY_TTL = 900
 LOST_TURN_ERROR = "The request timed out. Please try again."
-
-
-def start_agent_task_heartbeat(task_id: str, session_id: str | None = None, user_id: str | None = None):
-    """Renew the beat from a daemon thread, including during blocking model I/O."""
-    stopped = threading.Event()
-    key = f"task:hb:{task_id}"
-    seen_key = f"task:hbseen:{task_id}"
-
-    def beat_once() -> None:
-        try:
-            get_redis().set(key, "1", ex=HEARTBEAT_TTL)
-            get_redis().set(seen_key, "1", ex=TASK_TTL * 2)
-            if session_id is not None and user_id is not None:
-                if not renew_task_slot(user_id, session_id, task_id):
-                    logger.warning("Agent task slot no longer owned task=%s session=%s", task_id, session_id)
-        except Exception:
-            logger.warning("Agent heartbeat write failed task=%s", task_id, exc_info=True)
-
-    def beat() -> None:
-        while not stopped.wait(HEARTBEAT_INTERVAL):
-            beat_once()
-
-    beat_once()
-    thread = threading.Thread(target=beat, name=f"agent-hb-{task_id}", daemon=True)
-    thread.start()
-
-    def stop() -> None:
-        stopped.set()
-        thread.join(timeout=1)
-        # Let the 60s TTL expire naturally. Celery can still report STARTED in
-        # the short gap before it records FAILURE after this function returns.
-
-    return stop
 
 
 def stale_reason(state: str, task_id: str, session_id: str, *, unrecorded: bool = False) -> str | None:

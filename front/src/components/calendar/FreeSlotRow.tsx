@@ -45,7 +45,7 @@ export function FreeSlotRow({
     { id: "calendar.slot.free", defaultMessage: "Free posting slot at {time} — {accounts}" },
     { time, accounts: who },
   );
-  const look = cn("flex w-full min-w-0 items-center gap-2 rounded-md border border-dashed border-line2 px-2 py-1 text-left text-[11.5px] text-faint transition-colors", className);
+  const look = cn("flex w-full min-w-0 items-center gap-2 rounded-md border border-dashed border-line2 px-2 py-1 text-left text-[11.5px] text-faint transition-colors pointer-coarse:min-h-10", className);
   const content = (
     <>
       <span className="shrink-0 font-mono tabular-nums">{time}</span>

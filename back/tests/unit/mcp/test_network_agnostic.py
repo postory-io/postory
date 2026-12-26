@@ -169,15 +169,15 @@ def _icon_ids() -> set[str]:
     return set(re.findall(r"^    ([a-z_]+): \[", block, re.M))
 
 
-@pytest.mark.parametrize("platform", sorted(set(registry.PROVIDERS) | set(WRITING_ONLY_LIMITS)))
-def test_every_network_has_its_icon_tile_and_colour(platform):
-    assert platform in _icon_ids(), f"_kit.js NET_ICONS has no icon for {platform}"
-    css = (TEMPLATES / build.BASE_CSS).read_text(encoding="utf-8")
-    rule = re.search(rf"[^}}]*\.pk-net-{platform}\b[^{{]*\{{([^}}]*)\}}", css)
-    assert rule, f"_base.css has no .pk-net-{platform} tile"
-    tokens = set(build.NETWORK_COLOURS) | set(build.NETWORK_MONO["light"])
-    for token in re.findall(r"var\(--(net-[\w-]+)\)", rule.group(1)):
-        assert token in tokens, f".pk-net-{platform} reads --{token}, which build.py never writes"
+def test_every_network_has_its_icon_tile_and_colour():
+    for platform in sorted(set(registry.PROVIDERS) | set(WRITING_ONLY_LIMITS)):
+        assert platform in _icon_ids(), f"_kit.js NET_ICONS has no icon for {platform}"
+        css = (TEMPLATES / build.BASE_CSS).read_text(encoding="utf-8")
+        rule = re.search(rf"[^}}]*\.pk-net-{platform}\b[^{{]*\{{([^}}]*)\}}", css)
+        assert rule, f"_base.css has no .pk-net-{platform} tile"
+        tokens = set(build.NETWORK_COLOURS) | set(build.NETWORK_MONO["light"])
+        for token in re.findall(r"var\(--(net-[\w-]+)\)", rule.group(1)):
+            assert token in tokens, f".pk-net-{platform} reads --{token}, which build.py never writes"
 
 
 # --------------------------------------------------------------------------- #

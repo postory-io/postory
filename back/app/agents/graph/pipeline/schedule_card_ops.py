@@ -5,8 +5,9 @@ list, accounts only the user's); both ops only read, so an AI app's chat runs th
 * ``show_issues`` — "what's wrong with post 1?", "why can't I queue it?": a board post's issues per ticked
   account from the server's gates (``services/sessions/card_issues``, the card popover's verdict); a calendar
   post's from the same gates over its saved post. An op naming accounts reads those alone.
-* ``explain_failure`` — "why did it fail on Threads?": each failed delivery's ``failure_code`` as its fixed
-  line (``publish/error_summary.public_delivery_error``) and the way on: reconnect first, then Retry.
+* ``explain_failure`` — "why did it fail on Threads?": each failed delivery's (a schedule's, or a Publish now's
+  where only that failed: ``MoreOps.failed_accounts``) ``failure_code`` as its fixed line
+  (``publish/error_summary.public_delivery_error``) and the way on: reconnect first, then Retry.
 
 The reply's lines come from the results' codes and fields (:func:`card_line`, read by
 ``schedule_finalize.result_line``), never from words.
@@ -90,19 +91,28 @@ class CardOps:
         from app.models.scheduled_post import ScheduledPost
         from app.models.social_connection import SocialConnection
         from app.services.delivery_rearm import connection_needs_reconnect
+        from app.services.delivery_supersede import task_attempt_time
         from app.services.publish.error_summary import RECONNECT_FAILURE_CODES, public_delivery_error
+        from app.services.sessions.card_issues import failed_publishes
         from app.services.studio_actions import ActionResult
 
+        failed = self._failed_on(op, where, entry)
         if where == "board":
             rows = self._board_deliveries(op, entry, ("failed",))
             base = {"session_post_id": str(entry.get("id"))}
         else:
-            if self._gone(op, entry):
+            # One out on some accounts and failed on others says why there, as a retry takes it (``not_for``).
+            if (entry.get("kind") == "archived" or not failed) and self._gone(op, entry):
                 return
-            ids = [u for u in (_uuid(i) for i in self.entry_rows(op, entry)) if u] if entry.get("status") == "failed" else []
+            own = self.entry_rows(op, entry) if entry.get("status") == "failed" else failed.values()
+            ids = [u for u in (_uuid(i) for i in own) if u]
             rows = self.db.query(ScheduledPost).filter(ScheduledPost.user_id == self.user.id,
                                                        ScheduledPost.id.in_(ids), ScheduledPost.status == "failed").all() if ids else []
             base = {"post_id": entry.get("post_id")}
+        if direct := {cid for cid, row_id in failed.items() if row_id is None}:
+            posts = [u for u in (_uuid(i) for i in self._post_ids(where, entry)) if u]
+            tasks = {str(t.social_connection_id): t for t in failed_publishes(self.db, self.user, posts)}
+            rows = [*rows, *(task for cid, task in tasks.items() if cid in direct)]
         if not rows:
             from app.agents.graph.pipeline.op_accounts import named_accounts
 
@@ -111,9 +121,11 @@ class CardOps:
             return
         for row in rows:
             conn = self.db.get(SocialConnection, row.social_connection_id)
+            queued = isinstance(row, ScheduledPost)  # else a Publish now: no delivery of its own to name
             self.add(ActionResult(
                 op=op.action, ok=True, code="failure_explained", connection_ids=[str(row.social_connection_id)],
-                scheduled_post_ids=[str(row.id)], at=_iso(row.scheduled_at),
+                scheduled_post_ids=[str(row.id)] if queued else [],
+                at=_iso(row.scheduled_at if queued else task_attempt_time(row)),
                 params={"failure_code": row.failure_code or "",
                         "reason": public_delivery_error(row.failure_code, row.last_error, row.status, row.media_reason),
                         "reconnect": row.failure_code in RECONNECT_FAILURE_CODES or connection_needs_reconnect(conn)},

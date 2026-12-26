@@ -13,10 +13,10 @@ import { isStaleBundleError, recoverIfStaleBundle } from "@/lib/staleBundle";
 
 export default function RouteError({
   error,
-  reset,
+  retry: fetchAgain,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   const intl = useIntl();
   useEffect(() => {
@@ -43,16 +43,16 @@ export default function RouteError({
     }
   }, [error]);
 
-  // `reset()` re-renders this same segment, which re-requests the chunk the
-  // deploy already removed — that is the second occurrence 1.1 s after the
-  // first in the production session. For a dead chunk only a document reload
-  // can succeed, so the button becomes a reload for exactly that case.
+  // Next's `retry` asks the server for the segment again and renders it; `reset`
+  // only renders again what the browser holds, and a page whose load the network
+  // cut is held as that failure. A dead chunk is gone for this whole document, so
+  // only a reload brings the current one.
   const retry = () => {
     if (isStaleBundleError(error)) {
       window.location.reload();
       return;
     }
-    reset();
+    fetchAgain();
   };
 
   // The chassis' quiet panel: a mono label, the display face, one square

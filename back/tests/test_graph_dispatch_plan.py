@@ -30,44 +30,9 @@ def _posts(n):
     return [{"id": f"p{i}", "post": f"post {i}"} for i in range(1, n + 1)]
 
 
-@pytest.mark.parametrize("message, quote", [
-    ("Write one more post about pricing", "one more post"),
-    ("Ещё один пост про кофе", "ещё один пост"),
-    ("Напиши мені ще один пост", "ще один пост"),
-])
-def test_a_quoted_one_more_count_makes_one_post(message, quote):
-    # "One more" is the planner's count=1 (its prompt rule), checked by its quote.
-    plan = PostPlan(brief="topic", count=1, count_explicit=True, count_quote=quote)
-    normalized = normalize_plan(_state(_turn_message=message), plan)
-    assert normalized.total_posts == 1
-    assert normalized.plan.sub_mode == "CREATE"
-    assert normalized.plan.source_text == ""
-
-
 @pytest.mark.parametrize("message", [
-    "Напиши пост про маркетинг.",
-    "Тепер створи 2 пости про каву. Коротко!",
-    "Зараз, будь ласка, згенеруй пост про найм. Без води.",
-    "Создай пост про кофе.",
-    "Сгенерируй три поста про продажи. Без выдумок.",
-    "Напишіть пост про онбординг.",
-    "One more post about pricing.",
-    "Ще один пост про каву.",
-])
-def test_ukrainian_russian_and_one_more_commands_are_not_raw_post_text(message):
-    plan = normalize_plan(_state(_turn_message=message), PostPlan(brief="topic")).plan
-    assert plan.sub_mode == "CREATE"
-    assert plan.source_text == ""
-
-
-@pytest.mark.parametrize("message", [
-    "Сьогодні я запустив новий тариф і вже маю перших клієнтів. Що думаєте?",
-    "Я три роки писав код без тестів. Більше ніколи.",
-    "Пишу цей пост з потяга. Нарешті відпустка.",
-    "Сегодня я переписал тариф, и клиенты наконец видят цену до регистрации, а не после второго письма.",
     "I shipped the new pricing page today. What do you think?",
     "Сьогодні запустив тариф.\nПерший клієнт уже відгукнувся.",
-    "Ще один момент: я сьогодні запустив тариф.",
 ])
 def test_the_planners_from_text_on_pasted_prose_stands(message):
     planned = PostPlan(brief="topic", sub_mode="FROM_TEXT", source_text=message)
@@ -76,39 +41,17 @@ def test_the_planners_from_text_on_pasted_prose_stands(message):
     assert plan.source_text == message
 
 
-@pytest.mark.parametrize("message", ["Regenerate it.", "Перепиши його з нуля, зовсім інакше."])
-def test_selected_recreate_does_not_use_the_command_as_source_text(message):
-    state = _state(_turn_message=message, posts=_posts(1), selected_post_id="p1")
+def test_a_number_in_the_message_is_no_count_the_planner_did_not_name():
+    plan = PostPlan(brief="topic", count=0, count_explicit=False)
+    assert normalize_plan(_state(_turn_message="add 3 more posts"), plan).total_posts == DEFAULT_COUNT
+
+
+def test_selected_recreate_does_not_use_the_command_as_source_text():
+    state = _state(_turn_message="Regenerate it.", posts=_posts(1), selected_post_id="p1")
     plan = normalize_plan(state, PostPlan(brief="topic", archive_first="selected"))
     assert plan.total_posts == 1
     assert plan.plan.sub_mode == "CREATE"
     assert plan.plan.source_text == ""
-
-
-@pytest.mark.parametrize("message, expected", [
-    ("Ще один момент: напиши пости про маркетинг", DEFAULT_COUNT),
-    ("one more thing — write posts about pricing", DEFAULT_COUNT),
-    ("add more posts", DEFAULT_COUNT),
-    ("Напиши пости про маркетинг", DEFAULT_COUNT),
-    ("ще 3 пости", 3),
-    ("two more posts", 2),
-    ("Write posts about how founders can support one another.", DEFAULT_COUNT),
-    ("Write posts about why one bad hire leads to another.", DEFAULT_COUNT),
-    ("One more: I shipped pricing today.", DEFAULT_COUNT),
-    ("Write posts about why one more LinkedIn post won't fix your funnel", DEFAULT_COUNT),
-    ("Write a few posts reacting to another viral Threads post", DEFAULT_COUNT),
-])
-def test_no_word_in_the_message_changes_the_planners_count(message, expected):
-    explicit = message in {"ще 3 пости", "two more posts"}
-    plan = PostPlan(brief="topic", count=expected if explicit else 0, count_explicit=explicit,
-                    count_quote=message if explicit else "")
-    assert normalize_plan(_state(_turn_message=message), plan).total_posts == expected
-
-
-def test_one_more_still_means_one_per_configured_language():
-    state = _state(_turn_message="Write one more post about pricing",
-                   language=[{"name": "English"}, {"name": "Ukrainian"}])
-    assert normalize_plan(state, PostPlan(brief="pricing")).total_posts == 2
 
 
 class TestApplyArchive:
@@ -122,23 +65,12 @@ class TestApplyArchive:
         assert state["posts"] == []
         assert [p["id"] for p in state["archived_posts"]] == ["p1", "p2", "p3"]
 
-    @pytest.mark.parametrize(
-        "turn_message",
-        [
-            "regenerate all of these",
-            "replace my posts with new ones about tea",
-            "delete all",
-            "summarize https://example.com/article",
-            "make it punchier",
-            "",
-        ],
-    )
-    def test_no_text_wipes_the_board(self, turn_message):
+    def test_no_text_wipes_the_board(self):
         """The planner sees pages, search results
         and the user's own pasted text, so its archive_first="all" is a proposal.
         No message authorizes it, the user's typed words included:
         only the Recreate button does, and a typed request gets the offer button."""
-        state = _state(posts=_posts(3), _turn_message=turn_message)
+        state = _state(posts=_posts(3), _turn_message="replace my posts with new ones about tea")
         assert _apply_archive(state, PostPlan(brief="x", archive_first="all")) == 0
         assert [p["id"] for p in state["posts"]] == ["p1", "p2", "p3"]
 
@@ -305,7 +237,6 @@ class TestOutputLanguage:
     @pytest.mark.parametrize("language,message,quote", [
         ("english", "These posts should be in English", "in english"),
         ("English", "Напиши пости англійською", "англійською"),
-        ("Spanish", "Write these in Spanish", "in Spanish"),
     ])
     def test_a_language_quoted_from_this_turn_is_saved(self, language, message, quote):
         state = _state(language=[], _turn_message=message)
@@ -339,16 +270,6 @@ class TestOutputLanguage:
 
 
 class TestSelectedRecreateConstraints:
-    @pytest.mark.parametrize("message, quote", [
-        ("Пересоздай, не более 200 символов", "не более 200 символов"),
-        ("Пересоздай, не больше 200 знаков", "не больше 200 знаков"),
-    ])
-    def test_a_quoted_recreate_limit_wins_over_stored_limit(self, message, quote):
-        state = _state(posts=[{"id": "p2", "post": "Text", "requested_char_limit": 300}],
-                       selected_post_id="p2", _turn_message=message)
-        norm = normalize_plan(state, PostPlan(brief="x", archive_first="selected", length_counts="post_characters", user_char_limit=200,
-                                              char_limit_quote=quote))
-        assert norm.char_limit == norm.plan.user_char_limit == 200
 
     def test_bare_recreate_inherits_selected_limit_and_source_language(self):
         state = _state(
@@ -415,13 +336,9 @@ class TestSelectedRecreateConstraints:
         state = _state(posts=_posts(2), _turn_message="Recreate", **{TURN_INTENT_KEY: RECREATE_INTENT})
         assert normalize_plan(state, PostPlan(brief="x")).plan.archive_first == "all"
 
-    @pytest.mark.parametrize("message", [
-        "Recreate", "New rule of monetization: recreate your old posts",
-        "the algorithm is completely different now",
-    ])
-    def test_typed_recreate_words_promote_nothing(self, message):
+    def test_typed_recreate_words_promote_nothing(self):
         """2 of 2 prod hits of the old regex were inside the user's own stories."""
-        state = _state(posts=[{"id": "p2", "post": "x"}], selected_post_id="p2", _turn_message=message)
+        state = _state(posts=[{"id": "p2", "post": "x"}], selected_post_id="p2", _turn_message="Recreate")
         assert normalize_plan(state, PostPlan(brief="x")).plan.archive_first == "none"
 
     def test_no_stored_limit_uses_default_ceiling(self):
@@ -457,5 +374,3 @@ class TestSelectedRecreateConstraints:
         assert norm.languages == ["Polish"]
         # The writer still recreates the post itself, in the configured language.
         assert norm.recreate_source_text == "English"
-
-

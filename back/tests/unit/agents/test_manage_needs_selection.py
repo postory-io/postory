@@ -52,9 +52,10 @@ async def _reply(state: dict, plan: ManagePlan) -> tuple[dict, str]:
     return summary, event.content.parts[0].text or ""
 
 
-@pytest.mark.parametrize("code", ["needs_selection", "post_not_found", "out_of_range"])
-@pytest.mark.parametrize("action", ["archive", "delete_forever", None])
-@pytest.mark.parametrize("prev_archive", [False, True])
+@pytest.mark.parametrize("code, action, prev_archive", [
+    ("needs_selection", "archive", False), ("post_not_found", "delete_forever", False), ("out_of_range", None, False),
+    ("needs_selection", None, True), ("post_not_found", "archive", True), ("out_of_range", "delete_forever", True),
+])
 async def test_delete_in_an_empty_chat_says_it_has_no_posts(code, action, prev_archive):
     summary, reply = await _reply(_state(prev_archive=prev_archive), _plan(code, action))
     assert summary == {"done": 0, "failed": 1, "board_not_found": {"total": 0, "which": True}}

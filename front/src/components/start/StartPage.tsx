@@ -25,8 +25,10 @@ import "./start.css";
 
 /** The gap between the page's last card and the floating composer at full scroll. */
 const BOTTOM_GAP_PX = 24;
-/** Tailwind's `sm`: under it the "+" is hidden (`max-sm:hidden`). */
-const isPhone = () => typeof window !== "undefined" && window.matchMedia("(max-width: 639.98px)").matches;
+/** A phone, upright or on its side: there the "+" is hidden (FAB_CLASS). */
+const isPhone = () =>
+  typeof window !== "undefined" && window.matchMedia("(max-width: 639.98px), (pointer: coarse) and (max-height: 500px)").matches;
+const FAB_CLASS = "max-sm:hidden pointer-coarse:[@media(max-height:500px)]:hidden";
 
 /**
  * `/app` — the agent's start page, organised like an AI tool's home: a hero
@@ -168,7 +170,7 @@ export function StartPage({ media }: { media: BandMedia }) {
       {/* Not on a phone: there it covered the setup list's Done / Next; the composer
           above is the way in. */}
       {canCreatePost && !composer.isCreating && (
-        <div className="max-sm:hidden">
+        <div className={FAB_CLASS}>
         <AddFab
           testId="start-new-post"
           // `openCreatePost` toasts and rethrows for awaiting callers; this one

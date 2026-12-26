@@ -1,6 +1,6 @@
 """Agent tools against the real DB: drafts, history, shadow posts.
 
-Covers I1-I6 (``save_to_drafts_core``, ``get_my_posts_impl``) and I15/I16 (the
+Covers I2-I6 (``save_to_drafts_core``, ``get_my_posts_impl``) and I15/I16 (the
 two shadow-DB contracts ``agent_runner`` completes after a run).
 
 Every tool here opens its OWN ``SessionLocal()`` rather than receiving the
@@ -97,42 +97,8 @@ def test_agent_batch_archive_restore_still_appends_without_positions():
 
 
 # --------------------------------------------------------------------------- #
-# save_to_drafts_core: the ONLY DB write any agent tool performs.
+# save_to_drafts_core's owner (what the draft carries: test_post_core_drafts.py).
 # --------------------------------------------------------------------------- #
-async def test_save_to_drafts_writes_a_real_draft_row(db, user, x_connection):
-    """The draft the user sees in /posts is built here, field by field.
-
-    ``model`` is normalized to the family slug (the FE filters on families),
-    the per-post connection wins over the session's, and ``is_ghost`` /
-    ``topic_tag`` ride along — a dropped field is invisible in chat and only
-    shows up as a mis-attributed post days later.
-    """
-    other_conn = make_x_connection(db, user)
-    post = _session_post(
-        post="drafted by the agent",
-        model="grok-4-5",
-        is_ghost=True,
-        topic_tag="growth",
-        social_connection_id=str(x_connection.id),
-    )
-    state = _state(
-        _user_id=str(user.id),
-        posts=[post],
-        social_connection_id=str(other_conn.id),
-    )
-
-    result = await save_to_drafts_core(state, post_id=post["id"])
-
-    # The accounts the draft is on, read from it: the post's own, not the chat's.
-    assert result == {"success": True, "message": "Saved to drafts!", "connection_ids": [str(x_connection.id)]}
-    rows = db.query(Post).filter(Post.user_id == user.id, Post.status == "draft").all()
-    assert len(rows) == 1
-    draft = rows[0]
-    assert draft.content == "drafted by the agent"
-    assert draft.model == "grok"
-    assert draft.social_connection_id == x_connection.id  # per-post beats session
-    assert draft.is_ghost is True
-    assert draft.topic_tag == "growth"
 
 
 async def test_save_to_drafts_attributes_the_row_to_the_state_user_only(
@@ -319,7 +285,7 @@ def _stub_runner(monkeypatch, final_state: dict):
             return session
 
     async def _update_session_state(
-        _user_id, _session_id, delta, *, with_events=True, bypass_busy_queue=False
+        _user_id, _session_id, delta, *, with_events=True
     ):
         final_state.update(delta)
 
@@ -333,10 +299,6 @@ def _stub_runner(monkeypatch, final_state: dict):
     monkeypatch.setattr(agent_runner, "update_session_state", _update_session_state)
     monkeypatch.setattr(agent_runner, "mark_session_busy", lambda *_a: None)
     monkeypatch.setattr(agent_runner, "mark_session_idle", lambda *_a: None)
-    async def _no_queued_deltas(*_a):
-        return None
-
-    monkeypatch.setattr(agent_runner, "flush_queued_deltas_inline", _no_queued_deltas)
     r2_deletes: list[list[str]] = []
     monkeypatch.setattr(
         "app.services.media.delete_objects", lambda keys: r2_deletes.append(list(keys))
@@ -390,7 +352,6 @@ async def test_agent_restore_keeps_owned_post_ids_and_clears_foreign_or_missing(
     assert db.query(PostMedia).filter(PostMedia.id == owned_draft_media.id).first() is not None
     assert db.query(Post).filter(Post.id == foreign_draft.id).first() is not None
     assert state["_restored_shadow_check"] == []
-
 
 
 async def test_thread_edit_syncs_the_shadow_segments_after_the_run(

@@ -80,10 +80,11 @@ describe.each([["Cards", Card], ["Compact", Row]] as const)("Publish now in the 
     expect(screen.queryByTestId("composer")).toBeNull()
   })
 
-  test("a one-account draft asks in its confirm", async () => {
-    renderWithProviders(<View post={post({ status: "draft" })} tab="draft" />)
+  test("once the composer moved the post to another account, its confirm names that one", async () => {
+    const { rerender } = renderWithProviders(<View post={post({ status: "draft" })} tab="draft" />)
+    rerender(<View post={post({ status: "draft", socialConnectionId: bob.id })} tab="draft" />)
     await pick()
-    expect(await screen.findByRole("alertdialog")).toBeInTheDocument()
+    expect(await screen.findByRole("alertdialog", { name: /@bob/ })).toBeInTheDocument()
   })
 
   test("a post on two accounts opens the composer under Publish now", async () => {

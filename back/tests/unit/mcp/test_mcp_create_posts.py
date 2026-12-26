@@ -176,14 +176,14 @@ async def test_an_unknown_account_in_one_post_refuses_the_batch_naming_it(db, fa
 
 
 async def test_a_time_out_of_the_window_refuses_before_anything_is_saved(db, fake_redis, trio):
-    soon = (datetime.now(timezone.utc) + timedelta(minutes=1)).isoformat()
+    soon = (datetime.now(timezone.utc) - timedelta(hours=3)).isoformat()
     refused = await _refused(
         connection_ids=[str(trio.x.id)],
         posts=[{"parts": [{"text": "a"}], "scheduled_at": _at(2)}, {"parts": [{"text": "b"}], "scheduled_at": soon}],
     )
 
     assert refused["code"] == "invalid_argument"
-    assert refused["message"].startswith("posts[1]: scheduled_at must be at least 2 minutes")
+    assert refused["message"].startswith("posts[1]: scheduled_at is more than 2 hours in the past")
     assert _rows(db, trio.user) == ([], [])
 
 

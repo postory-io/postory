@@ -89,8 +89,7 @@ def _checksums(db: Session, post: Post, media_ids: list) -> dict[str, list]:
 
 def _settings(post: Post, conn, plan, kind: str | None) -> dict[str, Any]:
     """The account's settings that go out with the post, only those that differ from the defaults.
-    The kind of post is the one it resolves to: "Post" picked by hand and left unpicked are the same post.
-    What the creator picks at each send (TikTok's audience) is no part of the draft."""
+    The kind of post is the one it resolves to: "Post" picked by hand and left unpicked are the same post."""
     from app.services.networks.registry import PROVIDERS
     from app.services.post_public_look import sent_settings
     from app.services.post_variants import effective_connection_settings
@@ -104,7 +103,7 @@ def _settings(post: Post, conn, plan, kind: str | None) -> dict[str, Any]:
     kept = {name: value for name, value in options.items()
             if name in provider.setting_keys() and (value or name == "share_with_followers")}
     kept.update(sent_settings(plan), post_type=kind)
-    return {name: value for name, value in kept.items() if name not in provider.creator_preview_keys()}
+    return kept
 
 
 def build(db: Session, post: Post, version: int = SNAPSHOT_VERSION) -> tuple[dict[str, Any], str]:

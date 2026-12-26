@@ -122,12 +122,16 @@ export function listCardStatus(
   now: Date | null,
   archived = false,
   platformDeleted = false,
+  /** A comment added to a copy that is out, still to go. */
+  comment?: NextPart,
 ): { kind: CardStatusKind; at: Date | null; failureCode?: string | null; nextPart?: NextPart } {
   // A failure a later delivery to its account replaced is history, not the post's status.
   const live = rows.filter((r) => r.status !== "superseded");
   if (live.length > 0 || publishedAt) rows = live;
   // Every copy that went out was deleted from its platform ("Delete from X"): Deleted, as the calendar tile says.
-  if (rows.length === 0 && publishedAt) return { kind: platformDeleted ? "deleted" : "published", at: new Date(publishedAt) };
+  if (rows.length === 0 && publishedAt) return {
+    kind: platformDeleted ? "deleted" : "published", at: new Date(publishedAt), ...(comment && !platformDeleted ? { nextPart: comment } : {}),
+  };
   if (rows.length === 0) return { kind: archived ? "archived" : "draft", at: null };
   const status = worstStatus(rows.map((r) => r.status));
   const row = rows.find((r) => r.status === status) ?? rows[0];
@@ -139,6 +143,8 @@ export function listCardStatus(
     failureCode: row.failureCode,
     // Part-way out on an account: how far, and when its next part goes.
     ...(status === "publishing" ? { nextPart: soonestPart(rows.map((r) => r.nextPart)) } : {}),
+    // Out everywhere, with a comment added to it still to go.
+    ...(status === "published" ? { nextPart: comment ?? soonestPart(rows.map((r) => r.nextPart)) } : {}),
   };
 }
 
@@ -156,6 +162,7 @@ export function listCardStatusInput(post: Post, rows: ScheduledPost[] | undefine
   return {
     rows: capRows, publishedAt, archived: tab !== "draft" && post.status === "archived",
     platformDeleted: copies.length > 0 && copies.every((d) => d.platformDeleted),
+    comment: soonestPart(copies.map((d) => d.nextPart)),
   };
 }
 
@@ -190,6 +197,7 @@ function ListCardTop({
   publishedAt,
   archived,
   platformDeleted,
+  comment,
   accounts,
   item,
   review,
@@ -200,13 +208,14 @@ function ListCardTop({
   publishedAt?: string | null;
   archived: boolean;
   platformDeleted: boolean;
+  comment?: NextPart;
   accounts: AvatarRow[];
   item: ListSource;
   ghost: boolean;
 }) {
   const intl = useIntl();
   const now = useClientNow();
-  const { kind, at, failureCode, nextPart } = listCardStatus(rows, publishedAt, now, archived, platformDeleted);
+  const { kind, at, failureCode, nextPart } = listCardStatus(rows, publishedAt, now, archived, platformDeleted, comment);
   const statusRow = rows.find((r) => r.status === "failed") ?? rows.find((r) => r.deliveryStage) ?? rows[0];
   const repeat = listCardRepeat(rows);
   const title = cardStatusTitle(
@@ -248,7 +257,7 @@ function ListCardTop({
  * A posts-list card in the calendar card's words (`CalendarPostCard`'s
  * parts): a top line (the source, labels, time, status) and the accounts of a
  * post on several as stacked avatars with their network badges. The card is
- * a preview (`PostCardVocabulary.preview`): a click opens the composer.
+ * a preview: a click opens the composer.
  */
 export function listCardVocabulary(
   post: Post,
@@ -268,9 +277,11 @@ export function listCardVocabulary(
   // The card's actions read where it stands (`postCardActions`); "overdue" is still scheduled, so no clock.
   // A failed Publish now is its "Didn't reach" strip's to retry, never the schedule's Retry.
   const ownRows = status.rows.filter((r) => !isDirectFailureRow(r));
-  const { kind } = listCardStatus(ownRows, status.publishedAt, null, status.archived, status.platformDeleted);
+  const { kind, nextPart } = listCardStatus(ownRows, status.publishedAt, null, status.archived, status.platformDeleted);
   return {
     phase: listCardPhase(kind, wentOutBesidesFailures(post), post.status === "scheduled"),
+    partlyOut: kind === "publishing" && !!nextPart,
+    canStop: kind === "publishing",
     topStrip: ({ ghost }) => (
       <ListCardTop
         ghost={ghost}
@@ -278,6 +289,7 @@ export function listCardVocabulary(
         publishedAt={status.publishedAt}
         archived={status.archived}
         platformDeleted={status.platformDeleted}
+        comment={status.comment}
         accounts={networks}
         item={source}
         review={listCardReview(post, rows)}
@@ -285,6 +297,5 @@ export function listCardVocabulary(
     ),
     // One account reads from the card's own avatar; several stack down its avatar column, badges and all.
     avatar: accounts.length > 1 ? <CardAvatars rows={accounts} size={32} max={3} vertical /> : undefined,
-    preview: true,
   };
 }

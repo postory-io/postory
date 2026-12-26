@@ -44,13 +44,13 @@ export function MediaBackdropBadge({ item, onChanged }: { item: PostMedia; onCha
             backdrop.start({ imageId: item.stagedAssetId ?? item.id, url: item.publicUrl, width: item.width, height: item.height })
           }}
           onPointerDown={(event) => event.stopPropagation()}
-          // The ALT badge's sizes, mirrored: a 44px touch target on a phone around the same small chip.
+          // The ALT badge's sizes, mirrored: a 44px touch target on a touch screen around the same small chip.
           className={cn(
             "group/backdrop absolute right-0 bottom-0 flex h-[min(2.75rem,calc(100%-2.75rem))] w-[min(2.75rem,calc(100%-2.75rem))] cursor-pointer items-end justify-end p-1 text-white/90",
-            "sm:right-1 sm:bottom-1 sm:size-6 sm:items-center sm:justify-center sm:bg-black/50 sm:p-0 sm:hover:bg-black/70",
+            "sm:pointer-fine:right-1 sm:pointer-fine:bottom-1 sm:pointer-fine:size-6 sm:pointer-fine:items-center sm:pointer-fine:justify-center sm:pointer-fine:bg-black/50 sm:pointer-fine:p-0 sm:pointer-fine:hover:bg-black/70",
           )}
         >
-          <span className="inline-flex size-6 shrink-0 items-center justify-center bg-black/50 group-hover/backdrop:bg-black/70 sm:contents">
+          <span className="inline-flex size-6 shrink-0 items-center justify-center bg-black/50 group-hover/backdrop:bg-black/70 sm:pointer-fine:contents">
             <Frame className="size-3.5" aria-hidden />
           </span>
         </button>

@@ -7,7 +7,7 @@ import { blankRootAllowed } from "@/components/post/composerTextIssue"
 import { useRouter } from "next/navigation"
 import { sameScheduleInstant, scheduleToIso } from "@/components/post/composerScheduleDiff"
 import { isSendableVariantId, scopeForVariantPayload } from "@/components/post/composerVariantScope"
-import { createPost, updatePost, duplicatePost, getPost, type MediaSwap, type PostPartsExtras } from "@/services/posts"
+import { createPost, updatePost, getPost, type MediaSwap, type PostPartsExtras } from "@/services/posts"
 import { deleteMedia, reorderMedia } from "@/services/media"
 import { ApiError } from "@/services/apiError"
 import { containsLink } from "@/lib/xLinks"
@@ -29,7 +29,7 @@ export function useComposerSave(ctx: ComposerValidationStage) {
     setDraftPostId, draftPostIdRef, setXLinkBlockOpen, contentOverrides, partsOverrides,
     connectionPlatformSettingsPayload, selectedScheduleAccounts, schedules, eventDate, newPostMedia,
     mediaIsUploading, mediaHasUploadErrors, resetState, contentValid,
-    firstComment, firstCommentDelaySeconds, autoPlug, commentOverrides, variantConnectionIds,
+    firstComment, firstCommentDelaySeconds, autoPlug, commentOverrides, postConnectionIds, variantConnectionIds,
     heldPostAccounts, membershipEdited, planResolved, ensureDraftPostPromiseRef, createdDraftRef, setContentOverrides,
     setPartsOverrides, setVersionBases, pendingMediaRemovalsRef, setSavedPost, threadMedia, threadInitialParts,
     repeatChoice,
@@ -139,7 +139,7 @@ export function useComposerSave(ctx: ComposerValidationStage) {
     }
     // The post's accounts: the ticked ones and those held outside this edit's
     // deliveries (one Publish now leaves out, one already delivered directly).
-    const selected = [...new Set([...variantConnectionIds, ...heldPostAccounts])]
+    const selected = [...new Set([...postConnectionIds, ...heldPostAccounts])]
     const targets = [
       ...(newPostConnectionId && selected.includes(newPostConnectionId) ? [newPostConnectionId] : []),
       ...selected.filter((id) => id !== newPostConnectionId),
@@ -315,7 +315,7 @@ export function useComposerSave(ctx: ComposerValidationStage) {
     draftId: ctx.open && !ctx.isEditMode && !sessionId ? ctx.draftPostId : null,
     content: JSON.stringify([
       typedParts, contentOverrides, partsOverrides, firstComment, firstCommentDelaySeconds, commentOverrides, autoPlug,
-      connectionPlatformSettingsPayload, newPostConnectionId, [...variantConnectionIds], newPostTopicTag, newPostCommunityId,
+      connectionPlatformSettingsPayload, newPostConnectionId, [...postConnectionIds], newPostTopicTag, newPostCommunityId,
       newPostShareWithFollowers, newPostIsGhost, eventDate,
     ]),
     // A thread's save names each part's files: one on its way would be left out.
@@ -503,47 +503,6 @@ export function useComposerSave(ctx: ComposerValidationStage) {
     )
   })
 
-  // "Add to Drafts" (session context): the post being edited is a hidden
-  // session_shadow, so saving it alone never reaches the Drafts list. Persist
-  // the modal edits to the shadow first, then duplicate it into a fresh
-  // independent draft (content + parts + media). The session post stays put.
-  const handleAddToDrafts = async () => {
-    if (!ensureMediaUploadsFinished()) return
-    if (!contentValid) return
-    if (xLinkViolation()) {
-      xLinkPrice.guard(() => void handleAddToDrafts())
-      return
-    }
-    setIsCreating(true)
-    try {
-      const saved = await writeContentToServer(false)
-      const copy = await duplicatePost(saved.id)
-      // Also reflect the edit in the in-chat card (session post), so saving a
-      // draft doesn't leave the visible chat post stale.
-      if (onApplyContent && !sessionId) {
-        await onApplyContent(
-          newPostContent,
-          isThread ? (buildSubmitParts() ?? null) : null,
-          contentOverrides,
-          partsOverrides,
-        )
-      }
-      resetState()
-      onOpenChange(false)
-      onPostCreated(copy.id)
-      toast.success(intl.formatMessage({ id: "studio.project.copied_to_drafts", defaultMessage: "Copied to drafts" }), isOnPostsList() ? undefined : {
-        action: {
-          label: intl.formatMessage({ id: "studio.project.open_drafts", defaultMessage: "Open drafts" }),
-          onClick: () => openPostsList(router.push),
-        },
-      })
-    } catch (err) {
-      showSaveError(err, intl.formatMessage({ id: "composer.toast.add_to_drafts_failed", defaultMessage: "Failed to add to drafts" }))
-    } finally {
-      setIsCreating(false)
-    }
-  }
-
   // "Apply changes" (chat, no schedule selected): save the edited text back to
   // the in-chat session post so the card updates in place — no new draft. Keeps
   // the DB shadow in sync too, so reopening "Edit & Schedule" shows the edit.
@@ -579,7 +538,7 @@ export function useComposerSave(ctx: ComposerValidationStage) {
 
   return {
     buildSubmitParts, xLinkViolation, xLinkViolationForIds, xLinkPrice, writeContentToServer,
-    handleSaveDraft, saveDraftQuietly, stopAutosave, handleAddToDrafts, handleApplyChanges, ensureDeliveryMediaReady, showSaveError,
+    handleSaveDraft, saveDraftQuietly, stopAutosave, handleApplyChanges, ensureDeliveryMediaReady, showSaveError,
     editedFromVersion, wroteRef,
   }
 }

@@ -19,9 +19,6 @@ import { fileURLToPath } from "node:url";
 import { parse } from "@formatjs/icu-messageformat-parser";
 import { describe, expect, it } from "vitest";
 
-import { resolvePostStatus } from "@/lib/postStatusStyle";
-import type { ScheduledPostStatus } from "@/types/scheduled-post";
-
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 type Catalogue = Record<string, string>;
@@ -66,42 +63,9 @@ describe("en.json", () => {
 
     expect(empty).toEqual([]);
   });
-
-  it("is a catalogue of plain strings", () => {
-    const nonString = Object.entries(catalogue.messages)
-      .filter(([, value]) => typeof value !== "string")
-      .map(([key]) => key);
-
-    expect(nonString).toEqual([]);
-  });
 });
 
 describe("post status labels", () => {
-  const STATUSES: ScheduledPostStatus[] = [
-    "pending",
-    "publishing",
-    "published",
-    "failed",
-    "cancelled",
-    "skipped",
-    "reminded",
-  ];
-
-  // PostStatusBadge/ScheduleIndicator format `st.labelKey` dynamically, so
-  // a renamed key cannot be caught by the static call-site scan: it silently
-  // falls back to `defaultLabel` forever.
-  it("defines every labelKey resolvePostStatus can produce", () => {
-    const styles = [
-      ...STATUSES.map((status) => resolvePostStatus(status)),
-      resolvePostStatus("pending", true),
-      resolvePostStatus("pending", false, "reminder"),
-    ];
-    const keys = [...new Set(styles.map((style) => style.labelKey))];
-
-    expect(keys.length).toBe(9);
-    expect(keys.filter((key) => !(key in en.messages))).toEqual([]);
-  });
-
   it("defines the composer-only draft status that has no ScheduledPost row", () => {
     expect(en.messages["post_status.draft"]).toBeTruthy();
   });

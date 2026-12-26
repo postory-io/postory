@@ -198,6 +198,39 @@ async def test_a_cancel_batch_is_one_account(db, fake_redis, solo, meta_preview)
     assert db.get(Post, first_post).status == "draft"
 
 
+async def test_a_cancel_past_the_hourly_delete_limit_stays_scheduled(
+    db, fake_redis, solo, monkeypatch
+):
+    """The bucket is taken before the write: a line that says rate_limited is a
+    post that is still queued."""
+    from app.config import settings
+    from app.mcp.tools_bulk import bulk_deliveries
+
+    monkeypatch.setattr(settings, "mcp_delete_hourly_cap", 1)
+    user, connection, _grant = solo
+    at = datetime.now(timezone.utc) + timedelta(hours=3)
+    rows = [
+        make_scheduled_post(db, user, make_post(db, user, content=f"queued {i}", status="scheduled"),
+                            connection, scheduled_at=at + timedelta(minutes=20 * i))
+        for i in range(2)
+    ]
+    db.commit()
+    first, second, second_post = rows[0].id, rows[1].id, rows[1].post_id
+
+    body = await bulk_deliveries(
+        action="cancel",
+        items=[{"scheduled_post_id": str(row.id), "return_to_draft": True} for row in rows],
+    )
+
+    assert [line["ok"] for line in body["results"]] == [True, False]
+    assert body["results"][1]["error"]["code"] == "rate_limited"
+    assert body["applied"] == 1
+    db.expire_all()
+    assert db.query(ScheduledPost).filter_by(id=first).first() is None
+    assert db.get(ScheduledPost, second).status == "pending"
+    assert db.get(Post, second_post).status == "scheduled"
+
+
 async def test_a_reschedule_batch_moves_deliveries_in_place(db, fake_redis, solo):
     from app.mcp.tools_bulk import bulk_deliveries
 

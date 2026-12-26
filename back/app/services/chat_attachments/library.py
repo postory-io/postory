@@ -254,6 +254,8 @@ def link_chat_file(
             mime_type=row.mime_type, file_name=_file_name(row), width=row.width, height=row.height,
             original=picked(row), explicit=explicit, source=source,
         )
+        if explicit:
+            row.expires_at = None  # a kept file never goes from the chat by itself (``binding.bind``)
     row.source_asset_id = asset.id
     # A library original with metadata may differ from the sanitized bytes
     # safe for a chat. The original owns the lifetime of its derived renditions.

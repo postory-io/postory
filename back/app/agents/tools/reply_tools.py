@@ -44,6 +44,8 @@ from app.edition_text import sold
 logger = logging.getLogger(__name__)
 
 COMMENTS_MAX = 10
+#: Channels read at once: each may wait for its own refresh, up to 25 s.
+CHANNELS_AT_ONCE = 3
 #: ``get_replies_to_answer(channel="all")``: every channel of the user's, not just the chat's.
 ALL_CHANNELS = "all"
 COMMENT_TEXT, ON_POST_TEXT, EXAMPLE_TEXT = 500, 200, 280
@@ -81,7 +83,7 @@ def _channels(user_id: str, chat_ids: list[str], channel: str) -> list[dict]:
             SocialConnection.id, SocialConnection.platform, SocialConnection.platform_username,
             SocialConnection.verified_type, SocialConnection.subscription_type,
         ).filter(SocialConnection.user_id == UUID(user_id)).order_by(SocialConnection.created_at).all()
-        paused = paused_connection_ids(db, UUID(user_id))  # paused until paid for: not there
+        paused = paused_connection_ids(db, UUID(user_id))  # paused past the plan's channels: not there
         found = [
             {"id": str(r.id), "platform": r.platform, "handle": r.platform_username,
              "label": _account_label(r), "max_chars": _max_chars(r)}
@@ -358,7 +360,13 @@ async def get_replies_to_answer(
         channels, refusal = await _post_channels(str(caller.user_id), channels, post)
         if refusal:
             return refusal
-    out = [await _read_channel(state, caller, c, post=post, limit=limit) for c in channels]
+    slots = asyncio.Semaphore(CHANNELS_AT_ONCE)
+
+    async def read(chan: dict) -> dict:
+        async with slots:
+            return await _read_channel(state, caller, chan, post=post, limit=limit)
+
+    out = await asyncio.gather(*(read(c) for c in channels))
     if post:
         # The post lives on one channel: the others' "not found" is noise.
         hits = [c for c in out if "error" not in c]

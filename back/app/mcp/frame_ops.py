@@ -1,11 +1,17 @@
-"""What ``save_video_frame`` DOES — the still of one of the user's videos at a moment, into their media library
-(Save frame); ``POST /api/v1/videos/frame`` is the same tool, the chat agent's ``video`` action with
-``frame_at`` the same service (``services/video_frames``).
+"""What ``save_video_frame`` DOES — the still of one of the user's videos at a moment (Save frame);
+``POST /api/v1/videos/frame`` is the same tool, the chat agent's ``video`` action with ``frame_at`` the same service
+(``services/video_frames``).
 
 Free and at once: no quote, no confirmation. The video is a library ``asset_id``, a draft's ``media_id`` or a chat
-video's id; the frame lands in ``folder`` when named, else beside a library video (its folder), else where new files
-land. Answers the library file as ``list_media_library`` lists it, with ``at_seconds`` (the frame's own time), and the
-picture itself, small, for the model to see (an AI app cannot open our storage: it described a room blind).
+video's id. An AI app cuts a still mostly on the way to the next clip, so by default it is temporary
+(``frame_to_temporary``): its id is an image input of the generations, it is in no library and goes within a day
+(kept ones piled up in the library, to be deleted one by one). ``keep``, or a
+``folder``, makes it a library file: in that folder, else beside a library video, else where new files land. The REST
+route keeps by default, as it always did: a script asks for the file itself.
+
+Answers the file as ``list_media_library`` lists one (a temporary one: ``temporary`` true, ``auto_delete_at``), with
+``at_seconds`` (the frame's own time), and the picture itself, small, for the model to see (an AI app cannot open our
+storage: it described a room blind).
 """
 
 from __future__ import annotations
@@ -42,7 +48,21 @@ def _shown(data: bytes) -> Optional[bytes]:
         return None
 
 
-def save(caller, video_id: str, at_seconds: float, folder: Optional[str]) -> tuple[dict, Optional[bytes]]:
+def _temporary_item(row, at_seconds: float) -> dict:
+    """An unsent chat photo in ``asset_item``'s words."""
+    from app.mcp.common import iso
+    from app.services.chat_attachments.cleanup import UNSENT_MAX_AGE
+
+    return {
+        "id": str(row.id), "file_name": f"Video frame {at_seconds:.2f}s.{row.r2_key.rsplit('.', 1)[-1]}",
+        "type": "image", "mime_type": row.mime_type, "size_bytes": int(row.file_size),
+        "width": row.width, "height": row.height, "url": row.public_url, "created_at": iso(row.created_at),
+        "temporary": True, "auto_delete_at": iso(row.created_at + UNSENT_MAX_AGE),
+    }
+
+
+def save(caller, video_id: str, at_seconds: float, folder: Optional[str],
+         keep: bool = False) -> tuple[dict, Optional[bytes]]:
     """``(the answer, the frame as a small JPEG)``."""
     from app.database import SessionLocal
     from app.mcp.common import parse_uuid
@@ -57,6 +77,12 @@ def save(caller, video_id: str, at_seconds: float, folder: Optional[str]) -> tup
         target = resolve_folder(db, user.id, folder)
         place = video_frames.SAME_FOLDER if target is None else (None if target == ROOT else target.id)
         try:
+            if not (keep or folder):
+                row, frame = video_frames.frame_to_temporary(db, user, clip_id, at_seconds)
+                info = {"asset": _temporary_item(row, frame.at_seconds), "duplicate": False,
+                        "at_seconds": frame.at_seconds}
+                db.rollback()  # nothing held across the resize
+                return info, _shown(frame.data)
             asset, duplicate, frame = video_frames.frame_to_library(
                 db, user, clip_id, at_seconds, source="api", folder_id=place)
         except video_frames.FrameRefused as exc:

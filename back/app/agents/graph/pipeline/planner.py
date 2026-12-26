@@ -14,7 +14,8 @@ from app.agents.shared.event_authors import POST_PLANNER_NAME as POST_PLANNER_NA
 from app.agents.graph.pipeline.authorization import button_intent, keep_a_writing_plan
 from app.agents.graph.pipeline.carousel import asked_now, carousel_ceiling, carousel_slides
 from app.agents.graph.pipeline.destination_account import (
-    account_feedback, accounts_named, accounts_unquoted, resolve_destination_account, set_all_networks,
+    account_feedback, accounts_named, accounts_unquoted, keep_own_accounts, own_state, resolve_destination_account,
+    set_all_networks,
 )
 from app.agents.graph.pipeline.earlier_source import earlier_source_extracted
 from app.agents.graph.pipeline.kept_words import (
@@ -376,7 +377,7 @@ def _board_recreate_plan(state: Any, plan: PostPlan) -> NormalizedPlan:
     a selected post is: the writer reads that post as source and writes in its
     language (a single configured session language wins, as it does there), at
     its stored length, and a thread comes back a thread; on the accounts its posts
-    are on (``resolve_destination_account``, one pick for the turn).
+    are on (``resolve_destination_account``, one pick for the turn, else ``keep_own_accounts``, each its own).
     """
     configured = [name for name in _language_names(state) if name]
     session_language = configured[0] if len(configured) == 1 else None
@@ -384,14 +385,16 @@ def _board_recreate_plan(state: Any, plan: PostPlan) -> NormalizedPlan:
     # The board's posts keep the accounts they are on, as a selected Recreate does: an X-only
     # chat's post "for X and Threads" came back on X alone (8).
     resolve_destination_account(state, [str(p.get("id")) for p in state.get("posts", []) if isinstance(p, dict)], plan)
-    platform = no_thread_platform(state)
+    keep_own_accounts(state, state.get("posts", []))
     plan.count, plan.count_explicit, plan.slides = 0, False, None
     thread_type = is_thread_post_type(state)
     named_length = plan.user_char_limit is not None or plan.user_char_target is not None
     items: list[NormalizedPlan] = []
     refusal_note = ""
-    for post in state.get("posts", []):
+    for n, post in enumerate(state.get("posts", [])):
         source, was_thread, part_count = _recreated_post(post)
+        own = own_state(state, n)  # the turn's state as this post's accounts read it
+        platform = no_thread_platform(own, post)
         is_thread, post_note = was_thread or thread_type, ""
         if is_thread and platform:
             is_thread = False
@@ -410,7 +413,7 @@ def _board_recreate_plan(state: Any, plan: PostPlan) -> NormalizedPlan:
                 else stored_char_limit(state, post)
             ),
         })
-        content_platform = content_platform_for_turn(state, post)
+        content_platform = content_platform_for_turn(own, post)
         card, limit_card = governing_format(state, post_plan, is_thread=is_thread, named_length=named_length)
         # Each post's own stored language, passed explicitly; unknown,
         # the writer reads it from the post as before.
@@ -421,7 +424,7 @@ def _board_recreate_plan(state: Any, plan: PostPlan) -> NormalizedPlan:
             is_thread=is_thread,
             thread_parts=thread_parts,
             content_platform=content_platform,
-            **_lengths(state, post_plan, content_platform, limit_card, post),
+            **_lengths(own, post_plan, content_platform, limit_card, post),
             post_format=card.slug if card else "",
             format_limit=limit_card.max_chars if limit_card else None,
             recreate_source_text=source,
@@ -555,7 +558,6 @@ def _named_redo_plan(state: Any, plan: PostPlan, ids: list[str], originals: list
         remember_chat_language(state, plan.output_language, plan.output_language_quote)
     set_turn_destination(state, plan.destination_platform, plan.destination_quote, plan.also_destinations)
     resolve_destination_account(state, list(ids), plan)
-    platform = no_thread_platform(state)
     thread_type = is_thread_post_type(state)
     single_post = single_post_asked(state, plan)
     named_length = plan.user_char_limit is not None or plan.user_char_target is not None
@@ -563,10 +565,13 @@ def _named_redo_plan(state: Any, plan: PostPlan, ids: list[str], originals: list
     if originals:
         plan.sub_mode = "FROM_TEXT"
     posts = {str(p.get("id")): p for p in state.get("posts", []) if isinstance(p, dict)}
+    keep_own_accounts(state, [posts[pid] for pid in ids])
     items: list[NormalizedPlan] = []
     refusal_note = ""
     for n, pid in enumerate(ids):
         post = posts[pid]
+        own_accounts = own_state(state, n)  # the turn's state as this post's accounts read it
+        platform = no_thread_platform(own_accounts, post)
         source, was_thread, part_count = _recreated_post(post)
         own = post_source(batch, pid) if pid in known else ""
         # The user's earlier corrections of this post go with its original.
@@ -595,7 +600,7 @@ def _named_redo_plan(state: Any, plan: PostPlan, ids: list[str], originals: list
             # original wrote another's cafe facts into it (live). Each its own task.
             **task,
         })
-        content_platform = content_platform_for_turn(state, post)
+        content_platform = content_platform_for_turn(own_accounts, post)
         card, limit_card = governing_format(
             state, post_plan, is_thread=is_thread, named_length=named_length, platform=content_platform,
             edited=[_post_parts(post)] if correction else (),
@@ -608,7 +613,7 @@ def _named_redo_plan(state: Any, plan: PostPlan, ids: list[str], originals: list
             is_thread=is_thread,
             thread_parts=thread_parts,
             content_platform=content_platform,
-            **_lengths(state, post_plan, content_platform, limit_card, post),
+            **_lengths(own_accounts, post_plan, content_platform, limit_card, post),
             post_format=card.slug if card else "",
             format_limit=limit_card.max_chars if limit_card else None,
             recreate_source_text=None if from_original else source,

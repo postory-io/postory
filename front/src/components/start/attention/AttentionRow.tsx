@@ -18,6 +18,7 @@ import {
 import { BTN_INK, BTN_SM, TILE_BROKEN, TILE_WAITING } from "@/components/cards/cardStyles";
 import { cn } from "@/lib/utils";
 import { hasPlatformBadge, PlatformBadge } from "@/components/ui/platform-badge";
+import type { ReconnectTarget } from "@/components/connectors/reconnect";
 
 import type { AttentionItem, AttentionItemKey } from "./attentionItems";
 import { trackAttentionClick } from "./homeCardClick";
@@ -72,8 +73,8 @@ export interface AttentionRowHandlers {
   resendState: ResendState;
   resendError: string | null;
   onResend: () => void;
-  /** `authVariant`: an Instagram row's way in, so the same tile reopens. */
-  onReconnect: (platform: string, authVariant?: string | null) => void;
+  /** The row's account: its own way in reopens, for that account. */
+  onReconnect: (account: ReconnectTarget) => void;
   onConnect: () => void;
   /** Starts a chat on `connectionId` with `message` as its first turn. */
   onChat: (message: string, connectionId: string) => void;
@@ -159,14 +160,13 @@ function RowAction({
   }
   if (action.kind === "reconnect" || action.kind === "connect") {
     const platform = action.kind === "reconnect" ? action.platform : null;
-    const authVariant = action.kind === "reconnect" ? action.authVariant : null;
     return (
       <button
         type="button"
         className={cls}
         onClick={() => {
           trackAttentionClick(item.key, platform);
-          if (platform) onReconnect(platform, authVariant);
+          if (action.kind === "reconnect") onReconnect(action);
           else onConnect();
         }}
       >

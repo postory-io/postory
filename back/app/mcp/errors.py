@@ -77,7 +77,9 @@ OUR_FAULT_CODES = frozenset({
     "discord_outcome_unknown",   # Discord did not confirm the send
     "tiktok_not_configured",
     "pinterest_not_configured",
+    "snapchat_not_configured",
     "pinterest_unavailable",     # Pinterest 5xx
+    "snapchat_unavailable",      # Snapchat 5xx
 })
 
 
@@ -235,22 +237,6 @@ def entitlement_message(code: str, message: str) -> str:
     return message if purchase_links_allowed() else _ENTITLEMENT_MESSAGES[code]
 
 
-#: What an app does with a delivery its account's owner must confirm on Postory's
-#: preview page (TikTok's rules): a step for the user, no fault of the draft, so a
-#: model neither edits the post nor calls again. The words fit MCP and REST alike.
-CREATOR_CONFIRMS_HINT = (
-    "Nothing is wrong with the draft. Once no other issue is left, give the user preview_url to open: "
-    "they choose who sees the post and its other options there and confirm, and that schedules or publishes it. "
-    "Until then nothing goes out or changes. Never open it yourself, and do not retry."
-)
-
-
-def _creator_confirms(body: dict) -> None:
-    """The next step beside ``preview_url`` on a ``tiktok_consent_required`` body."""
-    if body.get("code") == "tiktok_consent_required" and body.get("preview_url"):
-        body.setdefault("hint", CREATOR_CONFIRMS_HINT)
-
-
 #: The two ways out of a text over one account's limit, for the user to pick (the chat's: ``graph/pipeline/fit_offer``).
 #: No tool name in it: MCP and REST alike.
 TOO_LONG_HINT = (
@@ -278,7 +264,6 @@ def public_issues(issues: Iterable[Any]) -> list[dict]:
     rows = [(issue, issue.to_dict()) for issue in issues]
     for issue, body in rows:
         issue_hint(issue, body)  # a setting the user must pick: how to fill it
-        _creator_confirms(body)
         _too_long(body)
     if purchase_links_allowed():
         return [body for _, body in rows]
@@ -331,12 +316,13 @@ def _error_body(exc: BaseException) -> dict:
 
     # Imported lazily: plan_limits pulls in the plan registry, and this module
     # is on the import path of every tool.
-    from app.services.plan_limits import CreditShortfall, LimitExceeded, PlanLimit, TrialLimit
+    from app.services.plan_limits import BudgetExceeded, CreditShortfall, LimitExceeded, PlanLimit, TrialLimit
 
     if isinstance(exc, LimitExceeded):
         from app.mcp.links import purchase_links_allowed
 
-        message = exc.upgrade_message if purchase_links_allowed() else (
+        # A request's own `max_credits` sells nothing: every app reads its numbers.
+        message = exc.upgrade_message if purchase_links_allowed() or isinstance(exc, BudgetExceeded) else (
             exc.includes if isinstance(exc, TrialLimit) else _ENTITLEMENT_MESSAGES.get(exc.code, _LIMIT_MESSAGE)
         )
         return {
@@ -350,6 +336,7 @@ def _error_body(exc: BaseException) -> dict:
             "current": exc.current,
             "reset_at": exc.reset_at.isoformat() if exc.reset_at else None,
             **({"credits_needed": exc.cost, "credits_available": exc.balance} if isinstance(exc, CreditShortfall) else {}),
+            **({"credits_needed": exc.cost, "credits_allowed": exc.balance} if isinstance(exc, BudgetExceeded) else {}),
             **({"upgrade_message": exc.upgrade_message} if purchase_links_allowed() else {}),
             # The smallest plan that has it (``plan_limit``); a client that may show no
             # purchase is told no plan to buy, as its message is.
@@ -422,7 +409,6 @@ def _error_body(exc: BaseException) -> dict:
                 ),
             }
             body.update(reconnect_for_codes([code]))
-            _creator_confirms(body)
             return body
         return {
             "code": _CODE_BY_STATUS.get(exc.status_code, "request_failed"),

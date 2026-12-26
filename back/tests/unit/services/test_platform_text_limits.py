@@ -4,10 +4,8 @@ Two independent concerns meet here because both decide "does this text fit / is 
 
 * ``app.services.threads_util`` — which platforms allow reply-chain threads and the ordered
   part list (a part's character cap is its network provider's, tested in
-  ``tests/unit/services/networks/test_registry.py``). The happy-path rows (x/threads->True,
-  single-post and position-ordered ``get_thread_parts``) are already green in
-  ``tests/unit/services/test_threads_util.py``; this file adds the boundary values that file
-  omits — Bluesky and the empty string for ``can_thread``, and ``segments=None``.
+  ``tests/unit/services/networks/test_registry.py``). The part list's order is in
+  ``tests/unit/services/test_threads_util.py``.
 * ``app.services.bluesky.core.grapheme_len`` — Bluesky counts graphemes, not code points, so a
   ZWJ emoji family or a combining mark is ONE character to the 300-grapheme cap even though
   ``len()`` sees many. If ``regex`` is ever unavailable the function must degrade to ``len()``
@@ -52,7 +50,7 @@ _FLAG = "\U0001F1FA\U0001F1E6"
     ],
 )
 def test_can_thread_full_contract(platform, expected):
-    """The complete platform matrix — Bluesky and '' are the ones test_threads_util omits."""
+    """The complete platform matrix."""
     assert can_thread(platform) is expected
 
 

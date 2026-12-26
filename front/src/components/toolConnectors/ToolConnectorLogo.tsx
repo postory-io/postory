@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
  * (its own background), shown edge to edge; else it sits on a white tile, as the service shows it.
  */
 const LOGOS: Record<string, { file: string; bleed?: boolean }> = {
+  socialscraper: { file: "socialscraper.svg" },
   notion: { file: "notion.svg" },
   canva: { file: "canva.svg", bleed: true },
   airtable: { file: "airtable.svg" },
@@ -33,6 +34,7 @@ const LOGOS: Record<string, { file: string; bleed?: boolean }> = {
 }
 
 const SIZES = {
+  xs: { tile: "size-4 rounded-[4px]", pad: "p-px", letter: "text-[9px]" },
   sm: { tile: "size-6 rounded-md", pad: "p-1", letter: "text-[11px]" },
   md: { tile: "size-10 rounded-lg", pad: "p-2", letter: "text-base" },
 } as const

@@ -265,7 +265,7 @@ function ProposalApproval({ proposalId }: { proposalId: string | null }) {
               <Button disabled={busy || failure !== null || mediaFailed || hasUnshowableMedia(deliveries)} onClick={() => { if (allowMayClick()) void decide(true); }}>{batch ? f("mcp.approve.allow_batch", { count: deliveries.length }) : f("mcp.approve.allow")}</Button>
               <Button variant="outline" disabled={busy} onClick={() => void decide(false)}>{f("mcp.approve.deny")}</Button>
             </div>}
-            <Link href={SETTINGS_HREF[keyKind ?? "app"]} className="mc-link inline-block">{f("mcp.approve.settings")}</Link>
+            <Link href={SETTINGS_HREF[keyKind ?? "app"]} className="mc-link tap-target inline-block pointer-coarse:py-1">{f("mcp.approve.settings")}</Link>
           </CardContent>
         </Card>
       </div>

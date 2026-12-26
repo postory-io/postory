@@ -104,7 +104,7 @@ export function ChatInputArea({
   }
 
   return (
-    <>
+    <div data-toast-reserve="">
       {/* Badge row */}
       <div className="mb-2 flex items-center gap-2">
         {numbers.length > 0 && (
@@ -149,6 +149,6 @@ export function ChatInputArea({
           />
         </div>
       </div>
-    </>
+    </div>
   )
 }

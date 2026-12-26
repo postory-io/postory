@@ -35,7 +35,7 @@ export interface ToolConnectorsPanelProps {
   onToggle: (id: string) => void
 }
 
-const LINK = "inline-flex cursor-pointer items-center gap-1.5 text-[13px] text-dim hover:text-ink"
+const LINK = "tap-target inline-flex cursor-pointer items-center gap-1.5 text-[13px] text-dim hover:text-ink"
 
 /** One width (approved plan 12-02: one popup of ~400 px, no columns). */
 const PANEL_WIDTH = "w-[min(calc(100vw-16px),400px)]"
@@ -218,7 +218,7 @@ function EditLink({ href, label }: { href: string; label: string }) {
         href={href}
         aria-label={label}
         data-testid="connector-settings-link"
-        className="flex size-7 items-center justify-center rounded-md text-dim outline-none hover:bg-glass-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-ring"
+        className="tap-target flex size-7 items-center justify-center rounded-md text-dim outline-none hover:bg-glass-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Pencil className="size-3.5" aria-hidden />
       </Link>

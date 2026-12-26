@@ -8,6 +8,7 @@ import { knownFreeImageTurn } from "@/components/media/useAiImageForm";
 import type { AiImageSource } from "@/components/media/aiImageAnalytics";
 import type { ChatInputOptions } from "@/components/chat/ChatInput";
 import { useChatAttachments } from "@/components/chat/attachments/useChatAttachments";
+import { askOver } from "@/components/chat/attachments/usePostHandoff";
 import { isMessageRefusal, messageRefusalText } from "@/components/chat/chatSendError";
 import { useComposerImageSettings } from "@/components/chat/imageMode/useComposerImageSettings";
 import { useAuth } from "@/hooks/useAuth";
@@ -139,7 +140,7 @@ export function useStartChat<P = void>({ imageSource, takesPosts = false, shared
   /**
    * A start that stopped before navigating: the inline error, the latch
    * released, and the user's text and photos back in the composer (ChatInput
-   * took them before calling us). Never thrown back to ChatInput — its catch
+   * took them before calling us), over any words put there since. Never thrown back to ChatInput — its catch
    * adds a generic English toast on top of the inline error.
    */
   const failStart = (options: ChatInputOptions, why: string, reason: StartFailReason, prepared: P | undefined) => {
@@ -147,7 +148,7 @@ export function useStartChat<P = void>({ imageSource, takesPosts = false, shared
     setError(why);
     isCreatingRef.current = false;
     setIsCreating(false);
-    setMessage(options.message);
+    setMessage((typed) => askOver(options.message, typed));
     attachments.restore(options.photos ?? []);
     attachments.posts.restore(options.attachedPosts ?? []);
     onFailed?.(prepared);

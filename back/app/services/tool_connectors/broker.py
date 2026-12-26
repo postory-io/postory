@@ -14,7 +14,9 @@ snapshot and not ``off``, the turn made fewer than 10 calls. A fresh token
 (``tokens``), a live ``tools/list`` and that tool's hash against the approved
 one — a difference refuses (``tool_changed``), flips the connection to
 ``review`` with the live list as ``pending_snapshot`` and writes a
-``tool_changed`` event; nothing is called. Then the policy: a read-only tool on
+``tool_changed`` event; nothing is called (our own service's change,
+``catalog.own_service``, becomes the approved snapshot instead, and the call is
+prepared again under it, once). Then the policy: a read-only tool on
 ``always`` runs; a destructive tool, any tool on ``ask``, and a write on
 ``always`` in a chat that already took outside text in (the "lethal trifecta":
 the caller's ``turn_tainted`` — a page, a search, a stranger's reply, a document
@@ -73,14 +75,15 @@ from app.services.loop_safe_locks import run_off_loop
 from app.services.tool_connectors import broker_checks as checks
 from app.services.tool_connectors import broker_files as files
 from app.services.tool_connectors import broker_results as results
-from app.services.tool_connectors import logs, mcp_client, naming, outbound, snapshot, tokens
+from app.services.tool_connectors import catalog, logs, mcp_client, naming, outbound, snapshot, tokens, widgets
 from app.services.tool_connectors import errors as E
 from app.services.tool_connectors.errors import ToolConnectorError
 
 logger = logging.getLogger(__name__)
 
 MAX_CALLS_PER_TURN = 10
-CALL_DEADLINE_S = 30.0
+#: Reading a video or making a file takes a server minutes; the chat's whole turn has 540 s.
+CALL_DEADLINE_S = 180.0
 MAX_ARGS_BYTES = 64 * 1024
 PENDING_TTL = timedelta(hours=1)
 
@@ -104,6 +107,7 @@ MESSAGES = {
     "turn_limit": f"A reply may call connectors at most {MAX_CALLS_PER_TURN} times.",
     "args_too_large": "The arguments are too large.",
     "tool_changed": "This tool changed since the user approved it, so it is unavailable until they review it.",
+    "tool_updated": "This connector's tools were just updated: call the tool you need again, as it is described now.",
     "needs_approval": "The user must approve this call in the chat first.",
     "approval_stale": "This approval no longer matches the tool or the connection; ask again.",
     "approval_expired": "This approval expired; ask again.",
@@ -111,7 +115,7 @@ MESSAGES = {
     "pending_not_found": "No such approval.",
     "call_id_conflict": "This call id is taken.",
     "user_not_found": "No such user.",
-    "tool_timeout": "The connector did not answer in time; whether the call took effect is unknown.",
+    "tool_timeout": "The connector did not answer in time. Nothing was changed there: call it once more, the answer may be ready by now.",
     "server_error": "The connector's server gave an invalid answer.",
     "unreachable": "The connector's server could not be reached.",
     "unsafe_url": "The connector's server address is not allowed.",
@@ -280,6 +284,8 @@ def _replay(db: Session, row: ToolConnectorCall, user_id: uuid.UUID) -> dict:
         wrapped, truncated = results.wrap(row.connection_name or "", tool, text, total=total,
                                           refs=results.refs_line(row.call_id, stored.get("links")))
         extra = {k: stored[k] for k in ("saved_files", "links") if isinstance(stored.get(k), list) and stored[k]}
+        if stored.get("widget"):
+            extra["widget"] = True
         return _outcome(OK, None, call_id=call_id, result=wrapped, truncated=truncated,
                         is_error=row.status == TOOL_ERROR, replayed=True, **extra)
     if row.status in (NEEDS_APPROVAL, "approved", "expired", "stale"):  # a card, open or ended
@@ -296,7 +302,7 @@ def _finish(call_id: uuid.UUID, *, status: str, code: str | None = None, prep: P
             connection_id: uuid.UUID | None = None, connection_name: str | None = None,
             decision: str | None = None, args: dict | None = None, text: str | None = None,
             duration_ms: int | None = None, model_tool: str | None = None, links: list | None = None,
-            saved_files: list | None = None, ids: dict | None = None) -> None:
+            saved_files: list | None = None, ids: dict | None = None, widget: dict | None = None) -> None:
     with _session() as db:
         row = db.query(ToolConnectorCall).filter(ToolConnectorCall.call_id == call_id).one()
         if prep is not None:
@@ -311,7 +317,8 @@ def _finish(call_id: uuid.UUID, *, status: str, code: str | None = None, prep: P
             row.args_json = logs.clip(results.redact(args))
         if text is not None:
             row.result_json = results.stored(text, model_tool or row.tool, logs.CONTENT_LIMIT_BYTES,
-                                             links=links, saved_files=saved_files, ids=ids)
+                                             links=links, saved_files=saved_files, ids=ids, widget=widget,
+                                             widget_of=prep.provider_slug if prep and widget else None)
             row.result_size = len(text.encode("utf-8"))
         row.duration_ms = duration_ms
         db.commit()
@@ -390,14 +397,19 @@ async def _talk(prep: Prepared, user_id: uuid.UUID, fn):
         raise _failure(prep, exc) from None
 
 
-def _flag_changed(prep: Prepared, user_id: uuid.UUID, live: list[dict]) -> None:
-    """The live list differs on this tool: ``review``, the list kept for it, an event."""
+def _flag_changed(prep: Prepared, user_id: uuid.UUID, live: list[dict]) -> str:
+    """The live list differs on this tool: ``review``, the list kept for it, an event; our own service's list is
+    the approved one from now on. The refusal's code."""
     with _session() as db:
         row = db.query(ToolConnection).filter(ToolConnection.id == prep.connection_id).with_for_update().one_or_none()
         if row is None or row.identity != prep.identity:
             db.commit()
-            return
+            return "tool_changed"
         change = snapshot.diff(row.tools_snapshot or [], live)
+        if snapshot.take_update(row, live):
+            row.tools_checked_at = _now()
+            db.commit()
+            return "tool_updated"
         row.pending_snapshot = live
         row.status = "review"
         row.tools_checked_at = _now()
@@ -405,6 +417,7 @@ def _flag_changed(prep: Prepared, user_id: uuid.UUID, live: list[dict]) -> None:
         logs.record(db, user_id, logs.TOOL_CHANGED, connection_id=row.id,
                     detail=("; ".join(parts) or f"changed: {prep.tool['name']}")[:255])
         db.commit()
+        return "tool_changed"
 
 
 async def _execute(prep: Prepared, user_id: uuid.UUID, args: dict, *, call_id: uuid.UUID, decision: str,
@@ -419,16 +432,25 @@ async def _execute(prep: Prepared, user_id: uuid.UUID, args: dict, *, call_id: u
     links: list[dict] = []
     saved: list[dict] = []
     ids: dict = {}
+    widget: dict | None = None  # what the service's own card draws of this answer (``widgets``)
+    check, listed = _checker(prep, expected_hash), []
+
+    def checked(raw_tools: list[dict]) -> None:
+        listed[:] = raw_tools
+        check(raw_tools)
+
+    async def run(auth: mcp_client.ServerAuth) -> tuple[dict, dict | None]:
+        answer = await mcp_client.call_checked(prep.server_url, auth, prep.tool["name"], args, checked, deadline_s=deadline_s)
+        return answer, await widgets.keep(prep.provider_slug, prep.server_url, auth, listed, prep.tool["name"], answer)
+
     try:
-        result = await _talk(prep, user_id, lambda auth: mcp_client.call_checked(
-            prep.server_url, auth, prep.tool["name"], args, _checker(prep, expected_hash),
-            deadline_s=deadline_s))
+        result, widget = await _talk(prep, user_id, run)
         if reshape is not None:
             result = await reshape(result)
     except _ToolChanged as changed:
         status, code = REFUSED, "tool_changed"
         try:
-            await run_off_loop(_flag_changed, prep, user_id, changed.live)
+            code = await run_off_loop(_flag_changed, prep, user_id, changed.live)
         except Exception:
             logger.exception("Tool connector review flag failed: connection=%s", prep.connection_id)
     except _Failure as failure:
@@ -439,7 +461,9 @@ async def _execute(prep: Prepared, user_id: uuid.UUID, args: dict, *, call_id: u
     else:
         notes: dict[int, str] = {}
         try:
-            notes, saved = await run_off_loop(files.save_native, result, user_id, prep.connection_name)
+            entry = catalog.entry(prep.provider_slug)
+            notes, saved = await run_off_loop(files.save_native, result, user_id, prep.connection_name,
+                                              images=entry is None or entry.saves_images)
         except Exception:  # save_native raises nothing it knows of; the answer is the user's all the same
             logger.exception("Tool connector files not saved: connection=%s", prep.connection_id)
         try:
@@ -452,7 +476,7 @@ async def _execute(prep: Prepared, user_id: uuid.UUID, args: dict, *, call_id: u
             status = TOOL_ERROR if is_error else OK
             outcome = _outcome(OK, None, call_id=str(call_id), result=wrapped, truncated=truncated,
                                is_error=is_error, **({"saved_files": saved} if saved else {}),
-                               **({"links": links} if links else {}))
+                               **({"links": links} if links else {}), **({"widget": True} if widget else {}))
         except Exception:
             logger.exception("Tool connector result unreadable: connection=%s", prep.connection_id)
             status, code, text = UNKNOWN, "outcome_unknown", None
@@ -463,7 +487,7 @@ async def _execute(prep: Prepared, user_id: uuid.UUID, args: dict, *, call_id: u
     try:
         await run_off_loop(lambda: _finish(call_id, status=status, code=code, prep=prep, decision=decision,
                                            args=args, text=text, duration_ms=ms, model_tool=prep.model_tool,
-                                           links=links, saved_files=saved, ids=ids))
+                                           links=links, saved_files=saved, ids=ids, widget=widget))
     except Exception:
         # The row stays ``started``, which a retry reads as ``outcome_unknown``; an
         # answer that ran is still the user's answer.
@@ -530,6 +554,18 @@ async def call_tool(*, user_id: uuid.UUID, connection_id: uuid.UUID, tool_name: 
     replay = await run_off_loop(_claim, user_id, call_id, session_id, turn_id, tool_name)
     if replay is not None:
         return replay
+
+    async def run() -> dict:
+        return await _run_call(user_id, connection_id, tool_name, args, session_id, turn_id, call_id, turn_tainted)
+
+    outcome = await run()
+    # Our own service's tools changed since the last call: nothing ran, and the call goes again under the new list.
+    return await run() if outcome.get("code") == "tool_updated" else outcome
+
+
+async def _run_call(user_id: uuid.UUID, connection_id: uuid.UUID, tool_name: str, args: dict, session_id: str,
+                    turn_id: str, call_id: uuid.UUID, turn_tainted: bool) -> dict:
+    """:func:`call_tool` once its ``call_id`` is claimed."""
     try:
         prep = await run_off_loop(_prepare, user_id, connection_id, tool_name, args, session_id, turn_id,
                                   call_id, turn_tainted)
@@ -557,8 +593,7 @@ async def _ask(prep: Prepared, user_id: uuid.UUID, args: dict, session_id: str, 
     try:
         await _talk(prep, user_id, listed)
     except _ToolChanged as changed:
-        await run_off_loop(_flag_changed, prep, user_id, changed.live)
-        status, code = REFUSED, "tool_changed"
+        status, code = REFUSED, await run_off_loop(_flag_changed, prep, user_id, changed.live)
     except _Failure as failure:
         status, code = failure.status, failure.code
     ms = int((time.monotonic() - started) * 1000)

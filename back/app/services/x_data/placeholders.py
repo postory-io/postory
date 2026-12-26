@@ -13,7 +13,7 @@ pre-select that counts an upgrade. ``ingest`` re-exports ``existing_ids``, so
   and nothing else — no metrics, no permalink, no media. It has no marker
   column, so it is recognised by what only it lacks: never written by an import
   run, not provisional, and no permalink. Every provider row carries a permalink
-  (``x_connector_tweet_parser`` sets one on every id, and ``ingest._rows_for``
+  (the X readers set one on every id, and ``ingest._rows_for``
   derives one when a parser ever does not), so an upgraded stub stops being one
   and is never upgraded — or counted — twice.
 

@@ -5,6 +5,7 @@ import type { ToolConnectorCatalogEntry } from "@/services/toolConnectors"
 /** What each service of the catalogue is for, by its slug (the back's `tool_connectors/catalog.py`). English shows
  *  the server's own line; so does a service this table does not know, in every language. */
 const CATALOG_DESCRIPTIONS: Record<string, MessageDescriptor> = {
+  socialscraper: { id: "tool_connectors.catalog.socialscraper", defaultMessage: "Search social media and read public posts, comments, profiles and videos on 17 networks." },
   notion: { id: "tool_connectors.catalog.notion", defaultMessage: "Turn your notes, docs and content calendars into posts." },
   canva: { id: "tool_connectors.catalog.canva", defaultMessage: "Find your designs and brand assets for a post." },
   airtable: { id: "tool_connectors.catalog.airtable", defaultMessage: "Read your content plans and idea bases." },

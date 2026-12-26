@@ -198,7 +198,7 @@ function RunRow({ run }: { run: Run }) {
           : formatMessage({ id: "create_in_chat.run_ready", defaultMessage: "Made in chat" })}
       </span>
       {files.length === 0 && <Loader2 className="size-3.5 animate-spin text-dim" aria-hidden />}
-      <a href={`${SESSION_BASE}/${run.sessionId}`} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-[12px] text-dim hover:text-ink hover:underline" data-testid="post-chat-run-open">
+      <a href={`${SESSION_BASE}/${run.sessionId}`} target="_blank" rel="noopener" className="tap-target inline-flex items-center gap-1 text-[12px] text-dim hover:text-ink hover:underline" data-testid="post-chat-run-open">
         {formatMessage({ id: "create_in_chat.open_chat", defaultMessage: "Open chat" })}
         <ExternalLink className="size-3" aria-hidden />
       </a>

@@ -11,14 +11,11 @@ import { approvedByAgent, approvedSendAhead, frozenCardMedia } from "@/lib/appro
 import { postCardMediaMax, postCardVideoMax, withAudioCap } from "@/lib/networkLimits"
 import { useNetworks } from "@/contexts/NetworksContext"
 import { ContentCard } from "@/components/post/ContentCard"
-import { PostCardFooterActions } from "@/components/post/PostCardFooter"
-import { PostThreadSlot, ThreadAddButton } from "@/components/post/PostThreadSlot"
+import { PostThreadSlot } from "@/components/post/PostThreadSlot"
 import { oneAccountNetwork } from "@/components/post/network-card/oneAccount"
 import { useXLinkPriceAcknowledgement } from "@/components/post/useXLinkPriceAcknowledgement"
-import { containsLink, extractLinks, stripLinks } from "@/lib/xLinks"
+import { containsLink } from "@/lib/xLinks"
 import { canThread, canGhost } from "@/types/post"
-import type { PartInput } from "@/types/post"
-import type { InitialPart } from "@/hooks/useThreadComposer"
 import { updatePost } from "@/services/posts"
 import { ScheduleIndicator } from "@/components/post/ScheduleIndicator"
 import { PublishedDeliveries } from "@/components/post/PublishedDeliveries"
@@ -36,7 +33,7 @@ import {
   partsOverrideFor,
   versionAccountHandles,
 } from "@/components/post/scheduleRowInsight"
-import { PostCardHeaderActions, PostCardListMenu } from "@/components/post/PostCardMenu"
+import { PostCardListMenu } from "@/components/post/PostCardMenu"
 import { PostCardListPrimary } from "@/components/post/PostCardListPrimary"
 import { PostCardQuickBar, QuickButton, CopyTextButton, addPartLabel } from "@/components/post/PostCardQuickBar"
 import { addPartMode, postCardActions, type PostCardPhase } from "@/components/post/postCardActions"
@@ -46,18 +43,16 @@ import { CardMediaCap } from "@/components/post/network-card/mediaCap"
 import { PostCardDialogs } from "@/components/post/PostCardDialogs"
 import { usePostCardMedia } from "@/components/post/usePostCardMedia"
 import { liveMedia } from "@/hooks/media/mediaUploadItems"
-import { useAddPartOnExpand, usePostCardThread } from "@/components/post/usePostCardThread"
+import { usePostCardThread } from "@/components/post/usePostCardThread"
 import { usePostCardSettings } from "@/components/post/usePostCardSettings"
 import { usePostCardBody } from "@/components/post/usePostCardBody"
 import { usePostCardEditVersion } from "@/components/post/usePostCardEditVersion"
-import { usePostCardAccount, usePostCardActions } from "@/components/post/usePostCardActions"
+import { usePostCardActions } from "@/components/post/usePostCardActions"
 import type { Post, PostMedia, PostStatus } from "@/types/post"
 import type { ConnectorResponse } from "@/types/connector"
 import { accountPublishCharLimit } from "@/components/post/sessionPostLimits"
 import type { ScheduledPost } from "@/types/scheduled-post"
 import { useGhostDisabledReason } from "@/components/post/useGhostDisabledReason"
-
-/* ─── Connected (API-backed) variant ─── */
 
 interface PostCardProps {
   post: Post
@@ -67,22 +62,11 @@ interface PostCardProps {
   className?: string
   scheduledPosts?: ScheduledPost[]
   /**
-   * "Link mode": when set, the card is rendered as a pick-target (e.g. inside
-   * the calendar's post picker). The header collapses to a single link
-   * button wired to this callback; the status toggles and post-to-account
-   * kebab are hidden. The body stays fully interactive (edit / schedule / etc.).
-   */
-  onLink?: () => void
-  /** Shows a spinner on the link button while the link request is in flight. */
-  linking?: boolean
-  /** Tooltip for the link button (defaults to "Select this post"). */
-  linkTooltip?: string
-  /**
    * The calendar card's vocabulary, from the posts list: its source strip
-   * across the top (in place of the header's "via" chip), stacked avatars
-   * for a post on several accounts, a status glyph.
+   * across the top, stacked avatars for a post on several accounts, a
+   * status glyph.
    */
-  vocabulary?: PostCardVocabulary
+  vocabulary: PostCardVocabulary
 }
 
 export interface PostCardVocabulary {
@@ -90,17 +74,20 @@ export interface PostCardVocabulary {
   topStrip?: ReactNode | ((state: { ghost: boolean }) => ReactNode)
   /** Where the post stands, for its actions (`postCardActions`). */
   phase?: PostCardPhase
+  /** Publishing, with a part live and the next one waiting. */
+  partlyOut?: boolean
+  /** Going out now: what still waits of it can be stopped. */
+  canStop?: boolean
   avatar?: ReactNode
   status?: ReactNode
-  /**
-   * The posts list's card is a preview (#14): read
-   * only, a click anywhere opens the composer (as a Compact row does); the post
-   * card's one action model (`postCardActions`) — the quick buttons and one
-   * primary in its footer, one "⋯" in its header; the media capped in height.
-   */
-  preview?: boolean
 }
 
+/**
+ * The posts list's card: a read-only preview (#14). A
+ * click anywhere opens the composer (as a Compact row does); its quick buttons
+ * and one primary sit in the footer, one "⋯" in the header (`postCardActions`),
+ * and its media is capped in height.
+ */
 export function PostCard({
   post,
   currentStatus,
@@ -108,9 +95,6 @@ export function PostCard({
   connectors = [],
   className,
   scheduledPosts,
-  onLink,
-  linking = false,
-  linkTooltip,
   vocabulary,
 }: PostCardProps) {
   const { formatMessage } = useIntl()
@@ -118,8 +102,10 @@ export function PostCard({
   const { activeConnectionIdsByPost, dismissFailures } = usePublishTask()
   const activeDirectConnectionIds = [...new Set([...(activeConnectionIdsByPost[post.id] ?? []), ...(post.publishingConnectionIds ?? [])])] // this tab's dispatch, or one still out on load
   const hasActiveDirectDelivery = activeDirectConnectionIds.length > 0
+  // Every copy still out waits between its parts: nothing is being sent now, and the status strip says when the rest goes.
+  const betweenParts = hasActiveDirectDelivery
+    && activeDirectConnectionIds.every((id) => post.publishingDeliveries?.some((d) => d.socialConnectionId === id && d.nextPart))
   const isArchived = currentStatus === "archived"
-  const preview = !!vocabulary?.preview
   // The assistant's edit log names where its composer opened from.
   const assistantCaller = currentStatus === "draft" || isArchived ? "drafts_modal" : "calendar"
   // A direct publish that missed an account archives the post as if it were
@@ -130,18 +116,18 @@ export function PostCard({
   const openFailureGroup = usePostFailureGroup(post.id, isArchived || (post.failedDeliveries?.length ?? 0) > 0)
   // Only rows that can still deliver (or still need the user) say where this
   // post goes: a cancelled, skipped or already-published row must not make a
-  // one-account post read as multi-account and lock its text.
+  // one-account post read as multi-account.
   const deliveryRows = liveDeliveryRows(scheduledPosts ?? [])
-  // A delivery sending an AI-approved copy (an inline edit releases it).
+  // A delivery sending an AI-approved copy (a Fix & Format saved here releases it).
   const frozenDelivery = deliveryRows.some((row) =>
     approvedByAgent(row.approvedDelivery) && approvedSendAhead(row.status))
   const deliveryConnectionIds = Array.from(new Set([
     ...deliveryRows.map((row) => row.socialConnectionId),
     ...activeDirectConnectionIds,
   ]))
-  // Queued/in-flight deliveries gate what the card lets you do (post now,
-  // switch account, link). A settled post has none — but it still has a
-  // history: where it actually went. That history is the card's identity, so
+  // Queued/in-flight deliveries say where the post goes. A settled post has
+  // none — but it still has a history: where it actually went. That history is
+  // the card's identity, so
   // an archived or restored multi-account post reads as "Multi-account post"
   // instead of collapsing to the arbitrary primary connection. So does a draft
   // an AI app made for several accounts (its target markers).
@@ -168,31 +154,30 @@ export function PostCard({
     ? []
     : versionAccountHandles(post, connectors)
   const [editedContent, setEditedContent] = useState(effectiveInitialContent)
-  const { account, setAccount } = usePostCardAccount(post)
 
-  const effectiveConnectionId = singleDeliveryConnectionId ?? account.id
-  const activeVerifiedType = connectors.find(c => c.id === account.id)?.verified_type ?? null
+  const effectiveConnectionId = singleDeliveryConnectionId ?? post.socialConnectionId
+  const activeVerifiedType = connectors.find(c => c.id === post.socialConnectionId)?.verified_type ?? null
   const deliveryConnector = singleDeliveryConnectionId
     ? connectors.find((connector) => connector.id === singleDeliveryConnectionId)
     : undefined
   const displayPlatform = hasMultipleDeliveryAccounts
     ? null
-    : (deliveryConnector?.platform ?? account.platform)
-  const displayUsername = deliveryConnector ? deliveryConnector.platform_username : account.username
-  const displayAvatarUrl = deliveryConnector ? deliveryConnector.platform_avatar_url : account.avatarUrl
+    : (deliveryConnector?.platform ?? post.socialConnectionPlatform)
+  const displayUsername = deliveryConnector ? deliveryConnector.platform_username : post.socialConnectionUsername
+  const displayAvatarUrl = deliveryConnector ? deliveryConnector.platform_avatar_url : post.socialConnectionAvatarUrl
   const displayVerifiedType = deliveryConnector?.verified_type ?? activeVerifiedType
   // One account: the body is drawn as that network shows it; several or none: our own card.
   // A card not yet out reads "now" (its icons carry no counts); a published one has its own dates.
   const cardUnsent = (currentStatus === "draft" || currentStatus === "scheduled") && !post.publishedAt
   const cardNetwork = oneAccountNetwork(hasMultipleDeliveryAccounts ? identityConnectionIds.length : effectiveConnectionId ? 1 : 0, displayPlatform)
-  const displayName = (deliveryConnector ?? connectors.find((connector) => connector.id === account.id))?.platform_display_name ?? null
+  const displayName = (deliveryConnector ?? connectors.find((connector) => connector.id === post.socialConnectionId))?.platform_display_name ?? null
   // The header's name: a Discord server has no handle and goes by its name, never by the signed-in user's.
   const headerName = displayUsername || (hasMultipleDeliveryAccounts || !effectiveConnectionId ? undefined : displayName || platformName(displayPlatform))
   // The one account this card's copy goes to, measured against its own limit
   // (a free X account: 280), as the composer and the publisher do.
   const limitConnector = hasMultipleDeliveryAccounts
     ? undefined
-    : deliveryConnector ?? connectors.find((connector) => connector.id === account.id)
+    : deliveryConnector ?? connectors.find((connector) => connector.id === post.socialConnectionId)
   const displayCharLimit = limitConnector ? accountPublishCharLimit(limitConnector) : undefined
   // The most media the card takes: each account's network and stored post type
   // from the catalog (an Instagram carousel 20, a Reel 1, X 4), the strictest.
@@ -202,17 +187,10 @@ export function PostCard({
   const cardMediaMax = Math.min(...mediaTargets.map((target, index) => postCardMediaMax(target, postTypes[index])))
   const cardVideoMax = Math.min(...mediaTargets.map((target, index) => postCardVideoMax(target, postTypes[index])))
   const threadingAllowed = canThread(displayPlatform)
-  // Editing the parts here writes the canonical thread. When the card is
-  // showing ONE account's own parts, that would throw the version away, so
-  // those parts stay read-only and the composer ("Edit versions") owns them.
-  const isThreadEditable =
-    (currentStatus === "draft" || currentStatus === "scheduled") &&
-    singleDeliveryPartsOverride === null
   /**
    * Whose copy this card is showing. Two cases, one line:
-   * stored versions with no delivery at all, and a card locked to ONE account's
-   * own parts — which cannot be edited or extended here, so without the line
-   * the user just sees a thread that refuses to change, with no way in.
+   * stored versions with no delivery at all, and a card that shows ONE account's
+   * own parts.
    */
   const bannerHandles =
     versionHandles.length > 0
@@ -228,72 +206,27 @@ export function PostCard({
   const lastSavedContent = useRef(effectiveInitialContent)
   const { editVersionRef, trackSaved, latestPost } = usePostCardEditVersion(post)
 
-  // Initial parts: part 1 = {content, media: post.media}; parts 2..N = segments.
-  const initialThreadParts: InitialPart[] = post.isThread
-    ? [
-        { content: post.content, media: post.media || [] },
-        ...post.segments.map((s) => ({ segmentId: s.id, content: s.content, media: s.media, delaySeconds: s.delaySeconds ?? null })),
-      ]
-    : [{ content: post.content, media: post.media || [] }]
-  // Stable composer key: only rebuild the composer when entering edit mode or
-  // when the server-side thread identity changes (length/ids), not on every keystroke.
-  const threadIdentity = post.isThread
-    ? `t:${post.id}:${post.segments.map((s) => s.id).join(",")}`
-    : `s:${post.id}`
-  const saveThreadParts = useCallback(async (parts: PartInput[]) => {
-    const editedFrom = editVersionRef.current
-    const updated = await updatePost(post.id, { parts, ...(editedFrom ? { expectEditVersion: editedFrom } : {}) })
-    trackSaved(updated)
-    setEditedContent(updated.content)
-    lastSavedContent.current = updated.content
-  }, [post.id, setEditedContent, trackSaved, editVersionRef])
-  // X: block a link in part 1. Keep editing so the user can move it to a reply.
-  const xLinkPriceRef = useRef<ReturnType<typeof useXLinkPriceAcknowledgement> | null>(null)
-  const blocksXLinkInFirstPart = useCallback((content: string | undefined, opts?: { silent?: boolean }) => {
-    if (displayPlatform === "x" && !post.replyTo && containsLink(content) && xLinkPriceRef.current?.needsAcknowledgement()) {
-      if (!opts?.silent) setXLinkBlockOpen(true)
-      return true
-    }
-    return false
-  }, [displayPlatform, post.replyTo, setXLinkBlockOpen])
+  // Read only here: the composer edits a thread's parts.
   const thread = usePostCardThread({
     isThread: post.isThread,
-    editable: isThreadEditable,
-    saveParts: saveThreadParts,
+    editable: false,
+    saveParts: null,
     onSaved: onPostChange,
-    blocksFirstPart: blocksXLinkInFirstPart,
-    autosaveMs: 1500, // as the Studio card: a reload right after typing keeps parts 2+
-    invalidPartMessage: formatMessage({ id: "post_studio.thread.empty_part", defaultMessage: "Fill in or remove the empty post in the thread." }),
-    saveFailedMessage: formatMessage({ id: "post_studio.thread.save_failed", defaultMessage: "Couldn't save the thread. Try again." }),
   })
   // "Post to …" prices the account it publishes to, one of the card's or not.
   const confirmConnectorState = useState<ConnectorResponse | null>(null)
   const postToTargetId = confirmConnectorState[0]?.id
   const priceTargetIds = postToTargetId ? [postToTargetId]
-    : identityConnectionIds.length > 0 ? identityConnectionIds : account.id ? [account.id] : []
+    : identityConnectionIds.length > 0 ? identityConnectionIds : post.socialConnectionId ? [post.socialConnectionId] : []
   const xLinkPrice = useXLinkPriceAcknowledgement({
     enabled: true, proactive: false, loadPrice: xLinkBlockOpen,
     eligibleIds: post.replyTo ? [] : priceTargetIds.filter((id) =>
       connectors.find((connector) => connector.id === id)?.platform === "x"
-      && containsLink(guardFirstPartFor({ post, targetConnectionId: id, cardEditsConnectionId: singleDeliveryConnectionId, onScreenFirstPart: thread.liveParts?.[0]?.content ?? editedContent }))),
+      && containsLink(guardFirstPartFor({ post, targetConnectionId: id, cardEditsConnectionId: singleDeliveryConnectionId, onScreenFirstPart: editedContent }))),
     targetCount: priceTargetIds.length,
     setOpen: setXLinkBlockOpen,
   })
-  useEffect(() => { xLinkPriceRef.current = xLinkPrice }, [xLinkPrice])
-  const { showThreadBody, threadEditing, saveThread, saveThreadOnLeave, setManualInitialParts } = thread
-  // A click on a blank area keeps the card editing (focus goes to body, no
-  // blur saves), and navigating away then unmounts it: flush an open thread
-  // edit when the card goes away, as SessionPostCard does. The hook
-  // skips a leave whose parts equal the composer's seed, so an
-  // untouched thread is not written again on the way out.
-  const saveThreadOnLeaveRef = useRef(saveThreadOnLeave)
-  useEffect(() => {
-    saveThreadOnLeaveRef.current = saveThreadOnLeave
-  })
-  useEffect(() => () => {
-    void saveThreadOnLeaveRef.current()
-  }, [])
-  useAddPartOnExpand(isThreadEditable, thread.isEditingThread, thread.wantAddPartRef, thread.threadComposerRef)
+  const { showThreadBody, saveThread } = thread
 
   const {
     media,
@@ -344,17 +277,11 @@ export function PostCard({
     syncMedia(post.media || [])
   }, [post.media, syncMedia])
 
-  // Once the post is persisted as a thread, drop the manual seed so the composer
-  // hydrates from server segments (with their ids + media) on subsequent edits.
-  useEffect(() => {
-    if (post.isThread) setManualInitialParts(null)
-  }, [post.isThread, setManualInitialParts])
-
   const { mergeSettingsFromServer } = settings
   const mergeSavedPost = useCallback((next: Post) => {
     trackSaved(next)
     mergeSettingsFromServer(next)
-    // The owner's saved edit released a frozen delivery on the server: re-read
+    // The owner's saved Fix & Format released a frozen delivery on the server: re-read
     // the rows, or its "Will send" panel stays till a reload.
     if (frozenDelivery) onPostChange()
   }, [trackSaved, mergeSettingsFromServer, frozenDelivery, onPostChange])
@@ -387,14 +314,8 @@ export function PostCard({
     displayPlatform,
     editedContent,
     showThreadBody,
-    hasDeliveryContext,
     singleDeliveryConnectionId,
-    account,
-    setAccount,
     settingsMap: settings.settingsMap,
-    seedConnection: settings.seedConnection,
-    mergeSettingsFromServer: mergeSavedPost,
-    setIsSaving: settings.setIsSaving,
     setXLinkBlockOpen,
     xLinkNeedsAcknowledgement: xLinkPrice.needsAcknowledgement,
     saveThread,
@@ -410,18 +331,20 @@ export function PostCard({
   const ghostDisabledReason = useGhostDisabledReason(showThreadBody, hasMedia)
 
   // The posts list's card: one action model with the chat card's.
-  const previewModel = preview ? postCardActions({
+  const previewModel = postCardActions({
     surface: "list",
-    phase: vocabulary?.phase ?? (currentStatus === "draft" ? "draft" : "scheduled"),
+    phase: vocabulary.phase ?? (currentStatus === "draft" ? "draft" : "scheduled"),
+    partlyOut: vocabulary.partlyOut,
+    canStop: vocabulary.canStop,
     archived: isArchived,
     canGhost: ghostEligible,
     // Several networks: the composer adds "a comment / post" (its mixed mode).
     canAddPart: hasMultipleDeliveryAccounts || (threadingAllowed && !singleDeliveryPartsOverride),
     canMedia: !showThreadBody,
-  }) : null
+  })
   // Publish now…, in the primary's ▾ and the "⋯": `actions.publishNow` (its reconnect check first).
   // Deliveries queued on other accounts are asked about first (`PostNowScheduleWarning`).
-  const cardAccountIds = identityConnectionIds.length > 0 ? identityConnectionIds : account.id ? [account.id] : []
+  const cardAccountIds = identityConnectionIds.length > 0 ? identityConnectionIds : post.socialConnectionId ? [post.socialConnectionId] : []
   const canPostNow = !isArchived && connectors.length > 0 && !hasActiveDirectDelivery && (!!editedContent.trim() || hasMedia)
   const previewPublishNow = canPostNow ? () => actions.publishNow(cardAccountIds) : undefined
 
@@ -434,20 +357,8 @@ export function PostCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editedIsGhost, hasMedia, showThreadBody])
 
-  // X-link fix: turn the single post into a thread, keeping the link-free text
-  // as part 1 (with its media) and moving the extracted link(s) into part 2.
-  const convertLinkToThread = () => {
-    const links = extractLinks(editedContent)
-    thread.startThread([
-      { content: stripLinks(editedContent), media: media },
-      { content: links.join("\n"), media: [] },
-    ])
-    setXLinkBlockOpen(false)
-  }
-
   const cardMedia = usePostCardMedia({
-    postId: post.id, currentStatus, media, uploads, mediaTargets, maxMedia: cardMediaMax, isGhost: editedIsGhost,
-    appendMedia, deleteMedia: handleDeleteMedia, addFiles,
+    postId: post.id, currentStatus, appendMedia, deleteMedia: handleDeleteMedia, addFiles,
   })
   // A preview's quick buttons: Copy copies; the rest open where the work is done —
   // Recreate the chat drawer over the post with the ask written, media and a part the composer.
@@ -455,7 +366,7 @@ export function PostCard({
   const mediaCount = cardLive.length
   // An audio file goes alone where the network takes one: Mastodon "1/1", not "1/4".
   const cardCountMax = withAudioCap(cardMediaMax, mediaTargets, cardLive.some((item) => item.mediaType === "audio"))
-  const previewQuickBar = previewModel ? (
+  const previewQuickBar = (
     <PostCardQuickBar
       order={previewModel.quick}
       slots={{
@@ -464,7 +375,7 @@ export function PostCard({
             testId="post-card-add-media"
             icon={<ImagePlus className="size-4" aria-hidden />}
             label={formatMessage({ id: "posts.card.add_media", defaultMessage: "Add media" })}
-            text={mediaCount > 0 ? <span className="tabular-nums">{mediaCount}/{cardCountMax}</span> : <span className="max-sm:hidden">{formatMessage({ id: "posts.card.add_media", defaultMessage: "Add media" })}</span>}
+            text={mediaCount > 0 ? <span className="tabular-nums">{mediaCount}/{cardCountMax}</span> : <span className="max-sm:hidden md:pointer-coarse:hidden">{formatMessage({ id: "posts.card.add_media", defaultMessage: "Add media" })}</span>}
             disabled={editedIsGhost}
             hint={editedIsGhost ? formatMessage({ id: "posts.card.ghost_unavailable", defaultMessage: "Not available for ghost posts" }) : null}
             onClick={() => actions.openComposerAt("media")}
@@ -505,8 +416,8 @@ export function PostCard({
         ),
       }}
     />
-  ) : null
-  const previewPrimary = previewModel?.primary ? (
+  )
+  const previewPrimary = previewModel.primary ? (
     <span className="ml-auto inline-flex">
       <PostCardListPrimary
         action={previewModel.primary}
@@ -522,33 +433,6 @@ export function PostCard({
     </span>
   ) : null
 
-  // A preview's tools live in the composer.
-  const footerActions = currentStatus === "draft" && !preview ? (
-    <PostCardFooterActions
-      showThreadBody={showThreadBody}
-      isGhost={editedIsGhost}
-      mediaCount={liveMedia(media).length}
-      maxMedia={cardMediaMax}
-      onFiles={addFiles}
-      libraryButton={cardMedia.libraryButton}
-    />
-  ) : null
-
-  // The make-thread / add-post "+" sits at the very end, after the copy button.
-  // Hidden while the card shows one account's own parts — those are edited in
-  // the composer, so building a thread here would write over the wrong copy.
-  const threadAddButton =
-    currentStatus === "draft" && threadingAllowed && !singleDeliveryPartsOverride && !preview ? (
-    <ThreadAddButton
-      isGhost={editedIsGhost}
-      platform={displayPlatform}
-      disabled={editedIsGhost}
-      onClick={() => thread.handleAddPart({ content: editedContent, media: media })}
-    />
-  ) : null
-
-  // Build the thread slot (edit composer or read preview) + meta.
-  const composerInitialParts = thread.manualInitialParts ?? initialThreadParts
   // A single-delivery card previews that account's own parts when it has them;
   // media stays canonical (an override carries text only).
   const canonicalPreviewParts = [
@@ -562,15 +446,15 @@ export function PostCard({
         delaySeconds: canonicalPreviewParts[index]?.delaySeconds,
       }))
     : canonicalPreviewParts
-  const threadMeta = thread.threadMetaFor(composerInitialParts, previewParts)
+  const threadMeta = thread.threadMetaFor(previewParts, previewParts)
   // The account's network settings the card draws (Telegram's link preview off, a toot's warning).
   const cardSettings = effectiveConnectionId ? post.perConnectionSettings?.[effectiveConnectionId]?.networkSettings : undefined
   const threadSlot = showThreadBody ? (
     <PostThreadSlot
       thread={thread}
       composerRef={thread.threadComposerRef}
-      editing={threadEditing}
-      composerKey={thread.manualInitialParts ? `manual:${post.id}` : threadIdentity}
+      editing={false}
+      composerKey={post.id}
       postId={post.id}
       platform={displayPlatform}
       // The card's own caps, as its plain-post uploader takes them (R2F-004).
@@ -580,10 +464,10 @@ export function PostCard({
       userName={displayUsername}
       userAvatarUrl={displayAvatarUrl}
       verifiedType={displayVerifiedType}
-      initialParts={composerInitialParts}
+      initialParts={previewParts}
       previewParts={previewParts}
       alwaysExpanded={false}
-      expandable={isThreadEditable && !preview}
+      expandable={false}
       network={cardNetwork}
       displayName={displayName}
       settings={cardSettings}
@@ -593,30 +477,21 @@ export function PostCard({
   const hasFooterStrip = Boolean(
     (scheduledPosts && scheduledPosts.length > 0) || openFailureGroup,
   )
-  // Archived posts are a record of what went out — never an editor; a preview never edits in place.
-  const bodyReadOnly = showThreadBody || hasMultipleDeliveryAccounts || isArchived || preview
-  // A preview's account, topic and community are the composer's to change.
-  const editsInPlace = !preview
-  // Threads topic tag and X community / share flag apply to one account only.
+  // Threads topic tag and X community apply to one account only.
   const showsTopicTag = !hasMultipleDeliveryAccounts && displayPlatform === "threads"
   const showsCommunity = !hasMultipleDeliveryAccounts && displayPlatform === "x" && !showThreadBody
 
   return (
     <>
-      <div
-        className={cn("w-full", hasFooterStrip && "rounded-xl", className)}
-        onBlur={thread.onCardBlur}
-      >
+      <div className={cn("w-full", hasFooterStrip && "rounded-xl", className)}>
         <ReplyTargetLine replyTo={post.replyTo} className="mb-2" />
         <ContentCard
-          preview={preview}
-          onCardClick={preview ? () => actions.setIsScheduleOpen(true) : undefined}
+          preview
+          onCardClick={() => actions.setIsScheduleOpen(true)}
           content={editedContent}
           model={post.model}
-          isSaving={settings.isSaving || thread.isThreadSaving}
+          isSaving={settings.isSaving}
           className={hasFooterStrip ? "rounded-b-none" : undefined}
-          onContentChange={bodyReadOnly ? undefined : setEditedContent}
-          onBlur={bodyReadOnly ? undefined : body.handleBlur}
           versionsBanner={
             bannerHandles.length > 0 ? (
               <PostVersionsBanner
@@ -625,12 +500,12 @@ export function PostCard({
               />
             ) : undefined
           }
-          threadSlot={preview && threadSlot ? <CardMediaCap>{threadSlot}</CardMediaCap> : threadSlot}
+          threadSlot={threadSlot ? <CardMediaCap>{threadSlot}</CardMediaCap> : undefined}
           threadMeta={threadMeta}
-          topStrip={typeof vocabulary?.topStrip === "function" ? vocabulary.topStrip({ ghost: editedIsGhost }) : vocabulary?.topStrip}
-          avatarSlot={vocabulary?.avatar}
-          statusSlot={vocabulary?.status}
-          headerActions={preview && previewModel ? (
+          topStrip={typeof vocabulary.topStrip === "function" ? vocabulary.topStrip({ ghost: editedIsGhost }) : vocabulary.topStrip}
+          avatarSlot={vocabulary.avatar}
+          statusSlot={vocabulary.status}
+          headerActions={
             <PostCardListMenu
               post={post}
               order={previewModel.menu}
@@ -639,37 +514,11 @@ export function PostCard({
               publishNow={previewPublishNow}
               ghost={ghostEligible ? { on: editedIsGhost, disabledReason: ghostDisabledReason, onChange: (value) => void handleGhostChange(value) } : undefined}
             />
-          ) : (
-            <PostCardHeaderActions
-              post={post}
-              hideSource={!!vocabulary?.topStrip}
-              currentStatus={currentStatus}
-              connectors={connectors}
-              onLink={onLink}
-              linking={linking}
-              linkTooltip={linkTooltip}
-              editedContent={editedContent}
-              hasDeliveryContext={hasDeliveryContext} publishing={hasActiveDirectDelivery}
-              activeConnectionId={account.id}
-              publishAllCount={hasMultipleDeliveryAccounts ? identityConnectionIds.length : undefined}
-              saveThread={saveThread}
-              actions={actions}
-            />
-          )}
-          footerActions={footerActions}
+          }
           quickBar={previewQuickBar}
-          trailingFooterActions={preview ? previewPrimary : threadAddButton}
+          trailingFooterActions={previewPrimary}
           topicTag={showsTopicTag ? settings.editedTopicTag : undefined}
-          onTopicTagChange={showsTopicTag && editsInPlace ? settings.setTopicTagLocal : undefined}
-          onTopicTagBlur={showsTopicTag && editsInPlace ? settings.handleTopicTagBlur : undefined}
           communityId={showsCommunity ? settings.editedCommunityId : undefined}
-          onCommunityIdChange={showsCommunity && editsInPlace ? settings.setCommunityIdLocal : undefined}
-          onCommunityIdBlur={showsCommunity && editsInPlace ? settings.handleCommunityIdBlur : undefined}
-          shareWithFollowers={showsCommunity ? settings.editedShareWithFollowers : undefined}
-          onShareWithFollowersChange={showsCommunity && editsInPlace ? settings.handleShareWithFollowersChange : undefined}
-          isGhost={editedIsGhost}
-          onGhostChange={ghostEligible && editsInPlace && !preview ? handleGhostChange : undefined}
-          ghostDisabledReason={ghostDisabledReason}
           createdAt={post.createdAt}
           // Published: each copy's own "Published …" line sits below, so this one says it is the created date.
           createdLabel={post.publishedAt
@@ -683,12 +532,11 @@ export function PostCard({
               <MediaGallery
                 media={media}
                 uploads={uploads}
-                onDelete={handleDeleteMedia}
                 onReorder={handleReorder}
                 onRetry={retryUpload}
                 onCancel={cancelUpload}
                 {...cardMedia.expiredProps}
-                isEditable={currentStatus === "draft" && editsInPlace}
+                isEditable={false}
                 platform={displayPlatform}
               />
             ) : undefined
@@ -703,19 +551,16 @@ export function PostCard({
           cardPostType={cardSettings?.post_type}
           cardSettings={cardSettings}
           charLimit={displayCharLimit}
-          connectors={hasDeliveryContext || !editsInPlace ? undefined : connectors}
-          onAccountChange={hasDeliveryContext || !editsInPlace ? undefined : actions.handleAccountChange}
-          onAccountClear={hasDeliveryContext || !editsInPlace ? undefined : actions.handleAccountClear}
           deliveryAccountCount={identityConnectionIds.length}
         deliveryAccounts={identityConnectionIds.length > 1 ? identityConnectionIds.flatMap((id) => connectors.find((c) => c.id === id) ?? []) : undefined}
           customizedAccountCount={customizedDeliveryCount}
           onManageDelivery={hasMultipleDeliveryAccounts && !hasActiveDirectDelivery
             ? () => actions.setIsScheduleOpen(true)
             : undefined}
-          deliveryContextTitle={hasActiveDirectDelivery
+          deliveryContextTitle={hasActiveDirectDelivery && !betweenParts
             ? formatMessage({ id: "posts.card.publishing_title", defaultMessage: "Publishing in progress" })
             : undefined}
-          deliveryContextDescription={hasActiveDirectDelivery
+          deliveryContextDescription={hasActiveDirectDelivery && !betweenParts
             ? deliveryRows.length > 0
               ? formatMessage(
                   {
@@ -751,7 +596,7 @@ export function PostCard({
             // The Published strip above already lists the copies that went out.
             hidePublished={!!post.publishedDeliveries?.length}
             assistantCaller={assistantCaller}
-            hideRetry={previewModel?.primary === "retry"}
+            hideRetry={previewModel.primary === "retry"}
           />
         )}
         {openFailureGroup && (
@@ -771,17 +616,15 @@ export function PostCard({
         effectiveConnectionId={effectiveConnectionId}
         onPostChange={onPostChange}
         actions={actions}
-        rootTextFor={(id) => guardFirstPartFor({ post, targetConnectionId: id, cardEditsConnectionId: singleDeliveryConnectionId, onScreenFirstPart: thread.liveParts?.[0]?.content ?? editedContent })}
+        rootTextFor={(id) => guardFirstPartFor({ post, targetConnectionId: id, cardEditsConnectionId: singleDeliveryConnectionId, onScreenFirstPart: editedContent })}
         xLinkPrice={xLinkPrice}
         xLinkBlockOpen={xLinkBlockOpen}
         setXLinkBlockOpen={setXLinkBlockOpen}
-        // A preview never edits in place: its fix runs in the composer, on the X copy that holds the link.
-        onMoveLinkToReply={preview
-          ? () => {
-              setXLinkBlockOpen(false)
-              actions.openComposerAt("move_link")
-            }
-          : !showThreadBody ? convertLinkToThread : undefined}
+        // The fix runs in the composer, on the X copy that holds the link.
+        onMoveLinkToReply={() => {
+          setXLinkBlockOpen(false)
+          actions.openComposerAt("move_link")
+        }}
       />
     </>
   )

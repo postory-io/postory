@@ -105,14 +105,14 @@ export function PostsSearchInput({
         aria-label={intl.formatMessage({ id: "posts.search.open", defaultMessage: "Search posts" })}
         placeholder={placeholder ?? intl.formatMessage({ id: "posts.search.placeholder", defaultMessage: "Search posts..." })}
         autoFocus={autoFocus}
-        className={cn("h-9 rounded-lg border-line2 pl-9 sm:pr-20", query ? "pr-14" : "pr-9")}
+        className={cn("h-9 rounded-lg border-line2 pl-9", query ? "pr-14 sm:pointer-fine:pr-20" : "pr-9 sm:pointer-fine:pr-20")}
       />
       <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
         {query && (
           <button
             type="button"
             onClick={clearAndClose}
-            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            className="tap-target p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors pointer-coarse:p-2"
             aria-label={intl.formatMessage({ id: "posts.search.clear", defaultMessage: "Clear search" })}
           >
             <X className="size-3.5" />
@@ -121,7 +121,7 @@ export function PostsSearchInput({
         {isLoading ? (
           <Loader2 className="size-4 animate-spin text-muted-foreground" />
         ) : (
-          <kbd className="hidden sm:inline-flex items-center gap-0.5 rounded-md border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+          <kbd className="hidden sm:pointer-fine:inline-flex items-center gap-0.5 rounded-md border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
             <span className="text-xs">⌘</span>K
           </kbd>
         )}

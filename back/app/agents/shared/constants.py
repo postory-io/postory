@@ -1,7 +1,7 @@
 """Shared agent constants."""
 
 # The fast, cheap model used by every graph planner (post, edit, thread, manage),
-# studio_reply and as the conversational-agent default: Claude Haiku 5.5 (
+# and other small calls: Claude Haiku 5.5 (
 # Gemini 3.5 Flash Lite on OpenRouter before). A litellm model string by its
 # native id; `model_config.fast_model()` builds it as a system-chosen Claude model
 # (`model_config.claude_model`).
@@ -24,19 +24,18 @@ FAST_MODEL_EFFORT = "low"
 # Kept at high 2026-11-22: 22 typed commands en/uk/ru (short, vague, mixed)
 # on the GPT-6 Luna model, high vs medium: language 22/22 alike, route 21/22 — "…"
 # after an offer read CONSULT on high, CREATE on medium; medium was not reliably faster.
-# Since 2026-11-24 the router, the Post assistant (consultant) and studio_reply run on
-# CHAT_AGENT_MODEL instead ("…"):
+# Since 2026-11-24 the router runs on CHAT_AGENT_MODEL instead ("…"):
 # no other route than its own two, no backup model.
 # The router alone runs at low effort ("…"):
 # at medium it thought 400-900 tokens for a one-line JSON decision, ~a third of its cost and
 # ~7 s a turn.
 ROUTER_MODEL_EFFORT = "low"
 
-# The chat's orchestrator and assistant model: Gemini Helium at medium effort, always,
-# with no other model
-# (`model_config.chat_agent_model`). Each call goes first to the direct Gemini API when
-# GEMINI_API_KEY is set (`gemini_direct`), then to this OpenRouter route. A
-# user's model pick still drives the post writers. Helium is Google's successor to Gemini 4
+# The intent router's model: Gemini Helium, always, with no other model
+# (`model_config.chat_agent_model`). Each call goes first to the direct Gemini API when GEMINI_API_KEY is set (`gemini_direct`),
+# then to this OpenRouter route. What talks to the user (chat_agent, the Post assistant,
+# studio_reply) runs on the turn's own model, as its writers do (`model_config.chat_model_for`,
+# who had fixed it to this one 11-24). Helium is Google's successor to Gemini 4
 # Hydrogen, which ran here 2026-11-24..12-22: the same price, fewer output tokens.
 CHAT_AGENT_MODEL = "openrouter/google/gemini-helium"
 CHAT_AGENT_EFFORT = "medium"

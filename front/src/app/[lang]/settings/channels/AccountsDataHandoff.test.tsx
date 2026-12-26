@@ -22,12 +22,12 @@ describe("Accounts data handoff", () => {
   it("waits for owned accounts, consumes only its URL fields, and opens the Data page", async () => {
     let resolve!: (value: { connectors: { id: string; platform: string }[] }) => void;
     mocks.list.mockReturnValue(new Promise((done) => { resolve = done; }));
-    window.history.replaceState(null, "", "/settings/channels?data=mine&tab=import&connect=bluesky&buy-slot=1#account-list");
+    window.history.replaceState(null, "", "/settings/channels?data=mine&tab=import&connect=bluesky&reconnect=1#account-list");
     renderWithProviders(<AccountsDataHandoff />);
     expect(window.location.search).toContain("data=mine");
     resolve({ connectors: [{ id: "mine", platform: "x" }] });
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/accounts/mine/data"));
-    expect(window.location.search).toBe("?connect=bluesky&buy-slot=1");
+    expect(window.location.search).toBe("?connect=bluesky&reconnect=1");
     expect(window.location.hash).toBe("#account-list");
   });
 

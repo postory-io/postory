@@ -188,14 +188,15 @@ def test_a_day_the_user_did_not_name_is_never_used(db, chat):
     assert db.query(ScheduledPost).count() == 0
 
 
-@pytest.mark.parametrize("quote", ["у суботу о 10:00", "у середу о 11:00", "у середу о 10:30"])
-def test_an_inflected_quote_still_never_passes_a_day_or_hour_not_written(db, chat, quote):
-    """A1b's tolerance is the ending of a word only: another day or hour asks."""
+def test_an_inflected_quote_still_never_passes_a_day_or_hour_not_written(db, chat):
+    """A1b's tolerance is the ending of a word only: another day or hour asks (which words pass:
+    ``test_time_words``)."""
     user, connection = chat
     state = _state(connection, "Заплануй пост 1 на середа о 10:00", posts=[_board_post(connection)])
 
     results, _saved = run_plan(str(user.id), state, _plan(
-        action="schedule", position=1, at_local=_next_week(2, 10).strftime("%Y-%m-%dT%H:%M"), at_quote=quote,
+        action="schedule", position=1, at_local=_next_week(2, 10).strftime("%Y-%m-%dT%H:%M"),
+        at_quote="у суботу о 10:00",
     ))
 
     assert [r["code"] for r in results] == ["needs_time"]

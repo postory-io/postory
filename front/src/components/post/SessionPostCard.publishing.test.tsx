@@ -5,7 +5,7 @@
  * that publish (`activeConnectionIdsByPost`); after a reload the session's
  * placement reads `publishing` (`board_view._shadow_placements`).
  */
-import { screen } from "@testing-library/react"
+import { fireEvent, screen } from "@testing-library/react"
 import { beforeEach, expect, it, vi } from "vitest"
 import { makeXConnector } from "@/test/factories/connectors"
 import { renderWith } from "@/test/render/providers"
@@ -22,6 +22,10 @@ vi.mock("@/components/PublishTaskProvider", async (importOriginal) => {
     }),
   }
 })
+const editor = vi.hoisted(() => ({ openItem: vi.fn() }))
+vi.mock("@/components/studio/workspace/usePlanItemEditor", () => ({
+  usePlanItemEditor: () => ({ openItem: editor.openItem, openingId: null, modal: null }),
+}))
 vi.mock("@/services/posts", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/services/posts")>(),
   getPost: vi.fn(async () => { throw new Error("not needed") }),
@@ -34,10 +38,10 @@ const post = {
   dbPostId: "shadow-1", socialConnectionId: x.id, perConnectionSettings: {},
 } as unknown as SessionPost
 
-function renderCard(card: SessionPost = post) {
+function renderCard(card: SessionPost = post, readOnly = false) {
   const seen: SessionPostPlacingActions[] = []
   renderWith(<SessionPostCard
-    post={card} sessionId="studio-session" connectors={[x]}
+    post={card} sessionId="studio-session" connectors={[x]} readOnly={readOnly}
     onPostToSocial={vi.fn(async () => {})} onRegenerate={vi.fn()}
     renderPlacing={(actions) => { seen.push(actions); return actions.sending ? null : <button>Queue</button> }}
   />, { auth: true, referenceData: true })
@@ -46,6 +50,7 @@ function renderCard(card: SessionPost = post) {
 
 beforeEach(() => {
   active.byPost = {}
+  editor.openItem.mockReset()
   const css = (globalThis as unknown as { CSS?: { supports?: () => boolean } }).CSS ?? {}
   css.supports ??= () => false
   ;(globalThis as { CSS?: unknown }).CSS = css
@@ -95,6 +100,28 @@ it("hides them when the session reads the card published", () => {
   expect(seen.at(-1)?.sending).toBe(true)
   expect(screen.queryByRole("button", { name: "Queue" })).toBeNull()
   expect(screen.queryByRole("button", { name: "Post to @me" })).toBeNull()
+})
+
+// A card that went out opens the post that went out, never the chat's own copy (its placement's `post_id`).
+it("opens the published post from a card that went out", () => {
+  const published = { state: "published" as const, at: null, connectionIds: [x.id], postId: "shadow-1", publishedPostId: "live-1" }
+  renderCard({ ...post, placement: published })
+  expect(screen.queryByRole("button", { name: "Open in editor" })).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: "Open" }))
+  expect(editor.openItem).toHaveBeenCalledWith(expect.objectContaining({ postId: "live-1" }))
+})
+
+it("offers no Open while it is going out, with no published post named, or in another user's chat", () => {
+  const live = { state: "published" as const, at: null, connectionIds: [x.id], postId: "shadow-1", publishedPostId: "live-1" }
+  for (const [placement, readOnly] of [
+    [{ ...live, state: "publishing" as const }, false],
+    [{ ...live, publishedPostId: undefined }, false],
+    [live, true],
+  ] as const) {
+    const before = screen.queryAllByTestId("post-card-top-open").length
+    renderCard({ ...post, placement }, readOnly)
+    expect(screen.queryAllByTestId("post-card-top-open")).toHaveLength(before)
+  }
 })
 
 it("hides them when the thread failed after part 1 (partial)", () => {

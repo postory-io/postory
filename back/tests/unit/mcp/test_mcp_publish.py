@@ -274,11 +274,11 @@ async def test_a_funded_preflight_carries_no_billing_link(db, fake_redis, solo):
     assert body["ok"] is True and "buy_url" not in body
 
 
-@pytest.mark.parametrize("minutes", [1, 60 * 24 * 31])
+@pytest.mark.parametrize("minutes", [-3 * 60, 60 * 24 * 31])
 async def test_schedule_refuses_a_time_outside_the_horizon(
     db, fake_redis, solo, minutes
 ):
-    """At least 2 minutes out (so it stays cancellable), at most 30 days."""
+    """No more than 2 hours late, at most 30 days ahead."""
     from app.mcp.tools_publish import schedule_draft
 
     user, _connection, _grant = solo

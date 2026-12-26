@@ -49,7 +49,7 @@ export function MorePostsPopover({
           data-post-ids={items.map((it) => it.postId).join(" ")}
           onClick={(e) => e.stopPropagation()}
           className={cn(
-            "self-start rounded px-1 text-[11px] font-medium text-dim transition-colors hover:text-spot-text cursor-pointer",
+            "tap-target self-start rounded px-1 text-[11px] font-medium text-dim transition-colors hover:text-spot-text cursor-pointer",
             className,
           )}
         >
@@ -60,6 +60,11 @@ export function MorePostsPopover({
         align="start"
         className="w-72 p-2"
         onClick={(e) => e.stopPropagation()}
+        // The list takes the focus, not its first card: a focused card opens its own preview.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
+        }}
         data-testid="calendar-more-posts-popover"
       >
         <div className="mb-1.5 flex items-center justify-between gap-2 px-0.5">
@@ -72,14 +77,14 @@ export function MorePostsPopover({
                 setOpen(false);
                 onOpenDay();
               }}
-              className="inline-flex shrink-0 items-center gap-1 text-[11.5px] text-dim hover:text-spot-text"
+              className="tap-target inline-flex shrink-0 items-center gap-1 text-[11.5px] pointer-coarse:min-h-8 text-dim hover:text-spot-text"
             >
               {intl.formatMessage({ id: "calendar.month.open_day", defaultMessage: "Open day" })}
               <ArrowRight className="size-3" aria-hidden />
             </button>
           )}
         </div>
-        <div className="flex max-h-80 flex-col gap-1 overflow-y-auto">
+        <div className="flex max-h-80 flex-col gap-1 overflow-y-auto [&>*]:shrink-0">
           {items.map((it) => (
             <CalendarPostCard
               key={`more-${it.id}`}

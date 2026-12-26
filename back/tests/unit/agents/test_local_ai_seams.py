@@ -16,6 +16,9 @@ from app.agents.retrying_llm import RetryingLiteLlm
 from app.services.llm import local_ai
 from tests.support.local_ai_bridge import done, turn_on
 
+#: The chat's graph runs on a catalogue row.
+pytestmark = pytest.mark.usefixtures("model_rows")
+
 
 @pytest.fixture()
 def bridge(monkeypatch, _no_unmocked_http):
@@ -129,7 +132,9 @@ async def test_a_single_call_goes_to_the_bridge_with_its_purposes_tier_and_a_rai
 # Each agent's tier (the plan's table)
 # --------------------------------------------------------------------------- #
 def test_each_agent_is_built_on_its_tier():
-    from app.agents.graph import consultant, intent_router, studio_reply
+    from app.agents.graph import intent_router
+    from app.agents.graph.consultant import create_consultant_agent
+    from app.agents.graph.studio_reply import create_studio_reply_agent
     from app.agents.graph.agent_v2.memory import compaction_config
     from app.agents.graph.agent_v2.model import chat_model
     from app.agents.graph.pipeline import edit_plan_resolution, image_planner, manage, planner, schedule, thread_edits
@@ -138,10 +143,10 @@ def test_each_agent_is_built_on_its_tier():
     assert intent_router.ROUTER_MODEL.tier == "fast"
     assert thread_edits.THREAD_PLANNER_MODEL.tier == "writing"
     for fast in (planner.PLANNER_MODEL, edit_plan_resolution.EDIT_PLANNER_MODEL, schedule.SCHEDULE_PLANNER_MODEL,
-                 image_planner.IMAGE_PLANNER_MODEL, manage.MANAGE_PLANNER_MODEL, fast_model()):
-        assert fast.tier == "fast"
-    for chat in (consultant.CONSULTANT_MODEL, studio_reply.STUDIO_REPLY_MODEL, chat_model("low"),
+                 image_planner.IMAGE_PLANNER_MODEL, manage.MANAGE_PLANNER_MODEL, fast_model(),
                  compaction_config().summarizer._llm):
+        assert fast.tier == "fast"
+    for chat in (create_consultant_agent().model, create_studio_reply_agent().model, chat_model()):
         assert chat.tier == "chat"
 
 
@@ -150,16 +155,6 @@ def test_a_writer_built_for_a_slug_is_on_the_writing_tier(configs):
 
     assert get_model_for_agent("sonnet").tier == "writing"
     assert get_model_for_agent("claude-subscription").tier == "writing"
-
-
-@pytest.mark.parametrize(("purpose", "tier"), [
-    ("post_assistant", "fast"), ("thread_part_shorten", "writing"), ("post_grounding", "chat"),
-    ("schedule_reply", "chat"), ("chat_photo_read", "fast"), ("web_search_summary", "fast"),
-    ("output_language_check", "fast"), ("image_prompt_writer", "fast"),
-])
-def test_each_single_call_purpose_has_its_tier(purpose, tier):
-    from app.services.llm.purpose import tuning_for
-    assert tuning_for(purpose).role == tier
 
 
 # --------------------------------------------------------------------------- #
@@ -266,7 +261,7 @@ async def test_web_search_runs_on_the_subscription_with_no_exa(bridge, monkeypat
     from app.config import settings
 
     monkeypatch.setattr(settings, "exa_ai_api_key", "exa-key")
-    monkeypatch.setattr(web_search, "Exa", lambda **kw: (_ for _ in ()).throw(AssertionError("Exa was called")))
+    monkeypatch.setattr(web_search, "_exa_search", lambda *a: (_ for _ in ()).throw(AssertionError("Exa was called")))
 
     out = await web_search.web_search_impl("what is postory")
 
@@ -300,7 +295,7 @@ async def test_a_subscription_without_search_says_so_and_never_falls_back_to_a_p
     from app.services.llm.local_ai_contracts import PROVIDER_OF, PROVIDERS
 
     monkeypatch.setattr(settings, "exa_ai_api_key", "exa-key")
-    monkeypatch.setattr(web_search, "Exa", lambda **kw: (_ for _ in ()).throw(AssertionError("Exa was called")))
+    monkeypatch.setattr(web_search, "_exa_search", lambda *a: (_ for _ in ()).throw(AssertionError("Exa was called")))
     name = PROVIDERS[PROVIDER_OF[slug]].name
     with local_ai.turn():
         local_ai.rebind({"models": {"slug": slug}})
@@ -324,13 +319,12 @@ def test_an_answer_with_no_usage_carries_none_so_nothing_is_folded_or_counted_on
 
 
 def test_the_subscription_rows_fit_one_menu_line():
-    # 49 took two lines in the pill; the row's line is 11 px, truncated, in a 360 px menu: Gemini's 43 fits.
+    # 49 took two lines in the pill; the row's line is 11 px, truncated, in a 360 px menu: 43 fits.
     assert all(len(row.description) <= 43 for row in __import__("local_ai.catalogue", fromlist=["ROWS"]).ROWS)
 
 
 # --------------------------------------------------------------------------- #
-# Rows per subscription: a row's writer writes, the subscription's tiers assist; Claude and Codex two
-# each, Grok and Gemini one (their own writer)
+# Rows per subscription: a row's model runs the chat and its writing, the subscription's fast tier assists
 # --------------------------------------------------------------------------- #
 def test_each_subscription_lists_its_rows_named_without_the_header_and_labelled_outside_it(bridge):
     rows = local_ai.virtual_rows()
@@ -347,10 +341,10 @@ def test_each_subscription_lists_its_rows_named_without_the_header_and_labelled_
     # Outside its section (a post's mark, History, MCP's catalogue) the row's name says the subscription.
     assert [r["name"] for r in rows] == [f"{r['menu_name']} (subscription)" for r in rows]
     assert [r["description"] for r in rows] == [
-        "Opus writes, Sonnet and Haiku assist", "Sonnet writes, Sonnet and Haiku assist",
-        "GPT-6.2 Sol writes, Sol and Luna assist", "GPT-6.3 Astra writes, Sol and Luna assist",
-        "Grok 4.7 writes, 4.7 Build Fast assists", "Helium High writes, Medium and Low assist",
-        "Neon High writes, Helium assists", "Carbon High writes, Helium assists"]
+        "Opus chats and writes, Haiku assists", "Sonnet chats and writes, Haiku assists",
+        "Sol chats and writes, Luna assists", "Astra chats and writes, Luna assists",
+        "Grok 4.7 chats and writes, Fast assists", "Helium chats and writes, Helium Low assists",
+        "Neon chats and writes, Helium assists", "Carbon chats and writes, Helium assists"]
     assert local_ai.model_configs()["codex-subscription-astra"]["name"] == "ChatGPT 6.3 Astra (subscription)"
     assert local_ai.name_of("claude-subscription-sonnet") == "Claude Sonnet 5.6 (subscription)"
     assert local_ai.name_of("gemini-subscription") == "Gemini Helium (subscription)"
@@ -361,7 +355,7 @@ def test_each_subscription_lists_its_rows_named_without_the_header_and_labelled_
                               "ollama": "ollama-subscription"}
 
 
-async def test_a_rows_writer_writes_its_writing_calls_and_only_those(configs, bridge, monkeypatch):
+async def test_a_rows_model_runs_its_chat_and_its_writing_and_never_the_helpers(configs, bridge, monkeypatch):
     from app.agents.model_config import get_model_for_agent
     from app.services.llm.client import LLMClient
 
@@ -372,12 +366,17 @@ async def test_a_rows_writer_writes_its_writing_calls_and_only_those(configs, br
     # A model built for the row pins its writer, whatever the turn's.
     await _collect(get_model_for_agent("claude-subscription-sonnet"), request)
     assert (sent()["provider"], sent()["tier"], sent()["writer"]) == ("claude", "writing", "sonnet")
+    assert sent()["effort"] == "medium"
     await _collect(get_model_for_agent("claude-subscription-sonnet", tier="chat"), request)
+    assert (sent()["tier"], sent()["writer"], sent()["effort"]) == ("chat", "sonnet", "medium")
+    await _collect(get_model_for_agent("claude-subscription-sonnet", tier="fast"), request)
     assert "writer" not in sent()
+    await _collect(get_model_for_agent("grok-subscription", tier="chat"), request)
+    assert sent()["effort"] == "low" and "writer" not in sent()
     with local_ai.turn():
         local_ai.rebind({"models": {"slug": "claude-subscription-sonnet"}})
         await _collect(get_model_for_agent("claude-subscription"), request)  # the Opus row: its own
-        assert "writer" not in sent() and sent()["tier"] == "writing"
+        assert (sent()["writer"], sent()["tier"]) == ("opus", "writing")
         # A model the system chose follows the turn's row; a single writing call too.
         await _collect(get_model_for_agent("sonnet", user_picked=False), request)
         assert sent()["writer"] == "sonnet"
@@ -391,7 +390,7 @@ async def test_a_rows_writer_writes_its_writing_calls_and_only_those(configs, br
         assert (sent()["provider"], sent()["writer"]) == ("codex", "astra")
         # A model pinned to the other subscription takes none of this turn's writer.
         await _collect(get_model_for_agent("claude-subscription"), request)
-        assert sent()["provider"] == "claude" and "writer" not in sent()
+        assert (sent()["provider"], sent()["writer"]) == ("claude", "opus")
     await LLMClient().complete_result("Polish it", purpose="post_assistant", timeout=8)
     assert "writer" not in sent()  # outside a turn: the default row's writer
 
@@ -435,4 +434,3 @@ def test_only_an_unreached_service_reads_as_not_running(monkeypatch, error, code
     with pytest.raises(local_ai.SubscriptionError) as raised:
         bridge.video_status("grok", "job")
     assert raised.value.code == "unavailable"
-

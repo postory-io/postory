@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from app.models.post import Post
 from app.models.publish_task import PublishTask
 from app.models.scheduled_post import ScheduledPost
+from app.services.networks.base import PartRequest
 from app.services.networks.capability_gate import require_capability
 from app.services.networks.registry import PROVIDERS
 from app.services.publish.platform_delete import (
@@ -62,17 +63,31 @@ def live_text(db: Session, d: Delivery) -> Optional[str]:
     return effective_post_content(post, d.connection)
 
 
+def _live_settings(db: Session, d: Delivery, text: str):
+    """Part 1's network settings as it went out: the delivery's snapshot (none
+    kept there: the defaults), else what the post stores for the account."""
+    snapshot = d.row.resolved_parts or []
+    frozen = None
+    if snapshot and isinstance(snapshot[0], dict):
+        frozen = snapshot[0].get("network_settings") or {}
+    return PROVIDERS[d.platform].delivery_settings(db, PartRequest(
+        user_id=d.row.user_id, connection_id=d.connection.id, text=text, post_id=d.row.post_id,
+        media_ids=None, reply_to=None, is_first=True, settings={"network_settings": frozen},
+    ))
+
+
 def describe_with_edit(db: Session, d: Delivery, user) -> dict:
-    """A delivery as the published post's dialogs read it: delete and edit.
+    """A delivery as the published post's dialogs read it: delete, edit and comment.
 
     A preview network the user may not use (``network_available``: a reviewer
     since demoted) offers neither: both read ``not_available_yet``, as the
     edit's POST refuses it 403."""
     from app.services.networks.registry import network_available
+    from app.services.publish.live_comment import describe_comment
 
-    out = {**describe(d), "edit_capability": edit_capability(d), "text": live_text(db, d)}
+    out = {**describe(d), "edit_capability": edit_capability(d), "text": live_text(db, d), **describe_comment(db, d)}
     if not network_available(user, d.platform):
-        out["capability"] = out["edit_capability"] = "not_available_yet"
+        out["capability"] = out["edit_capability"] = out["comment_capability"] = "not_available_yet"
     return out
 
 
@@ -157,8 +172,9 @@ async def request_platform_edit(db: Session, user, post_id, delivery_id, text: s
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"The text is longer than {provider.network_name} allows.",
         )
+    settings = _live_settings(db, d, text)
     db.commit()  # no transaction stays open across the network call
-    await provider.edit_post(db, d.connection, d.ids[0], text)
+    await provider.edit_post(db, d.connection, d.ids[0], text, settings=settings)
     _follow(db, d, text)
     logger.info("Edited %s delivery %s on %s", d.kind, d.id, d.platform)
     return describe_with_edit(db, d, user)

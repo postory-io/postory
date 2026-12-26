@@ -63,6 +63,9 @@ HINTS = {
 }
 #: An image action of the batch named as a frame drew no photo: the video is not started from words alone.
 NOT_DRAWN_LINE = "The picture wasn't made, so I didn't start the video."
+#: ``replace`` for a post with several videos: which one gives its place is the user's to say.
+WHICH_VIDEO_LINE = ("That post has more than one video, so I didn't start a new one. Remove the one you don't want from "
+                    "the post, then ask me to add the new video there.")
 
 
 def model_names() -> dict[str, str]:
@@ -252,7 +255,7 @@ async def run_video(ctx: Any, action: VideoAction, made: dict) -> AsyncIterator[
         async for result in run_change(ctx, action, made):
             yield await _named_first(ctx.state, action, result)
         return
-    if action.frame_at is not None:  # the chat video's still as a chat photo and in Media: free, at once
+    if action.frame_at is not None:  # the chat video's still as a chat photo: free, at once
         from app.agents.graph.agent_v2.video_frame_adapters import run_frame
 
         async for result in run_frame(ctx, action, made):
@@ -282,6 +285,12 @@ async def run_video(ctx: Any, action: VideoAction, made: dict) -> AsyncIterator[
         yield ActionResult(ok=False, noop=True, code="no_video_model", text=await localize_reply(state, NO_MODEL_LINE))
         return
     replace = _replace(state, action, post)
+    if replace is None and action.replace and post is not None:
+        on_post = await _post_videos(state, post)
+        if len(on_post) > 1:
+            yield ActionResult(ok=False, noop=True, code="which_video", text=await localize_reply(state, WHICH_VIDEO_LINE))
+            return
+        replace = (post, on_post[0]) if on_post else None  # none on it: the new one simply goes on
     if replace is not None:
         post = replace[0]
     frames = _frames(state, action)
@@ -757,6 +766,14 @@ def _asked_references(state: Any, action: VideoAction) -> list:
         if entry is not None:
             out.append({"kind": "chat_video", "id": str(entry["id"]), "n": int(entry["n"])})
     return out
+
+
+async def _post_videos(state: Any, post: dict) -> list[str]:
+    """The board post's own videos (``PostMedia`` ids), read now: a turn before may have changed them."""
+    from app.agents.graph.pipeline import post_media
+
+    media = await post_media.load(state, [post])
+    return [str(m["id"]) for m in media.get(str(post["id"])) or [] if m.get("type") == "video"]
 
 
 def _replace(state: Any, action: VideoAction, post: Optional[dict]) -> Optional[tuple[dict, str]]:

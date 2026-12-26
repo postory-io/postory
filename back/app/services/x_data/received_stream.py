@@ -5,40 +5,29 @@ A stream of the ordinary account-data run, walked LAST by
 streams already fetched in the same run. It lands through the run's one
 ``finalize_run`` like every other stream; this module only walks.
 
-**import (last N)** — the user's posts newest first, ``reply_count > 0``: the
-first posts timeline page (the posts stream's items when it ran, else one page
-fetched here), then older posts from ``x_imported_posts``. A conversation walk
-(newest first) per post, from the head, until N received replies have been LOOKED AT
-— the same "items looked at" contract as the other imports — or
-:func:`import_walk_cap` posts are walked. A post whose thread is already covered
-(``walked >= observed``) makes no call: its STORED direct replies count as
-looked at and it takes no walk slot, so a repeat import of
-the same N costs the timeline page and bills the floor.
+**update** — "count-delta, then targeted conversation walks" (live probe
+2026-09-14). A typical update costs ``K`` calls, plus one search once an earlier
+run covered this stream; the posts stream ran alongside and lent its pages:
 
-**update (new only)** — "count-delta, then targeted conversation walks" (live probe
-2026-09-14). A typical update costs ``2 + K`` calls, plus one search once an
-earlier run covered this stream; a quiet account costs 3 — or 0-1 when the
-posts/replies streams ran alongside and lent their first pages:
-
-1. **count** — ONE posts and ONE replies timeline page (reused when
-   those streams ran). Items inside the window become anchor observations.
+1. **count** — the user's posts (the posts stream's items, else ONE page fetched
+   here). Items inside the window become anchor observations.
 2. **delta** — ``due = observed - walked`` (``received_anchors``).
 3. **hint** — ONE page of replies to the user since the newest stored; a reply it
    shows that the store lacks forces a walk of its parent. It only ADDS walks
    (``received_search``).
 4. **walk** — a conversation walk per due anchor, biggest first, at most
-   :data:`MAX_WALKS_PER_UPDATE` walks; stops on ``found_due``, ``nothing_new``,
-   the fetcher's own stops, or the hold's new-row ceiling.
+   :data:`MAX_WALKS_PER_UPDATE` walks; stops on ``found_due``, ``nothing_new``
+   or the fetcher's own stops.
 
-In both modes the user's own answers met inside a thread mark their parent
+The user's own answers met inside a thread mark their parent
 answered and are archived into ``x_imported_replies``. Those rows are FREE and
 are counted in ``result_json["received_replies"]["archived_answers"]``, never in
 ``new_replies``: the replies stream's hold was quoted for its own walk, and one
 thread can hold any number of the user's answers. Every call this stream makes itself
 bumps ``pages_received_replies`` — ``finalize_run``'s evidence that X was reached.
 
-**Threads and Bluesky** run the same anchors from the user's
-posts only — no replies timeline, no search hint — and one walk is
+**Threads and Bluesky** run the same anchors
+with no search hint, and one walk is
 ``received_platform.walk_anchor``'s, free; Bluesky also re-reads its newest posts
 whatever their lagging count says (``received_platform.recheck_anchors``).
 """
@@ -46,20 +35,18 @@ whatever their lagging count says (``received_platform.recheck_anchors``).
 from __future__ import annotations
 
 import logging
-import math
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Callable, Optional
+from typing import Optional
 
 import httpx
 from sqlalchemy.orm import Session
 
-from app.models.x_import import XImportedPost, XImportRun
+from app.models.x_import import XImportRun
 
 from . import ingest, pages, profile, received_fetch, received_parse, received_platform, received_store, runs
 from . import received_anchors as anchors_mod
 from .classify import RECEIVED_STREAM
-from .page_types import snowflake_time
 from .received_search import NOT_A_CALL as _NOT_A_CALL
 from .received_search import search_hint, settle_search
 from .walk import StreamOutcome
@@ -73,20 +60,11 @@ STEP = "fetching_received_replies"
 #: ration: at 8 one refresh in ten left up to 29 posts' replies unread and said
 #: nothing. A walk takes about a second and is free off X.
 MAX_WALKS_PER_UPDATE = 40
-#: Received replies one post's walk typically yields — sizes an import's walk cap.
-REPLIES_PER_WALK = 15
-IMPORT_EXTRA_WALKS = 2
 _ENDPOINT = {"posts": received_fetch.CALLS["posts"], "replies": received_fetch.CALLS["replies"]}
-_KIND = {"posts": "post", "replies": "reply"}
 
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
-
-
-def import_walk_cap(requested: int) -> int:
-    """How many posts an import of N received replies may walk: ``ceil(N/15) + 2``."""
-    return math.ceil(max(int(requested or 0), 0) / REPLIES_PER_WALK) + IMPORT_EXTRA_WALKS
 
 
 @dataclass
@@ -96,7 +74,6 @@ class _Walk:
     connection: object
     client: httpx.AsyncClient
     outcome: StreamOutcome
-    is_import: bool
     run_target: int
     done_before: int
     anchors: dict = field(default_factory=dict)
@@ -132,7 +109,7 @@ class _Walk:
 
     def progress(self, **counters) -> None:
         """Heartbeat + cancellation point, with the stream's share of the bar."""
-        done = self.done_before + (self.outcome.seen if self.is_import else self.outcome.new_rows)
+        done = self.done_before + self.outcome.new_rows
         pct = min(99, int(done * 100 / self.run_target)) if self.run_target > 0 else None
         runs.set_progress(self.db, self.run, step=STEP, pct=pct, **counters)
 
@@ -142,23 +119,16 @@ async def walk_received(
     run: XImportRun,
     connection,
     *,
-    is_import: bool,
-    requested: int = 0,
-    max_new: Optional[int] = None,
-    items_stop_reason: str = "target_met",
     run_target: int = 0,
     done_before: int = 0,
     timeline_items: Optional[dict] = None,
-    posts_only: bool = False,
 ) -> StreamOutcome:
     """Walk this stream once. ``timeline_items`` is ``{stream: parser dicts}`` for
     every content stream that already ran in this run — reused, never re-fetched.
 
-    ``posts_only`` (a refresh): anchors are the user's posts alone; the
-    user's answers are read off the same comment pages (``mark_answered``).
+    Anchors are the user's posts alone; the user's answers are read off
+    the same comment pages (``mark_answered``).
     """
-    if is_import and requested <= 0:
-        return StreamOutcome(stream=STREAM)
     if connection.platform == "threads" and connection.reply_permission is False:
         # Never granted reading replies: skipped, as the replies stream is.
         from .pages_platform import REPLY_PERMISSION_MISSING
@@ -168,15 +138,10 @@ async def walk_received(
     async with httpx.AsyncClient(timeout=30.0) as client:
         walk = _Walk(
             db=db, run=run, connection=connection, client=client, outcome=outcome,
-            is_import=is_import, run_target=run_target, done_before=done_before,
+            run_target=run_target, done_before=done_before,
         )
         walk.anchors = anchors_mod.load(db, connection.id)
-        if is_import:
-            await _import(walk, requested, timeline_items or {})
-        else:
-            await _update(
-                walk, max_new, items_stop_reason, timeline_items or {}, posts_only=posts_only,
-            )
+        await _update(walk, timeline_items or {})
     failed_timelines = [s for s, state in walk.timelines.items() if state == "failed"]
     if walk.failed_walks or failed_timelines:
         # Nothing landed at all -> failed (`execute` then says "could not reach
@@ -187,81 +152,15 @@ async def walk_received(
 
 
 # --------------------------------------------------------------------------- #
-# The two modes
+# The update
 # --------------------------------------------------------------------------- #
-async def _import(walk: _Walk, requested: int, reuse: dict) -> None:
-    now = _now()
-    items = await _timeline(walk, "posts", reuse)
-    cap = import_walk_cap(requested)
-    fresh = anchors_mod.observations(items, "post", since=datetime.min.replace(tzinfo=timezone.utc))
-    fresh_ids = {a.tweet_id for a in fresh}
-    older = [a for a in _archived_posts(walk, limit=cap + len(fresh_ids)) if a.tweet_id not in fresh_ids]
-    # An archived count is older than the timeline's: it seeds a NEW anchor but
-    # never overwrites one a timeline page observed.
-    seen = fresh + [a for a in older if a.tweet_id not in walk.anchors]
-    anchors_mod.observe(walk.db, walk.connection.id, walk.anchors, seen, now=now)
-    # Replies already stored are walked; a post whose thread they fully cover
-    # is skipped below instead of re-read.
-    anchors_mod.credit_stored(walk.db, walk.connection.id, walk.anchors)
-    walk.counts["observed"] = len(seen)
-    ordered = sorted(
-        (walk.anchors[a.tweet_id] for a in fresh + older if a.tweet_id in walk.anchors),
-        key=lambda a: a.tweet_posted_at.timestamp() if a.tweet_posted_at else 0.0,
-        reverse=True,
-    )
-    candidates, taken = [], set()
-    for state in ordered:
-        if state.tweet_id not in taken and (state.observed is None or state.observed > 0):
-            candidates.append(state)
-            taken.add(state.tweet_id)
-    walk.counts["due"] = len(candidates)
-    anchors_mod.save(walk.db, walk.connection, walk.run.id, walk.anchors)
-    # A covered thread makes no call: its stored direct
-    # replies count as looked at, and it takes no slot under the walk cap.
-    covered = {s.tweet_id for s in candidates if s.observed is not None and s.walked >= s.observed}
-    stored = anchors_mod.stored_children(walk.db, walk.connection.id, covered)
-    walk.counts["covered_skipped"] = 0
-
-    def budget() -> Optional[str]:
-        return "count_met" if walk.outcome.seen >= requested else None
-
-    capped = False
-    for state in candidates:
-        if budget():
-            break
-        if state.tweet_id in covered:
-            walk.outcome.seen += stored.get(state.tweet_id, 0)
-            walk.counts["covered_skipped"] += 1
-            continue
-        if walk.counts["walked"] >= cap:
-            capped = True
-            break
-        target = state.observed if state.observed is not None else state.due
-        await _walk_anchor(walk, state, target=target, budget=budget, from_head=True)
-    if budget():
-        walk.outcome.stop_reason = "count_met"
-    elif capped:
-        walk.outcome.stop_reason = "walk_cap"
-    else:
-        walk.outcome.stop_reason = "no_more_posts"
-    walk.counts["pending"] = len(anchors_mod.due_anchors(walk.anchors))
-    anchors_mod.prune(walk.db, walk.connection, walk.run.id, now=now)
-
-
-async def _update(
-    walk: _Walk, max_new: Optional[int], items_stop_reason: str, reuse: dict,
-    *, posts_only: bool = False,
-) -> None:
+async def _update(walk: _Walk, reuse: dict) -> None:
     now = _now()
     since = now - timedelta(days=anchors_mod.DEFAULT_WINDOW_DAYS)
-    seen = []
-    # Off X the anchors are the user's posts only (`received_platform`).
     is_x = walk.connection.platform == "x"
-    streams = ("posts", "replies") if is_x and not posts_only else ("posts",)
-    for stream in streams:
-        items = await _timeline(walk, stream, reuse)
-        seen.extend(anchors_mod.observations(items, _KIND[stream], since=since))
-    if all(walk.timelines.get(s) == "failed" for s in streams):
+    items = await _timeline(walk, "posts", reuse)
+    seen = anchors_mod.observations(items, "post", since=since)
+    if walk.timelines.get("posts") == "failed":
         walk.outcome.stop_reason = "fetch_failed"
         return
     anchors_mod.observe(walk.db, walk.connection.id, walk.anchors, seen, now=now)
@@ -272,29 +171,22 @@ async def _update(
     anchors_mod.credit_stored(walk.db, walk.connection.id, walk.anchors)
     anchors_mod.save(walk.db, walk.connection, walk.run.id, walk.anchors)
 
-    def budget() -> Optional[str]:
-        if max_new is not None and walk.outcome.new_rows >= max_new:
-            return items_stop_reason
-        return None
-
     due = anchors_mod.due_anchors(walk.anchors)
     walk.counts["due"] = len(due)
     for state in due:
-        if budget() or walk.counts["walked"] >= MAX_WALKS_PER_UPDATE:
+        if walk.counts["walked"] >= MAX_WALKS_PER_UPDATE:
             break
         if state.due <= 0:
             continue  # an earlier walk already rendered its replies
-        await _walk_anchor(walk, state, target=state.due, budget=budget, new_only=True)
+        await _walk_anchor(walk, state, target=state.due)
     for state in received_platform.recheck_anchors(walk, seen, now=now):  # a lagging count
-        if budget() or walk.counts["walked"] >= MAX_WALKS_PER_UPDATE:
+        if walk.counts["walked"] >= MAX_WALKS_PER_UPDATE:
             break
-        await _walk_anchor(walk, state, target=1, budget=budget, new_only=True)
+        await _walk_anchor(walk, state, target=1)
     if is_x:
         settle_search(walk)
     pending = anchors_mod.due_anchors(walk.anchors)
-    if budget():
-        walk.outcome.stop_reason = budget()
-    elif pending and walk.counts["walked"] >= MAX_WALKS_PER_UPDATE:
+    if pending and walk.counts["walked"] >= MAX_WALKS_PER_UPDATE:
         walk.outcome.stop_reason = "walk_cap"
     else:
         walk.outcome.stop_reason = "nothing_due" if not due else "caught_up"
@@ -358,48 +250,20 @@ async def _timeline(walk: _Walk, stream: str, reuse: dict) -> list[dict]:
     return items
 
 
-def _archived_posts(walk: _Walk, *, limit: int) -> list[anchors_mod.AnchorState]:
-    """Older posts of the user's with replies, from the archive, newest first."""
-    rows = (
-        walk.db.query(XImportedPost.platform_post_id, XImportedPost.posted_at, XImportedPost.replies)
-        .filter(
-            XImportedPost.social_connection_id == walk.connection.id,
-            XImportedPost.replies > 0,
-        )
-        .order_by(XImportedPost.posted_at.desc().nulls_last())
-        .limit(max(limit, 1))
-        .all()
-    )
-    return [
-        anchors_mod.AnchorState(
-            tweet_id=str(pid), kind="post", conversation_id=str(pid),
-            tweet_posted_at=posted or snowflake_time(pid),
-            observed=int(replies or 0),
-        )
-        for pid, posted, replies in rows
-    ]
-
-
-async def _walk_anchor(
-    walk: _Walk, state, *, target: int, budget: Callable[[], Optional[str]],
-    new_only: bool = False, from_head: bool = False,
-) -> None:
+async def _walk_anchor(walk: _Walk, state, *, target: int) -> None:
     """Walk one anchor's conversation and land its baseline.
 
     Starts at ``state.resume_cursor`` when a previous walk was capped, else at
-    the head. ``from_head`` (an import) always starts at the head: "last N"
-    means the newest replies, and a mid-thread cursor an earlier capped update
-    left would skip them. Such a walk keeps no old cursor unless it caps itself.
+    the head.
 
-    ``target`` is met by the direct replies RENDERED (an import, which
-    is budgeted in items looked at) or by the ones genuinely INSERTED when
-    ``new_only`` — an update looks for ``due`` NEW replies, and a post whose old
+    ``target`` is met by the direct replies genuinely INSERTED, not the ones
+    rendered — an update looks for ``due`` NEW replies, and a post whose old
     replies outnumber ``due`` would otherwise stop on page one having found
     nothing new.
     """
     db, connection, run = walk.db, walk.connection, walk.run
     if connection.platform != "x":
-        return await received_platform.walk_anchor(walk, state, from_head=from_head)
+        return await received_platform.walk_anchor(walk, state)
     me_id = str(connection.platform_user_id)
     found: set[str] = set()
     found_new: set[str] = set()
@@ -408,7 +272,7 @@ async def _walk_anchor(
     child_ids: dict[str, set[str]] = {}
     status, stop = "complete", None
     resume_cursor: Optional[str] = None
-    start_cursor = None if from_head else state.resume_cursor
+    start_cursor = state.resume_cursor
     walk.counts["walked"] += 1
     async for item in received_fetch.iter_conversation_pages(
         state.tweet_id, client=walk.client, start_cursor=start_cursor,
@@ -451,15 +315,11 @@ async def _walk_anchor(
         found_new |= page.direct_reply_ids & inserted
         for tweet_id, ids in page.child_ids.items():
             child_ids.setdefault(tweet_id, set()).update(ids)
-        if len(found_new if new_only else found) >= target:
+        if len(found_new) >= target:
             stop = "found_due"
             break
         if not fresh:
             stop = "nothing_new"
-            break
-        spent = budget()
-        if spent:
-            status, stop = "capped", spent
             break
     land_walk(
         walk, state, status=status, stop=stop, found=len(found), new=len(found_new),

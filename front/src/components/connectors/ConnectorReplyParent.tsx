@@ -120,7 +120,7 @@ export function ConnectorReplyParent({
               target="_blank"
               rel="noopener noreferrer"
               aria-label={openOnLabel(intl, platform)}
-              className="text-muted-foreground hover:text-foreground shrink-0"
+              className="tap-target text-muted-foreground hover:text-foreground shrink-0"
             >
               <ExternalLink className="size-3" />
             </a>

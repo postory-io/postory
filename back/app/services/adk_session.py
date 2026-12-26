@@ -1,7 +1,6 @@
 """ADK Session service for managing AI chat sessions with PostgreSQL persistence."""
 
 import asyncio
-import json
 import logging
 import time
 from typing import Any, Optional
@@ -41,18 +40,14 @@ _prepared_schema_versions: dict[str, str] = {}
 
 # Cross-process coordination for active agent runs.
 #
-# The agent runs in a Celery worker while inline edits (e.g. POST
-# /select-post) hit the FastAPI process. An in-process set cannot bridge the
-# two, so the "a run is active" flag and the deltas queued during a run both
-# live in Redis (already the Celery broker). While a run is active, inline
-# edits are queued and applied after it finishes, so nothing advances the
-# session mid-run and the runner's own internal append_event never goes stale.
+# The agent runs in a worker process while other writers of the chat run in the
+# FastAPI process and in Celery. An in-process set cannot bridge them, so the
+# "a run is active" flag lives in Redis. What keeps a route's edit out of a
+# running turn is its edit lease (``session_edit_lease``).
 _BUSY_KEY_PREFIX = "adk:session:busy:"
-_DELTA_KEY_PREFIX = "adk:session:deltas:"
-# Safety TTLs so a crashed worker can't pin a session busy (or strand queued
-# deltas) forever. Real agent runs finish in well under this.
+# Safety TTL so a crashed worker can't pin a session busy forever. Real agent
+# runs finish in well under this.
 _BUSY_TTL_SECONDS = 900
-_DELTA_TTL_SECONDS = 900
 
 # Reload-and-retry settings for ADK's optimistic-concurrency guard. A
 # defense-in-depth backstop for the residual race when two inline edits append
@@ -70,10 +65,6 @@ STATE_ONLY_SESSION = GetSessionConfig(num_recent_events=0)
 
 def _busy_key(session_id: str) -> str:
     return f"{_BUSY_KEY_PREFIX}{session_id}"
-
-
-def _delta_key(session_id: str) -> str:
-    return f"{_DELTA_KEY_PREFIX}{session_id}"
 
 
 # Release the busy flag only if this run still owns it. A cancelled run keeps
@@ -135,34 +126,6 @@ def is_session_busy(session_id: str) -> bool:
             exc_info=True,
         )
         return False
-
-
-def queue_state_delta(session_id: str, delta: dict[str, Any]) -> None:
-    """Queue a state delta in Redis, applied after the agent run finishes.
-
-    Raises on Redis failure so the caller can fall back to a direct write.
-    """
-    key = _delta_key(session_id)
-    pipe = get_redis().pipeline()
-    pipe.rpush(key, json.dumps(delta))
-    pipe.expire(key, _DELTA_TTL_SECONDS)
-    pipe.execute()
-
-
-def peek_pending_deltas(session_id: str) -> list[dict[str, Any]]:
-    """Read queued edits without taking away the only copy before the DB write."""
-    return [json.loads(item) for item in get_redis().lrange(_delta_key(session_id), 0, -1)]
-
-
-def ack_pending_deltas(session_id: str, count: int) -> None:
-    """Trim only the written prefix; newer edits appended during the write survive."""
-    if count:
-        get_redis().ltrim(_delta_key(session_id), count, -1)
-
-
-def discard_pending_deltas(session_id: str) -> None:
-    """Terminal failure: prevent a stale snapshot from overwriting a later turn."""
-    get_redis().delete(_delta_key(session_id))
 
 
 def _session_db_url() -> str:
@@ -306,7 +269,6 @@ async def update_session_state(
     state_delta: dict[str, Any],
     *,
     with_events: bool = True,
-    bypass_busy_queue: bool = False,
     edit_lease_token: str | None = None,
 ) -> Optional[Session]:
     """
@@ -328,7 +290,6 @@ async def update_session_state(
             routes) need them; callers that ignore the result or read only
             state (agent_runner, post cleanup) pass False and skip loading the
             whole event history just to append one state event.
-        bypass_busy_queue: Kept for legacy owner calls during the deploy window.
         edit_lease_token: Route owner's token, rechecked before every ADK append.
 
     Returns:

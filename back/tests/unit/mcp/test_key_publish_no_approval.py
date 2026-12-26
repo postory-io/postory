@@ -2,8 +2,9 @@
 
 A key's publish permission is the consent, so a script or an agent on a key never
 stalls: the browser-approval setting does not apply to it, the preview says
-``not_required``, and the texts served to a key client ask for nothing. A signed-in
-AI app keeps the old rule.
+``not_required``, and the texts served to a key client ask for nothing. In a signed-in
+AI app the user's own ask is the yes, a scheduled
+task's too: no text there makes it wait for a second one.
 """
 
 from __future__ import annotations
@@ -13,8 +14,8 @@ from types import SimpleNamespace
 import pytest
 
 from app.api.v1_rest_text import REST_TEXT
-from app.api.v1_rest_text_ops import OPERATION_TEXT
-from app.mcp import confirm_store, key_catalog, multi_publish, reply_prep_ops, reply_send_ops
+from app.mcp import confirm_store, key_catalog, multi_publish, paid_quote, reply_plan_ops, reply_prep_ops, reply_send_ops
+from app.mcp.publish_preview import chat_approval_text
 from app.mcp.registry import TOOL_MANIFEST
 
 pytestmark = pytest.mark.unit
@@ -38,7 +39,7 @@ async def test_a_key_client_is_told_to_wait_for_no_yes():
     served = await _served()
     for name in key_catalog.REPLACEMENTS:
         text = key_catalog.reworded(name, served[name])
-        for ask in ("next-message yes", "END YOUR TURN", "the user's next", "yes\nin chat", "user's yes"):
+        for ask in ("next-message yes", "END YOUR TURN", "the user's next"):
             assert ask not in text, (name, ask)
     assert set(key_catalog.REPLACEMENTS) - {key_catalog.INSTRUCTIONS_KEY} <= set(TOOL_MANIFEST)
 
@@ -51,20 +52,29 @@ def test_only_a_key_is_a_key():
     assert confirm_store.approval_mode({}) == "browser"
 
 
-def test_several_accounts_ask_a_key_for_nothing_and_an_app_for_a_yes():
+async def test_no_text_makes_an_app_wait_for_a_second_yes():
+    served = await _served()
+    notes = (chat_approval_text({"credits_per_delivery": 3}), reply_plan_ops._CHAT_NOTE, reply_prep_ops.NOTE,
+             reply_send_ops._DRAFT_CHANGED, REST_TEXT["reply_draft_changed"]["message"])
+    for text in (*served.values(), *notes):
+        for ask in ("next-message yes", "next message says yes", "end your turn", "same turn as", "explicit yes",
+                    "explicitly say yes"):
+            assert ask not in text, (ask, text[:80])
+    # What was only drafted, or asked to be seen first, is still shown.
+    assert "asked to see it first" in notes[0] and "asked for drafts" in notes[1]
+    assert "send nothing until the user says so" in notes[2]
+
+
+def test_a_paid_make_states_its_price_and_a_key_waits_for_nobody():
+    app = paid_quote.approval(SimpleNamespace(credential="oauth"), show="the price", tool="generate_image", hint_id="image_quote")
+    assert app["approval_status"] == "yes_or_prior_ask"
+    assert "the price" in app["note"] and "scheduled task" in app["note"]
+    key = paid_quote.approval(SimpleNamespace(credential="api_key"), show="the price", tool="generate_image", hint_id="image_quote")
+    assert key["approval_status"] == "not_required" and "no yes to wait for" in key["note"]
+
+
+def test_several_accounts_are_published_one_call_each():
     entry = {"ok": True, "approval_status": confirm_store.NOT_REQUIRED, "cost": {}}
     assert "yes" not in multi_publish._summary([entry, entry])["note"]
-    chat = {**entry, "approval_status": confirm_store.NEEDS_CHAT_YES}
-    assert "next message says yes" in multi_publish._summary([chat, chat])["note"]
-
-
-def test_the_replies_read_tells_a_key_to_wait_for_no_yes():
-    """The note rides in the body, past the middleware that rewords the tool texts: REST and /mcp each have theirs."""
-    for note in (reply_prep_ops.KEY_NOTE, OPERATION_TEXT["replies_to_answer"]["note"]):
-        assert "needs no approval and no yes" in note, note
-        for ask in ("only a yes", "only their yes", "consent to send", "Show the user the exact"):
-            assert ask not in note, (ask, note)
-    assert "only a yes given after that preview" in reply_prep_ops.NOTE
-    for text in (reply_send_ops._DRAFT_CHANGED_KEY, REST_TEXT["reply_draft_changed"]["message"]):
-        assert "yes" not in text and "confirm with its confirmation_token" in text, text
-    assert "Close by asking" not in reply_prep_ops.KEY_FORMAT and "Close by asking" in reply_prep_ops.REPLY_FORMAT
+    paged = {**entry, "approval_url": "https://postory.io/x"}
+    assert "approval_url" in multi_publish._summary([paged, paged])["note"]

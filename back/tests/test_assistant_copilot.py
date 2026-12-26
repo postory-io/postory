@@ -375,12 +375,15 @@ def test_a_call_the_client_stopped_is_released_at_once_and_its_retry_costs_once(
     from app.api.routes import assistant as assistant_route
     from app.models.assistant_edit_log import AssistantEditLog
 
+    in_flight = asyncio.Event()
+
     class Slow:
         async def complete(self, prompt, **kwargs):
+            in_flight.set()
             await asyncio.sleep(30)
 
     async def leaves_mid_call(request):
-        await asyncio.sleep(0.2)
+        await in_flight.wait()
         return True
 
     with monkeypatch.context() as patch:

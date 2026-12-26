@@ -592,22 +592,26 @@ async def test_user_snapshot_is_protected_by_stop_deadline_and_cleanup(
     from app.services.llm import local_ai
     from app.services.llm.local_ai_access import allowed_providers
 
-    user_read_done = threading.Event()
+    user_read_started, user_read_done = threading.Event(), threading.Event()
     def user_snapshot(uid):
-        time.sleep(0.10)
+        user_read_started.set()
+        time.sleep(1.0 if ending == "timeout" else 0.10)
         user_read_done.set()
         if ending == "error":
             raise RuntimeError("user snapshot unavailable")
         return SimpleNamespace(agent_preferences={})
     monkeypatch.setattr("app.services.agent_runner._turn_user", user_snapshot)
-    monkeypatch.setattr(turn, "TURN_TIMEOUT_S", 0.02 if ending == "timeout" else 30)
+    # The deadline and the Stop land while the read runs: a read no thread has taken yet never runs at all.
+    monkeypatch.setattr(turn, "TURN_TIMEOUT_S", 0.5 if ending == "timeout" else 30)
     monkeypatch.setattr(turn, "CANCEL_POLL_S", 0.005)
     async def forbidden_agent(*args, **kwargs):
         pytest.fail("A stopped, timed-out or failed user read must never start its agent")
     _agent(monkeypatch, forbidden_agent)
     payload, raw = _claimed(fake_redis)
     async def stop():
-        await asyncio.sleep(0.01)
+        async with asyncio.timeout(10):
+            while not user_read_started.is_set():
+                await asyncio.sleep(0.005)
         set_task_cancelled("t1")
     if ending == "stop":
         await asyncio.gather(stop(), turn.run_turn(payload, raw, "w1"))

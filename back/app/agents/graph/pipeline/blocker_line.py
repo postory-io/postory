@@ -1,8 +1,8 @@
 """One line at a turn's end when a post it wrote or changed won't go out (§9 item 5).
 
 A create, edit or setup turn whose post has blockers for its ticked accounts ends with ONE code-built line naming
-them — from ``services/sessions/card_issues`` (the card popover's verdict; the money gates, a plan pause and
-TikTok's preview consent are left out there), never from words. No blocker: no line. It ends on
+them — from ``services/sessions/card_issues`` (the card popover's verdict; the money gates and a plan
+pause are left out there), never from words. No blocker: no line. It ends on
 "say \"fix them\"", but when every issue is a text too long (``fit_offer``: split into parts or shortened, the
 user picks), when every issue is a reconnect, or every one no account
 (a "fix them" turn was charged and fixed nothing), it names the user's own step: the Channels page,

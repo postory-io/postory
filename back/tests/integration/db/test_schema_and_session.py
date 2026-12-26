@@ -52,7 +52,7 @@ _UNMANAGED = frozenset(
 )
 
 # Runs in a fresh interpreter with exactly alembic/env.py's import surface, then reports
-# both the metadata table set and the autogenerate diff against the live test DB.
+# the autogenerate diff against the live test DB.
 # compare_metadata is read-only — it inspects, it never emits DDL.
 _ENV_VIEW_PROGRAM = r"""
 import json
@@ -65,7 +65,6 @@ from alembic.migration import MigrationContext
 from alembic.autogenerate import compare_metadata
 
 KEEP = {"add_table", "remove_table", "add_column", "remove_column"}
-tables = sorted(Base.metadata.tables.keys())
 
 engine = create_engine(settings.database_url, poolclass=NullPool)
 diff = []
@@ -82,13 +81,13 @@ with engine.connect() as conn:
         else:  # (op, schema, table_name, Column)
             diff.append([op, "%s.%s" % (entry[2], entry[3].name)])
 engine.dispose()
-print(json.dumps({"tables": tables, "diff": diff}))
+print(json.dumps(diff))
 """
 
 
 @pytest.fixture(scope="session")
 def env_view():
-    """`{'tables': [...44...], 'diff': [[op, name], ...]}` as `alembic/env.py` sees it."""
+    """`[[op, name], ...]`: what autogenerate would emit, as `alembic/env.py` sees it."""
     result = subprocess.run(
         [sys.executable, "-c", _ENV_VIEW_PROGRAM],
         cwd=BACK_DIR,
@@ -101,14 +100,6 @@ def env_view():
     )
     # The JSON is the last stdout line; import-time deprecation notices go to stderr.
     return json.loads(result.stdout.strip().splitlines()[-1])
-
-
-def _db_tables(db) -> set[str]:
-    return set(
-        db.execute(
-            text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
-        ).scalars()
-    )
 
 
 # --------------------------------------------------------------------------- #
@@ -160,36 +151,14 @@ def test_migrations_applied_cleanly_to_the_test_database(db):
 
 
 # --------------------------------------------------------------------------- #
-# metadata ↔ DB parity (two directions)
-# --------------------------------------------------------------------------- #
-def test_every_metadata_table_exists_in_the_database(env_view, db):
-    """A model in `Base.metadata` with no table in the DB means a model shipped without
-    a migration — the mirror image of."""
-    missing = set(env_view["tables"]) - _db_tables(db)
-
-    assert not missing, f"tables declared in Base.metadata but absent from the DB: {sorted(missing)}"
-
-
-def test_every_database_table_is_managed_or_explicitly_unmanaged(env_view, db):
-    """Every table Postgres actually has must be either in `Base.metadata` (as env.py
-    sees it) or on the `_UNMANAGED` allowlist. A stray table here is exactly what makes
-    `alembic revision --autogenerate` emit `op.drop_table` against production data."""
-    unaccounted = _db_tables(db) - set(env_view["tables"]) - _UNMANAGED
-
-    assert not unaccounted, (
-        f"tables in the DB that Base.metadata does not know about: {sorted(unaccounted)}"
-    )
-
-
-# --------------------------------------------------------------------------- #
-# autogenerate proposes no table/column add/remove
+# autogenerate proposes no table/column add/remove, in either direction
 # --------------------------------------------------------------------------- #
 def test_autogenerate_proposes_no_table_or_column_changes(env_view):
     """`alembic revision --autogenerate` against the migrated DB must be empty once
     `_UNMANAGED` is excluded — a non-empty diff is a model change shipped without a
     migration (or, today, a live table missing from `Base.metadata`)."""
     leftover = [
-        (op, name) for op, name in env_view["diff"] if name.split(".")[0] not in _UNMANAGED
+        (op, name) for op, name in env_view if name.split(".")[0] not in _UNMANAGED
     ]
 
     assert leftover == [], f"autogenerate would emit: {leftover}"

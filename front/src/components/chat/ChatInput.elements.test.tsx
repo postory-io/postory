@@ -182,17 +182,13 @@ describe("the skills an item brings", () => {
   });
 });
 
-describe("the server's refusals", () => {
-  it.each([
-    ["element_message_too_long", "With its elements this message is over 50,000 characters. Use fewer items or shorten it."],
-    ["skill_limit_reached", "Up to 5 skills per message, counting those your elements add. Remove some to send it."],
-    ["element_too_many_photos", "Up to 10 photos per message, counting element images (this one has 12). Remove photos or name fewer items."],
-  ])("%s is said by its code, the text kept", async (code, words) => {
-    const field = await mount(async () => {
-      throw new ApiError(422, "No.", { body: { detail: "No.", code, limit: 10, count: 12 } });
-    });
-    await userEvent.type(field, "About @brand-name now{Enter}");
-    await waitFor(() => expect(toast).toHaveBeenCalledWith(words));
-    expect(field).toHaveValue("About @brand-name now");
+it("a send the server refuses is said by its code, the text kept (each code's words: chatSendError.test)", async () => {
+  const field = await mount(async () => {
+    throw new ApiError(422, "No.", { body: { detail: "No.", code: "element_too_many_photos", limit: 10, count: 12 } });
   });
+  await userEvent.type(field, "About @brand-name now{Enter}");
+  await waitFor(() => expect(toast).toHaveBeenCalledWith(
+    "Up to 10 photos per message, counting element images (this one has 12). Remove photos or name fewer items.",
+  ));
+  expect(field).toHaveValue("About @brand-name now");
 });

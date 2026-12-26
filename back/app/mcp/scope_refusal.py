@@ -67,7 +67,7 @@ _READD_HINT = (
 
 #: An API key's permissions are edited on the API keys tab
 #: (``api_keys.update_key_scopes``): the same key works once the box is ticked, so
-#: nobody makes a new key (a real user made three in ten hours).
+#: nobody makes a new key.
 _KEY_HINT = (
     "Show the user settings_url and ask them to turn the permission on for this API "
     "key (Edit permissions on the key). Retry once after they say it is done; if it "

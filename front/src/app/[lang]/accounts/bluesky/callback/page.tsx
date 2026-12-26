@@ -17,6 +17,7 @@ import { useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { useIntl } from "react-intl";
+import { captureWhenReady } from "@/lib/analyticsReady";
 import { connectBluesky, consumeOAuthEntryPoint } from "@/services/connectors";
 import {
   broadcastOAuthDone,
@@ -94,6 +95,12 @@ function BlueskyCallbackInner() {
       const returnPath = entryPoint === "welcome" ? "/welcome" : "/settings/channels";
 
       if (error) {
+        // As the connect modal reports it: the backend never sees a denial.
+        captureWhenReady("oauth_connect_failed", {
+          platform: "bluesky",
+          entry_point: entryPoint,
+          reason: "denied",
+        });
         queueMicrotask(() => setStatus("error"));
         toast.error(intl.formatMessage(CONNECT_TOASTS.denied));
         router.replace(returnPath);
@@ -101,6 +108,11 @@ function BlueskyCallbackInner() {
       }
 
       if (!code || !state) {
+        captureWhenReady("oauth_connect_failed", {
+          platform: "bluesky",
+          entry_point: entryPoint,
+          reason: code ? "missing_state" : "no_callback_data",
+        });
         queueMicrotask(() => setStatus("error"));
         toast.error(intl.formatMessage(CONNECT_TOASTS.noData));
         router.replace(returnPath);
@@ -113,6 +125,12 @@ function BlueskyCallbackInner() {
       // come back 401 "Not authenticated" — a burnt single-use code and a toast
       // blaming Bluesky for a missing login. Ask for the sign-in instead of spending the code.
       if (!getAuthToken()) {
+        // The backend never sees this either: no request is made.
+        captureWhenReady("oauth_connect_failed", {
+          platform: "bluesky",
+          entry_point: entryPoint,
+          reason: "no_session",
+        });
         queueMicrotask(() => setStatus("error"));
         toast.error(intl.formatMessage({ id: "connectors.connect.no_session", defaultMessage: "Sign in to Postory, then connect {platform} again" }, { platform: "Bluesky" }));
         router.replace("/login");
@@ -120,8 +138,8 @@ function BlueskyCallbackInner() {
       }
 
       connectBluesky(code, state, iss ?? undefined, entryPoint)
-        .then(() => {
-          broadcastOAuthDone(MSG_TYPE, nonce);
+        .then((connection) => {
+          broadcastOAuthDone(MSG_TYPE, nonce, connection.id);
           toast.success(intl.formatMessage({ id: "accounts.bluesky_callback.connected", defaultMessage: "Bluesky connected! Analyzing your posts..." }));
           router.replace(returnPath);
         })
@@ -129,6 +147,12 @@ function BlueskyCallbackInner() {
           const accountConflict = isSocialAccountConflictError(err);
           const expected = err instanceof ApiError && err.status < 500;
           if (!expected && !accountConflict) console.error("Bluesky connection failed:", err);
+          captureWhenReady("oauth_connect_failed", {
+            platform: "bluesky",
+            entry_point: entryPoint,
+            reason: accountConflict ? "account_conflict" : "exchange_error",
+            status: err instanceof ApiError ? err.status : undefined,
+          });
           setStatus("error");
           if (!accountConflict) {
             const failed = connectFailedMessage(intl, "Bluesky");

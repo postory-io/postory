@@ -31,6 +31,9 @@ from app.schemas.session import ChatMessage, MessageType
 from app.services.sessions.account_sources import attach_account_sources
 from tests.support.fakes.graph import FakeCtx, stub_batch_guard_embeddings
 
+#: The chat's graph runs on a catalogue row.
+pytestmark = pytest.mark.usefixtures("model_rows")
+
 WRITER_SLUG = "sonnet"
 OK_REPLY = '{"text": "a generated post", "parts": null}'
 LONG = "word " * 200
@@ -315,6 +318,23 @@ async def test_every_read_refuses_another_users_connection(db):
 
 
 @pytest.mark.db
+async def test_the_calendar_reads_every_account_when_the_chat_has_none_selected(db):
+    from tests.factories import make_user, make_x_connection
+
+    user = make_user(db)
+    make_x_connection(db, user)
+    db.flush()
+    seen = {}
+    state = _state(_user_id=str(user.id), social_connection_id=None)
+    accounts = [{"id": "a1", "platform": "x"}, {"id": "a2", "platform": "threads"}]
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr("app.agents.shared.connected_accounts.connected_accounts", lambda _state: accounts)
+        mp.setattr(data_tools, "_plan_items", lambda _u, ids, *_a: (seen.update(ids=ids) or [], False))
+        calendar = await data_tools.get_calendar(SimpleNamespace(state=state))
+    assert calendar["success"] and seen["ids"] == ["a1", "a2"]
+
+
+@pytest.mark.db
 async def test_calendar_and_slots_read_the_own_account(db):
     from tests.factories import make_user, make_x_connection
 
@@ -419,6 +439,57 @@ async def test_an_all_time_question_ranks_every_saved_post_and_says_the_summary_
     assert next(s for s in sources if s["kind"] == "top_posts")["days"] == 0
 
 
+def _october(monkeypatch, *, until: str | None = "2026-11-01T00:00:00+01:00"):
+    """The numbers of October on Warsaw's clock; ``until`` None: a span still open."""
+    async def run_op(name, caller, **kwargs):
+        if name == "list_posts":
+            return _page_posts(3)
+        return {**_summary_body(), "period": {
+            "since": "2026-10-01T00:00:00+02:00", "until": until, "tz": "Europe/Warsaw"}}
+
+    monkeypatch.setattr(account_data, "run_op", run_op)
+    monkeypatch.setattr(account_data, "_channel_facts", lambda *_a: {"zone": None, "reconnect": False})
+
+
+async def test_a_named_period_is_said_by_its_own_days(monkeypatch):
+    """"How did October go?" was answered under "last 31 days", another period than its numbers'."""
+    _october(monkeypatch)
+    tool_context = SimpleNamespace(state=_state())
+
+    result = await data_tools.get_my_performance(tool_context, date_from="2026-10-01", date_to="2026-10-31")
+
+    assert result["summary_period"] == result["top_posts_period"] == "2026-10-01 to 2026-10-31"
+    assert result["summary"].startswith("Period: 2026-10-01 to 2026-10-31 (Europe/Warsaw).")
+    sources = tool_context.state[account_data.SOURCES_LOG_KEY][-1]["sources"]
+    assert [(s["kind"], s["since"], s["until"]) for s in sources] == [
+        ("performance", "2026-10-01", "2026-10-31"), ("top_posts", "2026-10-01", "2026-10-31")]
+
+
+async def test_one_named_day_and_an_open_span(monkeypatch):
+    from zoneinfo import ZoneInfo
+
+    _october(monkeypatch, until="2026-10-02T00:00:00+02:00")
+    day = await account_data.read_top(_state(), since="2026-10-01", until="2026-10-01")
+    assert (day["since"], day["until"]) == ("2026-10-01", "2026-10-01")
+
+    _october(monkeypatch, until=None)
+    opened = await account_data.read_top(_state(), since="2026-10-01")
+    assert (opened["since"], opened["until"]) == (
+        "2026-10-01", datetime.now(ZoneInfo("Europe/Warsaw")).date().isoformat())
+
+
+@pytest.mark.parametrize("asked", [{"days": 7}, {"all_time": True}, {"all_time": True, "date_from": "2026-10-01"}])
+async def test_days_back_and_all_time_name_no_span(monkeypatch, asked):
+    _fake_ops(monkeypatch)
+    tool_context = SimpleNamespace(state=_state())
+
+    result = await data_tools.get_my_performance(tool_context, **asked)
+
+    assert result["summary_period"].startswith("last ") and " to " not in result["top_posts_period"]
+    sources = tool_context.state[account_data.SOURCES_LOG_KEY][-1]["sources"]
+    assert not any("since" in s or "until" in s for s in sources)
+
+
 def _msg(kind, at):
     return ChatMessage(type=kind, content="x", timestamp=at)
 
@@ -441,6 +512,20 @@ def test_the_chip_binds_to_the_reply_that_read_and_merges_one_turns_reads():
     assert out[1].account_sources is None
     assert [(s.kind, s.count) for s in out[3].account_sources] == [("performance", None), ("top_posts", 10)]
     assert messages[3].account_sources is None  # copied, never mutated
+
+
+def test_two_named_periods_in_one_reply_both_show_and_an_old_entry_shows_as_before():
+    t0 = datetime(2026, 12, 24, 10, tzinfo=timezone.utc)
+    src = {"account_id": "c1", "platform": "x", "username": "me", "kind": "performance", "days": 31}
+    october, november = (
+        {**src, "since": "2026-10-01", "until": "2026-10-31"}, {**src, "since": "2026-11-01", "until": "2026-11-30"})
+    state = {account_data.SOURCES_LOG_KEY: [
+        {"ts": t0.timestamp(), "sources": [entry]} for entry in (october, november, october, src)]}
+
+    (reply,) = attach_account_sources([_msg(MessageType.agent, t0 + timedelta(seconds=5))], state)
+
+    assert [(s.days, s.since, s.until) for s in reply.account_sources] == [
+        (31, "2026-10-01", "2026-10-31"), (31, "2026-11-01", "2026-11-30"), (31, None, None)]
 
 
 def test_calendar_bounds_are_the_users_local_days_as_full_instants():

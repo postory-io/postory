@@ -22,6 +22,9 @@ import { ViewerDownloadTool } from "./ViewerDownloadTool"
 import { MediaViewerDialog, ViewerMenuItem, ViewerTool } from "./MediaViewer"
 import { formatBytes } from "./useMediaLibrary"
 
+/** "208 KB" and "800×1000" keep their order inside a right-to-left line. */
+const isolateLtr = (text: string) => `\u2066${text}\u2069`
+
 interface Props {
   asset: MediaAsset | null
   onClose: () => void
@@ -96,9 +99,9 @@ export function MediaPreviewDialog({ asset, onClose, onChanged, onDelete, onRena
   const kind = asset?.media_type ?? "image"
   const subtitle = asset ? [
     intl.formatMessage({ id: "media_library.info_kind", defaultMessage: "{kind, select, video {Video} audio {Audio} other {Image}}" }, { kind }),
-    asset.width && asset.height ? `${asset.width}×${asset.height}` : null,
+    asset.width && asset.height ? isolateLtr(`${asset.width}×${asset.height}`) : null,
     asset.media_type !== "image" && asset.duration_seconds ? formatDuration(Math.floor(asset.duration_seconds)) : null,
-    formatBytes(intl, asset.file_size),
+    isolateLtr(formatBytes(intl, asset.file_size)),
   ].filter(Boolean).join(" · ") : ""
   const deleteLabel = intl.formatMessage({ id: "media_library.confirm_delete", defaultMessage: "Delete" })
   return (

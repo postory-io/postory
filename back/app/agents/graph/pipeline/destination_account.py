@@ -63,6 +63,10 @@ MAIN, PICKED, SEVERAL, NONE, UNKNOWN = "main", "picked", "several", "none", "unk
 #: the chat's main account's first. Set for every create by ``agent_v2/adapters.run_create``.
 IN_ORDER_KEY = "_turn_networks_in_order"
 
+#: A board redo of posts on different accounts (:func:`keep_own_accounts`): one pick per writer, by the new
+#: post's ``planned_ordinal``. Never the turn's one pick: the writers run in parallel.
+OWN_PICKS_KEY = "_turn_own_account_picks"
+
 Account = tuple[str, Optional[str], Mapping[str, Any]]
 
 
@@ -78,6 +82,7 @@ def resolve_destination_account(state: Any, redone: Sequence[str] = (), plan: An
     With no network named, a redo of the posts ``redone`` keeps the accounts they
     are on (:func:`_kept_versions`, else :func:`kept_account`). Accounts the user named (:func:`requested_accounts`) win, per network."""
     state[TURN_DESTINATION_ACCOUNT_KEY] = None
+    state[OWN_PICKS_KEY] = None
     if field_of(state, "connection_ids"):
         return None  # the caller's accounts are the chat's for this turn, whatever the words name
     destination = turn_destination(state)
@@ -352,6 +357,57 @@ def kept_account(state: Any, targets: Sequence[Mapping]) -> Optional[dict]:
             "chat_ids": [own["id"]], "kept": True}
 
 
+def keep_own_accounts(state: Any, targets: Sequence[Mapping]) -> None:
+    """A redo that writes each of ``targets`` from its own post, after :func:`resolve_destination_account`: with no
+    network or account named and no one pick for them all, posts on different accounts each keep their own — "for X,
+    Threads and LinkedIn", one post each, recreated, all came back for the chat's default account, a saved LinkedIn
+    draft moved to it too. Posts on the same accounts follow the chat, as before."""
+    from app.agents.graph.pipeline.post_accounts import post_accounts
+
+    if state.get(TURN_DESTINATION_ACCOUNT_KEY) or turn_destination(state) or field_of(state, "connection_ids"):
+        return
+    on = [[a[0] for a in post_accounts(state, dict(t), contexts=False)] for t in targets]
+    if any(ids != on[0] for ids in on):
+        state[OWN_PICKS_KEY] = [_own_pick(state, t) for t in targets]
+
+
+def _own_pick(state: Any, target: Mapping) -> Optional[dict]:
+    """The accounts ``target`` is on as a pick, its main one first; on none when the user took every account off it.
+    None (the chat's, as before) when its main account is not one of theirs any more."""
+    from app.agents.graph.pipeline.post_accounts import post_accounts
+    from app.agents.tools.post_limits import for_no_account
+
+    if for_no_account(dict(target)):
+        return {"status": NONE, "id": None, "platform": canonical_platform(target.get("content_platform")),
+                "chat_ids": [], "kept": True}
+    chat = [a[0] for a in _chat_accounts(state)]
+    theirs = {**{account_id: {} for account_id in chat}, **{str(a.get("id")): a for a in connected_accounts(state)}}
+    accounts = post_accounts(state, dict(target))
+    if not accounts or accounts[0][0] not in theirs or not accounts[0][1]:
+        return None
+    lead, *also = [{"status": MAIN if chat and account_id == chat[0] else PICKED, "id": account_id,
+                    "username": context.get("username"), "platform": canonical_platform(platform),
+                    "text_limit": context.get("text_limit") or theirs[account_id].get("text_limit"),
+                    "context": dict(context), "chat_ids": [account_id]}
+                   for account_id, platform, context in accounts if account_id in theirs and platform]
+    return {**lead, "also": also, "kept": True}
+
+
+def own_pick(state: Any, index: Any) -> Optional[dict]:
+    """Writer ``index``'s own pick (:func:`keep_own_accounts`), None when the turn has one for all or none."""
+    picks = state.get(OWN_PICKS_KEY) or []
+    return picks[index] if isinstance(index, int) and 0 <= index < len(picks) else None
+
+
+def own_state(state: Any, index: Any) -> Any:
+    """``state`` (read-only) with writer ``index``'s own pick as the turn's destination; ``state`` with none."""
+    from app.agents.tools.post_limits import TURN_DESTINATION_KEY, _WritingView
+
+    pick = own_pick(state, index)
+    return state if pick is None else _WritingView(state, {
+        TURN_DESTINATION_ACCOUNT_KEY: pick, TURN_DESTINATION_KEY: pick["platform"], TURN_ALSO_KEY: []})
+
+
 def several_networks(state: Any, networks: list, named: Optional[Mapping] = None,
                      unknown: Optional[Mapping] = None) -> Optional[dict]:
     """One post asked for several networks ("for X and Threads"): the
@@ -467,12 +523,13 @@ def _pick(state: Any) -> Optional[dict]:
 def apply_destination_account(state: Any, post_id: Optional[str]) -> None:
     """The staged new post (``_pending_post:<id>``) on the picked account, or on
     none (``ACCOUNTS_CLEARED_KEY``: a schedule asks which) when the user has none,
-    or several, on the network. The chat's main account needs no mark."""
+    or several, on the network; a board redo's on its own post's (:func:`own_pick`).
+    The chat's main account needs no mark."""
     from app.services.studio_drafts import ACCOUNTS_CLEARED_KEY
 
-    pick = _pick(state)
     key = f"_pending_post:{post_id}"
     post = state.get(key) if post_id else None
+    pick = own_pick(state, (post or {}).get("planned_ordinal")) or _pick(state)
     if pick is None or pick["status"] == MAIN or not isinstance(post, dict):
         return
     post = dict(post)
@@ -638,6 +695,9 @@ __all__ = [
     "said_no_account",
     "apply_destination_account",
     "destination_notes",
+    "keep_own_accounts",
+    "own_pick",
+    "own_state",
     "resolve_destination_account",
     "set_all_networks",
     "several_networks",

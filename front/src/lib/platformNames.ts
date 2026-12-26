@@ -23,6 +23,7 @@ export const PLATFORMS = {
   telegram: { name: "Telegram" },
   tiktok: { name: "TikTok" },
   pinterest: { name: "Pinterest" },
+  snapchat: { name: "Snapchat" },
   google_business: { name: "Google Business Profile" },
   mastodon: { name: "Mastodon" },
   discord: { name: "Discord" },

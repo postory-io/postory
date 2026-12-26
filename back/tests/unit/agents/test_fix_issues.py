@@ -472,12 +472,6 @@ def test_owed_a_shared_text_reply_names_who_keeps_its_own_text():
     assert "never say the accounts now all match" in _MEANING["shared_text_used"]
 
 
-def test_owed_b_the_reply_keeps_one_line_per_account():
-    from app.agents.graph.schedule_reply import _SYSTEM
-
-    assert 'lines starting with "- " (one per account or change), keep that list: one line per item' in _SYSTEM
-
-
 def test_owed_c_preview_networks_are_named_by_their_network_name():
     from app.agents.graph.pipeline.schedule_card_ops import _label
     from app.agents.graph.schedule_finalize import _nets
@@ -507,15 +501,6 @@ def test_a_mixed_edit_and_setup_turn_never_says_the_text_was_not_changed():
                                     "connection_ids": [X], "params": {"added": [], "removed": [TH]}}], {})
     assert "WAS MADE earlier this turn" in facts["text_change"]
     assert "text_change" not in schedule_facts(_state(posts=[{"id": "p1"}]), [], {"error_code": "other"})
-
-
-def test_the_router_and_the_planner_name_fix_them():
-    from app.agents.graph.intent_router import _INTENT_ROUTER_INSTRUCTION
-    from app.agents.graph.pipeline.schedule_planner_prompt import _SCHEDULE_PLANNER_INSTRUCTION
-
-    flat = _INTENT_ROUTER_INSTRUCTION.replace("\n  ", " ")
-    assert '"fix them", "fix the issues on post 1"' in flat and "never EDIT" in flat
-    assert "fix_issues" in _SCHEDULE_PLANNER_INSTRUCTION
 
 
 @pytest.mark.parametrize("needs", ["fix_issues"])

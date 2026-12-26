@@ -34,8 +34,6 @@ import { fireEvent, screen, waitFor, userEvent } from "@/test/render";
 import type { ConnectorResponse } from "@/types/connector";
 import type { Post } from "@/types/post";
 import { hintOf } from "@/test/support/hint";
-import { stubLocation } from "@/test/fakes/browser";
-import { openTikTokPreview } from "@/services/api";
 
 function openModal(connectors: ConnectorResponse[], initialPost?: Post) {
   return renderWith(
@@ -217,19 +215,6 @@ describe("unsaved work and the browser's leave dialog (D4)", () => {
       <CreatePostModal open={false} onOpenChange={vi.fn()} connectors={[x]} filterConnectionId={null} onPostCreated={vi.fn()} />,
     );
     await waitFor(() => expect(leave()).toBe(false));
-  });
-
-  it("lets the saved post leave for TikTok's confirmation without asking", async () => {
-    const x = makeXConnector({ platform_username: "alice" });
-    openModal([x]);
-    fireEvent.change(screen.getByPlaceholderText("Write your post..."), { target: { value: "half a thought" } });
-    await waitFor(() => expect(leave()).toBe(true));
-    const location = stubLocation("http://localhost:3000/calendar");
-    openTikTokPreview("http://localhost:3000/calendar/tiktok?post=p&account=a");
-    expect(location.assign).toHaveBeenCalledWith("/calendar/tiktok?post=p&account=a");
-    expect(leave()).toBe(false);
-    window.dispatchEvent(new Event("pageshow"));
-    expect(leave()).toBe(true);
   });
 });
 

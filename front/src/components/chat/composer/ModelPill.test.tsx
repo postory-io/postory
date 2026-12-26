@@ -1,9 +1,16 @@
 /** The composer's model pill: the chosen model's short name; a list with when to use each, closing on a pick. */
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders, screen, userEvent } from "@/test/render";
 
 import { ModelPill } from "./ModelPill";
+
+/** The live catalog's prices; undefined: nothing is sold here. */
+let costs: unknown;
+vi.mock("@/hooks/useCreditCosts", () => ({ useCreditCosts: () => costs }));
+beforeEach(() => {
+  costs = undefined;
+});
 
 const MODELS = [
   { slug: "sonnet", name: "Claude Sonnet 5.6", short: "Sonnet 5.6" },
@@ -21,6 +28,15 @@ describe("ModelPill", () => {
     expect(screen.getByRole("radio", { name: "Claude Sonnet 5.6" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Claude Sonnet 5.6" })).toHaveAccessibleDescription("Clear, polished everyday posts");
     expect(screen.getByRole("radio", { name: "GPT-6 Luna" })).toHaveAccessibleDescription("Fastest Quick posts and small edits");
+    expect(screen.getByRole("radio", { name: "Brand New 1" })).not.toHaveAccessibleDescription();
+  });
+
+  it("says what a message and each post cost on every model the catalog prices", async () => {
+    costs = { chat: 7, first_post: 2, chat_models: [{ slug: "sonnet", name: "Claude Sonnet 5.6", message: 10, post: 2 }, { slug: "luna", name: "GPT-6 Luna", message: 1, post: 1 }] };
+    renderWithProviders(<ModelPill value={MODELS[0]} models={MODELS} onChange={vi.fn()} />);
+    await userEvent.click(screen.getByTestId("composer-model-pill"));
+    expect(screen.getByRole("radio", { name: "Claude Sonnet 5.6" })).toHaveAccessibleDescription(/10 credits, \+2 per post$/);
+    expect(screen.getByRole("radio", { name: "GPT-6 Luna" })).toHaveAccessibleDescription(/1 credit, \+1 per post$/);
     expect(screen.getByRole("radio", { name: "Brand New 1" })).not.toHaveAccessibleDescription();
   });
 

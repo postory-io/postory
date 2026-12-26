@@ -46,23 +46,38 @@ def test_read_recovers_a_lost_countdown_in_30_seconds_without_another_submit(db,
     assert len(queue["poll"]) == healthy_polls + 1
 
 
-@pytest.mark.parametrize("stage", ["queued", "running"])
-def test_job_without_provider_id_times_out_in_five_minutes_never_resubmitted(db, queue, provider, stage):
+@pytest.mark.parametrize("claimed_ago", [6, 11])
+def test_a_claimed_job_still_being_prepared_stays_open_past_five_minutes(db, queue, provider, claimed_ago):
+    user = _funded(db)
+    row, _ = _ask(db, user)
+    row.status = "running"
+    row.created_at = datetime.now(timezone.utc) - timedelta(minutes=20)  # it waited in the queue first
+    row.started_at = datetime.now(timezone.utc) - timedelta(minutes=claimed_ago)
+    db.commit()
+    read = jobs.get_generation(db, user.id, row.id)
+    assert (read.status, read.error_code) == ("running", None)
+    assert generation_holds(db, user.id) == read.price_credits
+    assert not provider["submits"] and len(queue["submit"]) == 1 and not queue["poll"]
+
+
+@pytest.mark.parametrize("stage, minutes", [("queued", 6), ("running", 12)])
+def test_job_without_provider_id_times_out_never_resubmitted(db, queue, provider, stage, minutes):
     user = _funded(db)
     row, _ = _ask(db, user)
     row.status = stage
-    row.created_at = datetime.now(timezone.utc) - timedelta(minutes=6)
+    row.created_at = datetime.now(timezone.utc) - timedelta(minutes=minutes)
+    row.started_at = row.created_at if stage == "running" else None
     db.commit()
     read = jobs.get_generation(db, user.id, row.id)
-    assert (read.status, read.error_code) == ("failed", "timeout")
+    assert (read.status, read.error_code, read.credits_charged) == ("failed", "timeout", 0)
     assert not provider["submits"] and len(queue["submit"]) == 1 and not queue["poll"]
 
 
 def test_a_clip_keeps_room_past_its_fitted_run_and_a_living_finalizer_is_left_alone(db, queue, provider):
     user = _funded(db)
     row = _submitted(db, user, queue, provider)
-    row.model, row.duration_s, row.resolution = "bytedance/seedance-2.5-draft", 8, "480p"
-    assert recovery.poll_deadline(row).total_seconds() == 488  # 4 x its 122 s fit
+    row.model, row.duration_s, row.resolution = "x-ai/grok-imagine-video-1.5-lite", 8, "480p"
+    assert recovery.poll_deadline(row).total_seconds() == 300  # 4 x its short fit, never under 5 minutes
     row.model, row.resolution = "bytedance/seedance-2.6", "720p"
     assert recovery.poll_deadline(row).total_seconds() == 3300  # its own wait: a long 1080p clip runs past 20 minutes
     row.status = "finalizing"

@@ -45,6 +45,18 @@ describe("NotificationsSettings email preferences", () => {
     expect(screen.queryByRole("switch", { name: "Setup guidance" })).not.toBeInTheDocument();
   });
 
+  it("a failed load says so and Retry brings the settings", async () => {
+    notificationPreferences.getNotificationPreferences.mockRejectedValueOnce(new Error("offline"));
+    render(<NotificationsSettings />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load your notification settings. Try again.");
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByRole("switch", { name: "Account & problem alerts" })).toBeChecked();
+    expect(screen.getByTestId("telegram-card")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("updates the product-alert preference from the account-alert switch", async () => {
     render(<NotificationsSettings />);
 

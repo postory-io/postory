@@ -7,21 +7,12 @@ import type { ComposerAssistantStage } from "@/components/post/composerContext"
 export function useComposerVariants(ctx: ComposerAssistantStage) {
   const {
     open, connectors, initialActiveConnectionId, initialCopyConnectionId, newPostContent, setHasPendingEdits, isThread,
-    threadPartsRef, selectedPublishAccounts, contentOverrides, setContentOverrides, partsOverrides,
+    threadPartsRef, variantConnectionIds, contentOverrides, setContentOverrides, partsOverrides,
     setPartsOverrides, setThreadEditorRevision, activeCopyTarget, setActiveCopyTarget,
     sharedCopyPinned, didFocusInitialCopyRef, activeCopyContent, setCopyContent,
-    selectedScheduleAccounts, newPostMedia,
+    newPostMedia,
   } = ctx
   const initialCopyId = initialCopyConnectionId ?? initialActiveConnectionId
-
-  // The selected channels: the plan's destinations (Publish now holds them while its confirm is open).
-  const variantConnectionIds = useMemo(() => {
-    const ids = new Set<string>([
-      ...selectedPublishAccounts,
-      ...selectedScheduleAccounts,
-    ])
-    return ids
-  }, [selectedPublishAccounts, selectedScheduleAccounts])
 
   const variantConnectors = useMemo(
     () => connectors.filter((connector) => variantConnectionIds.has(connector.id)),
@@ -120,7 +111,7 @@ export function useComposerVariants(ctx: ComposerAssistantStage) {
   }
 
   return {
-    variantConnectionIds, variantConnectors, versionedCopyIds,
+    variantConnectors, versionedCopyIds,
     effectiveContentFor, canonicalParts, effectivePartsFor, displayedContent,
     updateDisplayedContent, resetContentOverride,
   }

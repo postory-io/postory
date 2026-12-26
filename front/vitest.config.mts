@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -28,63 +28,37 @@ if (existsSync(OOM_SCORE_ADJ) && Number(readFileSync(OOM_SCORE_ADJ, "utf8")) < 5
 }
 
 /**
- * Files that run in the `node` project instead of `jsdom`.
+ * Files that run in node instead of jsdom, which is built once PER FILE and is not cheap: 24 files holding only
+ * `expect(1+1).toBe(2)` spent 383 s of thread time building jsdom, 226 ms under node.
  *
- * jsdom is built once PER FILE, and it is not cheap: a probe of 24 files
- * containing only `expect(1+1).toBe(2)` spent 383 s of thread time in
- * `environment` under jsdom versus 226 ms under node. Every file listed here was
- * verified to pass in the node environment — if one starts needing the DOM it
- * fails immediately with `window is not defined`, and the fix is to delete its
- * line from this list.
+ * A `.test.ts` that names nothing of the DOM goes there by itself (a list kept by hand held 41 of 250). One whose
+ * SOURCE needs the DOM fails there (`window is not defined`, an empty upload): add it to NEEDS_DOM.
  *
- * The list is explicit rather than a glob on purpose: a NEW test file defaults to
- * jsdom, which is always correct, just slower. Opting in is a deliberate act.
+ * `shared`: one worker context for all of them (`isolate: false`). A file that mocks modules or replaces globals
+ * keeps a context of its own: with a shared module registry another file's import defeats its mock.
  */
-const NODE_PROJECT_FILES = [
-  "src/app/\\[lang\\]/(protected)/calendar/_lib/buildMoveTaskPatch.test.ts",
-  "src/app/\\[lang\\]/(protected)/calendar/_lib/calendarViews.test.ts",
-  "src/app/\\[lang\\]/(protected)/calendar/_lib/types.test.ts",
-  "src/app/oauthLandingCaptures.test.ts",
-  "src/components/calendar/PeriodPicker.test.ts",
-  "src/components/calendar/dndPayload.test.ts",
-  "src/components/calendar/planListGrouping.test.ts",
-  "src/components/calendar/timeFormat.test.ts",
-  "src/components/calendar/timelineGroups.test.ts",
-  "src/components/calendar/upcomingHelpers.test.ts",
-  "src/components/post/postMediaCompatibility.test.ts",
-  "src/components/post/postVariantState.test.ts",
-  "src/components/post/scheduleAccountAvailability.test.ts",
-  "src/components/post/scheduleComposerState.test.ts",
-  "src/components/post/scheduleTime.test.ts",
-  "src/components/profile-audit/sections/engagementHealth.test.ts",
-  "src/config/profileAuditPlatforms.test.ts",
-  "src/lib/dateFormat.test.ts",
-  "src/lib/engineVersion.test.ts",
-  "src/lib/postStatusStyle.test.ts",
-  "src/lib/profile-audit/follow-ratio.test.ts",
-  "src/lib/reportClientError.test.ts",
-  "src/lib/scrubSensitiveUrl.test.ts",
-  "src/lib/serverApiFetch.test.ts",
-  "src/lib/to-absolute-url.test.ts",
-  "src/lib/urls.test.ts",
-  "src/lib/utils.test.ts",
-  "src/lib/validations/auth.test.ts",
-  "src/lib/xLinks.test.ts",
-  "src/services/openapi.integration.test.ts",
-  "src/test/config/devMediaImages.test.ts",
-  "src/test/config/jsxEntityGlue.test.ts",
-  "src/test/config/tailwindPublicSources.test.ts",
-  "cloud/test/copy/pricing-copy.test.ts",
-  "cloud/test/seo/probe.test.ts",
-  "cloud/test/seo/rawHtmlH1.test.ts",
-  "cloud/test/seo/route-contract.test.ts",
-  "cloud/test/seo/shareCards.test.ts",
-  "src/utils/concurrency.test.ts",
-  "src/utils/referenceIcons.test.ts",
-  "src/utils/relativeTime.test.ts",
+const NAMES_THE_DOM = /render\(|renderHook|\bdocument\b|\bwindow\b|localStorage|sessionStorage|screen\.|jsdom|navigator/;
+const OWN_CONTEXT = /vi\.(mock|doMock|resetModules|stubGlobal|stubEnv|useFakeTimers)\b/;
+const NEEDS_DOM = [
+  "cloud/lib/signupWelcome.test.ts",
+  "src/components/media/referenceVideos.test.ts",
+  "src/services/mediaLibrary.parts.test.ts",
+  "src/services/uploads.test.ts",
 ];
 
-// Settings both projects share. One object so the two halves cannot drift apart.
+const nodeFiles = { shared: [] as string[], own: [] as string[] };
+for (const top of ["src", "cloud"]) {
+  if (!existsSync(path.join(ROOT, top))) continue;
+  for (const name of readdirSync(path.join(ROOT, top), { recursive: true, encoding: "utf8" })) {
+    const file = `${top}/${name}`;
+    if (!name.endsWith(".test.ts") || NEEDS_DOM.includes(file)) continue;
+    const text = readFileSync(path.join(ROOT, file), "utf8");
+    if (NAMES_THE_DOM.test(text)) continue;
+    nodeFiles[OWN_CONTEXT.test(text) ? "own" : "shared"].push(file.replace(/[[\]()]/g, "\\$&"));
+  }
+}
+
+// Settings the projects share. One object so they cannot drift apart.
 const shared = {
   globals: true,                       // describe/it/expect without imports
   clearMocks: true,
@@ -98,7 +72,7 @@ const shared = {
   execArgv: process.allowedNodeEnvironmentFlags.has("--no-experimental-webstorage")
     ? ["--no-experimental-webstorage"]
     : [],
-  exclude: ["node_modules", ".next", "e2e/**"],
+  exclude: ["node_modules", ".next"],
   // Pin the API base for the whole suite. Dev sets NEXT_PUBLIC_API_URL="/" so
   // the browser calls the API same-origin (next.config proxies it, which is what
   // lets OAuth callbacks work over the HTTPS tunnel) — but that value leaks into
@@ -131,24 +105,18 @@ export default defineConfig({
     // project's value beats the CLI's root one, so a fixed 1 here silently ignored --maxWorkers.
     maxWorkers: process.argv.some((a) => a.startsWith("--maxWorkers")) ? undefined : 1,
     projects: [
-      {
-        extends: true,
+      ...(["shared", "own"] as const).map((context) => ({
+        extends: true as const,
         test: {
           ...shared,
-          name: "node",
-          environment: "node",
+          name: context === "shared" ? "node" : "node-own",
+          environment: "node" as const,
           setupFiles: ["./src/test/setup.node.ts"],
-          include: NODE_PROJECT_FILES,
-          // Safe HERE and only here. `isolate: false` reuses one worker context
-          // across files; that is exactly what makes it unusable for the
-          // component suite (measured: 563 failures with it on globally, because
-          // the shared module registry defeats setup.ts's vi.mock calls). These
-          // files have no DOM and no Testing Library state, and the one piece of
-          // cross-file state they do share — MSW — is reset in afterEach.
-          isolate: false,
-          testTimeout: 5000,
+          include: nodeFiles[context],
+          isolate: context === "own",
+          testTimeout: 10_000,
         },
-      },
+      })),
       {
         extends: true,
         test: {
@@ -157,7 +125,7 @@ export default defineConfig({
           environment: "jsdom",
           setupFiles: ["./src/test/setup.ts"],
           include: ["{src,cloud}/**/*.{test,spec}.{ts,tsx}"],
-          exclude: [...shared.exclude, ...NODE_PROJECT_FILES],
+          exclude: [...shared.exclude, ...nodeFiles.shared, ...nodeFiles.own],
           // Component suites drive dozens of real userEvent interactions against
           // a real jsdom, and under full parallelism the slowest of them blew the
           // 5 s default: 27 of 35 failures on a clean checkout were literally

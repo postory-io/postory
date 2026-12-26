@@ -406,14 +406,14 @@ def _archived_mine(db, connection, ids: set[str]) -> dict[str, dict]:
     }
 
 
-async def walk_anchor(walk, state, *, from_head: bool = False) -> None:
+async def walk_anchor(walk, state) -> None:
     """Walk one post's conversation, store what it holds, land the anchor."""
     from . import received_store
     from .received_stream import land_walk
 
     db, connection = walk.db, walk.connection
     platform = connection.platform
-    start = None if (from_head or platform != "threads") else state.resume_cursor
+    start = None if platform != "threads" else state.resume_cursor
     walk.counts["walked"] += 1
     conv = await fetch_conversation(walk.client, db, connection, state.tweet_id, start)
     key = CALL.get(platform, platform)

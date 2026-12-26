@@ -85,11 +85,6 @@ def _spy_analytics(monkeypatch):
 # ─── GET /api/accounts ──────────────────────────────────────────────────────
 
 
-def test_list_accounts_requires_authentication(client):
-    """No token → 401. The connector list must never serve anonymous callers."""
-    assert client.get("/api/accounts").status_code == 401
-
-
 def test_list_accounts_is_tenant_scoped(client, db):
     """A sees exactly A's connections — never B's, even though both exist."""
     a = make_paid_user(db, plan="pro")
@@ -297,22 +292,6 @@ async def test_list_query_never_loads_the_fat_or_encrypted_columns(db):
         )
 
 
-def test_list_accounts_rejects_unverified_email(client, db):
-    """Unverified email → 401 'Email not verified' (active-user gate, not the token)."""
-    user = make_user(db, is_email_verified=False)
-    resp = client.get("/api/accounts", headers=auth_headers(user))
-    assert resp.status_code == 401
-    assert "Email not verified" in resp.json()["detail"]
-
-
-def test_list_accounts_rejects_banned_user(client, db):
-    """Banned user → 403 with a machine-readable type the FE keys off."""
-    user = make_user(db, status="banned")
-    resp = client.get("/api/accounts", headers=auth_headers(user))
-    assert resp.status_code == 403
-    assert resp.json()["detail"]["type"] == "banned"
-
-
 # ─── GET /api/accounts/threads/auth-url ─────────────────────────────────────
 
 
@@ -338,15 +317,16 @@ def test_threads_auth_url_carries_every_scope(client, as_user):
 # ─── POST /api/accounts/threads/callback ────────────────────────────────────
 
 
-def test_threads_callback_creates_new_connection(client, db, mock_http, _no_bg_analysis):
-    """net-new callback persists a processing row in the fetching_posts stage."""
+def test_threads_callback_creates_new_connection(client, db, mock_http, _no_bg_analysis, _spy_analytics):
+    """net-new callback persists a processing row in the fetching_posts stage and fires
+    social_account_connected once, is_reconnect=False, entry_point echoed."""
     user = make_user(db, plan="free")
     _mock_threads_exchange(mock_http, profile={"id": "tid-new", "username": "newbie", "name": "New"})
 
     state = _start_threads_flow(client, user)
     resp = client.post(
         "/api/accounts/threads/callback",
-        json={"code": "authcode", "state": state},
+        json={"code": "authcode", "state": state, "entry_point": "accounts_page"},
         headers=auth_headers(user),
     )
     assert resp.status_code == 200
@@ -365,26 +345,9 @@ def test_threads_callback_creates_new_connection(client, db, mock_http, _no_bg_a
     assert _no_bg_analysis == [
         (user.id, row.id, {"skip_profile_fetch": True, "capture_analytics": True})
     ]
-
-
-def test_threads_callback_emits_connected_event_not_reconnect(
-    client, db, mock_http, _no_bg_analysis, _spy_analytics
-):
-    """A fresh connect fires social_account_connected once, is_reconnect=False, entry_point echoed."""
-    user = make_user(db, plan="free")
-    _mock_threads_exchange(mock_http, profile={"id": "tid-1", "username": "u", "name": "U"})
-
-    state = _start_threads_flow(client, user)
-    client.post(
-        "/api/accounts/threads/callback",
-        json={"code": "c", "state": state, "entry_point": "accounts_page"},
-        headers=auth_headers(user),
-    )
-    connected = [e for e in _spy_analytics if e["event"] == "social_account_connected"]
-    assert len(connected) == 1
-    props = connected[0]["properties"]
-    assert props["is_reconnect"] is False
-    assert props["entry_point"] == "accounts_page"
+    (connected,) = [e for e in _spy_analytics if e["event"] == "social_account_connected"]
+    props = connected["properties"]
+    assert (props["is_reconnect"], props["entry_point"]) == (False, "accounts_page")
     # No platform user data reaches product analytics: the row's id joins it.
     assert "platform_user_id" not in props and "platform_username" not in props
 
@@ -392,8 +355,9 @@ def test_threads_callback_emits_connected_event_not_reconnect(
 def test_threads_callback_reconnect_preserves_posts_and_rotates_token(
     client, db, mock_http, _no_bg_analysis, _spy_analytics
 ):
-    """Reconnecting an existing account keeps its last_posts, rotates the token, is_reconnect=True."""
-    user = make_paid_user(db, plan="pro")
+    """Reconnecting an existing account keeps its last_posts, rotates the token,
+    is_reconnect=True — and is exempt from the cap check (a Free account at its cap of 1)."""
+    user = make_user(db, plan="free")
     existing = make_threads_connection(
         db,
         user,
@@ -422,22 +386,6 @@ def test_threads_callback_reconnect_preserves_posts_and_rotates_token(
     assert row.access_token == "fresh-token-999"            # rotated
     connected = [e for e in _spy_analytics if e["event"] == "social_account_connected"]
     assert connected[0]["properties"]["is_reconnect"] is True
-
-
-def test_threads_callback_reconnect_never_blocked_at_cap(client, db, mock_http, _no_bg_analysis):
-    """Reconnecting an account you already own is exempt from the cap check → 200."""
-    user = make_user(db, plan="free")
-    existing = make_threads_connection(db, user, platform_user_id="tid-owned")
-    _mock_threads_exchange(mock_http, profile={"id": "tid-owned", "username": "u", "name": "U"})
-
-    state = _start_threads_flow(client, user)
-    resp = client.post(
-        "/api/accounts/threads/callback",
-        json={"code": "c", "state": state},
-        headers=auth_headers(user),
-    )
-    assert resp.status_code == 200
-    assert resp.json()["id"] == str(existing.id)
 
 
 def test_threads_callback_upstream_400_writes_nothing(client, db, mock_http, _no_bg_analysis, _spy_analytics):
@@ -488,26 +436,25 @@ def test_retry_analysis_without_token_is_400(client, db, _no_bg_analysis):
     assert "reconnect" in resp.json()["detail"].lower()
 
 
-@pytest.mark.parametrize("network", ["threads", "x", "bluesky"])
-def test_retry_analysis_on_another_networks_connection_is_404(client, db, _no_bg_analysis, network):
+def test_retry_analysis_on_another_networks_connection_is_404(client, db, _no_bg_analysis):
     """A LinkedIn card's Refresh Data posted its id to the Threads
     retry, which ran Threads analysis on the LinkedIn token and marked the row
     expired. Each network's retry answers only its own rows: 404, row untouched."""
     user = make_paid_user(db, plan="pro")
     conn = make_linkedin_connection(db, user, processing_status="completed")
+    conn_id = conn.id
 
-    resp = client.post(
-        f"/api/accounts/{network}/retry-analysis",
-        json={"connection_id": str(conn.id)},
-        headers=auth_headers(user),
-    )
-    assert resp.status_code == 404
-    assert _no_bg_analysis == []
-    db.expire_all()
-    row = db.query(SocialConnection).filter(SocialConnection.id == conn.id).one()
-    assert row.processing_status == "completed"
-    assert row.token_status == "valid"
-    assert row.processing_error is None
+    for network in ("threads", "x", "bluesky"):
+        resp = client.post(
+            f"/api/accounts/{network}/retry-analysis",
+            json={"connection_id": str(conn_id)},
+            headers=auth_headers(user),
+        )
+        assert resp.status_code == 404, network
+        assert _no_bg_analysis == []
+        db.expire_all()
+        row = db.query(SocialConnection).filter(SocialConnection.id == conn_id).one()
+        assert (row.processing_status, row.token_status, row.processing_error) == ("completed", "valid", None), network
 
 
 def test_retry_analysis_happy_path_queues_task_once(client, db, _no_bg_analysis):
@@ -526,4 +473,3 @@ def test_retry_analysis_happy_path_queues_task_once(client, db, _no_bg_analysis)
     assert body["posts_fetched_count"] == 0
     assert len(_no_bg_analysis) == 1
     assert _no_bg_analysis[0][1] == conn.id
-

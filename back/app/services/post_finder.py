@@ -18,10 +18,10 @@ post that went out is ``archived`` in the posts table (``post_status``):
 * ``kind="archived"`` — archived by hand, never sent;
 * ``kind="draft"`` — a draft, ``undated`` when it has no date.
 
-A post whose Publish now failed on an account and still waits on the user (the "failed
-publishes" badge's rule, ``delivery_supersede.live_task_failure_clause``) carries
-``failed_connection_ids`` beside its kind — partly published, partly failed, or a draft none
-of whose accounts got it — and a ``failed`` search finds it.
+A post that failed on an account and still waits on the user (the "failed publishes" badge's
+rule, ``delivery_supersede.live_task_failure_clause`` and ``live_failure_clause``) carries
+``failed_connection_ids`` beside its kind — partly published or still queued, partly failed, or
+a draft none of whose accounts got it — and a ``failed`` search finds it.
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ FOUND_PREVIEW_CHARS = 300
 
 
 def _standing(post: Post, rows: list[ScheduledPost], delivered: list, published_at: Optional[datetime],
-              failed_direct: Sequence = ()) -> dict:
+              failed_direct: Sequence = (), failed_rows: Sequence = ()) -> dict:
     """One post as a calendar-list item (module docstring)."""
     from app.services.post_variants import draft_target_ids
     from app.services.studio_plan import _draft_text, _preview
@@ -79,8 +79,9 @@ def _standing(post: Post, rows: list[ScheduledPost], delivered: list, published_
         status = "publishing" if any(r.status == "publishing" for r in on_rows) else on_rows[0].status
         item.update(kind="scheduled", status=status, at=_iso(on_rows[0].scheduled_at), connection_ids=ids,
                     scheduled_post_id=str(on_rows[0].id),
-                    deliveries=[{"scheduled_post_id": str(r.id), "connection_id": str(r.social_connection_id)}
-                                for r in on_rows])
+                    # Each its own status, mode and time: one line holds them all, an op takes only the ones it fits.
+                    deliveries=[{"scheduled_post_id": str(r.id), "connection_id": str(r.social_connection_id),
+                                 "status": r.status, "mode": r.mode, "at": _iso(r.scheduled_at)} for r in on_rows])
     elif delivered:
         if published_at is None:
             out = [r.published_at or r.scheduled_at for r in rows if r.status == "published"]
@@ -94,8 +95,10 @@ def _standing(post: Post, rows: list[ScheduledPost], delivered: list, published_
         item.update(kind=kind, at=_iso(post.event_date) if dated else None, connection_ids=ids)
         if kind == "draft" and not dated:
             item["undated"] = True
-    if failed_direct:
-        item["failed_connection_ids"] = list(dict.fromkeys(str(c) for c in failed_direct))
+    # A line that is itself the failed deliveries says so by its status; any other names where it failed.
+    missed = [*failed_direct, *(() if item.get("status") == "failed" else failed_rows)]
+    if missed:
+        item["failed_connection_ids"] = list(dict.fromkeys(str(c) for c in missed))
     item["connection_id"] = (item.get("connection_ids") or [None])[0]
     return item
 
@@ -109,19 +112,24 @@ def _matches(item: dict, wanted: set) -> bool:
 def _items(db: Session, user: User, posts: Sequence[Post], delivered: dict, published_at: dict) -> list[dict]:
     """``posts`` as items, in order (one query for all their deliveries)."""
     from app.models.publish_task import PublishTask
-    from app.services.delivery_supersede import live_task_failure_clause
+    from app.services.delivery_supersede import live_failure_clause, live_task_failure_clause
 
     ids = [p.id for p in posts]
     rows: dict = {}
     failed_direct: dict = {}
+    failed_rows: dict = {}
     if ids:
         for row in db.query(ScheduledPost).filter(ScheduledPost.user_id == user.id, ScheduledPost.post_id.in_(ids)):
             rows.setdefault(row.post_id, []).append(row)
         for post_id, connection_id in db.query(PublishTask.post_id, PublishTask.social_connection_id).filter(
                 PublishTask.user_id == user.id, PublishTask.post_id.in_(ids), live_task_failure_clause()):
             failed_direct.setdefault(post_id, []).append(connection_id)
+        for post_id, connection_id in db.query(ScheduledPost.post_id, ScheduledPost.social_connection_id).filter(
+                ScheduledPost.user_id == user.id, ScheduledPost.post_id.in_(ids),
+                ScheduledPost.social_connection_id.isnot(None), live_failure_clause()):
+            failed_rows.setdefault(post_id, []).append(connection_id)
     return [_standing(p, rows.get(p.id, []), delivered.get(p.id) or [], published_at.get(p.id),
-                      failed_direct.get(p.id, ())) for p in posts]
+                      failed_direct.get(p.id, ()), failed_rows.get(p.id, ())) for p in posts]
 
 
 def _search(db: Session, user: User, connection_ids: Sequence, wanted: set, date_from, date_to,

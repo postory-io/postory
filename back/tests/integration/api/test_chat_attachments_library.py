@@ -227,6 +227,16 @@ def test_save_to_library_copies_once_then_answers_duplicate(client, db, user, se
     assert client.post(f"/api/chat-attachments/{photo_id}/save-to-library", headers=peer).status_code == 404
 
 
+def test_a_temporary_photo_is_no_library_file_until_saved(client, db, user, as_user, r2):
+    """A video's still attached to the message."""
+    photo_id, _ = upload(client, db, r2, as_user, jpeg_with_gps())
+    assert client.post(f"/api/chat-attachments/{photo_id}/confirm?temporary=true", headers=as_user).status_code == 200
+    assert db.get(ChatAttachment, photo_id).source_asset_id is None
+    assert db.query(MediaAsset).filter(MediaAsset.user_id == user.id).count() == 0
+    saved = client.post(f"/api/chat-attachments/{photo_id}/save-to-library", headers=as_user).json()
+    assert saved["duplicate"] is False and db.get(MediaAsset, saved["id"]).keep_in_library
+
+
 # ─── lifecycle ──────────────────────────────────────────────────────────────
 
 

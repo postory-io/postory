@@ -90,7 +90,7 @@ export function CalendarDatePicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent align="start" className="w-auto p-2" data-testid="calendar-date-picker">
+      <PopoverContent align="start" className="max-h-(--radix-popover-content-available-height) w-auto overflow-y-auto p-2" data-testid="calendar-date-picker">
         {month}
       </PopoverContent>
     </Popover>

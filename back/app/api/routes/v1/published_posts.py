@@ -3,6 +3,8 @@ one operation each (``mcp/published_post_ops``):
 
 * ``POST /posts/{post_id}/edit-on-network`` — the MCP ``edit_published_post``:
   part 1's text of one live delivery, replaced on its network, then in Postory;
+* ``POST /posts/{post_id}/comment-on-network`` — the MCP ``comment_on_published_post``:
+  a comment under part 1, now or later;
 * ``POST /posts/{post_id}/delete-from-network`` — the REST-only operation
   ``delete_published_post``: the named deliveries deleted from their networks,
   newest part first, for good. A permanent delete is the user's own act: the
@@ -77,6 +79,20 @@ class EditOnNetworkBody(_Body):
     )
 
 
+class CommentOnNetworkBody(_Body):
+    text: str = Field(
+        ..., min_length=1, max_length=70000, description="The comment; the network's own length limit applies.",
+    )
+    delay_seconds: Optional[int] = Field(
+        None, ge=0, le=7200, description="Seconds from now until it goes out: 60 to 7200. Omitted or 0: at once.",
+    )
+    delivery_ids: IdList = Field(
+        default_factory=list,
+        description="The deliveries to comment on: items' `id` from `GET /deliveries/published`. Omitted: every "
+        "account the post is live on.",
+    )
+
+
 class DeleteFromNetworkBody(_Body):
     delivery_ids: IdList = Field(
         default_factory=list,
@@ -103,6 +119,35 @@ class EditedAnswer(Answer):
     network: Optional[str] = None
     handle: Optional[str] = None
     permalink: Optional[str] = None
+    post_url: Optional[str] = Field(None, description="Where the user opens the post in Postory.")
+
+
+class AddedComment(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    delivery_id: str
+    connection_id: Optional[str] = None
+    network: str
+    handle: Optional[str] = None
+    goes_out_at: str = Field(description="When the comment goes out.")
+
+
+class SkippedComment(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    delivery_id: str
+    connection_id: Optional[str] = None
+    network: str
+    handle: Optional[str] = None
+    code: str = Field(description="Why this account takes no comment now, as a code.")
+    reason: str
+
+
+class CommentedAnswer(Answer):
+    status: Optional[Literal["queued"]] = None
+    post_id: Optional[str] = None
+    added: list[AddedComment] = Field(description="The accounts the comment is queued on.")
+    skipped: list[SkippedComment] = Field(description="The accounts that take none now, each with its reason.")
     post_url: Optional[str] = Field(None, description="Where the user opens the post in Postory.")
 
 
@@ -152,6 +197,22 @@ async def post_edit_on_network(caller: ApiCaller, post_id: PostId, body: EditOnN
     return await invoke(
         "edit_published_post", caller, post_id=post_id, text=body.text,
         delivery_id=str(body.delivery_id) if body.delivery_id else None,
+    )
+
+
+@router.post(
+    "/posts/{post_id}/comment-on-network", response_model=CommentedAnswer,
+    openapi_extra=op("comment_on_published_post", errors=(404, 409, 422)),
+)
+@networks.doc
+async def post_comment_on_network(caller: ApiCaller, post_id: PostId, body: CommentOnNetworkBody) -> Response:
+    """Add the account's own comment under a post that went out, now or up to two
+    hours later. Networks that take it: {networks_with:first_comment}.[$ On X it
+    counts as one post of the plan.$] `409 comment_not_possible`: no delivery takes
+    one now, each says why (`reason`)."""
+    return await invoke(
+        "comment_on_published_post", caller, post_id=post_id, text=body.text, delay_seconds=body.delay_seconds,
+        delivery_ids=[str(i) for i in body.delivery_ids] or None,
     )
 
 

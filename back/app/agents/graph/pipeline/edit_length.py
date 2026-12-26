@@ -20,7 +20,7 @@ user limit: never stored on the post.
 from typing import Optional
 
 from app.agents.shared.networks import network_name
-from app.agents.tools.post_limits import counting_note, target_ceiling, target_floor
+from app.agents.tools.post_limits import LENGTH_BY_EYE, counting_note, target_ceiling, target_floor
 
 
 def length_target(user_limit: Optional[int], is_max: bool, char_limit: Optional[int]) -> Optional[int]:
@@ -122,12 +122,24 @@ def target_section(
     per = "part" if thread else "post"
     low, high = _band(target, band)
     hard = f" HARD LIMIT: never more than {char_limit} characters ({char_desc})." if char_limit is not None else ""
+    if asked and not thread and source_len > 0:  # the number is code's own: a share of the post says it, no band to hit
+        change = (
+            "Cut filler and the least important sentence; keep the core message and the requested change."
+            if target < source_len else
+            "Add substance that serves the post (a detail, an example, a sharper line), never filler "
+            "and never a fact the post or the chat does not give."
+        )
+        return (
+            f"\n\n## Length: the user's length\nThe user asked for it {asked}: about "
+            f"{round(100 * target / source_len)}% of its length now (roughly {target} characters).{hard} "
+            f"{LENGTH_BY_EYE} {change}"
+        )
     wish = (f"The user asked for it {asked}: about {target} characters per {per}" if asked
             else f"The user asked for about {target} characters per {per}")
     section = (
         f"\n\n## Length: the user's length\n{wish}: "
         f"the result must land between ~{low} and ~{high}, as close to "
-        f"{target} as reads well.{hard} Count ALL characters including spaces and newlines."
+        f"{target} as reads well.{hard} {LENGTH_BY_EYE}"
         f"{counting_note(platform)}"
     )
     if not thread and source_len < target - target // 20:

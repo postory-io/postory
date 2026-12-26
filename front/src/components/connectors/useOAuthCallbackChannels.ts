@@ -17,8 +17,8 @@ import {
  * callback actually comes back on, and the reason the `popup.closed` poller
  * that used to live in the drawer is gone: COOP detaches our WindowProxy, so
  * `closed` flips to true a second after the redirect on a popup that is alive
- * and about to succeed — 96 false stall panels in 60 days, 17 of 49 of whose
- * owners connected anyway seconds later.
+ * and about to succeed: it showed a stall panel over connects that finished
+ * seconds later.
  *
  * `canClaim` decides whether a broadcast callback is this drawer's attempt;
  * pass a stable callback (it reads refs), or every render re-subscribes.

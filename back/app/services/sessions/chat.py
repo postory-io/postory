@@ -62,7 +62,7 @@ from app.agents.shared.constants import (
 from app.services.analytics import capture as analytics_capture
 from app.services.calendar_timezone import saved_tz
 from app.services.plan_limits import LimitExceeded, check_chat_credits, check_credit_limit  # noqa: F401
-from app.services.plan_limits.shortfall import CreditShortfall
+from app.services.plan_limits.shortfall import BudgetExceeded, CreditShortfall
 from app.services.turn_credits import (
     TURN_CHARGES_KEY, UNDER_FLOOR_FORMAT, UNDER_FLOOR_IMAGE, UNDER_FLOOR_KEY, UNDER_FLOOR_REFRESH,
 )
@@ -90,11 +90,12 @@ from app.services.sessions.accounts import (
     require_accounts_open,
     resolve_accounts,
 )
-from app.services.sessions.modes import _resolve_model_state, ensure_session_mode_allowed
+from app.services.sessions.modes import _resolve_model_state, ensure_session_mode_allowed, turn_model_state
 from app.services.sessions.naming import session_title
-from app.agents.generation_turn import GenerationInput, turn_delta
+from app.agents.generation_turn import TURN_KEY, GenerationInput, turn_delta
 from app.agents.shared.browser_capture import CAPTURE_KEY, capture_turn, capture_view
 from app.agents.shared.turn_skills import TURN_SKILLS_KEY
+from app.agents.slug_compat import base_model_slug
 from app.services.sessions.turn_skills import (
     ROUTED_INTENTS, create_skill_ids, cut_skill_slugs, turn_named, turn_skills_delta,
 )
@@ -238,6 +239,36 @@ def _turn_accounts(db, current_user: User, session, data: SendMessageRequest, pr
     return delta
 
 
+#: The board: what a send writes only to pin or heal its posts' accounts (:func:`_turn_accounts`).
+BOARD_KEYS = ("posts", "archived_posts")
+
+
+async def _board_under_slot(db, current_user: User, session_id: str, state: dict, state_delta: dict) -> dict:
+    """The chat's state as it is under the turn's slot, its board pinned or healed where this send does that; the
+    delta's board is the same one. A card saved after the route read the chat stays saved: the slot keeps any later
+    save out. Pinned by the accounts of before this send, as :func:`_turn_accounts` does."""
+    from app.services.adk_session import get_session
+
+    fresh = await get_session(current_user.id, session_id, with_events=False)
+    state = dict((fresh.state if fresh else state) or {})
+    if any(key in state_delta for key in BOARD_KEYS):
+        accounts = await run_off_loop(_pinned_accounts, db, current_user, state)
+        state.update(accounts)
+        for key in BOARD_KEYS:
+            state_delta.pop(key, None)
+            if key in accounts:
+                state_delta[key] = accounts[key]
+    return state
+
+
+def _pinned_accounts(db, current_user: User, state: dict) -> dict[str, Any]:
+    """The keys that heal the chat's main account (``account_set.next_main``) and pin its posts' (``pin_delta``)."""
+    from app.services.sessions.account_set import next_main, pin_delta, user_account_ids
+
+    healed = next_main(db, current_user, state, user_account_ids(db, current_user.id)) if state.get(IDS_KEY) else {}
+    return {**healed, **pin_delta({**state, **healed, "_user_id": str(current_user.id)})}
+
+
 def _plan_element_photos(db, current_user: User, session_id: str, session, data: SendMessageRequest,
                        state_delta: dict) -> element_photos.Planned:
     """The Elements images this turn's words bring (``element_photos``); none for a button's turn, which
@@ -345,6 +376,8 @@ def build_turn_state_delta(
         # A one-off model runs this turn; the chat's own waits beside it.
         before = (session.state or {}).get(MODEL_BEFORE_ONE_OFF_KEY) or (session.state or {}).get("models")
         state_delta[MODEL_BEFORE_ONE_OFF_KEY] = before if data.model_once else None
+    elif (fresh := turn_model_state(db, (session.state or {}).get("models"))) is not None:
+        state_delta["models"] = fresh
     if "char_limit" in provided:
         state_delta["char_limit"] = data.char_limit
     if "languages" in provided:
@@ -456,10 +489,25 @@ async def _record_plan_limit_refusal(user_id, session_id: str, session, message:
         logger.error("[ROUTE] Could not record the plan-limit refusal session=%s", session_id, exc_info=True)
 
 
+def _message_model(session, state_delta: dict) -> str | None:
+    """The model this turn answers with, which prices its message (``services/chat_prices``). A ``generate_post``
+    request's own comes from the delta itself: the turn's record, by which the state's readers know the request,
+    is written only once the turn is let in."""
+    asked = ((state_delta.get(TURN_KEY) or {}).get("fields") or {}).get("model")
+    return asked or base_model_slug({**(session.state or {}), **state_delta})
+
+
+def _message_subscription(session, state_delta: dict) -> str | None:
+    """The local subscription this turn's message runs on at no price: its own model's (:func:`_message_model`)."""
+    from app.services.llm import local_ai
+
+    return local_ai.subscription_of(_message_model(session, state_delta))
+
+
 def _check_turn_credits(db, current_user: User, session, data: SendMessageRequest, state_delta: dict) -> None:
     """The send's credit gate; raises ``LimitExceeded``.
 
-    A message the chat bills starts only on its base price (``check_chat_credits``). What bills
+    A message the chat bills starts only on its model's price (``check_chat_credits``). What bills
     otherwise keeps its own gate, any credits at all (``check_credit_limit``): a button turn no chat
     price is taken for, the Fix & Format skill chosen for this turn (3 credits) and the answer to a
     refresh the last turn priced (1 credit). The Create image window's message (``image_defaults.asked``)
@@ -468,9 +516,7 @@ def _check_turn_credits(db, current_user: User, session, data: SendMessageReques
     state_delta[UNDER_FLOOR_KEY] = None
     if data.intent in (GENERATE_IMAGE_INTENT, GENERATE_VIDEO_INTENT):
         return  # an image or video turn bills no chat credits: its own price is checked past the slot
-    from app.services.llm import local_ai
-
-    if local_ai.turn_subscription({**(session.state or {}), **state_delta}):
+    if _message_subscription(session, state_delta):
         # Its message costs nothing on a local subscription; a paid act is reserved where it runs.
         from app.services.access import require_write_access
         from app.services.plan_limits import enforcement_active
@@ -482,7 +528,7 @@ def _check_turn_credits(db, current_user: User, session, data: SendMessageReques
         check_credit_limit(db, current_user)
         return
     try:
-        check_chat_credits(db, current_user)
+        check_chat_credits(db, current_user, _message_model(session, state_delta))
     except CreditShortfall:
         from app.agents.graph import skill_format
         from app.agents.graph.agent_v2.media_data_adapters import offered_last_turn
@@ -521,7 +567,6 @@ def _credits_left(db, current_user: User, session, data: SendMessageRequest, sta
     window's is not, a turn that only draws pays for the image alone), in whole credits; None
     when nothing limits them. Best effort: a failed read leaves the agent without the number, never the turn."""
     from app.plans import turn_total
-    from app.services.llm import local_ai
     from app.services.plan_limits import enforcement_active
     from app.services.publish_credits import publish_credits_available
 
@@ -531,8 +576,8 @@ def _credits_left(db, current_user: User, session, data: SendMessageRequest, sta
         left = publish_credits_available(db, current_user)
         if left == float("inf"):
             return None
-        if not _asks_image(data) and not local_ai.turn_subscription({**(session.state or {}), **state_delta}):
-            left -= turn_total()
+        if not _asks_image(data) and not _message_subscription(session, state_delta):
+            left -= turn_total({"model": _message_model(session, state_delta)})
         return max(0, int(left))
     except Exception:  # noqa: BLE001 — a fact for the prompt, never a gate
         logger.warning("[ROUTE] credits left unread", exc_info=True)
@@ -565,6 +610,34 @@ def _refuse_board_recreate(state: dict, data: SendMessageRequest) -> None:
         raise RecreateNeedsOnePost()
 
 
+def _turn_delta(db, current_user: User, session_id: str, session, data: SendMessageRequest, *, elements: bool,
+                generation_input: GenerationInput | None):
+    """``(state_delta, element_planned)`` of :func:`dispatch_turn`: its database and Redis reads, in one thread hop."""
+    state_delta = build_turn_state_delta(
+        db, current_user, session_id, session, data, elements=elements, generation_input=generation_input)
+    return state_delta, _plan_element_photos(db, current_user, session_id, session, data, state_delta)
+
+
+def _check_request_cap(user: User, session, state_delta: dict, cap) -> None:
+    """A request whose own ``max_credits`` does not cover its model's message starts nothing, as a balance that
+    does not: the model would answer first, at our cost, and be refused after."""
+    from app.plans import get_plan
+    from app.services.chat_prices import message_credits
+
+    if cap is None or _message_subscription(session, state_delta):
+        return
+    if (price := message_credits(_message_model(session, state_delta))) > cap:
+        raise BudgetExceeded(balance=cap, cost=price, plan=get_plan(user.plan).slug)
+
+
+def _turn_credits(db, current_user: User, session, data: SendMessageRequest, state_delta: dict, cap=None) -> dict:
+    """The credit gates (raise ``LimitExceeded``), then what the turn may still spend, as its state keys."""
+    _check_turn_credits(db, current_user, session, data, state_delta)
+    _check_request_cap(current_user, session, state_delta, cap)
+    return {TURN_CREDITS_LEFT_KEY: _credits_left(db, current_user, session, data, state_delta),
+            TURN_TRIAL_LEFT_KEY: _trial_left(db, current_user)}
+
+
 async def dispatch_turn(
     db, current_user: User, session_id: str, session, data: SendMessageRequest, *, mcp_run: bool = False,
     elements: bool = True, claim: Claim | None = None, generation_input: GenerationInput | None = None,
@@ -580,7 +653,8 @@ async def dispatch_turn(
     """
     ensure_session_mode_allowed(db, session.state, current_user)
     _refuse_board_recreate(session.state or {}, data)
-    reclaim_stale_slots(current_user.id, session_id)
+    # Off the event loop, here and below: a send held every other request of its process for ~80 ms.
+    await run_off_loop(reclaim_stale_slots, current_user.id, session_id)
     if data.intent == GENERATE_VIDEO_INTENT:
         return await _dispatch_video_turn(db, current_user, session_id, session, data)
     if not turn_queue.has_room():
@@ -589,16 +663,16 @@ async def dispatch_turn(
         logger.warning("[ROUTE] Turn queue full; send refused session=%s", session_id)
         raise TurnQueueBusy()
     sent = data.message
-    state_delta = build_turn_state_delta(
-        db, current_user, session_id, session, data, elements=elements, generation_input=generation_input)
-    element_planned = _plan_element_photos(db, current_user, session_id, session, data, state_delta)
+    state_delta, element_planned = await run_off_loop(
+        _turn_delta, db, current_user, session_id, session, data, elements=elements, generation_input=generation_input)
 
     # The model this turn will actually run with. Read the pending delta first:
     # `session` was loaded at the top of the route and `update_session_state`
     # never mutates it, so `session.state` still holds the PREVIOUS model
     # whenever the user switched models on this turn — which is what used to
     # land in `agent_requests.model` and in every analytics event below.
-    model_slug = (state_delta.get("models") or session.state.get("models") or {}).get("slug")
+    # A generate_post request's own model comes first (`base_model_slug`), as the runner reads it.
+    model_slug = _message_model(session, state_delta)
 
     # Plan-based credit gate. Its bypasses (the master switch) are handled inside
     # check_credit_limit. On exceed it raises LimitExceeded, which the global
@@ -606,7 +680,8 @@ async def dispatch_turn(
     # Preserve the existing limit-exceeded side effects (email + analytics) here.
     image_turn = data.intent == GENERATE_IMAGE_INTENT
     try:
-        _check_turn_credits(db, current_user, session, data, state_delta)
+        cap = claim.generation.max_credits if claim is not None else None
+        state_delta.update(await run_off_loop(_turn_credits, db, current_user, session, data, state_delta, cap))
     except LimitExceeded as limit_exc:
         request_count = limit_exc.current
         analytics_capture(
@@ -624,8 +699,6 @@ async def dispatch_turn(
         # shared source's turn never gives back the source block built around them.
         await _record_plan_limit_refusal(current_user.id, session_id, session, sent)
         raise
-    state_delta[TURN_CREDITS_LEFT_KEY] = _credits_left(db, current_user, session, data, state_delta)
-    state_delta[TURN_TRIAL_LEFT_KEY] = _trial_left(db, current_user)
 
     # Queue the turn (its request row is written by the turn worker).
     # try_acquire_user_task atomically caps in-flight chats at CHAT_MAX_CONCURRENT
@@ -685,6 +758,8 @@ async def dispatch_turn(
         if claim is not None:
             post_generations.begin_dispatch(db, post_generation, claim.token, session_id)
             begun = True
+        if any(key in state_delta for key in BOARD_KEYS):
+            await _board_under_slot(db, current_user, session_id, session.state or {}, state_delta)
         if image_turn:
             # The image's own gates (its price, the hourly limit, the photos, the target):
             # each refusal is the send's HTTP error, with nothing written to the chat.
@@ -813,8 +888,8 @@ async def _dispatch_video_turn(db, current_user: User, session_id: str, session,
     prompt = data.message  # as typed: `/slug` and `@slug` are the video writer's to read
     state = session.state or {}
     key = video_turn.idempotency_key(current_user.id, session_id, data.video, data.client_turn_id)
-    state_delta = build_turn_state_delta(db, current_user, session_id, session, data)
-    _check_turn_credits(db, current_user, session, data, state_delta)
+    state_delta = await run_off_loop(build_turn_state_delta, db, current_user, session_id, session, data)
+    await run_off_loop(_check_turn_credits, db, current_user, session, data, state_delta)
     task_id = str(uuid4())
     await _wait_for_edit_save(session_id)
     acquire_result = acquire_user_task_reason(str(current_user.id), session_id, task_id)
@@ -826,6 +901,7 @@ async def _dispatch_video_turn(db, current_user: User, session_id: str, session,
         raise ChatLimitReached()
     state_written = False
     try:
+        state = await _board_under_slot(db, current_user, session_id, state, state_delta)
         photo_ids = list(dict.fromkeys(data.attachment_ids or ()))
         await run_off_loop(video_turn.require_photos, db, current_user.id, session_id, photo_ids)
         row = offer = None
@@ -857,7 +933,8 @@ async def _dispatch_video_turn(db, current_user: User, session_id: str, session,
         state_delta.update(turn_photos_delta({**state, **state_delta}, photos, data.client_turn_id))
         if linked is not None:
             # A board post's new shadow: its link, as the card's own upload writes it.
-            state_delta["posts"] = [linked if isinstance(p, dict) and p.get("id") == linked.get("id") else p
+            state_delta["posts"] = [{**p, "db_post_id": linked["db_post_id"]}
+                                    if isinstance(p, dict) and p.get("id") == linked.get("id") else p
                                     for p in state.get("posts") or []]
         after = {**state, **state_delta}
         # Its card, stamped just after the message: it sits under it (running, then "Video N"; an offer to check).
@@ -928,14 +1005,13 @@ async def _attach_posts(db, current_user: User, session_id: str, data: SendMessa
     from app.services.adk_session import get_session
     from app.services.posts import post_link
     from app.services.sessions import attached_posts
-    from app.services.sessions.account_set import SET_VERSION_KEY, pin_delta
 
     if data.intent or not (data.draft_ids or (typed and post_link.links_in(typed))):
         return attached_posts.Attached()
     fresh = await get_session(current_user.id, session_id, with_events=False)
     state = {**state_delta, **dict((fresh.state if fresh else None) or {})}
-    if "posts" in state_delta:  # this send pinned the board's accounts: so is the one read now
-        state.update(pin_delta({**state, SET_VERSION_KEY: None, "_user_id": str(current_user.id)}))
+    # The board this send pinned or healed (:func:`_board_under_slot`).
+    state.update({key: state_delta[key] for key in BOARD_KEYS if key in state_delta})
     brought = await run_off_loop(attached_posts.attach, db, current_user, state, data.draft_ids or [], typed)
     analytics_capture(distinct_id=current_user.id, event="chat_post_attached", properties={
         "session_id": session_id, "posts": len(brought.meta.get(attached_posts.META_KEY) or []),

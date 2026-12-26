@@ -92,7 +92,8 @@ def queue(monkeypatch):
 
 
 @pytest.fixture()
-def chat(db, user, fake_adk, r2, queue):
+def chat(db, user, fake_adk, fake_redis, r2, queue):  # noqa: F811
+    # On its own Redis: a turn sent on the shared test one stays in its queue, and a full queue refuses every send.
     make_credit_purchase(db, user, credits=500)
     db.execute(text(
         "CREATE TABLE IF NOT EXISTS sessions (app_name VARCHAR(128) NOT NULL, user_id VARCHAR(128) NOT NULL, "
@@ -125,7 +126,8 @@ class Chat:
         return self.adk.raw_state(self.user.id, sid)
 
     def ask(self, sid=None, **over) -> VideoGeneration:
-        args = dict(model=GROK.id, prompt="a cat on a desk", aspect="1:1", duration_s=1, resolution="480p",
+        args = dict(model=GROK.id, prompt="a cat on a desk", aspect="1:1", duration_s=1,
+                    resolution="720p" if "seedance" in str(over.get("model")) else "480p",
                     target="chat", session_id=sid, idempotency_key=uuid.uuid4())
         args.update(over)
         row, created = jobs.request_generation(self.db, self.user, **args)
@@ -288,9 +290,9 @@ def test_an_offer_refuses_what_it_cannot_make():
     card, lines = build_card()
     assert card is None and lines
     # A setting the named model can't make is said and replaced by one it makes (every model takes every shape now,
-    # so a resolution: Seedance 2.5 Draft makes 480p only).
-    card, lines = build_card(prompt="waves", model="bytedance/seedance-2.5-draft", resolution="1080p")
-    assert card["video"]["resolution"] == "480p" and "1080p" in lines[0]
+    # so a resolution: Seedance 2.6 Flash makes no 480p).
+    card, lines = build_card(prompt="waves", model="bytedance/seedance-2.6-flash", resolution="480p")
+    assert card["video"]["resolution"] == "720p" and "480p" in lines[0]
 
 
 def test_the_video_action_is_checked_against_the_chat():

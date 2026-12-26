@@ -81,7 +81,7 @@ describe("attentionItems", () => {
     const [row] = attentionItems(read, quiet, t);
     expect(row.title).toBe("Reconnect @janet to keep publishing");
     expect(row.reason).toBe("Access was revoked on X. Posts due to auto-publish before you reconnect will fail; retry them after.");
-    expect(row.action).toEqual({ kind: "reconnect", platform: "x" });
+    expect(row.action).toEqual({ kind: "reconnect", platform: "x", connectionId: "x1" });
   });
 
   it("says due posts fail on an expired and an upgraded sign-in alike, never on a channel the plan suspends", () => {
@@ -100,7 +100,7 @@ describe("attentionItems", () => {
   it("paused channels: one text true on every plan, and the way to what makes room", () => {
     const [row] = attentionItems(homeAttention({ attention: [flag("suspended_accounts")] }), quiet, t);
     expect(`${row.title} ${row.reason}`).not.toMatch(/paid|credits/);
-    expect(row.action).toEqual({ kind: "href", href: "/settings/channels?buy-slot=1" });
+    expect(row.action).toEqual({ kind: "href", href: "/settings/channels" });
   });
 
   it("yields no row for a key the backend did not send, whatever the roster says", () => {

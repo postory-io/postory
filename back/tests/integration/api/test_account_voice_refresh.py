@@ -81,25 +81,14 @@ def test_another_users_account_is_404(client, db, no_execution):
     assert no_execution == []
 
 
-def test_under_the_post_minimum_is_refused_before_any_hold(client, db, no_execution):
+def test_too_few_posts_or_a_network_without_an_archive_is_refused_before_any_hold(client, db, no_execution):
     user = _user(db)
-    conn = _threads(db, user, "th-5", posts=9)
+    for conn in (_threads(db, user, "th-5", posts=9), make_linkedin_connection(db, user)):
+        resp = client.post(URL.format(conn.id), headers=auth_headers(user))
 
-    resp = client.post(URL.format(conn.id), headers=auth_headers(user))
-
-    assert resp.status_code == 400
-    assert resp.json()["detail"]["code"] == "voice_needs_posts"
-    assert db.query(XImportRun).filter_by(social_connection_id=conn.id).count() == 0
-
-
-def test_a_network_without_an_archive_is_refused(client, db, no_execution):
-    user = _user(db)
-    conn = make_linkedin_connection(db, user)
-
-    resp = client.post(URL.format(conn.id), headers=auth_headers(user))
-
-    assert resp.status_code == 400
-    assert resp.json()["detail"]["code"] == "voice_needs_posts"
+        assert resp.status_code == 400
+        assert resp.json()["detail"]["code"] == "voice_needs_posts"
+        assert db.query(XImportRun).filter_by(social_connection_id=conn.id).count() == 0
 
 
 def test_a_data_refresh_in_flight_is_a_409(client, db, no_execution):

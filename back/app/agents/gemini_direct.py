@@ -1,7 +1,7 @@
-"""Gemini Helium on the direct Gemini API: the first route of every chat-agent-model call,
-OpenRouter's Helium its fallback.
+"""A Google model on the direct Gemini API: the first route of every call on one, the chat's fixed background model and a
+catalogue row alike, OpenRouter's same model its fallback.
 
-`fast_models.chat_agent_model` gives its `RetryingLiteLlm` a `DirectGemini` when ``GEMINI_API_KEY`` is
+`fast_models.chat_agent_model` and `model_config._slug_model` give their `RetryingLiteLlm` a `DirectGemini` when ``GEMINI_API_KEY`` is
 set (no key: OpenRouter alone, as before). `RetryingLiteLlm` tries it first; ANY error before a
 response is yielded sends that call to the OpenRouter route, with no same-route retry here (genai's own
 retries off, a 60 s deadline). A 402 (the key's prepaid credits spent) marks the route spent for
@@ -28,10 +28,8 @@ from google.genai import types
 
 logger = logging.getLogger(__name__)
 
-#: The model on the Gemini API, and the route a direct answer is stamped with (``llm_route``).
-DIRECT_MODEL = "gemini-helium"
+#: What a direct answer's route (``llm_route``) starts with, its model after it (:attr:`DirectGemini.route`).
 DIRECT_ROUTE_PREFIX = "gemini/"
-DIRECT_ROUTE = f"{DIRECT_ROUTE_PREFIX}{DIRECT_MODEL}"
 #: ``custom_metadata`` key of a response OpenRouter answered after the direct route failed or was
 #: skipped: why ("402", "402-cooldown", "429", "503", "timeout", an exception class).
 FALLBACK_METADATA_KEY = "llm_fallback"
@@ -52,14 +50,14 @@ def spent() -> bool:
 
 
 def mark_spent(exc: BaseException) -> None:
-    """The direct route spent for ``SPENT_COOLDOWN_S``; one WARNING when it is marked."""
+    """The key's direct route, whatever the model, spent for ``SPENT_COOLDOWN_S``; one WARNING when it is marked."""
     global _spent_until
     already = spent()
     _spent_until = time.monotonic() + SPENT_COOLDOWN_S
     if not already:
         logger.warning(
-            "[LLM_ROUTE] direct Gemini is out of credits (402): every %s call goes to OpenRouter for %d min — %s",
-            DIRECT_MODEL, SPENT_COOLDOWN_S // 60, " ".join(str(exc).split())[:200],
+            "[LLM_ROUTE] direct Gemini is out of credits (402): every Gemini call goes to OpenRouter for %d min — %s",
+            SPENT_COOLDOWN_S // 60, " ".join(str(exc).split())[:200],
         )
 
 
@@ -115,14 +113,16 @@ def sign_unsigned_calls(contents: list[types.Content]) -> None:
 
 
 class DirectGemini:
-    """One effort's direct Gemini route: its ADK ``Gemini`` model and the request copy it sends."""
+    """One model's direct route at one effort: its ADK ``Gemini`` model and the request copy it sends."""
 
-    def __init__(self, effort: str, api_key: str, base_url: Optional[str] = None) -> None:
+    def __init__(self, model: str, effort: str, api_key: str, base_url: Optional[str] = None) -> None:
         from google.adk.models.google_llm import Gemini
 
+        self.model = model
+        self.route = f"{DIRECT_ROUTE_PREFIX}{model}"
         self.effort = effort
         self.llm = Gemini(
-            model=DIRECT_MODEL,
+            model=model,
             client_kwargs={
                 "api_key": api_key,
                 "http_options": types.HttpOptions(
@@ -141,13 +141,13 @@ class DirectGemini:
             config.http_options.extra_body = None
         contents = copy.deepcopy(llm_request.contents or [])
         sign_unsigned_calls(contents)
-        return llm_request.model_copy(update={"model": DIRECT_MODEL, "contents": contents, "config": config})
+        return llm_request.model_copy(update={"model": self.model, "contents": contents, "config": config})
 
 
-def direct_gemini(effort: str) -> Optional[DirectGemini]:
-    """The direct route at ``effort``, or None with no ``GEMINI_API_KEY`` (OpenRouter alone)."""
+def direct_gemini(effort: str, model: str) -> Optional[DirectGemini]:
+    """``model``'s (its bare id, ``gemini-helium``) direct route at ``effort``, or None with no ``GEMINI_API_KEY`` (OpenRouter alone)."""
     from app.config import settings
 
     if not settings.gemini_api_key:
         return None
-    return DirectGemini(effort, settings.gemini_api_key, settings.gemini_base_url)
+    return DirectGemini(model, effort, settings.gemini_api_key, settings.gemini_base_url)

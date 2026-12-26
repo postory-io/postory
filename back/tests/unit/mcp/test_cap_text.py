@@ -60,7 +60,6 @@ def test_one_unbroken_token_is_cut_hard_and_marked():
     assert cap_text("x" * 100, 10) == "x" * 9 + ELLIPSIS
 
 
-@pytest.mark.parametrize("limit", [10, 41, 60, 299, 300, 1200])
 @pytest.mark.parametrize(
     "text",
     [
@@ -70,16 +69,17 @@ def test_one_unbroken_token_is_cut_hard_and_marked():
         "End? Yes! Then more.\nNew line follows here and continues " * 40,
     ],
 )
-def test_a_cut_stays_within_the_limit_ends_marked_and_on_a_boundary(text, limit):
-    shown = cap_text(text, limit)
-    assert len(shown) <= limit
-    assert shown.endswith(ELLIPSIS)
-    mark = SENTENCE_ELLIPSIS if shown.endswith(SENTENCE_ELLIPSIS) else ELLIPSIS
-    kept = shown[: -len(mark)]
-    assert text.startswith(kept) and kept == kept.rstrip()
-    # A cut after a sentence end is spaced from it; a word cut is not.
-    assert (mark == SENTENCE_ELLIPSIS) == kept.endswith((".", "!", "?"))
-    rest = text[len(kept):]
-    # On a boundary: what follows the kept text starts with whitespace — unless the
-    # text had no whitespace to cut on at all.
-    assert rest[:1].isspace() or not any(c.isspace() for c in text[:limit])
+def test_a_cut_stays_within_the_limit_ends_marked_and_on_a_boundary(text):
+    for limit in (10, 41, 60, 299, 300, 1200):
+        shown = cap_text(text, limit)
+        assert len(shown) <= limit
+        assert shown.endswith(ELLIPSIS)
+        mark = SENTENCE_ELLIPSIS if shown.endswith(SENTENCE_ELLIPSIS) else ELLIPSIS
+        kept = shown[: -len(mark)]
+        assert text.startswith(kept) and kept == kept.rstrip()
+        # A cut after a sentence end is spaced from it; a word cut is not.
+        assert (mark == SENTENCE_ELLIPSIS) == kept.endswith((".", "!", "?"))
+        rest = text[len(kept):]
+        # On a boundary: what follows the kept text starts with whitespace — unless the
+        # text had no whitespace to cut on at all.
+        assert rest[:1].isspace() or not any(c.isspace() for c in text[:limit])

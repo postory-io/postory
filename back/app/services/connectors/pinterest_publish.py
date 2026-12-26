@@ -87,6 +87,12 @@ class _Journal:
         except Exception:
             logger.error("Pinterest send journal not written; a retry cannot dedupe", exc_info=True)
 
+    def forget_upload(self) -> None:
+        """The registered video is dead: the next try registers a new one. ``sent_at`` stays."""
+        for name in ("media_id", "upload_url", "upload_parameters", "uploaded"):
+            self.data.pop(name, None)
+        self.save()
+
     def clear(self) -> None:
         try:
             from app.services.task_redis import get_redis
@@ -172,13 +178,14 @@ async def _upload_video(client, db, connection, token: str, journal: _Journal, r
         upload = await client.post(journal.data["upload_url"], data=form, files={"file": handle}, timeout=600.0)
     if upload.status_code >= 300:
         logger.warning("Pinterest video upload refused: %s %s", upload.status_code, upload.text[:300])
+        journal.forget_upload()
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY,
                             detail="Pinterest did not take the video file. Postory tries again.")
     journal.save(uploaded=True)
     return media_id
 
 
-async def _video_ready(client, token: str, media_id: str) -> None:
+async def _video_ready(client, token: str, media_id: str, journal: _Journal) -> None:
     """Wait for ``succeeded``; ``failed`` is terminal, still processing a 502 (retried, media kept)."""
     deadline = time.monotonic() + _VIDEO_POLL_SECONDS
     while True:
@@ -190,6 +197,7 @@ async def _video_ready(client, token: str, media_id: str) -> None:
         if state == "succeeded":
             return
         if state == "failed":
+            journal.forget_upload()
             raise CodedHTTPException(422, detail="Pinterest could not process the video. Pins take MP4, MOV or M4V "
                                      "videos of 4 seconds to 15 minutes.", code="pinterest_video_failed")
         if time.monotonic() >= deadline:
@@ -263,7 +271,7 @@ async def publish_to_pinterest(
     async with httpx.AsyncClient(timeout=60.0) as client:
         if videos:
             media_id = await _upload_video(client, db, connection, token, journal, videos[0].r2_key)
-            await _video_ready(client, token, media_id)
+            await _video_ready(client, token, media_id, journal)
             pin["media_source"] = {"source_type": "video_id", "media_id": media_id, "cover_image_key_frame_time": 0}
         elif len(images) == 1:
             pin["media_source"] = {"source_type": "image_url", "url": generate_presigned_get_url(images[0].r2_key)}

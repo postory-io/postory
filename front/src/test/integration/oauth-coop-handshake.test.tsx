@@ -23,11 +23,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import XCallback from "@/app/[lang]/accounts/x/callback/page";
 import { PlatformConnectModal } from "@/components/connectors/PlatformConnectModal";
 import {
+  CLAIM_WAIT_MS,
   OAUTH_CONNECT_CHANNEL,
   clearOAuthPopupMarker,
   markOAuthPopupOpen,
   readOAuthPopupNonce,
 } from "@/lib/oauthConnectChannel";
+import { CONNECTORS_CHANGED_EVENT } from "@/services/connectors";
 import { postCallbackMessage, stubWindowOpen } from "@/test/fakes/browser";
 import { api } from "@/test/msw/base";
 import { captureRequests } from "@/test/msw/record";
@@ -49,6 +51,7 @@ beforeEach(() => {
   server.use(http.post(api(X_CALLBACK), () => HttpResponse.json({ id: "conn-x" })));
 });
 afterEach(() => {
+  vi.useRealTimers();
   window.close = originalClose;
   clearOAuthPopupMarker(MSG_TYPE);
 });
@@ -71,11 +74,14 @@ async function startXConnect(props: Record<string, unknown> = {}) {
 
 describe("the modal side", () => {
   it("does not call a detached popup a stall — COOP flips `closed` on a live flow", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const { popup } = await startXConnect();
 
     act(() => popup.close());
     // Comfortably longer than the 500 ms poller this replaced.
-    await new Promise((resolve) => setTimeout(resolve, 1_200));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_200);
+    });
 
     expect(screen.queryByTestId("platform-connect-stalled")).not.toBeInTheDocument();
   });
@@ -147,6 +153,33 @@ describe("the modal side", () => {
     await waitFor(() => expect(onConnected).toHaveBeenCalledTimes(1));
     // A replay of a spent code fails at X and reads as "connect is broken".
     expect(await requests.count(X_CALLBACK)).toBe(1);
+    popupSide.close();
+  });
+
+  it.each([
+    ["the one the popup connected, not the network's first", "conn-b", ["conn-b"]],
+    ["none when the list lacks it: the open lists read again", "conn-gone", []],
+  ])("two accounts of the network: %s", async (_case, connectionId, connected) => {
+    const onConnected = vi.fn();
+    const onOpenChange = vi.fn();
+    const changed = vi.fn();
+    window.addEventListener(CONNECTORS_CHANGED_EVENT, changed);
+    server.use(
+      http.get(api("/api/accounts"), () =>
+        HttpResponse.json({ connectors: [{ id: "conn-a", platform: "x" }, { id: "conn-b", platform: "x" }] }),
+      ),
+    );
+    await startXConnect({ onConnected, onOpenChange });
+
+    const popupSide = new BroadcastChannel(OAUTH_CONNECT_CHANNEL);
+    popupSide.postMessage({
+      kind: "done", type: MSG_TYPE, nonce: readOAuthPopupNonce(MSG_TYPE), connection_id: connectionId,
+    });
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    await waitFor(() => expect(connected.length ? onConnected : changed).toHaveBeenCalled());
+    expect(onConnected.mock.calls.map(([connection]) => connection.id)).toEqual(connected);
+    window.removeEventListener(CONNECTORS_CHANGED_EVENT, changed);
     popupSide.close();
   });
 
@@ -240,6 +273,7 @@ describe("the callback page inside a COOP-detached popup", () => {
   });
 
   it("finishes the connect itself when nothing claims it, and says so", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const requests = captureRequests();
     const nonce = markOAuthPopupOpen(MSG_TYPE);
     const openerSide = new BroadcastChannel(OAUTH_CONNECT_CHANNEL);
@@ -248,6 +282,9 @@ describe("the callback page inside a COOP-detached popup", () => {
     setSearchParams({ code: "lonely-code", state: "lonely-state" });
 
     renderWithProviders(<XCallback />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(CLAIM_WAIT_MS);
+    });
 
     await waitFor(async () => expect(await requests.count(X_CALLBACK)).toBe(1), {
       timeout: 5_000,
@@ -255,7 +292,7 @@ describe("the callback page inside a COOP-detached popup", () => {
     // Without this the modal that opened the popup spins until its stall
     // deadline over an account that is already connected.
     await waitFor(() =>
-      expect(heard).toContainEqual({ kind: "done", type: MSG_TYPE, nonce }),
+      expect(heard).toContainEqual({ kind: "done", type: MSG_TYPE, nonce, connection_id: "conn-x" }),
     );
     openerSide.close();
   });

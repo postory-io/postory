@@ -51,6 +51,7 @@ const PRODUCER_ROWS: Array<[string, string, Record<string, unknown>]> = [
   ["webhook_turned_off", "webhook_turned_off", { name: "n8n flow", days: 3 }],
   ["auto_run_issue", "connection_auth", { platform: "Bluesky", handle: "acme.bsky.social" }],
   ["auto_run_issue", "connection_removed", { platform: "YouTube" }],
+  ["repeat_paused", "repeat_paused", {}],
   ["scheduled_reminder", "scheduled_reminder", { scheduled_at: "2026-05-16T09:00:00+00:00", tz: "Europe/Kyiv" }],
   ["auto_run_issue", "auto_run_failure", { tool: "xdata", handle: null, platform: "X", reason: "The run could not be completed.", ending: "retry" }],
 ];
@@ -80,6 +81,20 @@ describe("notificationCopy — a lost connection names the account as its networ
     expect(notificationCopy(page, en)?.body).toMatch(/^Postory can no longer access Reverie\.studio\. /);
     const legacy = row("auto_run_issue", "connection_auth", { platform: "X", handle: "acme" });
     expect(notificationCopy(legacy, en)?.body).toMatch(/^Postory can no longer access @acme\. /);
+  });
+});
+
+describe("notificationCopy — a comment added to a live post that did not go out", () => {
+  it("names the comment and says the post is live, never that the post failed", () => {
+    const say = (params: Record<string, unknown>) => notificationCopy(row("post_failed", "post_failed", {
+      platform: "X", handle: "acme", comment: true, published_part_count: 1, part_count: 2, fix: "republish", ...params,
+    }), en);
+    expect(say({ failure_code: "client_error" })).toEqual({
+      title: "Your comment under a post on @acme (X) wasn't sent",
+      body: "X rejected this comment. Check its text. The post itself is live. You can add the comment again from its menu.",
+    });
+    expect(say({ failure_code: "auth", fix: "reconnect" })?.body).toMatch(/Reconnect the channel, then add the comment again\.$/);
+    expect(say({ failure_code: "some_new_code" })?.body).toMatch(/^The comment didn't go out\. /);
   });
 });
 

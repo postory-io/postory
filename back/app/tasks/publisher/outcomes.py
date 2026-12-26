@@ -49,8 +49,11 @@ def capture_post_published(
     reader never decides by ``error`` text. ``media_count``: how
     many media the send carried (0 = text only; None = unknown).
     """
+    from app.services.publish import added_comment
     from app.services.publish.mcp_authorization import is_mcp_delivery
 
+    if success and added_comment.was_reported(delivery):
+        return  # a comment added to it went out; the post was counted when it did
     analytics_capture(
         distinct_id=user_id,
         event="post_published",
@@ -73,6 +76,7 @@ def capture_post_published(
             "failure_code": None if success else failure_code,
             "media_reason": None if success else media_reason,
             "media_count": media_count,
+            "added_comment": added_comment.was_reported(delivery),
         },
     )
 
@@ -117,8 +121,14 @@ def commit_scheduled_outcome(db, sp, *, success: bool) -> None:
     after the commit cannot lose it. A failed event write never fails the
     status (``webhooks.events.post_outcome``). A published row starts its
     Auto-plug run here too (``plugs.runs.start_for_delivery``)."""
+    from app.services.publish import added_comment
     from app.services.webhooks import events as webhook_events
 
+    if added_comment.is_open(sp):
+        # The post went out and was reported before: only its added comment ends here.
+        added_comment.settle(db, sp, failure_code=sp.failure_code, error=sp.last_error)
+        db.commit()
+        return
     webhook_events.post_outcome_for_scheduled(db, sp, success=success)
     if not success:
         from app.services import x_post_quota
@@ -212,4 +222,5 @@ def notify_scheduled_failure(
         # A thread that failed after some parts went live says how many did.
         published_part_count=int(sp.published_part_count or 0),
         part_count=len(list(sp.resolved_parts or [])),
+        delivery=sp,
     )

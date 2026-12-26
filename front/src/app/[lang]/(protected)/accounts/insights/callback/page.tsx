@@ -37,6 +37,12 @@ export default function ThreadsCallbackPage() {
     const returnPath = consumeOAuthReturnPath() ?? "/settings/channels";
 
     if (error) {
+      // As the connect modal reports it: the backend never sees a denial.
+      captureWhenReady("oauth_connect_failed", {
+        platform: "threads",
+        entry_point: entryPoint,
+        reason: "denied",
+      });
       queueMicrotask(() => setStatus("error"));
       toast.error(intl.formatMessage(CONNECT_TOASTS.denied));
       router.replace(returnPath);
@@ -44,6 +50,11 @@ export default function ThreadsCallbackPage() {
     }
 
     if (!code) {
+      captureWhenReady("oauth_connect_failed", {
+        platform: "threads",
+        entry_point: entryPoint,
+        reason: "no_callback_data",
+      });
       queueMicrotask(() => setStatus("error"));
       toast.error(intl.formatMessage({ id: "accounts.linkedin_callback.no_code", defaultMessage: "No authorization code received" }));
       router.replace(returnPath);
@@ -76,6 +87,12 @@ export default function ThreadsCallbackPage() {
       .catch((err) => {
         const accountConflict = isSocialAccountConflictError(err);
         if (!accountConflict) console.error("Threads connection failed:", err);
+        captureWhenReady("oauth_connect_failed", {
+          platform: "threads",
+          entry_point: entryPoint,
+          reason: accountConflict ? "account_conflict" : "exchange_error",
+          status: err instanceof ApiError ? err.status : undefined,
+        });
         setStatus("error");
         // Same as /accounts/threads/callback: surface the server's reason so
         // a transient "Could not reach Threads" reads as retry-worthy.

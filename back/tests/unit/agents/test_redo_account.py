@@ -13,6 +13,8 @@ from app.agents.graph.pipeline import destination_account
 from app.agents.graph.pipeline.destination_account import (
     apply_destination_account,
     destination_notes,
+    keep_own_accounts,
+    own_pick,
     resolve_destination_account,
 )
 from app.agents.graph.pipeline.regeneration import replacement_slot, settle_regeneration
@@ -85,10 +87,13 @@ def test_redoing_the_chats_own_post_changes_nothing(threads_context):
     assert resolve_char_limit(state, None, content_platform_for_turn(state))[0] == 280
 
 
-def test_a_redo_of_posts_on_two_accounts_keeps_the_chats(threads_context):
+def test_a_redo_of_posts_on_two_accounts_has_no_one_pick_and_keeps_each_ones(threads_context):
+    """Each redone post comes back for its own account, not the chat's main one."""
     state = _x_chat(make_session_post(id="p1", post="a", social_connection_id=THREADS_ONLY),
                     make_session_post(id="p2", post="b", social_connection_id=X1))
     assert resolve_destination_account(state, ["p1", "p2"]) is None
+    keep_own_accounts(state, state["posts"])
+    assert [own_pick(state, n)["id"] for n in (0, 1)] == [THREADS_ONLY, X1]
 
 
 def test_a_network_named_this_turn_still_wins_over_the_posts_account(threads_context):

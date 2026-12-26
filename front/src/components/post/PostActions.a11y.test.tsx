@@ -4,21 +4,20 @@ import { expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { renderWithAuth } from "@/test/render/auth";
 import { aiModelItem } from "@/test/factories/reference";
-import { ContentCard } from "./ContentCard";
+import { CopyTextButton } from "./PostCardQuickBar";
 import { RegenerateControl } from "./RegenerateDropdown";
 import { ThreadAddButton } from "./PostThreadSlot";
 
-it("names Copy, ghost and Add post controls", () => {
+it("names Copy and Add post controls", () => {
   renderWithAuth(
     <TooltipProvider>
-      <ContentCard content="Ready to share" model={null} onGhostChange={vi.fn()} />
+      <CopyTextButton text="Ready to share" />
       <ThreadAddButton isGhost={false} platform="x" disabled={false} onClick={vi.fn()} />
     </TooltipProvider>,
     { referenceData: true },
   );
 
   expect(screen.getByRole("button", { name: "Copy text" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Make this a ghost post" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Add post to thread" })).toBeInTheDocument();
 });
 

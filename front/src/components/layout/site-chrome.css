@@ -172,15 +172,17 @@
 .pf-mnav-item:hover { background: color-mix(in srgb, var(--ink) 3%, transparent); }
 .pf-mnav-item:hover .t { color: var(--spot-text); }
 .pf-mnav-item .t { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 5px; }
-.pf-mnav-item .pf-plat { margin-top: 6px; }
+.pf-mnav-item .pf-plat { margin-top: 6px; gap: 6px !important; } /* all twelve marks on one line */
 .pf-mnav-group:last-child { padding-bottom: 8px; }
-.pf-mnav-end { border-top: 1px solid var(--line); padding: 14px; }
+.pf-mnav-end { display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--line); padding: 14px; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
 .pf-mnav-cta {
-  display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
-  padding: 14px 18px; border: 1px solid var(--spot); border-radius: 12px; background: var(--spot); color: var(--spot-ink);
+  display: flex; align-items: center; justify-content: center; gap: 10px; flex: 1 1 auto; white-space: nowrap;
+  padding: 14px 12px; border: 1px solid var(--spot); border-radius: 12px; background: var(--spot); color: var(--spot-ink);
   font-family: var(--body); font-size: 15px; font-weight: 600; text-decoration: none;
 }
 .pf-mnav-cta:hover { background: var(--brand); border-color: var(--brand); }
+.pf-mnav-cta.quiet { border-color: var(--line2); background: var(--card); color: var(--ink); }
+.pf-mnav-cta.quiet:hover { border-color: color-mix(in srgb, var(--ink) 25%, var(--line2)); background: var(--card); }
 
 /* ── the footer ── */
 .pf-foot { margin-top: 96px; border-top: 1px solid var(--line2); }
@@ -227,7 +229,16 @@
   .pf-foot { margin-top: 64px; }
   .pf-foot .grid > div { padding: 22px var(--gut, 20px) 20px; }
   .pf-foot ul { gap: 0; margin-top: 8px; }
-  .pf-foot ul a { display: block; padding: 8px 0; line-height: 1.25; }
+  .pf-foot ul a { display: block; padding: 11px 0; line-height: 1.25; }
+}
+/* A finger's height for the footer's links, marks and linked titles; a mouse keeps the drawn size. */
+@media (pointer: coarse) {
+  .pf-foot ul { gap: 0; margin-top: 8px; }
+  .pf-foot ul a { display: block; padding: 11px 0; line-height: 1.25; }
+  .pf-foot h3 a, .pf-foot .by a { position: relative; }
+  .pf-foot h3 a::after { content: ""; position: absolute; inset: -12px 0 -8px; }
+  .pf-foot .by { gap: 12px; }
+  .pf-foot .by a::after { content: ""; position: absolute; inset: -7px -6px; }
 }
 
 /* The two directories keep the pen-stroke heads. Ten channels fit in two

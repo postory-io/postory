@@ -80,6 +80,28 @@ def platform_label(platform: Optional[str]) -> str:
 _MEDIA_REASON_COPY = codes.MEDIA_REASON_TEXT
 
 
+#: The reasons that name the account or the platform, never the post: true of a comment as they stand.
+_SAME_FOR_A_COMMENT = frozenset({
+    codes.AUTH, codes.X_REAUTH_REQUIRED, codes.REPLY_PERMISSION, codes.CONNECTION_MISSING,
+    codes.ACCOUNT_RESTRICTED, codes.RETRIES_EXHAUSTED,
+})
+
+
+def _comment_reason(failure_code: Optional[str], label: str) -> str:
+    """Why a comment added to a live post did not go out: nothing here may read as the post's failure."""
+    if failure_code == codes.CLIENT_ERROR:
+        return f"{label} rejected this comment. Check its text."
+    if failure_code == codes.RATE_LIMITED:
+        return f"{label}'s posting limit was reached. Wait a while before you add it again."
+    if failure_code in (codes.AI_APP_NOT_AUTHORIZED, codes.AI_APP_REVOKED):
+        return "The AI app that added this comment may no longer publish."
+    if failure_code == codes.CHANNEL_PAUSED:
+        return "This channel was paused when the comment was due."
+    if failure_code == codes.OUTCOME_UNCONFIRMED:
+        return f"{label} didn't confirm whether the comment went out. Check the post there before you add it again."
+    return "The comment didn't go out."
+
+
 def alert_reason(
     failure_code: Optional[str],
     platform: Optional[str],
@@ -87,6 +109,7 @@ def alert_reason(
     published_part_count: int = 0,
     part_count: int = 0,
     media_reason: Optional[str] = None,
+    comment: bool = False,
 ) -> str:
     """The fixed sentence a failure alert gives as its reason, from the code.
 
@@ -100,6 +123,8 @@ def alert_reason(
     why — worded like the front's notificationCopy.
     """
     label = platform_label(platform)
+    if comment and failure_code not in _SAME_FOR_A_COMMENT:
+        return _comment_reason(failure_code, label)
     if failure_code == codes.CLIENT_ERROR and media_reason in _MEDIA_REASON_COPY:
         reason = _MEDIA_REASON_COPY[media_reason]
     elif failure_code == codes.AUTH:
@@ -151,7 +176,7 @@ def alert_reason(
         reason = codes.CLOUD_TEXT[failure_code]
     else:
         reason = "The post didn't go out."
-    if published_part_count > 0 and part_count > 1:
+    if published_part_count > 0 and part_count > 1 and not comment:
         reason += f" {published_part_count} of {part_count} parts were published."
     return reason
 
@@ -278,6 +303,7 @@ def notify_publish_failure(
     cta_override: Optional[str] = None,
     cta_label: Optional[str] = None,
     media_reason: Optional[str] = None,
+    delivery=None,
 ) -> None:
     """Best-effort terminal-failure alert. Never raises — the publish outcome
     has already been committed by the caller and must not be undone by a
@@ -293,12 +319,21 @@ def notify_publish_failure(
     ``cta_label`` names its button — an override without one sent the user to
     the credits page under an "Open failed post" button.
 
+    ``delivery``: the failed row. When its post had already gone out, what failed is the
+    comment added to it (``publish/added_comment``): the row says so, told once per comment,
+    and no letter goes, for the letter's words are of a post that did not go out.
+
     Out of credits, the email goes only for the first failure on that empty
     balance (``_already_emailed_for_credits``); every other code, each post's.
     """
     try:
+        from app.services.publish import added_comment
+
         platform = (platform or getattr(connection, "platform", None) or "").lower()
         label = platform_label(platform)
+        comment_key = added_comment.alert_key(delivery)
+        comment = comment_key is not None
+        dedup_key = comment_key or dedup_key
         from app.services.networks.registry import shareable_handle
 
         # A YouTube channel is never named in the row or the letter (privacy §14k).
@@ -309,13 +344,20 @@ def notify_publish_failure(
             published_part_count=published_part_count,
             part_count=part_count,
             media_reason=media_reason,
+            comment=comment,
         )
 
         prefix = handle_prefix_of(platform)
         # A reply (the post answers someone: ``reply_to_platform_post_id``, a
         # structured fact) is named one, to whom it answered.
         reply_to = _reply_target(db, user_id, post_id)
-        if reply_to is not None:
+        if comment:
+            title = (
+                f"Your comment under a post on {prefix}{str(handle).lstrip('@')} ({label}) wasn't sent"
+                if handle
+                else f"Your comment under a post on {label} wasn't sent"
+            )
+        elif reply_to is not None:
             title = (
                 f"Your reply to {prefix}{reply_to.lstrip('@')} on {label} didn't send"
                 if reply_to
@@ -325,7 +367,13 @@ def notify_publish_failure(
             title = f"Your post to {prefix}{str(handle).lstrip('@')} ({label}) didn't publish"
         else:
             title = f"Your post to {label} didn't publish"
-        if cta_override:
+        if comment:
+            body = f"{reason} " + (
+                "The post itself is live. Reconnect the account, then add the comment again."
+                if is_auth_error
+                else "The post itself is live. You can add the comment again from its menu."
+            )
+        elif cta_override:
             # An override means the fix is somewhere else and the reason already
             # names it ("Buy credits, then publish this post again."). Appending
             # "fix it and republish" made the body contradict its own button.
@@ -364,7 +412,9 @@ def notify_publish_failure(
             published_part_count=published_part_count,
             part_count=part_count,
             **(
-                {"reply": True, "reply_to": reply_to.lstrip("@") or None}
+                {"comment": True}
+                if comment
+                else {"reply": True, "reply_to": reply_to.lstrip("@") or None}
                 if reply_to is not None
                 else {}
             ),
@@ -387,7 +437,7 @@ def notify_publish_failure(
             data=data,
         )
         # upsert() returns None on the ON CONFLICT path — already alerted.
-        if notif is None or email_told:
+        if notif is None or email_told or comment:
             return
 
         _email_fallback(

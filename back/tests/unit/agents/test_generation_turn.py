@@ -274,13 +274,6 @@ def test_tools_outside_the_list_do_not_run(name, runs):
     assert asyncio.run(rules.guard_tool(tool, {}, SimpleNamespace(state=_turn(generation=None, mcp=False)))) is None
 
 
-def test_the_guard_is_on_the_chat_agent_and_names_real_tools():
-    import app.agents.graph.agent_v2.workflow as workflow
-
-    source = open(workflow.__file__).read()
-    assert "before_tool_callback=guard_tool" in source
-
-
 # ─── the executor's own check ────────────────────────────────────────────────────────────────────────
 def test_an_act_out_of_scope_as_it_runs_is_refused(monkeypatch):
     async def scope(state):

@@ -381,12 +381,6 @@ def test_another_time_another_post_or_a_draft_stays_its_own_slot(monkeypatch):
         assert "deliveries" not in by_id[one] and "accounts" not in by_id[one]
 
 
-def test_the_chip_stacks_a_groups_accounts_and_counts_posts_and_deliveries():
-    card = (Path(C.__file__).parent / "templates" / "calendar.html").read_text()
-    assert "list.slice(0, 3).forEach" in card and "cal-stack" in card
-    assert '" (" + sent + " deliveries)"' in card
-
-
 # --------------------------------------------------------------------------- #
 # (A): a draft dated only by its creation shows its day, no time
 # --------------------------------------------------------------------------- #

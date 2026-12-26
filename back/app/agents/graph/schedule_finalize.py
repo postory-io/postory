@@ -307,6 +307,10 @@ def result_line(state: Any, r: dict, uk: bool) -> str:
     if code == "cancel_requested":
         return ("Пост уже публікується: я попросив зупинити, але він ще може вийти." if uk
                 else "It's already publishing, so I asked to stop it — it may still go out.")
+    if code == "rest_stopped":  # what still waited of a post going out, or already out (``MoreOps.stop_rest``)
+        from app.agents.graph.agent_v2.published_comment import stopped_line
+
+        return stopped_line(params, f"post {n}" if n else "that post")
     if code == "calendar_shown":
         span = _range(state, params, uk)
         s, d, f = int(params.get("scheduled") or 0), int(params.get("drafts") or 0), int(params.get("free_slots") or 0)

@@ -62,7 +62,7 @@ def test_from_session_does_not_copy_a_peers_shadow_media(
     client, db, r2, fake_adk, user, as_user, second_user
 ):
     """A's session post points at B's shadow. The draft is A's to create, but not one
-    byte of B's media may ride along with it."""
+    byte of B's media may ride along with it, nor come back in the answer under A's account."""
     peer_shadow, _ = _peer_shadow_with_media(db, r2, second_user)
     session_post = make_session_post(post="mine", db_post_id=str(peer_shadow.id))
     sid = fake_adk.seed(
@@ -75,6 +75,7 @@ def test_from_session_does_not_copy_a_peers_shadow_media(
     response = _from_session(client, as_user, sid, session_post["id"])
 
     assert response.status_code == 200
+    assert response.json()["post"]["media"] == []
     db.expire_all()
     copied = (
         db.query(PostMedia)
@@ -83,25 +84,6 @@ def test_from_session_does_not_copy_a_peers_shadow_media(
         .all()
     )
     assert copied == []
-
-
-def test_from_session_reports_no_media_on_a_peers_shadow(
-    client, db, r2, fake_adk, user, as_user, second_user
-):
-    """The response mirrors the DB: the new draft comes back with an empty media list,
-    not B's attachment rendered under A's account."""
-    peer_shadow, _ = _peer_shadow_with_media(db, r2, second_user)
-    session_post = make_session_post(post="mine", db_post_id=str(peer_shadow.id))
-    sid = fake_adk.seed(
-        user.id,
-        state=make_session_state(
-            posts=[session_post], selected_post_id=session_post["id"]
-        ),
-    )
-
-    response = _from_session(client, as_user, sid, session_post["id"])
-
-    assert response.json()["post"]["media"] == []
 
 
 def test_from_session_still_copies_the_callers_own_shadow_media(
@@ -162,7 +144,7 @@ def _run_agent_env(monkeypatch, db, *, post_state: dict):
                 content=types.Content(role="model", parts=[types.Part(text="ok")]),
             )
 
-    async def _update(user_id, session_id, delta, *, with_events=True, bypass_busy_queue=False):
+    async def _update(user_id, session_id, delta, *, with_events=True):
         return None
 
     monkeypatch.setattr(agent_runner, "get_session_service", lambda: _Service())
@@ -172,75 +154,40 @@ def _run_agent_env(monkeypatch, db, *, post_state: dict):
     monkeypatch.setattr("app.database.get_db", lambda: iter([_NoCloseSession(db)]))
 
 
-async def test_run_agent_cleanup_leaves_a_peers_shadow_post_alone(
+async def test_run_agent_leaves_shadow_posts_named_in_the_state_alone(
     monkeypatch, db, r2, fake_redis, user, second_user
 ):
-    """`_shadow_posts_to_cleanup` is session state, so the id in it is only ever a
-    claim of ownership. Cleaning up on behalf of A must not delete B's row."""
+    """An id in session state is only ever a claim of ownership. `_thread_shadow_sync`
+    *rewrites* the row it looks up, so a peer id there would be a cross-tenant edit.
+    A stale `_shadow_posts_to_cleanup` deletes nothing, B's or A's own, media included:
+    the agent never deletes a post forever."""
     from app.services.agent_runner import run_agent
 
-    peer_shadow, peer_media = _peer_shadow_with_media(db, r2, second_user)
-    _run_agent_env(
-        monkeypatch,
-        db,
-        post_state={"_shadow_posts_to_cleanup": [str(peer_shadow.id)]},
-    )
-
-    await run_agent("sess-isolation", user.id, "hi")
-
-    db.expire_all()
-    assert db.query(Post).filter(Post.id == peer_shadow.id).first() is not None
-    assert db.query(PostMedia).filter(PostMedia.id == peer_media.id).first() is not None
-
-
-async def test_run_agent_thread_sync_leaves_a_peers_shadow_post_alone(
-    monkeypatch, db, r2, fake_redis, user, second_user
-):
-    """`_thread_shadow_sync` reaches the same lookup and then *rewrites* the row, so a
-    peer id there is a cross-tenant edit rather than a cross-tenant delete."""
-    from app.services.agent_runner import run_agent
-
-    peer_shadow, _ = _peer_shadow_with_media(db, r2, second_user)
+    edited, _ = _peer_shadow_with_media(db, r2, second_user)
+    listed = [_peer_shadow_with_media(db, r2, owner) for owner in (second_user, user)]
     _run_agent_env(
         monkeypatch,
         db,
         post_state={
+            "_shadow_posts_to_cleanup": [str(shadow.id) for shadow, _media in listed],
             "posts": [
                 {
                     "id": "p1",
                     "post": "overwritten",
                     "parts": ["overwritten", "second part"],
                     "created_at": "2026-01-01T00:00:00",
-                    "db_post_id": str(peer_shadow.id),
+                    "db_post_id": str(edited.id),
                 }
             ],
             "_thread_shadow_sync": ["p1"],
         },
     )
+    listed = [(shadow.id, media.id) for shadow, media in listed]
 
     await run_agent("sess-isolation", user.id, "hi")
 
     db.expire_all()
-    survivor = db.query(Post).filter(Post.id == peer_shadow.id).first()
-    assert survivor is not None and survivor.content == "peer draft"
-
-
-async def test_run_agent_never_deletes_the_callers_own_shadow_post(
-    monkeypatch, db, r2, fake_redis, user
-):
-    """The agent never deletes a post forever: a stale
-    `_shadow_posts_to_cleanup` left in a session's state deletes nothing, media included."""
-    from app.services.agent_runner import run_agent
-
-    own_shadow, own_media = _peer_shadow_with_media(db, r2, user)
-    _run_agent_env(
-        monkeypatch,
-        db,
-        post_state={"_shadow_posts_to_cleanup": [str(own_shadow.id)]},
-    )
-
-    await run_agent("sess-isolation", user.id, "hi")
-
-    db.expire_all()
-    assert db.query(Post).filter(Post.id == own_shadow.id).first() is not None
-    assert db.query(PostMedia).filter(PostMedia.id == own_media.id).first() is not None
+    assert db.get(Post, edited.id).content == "peer draft"
+    for shadow_id, media_id in listed:
+        assert db.get(Post, shadow_id) is not None
+        assert db.get(PostMedia, media_id) is not None

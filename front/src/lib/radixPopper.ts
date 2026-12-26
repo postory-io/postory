@@ -33,6 +33,8 @@ export function shouldPreventOverlayDismiss(event: Event): boolean {
   const detailTarget = (event as CustomEvent<{ originalEvent?: Event }>).detail
     ?.originalEvent?.target
   const target = (detailTarget ?? event.target) as Element | null
+  // A message's own Retry or X is no click outside the window it is about.
+  if (target instanceof Element && target.closest("[data-sonner-toaster]")) return true
   if (target instanceof Element && target.closest(RADIX_POPPER_SELECTOR)) {
     return !isTooltip(target.closest(RADIX_POPPER_SELECTOR) as Element)
   }

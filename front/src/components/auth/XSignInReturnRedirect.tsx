@@ -19,7 +19,7 @@ const isOwnPath = (pathname: string) =>
 
 /**
  * Back from x.com can land on the page the visitor opened /register from (iOS
- * Safari: the blog article, ~9 of 22 iOS X sign-up Backs),
+ * Safari: often the article they read before signing up),
  * never on /register, so `useXSignInReturn` never reads the same-tab marker and
  * the return help (sign in to X first, Google, email) is never shown. The
  * marker sits in this tab's sessionStorage on any page: when an X sign-in's

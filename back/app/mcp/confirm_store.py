@@ -8,7 +8,8 @@ spendable, chosen by ``users.mcp_require_browser_approval`` at preflight:
   API can atomically move pending -> approved/denied;
 * **chat** (setting off, the default) — ``mint_chat_approved`` stores the record
   already ``approved`` with ``approved_via: "chat"`` and no proposal ID, so there
-  is no approval page to reach. The agent must get the user's yes in its chat;
+  is no approval page to reach. The user's ask, theirs in the chat or in a task
+  they scheduled, is the yes;
   ``publish_ops.verify_token`` refuses such a record if the setting is on by the
   time it is spent.
 
@@ -37,10 +38,8 @@ from app.services.publish.preflight import fingerprint_for  # noqa: F401
 
 logger = logging.getLogger(__name__)
 CONFIRM_TTL_SECONDS = 600
-#: Public preview status. The chat-trusted token is spendable internally, but
-#: no human has approved the returned preview yet.
-NEEDS_CHAT_YES = "needs_chat_yes"
-#: The preview status of an API key's publish or reply: there is no yes to wait for.
+#: The preview status of a publish or reply with no approval page: the user's ask is
+#: the yes. Was ``needs_chat_yes`` in an AI app.
 NOT_REQUIRED = "not_required"
 _PREFIX = "mcp:publish:confirm:"
 _PROPOSAL_PREFIX = "mcp:publish:proposal:"

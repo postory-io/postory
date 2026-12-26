@@ -51,7 +51,7 @@ export function PostStatsPanel({
           type="button"
           onClick={onBack}
           aria-label={intl.formatMessage({ id: "calendar.card_menu.back", defaultMessage: "Back" })}
-          className="grid size-6 place-items-center text-foreground-tertiary hover:text-foreground"
+          className="tap-target grid size-6 place-items-center text-foreground-tertiary pointer-coarse:size-9 hover:text-foreground"
         >
           <ArrowLeft className="size-3.5" />
         </button>
@@ -71,7 +71,7 @@ export function PostStatsPanel({
       <Link
         // The delivery's own channel: /analytics auto-refreshes (1 credit) the one on screen.
         href={connectionId ? `/analytics?account=${encodeURIComponent(connectionId)}` : "/analytics"}
-        className="inline-flex items-center gap-1 text-xs text-spot-text hover:underline"
+        className="tap-target inline-flex items-center gap-1 text-xs text-spot-text hover:underline"
         data-testid="post-stats-analytics-link"
       >
         <ChartLine className="size-3" aria-hidden />
@@ -99,7 +99,7 @@ function StatsBody({ stats, connectionId }: { stats: DeliveryStats; connectionId
           <Link
             href={`/accounts/${encodeURIComponent(connectionId)}/data`}
             data-testid="post-stats-refresh-link"
-            className="inline-flex items-center gap-1 text-xs text-spot-text hover:underline"
+            className="tap-target inline-flex items-center gap-1 text-xs text-spot-text hover:underline"
           >
             <RefreshCw className="size-3" aria-hidden />
             {intl.formatMessage({ id: "calendar.post_stats.open_data", defaultMessage: "Channel data" })}

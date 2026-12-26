@@ -15,8 +15,8 @@ Scope is deliberately narrow to avoid wasted (and, for X, *billable*) API calls:
     URLs don't time-expire, so there's nothing to keep alive on a schedule.
     Every X `GET /2/users` is billed, so X profile/counts are refreshed only on
     connect, analyzer runs (~30d), and manual refresh — never here. A
-    revoked X token is still caught on those paths (run_x_background_analysis →
-    XTokenRevoked, and publish 401).
+    revoked X token is still caught on those paths (the connect run in
+    x_data/never_posted.py → XTokenRevoked, and publish 401).
   - Only **Threads/Instagram/Facebook Pages/LinkedIn** are swept (their calls are
     free), at most once per `_PLATFORM_CADENCE_DAYS` (a Meta avatar: when its link
     is about to expire), and only for connections whose owner is active

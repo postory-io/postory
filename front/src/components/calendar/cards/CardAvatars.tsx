@@ -1,4 +1,6 @@
 "use client";
+import type { ReactElement } from "react";
+
 import { UserX } from "lucide-react";
 import { useIntl } from "react-intl";
 import { PlatformAvatar } from "@/components/ui/platform-avatar";
@@ -23,6 +25,32 @@ export type AvatarRow = Pick<
 const MAX_STACK = 3;
 /** First on top (a wider card stacks up to five). */
 const Z_STACK = ["z-[5]", "z-[4]", "z-[3]", "z-[2]", "z-[1]"];
+
+/** The accounts' hint: each on its own line, its network's logo then its name. */
+function AccountsHint({ rows, children }: { rows: AvatarRow[]; children: ReactElement }) {
+  const list = (
+    <ul data-testid="card-account-list" className="flex flex-col gap-1.5">
+      {rows.map((r) => (
+        <li key={r.id} className="flex items-center gap-2">
+          {/* One width for every logo (YouTube's is wider), so the names line up. */}
+          <span className="grid w-[18px] shrink-0 place-items-center">
+            <PlatformBadge platform={r.socialConnectionPlatform} size={16} fallback={<NeutralPlatformBadge size={16} />} />
+          </span>
+          <span className="min-w-0 leading-snug">
+            {atHandle(r.socialConnectionUsername, r.socialConnectionPlatform, r.socialConnectionDisplayName)}
+            <span className="sr-only"> · {platformLabel(r.socialConnectionPlatform)}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    // On a menu's surface: the logos are drawn for it (a black one is lost on the plain bubble).
+    <Hint content={rows.length > 0 ? list : null} tapToOpen={false} className="border border-line2 bg-card text-card-foreground">
+      {children}
+    </Hint>
+  );
+}
 
 /**
  * The accounts a card posts as: each one's avatar with its network badge
@@ -69,12 +97,8 @@ export function CardAvatars({
   }
   const shown = withAccount.slice(0, max);
   const more = withAccount.length - shown.length + extra;
-  // "@handle · X/Twitter" per account, on hover of the stack.
-  const names = withAccount
-    .map((r) => `${atHandle(r.socialConnectionUsername, r.socialConnectionPlatform, r.socialConnectionDisplayName)} · ${platformLabel(r.socialConnectionPlatform)}`)
-    .join(", ");
   return (
-    <Hint content={names} tapToOpen={false}>
+    <AccountsHint rows={withAccount}>
       <span data-testid="card-avatars" className={cn("isolate inline-flex shrink-0 items-center", vertical && "flex-col gap-1", className)}>
         {shown.map((r, i) => (
           <PlatformAvatar
@@ -102,7 +126,7 @@ export function CardAvatars({
           </span>
         )}
       </span>
-    </Hint>
+    </AccountsHint>
   );
 }
 
@@ -153,7 +177,7 @@ export function CardNetworks({
     .map((r) => `${atHandle(r.socialConnectionUsername, r.socialConnectionPlatform, r.socialConnectionDisplayName)} · ${platformLabel(r.socialConnectionPlatform)}`)
     .join(", ");
   return (
-    <Hint content={names} tapToOpen={false}>
+    <AccountsHint rows={withAccount}>
       <span data-testid="card-networks" aria-label={names} role="img" className={cn("inline-flex min-w-0 shrink-0 items-center gap-1", className)}>
         {shown.map((p) => (
           <PlatformBadge
@@ -174,6 +198,6 @@ export function CardNetworks({
           </span>
         )}
       </span>
-    </Hint>
+    </AccountsHint>
   );
 }

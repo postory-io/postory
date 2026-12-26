@@ -47,13 +47,12 @@ from tests.unit.mcp._caller import as_caller
 pytestmark = pytest.mark.db
 
 _AT = datetime(2026, 1, 1, tzinfo=timezone.utc)
-_NOW = datetime.now(timezone.utc)
 
 
 def _post(db, conn, days_ago: int, text: str, likes: int = 0):
     db.add(XImportedPost(
         user_id=conn.user_id, social_connection_id=conn.id,
-        platform_post_id=f"p{uuid4().hex[:10]}", text=text, posted_at=_NOW - timedelta(days=days_ago),
+        platform_post_id=f"p{uuid4().hex[:10]}", text=text, posted_at=datetime.now(timezone.utc) - timedelta(days=days_ago),
         permalink=f"https://example.invalid/{uuid4().hex[:8]}", likes=likes,
     ))
 
@@ -61,7 +60,7 @@ def _post(db, conn, days_ago: int, text: str, likes: int = 0):
 def _reply(db, conn, days_ago: int, text: str):
     db.add(XImportedReply(
         user_id=conn.user_id, social_connection_id=conn.id,
-        platform_post_id=f"r{uuid4().hex[:10]}", text=text, posted_at=_NOW - timedelta(days=days_ago),
+        platform_post_id=f"r{uuid4().hex[:10]}", text=text, posted_at=datetime.now(timezone.utc) - timedelta(days=days_ago),
         parent_post_id=f"parent{days_ago}", parent_text="the post answered",
     ))
 
@@ -190,7 +189,7 @@ async def test_the_stale_hint_is_said_once_not_per_account(db, fake_redis, trio,
 
 def _counts_reread(db, conn, hours_ago: int) -> XImportRun:
     """A landed refresh whose posts walk re-read the latest posts' counts."""
-    at = _NOW - timedelta(hours=hours_ago)
+    at = datetime.now(timezone.utc) - timedelta(hours=hours_ago)
     run = XImportRun(
         user_id=conn.user_id, social_connection_id=conn.id, requested_posts=0, requested_replies=0,
         kind="refresh", trigger="user", status="completed", created_at=at, started_at=at, completed_at=at,

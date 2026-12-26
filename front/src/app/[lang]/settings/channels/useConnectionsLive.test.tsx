@@ -17,7 +17,7 @@ import { fireToastAction } from "@/test/fakes/toast";
 import { IntlWrapper } from "@/test/render/providers";
 import { mockRouter } from "@/test/setup";
 
-import { MAX_ACTIVE_POLL_MS } from "@/hooks/useAccountDataRun";
+import { MAX_ACTIVE_POLL_MS } from "@/lib/pollCeiling";
 import type { AccountDataApi } from "@/services/accountData";
 import { makeXConnector } from "@/test/factories/connectors";
 import { advance, freezeAt } from "@/test/support/time";
@@ -35,7 +35,7 @@ vi.mock("@/contexts/CalendarGateContext", () => ({
   useOptionalCalendarGate: () => ({ refreshUsage }),
 }));
 
-import { useConnectionsLive } from "./useConnectionsLive";
+import { TRAINING_TOAST_ID, useConnectionsLive } from "./useConnectionsLive";
 
 const CONNECTION_ID = "conn-live-1";
 
@@ -270,6 +270,50 @@ describe("useConnectionsLive — the first import's next step", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
     const options = (toast.success as Mock).mock.calls.at(-1)?.[1];
     expect(options?.action).toBeUndefined();
+  });
+});
+
+describe("useConnectionsLive — the analysis toast", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  function analyse(processing_status: ConnectorResponse["processing_status"]) {
+    const row = (status: ConnectorResponse["processing_status"]) =>
+      makeXConnector({ id: CONNECTION_ID, processing_status: status });
+    const { rerender } = renderHook(
+      ({ connections }: { connections: ConnectorResponse[] }) =>
+        useConnectionsLive({ connections, reload: vi.fn() }),
+      { initialProps: { connections: [row("processing")] }, wrapper: IntlWrapper },
+    );
+    return () => rerender({ connections: [row(processing_status)] });
+  }
+
+  it("goes when the analysis fails: the card says Error, nothing else", async () => {
+    const { toast } = await import("sonner");
+    const settle = analyse("error");
+    expect(toast.loading).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ id: TRAINING_TOAST_ID }));
+    vi.mocked(toast.dismiss).mockClear();
+    settle();
+    expect(toast.dismiss).toHaveBeenCalledWith(TRAINING_TOAST_ID);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("still says the posts are analysed when it completes", async () => {
+    const { toast } = await import("sonner");
+    analyse("completed")();
+    expect(toast.dismiss).toHaveBeenCalledWith(TRAINING_TOAST_ID);
+    expect(toast.success).toHaveBeenCalledOnce();
+  });
+
+  it("a list with nothing being analysed takes down a toast a connect left", async () => {
+    const { toast } = await import("sonner");
+    renderHook(
+      () => useConnectionsLive({ connections: [makeXConnector({ id: CONNECTION_ID })], reload: vi.fn() }),
+      { wrapper: IntlWrapper },
+    );
+    expect(toast.dismiss).toHaveBeenCalledWith(TRAINING_TOAST_ID);
   });
 });
 

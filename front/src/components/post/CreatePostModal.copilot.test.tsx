@@ -14,7 +14,7 @@ import { api } from "@/test/msw/base"
 import { captureRequests } from "@/test/msw/record"
 import { server } from "@/test/msw/server"
 import { renderWith } from "@/test/render/providers"
-import { screen, userEvent, waitFor } from "@/test/render"
+import { fireEvent, screen, userEvent, waitFor } from "@/test/render"
 import type { AssistantEditResponse } from "@/services/assistant"
 import type { ConnectorResponse } from "@/types/connector"
 import type { Post } from "@/types/post"
@@ -97,7 +97,7 @@ describe("composer copilot", () => {
     }))
 
     await user.click(screen.getByRole("button", { name: "AI assistant" }))
-    await user.type(screen.getByPlaceholderText("Ask the assistant…"), "fix grammar")
+    fireEvent.change(screen.getByPlaceholderText("Ask the assistant…"), { target: { value: "fix grammar" } })
     await user.click(screen.getByRole("button", { name: "Send" }))
 
     const body = await sentBody(requests)
@@ -190,7 +190,7 @@ describe("composer copilot", () => {
     const second = await screen.findByDisplayValue("Part two, fixed.")
     expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument()
 
-    await user.type(second, " Mine.")
+    fireEvent.change(second, { target: { value: "Part two, fixed. Mine." } })
     await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument())
     expect(screen.getByDisplayValue("Part two, fixed. Mine.")).toBeInTheDocument()
   })

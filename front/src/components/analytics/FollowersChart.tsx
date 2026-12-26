@@ -88,7 +88,7 @@ export function FollowersChart({ overview }: { overview: AnalyticsOverview }) {
     const axisWidth = Math.max(52, 8 + 7 * Math.max(...tickText.map((l) => l.length)));
     body = (
       <div className="px-3 pb-4">
-        <ChartContainer config={config} className="aspect-auto h-[220px] w-full">
+        <ChartContainer config={config} className="aspect-auto h-[220px] w-full pointer-coarse:[&_.recharts-layer]:outline-none">
           <LineChart data={points} margin={{ left: 4, right: 12, top: 8, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--line)" />
             <XAxis

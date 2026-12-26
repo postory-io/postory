@@ -3,6 +3,7 @@ import { useIntl } from "react-intl"
 import { eligibleMultiPublishConnectors } from "@/components/post/scheduleAccountAvailability"
 import { requiresReconnectForAutoPublish } from "@/components/post/scheduleAccountAvailability"
 import { publishNowTakes } from "@/components/post/composerScheduleDiff"
+import type { PublishOutcome } from "@/components/post/useComposerPublish"
 import type { ComposerFooterStage } from "@/components/post/composerContext"
 import { useCancelSchedule } from "@/components/calendar/cards/useCancelSchedule"
 
@@ -23,22 +24,22 @@ export interface SplitAction {
  * posting slots off), Save draft and, on a saved post still going out, Cancel
  * schedule. With a Publish now
  * intent the primary is Publish now… and Schedule takes its place here.
- * Publish now's move is held until the confirm: its Not now (or a guard that
- * stops it) puts the prior plan back.
+ * Publish now's move is held until the server takes it: the confirm's Not now,
+ * a guard that stops it or a refusal puts the prior plan back.
  */
 export function useComposerSplitActions(ctx: ComposerFooterStage) {
   const { formatMessage } = useIntl()
   const {
-    isBusy, contentValid, mediaIsUploading, existingRows, connectors, variantConnectionIds,
-    planResolved, selectedPublishAccounts, setSelectedPublishAccounts,
+    isBusy, contentValid, mediaIsUploading, existingRows, connectors, postConnectionIds, variantConnectionIds,
+    planResolved, schedules, selectedPublishAccounts, setSelectedPublishAccounts,
     selectedScheduleAccounts, setSelectedScheduleAccounts, hasPendingEdits, setHasPendingEdits,
-    handlePublishClick, handleAddToQueue, canQueue, queueAllowed, isPublishConfirmOpen, publishIntent,
+    handlePublishClick, handleAddToQueue, canQueue, queueAllowed, publishIntent,
     scheduleLabel, scheduleDisabled, handleSchedule, saveDraftLabel, handleSaveDraft,
-    handleAddToDrafts, addToDraftsMode, primaryButton, heldPostAccounts, setHeldPostAccounts,
-    initialPost, onScheduledChange, resetState, onOpenChange, isEditMode, handleArchiveClick, issues, repeatUnknown,
+    primaryButton, heldPostAccounts, setHeldPostAccounts,
+    open, initialPost, onScheduledChange, resetState, onOpenChange, isEditMode, handleArchiveClick, issues, repeatUnknown,
   } = ctx
   const publishPendingRef = useRef(false)
-  // The plan before Publish now moved it, until the confirm settles.
+  // The plan before Publish now moved it, until the publish is accepted.
   const priorPlanRef = useRef<{
     publish: Set<string>; schedule: Set<string>; held: Set<string>; pending: boolean
   } | null>(null)
@@ -59,10 +60,10 @@ export function useComposerSplitActions(ctx: ComposerFooterStage) {
       .map((connector) => connector.id),
   )
   // The ticked channels that can publish now (never the post's primary account
-  // in their place, never one it already went to). One scheduled goes out now
-  // instead: the server cancels its schedule with the publish.
+  // in their place, one it already went to only when picked again). One scheduled
+  // goes out now instead: the server cancels its schedule with the publish.
   const publishIds = [...variantConnectionIds].filter((id) =>
-    publishable.has(id) && !heldPostAccounts.has(id) && publishNowTakes(existingRows[id]))
+    publishable.has(id) && publishNowTakes(existingRows[id], schedules[id]))
 
   const handlePublishNowInstead = () => {
     if (!planResolved) return
@@ -80,8 +81,9 @@ export function useComposerSplitActions(ctx: ComposerFooterStage) {
     }
     setHasPendingEdits(true)
     // A ticked channel Publish now can't send to (one that needs a reconnect)
-    // stays an account of the post, its schedule too: the save before the dispatch keeps it.
-    const left = [...variantConnectionIds].filter((id) => !publishIds.includes(id))
+    // stays an account of the post, its schedule too, as one it already went to does: the save before
+    // the dispatch keeps it.
+    const left = [...postConnectionIds].filter((id) => !publishIds.includes(id))
     if (left.length > 0) setHeldPostAccounts(new Set([...heldPostAccounts, ...left]))
     setSelectedScheduleAccounts(new Set())
     publishPendingRef.current = true
@@ -97,10 +99,22 @@ export function useComposerSplitActions(ctx: ComposerFooterStage) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedPublishAccounts])
 
-  // A confirm that closed any other way (published, failed) keeps its plan.
-  useEffect(() => {
-    if (!isPublishConfirmOpen && !publishPendingRef.current) priorPlanRef.current = null
-  }, [isPublishConfirmOpen])
+  // Another opening, or another post in it, never gets this one's plan back.
+  const postId = initialPost?.id ?? null
+  useEffect(() => { priorPlanRef.current = null }, [open, postId])
+
+  /**
+   * The confirm's Publish now. A refused one leaves the composer open, so its plan
+   * goes back: left empty, the next Update would remove the scheduled deliveries.
+   */
+  const handleConfirmDelivery = async (): Promise<PublishOutcome> => {
+    const prior = priorPlanRef.current
+    const outcome = await ctx.handleConfirmDelivery()
+    if (priorPlanRef.current !== prior) return outcome
+    if (outcome === "refused") restorePriorPlan()
+    else if (outcome === "accepted") priorPlanRef.current = null
+    return outcome
+  }
 
   /** The confirm's own Not now / Escape: the plan goes back as it was. */
   const cancelPublishConfirm = () => {
@@ -110,7 +124,6 @@ export function useComposerSplitActions(ctx: ComposerFooterStage) {
   // "Cancel schedule": every pending delivery of a saved post stops and it
   // returns to Drafts at the same time (the calendar card's act, one name). Only
   // while something still goes out; the composer closes on the server's answer.
-  const postId = initialPost?.id ?? null
   const canCancelSchedule = !!postId &&
     Object.values(existingRows).some((row) => row.status === "pending" || row.status === "reminded")
   const cancelSchedule = useCancelSchedule({
@@ -146,7 +159,7 @@ export function useComposerSplitActions(ctx: ComposerFooterStage) {
     {
       key: "draft",
       label: saveDraftLabel,
-      onSelect: () => { void (addToDraftsMode ? handleAddToDrafts() : handleSaveDraft()) },
+      onSelect: () => { void handleSaveDraft() },
       disabled: isBusy || mediaIsUploading || !contentValid,
     },
     ...(canCancelSchedule ? [{
@@ -169,5 +182,5 @@ export function useComposerSplitActions(ctx: ComposerFooterStage) {
     ? { label: publishLabel, handler: handlePublishNowInstead, disabled: publishDisabled, reason: primaryButton.reason }
     : primaryButton
 
-  return { splitActions, cancelPublishConfirm, primary, canCancelSchedule, cancelSchedule, startCancelSchedule }
+  return { splitActions, handleConfirmDelivery, cancelPublishConfirm, primary, canCancelSchedule, cancelSchedule, startCancelSchedule }
 }

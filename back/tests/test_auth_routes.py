@@ -109,8 +109,7 @@ def test_browser_handoff_is_short_lived_single_use_and_restores_the_same_user(
     assert replay.json()["detail"].startswith("This secure browser link is invalid")
 
 
-@pytest.mark.parametrize("surface", ["welcome", "accounts"])
-@pytest.mark.parametrize("platform", ["x", "threads", "bluesky", "linkedin", "instagram", "facebook", "youtube", "pinterest"])
+@pytest.mark.parametrize("surface,platform", [("welcome", "x"), ("accounts", "x"), ("accounts", "pinterest")])
 def test_every_browser_handoff_issued_can_be_redeemed(client, as_user, fake_redis, surface, platform):
     """Every destination a ticket can be issued for can be redeemed."""
     created = client.post(

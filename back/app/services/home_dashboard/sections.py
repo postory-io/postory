@@ -39,7 +39,7 @@ def accounts_section(
     """
     if connections is None:
         connections = connections_for_list(db, user.id)
-    # A channel paused until paid for is not in ``connections``,
+    # A channel paused past the plan's channels is not in ``connections``,
     # so no row here is ever ``suspended``; the strip counts paused ones apart.
     return [
         HomeAttentionAccount(

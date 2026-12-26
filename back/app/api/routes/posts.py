@@ -41,6 +41,7 @@ from app.schemas.post import (
 # that needs it imports it locally. See app/services/__init__.py.
 from app.services.access import require_write_access
 from app.services.adk_session import get_session
+from app.services.loop_safe_locks import run_off_loop
 from app.services.session_edit_lease import async_session_edit_lease
 from app.services.posts.created_event import capture_post_created
 from app.services.posts.duplicate import capture_duplicated
@@ -71,10 +72,9 @@ from app.services.posts import (
 
 logger = logging.getLogger(__name__)
 
-from app.api.routes import post_chat_links, posts_tiktok, tiktok_media
+from app.api.routes import post_chat_links, tiktok_media
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
-router.include_router(posts_tiktok.router)
 router.include_router(post_chat_links.router)
 router.include_router(tiktok_media.router)
 CurrentUser = Annotated[User, Depends(get_current_active_user)]
@@ -247,6 +247,8 @@ async def update_post(
     """
     # The docstring above is the published OpenAPI description — it stays here
     # verbatim even though the logic moved, or the contract diff loses it.
+    # The save waits for the post's row lock: off the loop, or a second save of the
+    # same post would freeze the worker that must close the first (loop_safe_locks).
     if session_id is not None:
         session = await get_session(current_user.id, session_id)
         if not session or not any(
@@ -255,10 +257,12 @@ async def update_post(
         ):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session post not found")
         async with async_session_edit_lease(current_user.id, session_id):
-            post, connection = posts_service.update_post(db, current_user, post_id, data, owner_edit=True)
+            post, connection = await run_off_loop(
+                posts_service.update_post, db, current_user, post_id, data, owner_edit=True)
     else:
         # The owner's own save: its MCP-frozen deliveries send this version.
-        post, connection = posts_service.update_post(db, current_user, post_id, data, owner_edit=True)
+        post, connection = await run_off_loop(
+            posts_service.update_post, db, current_user, post_id, data, owner_edit=True)
     return _hydrate(db, post, connection)
 
 

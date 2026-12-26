@@ -44,7 +44,7 @@ export function HeldImageChip({ turn, edited, elementPhotos, checking, refusal, 
         data-testid="held-image-chip-drop"
         aria-label={intl.formatMessage({ id: "chat.image.held_drop", defaultMessage: "Send as a message instead" })}
         onClick={onDrop}
-        className="rounded p-0.5 hover:bg-panel hover:text-ink"
+        className="tap-target rounded p-0.5 hover:bg-panel hover:text-ink"
       >
         <X className="size-3" aria-hidden />
       </button>

@@ -70,7 +70,7 @@ describe("local subscription opt-in", () => {
     expect(screen.getAllByRole("switch").map((s) => s.getAttribute("aria-label"))).toEqual([
       "Claude", "Codex", "Grok",
     ]);
-    expect(screen.getByRole("switch", { name: "Grok" })).toHaveAccessibleDescription("Grok Imagine pictures and video.");
+    expect(screen.getByRole("switch", { name: "Grok" })).toHaveAccessibleDescription(/^Chat, post writing, Grok Imagine pictures and video/);
     const grok = screen.getByRole("switch", { name: "Grok" });
     await userEvent.click(grok);
     await waitFor(() => expect(grok).toBeChecked());

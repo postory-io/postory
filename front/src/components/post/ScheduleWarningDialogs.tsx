@@ -25,6 +25,8 @@ interface ArchiveScheduleWarningProps {
   onOpenChange: (open: boolean) => void
   scheduledCount: number
   publishingCount?: number
+  /** Said after the description (the composer's unsaved edits). */
+  note?: string | null
   onArchiveAndCancel: () => void
   isLoading: boolean
 }
@@ -34,6 +36,7 @@ export function ArchiveScheduleWarning({
   onOpenChange,
   scheduledCount,
   publishingCount = 0,
+  note,
   onArchiveAndCancel,
   isLoading,
 }: ArchiveScheduleWarningProps) {
@@ -59,6 +62,7 @@ export function ArchiveScheduleWarning({
                 },
                 { count: scheduledCount },
               )}
+            {note ? ` ${note}` : ""}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="!flex-col gap-2">

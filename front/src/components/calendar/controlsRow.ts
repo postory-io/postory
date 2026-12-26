@@ -9,7 +9,7 @@ export const ROW_BOX_CLASS = "inline-flex h-9 shrink-0 items-center rounded-lg b
 /** One segment of a bordered switch (Day | Week | Month, the list's tabs, Calendar | List): the open one filled. */
 export function rowSegmentClass(active: boolean): string {
   return [
-    "inline-flex h-full items-center justify-center gap-1 rounded-md px-3 text-xs font-medium transition-colors",
+    "tap-target inline-flex h-full items-center justify-center gap-1 rounded-md px-3 text-xs font-medium transition-colors",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     active ? "bg-muted text-foreground" : "text-foreground-tertiary hover:bg-muted/50 hover:text-foreground",
   ].join(" ");

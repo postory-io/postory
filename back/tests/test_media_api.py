@@ -104,24 +104,13 @@ def test_studio_media_mutations_refuse_while_agent_owns_slot(
     assert len(_rows(db, post)) == before_count
 
 
-def test_second_upload_takes_next_position(client, db, user, as_user, r2):
-    """Position is max(existing)+1 so the composer's ordering is stable."""
-    post = make_post(db, user, status="draft")
-    client.post(_upload_url(post.id), json=_body(), headers=as_user)
-
-    resp = client.post(_upload_url(post.id), json=_body(), headers=as_user)
-
-    assert resp.status_code == 200
-    positions = sorted(m.position for m in _rows(db, post))
-    assert positions == [0, 1]
-
-
 def test_position_is_max_plus_one_never_reuses_a_freed_slot(client, db, user, as_user, r2):
-    """Delete position 0, upload again → the new row is max+1, not the reused 0.
+    """A second upload is 1; delete position 0, upload again → the new row is max+1, not the reused 0.
     A reused index would silently reorder a user's carousel."""
     post = make_post(db, user, status="draft")
     a = client.post(_upload_url(post.id), json=_body(), headers=as_user).json()
-    client.post(_upload_url(post.id), json=_body(), headers=as_user)  # position 1
+    client.post(_upload_url(post.id), json=_body(), headers=as_user)
+    assert sorted(m.position for m in _rows(db, post)) == [0, 1]
     client.delete(f"/api/posts/{post.id}/media/{a['media_id']}", headers=as_user)
 
     resp = client.post(_upload_url(post.id), json=_body(), headers=as_user)
@@ -320,9 +309,3 @@ def test_removed_rows_do_not_count_toward_ceiling(client, db, user, as_user, r2)
 # --------------------------------------------------------------------------- #
 # Auth
 # --------------------------------------------------------------------------- #
-def test_upload_without_token_is_401(client, db, user, r2):
-    """No Bearer → 401 and no row (auth runs before the handler)."""
-    post = make_post(db, user, status="draft")
-    resp = client.post(_upload_url(post.id), json=_body())
-    assert resp.status_code == 401
-    assert _rows(db, post) == []

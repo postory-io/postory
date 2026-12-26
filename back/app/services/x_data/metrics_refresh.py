@@ -1,21 +1,16 @@
 """The metrics refresh: re-read the last N days of posts, rewrite only their counts.
 
 An archive row's likes, replies, reposts, quotes and views are a snapshot taken
-when the row was saved (``metrics_as_of``), and an ``update`` never revisits a
-row it already holds — it stops at the first page of known items. So "how did
-my posts do this week" was answered from counts taken minutes after each post
-went out. This is the one walk that goes back for them.
+when the row was saved (``metrics_as_of``). Without a re-read "how did my posts do this
+week" would be answered from counts taken minutes after each post went out. The
+refresh's posts walk goes back for them.
 
-**What it is.** An ``update`` run — same hold, same gates, same landing — whose
-``result_json`` carries :data:`METRICS_KEY` (the number of days). The key is
-the whole switch: ``execute._execute`` reads it with :func:`window_start` and
-walks each content stream from the head with
+**What it is.** ``execute._execute`` walks the posts from the head
+(``walk._walk_stream`` with ``window_since``) with
 
-* no overlap stop — a page of known rows is exactly what it came for;
 * a window stop (``window_end``) at the first page whose newest item is past
   the window, keeping only the items inside it on every page (:func:`in_window`);
-* the ``update`` ceiling from the hold as its ``max_seen`` budget, so a small
-  balance shortens the walk rather than refusing it;
+* the refresh's post cap as its ``max_seen`` budget;
 * a metrics-only ``DO UPDATE`` (:func:`metrics_set`).
 
 **Only the metric columns change** on an authoritative row: the five counts,
@@ -39,7 +34,7 @@ counts take the fresh value — an unlike or a deleted reply really lowers them.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Optional
 
 from sqlalchemy import case, func
@@ -47,7 +42,8 @@ from sqlalchemy import case, func
 from .classify import CONTENT_STREAMS, parse_ts
 from .placeholders import METRIC_KEYS, upgradable_clause
 
-#: The ``result_json`` key that makes an ``update`` run a metrics refresh.
+#: The ``result_json`` key of an old ``update`` run that was a metrics refresh
+#: (retired; read back for its receipt).
 METRICS_KEY = "metrics_days"
 MIN_DAYS, MAX_DAYS, DEFAULT_DAYS = 1, 90, 7
 #: The per-stream ``result_json`` key the walk records re-read rows under.
@@ -62,14 +58,6 @@ def metrics_days(result_json) -> Optional[int]:
     if isinstance(days, bool) or not isinstance(days, int):
         return None
     return max(MIN_DAYS, min(MAX_DAYS, days))
-
-
-def window_start(run, now: Optional[datetime] = None) -> Optional[datetime]:
-    """Oldest ``posted_at`` a metrics run re-reads; None when ``run`` is not one."""
-    days = metrics_days(getattr(run, "result_json", None))
-    if days is None:
-        return None
-    return (now or datetime.now(timezone.utc)) - timedelta(days=days)
 
 
 def in_window(items: list[dict], since: datetime) -> tuple[list[dict], bool]:
@@ -179,5 +167,4 @@ __all__ = [
     "split_returning",
     "summary",
     "with_refreshed",
-    "window_start",
 ]

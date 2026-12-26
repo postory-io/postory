@@ -155,7 +155,7 @@ describe("the elements gallery", () => {
     await screen.findByTestId("element-empty");
     expect(screen.getByTestId("element-create-photo")).toHaveTextContent("Create from a photo");
     expect(screen.getByTestId("element-create-text")).toHaveTextContent("New text element");
-    expect(screen.getAllByTestId("element-example").map((chip) => chip.getAttribute("data-category"))).toEqual(["character", "prop", "location", "brand", "voice", "other"]);
+    expect(screen.getAllByTestId("element-example").map((chip) => chip.getAttribute("data-category"))).toEqual(["brand", "prop", "character", "location", "voice", "other"]);
     await user.click(screen.getByRole("button", { name: "Summer sale CTA" }));
     expect(screen.getByTestId("element-name")).toHaveValue("Summer sale CTA");
     expect(screen.getByTestId("element-slug")).toHaveValue("summer-sale-cta");

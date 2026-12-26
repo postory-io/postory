@@ -85,7 +85,10 @@ def _raised_codes() -> set[str]:
     names = {"McpFailure", "Denied", "RateLimited", "Unavailable", "CodedHTTPException"}
     found: set[str] = set()
     for path in source_files():
-        for node in ast.walk(ast.parse(path.read_text())):
+        source = path.read_text()
+        if not any(name in source for name in names):
+            continue
+        for node in ast.walk(ast.parse(source)):
             if not isinstance(node, ast.Call):
                 continue
             func = node.func
@@ -101,10 +104,11 @@ def _raised_codes() -> set[str]:
 def test_every_our_fault_code_is_still_raised():
     """No stale entry: each code in the set is one a raise site still uses (or
     the bare default / an import run's crash code, which no raise site names)."""
-    raised = _raised_codes() | {"internal_error", "internal", "enqueue_failed", "dependency_failed"}
-    assert errors.OUR_FAULT_CODES <= raised, errors.OUR_FAULT_CODES - raised
+    raised = _raised_codes()
+    named = raised | {"internal_error", "internal", "enqueue_failed", "dependency_failed"}
+    assert errors.OUR_FAULT_CODES <= named, errors.OUR_FAULT_CODES - named
     # And every raised code classifies: refused unless ours.
-    for code in _raised_codes():
+    for code in raised:
         assert errors.status_for_code(code) in errors.AUDIT_STATUSES
 
 

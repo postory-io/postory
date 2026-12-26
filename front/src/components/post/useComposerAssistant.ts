@@ -26,7 +26,7 @@ import type {
 
 export function useComposerAssistantState(ctx: ComposerPlatformSettingsStage) {
   const {
-    newPostConnectionId, selectedPublishAccounts, activeCopyTarget, selectedScheduleAccounts,
+    newPostConnectionId, activeCopyTarget, variantConnectionIds,
     contentOverrides, partsOverrides,
   } = ctx
 
@@ -51,16 +51,15 @@ export function useComposerAssistantState(ctx: ComposerPlatformSettingsStage) {
   // version (none ticked: the composer's account).
   const assistantRecipientIds = useMemo((): string[] => {
     if (activeCopyTarget !== "shared") return [activeCopyTarget]
-    const targetIds = new Set([...selectedPublishAccounts, ...selectedScheduleAccounts])
-    if (targetIds.size > 0) return sharedTextTargets(targetIds, contentOverrides, partsOverrides)
+    if (variantConnectionIds.size > 0) return sharedTextTargets(variantConnectionIds, contentOverrides, partsOverrides)
     return newPostConnectionId ? [newPostConnectionId] : []
-  }, [activeCopyTarget, selectedPublishAccounts, selectedScheduleAccounts, contentOverrides, partsOverrides, newPostConnectionId])
+  }, [activeCopyTarget, variantConnectionIds, contentOverrides, partsOverrides, newPostConnectionId])
   // A sole recipient's voice context; a copy for several stays account-neutral
   // instead of inheriting an arbitrary primary bio.
   const assistantConnectionId = assistantRecipientIds.length === 1 ? assistantRecipientIds[0] : null
   const deliveryTargetSignature = useMemo(
-    () => [...new Set([...selectedPublishAccounts, ...selectedScheduleAccounts])].sort().join(","),
-    [selectedPublishAccounts, selectedScheduleAccounts],
+    () => [...variantConnectionIds].sort().join(","),
+    [variantConnectionIds],
   )
   const assistantContextSignature = activeCopyTarget === "shared"
     ? `original:${deliveryTargetSignature}`
@@ -125,7 +124,7 @@ export function useComposerAssistant(ctx: ComposerLifecycleStage) {
     activeCopyContent, setCopyContent, activeCopySnapshotRef, setAssistantOpen, assistantMessages,
     setAssistantMessages, setAssistantInput, setAssistantBusy, assistantBusy, setAssistantSelection,
     assistantSelection, assistantSessionRef, assistantConnectionId, assistantRecipientIds, assistantContextSignature,
-    assistantContextSnapshotRef, connectors, selectedPublishAccounts, selectedScheduleAccounts,
+    assistantContextSnapshotRef, connectors, variantConnectionIds,
     livePartsRevision, assistantInput, assistantStarter, setAssistantStarter, setAiVersionIds, assistantKept,
     mediaIsUploading, assistantSource, assistantPart, setAssistantPart,
   } = ctx
@@ -247,7 +246,7 @@ export function useComposerAssistant(ctx: ComposerLifecycleStage) {
   // thread, @postory_io's tab still showed its own, pre-Improve copy, unannounced).
   const ownVersionNote = useCallback((): string => {
     const handles = connectors
-      .filter((item) => (selectedPublishAccounts.has(item.id) || selectedScheduleAccounts.has(item.id))
+      .filter((item) => variantConnectionIds.has(item.id)
         && (contentOverrides[item.id] !== undefined || partsOverrides[item.id] !== undefined))
       .map((item) => accountLabel(item))
     if (!handles.length) return ""
@@ -255,7 +254,7 @@ export function useComposerAssistant(ctx: ComposerLifecycleStage) {
       { id: "composer.assistant.own_version_note", defaultMessage: "{count, plural, one {{handles} keeps its own version} other {{handles} keep their own versions}}, so this change isn't there — open {count, plural, one {its tab} other {each tab}} to update it, or press Use shared text again there." },
       { count: handles.length, handles: intl.formatList(handles, { type: "conjunction" }) },
     )
-  }, [connectors, selectedPublishAccounts, selectedScheduleAccounts, contentOverrides, partsOverrides, formatMessage, intl])
+  }, [connectors, variantConnectionIds, contentOverrides, partsOverrides, formatMessage, intl])
 
   // The line under a reply naming each part still over its cap, in the counters' terms.
   const overLimitNote = useCallback((res: AssistantEditResponse, asked?: number) => assistantOverLimitNote(intl, {

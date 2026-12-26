@@ -24,9 +24,9 @@ from tests.integration.services.videos.test_video_skills_references import _vide
 
 pytestmark = pytest.mark.integration
 
-FAST = "bytedance/seedance-2.5-draft"  # the Seedance that makes 480p
+FAST = "bytedance/seedance-2.6-flash"
 MAIN = "bytedance/seedance-2.6"
-PILL = {"model": FAST, "aspect": "9:16", "duration_s": 4, "resolution": "480p"}
+PILL = {"model": FAST, "aspect": "9:16", "duration_s": 4, "resolution": "720p"}
 WORDS = "a cat surfs, the logo on the board"
 
 
@@ -34,7 +34,7 @@ def test_the_web_start_refuses_a_frame_with_reference_photos_or_videos(client, d
     sid = chat.seed()
     start, logo = photo(db, user, session_id=sid), photo(db, user, session_id=sid)
     clip = _video(db, r2, user, seconds=3.0)
-    base = {"model": FAST, "prompt": WORDS, "aspect": "9:16", "duration_s": 4, "resolution": "480p",
+    base = {"model": FAST, "prompt": WORDS, "aspect": "9:16", "duration_s": 4, "resolution": "720p",
             "target": "chat", "session_id": sid}
     for extra in ({"start_frame": {"kind": "chat_photo", "id": start},
                    "reference_photos": [{"kind": "chat_photo", "id": logo}]},

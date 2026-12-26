@@ -40,11 +40,6 @@ def test_settlement_is_the_whole_hold_when_delivered_else_nothing():
     assert pricing.settle_amount(budget=Decimal(0), delivered=True) == 0
 
 
-def test_the_per_item_money_is_gone():
-    for name in ("RATES", "ITEM_PRICE", "quote_import", "quote_update", "billable_units"):
-        assert not hasattr(pricing, name), name
-
-
 def test_the_price_list_quotes_the_flat_prices():
     prices = pricing.prices_payload(charged=True)
     assert prices["refresh"] == float(pricing.REFRESH_PRICE)

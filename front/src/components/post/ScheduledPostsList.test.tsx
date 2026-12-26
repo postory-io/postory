@@ -49,6 +49,7 @@ function renderList(
       connectors={[alice]}
       onPostChange={onPostChange}
       onClearFilters={onClearFilters}
+      vocabularyOf={() => ({})}
       {...props}
     />,
   )

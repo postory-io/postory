@@ -76,8 +76,6 @@ STATUS_BY_CODE: dict[str, int] = {
         # An Auto-plug with no action or a reply past an account's limit; a repeat
         # ending before its first copy.
         "auto_plug_no_action", "auto_plug_reply_too_long", "repeat_until_before_first",
-        # A `network_settings` field the creator picks on Postory's review screen.
-        "creator_preview",
         # A URL that is no readable RSS or Atom feed; `reason` is the fetch or parse code.
         "feed_unreadable",
         # A generate_post run past its own `max_credits` before it did anything: a higher one is the fix.
@@ -194,11 +192,11 @@ STATUS_BY_CODE: dict[str, int] = {
         # A sent post's edit: several deliveries take one and none was named
         # (`deliveries` lists them), or none takes one now (each says why).
         "delivery_choice_required", "not_editable",
+        # A comment on a sent post that no delivery of it takes now (`deliveries` says why each).
+        "comment_not_possible",
         # A delivery the calendar's remove refuses: still queued, in flight or
         # delivered (`status`), or a failed thread whose first parts are live.
         "delivery_not_removable", "thread_part_live",
-        # A TikTok delivery its account's owner has not confirmed for this content and time: `preview_url`.
-        "tiktok_consent_required",
         # A client review asked for a post that is no draft or scheduled post, or
         # a draft with no account (`services/post_review` codes).
         "review_not_a_draft", "review_no_accounts",
@@ -206,7 +204,7 @@ STATUS_BY_CODE: dict[str, int] = {
         # (`queued_deliveries` counts them).
         "account_has_queued_posts",
         # A renewal resumed after its period ended: bought again in the app (`tools_renewals`).
-        "plan_not_active", "storage_not_active", "channels_not_active",
+        "plan_not_active", "storage_not_active",
         # A hero's voice (`generate_voice`): the connected service refused it (`service_said`), its connection
         # changed since the quote, or its sample found no room in the library.
         "voice_refused", "voice_service_unready", "voice_not_saved",

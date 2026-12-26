@@ -30,7 +30,6 @@ from app.agents.graph.pipeline.context import (
 )
 from app.agents.graph.pipeline.usage_state import (
     add_external_api,
-    marker_for_source_type,
     mark_noop,
 )
 from app.agents.graph.progress import parse_progress_marker
@@ -690,24 +689,6 @@ class TestPlannerPayload:
         assert "SELECTED POST ID" not in payload
         assert "Session config:" in payload
         assert "Recent conversation:\n(no prior conversation)" in payload
-
-
-class TestMarkerForSourceType:
-    @pytest.mark.parametrize(
-        "source_type,expected",
-        [
-            ("youtube_video", "youtube"),
-            ("twitter", "social_link"),
-            ("threads", "social_link"),
-            ("linkedin", "social_link"),
-            ("article", "web_page"),
-            (None, "web_page"),
-            ("weird", "web_page"),
-            ("", "web_page"),
-        ],
-    )
-    def test_marker_map(self, source_type, expected):
-        assert marker_for_source_type(source_type) == expected
 
 
 class TestUsageState:

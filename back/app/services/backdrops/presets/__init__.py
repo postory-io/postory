@@ -14,6 +14,10 @@ NAMES: tuple[str, ...] = get_args(PresetName)
 #: How a background names one: ``preset:dusk``. No element's slug holds a colon.
 PREFIX = "preset:"
 PATH = "/api/media-library/backdrop-presets"
+#: A background a model draws is something to lay a picture on, never a picture of its own: the app's Generate
+#: (front ``BackdropGenerate.asBackground``) and the chat's ``image background`` wrap the user's words in this.
+AS_BACKGROUND = ("A clean abstract background to place a screenshot on: {words}. Soft and uncluttered, edge to edge. "
+                 "No text, no letters, no logos, no devices, no frames, no people.")
 
 
 def path(name: str) -> str:

@@ -13,7 +13,7 @@ import { PostCardDialogs } from "@/components/post/PostCardDialogs";
 import { ClientReviewBadge } from "@/components/review/ClientReviewBadge";
 import { PostCardListMenu } from "@/components/post/PostCardMenu";
 import { listCardPhase, postCardActions } from "@/components/post/postCardActions";
-import { usePostCardAccount, usePostCardActions } from "@/components/post/usePostCardActions";
+import { usePostCardActions } from "@/components/post/usePostCardActions";
 import { usePostCardSettings } from "@/components/post/usePostCardSettings";
 import { useXLinkPriceAcknowledgement } from "@/components/post/useXLinkPriceAcknowledgement";
 import { draftTargetConnectionIds } from "@/components/post/draftTargets";
@@ -58,7 +58,7 @@ export function PostListRow({ post, tab, currentStatus, rows, connectors, onPost
   const intl = useIntl();
   const now = useClientNow();
   const statusInput = listCardStatusInput(post, rows, tab);
-  const { kind, at, failureCode, nextPart } = listCardStatus(statusInput.rows, statusInput.publishedAt, now, statusInput.archived, statusInput.platformDeleted);
+  const { kind, at, failureCode, nextPart } = listCardStatus(statusInput.rows, statusInput.publishedAt, now, statusInput.archived, statusInput.platformDeleted, statusInput.comment);
   const statusRow = statusInput.rows.find((r) => r.status === "failed") ?? statusInput.rows.find((r) => r.deliveryStage) ?? statusInput.rows[0];
   const statusTitle = cardStatusTitle(
     kind,
@@ -96,12 +96,12 @@ export function PostListRow({ post, tab, currentStatus, rows, connectors, onPost
   const [dialogsMounted, setDialogsMounted] = useState(false);
   if (anyOpen && !dialogsMounted) setDialogsMounted(true);
   const open = () => actions.setIsScheduleOpen(true);
-  // A post that went out never goes back to Drafts (`PostCardHeaderActions`' rule).
+  // A post that went out never goes back to Drafts (`listCardPhase`'s rule).
   const wentOut = wentOutBesidesFailures(post);
   const isArchived = currentStatus === "archived";
 
   // The card's own "⋯": the same rows, in the same order, as the Cards view's.
-  const model = postCardActions({ surface: "compact", phase: listCardPhase(kind, wentOut, currentStatus === "scheduled"), archived: isArchived });
+  const model = postCardActions({ surface: "compact", phase: listCardPhase(kind, wentOut, currentStatus === "scheduled"), partlyOut: kind === "publishing" && !!nextPart, canStop: kind === "publishing", archived: isArchived });
 
   return (
     <>
@@ -109,17 +109,18 @@ export function PostListRow({ post, tab, currentStatus, rows, connectors, onPost
         data-testid="post-list-row"
         data-post-id={post.id}
         onOpen={open}
-        // On a narrow phone three accounts and more are one and "+N", closer together: with a time and a repeat
-        // they left the copy no room (320-390px).
+        // Five accounts, then "+N"; three below a laptop's width, one on a narrow phone, closer
+        // together: with a time and a repeat they left the copy no room (320-390px).
         className="max-[400px]:gap-1.5"
         lead={accounts.length > 2 ? (
           <>
-            <CardAvatars rows={accounts} size={24} max={3} className="max-[400px]:hidden" />
+            <CardAvatars rows={accounts} size={24} max={5} className="max-lg:hidden" />
+            <CardAvatars rows={accounts} size={24} max={3} className="max-[400px]:hidden lg:hidden" />
             <CardAvatars rows={accounts} size={24} max={1} className="min-[401px]:hidden" />
           </>
-        ) : <CardAvatars rows={accounts} size={24} max={3} />}
+        ) : <CardAvatars rows={accounts} size={24} />}
         // On a phone only as wide as its accounts: the empty rest of the slot is the copy's room.
-        leadClassName="w-[4.75rem] max-sm:w-auto"
+        leadClassName="w-[4.75rem] max-sm:w-auto lg:w-[7.25rem]"
         source={<CardSourceMark item={source} size={16} />}
         // A draft has no time: no "—" in its place; the Drafts tab keeps no slot for one.
         time={time || tab !== "draft" ? time : undefined}
@@ -167,14 +168,12 @@ export function PostListRow({ post, tab, currentStatus, rows, connectors, onPost
 }
 
 const STILL_TO_GO: ReadonlySet<CardStatusKind> = new Set(["scheduled", "reminder", "overdue"]);
-const NOOP = () => {};
 const DONE = async () => true;
 
 /**
  * `PostCard`'s post-level actions for a row: Publish now, the status moves,
- * delete and the editor, with their confirmations. A row edits nothing in
- * place, so the card's inline-editing inputs (its text, thread, settings) are
- * its saved post's, and the account switch is never offered here.
+ * delete and the editor, with their confirmations. A row edits nothing, so its
+ * text, thread and settings are its saved post's.
  */
 function useListRowActions(
   post: Post,
@@ -183,7 +182,6 @@ function useListRowActions(
   connectors: ConnectorResponse[],
   onPostChange: () => void,
 ) {
-  const { account, setAccount } = usePostCardAccount(post);
   const pendingPartsRef = useRef<PartInput[] | null>(null);
   // Where the post goes, as `PostCard` reads it: what is queued or on its way, else its accounts.
   const { activeConnectionIdsByPost } = usePublishTask();
@@ -191,7 +189,7 @@ function useListRowActions(
   const queued = [...new Set([...liveDeliveryRows(rows ?? []).map((r) => r.socialConnectionId), ...sending])];
   const targets = queued.length > 0 ? queued
     : post.deliveredConnectionIds?.length ? post.deliveredConnectionIds : draftTargetConnectionIds(post, connectors);
-  const accountIds = targets.length > 0 ? targets : account.id ? [account.id] : [];
+  const accountIds = targets.length > 0 ? targets : post.socialConnectionId ? [post.socialConnectionId] : [];
   const settings = usePostCardSettings({ source: post, effectiveConnectionId: null, save: null });
   // The X link fee of the account being published to is asked about first, as on the card.
   const [xLinkBlockOpen, setXLinkBlockOpen] = useState(false);
@@ -214,14 +212,8 @@ function useListRowActions(
     displayPlatform: post.socialConnectionPlatform ?? null,
     editedContent: post.content,
     showThreadBody: post.isThread,
-    hasDeliveryContext: (rows?.length ?? 0) > 0,
     singleDeliveryConnectionId: null,
-    account,
-    setAccount,
     settingsMap: settings.settingsMap,
-    seedConnection: NOOP,
-    mergeSettingsFromServer: NOOP,
-    setIsSaving: NOOP,
     setXLinkBlockOpen,
     xLinkNeedsAcknowledgement: xLinkPrice.needsAcknowledgement,
     saveThread: DONE,

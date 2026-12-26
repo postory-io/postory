@@ -59,7 +59,7 @@ class ImageQuoteBody(_Body):
 
 
 class StartImageBody(_Body):
-    confirmation_token: str = Field(..., max_length=128, description="The quote's single-use token, after the user's yes.")
+    confirmation_token: str = Field(..., max_length=128, description="The quote's single-use token.")
 
 
 class ImageAnswer(Answer):
@@ -87,7 +87,7 @@ class ImageAnswer(Answer):
 )
 async def post_image_quote(caller: ApiCaller, body: ImageQuoteBody) -> Response:
     """[$Price an AI image and check|Check an AI image and see$] it can start; the answer's single-use
-    `confirmation_token` is for `POST /images` after the user's yes. Nothing is
+    `confirmation_token` is for `POST /images`. Nothing is
     made[$ or charged. `credit_limit` (402) carries `buy_url`$]."""
     try:
         require_ref(body.skill)

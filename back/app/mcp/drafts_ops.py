@@ -92,7 +92,8 @@ def require_editable(post) -> None:
             "This post is archived, so it cannot be edited.",
             code="conflict",
             hint="restore_draft makes one that never went out a draft again; duplicate_draft copies any post; "
-            "edit_published_post changes the text of one that went out, on its network.",
+            "edit_published_post changes the text of one that went out, on its network, and "
+            "comment_on_published_post adds a comment under it.",
             hint_id="restore_copy_or_edit",
         )
     raise McpFailure(

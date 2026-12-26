@@ -44,9 +44,6 @@ from app.services.videos.models import catalogue, expected_seconds
 
 router = APIRouter(prefix="/videos", tags=["videos"])
 
-#: Requests one account may send per hour (the service also counts the account's starts
-#: by every path, ``jobs.HOURLY_LIMIT``).
-VIDEO_GENERATE_RATE_LIMIT = "30/hour"
 #: A fast-model call per changed reference on an offer card's Edit, not charged.
 VIDEO_REFIT_RATE_LIMIT = "20/minute"
 
@@ -158,11 +155,8 @@ def refit_video_prompt(
 
 
 @router.post("/generate", response_model=VideoGenerationResponse, status_code=status.HTTP_202_ACCEPTED)
-# A paid model call per request; keyed on the account (as AI images'). Over it, the 429
-# carries ``retry_after`` (app/main.py).
-@limiter.limit(VIDEO_GENERATE_RATE_LIMIT, key_func=user_rate_key)
+# No limit per hour: the credits and ``jobs.RUNNING_LIMIT`` at once bound the paid calls.
 def generate_video(
-    request: Request,
     response: Response,
     body: GenerateVideoRequest,
     current_user: CurrentUser,
@@ -236,9 +230,7 @@ def upscale_options(body: UpscaleOptionsRequest, current_user: CurrentUser, db: 
 
 
 @router.post("/upscale", response_model=VideoGenerationResponse, status_code=status.HTTP_202_ACCEPTED)
-@limiter.limit(VIDEO_GENERATE_RATE_LIMIT, key_func=user_rate_key)
 async def upscale_video(
-    request: Request,
     response: Response,
     body: UpscaleVideoRequest,
     current_user: CurrentUser,

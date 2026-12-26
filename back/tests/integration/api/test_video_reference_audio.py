@@ -31,10 +31,10 @@ from tests.integration.api.test_video_turns import (  # noqa: F401  (fixtures)
 
 pytestmark = pytest.mark.integration
 
-SEEDANCE = "bytedance/seedance-2.5-draft"  # the Seedance that makes 480p
+SEEDANCE = "bytedance/seedance-2.6-flash"
 FLASH = VIDEO_MODELS[SEEDANCE]
 WORDS = "the cat in the photo dances on a rooftop to the beat"
-SEEDANCE_PILL = {"model": SEEDANCE, "aspect": "9:16", "duration_s": 4, "resolution": "480p"}
+SEEDANCE_PILL = {"model": SEEDANCE, "aspect": "9:16", "duration_s": 4, "resolution": "720p"}
 GROK_PILL = {"model": GROK.id, "aspect": "9:16", "duration_s": 4, "resolution": "720p"}
 
 
@@ -81,7 +81,7 @@ def test_every_refusal_comes_before_anything_is_stored_or_paid(db, user, chat: C
     logo = {"kind": "chat_photo", "id": photo(db, user, session_id=sid)}
     assert refused(reference_audios=[lib(beat)], prompt=WORDS) == {
         "code": "reference_audio_not_supported",
-        "models": ["bytedance/seedance-2.6", "bytedance/seedance-2.5-draft",
+        "models": ["bytedance/seedance-2.6", "bytedance/seedance-2.6-flash",
                    "alibaba/happywan"]}
     assert refused(**seedance, start_ref=logo, reference_audios=[lib(beat)]) == {"code": "frame_with_references"}
     assert refused(**seedance, reference_photos=[logo], reference_audios=[lib(audio(db, user, 1.0))]) == {
@@ -99,20 +99,13 @@ def test_every_refusal_comes_before_anything_is_stored_or_paid(db, user, chat: C
         == {"code": "reference_unavailable"}  # a chat holds no audio
     assert refused(**seedance, reference_photos=[logo], reference_audios=[lib(audio(db, make_user(db)))]) == {
         "code": "reference_unavailable"}
-    assert rows(db, user) == [] and chat.queue["submit"] == []
-
-
-def test_a_photo_as_reference_audio_is_no_audio(db, user, chat: Chat):
-    sid = chat.seed()
     picture = MediaAsset(id=uuid.uuid4(), user_id=user.id, r2_key="p.png", public_url="http://media/p.png",
                          media_type="image", mime_type="image/png", file_size=4, file_name="p.png", status="uploaded")
     db.add(picture)
     db.commit()
-    with pytest.raises(HTTPException) as exc:
-        chat.ask(sid, model=SEEDANCE, aspect="9:16", duration_s=4, prompt=WORDS,
-                 reference_photos=[{"kind": "chat_photo", "id": photo(db, user, session_id=sid)}],
-                 reference_audios=[lib(str(picture.id))])
-    assert exc.value.detail == {"code": "reference_not_audio"}
+    assert refused(**seedance, reference_photos=[logo], reference_audios=[lib(str(picture.id))]) == {
+        "code": "reference_not_audio"}
+    assert rows(db, user) == [] and chat.queue["submit"] == []
 
 
 def test_a_seedance_clip_stores_its_audio_at_the_same_price_and_sends_a_presigned_https_url(
@@ -132,7 +125,7 @@ def test_a_seedance_clip_stores_its_audio_at_the_same_price_and_sends_a_presigne
                    reference_photos=[{"kind": "chat_photo", "id": logo}], reference_audios=[lib(beat)])
     assert row.reference_audios == [{"kind": "library", "id": beat, "seconds": 6.0, "name": "beat.mp3"}]
     assert row.start_ref is None
-    assert row.price_credits == price_credits(FLASH, resolution="480p", aspect="9:16", seconds=4, sound=True)
+    assert row.price_credits == price_credits(FLASH, resolution="720p", aspect="9:16", seconds=4, sound=True)
     chat.submit(row)
     [body] = sent
     key = db.get(MediaAsset, uuid.UUID(beat)).r2_key
@@ -210,7 +203,7 @@ def test_the_web_route_takes_reference_audios(client, db, user, as_user, chat: C
     beat = audio(db, user)
     logo = photo(db, user, session_id=sid)
     sent = client.post("/api/videos/generate", headers=as_user, json={
-        "model": SEEDANCE, "prompt": WORDS, "aspect": "9:16", "duration_s": 4, "resolution": "480p", "sound": True,
+        "model": SEEDANCE, "prompt": WORDS, "aspect": "9:16", "duration_s": 4, "resolution": "720p", "sound": True,
         "reference_photos": [{"kind": "chat_photo", "id": logo}], "reference_audios": [lib(beat)],
         "target": "chat", "session_id": sid, "idempotency_key": str(uuid.uuid4())})
     assert sent.status_code == 202, sent.text
@@ -238,7 +231,7 @@ def test_the_pills_audio_with_the_messages_photo_makes_a_card_with_both_and_no_f
     assert v["start_frame"] is None and v["end_frame"] is None  # the photo is what is in the scene
     assert [(p["kind"], p["id"]) for p in v["reference_photos"]] == [("chat_photo", cat)]
     assert v["reference_audios"] == [{"kind": "library", "id": beat, "seconds": 6.0, "name": "beat.mp3"}]
-    assert v["price_credits"] == price_credits(FLASH, resolution="480p", aspect="9:16", seconds=4, sound=True)
+    assert v["price_credits"] == price_credits(FLASH, resolution="720p", aspect="9:16", seconds=4, sound=True)
     assert rows(db, user) == [] and chat.queue["submit"] == []  # nothing started before its Generate
 
     press = client.post("/api/videos/generate", headers=as_user, json={

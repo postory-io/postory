@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 
 from app.agents.graph.agent_v2 import elements_index as ei
-from app.services import video_director
 
 
 def test_block_names_each_item_its_category_and_chat_photo():
@@ -42,13 +41,6 @@ async def test_ai_app_turn_reads_none(monkeypatch):
     assert await ei.read_elements_index({"_user_id": "00000101-0000-4000-8000-000000000101"}) is None
 
 
-@pytest.mark.parametrize("surface", ["chat", "plugin"])
-def test_video_director_says_use_what_they_saved(surface):
-    text = next(p["text"] for p in video_director.parts(surface) if p["key"] == "characters")
-    assert "never a name you make up" in text
-    assert "never a name you make up" in video_director.INSTRUCTIONS
-
-
 def test_block_names_a_characters_own_voice_and_places_and_how_to_use_them():
     """The character's own voice goes by itself; its places are offered, never used by default."""
     state = {ei.ELEMENTS_KEY: [
@@ -82,11 +74,3 @@ def test_load_reads_the_links_of_live_elements_of_their_kind(db):
     assert (rows["a"]["voice"], rows["a"]["places"]) == ("v", ["p"])  # a prop is no place
     assert (rows["a"]["props"], rows["mug"]["props"]) == (["mug"], [])
     assert (rows["v"]["voice"], rows["v"]["places"]) == ("", [])
-
-
-@pytest.mark.parametrize("surface", ["chat", "plugin"])
-def test_video_director_takes_the_own_voice_and_asks_for_the_place(surface):
-    text = next(p["text"] for p in video_director.parts(surface) if p["key"] == "characters")
-    assert "own voice" in text and "linked to it" in text
-    assert "never ask which voice" in video_director.INSTRUCTIONS
-    assert "never one by default" in video_director.INSTRUCTIONS

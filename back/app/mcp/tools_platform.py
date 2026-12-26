@@ -51,7 +51,8 @@ async def get_platform_rules(
     A field with `x-postory-options` takes the account's own choice: with
     `connection_id`, `account_choices` lists them per field (`options`
     [{value, label}], or null and `error` saying what failed; `can_create`:
-    `create_account_choice`); `creator_choices`: fields set elsewhere. Reads only.
+    `create_account_choice`). A field with `x-postory-remembered`, left out, takes
+    the account's last choice. Reads only.
     """
     caller = resolve_caller()
     conn_uuid = parse_uuid(connection_id, "connection_id")

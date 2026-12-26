@@ -82,7 +82,7 @@ export function StatusSwitch<T extends string>({
           aria-label={current ? `${name}: ${current.label}` : name}
           className={cn(
             ROW_BOX_CLASS,
-            "gap-1.5 px-2.5 text-foreground transition-colors hover:bg-muted/50",
+            "tap-target gap-1.5 px-2.5 text-foreground transition-colors hover:bg-muted/50",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           )}
         >

@@ -45,9 +45,3 @@ async def test_the_create_attaches_nothing_the_model_read_as_material(sent, monk
     monkeypatch.setattr(post_photos, "_attach", lambda *a, **k: pytest.fail("nothing to attach"))
     posts = [{"id": "p1", "post": "x"}]
     assert await post_photos.attach_create_photos(state, posts, {"photos": []}) == (posts, [])
-
-
-def test_the_model_is_told_of_the_field():
-    from app.agents.graph.agent_v2.actions import CreateAction as Schema
-
-    assert "material_photos" in Schema.model_json_schema()["properties"]

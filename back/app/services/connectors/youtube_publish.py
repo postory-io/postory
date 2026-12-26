@@ -402,9 +402,20 @@ class Upload:
             self.mark("processing", thumbnail_attempts=attempts)
             raise _Pending(PROCESSING_POLL_SECONDS)
         reason = youtube._reason(response) if response is not None else None
-        logger.warning("YouTube delivery %s: cover refused (%s)", self.row_id, reason)
         # The video is live: a refused cover (an unverified channel) is a note, not a failure.
         self.mark("processing", thumbnail="refused", note="thumbnail_refused", thumbnail_reason=reason)
+        # Own covers and long videos open with the same phone verification: a channel without it is
+        # refused by design and its owner is told, so only a refusal it does not explain is a WARNING.
+        expected = reason == "forbidden" and await self.unverified(client)
+        logger.log(logging.INFO if expected else logging.WARNING,
+                   "YouTube delivery %s: cover refused (%s)", self.row_id, reason)
+
+    async def unverified(self, client) -> bool:
+        """Whether YouTube says this channel has no phone verification; False when it does not say."""
+        try:
+            return not await long_uploads_allowed(client, self)
+        except (_Pending, HTTPException):  # the video is out: this read never ends or repeats the delivery
+            return False
 
 
 async def long_uploads_allowed(client: httpx.AsyncClient, run: Upload) -> bool:

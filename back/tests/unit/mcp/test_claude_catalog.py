@@ -30,7 +30,14 @@ from tests.support.fakes.redis import fake_redis  # noqa: F401  (fixture import)
 
 CLAUDE_CALLBACK = "https://claude.ai/api/mcp/auth_callback"
 HIDDEN = {"generate_image", "get_image_generation", "generate_video", "get_video_generation", "edit_video",
-          "upscale_video", "change_video", "generate_voice"}
+          "upscale_video", "change_video", "generate_voice", "list_elements", "save_element", "delete_element",
+          "list_examples", "list_tool_connectors", "get_tool_connector_link", "update_tool_connector",
+          "disconnect_tool_connector", "list_tool_connector_activity",
+          # Nothing served there spends credits or changes a plan.
+          "set_renewal", "generate_post", "get_generation", "list_generation_options", "format_post", "read_video",
+          "refresh_voice_profile", "start_import", "preflight_import", "cancel_import", "get_import_run",
+          "list_import_runs", "update_import_settings", "create_feed", "update_feed", "check_feed", "preview_feed",
+          "list_feeds", "get_feed", "delete_feed", "set_repeat", "set_auto_plug"}
 
 
 # --------------------------------------------------------------------------- #
@@ -84,35 +91,6 @@ def _chars(tools: list) -> int:
 
 
 @pytest.mark.db
-@pytest.mark.parametrize("redirect", [CLAUDE_CALLBACK, "http://localhost:33418/callback",
-                                      "https://chatgpt.com/connector/oauth/x1"])
-@pytest.mark.parametrize("path", ["/mcp", "/mcp/"])
-async def test_every_client_keeps_the_full_catalog_at_mcp(db, fake_redis, redirect, path):
-    """Claude's custom connector too: ``/mcp`` is one URL for everyone."""
-    user = make_user(db)
-    bearer = _token(db, user, [redirect])
-    tools = (await _rpc(bearer, "tools/list", path=path))["tools"]
-    assert {t["name"] for t in tools} == set(TOOL_MANIFEST) and HIDDEN <= set(TOOL_MANIFEST)
-    create = next(t for t in tools if t["name"] == "create_draft")["description"]
-    assert "`generate_image`" in create
-    assert "image" in next(t for t in tools if t["name"] == "generate_post")["inputSchema"]["properties"]
-    # A call by name passes the gate there (whatever the tool then answers).
-    result = await _rpc(bearer, "tools/call", {"name": "get_image_generation",
-                                               "arguments": {"generation_id": str(uuid.uuid4())}},
-                        name="get_image_generation", path=path)
-    assert "not_offered_in_claude" not in json.dumps(result)
-
-
-@pytest.mark.db
-@pytest.mark.parametrize("path", ["/mcp/claude", "/mcp/claude/"])
-async def test_the_directory_address_restricts_any_client(db, fake_redis, path):
-    user = make_user(db)
-    bearer = _token(db, user, ["http://localhost:33418/callback"])
-    names = {t["name"] for t in (await _rpc(bearer, "tools/list", path=path))["tools"]}
-    assert not HIDDEN & names and len(names) == len(TOOL_MANIFEST) - len(HIDDEN)
-
-
-@pytest.mark.db
 async def test_an_api_key_keeps_the_full_catalog(db, fake_redis):
     user = make_user(db)
     _, key = api_keys.create_key(db, user, name="n8n", scopes=[])
@@ -127,14 +105,6 @@ def _served(tool: str) -> str:
     import app.mcp.server  # noqa: F401 — registers the manifest
 
     return inspect.cleandoc(TOOL_MANIFEST[tool].fn.__doc__ or "")
-
-
-@pytest.mark.parametrize("tool", sorted(claude_catalog.NO_IMAGE_GENERATION))
-def test_every_pointer_is_served_once_and_its_replacement_names_no_hidden_tool(tool):
-    description = _served(tool)
-    for words, served in claude_catalog.NO_IMAGE_GENERATION[tool]:
-        assert len(claude_catalog._pattern(words).findall(description)) == 1, (tool, words)
-        assert not any(hidden in served for hidden in HIDDEN)
 
 
 def test_every_description_naming_a_hidden_tool_has_a_claude_text():
@@ -185,3 +155,30 @@ async def test_the_card_host_path_filters_for_claude_only(fake_redis, monkeypatc
 def test_a_voice_refused_in_the_directory_connector_is_told_as_a_voice():
     said = claude_catalog.refusal("generate_voice")
     assert "AI voice" in str(said) and "image" not in str(said)
+
+
+@pytest.mark.db
+async def test_the_directory_address_knows_writing_skills_alone(db, fake_redis):
+    """No picture or video skill there, by list, name, save or delete; ``/mcp`` keeps them all."""
+    user = make_user(db)
+    bearer = _token(db, user, [CLAUDE_CALLBACK])
+
+    async def call(tool: str, args: dict, path: str = "/mcp/claude") -> tuple[bool, dict]:
+        result = await _rpc(bearer, "tools/call", {"name": tool, "arguments": args}, name=tool, path=path)
+        return bool(result.get("isError")), json.loads(result["content"][0]["text"])
+
+    full = (await call("list_skills", {}, "/mcp"))[1]
+    assert {s["kind"] for s in full["skills"]} >= {"general", "image"} and full["built_in"]
+    error, listed = await call("list_skills", {})
+    assert not error and listed["built_in"] == [] and {s["kind"] for s in listed["skills"]} == {"general"}
+    assert listed["count"] == len(listed["skills"])
+    for tool, args in (("list_skills", {"skill": "video-director"}), ("list_skills", {"skill": "create-character"}),
+                       ("save_skill", {"skill": "create-character", "name": "x"}),
+                       ("delete_skill", {"skill": "create-character"})):
+        error, body = await call(tool, args)
+        assert error and body["code"] == "not_found", (tool, body)
+        assert "create-character" not in [s["slug"] for s in body["skills"]]
+    error, body = await call("save_skill", {"name": "Clips", "instructions": "x", "kind": "video"})
+    assert error and body["code"] == "not_offered_in_claude"
+    error, saved = await call("save_skill", {"name": "Hook first", "instructions": "Open with the hook."})
+    assert not error and saved["skill"]["kind"] == "general"

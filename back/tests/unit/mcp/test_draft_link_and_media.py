@@ -185,12 +185,12 @@ async def test_a_saved_video_frame_is_seen_by_the_app_and_is_plain_json_over_res
     frame = video_frames.Frame(data=encoded("PNG", (1080, 1920)), mime_type="image/png", width=1080, height=1920,
                                at_seconds=3.9)
     monkeypatch.setattr(video_frames, "frame_to_library", lambda *a, **kw: (asset, False, frame))
-    result = await save_video_frame(video_id=str(uuid.uuid4()), at_seconds=3.9)
+    result = await save_video_frame(video_id=str(uuid.uuid4()), at_seconds=3.9, keep=True)
     [shown] = _images(result)
     assert len(shown) <= frame_ops.SHOWN_BYTES
     assert json.loads(result.content[0].text)["asset"] == result.structured_content["asset"]
     assert json.loads(json_answer(result).body) == result.structured_content
     # A picture that cannot be made smaller costs the picture, never the saved frame.
     monkeypatch.setattr("app.mcp.draft_media_ops._fit", lambda *a: 1 / 0)
-    result = await save_video_frame(video_id=str(uuid.uuid4()), at_seconds=3.9)
+    result = await save_video_frame(video_id=str(uuid.uuid4()), at_seconds=3.9, keep=True)
     assert _images(result) == [] and result.structured_content["at_seconds"] == 3.9

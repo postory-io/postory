@@ -10,6 +10,7 @@ import { usePaywallViewed } from "@/components/billing/usePaywallViewed";
 import { useOptionalCalendarGate } from "@/contexts/CalendarGateContext";
 import { OthersChatUnsent } from "@/edition/foreignAccess";
 import { useCreditCosts } from "@/hooks/useCreditCosts";
+import { chatPriceOf } from "@/lib/chatPrices";
 import type { SharedSource } from "@/types/session";
 
 /**
@@ -17,7 +18,7 @@ import type { SharedSource } from "@/types/session";
  *
  * A credit-wall refusal (`reason === "plan_limit"`) offers the next step — Buy
  * credits, the same control as the chat's LimitNoticeBubble — while the balance
- * is under a message's price (the live one, `GET /api/plans`): telling that user
+ * is under the price of a message on the chat's model (the live one, `GET /api/plans`): telling that user
  * only to "send it again" just hit the wall again.
  * Once the balance covers it the plain "send it again" reads right. An
  * unknown balance (usage not loaded, no provider) or price (the plans can't be
@@ -34,12 +35,15 @@ export function UnsentMessageNotice({
   onUseMessage,
   later = false,
   source,
+  model,
 }: {
   message: string;
   /** The shared source the first send carries. */
   source?: SharedSource | null;
   reason?: "plan_limit" | null;
   isReadOnly: boolean;
+  /** The model the composer sends with: its message's price. */
+  model?: string | null;
   /** A later message the credit gate refused, under the transcript — not the chat's first. */
   later?: boolean;
   /** Puts the message in the composer; none in a read-only view. */
@@ -52,7 +56,7 @@ export function UnsentMessageNotice({
   const limited = reason === "plan_limit";
   const asks = limited && !isReadOnly;
   const costs = useCreditCosts(asks);
-  const price = costs?.chat ?? null;
+  const price = chatPriceOf(costs, model)?.message ?? null;
   const canPay =
     price === 0 || balance === "unlimited" || (typeof balance === "number" && price !== null && balance >= price);
   const pricing = asks && costs === undefined && typeof balance === "number" && balance > 0;
@@ -125,7 +129,7 @@ export function UnsentMessageNotice({
                   returnPath,
                 })
               }
-              className="inline-flex w-fit items-center gap-1 text-sm font-medium text-spot-text hover:underline"
+              className="tap-target inline-flex w-fit items-center gap-1 text-sm font-medium text-spot-text hover:underline"
             >
               <NextStepLabel />
             </button>
@@ -135,7 +139,7 @@ export function UnsentMessageNotice({
               type="button"
               data-testid="chat-unsent-use-message"
               onClick={onUseMessage}
-              className="inline-flex w-fit items-center gap-1 text-sm font-medium text-spot-text hover:underline"
+              className="tap-target inline-flex w-fit items-center gap-1 text-sm font-medium text-spot-text hover:underline"
             >
               {intl.formatMessage({ id: "chat.unsent.use_message", defaultMessage: "Put it in the message box" })}
             </button>

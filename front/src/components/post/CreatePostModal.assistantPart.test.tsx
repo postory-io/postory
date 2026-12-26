@@ -16,12 +16,12 @@ import { http, HttpResponse } from "msw"
 import { CreatePostModal } from "@/components/post/CreatePostModal"
 import { partsFromTexts } from "@/components/post/composerAssistantParts"
 import { makeXConnector } from "@/test/factories/connectors"
-import { makePost } from "@/test/factories/posts"
+import { makePost, makePostSegment } from "@/test/factories/posts"
 import { api } from "@/test/msw/base"
 import { captureRequests } from "@/test/msw/record"
 import { server } from "@/test/msw/server"
 import { renderWith } from "@/test/render/providers"
-import { act, screen, userEvent, waitFor, within } from "@/test/render"
+import { act, fireEvent, screen, userEvent, waitFor, within } from "@/test/render"
 import type { AssistantEditRequest } from "@/services/assistant"
 
 const x = makeXConnector({ id: "x-1", platform_username: "alice" })
@@ -40,16 +40,14 @@ async function openThread(...texts: string[]) {
   renderWith(
     <CreatePostModal
       open onOpenChange={vi.fn()} connectors={[x]} filterConnectionId={null} onPostCreated={vi.fn()} initialScheduledPosts={[]}
-      initialPost={makePost({ id: "post-1", content: texts[0], socialConnectionId: x.id })}
+      initialPost={makePost({
+        id: "post-1", content: texts[0], socialConnectionId: x.id, isThread: texts.length > 1,
+        segments: texts.slice(1).map((content) => makePostSegment({ content })),
+      })}
     />,
     { auth: true, referenceData: true },
   )
   await act(async () => {})
-  for (const text of texts.slice(1)) {
-    await user.click(screen.getByTestId("composer-add-part"))
-    const fields = partFields()
-    await user.type(fields[fields.length - 1], text)
-  }
   await user.click(screen.getByTestId("composer-assistant-toggle"))
   return user
 }
@@ -98,10 +96,10 @@ it("All parts names no part; an empty picked comment shuts the one-tap actions, 
   await waitFor(() => expect(partFields()[0]).toHaveValue("The post!"))
   expect((await sent(requests))[0]).not.toHaveProperty("edit_part")
 
-  await user.clear(partFields()[1])
+  fireEvent.change(partFields()[1], { target: { value: "" } })
   await user.click(picker().getByRole("button", { name: "Part 2" }))
   expect(screen.getByTestId("assistant-fix-run")).toBeDisabled()
-  await user.type(screen.getByPlaceholderText("Ask the assistant…"), "Write a comment")
+  fireEvent.change(screen.getByPlaceholderText("Ask the assistant…"), { target: { value: "Write a comment" } })
   expect(screen.getByRole("button", { name: "Send" })).toBeEnabled()
 })
 
@@ -117,6 +115,43 @@ it("Make a thread splits the post and leaves the comment last; a removed part pi
   await user.click(screen.getByTestId("assistant-result-undo"))
   await waitFor(() => expect(partFields()).toHaveLength(2))
   expect(picker().getByRole("button", { name: "All parts" })).toHaveAttribute("aria-pressed", "true")
+})
+
+// Typed meanwhile, the words were lost for good: the answer replaces every part, Undo brings back the parts as sent.
+it("the parts are shut while the assistant works, and open again after its answer, an error and Stop", async () => {
+  let settle: (response: Response) => void = () => {}
+  server.use(http.post(api("/api/assistant/edit"), () => new Promise<Response>((resolve) => { settle = resolve })))
+  const user = await openThread("The post", "Part two", "Part three")
+  const controls = () => {
+    const second = within(screen.getAllByTestId("thread-part")[1])
+    return [
+      ...partFields(),
+      second.getByRole("button", { name: "Move part 2 up" }),
+      second.getByRole("button", { name: "Remove part 2" }),
+    ]
+  }
+  const run = async () => {
+    await user.click(screen.getByTestId("assistant-fix-run"))
+    for (const control of controls()) expect(control).toBeDisabled()
+  }
+  const open = () => waitFor(() => { for (const control of controls()) expect(control).toBeEnabled() })
+  await open()
+
+  await run()
+  await act(async () => settle(HttpResponse.json({
+    reply: "Fixed.", new_post_text: null, new_parts: ["One", "Two", "Three"], part_sources: [1, 2, 3], part_limit: null, parts_over_limit: [],
+  })))
+  await waitFor(() => expect(partFields()[1]).toHaveValue("Two"))
+  await open()
+
+  await run()
+  await act(async () => settle(HttpResponse.json({ detail: "down" }, { status: 500 })))
+  await open()
+
+  await run()
+  await user.click(screen.getByTestId("assistant-stop"))
+  await open()
+  expect(partFields()[1]).toHaveValue("Two")
 })
 
 describe("partsFromTexts", () => {

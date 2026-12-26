@@ -1,6 +1,6 @@
 import type { IntlShape } from "react-intl"
 import { platformLabel } from "@/components/post/scheduleRowInsight"
-import { isScheduleWrite, isSettledDelivery, isSkippedLocalTime, scheduleToIso } from "@/components/post/composerScheduleDiff"
+import { isScheduleWrite, isSentDelivery, isSkippedLocalTime, scheduleToIso } from "@/components/post/composerScheduleDiff"
 import { requiresReconnectForAutoPublish } from "@/components/post/scheduleAccountAvailability"
 import { accountPostLength, accountPublishCharLimit } from "@/components/post/sessionPostLimits"
 import type { AccountSchedule } from "@/components/post/accountSchedule"
@@ -101,10 +101,7 @@ export function composerIssues(input: ComposerIssuesInput): ComposerIssue[] {
   const issues: ComposerIssue[] = []
   const ownCopy = (id: string) => partsOverrides[id] !== undefined || contentOverrides[id] !== undefined
   const account = (connector: ConnectorResponse, reason: string) => accountIssueMessage(intl, connector, reason)
-  const live = (id: string) => {
-    const row = existingRows[id]
-    return !row || !isSettledDelivery(row.status)
-  }
+  const live = (id: string) => input.publishIds.has(id) || !isSentDelivery(existingRows[id], input.schedules[id])
 
   // A copy's first empty part (1-based), 0 when none: said once below for the
   // shared text ("All channels: …") and once for each account's own parts.

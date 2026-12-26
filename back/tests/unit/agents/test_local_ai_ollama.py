@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-import time
+import threading
 from types import SimpleNamespace
 
 import httpx
@@ -232,7 +232,8 @@ def test_a_call_has_no_retry_and_the_tiers_deadline():
     assert route["max_retries"] == 0 and route["client"].max_retries == 0
     assert route["timeout"] == ollama.TIER_TIMEOUT_S["writing"]
     assert route["model"] == "openai/qwen3:14b" and route["api_base"] == f"{BASE}/v1"
-    assert route["extra_body"] == {"keep_alive": ollama.KEEP_ALIVE, "reasoning_effort": "low"}
+    # No keep_alive: how long the model stays in the owner's memory is their server's setting, never ours.
+    assert route["extra_body"] == {"reasoning_effort": "low"}
     asyncio.run(route["client"].close())
 
 
@@ -454,29 +455,29 @@ def test_an_mcp_refusal_says_its_line():
 
 def test_an_unreachable_server_does_not_hold_the_event_loop(on, monkeypatch):
     """A model check on a cold cache reads the server off the loop: another request's work goes on meanwhile."""
+    asked, loop_went_on, seen = threading.Event(), threading.Event(), []
+
     def slow(*a, **k):
-        time.sleep(0.5)
+        asked.set()
+        seen.append(loop_went_on.wait(2))  # set only by the loop: never, when this call holds it
         return {"state": "ready", "models": []}
     monkeypatch.setattr(ollama, "status", slow)
 
     async def run():
-        ticks = 0
+        async def other_request():
+            while not asked.is_set():
+                await asyncio.sleep(0)
+            loop_went_on.set()
 
-        async def ticker():
-            nonlocal ticks
-            while True:
-                await asyncio.sleep(0.02)
-                ticks += 1
-
-        task = asyncio.create_task(ticker())
+        task = asyncio.create_task(other_request())
         with pytest.raises(SubscriptionError):
             async for _ in ollama.generate(SimpleNamespace(), config={"base_url": BASE, "models": ["qwen3:14b"]},
                                            model="qwen3:14b", tier="chat", stream=False):
                 pass
         task.cancel()
-        return ticks
 
-    assert asyncio.run(run()) >= 10
+    asyncio.run(run())
+    assert seen and all(seen)
 
 
 def test_a_turn_answered_by_the_server_keeps_the_chats_ollama_model(monkeypatch):

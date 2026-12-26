@@ -95,7 +95,8 @@ def test_send_message_dispatches_the_task_with_the_client_chosen_id(
     """The returned `task_id` IS the Celery task id — the FE polls on it, so a
     mismatch makes every run look permanently pending. The flags written into
     state are what the graph reads to decide enrichment."""
-    sid = fake_adk.seed(user.id, state=make_session_state())
+    sid = fake_adk.seed(user.id, state=make_session_state(
+        models={"slug": "sonnet", "name": "Sonnet", "picked": True}))
 
     body = client.post(
         f"/api/sessions/{sid}/messages", json={"message": "write a post"}, headers=as_user
@@ -252,6 +253,20 @@ def test_send_message_rejects_a_turn_over_the_concurrency_cap(
     assert fake_redis.get(f"task:session:{sid}") is None
 
 
+def test_send_message_is_refused_before_anything_is_written_while_the_turn_queue_is_full(
+    client, fake_adk, user, as_user, fake_redis, dispatched, monkeypatch
+):
+    from app.services import turn_queue
+
+    monkeypatch.setattr(turn_queue, "has_room", lambda: False)
+    sid = fake_adk.seed(user.id, state=make_session_state())
+
+    resp = client.post(f"/api/sessions/{sid}/messages", json={"message": "hello"}, headers=as_user)
+    assert (resp.status_code, resp.json()["code"]) == (409, "chat_limit_reached")
+    assert dispatched == []
+    assert fake_redis.get(f"task:session:{sid}") is None
+
+
 def test_send_message_prunes_a_slot_whose_task_key_expired(
     client, fake_adk, user, as_user, fake_redis, dispatched
 ):
@@ -404,3 +419,38 @@ def test_send_message_during_an_edit_save_is_coded_save_in_progress(
     assert resp.status_code == 409
     assert resp.json()["code"] == "save_in_progress"
     assert dispatched == []
+
+
+@pytest.mark.parametrize("main_gone", [False, True])
+def test_a_card_saved_while_a_send_waits_for_the_slot_stays_when_the_send_pins_the_board(
+    client, db, fake_adk, user, as_user, fake_redis, dispatched, monkeypatch, main_gone
+):
+    """Edit a card, click Send from it: the save lands after the send read the chat. A send that writes the board —
+    the first to pin a chat's posts, or one whose main account was disconnected — writes it as the save left it,
+    each post on the account it read before the send."""
+    from uuid import uuid4
+
+    from app.services.sessions import chat as chat_service
+    from tests.factories.adk_sessions import make_session_post
+
+    kept = str(make_x_connection(db, user).id)
+    db.commit()
+    main = str(uuid4()) if main_gone else kept
+    sid = fake_adk.seed(user.id, state=make_session_state(
+        _user_id=str(user.id), social_connection_id=main, social_connection_platform="x",
+        social_connection_ids=list(dict.fromkeys([main, kept])), posts=[make_session_post(id="p1", post="old text")],
+    ))
+
+    async def _the_save_lands(_sid):
+        fake_adk.raw_state(user.id, sid)["posts"][0]["post"] = "new text"
+
+    monkeypatch.setattr(chat_service, "_wait_for_edit_save", _the_save_lands)
+
+    resp = client.post(f"/api/sessions/{sid}/messages", json={"message": "make it shorter"}, headers=as_user)
+
+    assert resp.status_code == 200, resp.text
+    state = fake_adk.raw_state(user.id, sid)
+    [post] = state["posts"]
+    assert post["post"] == "new text" and state["social_connection_id"] == kept
+    assert post["social_connection_id"] == (None if main_gone else kept)
+    assert bool(post.get("accounts_cleared")) is main_gone

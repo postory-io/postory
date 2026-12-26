@@ -1,8 +1,11 @@
 import { useState, useCallback, useMemo } from "react"
+import type { ConnectorResponse } from "@/types/connector"
 import type { Post } from "@/types/post"
 import type { ConnectionPlatformSettingsInput } from "@/services/posts"
 import type { ComposerStateStage } from "@/components/post/composerContext"
 import { settingsSchema } from "@/lib/networkLimits"
+import { useNetworks } from "@/contexts/NetworksContext"
+import { rememberedFields, useLastSettings, withLastChoices } from "@/services/lastSettings"
 
 export type ComposerPlatformSettings = Required<ConnectionPlatformSettingsInput>
 
@@ -65,9 +68,11 @@ export function settingsPayload(
   return Object.keys(network).length ? { networkSettings: network } : null
 }
 
+const NO_CONNECTORS: ConnectorResponse[] = []
+
 export function useComposerPlatformSettings(ctx: ComposerStateStage) {
   const {
-    connectors, newPostConnectionId, setHasPendingEdits, planResolved,
+    connectors, newPostConnectionId, setHasPendingEdits, planResolved, open,
     selectedScheduleAccounts, selectedPublishAccounts, heldPostAccounts,
   } = ctx
 
@@ -77,10 +82,19 @@ export function useComposerPlatformSettings(ctx: ComposerStateStage) {
     Record<string, ComposerPlatformSettings>
   >({})
 
+  // A setting the network remembers (TikTok's audience) opens as last chosen on that account.
+  useNetworks()
+  const last = useLastSettings(open ? connectors : NO_CONNECTORS)
   const settingsForConnection = useCallback(
-    (connectionId: string): ComposerPlatformSettings => connectionPlatformSettings[connectionId] ?? DEFAULT_PLATFORM_SETTINGS,
-    [connectionPlatformSettings],
+    (connectionId: string): ComposerPlatformSettings => {
+      const own = connectionPlatformSettings[connectionId] ?? DEFAULT_PLATFORM_SETTINGS
+      const networkSettings = withLastChoices(own.networkSettings, last[connectionId]?.value)
+      return networkSettings === own.networkSettings ? own : { ...own, networkSettings }
+    },
+    [connectionPlatformSettings, last],
   )
+  const lastPending = useCallback((connectionId: string): boolean => !last[connectionId]
+    && rememberedFields(connectors.find((connector) => connector.id === connectionId)?.platform).length > 0, [last, connectors])
   const primarySettings = newPostConnectionId ? settingsForConnection(newPostConnectionId) : DEFAULT_PLATFORM_SETTINGS
   const newPostTopicTag = primarySettings.topicTag
   const newPostCommunityId = primarySettings.communityId
@@ -126,6 +140,6 @@ export function useComposerPlatformSettings(ctx: ComposerStateStage) {
   return {
     newPostTopicTag, newPostCommunityId, newPostShareWithFollowers, newPostIsGhost,
     connectionPlatformSettings, setConnectionPlatformSettings, settingsForConnection,
-    patchConnectionPlatformSettings, connectionPlatformSettingsPayload,
+    patchConnectionPlatformSettings, connectionPlatformSettingsPayload, lastPending,
   }
 }

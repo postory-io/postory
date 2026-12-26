@@ -28,15 +28,15 @@ def _served(tool: str) -> str:
     return inspect.cleandoc(TOOL_MANIFEST[tool].fn.__doc__ or "")
 
 
-@pytest.mark.parametrize("tool", sorted(card_host.NO_CARD))
-def test_every_card_sentence_is_served_once_and_its_plain_text_names_no_card(tool):
-    description = _served(tool)
-    for card, plain in card_host.NO_CARD[tool]:
-        assert len(card_host._pattern(card).findall(description)) == 1, (tool, card)
-        assert "card" not in plain.lower()
-    plain_text = card_host.plain_description(tool, description)
-    assert "sees a card" not in plain_text and "calendar card" not in plain_text
-    assert len(plain_text) <= 2048
+def test_every_card_sentence_is_served_once_and_its_plain_text_names_no_card():
+    for tool in sorted(card_host.NO_CARD):
+        description = _served(tool)
+        for card, plain in card_host.NO_CARD[tool]:
+            assert len(card_host._pattern(card).findall(description)) == 1, (tool, card)
+            assert "card" not in plain.lower()
+        plain_text = card_host.plain_description(tool, description)
+        assert "sees a card" not in plain_text and "calendar card" not in plain_text
+        assert len(plain_text) <= 2048
 
 
 def test_every_card_tools_card_sentence_has_a_plain_one():
@@ -118,11 +118,8 @@ async def test_a_card_host_keeps_the_card_texts(fake_redis, monkeypatch, family)
     monkeypatch.setattr(card_host, "_client_id", lambda: f"{family}-web")
     monkeypatch.setattr(card_host, "_family", lambda cid: family)
     served = await _descriptions()
-    description = " ".join(served["list_media_library"].split())
-    assert "For a browse or show request, give only the count or empty status in one line." in description
-    assert "Answer explicit questions about files, folders, alt text or usage from the returned fields." in description
-    assert "No extra file lists, thumbnails, Markdown images, image groups, image search or generation." in description
-    assert "Give file links only on explicit request, using actual returned `url` values." in description
+    assert "sees a card" in " ".join(served["list_media_library"].split())
+    assert "List the files: name, type, folder." not in served["list_media_library"]
 
 
 async def test_nothing_known_keeps_the_card_texts(fake_redis, monkeypatch):

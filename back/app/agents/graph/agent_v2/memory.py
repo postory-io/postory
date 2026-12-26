@@ -10,10 +10,11 @@ limit. Two bounds:
    ``KEEP_EVENTS``, when they carry ``MIN_FOLD_CHARS``, into one summary event (``actions.compaction``, no
    content of its own: never a chat message), which the contents builder puts back in their place as
    chat_agent's own earlier turn.
-   The summarizer is explicit (our root is a Workflow, which ADK cannot take one from): low effort
-   through ``chat_agent_model`` (direct Gemini, then OpenRouter), its call and the route that answered
-   it logged ``[LLM_USAGE] agent=memory_summary`` like every internal call. The board, posts and settings are NOT memory: the per-turn instruction renders them
-   fresh each turn, so the summary keeps the conversation only.
+   The summarizer is explicit (our root is a Workflow, which ADK cannot take one from): the system's
+   cheap model (``fast_model``) at low effort, whatever model the chat runs on, its
+   call and the route that answered it logged ``[LLM_USAGE] agent=memory_summary`` like every internal
+   call. The board, posts and settings are NOT memory: the per-turn instruction renders them fresh each
+   turn, so the summary keeps the conversation only.
 2. A hard backstop, ``trim_oldest_turns`` (a ``before_model_callback``): a failed or lagging summary
    leaves ADK on the full history (it logs a warning and goes on), so past ``MAX_HISTORY_CHARS`` the
    request's oldest whole earlier turns go; this turn and the summary at the top stay.
@@ -34,7 +35,7 @@ from google.adk.models.llm_response import LlmResponse
 from google.genai import types
 
 from app.agents.gemini_direct import FALLBACK_METADATA_KEY
-from app.agents.graph.agent_v2.history import current_turn_start, without_tool_rounds
+from app.agents.graph.agent_v2.history import accepted_rounds, current_turn_start, without_tool_rounds
 from app.agents.retrying_llm import LATENCY_METADATA_KEY, ROUTE_METADATA_KEY, RetryingLiteLlm
 
 logger = logging.getLogger(__name__)
@@ -80,7 +81,7 @@ _SUMMARY_META: contextvars.ContextVar[Optional[dict]] = contextvars.ContextVar("
 
 
 class _RouteNotingLlm(RetryingLiteLlm):
-    """The chat agent model, each response's route stamp noted for ``_LoggedSummarizer``'s line."""
+    """The summarizer's model, each response's route stamp noted for ``_LoggedSummarizer``'s line."""
 
     async def generate_content_async(self, llm_request, stream: bool = False):
         async for response in super().generate_content_async(llm_request, stream):
@@ -117,12 +118,12 @@ class _LoggedSummarizer(LlmEventSummarizer):
 def compaction_config(token_threshold: int = COMPACTION_TOKENS, keep_events: int = KEEP_EVENTS,
                       min_chars: int = MIN_FOLD_CHARS) -> EventsCompactionConfig:
     """The v2 App's compaction: token-based only (no sliding window), our summarizer."""
-    from app.agents.model_config import chat_agent_model
+    from app.agents.model_config import fast_model
 
     return EventsCompactionConfig(
         token_threshold=token_threshold,
         event_retention_size=keep_events,
-        summarizer=_LoggedSummarizer(llm=chat_agent_model("low", cls=_RouteNotingLlm), prompt_template=SUMMARY_PROMPT,
+        summarizer=_LoggedSummarizer(llm=fast_model(effort="low", cls=_RouteNotingLlm), prompt_template=SUMMARY_PROMPT,
                                      min_chars=min_chars),
     )
 
@@ -141,10 +142,16 @@ def _chars(content: types.Content) -> int:
 
 def foldable_chars(events: list[Event]) -> int:
     """What ``events`` put in a later turn's request, in characters: their messages and reads as
-    ``history.without_tool_rounds`` leaves them (an earlier skill's text and batch are gone already), no thoughts."""
+    ``history.flatten_earlier_tool_rounds`` leaves them (an earlier skill's text is gone already, an accepted batch
+    stays), no thoughts."""
     total = 0
-    for event in events:
-        content = without_tool_rounds(event.content) if event.content else None
+    contents = [event.content for event in events if event.content]
+    accepted = accepted_rounds(contents)
+    for index, original in enumerate(contents):
+        if index in accepted:
+            total += _chars(types.Content(role=original.role, parts=[p for p in original.parts or [] if not p.thought]))
+            continue
+        content = without_tool_rounds(original)
         if content is not None:
             total += sum(len(part.text) for part in content.parts or [] if part.text and not part.thought)
     return total

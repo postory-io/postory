@@ -165,11 +165,10 @@ def render_reply_inbox(account: str = "", count: str = "", post: str = "") -> st
         "writer_instructions (my own writing instructions), when not empty, "
         "win over both. "
         "Skip spam and say why. Show a numbered list: who, their reply, my draft.",
-        "3. After I pick or edit them, call `answer_replies` with the items "
-        "only. If it returns an approval_url, give me the link and stop. Else "
-        "show the answers, any credits_total and that the rest go at least a "
-        "minute apart; call it again with its confirmation_token only after I "
-        "say yes to that. A yes I gave before it does not count.",
+        "3. Send the ones I pick or edit: call `answer_replies` with the items "
+        "only, then again with its confirmation_token. If it returns an "
+        "approval_url, give me the link and stop. Tell me any credits_total and "
+        "that they go at least a minute apart.",
         DATA_RULE,
     ])
 
@@ -283,7 +282,7 @@ PROMPTS = {
     "reply_inbox": (
         reply_inbox, "Answer my replies",
         f"Draft answers to replies people left on your {networks.names(networks.reply_platforms())} posts, "
-        "then send the ones you approve.",
+        "then send the ones you pick.",
     ),
     "plan_week": (
         plan_week, "Plan next week's posts",

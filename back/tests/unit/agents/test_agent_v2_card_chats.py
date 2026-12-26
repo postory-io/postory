@@ -26,7 +26,8 @@ from app.services.networks.registry import acting_for
 from tests.support.fakes.redis import fake_redis  # noqa: F401  (fixture import)
 from tests.unit.agents.test_agent_v2_graph import _Runner, no_board_read, v2_graph  # noqa: F401  (fixtures)
 
-pytestmark = pytest.mark.unit
+#: The chat's graph runs on a catalogue row.
+pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("model_rows")]
 
 USER = SimpleNamespace(id=uuid.uuid4(), is_admin=False, is_app_reviewer=False)
 

@@ -110,12 +110,12 @@ async def test_an_upgraded_stub_is_known_and_left_alone_next_time(db, stubbed):
     assert stub.likes == 7
 
 
-def test_the_scan_path_upgrades_a_stub_too(db, stubbed):
+async def test_a_stub_is_upgraded_by_an_item_without_a_permalink(db, stubbed):
     connection, stub, _embedded = stubbed
     item = tweet(SNOWFLAKE, likes=3)
     item.pop("permalink")  # a parser that ever omits it still ends the stub
 
-    counts = ingest.ingest_items_sync(db, connection, stream="posts", items=[item])
+    counts = await ingest.ingest_items(db, connection, stream="posts", items=[item])
 
     assert (counts.new, counts.upgraded) == (0, 1)
     db.refresh(stub)

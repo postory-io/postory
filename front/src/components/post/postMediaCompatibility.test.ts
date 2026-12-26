@@ -156,19 +156,13 @@ describe("blueskyMediaCompatibilityError", () => {
  * are asserted against the backend source, not against a copy of it.
  */
 describeCrossStack("FE/BE media preflight parity", () => {
+  // One shape a message: which shape gets which is the tests' above.
   const REJECTING_SHAPES: Array<{ platform: "x" | "bluesky"; kinds: AttachmentKinds }> = [
     { platform: "x", kinds: kinds({ videos: 2 }) },
-    { platform: "x", kinds: kinds({ videos: 3 }) },
     { platform: "x", kinds: kinds({ images: 2, gifs: 2 }) },
-    { platform: "x", kinds: kinds({ images: 2, gifs: 1 }) },
-    { platform: "x", kinds: kinds({ images: 1, videos: 1, gifs: 1 }) },
     { platform: "x", kinds: kinds({ images: 1, videos: 1 }) },
-    { platform: "x", kinds: kinds({ images: 4, videos: 1 }) },
     { platform: "x", kinds: kinds({ images: 21 }) },
     { platform: "bluesky", kinds: kinds({ images: 5 }) },
-    { platform: "bluesky", kinds: kinds({ videos: 2 }) },
-    { platform: "bluesky", kinds: kinds({ images: 1, videos: 1 }) },
-    { platform: "bluesky", kinds: kinds({ images: 5, gifs: 5 }) },
   ]
 
   /** The back fills `{images}`, `{gifs}`, `{videos}` from its network catalog
@@ -203,15 +197,6 @@ describeCrossStack("FE/BE media preflight parity", () => {
     }
     return out
   }
-
-  test("the backend still emits the four X + one Bluesky media strings this file mirrors", () => {
-    const details = backendDetailStrings()
-    expect(details).toContain(X_AT_MOST_1_VIDEO)
-    expect(details).toContain(X_ENTITY)
-    expect(details).toContain(X_MIXED)
-    expect(details).toContain(X_AT_MOST_20_IMAGES)
-    expect(details).toContain(BLUESKY_MIXED)
-  })
 
   test.each(REJECTING_SHAPES)(
     "$platform rejects images=$kinds.images videos=$kinds.videos gifs=$kinds.gifs with a string the backend also emits",

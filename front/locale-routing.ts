@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-import { ENGLISH_ROOTS, TRANSLATED_ROOTS } from "@/edition/publicRoots";
+import { ARTICLE_ROOTS, ENGLISH_ROOTS, TRANSLATED_ROOTS } from "@/edition/publicRoots";
 
 import { DEFAULT_LOCALE, LOCALE_COOKIE, PREFIXED_LOCALES } from "./src/lib/i18n/config";
 
@@ -12,7 +12,8 @@ type Redirects = Awaited<ReturnType<NonNullable<NextConfig["redirects"]>>>;
  *
  *   /es/pricing   a public page names its language: served as it is, no rule needed
  *   /pricing      the same page in English, at the address it always had → /en/pricing
- *   /blog/…       English-only public pages → /en/blog/…
+ *   /blog/…       English public pages → /en/blog/…
+ *   /ja/blog/x    an article in a language it has: served as it is; one it lacks, the page sends to /blog/x
  *   /calendar     the app: one address, the language of the reader's cookie → /es/calendar
  *
  * A public page never reads the cookie, so one URL is one document: Cloudflare caches it
@@ -23,6 +24,8 @@ type Redirects = Awaited<ReturnType<NonNullable<NextConfig["redirects"]>>>;
  */
 const PREFIX = PREFIXED_LOCALES.join("|");
 const NOT_A_PAGE = `(?:_next|api|ingest|mcp|\\.well-known|${DEFAULT_LOCALE}|${PREFIX})(?:/|$)`;
+/** `/blog/<slug>`, one segment: the tag and preview pages under it are English only. */
+const ARTICLE = ARTICLE_ROOTS.length ? `|(?:${ARTICLE_ROOTS.join("|")})/[^/]+$` : "";
 const PUBLIC = `(?:${[...TRANSLATED_ROOTS, ...ENGLISH_ROOTS].join("|")})(?:/|$)`;
 
 export function localeRewrites(): Rewrites {
@@ -46,6 +49,6 @@ export function localeRedirects(): Redirects {
     // With no page in every language, a bare prefix names nothing either.
     ...(TRANSLATED_ROOTS.length ? [] : [{ source: `/(${PREFIX})`, destination: "/", permanent: false }]),
     { source: `/${DEFAULT_LOCALE}/:path+`, destination: "/:path+", permanent: true },
-    { source: `/(${PREFIX})/:path((?!(?:${TRANSLATED_ROOTS.join("|")})(?:/|$)).+)`, destination: "/:path", permanent: false },
+    { source: `/(${PREFIX})/:path((?!(?:${TRANSLATED_ROOTS.join("|")})(?:/|$)${ARTICLE}).+)`, destination: "/:path", permanent: false },
   ];
 }

@@ -36,7 +36,7 @@ interface ElementImagesFieldProps {
 
 // Large enough to see who or what it is ("…"); a click opens it whole.
 const TILE = "relative h-28 w-40 shrink-0 overflow-hidden rounded-lg"
-const CONTROL = "flex size-6 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white outline-none transition-colors hover:bg-black/80 focus-visible:ring-2 focus-visible:ring-ring"
+const CONTROL = "tap-target flex size-6 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white outline-none transition-colors hover:bg-black/80 focus-visible:ring-2 focus-visible:ring-ring"
 
 /**
  * An item's pictures (up to 4): a tile each with its × and, with more than one, the

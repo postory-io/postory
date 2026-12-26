@@ -146,6 +146,8 @@ function OAuthConnectModal({
                   if (e.key === "Enter" && !isLoading) handleConnect();
                 }}
                 placeholder={config.handleField.placeholder}
+                inputMode="url"
+                enterKeyHint="go"
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}

@@ -12,8 +12,8 @@ Both with the account's own token through the official X API (``x_connector_read
 
 The stop reasons are ``pages``' — ``page_budget`` · ``no_cursor`` ·
 ``cursor_stalled`` · ``transport`` · ``http_<code>`` · ``invalid_response`` ·
-``user_unavailable`` · ``token_expired``. ``found_due``, ``nothing_new`` and
-``budget_met`` are the caller's — only the walk knows what it was looking for.
+``user_unavailable`` · ``token_expired``. ``found_due`` and ``nothing_new``
+are the caller's — only the walk knows what it was looking for.
 
 The conversation generator yields a ``ConversationFetch`` per page and, when it
 stops on its own, one ``FetchStop``; a caller that ``break``s writes its own

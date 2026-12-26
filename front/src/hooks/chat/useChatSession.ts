@@ -67,7 +67,7 @@ export const DRAWING_REFRESH_WINDOW_MS = 6 * 60 * 1000;
  */
 export function useChatSession(
   sessionId: string,
-  { expectedSurface, buildSendConfig, onTurnComplete, fastFirstStatus = false, waitForTurnEnd = false }: UseChatSessionOptions,
+  { expectedSurface, buildSendConfig, onTurnComplete, onFailedDisplaced, fastFirstStatus = false, waitForTurnEnd = false }: UseChatSessionOptions,
 ): UseChatSessionResult {
   const intl = useIntl();
   const { formatMessage } = intl;
@@ -115,9 +115,14 @@ export function useChatSession(
   // Set after each commit, before any effect or event reads them (refs are not written during render).
   const buildSendConfigRef = useRef(buildSendConfig);
   const onTurnCompleteRef = useRef(onTurnComplete);
+  const onFailedDisplacedRef = useRef(onFailedDisplaced);
+  // The bubble on screen, for a send that waited out a closing turn (its own closure is older).
+  const pendingMessageRef = useRef(pendingMessage);
   useLayoutEffect(() => {
     buildSendConfigRef.current = buildSendConfig;
     onTurnCompleteRef.current = onTurnComplete;
+    onFailedDisplacedRef.current = onFailedDisplaced;
+    pendingMessageRef.current = pendingMessage;
   });
 
   const fetchSession = useCallback(() => loadSession(sessionId), [sessionId]);
@@ -146,11 +151,15 @@ export function useChatSession(
     pollNowRef.current = null;
   }, []);
 
-  /** The turn is over: no task, no pending bubble, nothing left to close. */
-  const endTurn = useCallback(() => {
+  /**
+   * The turn is over: no task, no pending bubble, nothing left to close. A "Not sent." bubble is
+   * never this turn's (another tab's ran here): it stays, unless `shown`, the transcript, has its
+   * message after all (its send's answer was lost on the way).
+   */
+  const endTurn = useCallback((shown?: SessionDetail | null) => {
     stopPolling();
     setIsQueued(false);
-    setPendingMessage(null);
+    setPendingMessage((prev) => (prev?.failed && !shown?.messages.some((m) => m.clientTurnId && m.clientTurnId === prev.clientTurnId) ? prev : null));
     pendingTurnRef.current = null;
     setActiveTaskId(null);
     stopRequestedRef.current = false;
@@ -255,7 +264,7 @@ export function useChatSession(
           onTurnCompleteRef.current?.(fresh);
           offerConnect();
         }
-        endTurn();
+        endTurn(fresh);
         return null;
       } catch (err) {
         // Token expired/invalidated mid-poll → stop polling and redirect to
@@ -551,6 +560,11 @@ export function useChatSession(
     const messageContent = options.message.trim();
     const photos = options.photos?.length ? options.photos : undefined;
     if (!messageContent && !photos) return;
+    // This turn's bubble takes the place of a "Not sent." one: its words and photos go back to the
+    // composer, for nothing else holds them. Its own Try again sends the same options.
+    const displaced = pendingMessageRef.current;
+    const lastOptions = lastSendOptionsRef.current;
+    if (displaced?.failed && options !== lastOptions && !lastOptions?.button) onFailedDisplacedRef.current?.(displaced);
     lastSendOptionsRef.current = options;
     stopRequestedRef.current = false;
     setIsSending(true);

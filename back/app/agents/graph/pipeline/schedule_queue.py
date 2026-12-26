@@ -124,7 +124,7 @@ def _window_fill(db, connections, now: datetime, after: datetime, limit: datetim
 
 
 def _live_rows(db, user, ids: Sequence[str]) -> dict:
-    """``{id: SocialConnection}``: the user's accounts among ``ids``, a channel paused until paid for
+    """``{id: SocialConnection}``: the user's accounts among ``ids``, a channel paused past the plan's channels
     left out — to the chat it does not exist."""
     from app.models.social_connection import SocialConnection
     from app.services.plan_limits import paused_connection_ids

@@ -30,7 +30,7 @@ export function ConnectPermissionsList({
           { platform: platformLabel },
         )}
       </p>
-      <ul className="list-disc list-inside space-y-1.5 pl-2">
+      <ul className="list-disc list-inside space-y-1.5 pl-2 max-md:list-outside max-md:pl-5">
         {permissions.map((permission) => (
           <li key={permission.title.id}>
             <span className="font-medium text-foreground">

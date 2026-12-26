@@ -30,6 +30,9 @@ from app.services.networks.settings_models import (
     InstagramPostType,
     InstagramTrialReel,
     MastodonVisibility,
+    SnapchatLocale,
+    SnapchatPostType,
+    SnapchatStoryDuration,
     TikTokPostMode,
     TikTokPostType,
     TikTokPrivacy,
@@ -58,10 +61,12 @@ TikTokPrivacyValue = _network_value(TikTokPrivacy)
 MastodonVisibilityValue = _network_value(MastodonVisibility)
 YouTubePrivacyValue = _network_value(YouTubePrivacy)
 YouTubeCategoryValue = _network_value(YouTubeCategory)
+SnapchatStoryDurationValue = _network_value(SnapchatStoryDuration)
+SnapchatLocaleValue = _network_value(SnapchatLocale)
 InstagramTrialReelValue = _network_value(InstagramTrialReel)
 PostTypeValue = Annotated[str, WithJsonSchema({
     "enum": list(dict.fromkeys((*get_args(InstagramPostType), *get_args(FacebookPostType), *get_args(TikTokPostType),
-                                *get_args(GoogleBusinessPostType)))),
+                                *get_args(GoogleBusinessPostType), *get_args(SnapchatPostType)))),
     "type": "string",
 })]
 
@@ -194,6 +199,7 @@ class ConnectionPlatformSettingsInput(BaseModel):
     brand_organic_toggle: Optional[bool] = None
     brand_content_toggle: Optional[bool] = None
     is_aigc: Optional[bool] = None
+    photo_title: Optional[str] = None
     photo_cover_index: Optional[int] = None
     video_cover_timestamp_ms: Optional[int] = None
     # Pinterest (``PinterestSettings``): the board a Pin goes to, its title and destination link.
@@ -210,6 +216,10 @@ class ConnectionPlatformSettingsInput(BaseModel):
     offer_coupon_code: Optional[str] = None
     offer_redeem_url: Optional[str] = None
     offer_terms: Optional[str] = None
+    # Snapchat (``SnapchatSettings``; ``title`` and ``link`` above): how long a Story
+    # stays up, and a Spotlight's language and country.
+    story_duration: Optional[SnapchatStoryDurationValue] = None
+    locale: Optional[SnapchatLocaleValue] = None
     # Mastodon: who sees each part, and its content warning (``MastodonSettings``).
     visibility: Optional[MastodonVisibilityValue] = None
     spoiler_text: Optional[str] = Field(default=None, max_length=500)
@@ -415,12 +425,6 @@ class ClearArchiveQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: Literal["archived"]
-
-
-class CustomizePostRequest(BaseModel):
-    """Schema for creating a new session from a post."""
-
-    post_id: uuid.UUID
 
 
 class PostResponse(AutoPlugFields):

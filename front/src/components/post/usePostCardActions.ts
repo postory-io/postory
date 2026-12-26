@@ -1,5 +1,7 @@
 "use client"
 
+import { missingChoices } from "@/components/post/networkSettingsSchema"
+import { settingsSchema } from "@/lib/networkLimits"
 import { useCallback, useState, type RefObject } from "react"
 import { toast } from "sonner"
 import analytics from "@/lib/analytics"
@@ -8,7 +10,7 @@ import { usePublishTask } from "@/components/PublishTaskProvider"
 import { usePublishNowCheck } from "@/components/post/publishNowGuard"
 import { containsLink } from "@/lib/xLinks"
 import { canGhost } from "@/types/post"
-import { updatePost, updatePostStatus, deletePost, getPost } from "@/services/posts"
+import { updatePostStatus, deletePost, getPost } from "@/services/posts"
 import { apiErrorText } from "@/lib/apiErrorText"
 import { ApiError } from "@/services/api"
 import { cancelScheduledPost } from "@/services/scheduled-posts"
@@ -25,35 +27,6 @@ import { useCancelSchedule } from "@/components/calendar/cards/useCancelSchedule
 import { useClientReviewConfirm } from "@/components/review/useClientReviewConfirm"
 import type { ComposerInitialStep } from "@/components/post/composerContext"
 
-/** The account a PostCard is set to post as (before any delivery overrides it). */
-export interface PostCardAccount {
-  id: string | null
-  username: string | null
-  avatarUrl: string | null
-  platform: string | null
-}
-
-/** PostCard's selected account: four pieces of state, switched together. */
-export function usePostCardAccount(post: Post) {
-  const [activeConnectionId, setActiveConnectionId] = useState(post.socialConnectionId)
-  const [activeUsername, setActiveUsername] = useState(post.socialConnectionUsername)
-  const [activeAvatarUrl, setActiveAvatarUrl] = useState(post.socialConnectionAvatarUrl)
-  const [activePlatform, setActivePlatform] = useState(post.socialConnectionPlatform)
-  const account: PostCardAccount = {
-    id: activeConnectionId,
-    username: activeUsername,
-    avatarUrl: activeAvatarUrl,
-    platform: activePlatform,
-  }
-  const setAccount = (next: PostCardAccount) => {
-    setActiveConnectionId(next.id)
-    setActiveUsername(next.username)
-    setActiveAvatarUrl(next.avatarUrl)
-    setActivePlatform(next.platform)
-  }
-  return { account, setAccount }
-}
-
 export interface PostCardActionsOptions {
   post: Post
   currentStatus: PostStatus
@@ -63,14 +36,8 @@ export interface PostCardActionsOptions {
   displayPlatform: string | null
   editedContent: string
   showThreadBody: boolean
-  hasDeliveryContext: boolean
   singleDeliveryConnectionId: string | null
-  account: PostCardAccount
-  setAccount: (next: PostCardAccount) => void
   settingsMap: Record<string, PerConnectionSettings>
-  seedConnection: (connectionId: string) => void
-  mergeSettingsFromServer: (next: Post) => void
-  setIsSaving: (saving: boolean) => void
   xLinkNeedsAcknowledgement?: () => boolean
   setXLinkBlockOpen: (open: boolean) => void
   saveThread: () => Promise<boolean>
@@ -82,7 +49,7 @@ export interface PostCardActionsOptions {
 
 /**
  * PostCard's post-level actions: status moves, Cancel schedule, delete, publish to
- * an account, account switch, task link — and the dialogs that confirm them.
+ * an account — and the dialogs that confirm them.
  * Runs no effects.
  */
 export function usePostCardActions({
@@ -94,14 +61,8 @@ export function usePostCardActions({
   displayPlatform,
   editedContent,
   showThreadBody,
-  hasDeliveryContext,
   singleDeliveryConnectionId,
-  account,
-  setAccount,
   settingsMap,
-  seedConnection,
-  mergeSettingsFromServer,
-  setIsSaving,
   setXLinkBlockOpen,
   xLinkNeedsAcknowledgement,
   saveThread,
@@ -327,12 +288,17 @@ export function usePostCardActions({
   }
 
   // Publish now…, the list card's and the Compact row's: one account → its confirm; several, none
-  // or no text → the composer under Publish now, whose own checks say what is missing.
+  // no text or a setting its network asks for not chosen in the post (who can view a TikTok) → the
+  // composer under Publish now, whose own checks say what is missing.
   const publishNow = (accountIds: string[]) => {
     const connector = accountIds.length === 1 && editedContent.trim()
       ? connectors.find((c) => c.id === accountIds[0])
       : undefined
-    if (connector) handleConfirmConnector(connector)
+    const unset = connector && missingChoices(
+      connector.platform, settingsSchema(connector.platform), post.perConnectionSettings?.[connector.id]?.networkSettings ?? {},
+      { isThread: post.isThread, hasMedia: true },
+    ).length > 0
+    if (connector && !unset) handleConfirmConnector(connector)
     else setIsScheduleOpen(true, true)
   }
 
@@ -419,87 +385,15 @@ export function usePostCardActions({
       targetCommunityId ?? undefined,
       targetShareWithFollowers,
       // After a successful publish the worker archives the post itself —
-      // unless deliveries are still queued, in which case it deliberately
-      // keeps the post in Scheduled. Archiving from here would cancel those
-      // rows (the server cancels live rows on archive), so only refresh.
-      async () => {
-        if (activeSchedules.length > 0) {
-          onPostChange()
-          return
-        }
-        try {
-          await updatePostStatus(post.id, "archived")
-          onPostChange()
-        } catch {
-          // Post already published successfully, archive is best-effort
-        }
-      },
+      // unless deliveries are still queued, one scheduled since this press too.
+      // Archiving from here would cancel those rows (the server cancels live
+      // rows on archive), so only refresh.
+      () => onPostChange(),
       "posts",
       savedParts && !targetIsGhost ? savedParts : undefined,
       targetIsGhost,
     )
     setConfirmConnector(null)
-  }
-
-  // Optimistic account switch; `apply` is the account the post moves to.
-  const switchAccount = async (apply: PostCardAccount, logLabel: string, beforeSave?: () => void) => {
-    const previous = account
-    setAccount(apply)
-    beforeSave?.()
-    setIsSaving(true)
-    try {
-      const updated = await updatePost(post.id, { socialConnectionId: apply.id })
-      mergeSettingsFromServer(updated)
-    } catch (err) {
-      console.error(logLabel, err)
-      setAccount(previous)
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  const handleAccountChange = async (connectorId: string) => {
-    if (hasDeliveryContext) {
-      toast.info(formatMessage({
-        id: "posts.card.change_delivery_hint",
-        defaultMessage: "Change delivery channels from Edit & Schedule.",
-      }))
-      return
-    }
-    if (connectorId === account.id) return
-    const connector = connectors.find((c) => c.id === connectorId)
-    if (!connector) return
-    // Switching an existing post to X can sneak a link past the save-time guard —
-    // warn (and offer the thread fix) the moment X becomes the target.
-    if (connector.platform === "x" && !post.replyTo) {
-      const firstPart = showThreadBody
-        ? (pendingPartsRef.current?.[0]?.content ?? post.content)
-        : editedContent
-      if (containsLink(firstPart)) setXLinkBlockOpen(true)
-    }
-    await switchAccount(
-      {
-        id: connector.id,
-        username: connector.platform_username,
-        avatarUrl: connector.platform_avatar_url,
-        platform: connector.platform,
-      },
-      "Failed to change account:",
-      // Seed a blank entry for the new connection if we've never seen it —
-      // per-account settings should NOT carry over from the previous account.
-      () => seedConnection(connector.id),
-    )
-  }
-
-  // "No account": detach the post from its selected account. The header avatar
-  // falls back to the user's own profile and the publish control reverts to the
-  // account-picker menu.
-  const handleAccountClear = async () => {
-    if (!account.id) return
-    await switchAccount(
-      { id: null, username: null, avatarUrl: null, platform: null },
-      "Failed to clear account:",
-    )
   }
 
   // Recreate on a list card: the chat drawer over the post with the ask written, ready to send.
@@ -547,8 +441,6 @@ export function usePostCardActions({
     reviewConfirmActive: reviewConfirm.active,
     handleDelete,
     handlePostToAccount,
-    handleAccountChange,
-    handleAccountClear,
     handleRecreate,
     customizePrompt,
     /** A post sent to a client for approval asks once first (`useClientReviewConfirm`). */

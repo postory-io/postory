@@ -67,7 +67,7 @@ SKIPPED_THREAD = "thread"
 SKIPPED_LABELS = "labels"
 
 #: A schema widget whose value is a library file's id: never in a Set.
-_MEDIA_WIDGETS = frozenset({"cover"})
+_MEDIA_WIDGETS = frozenset({"cover", "tiktok_cover"})
 
 
 # --------------------------------------------------------------------------- #
@@ -128,7 +128,7 @@ def find(db: Session, user_id, ref: str) -> PostSet:
 
 
 def connections(db: Session, user_id, ids) -> dict[str, SocialConnection]:
-    """The user's own channels among ``ids``; one paused until paid for is not
+    """The user's own channels among ``ids``; one paused past the plan's channels is not
     there, so a Set is used without it."""
     from app.services.plan_limits import paused_connection_ids
 
@@ -182,7 +182,7 @@ def _account_settings(post: Post, conn: SocialConnection) -> dict[str, Any]:
     """``conn``'s reusable settings on ``post``: those off their network's
     defaults (``post_plan.network_settings_for``, ``post_type`` whenever set),
     the topic tag, community, ghost and share-with-followers; never a media
-    reference or a field the creator picks per delivery."""
+    reference (a cover)."""
     from app.services.networks.registry import PROVIDERS
     from app.services.post_plan import network_settings_for
     from app.services.post_variants import effective_connection_settings
@@ -201,9 +201,7 @@ def _account_settings(post: Post, conn: SocialConnection) -> dict[str, Any]:
     if "share_with_followers" in keys and not legacy["share_with_followers"]:
         out["share_with_followers"] = False
     properties = provider.settings_schema().get("properties") or {}
-    left_out = set(provider.creator_preview_keys()) | {
-        name for name, spec in properties.items() if (spec or {}).get("x-postory-widget") in _MEDIA_WIDGETS
-    }
+    left_out = {name for name, spec in properties.items() if (spec or {}).get("x-postory-widget") in _MEDIA_WIDGETS}
     return {key: value for key, value in out.items() if key not in left_out}
 
 

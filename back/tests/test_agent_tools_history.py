@@ -24,7 +24,6 @@ from types import SimpleNamespace
 import pytest
 
 from app.agents.tools import historical_posts_tools as htools
-from app.agents.shared.consultant_blocks import GET_MY_POSTS_RULES
 from app.agents.tools import account_data
 
 UID = str(uuid.uuid4())
@@ -344,11 +343,6 @@ def test_an_account_with_no_archive_or_not_the_users_reads_nothing(monkeypatch):
         assert payload["message"] == "No historical posts found for the active account."
 
 
-def test_consultant_must_not_rank_without_metrics_or_guess_calendar_conversion():
-    assert "Rank posts by performance only when the tool returns actual metrics" in GET_MY_POSTS_RULES
-    assert "non-Gregorian calendar" in GET_MY_POSTS_RULES
-
-
 def test_total_available_is_present_on_empty_and_archive_payloads(monkeypatch):
     monkeypatch.setattr(htools, "SessionLocal", lambda: _FakeSession([]))
     empty = htools._fetch_recent_or_by_date(UID, SCID, "by_date", 5, None, None)
@@ -361,11 +355,6 @@ def test_total_available_is_present_on_empty_and_archive_payloads(monkeypatch):
     assert archive["platform"] == "x"
     no_rows = htools._fetch_x_archive(_FakeSession([]), SCID, "by_date", 5, None, None, "x")
     assert no_rows["total_available"] == 0 and no_rows["platform"] == "x"
-
-
-def test_consultant_answers_how_many_from_total_available():
-    assert "answer from `total_available`" in GET_MY_POSTS_RULES
-    assert "not necessarily the account's\n  whole history" in GET_MY_POSTS_RULES
 
 
 async def test_posts_are_dated_in_the_users_local_time(monkeypatch):

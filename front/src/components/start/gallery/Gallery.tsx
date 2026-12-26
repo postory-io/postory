@@ -245,7 +245,7 @@ export function Gallery({ onUsePrompt, onUseExample }: GalleryProps) {
               aria-pressed={tab === t}
               onClick={() => setTab(t)}
               className={cn(
-                "shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                "shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-medium pointer-coarse:py-2.5 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                 tab === t ? "bg-card text-ink shadow-sm" : "text-dim hover:text-ink",
               )}
             >
@@ -387,7 +387,7 @@ function RevealCard({ id, prompt, onUse, agent = false, withPhoto = false, selec
           onClick={use}
           // eslint-disable-next-line no-restricted-syntax -- its tests read each example's prompt from title; to a Hint with them
           title={text}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-spot px-4 text-[13px] font-semibold text-spot-ink shadow-[0_8px_24px_-8px_rgba(20,20,19,0.55)] transition-[filter] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-spot-text"
+          className="tap-target inline-flex h-9 items-center gap-1.5 rounded-full bg-spot px-4 text-[13px] font-semibold text-spot-ink shadow-[0_8px_24px_-8px_rgba(20,20,19,0.55)] transition-[filter] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-spot-text"
         >
           {intl.formatMessage({ id: "start.gallery.use", defaultMessage: "Recreate" })}
         </button>

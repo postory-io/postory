@@ -69,8 +69,8 @@ def make_credit_purchase(
 
 
 def grant_channels(db: Session, user: User, n: int = 1) -> None:
-    """``n`` more paid channels for years: lifts the connection
-    cap the way a paid ``channel_plans`` row does, with no renewal due. The open edition has
+    """``n`` more channels for years: lifts the connection cap the way a ``channel_plans`` row
+    paid for before does. The open edition has
     no cap: there it does nothing."""
     if not edition.CLOUD:
         return

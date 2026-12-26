@@ -1,8 +1,6 @@
 from types import SimpleNamespace
 from uuid import uuid4
 
-from app.schemas.post import CreatePostRequest, UpdatePostRequest
-from app.schemas.session import UpdateSessionPostRequest
 from app.services.post_variants import (
     effective_connection_settings,
     effective_post_content,
@@ -79,30 +77,4 @@ def test_platform_settings_do_not_leak_from_primary_to_other_account():
         "community_id": None,
         "share_with_followers": True,
         "is_ghost": False,
-    }
-
-
-def test_post_schemas_accept_create_and_update_override_maps():
-    connection_id = uuid4()
-    create = CreatePostRequest(
-        content="Shared",
-        connection_content_overrides={str(connection_id): "Custom"},
-    )
-    update = UpdatePostRequest(
-        connection_content_overrides={str(connection_id): None},
-    )
-
-    assert create.connection_content_overrides[connection_id] == "Custom"
-    assert update.connection_content_overrides == {connection_id: None}
-
-
-def test_session_post_schema_accepts_override_maps():
-    connection_id = uuid4()
-    update = UpdateSessionPostRequest(
-        post="Shared",
-        connection_content_overrides={str(connection_id): "Chat-specific copy"},
-    )
-
-    assert update.connection_content_overrides == {
-        str(connection_id): "Chat-specific copy"
     }

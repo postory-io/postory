@@ -252,7 +252,7 @@ export function TelegramConnectModal({ open, onOpenChange, onConnected, entryPoi
           {label}
         </a>
       ) : (
-        <span>
+        <span className="max-lg:inline-flex max-lg:items-center">
           <Loader2 className="mr-1.5 size-4 animate-spin" />
           {label}
         </span>

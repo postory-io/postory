@@ -21,10 +21,10 @@ from app.services.studio_placement import resolve
 
 
 def _day(weekday: int, hour: int, minute: int = 0) -> str:
-    """The next ``weekday`` (Mon=0) at ``hour:minute``, local 'YYYY-MM-DDTHH:MM' (the chat is UTC)."""
-    today = datetime.now(timezone.utc).date()
-    day = today + timedelta(days=(weekday - today.weekday()) % 7 or 7)
-    return f"{day.isoformat()}T{hour:02d}:{minute:02d}"
+    """``weekday`` (Mon=0) of one fixed far week at ``hour:minute``, local 'YYYY-MM-DDTHH:MM' (the chat is UTC): its
+    day numbers (19 to 23) are no hour used here, and no number is its distance from now — on a Thursday at 22:45 the
+    real next Friday 9:00 was "10" hours away, on a Friday the 9th its "9" was the date's."""
+    return f"2030-08-{19 + weekday}T{hour:02d}:{minute:02d}"
 
 
 def _state(message: str, *earlier_newest_first: str, **extra) -> dict:

@@ -5,7 +5,7 @@ The app's Change for an AI app: the same changers, prices, worker and charge (``
 calls as ``upscale_video`` (``upscale_ops``): :func:`quote` reads the video and its photos, prices both changers,
 checks the chosen one takes them, the limits and the balance, and mints a chat-approved confirmation (kind
 :data:`KIND`) bound to the user, the grant, the video, the words, the photos, the changer, the folder and the price;
-:func:`start` spends it after the user's yes — a retry of the same token from the same grant answers the change it
+:func:`start` spends it — a retry of the same token from the same grant answers the change it
 made before the token is read.
 """
 
@@ -16,22 +16,18 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from fastapi import HTTPException
 
-from app.mcp import confirm_store
+from app.mcp import confirm_store, paid_quote
 from app.mcp.errors import McpFailure, Unavailable
 from app.mcp.gates import require_writer
 from app.mcp.image_ops import _NO_FOLDER, _balance, _sent_folder
 from app.mcp.upscale_ops import _video_ref
-from app.mcp.video_ops import _coded, _photos, _session, _short, _too_many, rate_limited, read_row
+from app.mcp.video_ops import _coded, _photos, _session, _short, _too_many, read_row
 from app.plans import FEATURE_VIDEO_EDITING
 from app.services.plan_limits import plan_features, trial_caps
 
 #: The confirmation kind: spendable by ``change_video`` only.
 KIND = "video_change"
 NAMESPACE_CHANGE = uuid5(NAMESPACE_URL, "https://postory.io/mcp/change_video")
-QUOTE_NOTE = (
-    "Show the user the price and time; call change_video with only the confirmation_token after an explicit yes "
-    "(other words, photos or model: quote again)."
-)
 
 
 def key_for(token: str, grant_id=None) -> UUID:
@@ -44,8 +40,6 @@ def _refusal(exc: HTTPException) -> McpFailure:
     from app.services.videos.change import MESSAGES
 
     code = _coded(exc)
-    if code == "rate_limited":
-        return rate_limited(int((getattr(exc, "fields", None) or {}).get("retry_after") or 1))
     if code == "too_many_running":
         return _too_many()
     if code == "queue_unavailable":
@@ -90,9 +84,6 @@ def quote(caller, video_id: str, prompt: Optional[str], changer: Optional[str], 
             from app.services.videos.change import MESSAGES
 
             raise McpFailure(MESSAGES[pick["refusal"]], code=pick["refusal"], changers=offer["changers"])
-        wait = jobs.hourly_wait(db, user.id)
-        if wait is not None:
-            raise rate_limited(wait)
         if jobs.open_count(db, user.id) >= jobs.RUNNING_LIMIT:
             raise _too_many()
         price = pick["price_credits"]
@@ -115,8 +106,9 @@ def quote(caller, video_id: str, prompt: Optional[str], changer: Optional[str], 
             "video": offer["video"], "changer": {"key": chosen.key, "label": chosen.label},
             "changers": offer["changers"], "takes_seconds": pick["expected_seconds"],
             "confirmation_token": confirm_store.mint_chat_approved(record),
-            "expires_in": confirm_store.CONFIRM_TTL_SECONDS, "approval_status": confirm_store.NEEDS_CHAT_YES,
-            "note": QUOTE_NOTE, "hint_id": "change_quote",
+            "expires_in": confirm_store.CONFIRM_TTL_SECONDS, 
+            **paid_quote.approval(caller, show="the price and time", tool="change_video", hint_id="change_quote",
+                                  more=" Other words, photos or model: quote again."),
         }
     finally:
         db.close()

@@ -48,7 +48,7 @@ export function CommandCopy({ command }: { command: string }) {
             () => toast.error(formatMessage({ id: "model_sections.copy_failed", defaultMessage: "Couldn't copy. Select the command and copy it." })),
           )
         }}
-        className="flex size-7 shrink-0 items-center justify-center rounded-md text-dim outline-none transition-colors hover:bg-glass-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-ring"
+        className="tap-target flex size-7 shrink-0 items-center justify-center rounded-md text-dim outline-none transition-colors hover:bg-glass-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-ring"
       >
         {copied ? <Check className="size-3.5 text-spot-text" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
       </button>

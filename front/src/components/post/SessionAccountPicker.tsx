@@ -124,7 +124,7 @@ export function SessionAccountPicker({
             disabled={disabled}
             onClick={(e) => e.stopPropagation()}
             className={cn(
-              "inline-flex min-w-0 cursor-pointer items-center gap-0.5 border-none bg-transparent p-0 text-left text-sm font-semibold text-foreground hover:underline disabled:cursor-not-allowed disabled:no-underline",
+              "tap-target inline-flex min-w-0 cursor-pointer items-center gap-0.5 border-none bg-transparent p-0 text-left text-sm font-semibold text-foreground hover:underline disabled:cursor-not-allowed disabled:no-underline",
               count === 0 && "text-muted-foreground",
             )}
           >

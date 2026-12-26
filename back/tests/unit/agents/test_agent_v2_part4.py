@@ -12,7 +12,7 @@ from typing import get_args
 import pytest
 
 from app.agents.graph.agent_v2 import tools, user_settings_adapters as usa
-from app.agents.graph.agent_v2.actions import Batch, LabelAction, ManageAction, NotificationsAction
+from app.agents.graph.agent_v2.actions import LabelAction, ManageAction, NotificationsAction
 from app.agents.graph.agent_v2.executor import answered_by_code
 from app.agents.graph.agent_v2.validate import check_batch
 from app.agents.graph.reply_language import unmark
@@ -75,15 +75,6 @@ def _notify(quote="turn off news emails", **kw):
 
 
 # --- the actions parse ------------------------------------------------------------------------- #
-def test_the_batch_takes_label_notification_and_disconnect_actions():
-    batch = Batch.model_validate({"actions": [
-        {"kind": "label", "op": "save", "name": "Launch", "color": "green", "quote": "add"},
-        {"kind": "notifications", "news_emails": False, "quote": "turn off"},
-        {"kind": "manage", "op": "disconnect"},
-    ]})
-    assert [type(a) for a in batch.actions] == [LabelAction, NotificationsAction, ManageAction]
-
-
 def test_every_label_colour_word_names_one_palette_token():
     from app.models.post_label import LABEL_COLORS
 

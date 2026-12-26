@@ -172,7 +172,7 @@ export function useStudioPostSelection({ sessionId, session, setSession, isProce
   const sendButtonTurn = useCallback(
     async (options: Parameters<typeof send>[0]) => {
       await selectionSettled(); // a tick just made reaches the server first
-      return send(options).catch((err: unknown) => {
+      return send({ ...options, button: true }).catch((err: unknown) => {
         if (!isShownInChat(err)) toast(chatSendErrorMessage(err, formatMessage));
       });
     },

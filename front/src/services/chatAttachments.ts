@@ -85,9 +85,9 @@ export async function deleteEverywhereImpact(ids: string[]): Promise<MediaImpact
  * confirm. A refusal throws the server's coded `ApiError` (`chat_photo_type`, `chat_document_too_many_pages`, …).
  * A failed PUT or confirm releases its pending row (a coded 422 refusal at
  * confirm has already removed it); the server's sweep is the fallback when that
- * delete cannot reach it either.
+ * delete cannot reach it either. `temporary`: the photo stays out of the media library (a video's still).
  */
-export async function uploadChatPhoto(file: File, onProgress?: (percent: number) => void): Promise<ConfirmedChatPhoto> {
+export async function uploadChatPhoto(file: File, onProgress?: (percent: number) => void, { temporary = false }: { temporary?: boolean } = {}): Promise<ConfirmedChatPhoto> {
   const upload = await apiRequest<components["schemas"]["ChatAttachmentUploadResponse"]>("/api/chat-attachments/upload", {
     method: "POST",
     // The strip words a refusal (the daily quota too); no global dialog over it.
@@ -104,7 +104,7 @@ export async function uploadChatPhoto(file: File, onProgress?: (percent: number)
         http_status: httpStatus, mime_type: file.type, file_size: file.size, source: isChatDocumentType(file.type) ? "chat_document" : "chat_photo",
       }),
     })
-    return await apiRequest<ConfirmedChatPhoto>(`/api/chat-attachments/${upload.attachment_id}/confirm`, { method: "POST" })
+    return await apiRequest<ConfirmedChatPhoto>(`/api/chat-attachments/${upload.attachment_id}/confirm${temporary ? "?temporary=true" : ""}`, { method: "POST" })
   } catch (error) {
     // A coded refusal at confirm (422 `chat_photo_*`) has already forgotten the row and
     // its objects, so there is nothing to release; any other failure releases it.

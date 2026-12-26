@@ -1,5 +1,6 @@
 """Authentication service for user registration, login, and password management."""
 
+import functools
 import hashlib
 import hmac
 import logging
@@ -10,6 +11,7 @@ from uuid import UUID
 
 import httpx
 from fastapi import HTTPException, status
+from google.auth.exceptions import TransportError
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
 from sqlalchemy import func
@@ -606,9 +608,11 @@ async def authenticate_google(
     else:
         # ID token (JWT) - verify locally
         try:
-            idinfo = id_token.verify_oauth2_token(
+            # Off the loop: it fetches Google's certificates before it reads the token.
+            idinfo = await run_off_loop(
+                id_token.verify_oauth2_token,
                 google_token,
-                google_requests.Request(),
+                functools.partial(google_requests.Request(), timeout=10),
                 GOOGLE_OAUTH_CLIENT_ID,
             )
 
@@ -623,6 +627,16 @@ async def authenticate_google(
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail=f"Invalid Google token: {str(e)}",
+            )
+        except TransportError as e:
+            logger.error(
+                "Google sign-in could not reach Google",
+                exc_info=True,
+                extra={"failure_kind": "google_tokeninfo_failed"},
+            )
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=f"Failed to verify Google token: {str(e)}",
             )
 
     if not email:
@@ -878,7 +892,7 @@ async def verify_email(
     # truthiness test. A NULL deadline means "no expiry recorded" and is
     # honoured: links already in flight when the column was added have no
     # deadline to compare against, and neither do tokens minted by the admin
-    # panel or the e2e seeding router, which do not set one. Refusing those
+    # panel, which does not set one. Refusing those
     # would strand real users mid-verification for no security gain.
     #
     # The token is deliberately NOT cleared on expiry. Leaving it lets the user
@@ -1341,7 +1355,8 @@ async def delete_user_account(db: Session, user: User) -> None:
 
     # Purge every DB row + R2 blob the user owns (commits). Must succeed before we
     # touch the ADK session store, so a DB failure leaves the chat history intact.
-    purge_user_data(db, user)
+    # Off the loop: it waits on locks and calls product analytics and R2.
+    await run_off_loop(purge_user_data, db, user)
 
     # Delete ADK sessions (events + sessions + user_states) only after the account
     # row is gone. Guarded: the account is already committed away, so a failure here

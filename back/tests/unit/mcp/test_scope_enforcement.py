@@ -46,41 +46,36 @@ from tests.unit.mcp.test_mcp_auth import _mcp_token
 
 pytestmark = pytest.mark.db
 
-_CASES = [
-    (name, missing)
-    for name, spec in sorted(TOOL_MANIFEST.items())
-    for missing in required_for(spec.scope)
-]
-
-
-@pytest.mark.parametrize("name,missing", _CASES)
-async def test_a_tool_is_refused_without_each_scope_it_needs(
-    db, user, fake_redis, monkeypatch, name, missing
+@pytest.mark.parametrize("missing", MCP_SCOPES)
+async def test_every_tool_is_refused_without_a_scope_it_needs(
+    db, user, fake_redis, monkeypatch, missing
 ):
-    held = [scope for scope in MCP_SCOPES if scope != missing]
-    as_caller(monkeypatch, db, user, scopes=held)
+    grant_id = as_caller(monkeypatch, db, user, scopes=[scope for scope in MCP_SCOPES if scope != missing])
+    needing = sorted(name for name, spec in TOOL_MANIFEST.items() if missing in required_for(spec.scope))
+    assert needing
 
-    # No arguments on purpose: the scope check runs before the body, so a
-    # refusal here cannot have come from the tool's own validation.
-    with pytest.raises(ToolError) as raised:
-        await TOOL_MANIFEST[name].fn()
+    for name in needing:
+        # No arguments on purpose: the scope check runs before the body, so a
+        # refusal here cannot have come from the tool's own validation.
+        with pytest.raises(ToolError) as raised:
+            await TOOL_MANIFEST[name].fn()
+        assert "scope_required" in str(raised.value), name
+        assert missing in str(raised.value), name
 
-    assert "scope_required" in str(raised.value)
-    assert missing in str(raised.value)
-    (row,) = db.query(McpAuditEvent).filter(McpAuditEvent.tool == name).all()
-    assert (row.status, row.error_code) == ("denied", "scope_required")
+    rows = db.query(McpAuditEvent).filter(McpAuditEvent.grant_id == grant_id).all()
+    assert sorted(row.tool for row in rows) == needing
+    assert {(row.status, row.error_code) for row in rows} == {("denied", "scope_required")}
 
 
-@pytest.mark.parametrize("name", sorted(TOOL_MANIFEST))
-def test_the_scopes_a_tool_needs_are_enough(name):
+def test_the_scopes_a_tool_needs_are_enough():
     """The other direction, without running a body: holding exactly the base
     plus what the tool needs passes the check."""
-    spec = TOOL_MANIFEST[name]
-    caller = McpCaller(
-        user_id=None, is_admin=False,
-        scopes=frozenset({*REQUIRED_SCOPES, *required_for(spec.scope)}),
-    )
-    require_scope(caller, spec.scope)
+    for scope in {spec.scope for spec in TOOL_MANIFEST.values()}:
+        caller = McpCaller(
+            user_id=None, is_admin=False,
+            scopes=frozenset({*REQUIRED_SCOPES, *required_for(scope)}),
+        )
+        require_scope(caller, scope)
 
 
 def test_the_always_on_row_alone_reaches_no_archive_and_no_publish_tool():

@@ -154,7 +154,7 @@ export function QuickReschedule({
             setPicked(queueSlot);
             setTaken(false);
           }}
-          className="inline-flex h-7 items-center gap-1.5 self-start rounded-lg border border-line2 bg-background px-2 text-[12px] text-foreground hover:border-spot-text hover:text-spot-text [&_svg]:size-3.5"
+          className="inline-flex h-7 items-center gap-1.5 self-start pointer-coarse:h-11 rounded-lg border border-line2 bg-background px-2 text-[12px] text-foreground hover:border-spot-text hover:text-spot-text [&_svg]:size-3.5"
         >
           <ListOrdered aria-hidden />
           {intl.formatMessage(
@@ -188,7 +188,7 @@ export function QuickReschedule({
         <button
           type="button"
           onClick={onClose}
-          className="h-8 rounded-lg border border-line2 bg-background px-3 text-[13px] text-foreground hover:border-foreground"
+          className="h-8 rounded-lg border border-line2 bg-background px-3 pointer-coarse:h-11 text-[13px] text-foreground hover:border-foreground"
         >
           {intl.formatMessage({ id: "common.cancel", defaultMessage: "Cancel" })}
         </button>
@@ -197,7 +197,7 @@ export function QuickReschedule({
           data-testid="quick-reschedule-submit"
           disabled={!at || past || same || busy}
           className={cn(
-            "h-8 rounded-lg bg-spot px-3 text-[13px] font-medium text-spot-ink hover:bg-spot/90",
+            "h-8 rounded-lg bg-spot px-3 pointer-coarse:h-11 text-[13px] font-medium text-spot-ink hover:bg-spot/90",
             "disabled:pointer-events-none disabled:opacity-50",
           )}
         >

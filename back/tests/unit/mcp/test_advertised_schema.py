@@ -79,8 +79,6 @@ async def test_no_optional_list_needs_an_item():
 
 NULL_CALLS = [
     {"post_id": POST_ID},
-    {"post_id": POST_ID, "parts": None},
-    {"post_id": POST_ID, "share_with_followers": None},
     {"post_id": POST_ID, "parts": None, "connection_id": None, "community_id": None,
      "share_with_followers": None, "event_date": None, "reply_to": None},
 ]

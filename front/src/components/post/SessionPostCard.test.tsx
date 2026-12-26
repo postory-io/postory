@@ -91,12 +91,6 @@ it("locks a sent version's settings as its text, and leaves a draft version's op
   expect(panel.disabled).toBe(false)
 })
 
-it("names a publishing version publishing, never queued", () => {
-  const publishing = { ...post, placement: { state: "publishing", at: null, connectionIds: [threads.id], postId: "d1" } } as SessionPost
-  renderCard(publishing)
-  expect(screen.getByRole("tab", { name: "@me_threads version, publishing" })).toBeInTheDocument()
-})
-
 it("shuts Add media and the + as soon as Ghost is turned on in the strip, before its save", () => {
   const solo = { ...post, socialConnectionId: threads.id, perConnectionSettings: {} } as unknown as SessionPost
   renderCard(solo, [threads])

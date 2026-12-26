@@ -85,7 +85,7 @@ it("an admin's read names the owner's account, offers no picker, links nowhere a
   expect(screen.queryByRole("button", { name: /open in calendar/i })).toBeNull();
   expect(screen.queryByRole("link", { name: /open in calendar/i })).toBeNull();
   expect(planReads).toEqual([]);
-}, 15000);
+});
 
 it("the owner's own chat keeps its picker, its calendar link and its Plan", async () => {
   const planReads = render(false);
@@ -97,4 +97,4 @@ it("the owner's own chat keeps its picker, its calendar link and its Plan", asyn
   await userEvent.setup().click(screen.getAllByRole("tab", { name: "Plan" })[0]);
   await waitFor(() => expect(planReads.length).toBeGreaterThan(0));
   expect(screen.queryByTestId("studio-plan-read-only")).toBeNull();
-}, 15000);
+});

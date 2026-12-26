@@ -52,14 +52,6 @@ def _seed():
                        social_connection_id=CID)
 
 
-def test_the_router_names_fix_them_as_schedule():
-    from app.agents.graph.intent_router import _INTENT_ROUTER_INSTRUCTION as router
-
-    flat = router.replace("\n  ", " ").replace("\n ", " ")
-    assert 'And fixing those issues ("fix them", "fix the issues on post 1", "fix what you can and queue it")' in flat
-    assert 'to fix those issues ("fix them") or why it failed → output SCHEDULE' in flat
-
-
 @pytest.mark.usefixtures("graph_env")
 async def test_fix_them_on_a_clean_card_says_so_and_is_free(monkeypatch):
     seen = _env(monkeypatch, {"operations": [{"action": "fix_issues", "list": "board", "position": 1}]}, [])

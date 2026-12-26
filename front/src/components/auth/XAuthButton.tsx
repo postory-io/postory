@@ -71,8 +71,8 @@ const LAUNCH_STALL_MS = 10_000;
  * The hint under the button is always visible because the click redirects at
  * once, so nothing shown after it would be read. X's authorize page asks for
  * write scopes behind a "Sensitive permissions requested" box, and "Authorize
- * app" stays disabled until "I trust this app" is ticked; from 28 Sep 2026
- * cold visitors missed it and almost none came back to our callback.
+ * app" stays disabled until "I trust this app" is ticked, and a first-time
+ * visitor who misses the box never comes back to the callback.
  *
  * On Android the authorize page is reached by a GET form submit, which X's app
  * cannot claim (`lib/oauthLaunch`, its own kill switch). A launch that leaves

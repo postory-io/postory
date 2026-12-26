@@ -59,6 +59,13 @@ def test_the_submit_s_limit_holds_the_wait_and_the_writing():
     assert SUBMIT_SOFT_TIME_LIMIT_S >= encode.WAIT_S + 300 + 60  # ``change.prepare``'s 300 s, the longest
 
 
+def test_no_read_closes_a_submit_its_worker_is_still_at():
+    from app.services.videos import recovery
+    from app.tasks.videos import SUBMIT_TIME_LIMIT_S
+
+    assert recovery.SUBMIT_DEADLINE.total_seconds() > SUBMIT_TIME_LIMIT_S
+
+
 def _clip(path, size, *, seconds=4, rate=24, tone=440):
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"testsrc=size={size}:rate={rate}:duration={seconds}",
                     "-f", "lavfi", "-i", f"sine=frequency={tone}:duration={seconds}:sample_rate=48000", "-c:a", "aac",

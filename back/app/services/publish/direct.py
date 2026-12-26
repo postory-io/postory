@@ -237,6 +237,7 @@ def dispatch_direct_publish(
     """
     from app.services.post_plan import effective_delivery_plan, plan_to_snapshot
     from app.services.posts.locking import lock_post
+    from app.services.publish import remembered
     from app.services.task_redis import try_acquire_publish_task
     from app.tasks.publisher import publish_post_task
 
@@ -283,6 +284,7 @@ def dispatch_direct_publish(
             db.rollback()
             raise
 
+        remembered.settle(db, user.id, post, [conn])
         row = PublishTask(
             user_id=user.id,
             post_id=post.id,

@@ -28,8 +28,8 @@ function validate(account: ConnectorResponse, { media = [], uploads = [], thread
     threadMedia: thread ? media : [], newPostMedia: thread ? [] : media, newPostUploads: uploads,
     selectedPublishAccounts: new Set([account.id]), selectedScheduleAccounts: new Set<string>(),
     contentOverrides: {}, partsOverrides: {}, activeCopyTarget: "shared",
-    settingsForConnection: () => DEFAULT_PLATFORM_SETTINGS, schedules: {}, existingRows: {},
-    scheduleModeForAccount: () => "auto", variantConnectionIds: new Set([account.id]),
+    settingsForConnection: () => DEFAULT_PLATFORM_SETTINGS, lastPending: () => false, schedules: {}, existingRows: {},
+    scheduleModeForAccount: () => "auto", postConnectionIds: new Set([account.id]), variantConnectionIds: new Set([account.id]),
     canonicalParts: () => parts, effectivePartsFor: () => parts, firstComment: "",
     commentOverrides: {}, ensurePublishPrefs: () => {},
   } as unknown as ComposerAssistantScopeStage

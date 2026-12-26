@@ -23,17 +23,3 @@ def test_openapi_schema_matches_the_committed_snapshot(fastapi_app):
         "  docker compose exec -T back python -m scripts.dump_openapi\n"
         "  cd front && npm run types:api"
     )
-
-
-@pytest.mark.integration
-def test_testclient_traffic_is_not_intercepted_by_the_respx_guard(client):
-    """Load-bearing check for the `_no_unmocked_http` autouse guard.
-
-    respx patches httpcore's connection pools; Starlette's TestClient drives the app
-    through `httpx.ASGITransport`, which never reaches httpcore — so TestClient traffic
-    passes through untouched. If a future respx release moves to patching
-    `httpx.Client._transport_for_url`, this goes red and the documented fallback applies
-    (move the guard into `tests/unit/conftest.py` and make it an explicit `mock_http`
-    fixture for integration tests).
-    """
-    assert client.get("/health").status_code == 200

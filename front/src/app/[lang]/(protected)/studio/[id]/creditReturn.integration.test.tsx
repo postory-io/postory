@@ -22,6 +22,8 @@ const { openBuyCredits } = vi.hoisted(() => ({ openBuyCredits: vi.fn() }));
 vi.mock("@/components/billing/BillingLimitProvider", async () =>
   (await import("@/test/fakes/billing")).billingProviderMock(() => ({ openBuyCredits })));
 
+vi.mock("@/hooks/chat/waitingPoll", async (real) => (await import("./quickWaitingPoll")).quickWaitingPoll(await real()));
+
 vi.mock("@/contexts/ProcessingSessionContext", () => ({
   useProcessingSession: () => ({
     processingSessionIds: new Set<string>(),
@@ -74,7 +76,7 @@ describe("A refused first message that shared a source", () => {
     server.use(sendHandler("task-1", wireSession()), ...running.handlers);
     await userEvent.click(screen.getByTestId("chat-send"));
     // A second read: the first was shown.
-    await waitFor(() => expect(running.calls.session).toBeGreaterThan(1), { timeout: 8000 });
+    await waitFor(() => expect(running.calls.session).toBeGreaterThan(1));
     const bubble = await screen.findByTestId("shared-source-quote");
     expect(bubble).toHaveTextContent("Tea is a drink.");
     expect(screen.queryByTestId("start-capture-source")).not.toBeInTheDocument();

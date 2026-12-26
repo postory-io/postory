@@ -15,12 +15,18 @@ from sqlalchemy.orm import Session as SASession
 from app.api.deps import get_current_active_user
 from app.database import get_db
 from app.models.user import User
-from app.schemas.session_tool_sources import MediaRefSaved, MediaRefSaveRequest, MediaRefsResponse, ToolSourceResponse
+from app.schemas.session_tool_sources import (
+    MediaRefSaved,
+    MediaRefSaveRequest,
+    MediaRefsResponse,
+    ToolSourceResponse,
+    ToolWidgetResponse,
+)
 from app.services.adk_session import get_session
 from app.services.loop_safe_locks import run_off_loop
 from app.services.chat_attachments import library_audio
 from app.services.sessions import media_refs
-from app.services.sessions.tool_sources import source_view
+from app.services.sessions.tool_sources import source_view, widget_view
 
 # Prefix and tag come from `routes/sessions.py`'s router, which includes this one.
 router = APIRouter()
@@ -43,6 +49,21 @@ async def get_tool_source(
     if view is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
     return view
+
+
+@router.get("/{session_id}/tool-sources/{call_id}/widget", response_model=ToolWidgetResponse)
+async def get_tool_widget(
+    session_id: str,
+    current_user: CurrentUser,
+    db: DbSession,
+    call_id: str = Path(max_length=128, description="The `source_call_id` of a tool chip that says `has_widget`."),
+) -> ToolWidgetResponse:
+    """The card a connector of ours draws of one call's answer: its document and what it shows. Kept 30 days; then 404."""
+    session = await get_session(current_user.id, session_id, with_events=False)
+    view = await run_off_loop(widget_view, db, current_user.id, session, call_id) if session else None
+    if view is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    return ToolWidgetResponse(**view)
 
 
 @router.get("/{session_id}/media-refs", response_model=MediaRefsResponse)

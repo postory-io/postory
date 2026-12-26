@@ -46,18 +46,18 @@ def build_root_workflow(
 ) -> Workflow:
     """Build the root graph: a thin domain dispatcher nesting per-domain sub-workflows.
 
-    ``consultant_slug`` is the session's selected model. It drives the posts-domain
-    consultant (Post assistant); routers, planners and studio_reply keep the fast
-    model. None → the consultant uses the default. ``consultant_picked``: whether
+    ``consultant_slug`` is the turn's model. It drives every agent that talks to the user (v2's
+    chat_agent, the Post assistant, studio_reply: `model_config.chat_model_for`); routers and
+    planners keep the fast models. None → the default. ``consultant_picked``: whether
     the user chose that model in the picker. ``agent_v2``: the posts domain is
     agent v2's ``agent_wf`` (one agent, ``graph/agent_v2``) instead of ``posts_wf`` — an
-    Home chat (``agent_runner``'s gate); the slug then drives no node.
+    Home chat (``agent_runner``'s gate).
     """
     entry = FunctionNode(func=domain_entry, name="domain_entry")
     if agent_v2:
         from app.agents.graph.agent_v2.workflow import build_agent_workflow
 
-        posts_wf = build_agent_workflow()
+        posts_wf = build_agent_workflow(consultant_slug, consultant_picked)
     else:
         posts_wf = build_posts_workflow(consultant_slug, consultant_picked)
 

@@ -13,7 +13,7 @@ import type { MediaKind } from "@/types/post"
 
 export type MediaPresetId =
   | "x" | "bluesky" | "threads" | "linkedin" | "facebook" | "instagram" | "tiktok"
-  | "pinterest" | "google_business" | "mastodon" | "telegram" | "discord" | "youtube"
+  | "pinterest" | "snapchat" | "google_business" | "mastodon" | "telegram" | "discord" | "youtube"
 /** card: a list's cap; full: the network's own size (a preview); editor: small enough to sit whole beside the text being written. */
 export type MediaDensity = "card" | "full" | "editor"
 
@@ -102,6 +102,12 @@ export const MEDIA_PRESETS: Record<MediaPresetId, MediaPreset> = {
   pinterest: {
     id: "pinterest", single: { min: 1 / 2.1, max: 2, maxHeight: null }, radius: 16, gap: 2,
     multi: "frame", maxTiles: 4, mosaic: [16 / 9, 16 / 9, 16 / 9], strip: STRIP,
+  },
+  // Snapchat: one full-screen 9:16 snap, as TikTok's.
+  snapchat: {
+    id: "snapchat", single: { min: 9 / 16, max: 9 / 16, maxHeight: null }, radius: 12, gap: 2,
+    multi: "frame", maxTiles: 4, mosaic: [16 / 9, 16 / 9, 16 / 9], strip: STRIP, frame: 9 / 16,
+    fill: true, cardMaxHeight: 560,
   },
   // A local post's one photo, cropped to 4:3 as Search and Maps show it.
   google_business: {

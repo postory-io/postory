@@ -172,7 +172,7 @@ export function AccountTabs({
           aria-selected={index === active}
           onClick={() => onSelect(index)}
           className={cn(
-            "inline-flex min-w-0 max-w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm transition-colors",
+            "inline-flex min-w-0 max-w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm transition-colors pointer-coarse:min-h-11",
             index === active
               ? "border-foreground bg-panel text-foreground"
               : "border-line2 text-muted-foreground hover:border-foreground hover:text-foreground",
@@ -205,7 +205,7 @@ export function SharedPostView({ preview }: { preview: SharedPostPreview }) {
   useLayoutEffect(() => learnYouTubeData(accounts), [accounts])
 
   return (
-    <main className="min-h-screen bg-background px-4 py-8 sm:py-12">
+    <main className="min-h-dvh bg-background px-4 py-8 sm:py-12">
       <div className="mx-auto max-w-xl">
         <header className="flex items-center justify-between gap-3">
           <Logo />

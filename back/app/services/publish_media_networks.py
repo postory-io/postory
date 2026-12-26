@@ -201,14 +201,33 @@ def collect_tiktok_media_issues(items, *, field="media", post_type=None):
     return issues
 
 
+#: The audiences TikTok takes branded content for (its Content Sharing Guidelines).
+TIKTOK_BRANDED_AUDIENCES = frozenset({"PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS"})
+
+
 def collect_tiktok_post_issues(post, connection, destination_media):
     from app.services.networks.tiktok import PROVIDER
+    from app.services.publish.remembered import overlay
     from app.services.publish_media_meta import post_type_of
+    from app.services.publish_media_pinterest import missing_choice_issues
 
     items = destination_media[0] if destination_media else []
     kind = items[0].media_type if items else None
     post_type = post_type_of(post, connection.id, PROVIDER, item_count=len(items), media_kind=kind)
-    return collect_tiktok_media_issues(items, post_type=post_type)
+    issues = collect_tiktok_media_issues(items, post_type=post_type)
+    entry = overlay(post, connection, (getattr(post, "per_connection_settings", None) or {}).get(str(connection.id)))
+    direct = entry.get("post_mode", "DIRECT_POST") == "DIRECT_POST"
+    fields = {"platform": PROVIDER.platform}
+    if ("video.publish" if direct else "video.upload") not in (getattr(connection, "granted_scopes", None) or "").split():
+        issues.append(Issue("connection_id", "tiktok_publish_scope_missing",
+                            "Reconnect TikTok and allow Postory to post to it.", http_status=409, fields=fields))
+    issues += missing_choice_issues(PROVIDER, post, connection, post_type=post_type)
+    if direct and entry.get("brand_content_toggle") and (audience := entry.get("privacy_level")) \
+            and audience not in TIKTOK_BRANDED_AUDIENCES:
+        issues.append(Issue("settings.privacy_level", "branded_content_private",
+                            "TikTok takes branded content only for Everyone or Friends. Choose one of them.",
+                            fields=fields))
+    return issues
 
 
 def _collect_bluesky_media_issues(

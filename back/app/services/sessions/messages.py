@@ -370,6 +370,8 @@ def _mark_failed_tool_calls(events: list, messages: list[ChatMessage]) -> None:
             call_id = chip._call_id or getattr(fr, "id", None) or ""
             if call_id and tool_sources.is_source(chip.tool_name or "", response):
                 chip.source_call_id = call_id
+                if tool_sources.is_connector(chip.tool_name or "") and response.get("card"):
+                    chip.has_widget = True
             if response.get("success") is False or response.get("error"):
                 chip.tool_failed = True
                 error = response.get("error")

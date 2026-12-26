@@ -56,6 +56,9 @@ def fastapi_app():
     """
     from app.main import app
 
+    from tests.support.heap import keep_out_of_gc
+
+    keep_out_of_gc()
     return app
 
 

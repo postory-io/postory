@@ -68,7 +68,7 @@ DbSession = Annotated[SASession, Depends(get_db)]
 @router.post("/{session_id}/messages", response_model=SendMessageTaskResponse)
 async def send_message_route(session_id: str, data: SendMessageRequest, current_user: CurrentUser, db: DbSession) -> SendMessageTaskResponse:
     logger.info(f"[ROUTE] send_message_route called - session={session_id}, message={data.message[:100]}...")
-    session = await get_session(current_user.id, session_id)
+    session = await get_session(current_user.id, session_id, with_events=False)
     # A legacy Account Assistant chat (that product left Postory) takes no
     # new turn: no graph domain serves it any more.
     if not session or is_assistant_surface(session.state or {}):
@@ -187,8 +187,7 @@ def _post_not_selectable() -> CodedHTTPException:
 async def select_post_route(session_id: str, data: SelectSessionPostRequest, current_user: CurrentUser) -> SessionDetailResponse:
     """Set the posts selected in a session (``post_ids``; ``post_id`` from an older tab) so the agent knows which
     posts to focus on."""
-    session = await get_session(current_user.id, session_id)
-    if not session:
+    if not await session_exists(current_user.id, session_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
 
     try:

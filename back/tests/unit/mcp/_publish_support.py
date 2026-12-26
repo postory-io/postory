@@ -75,7 +75,7 @@ async def _token(post) -> str:
         # Default mode (`users.mcp_require_browser_approval` off): the record is
         # stored approved via chat, so the token is spendable as returned.
         assert body["approval_required"] is False, body
-        assert body["approval_status"] == "needs_chat_yes", body
+        assert body["approval_status"] == "not_required", body
         assert "approved_via" not in body, body
         return body["confirmation_token"]
     # Browser mode: the dispatch follows a separate human decision.

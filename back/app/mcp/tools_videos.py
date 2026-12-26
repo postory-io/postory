@@ -4,7 +4,7 @@
 The web's Generate video dialog, for an AI app: the same models,
 prices, worker and charge (``services/videos``). ``generate_video`` is a paid
 start, so it is two calls, as ``generate_image`` is: without a token it prices
-the clip and mints a confirmation; after the user's yes the token alone starts
+the clip and mints a confirmation; the token alone starts
 it. It then waits up to :data:`WAIT_S` (an app that draws the generation card gets
 the answer at once, ``live_start``); a clip takes minutes, so the start
 usually answers ``pending`` and ``get_video_generation`` collects it — a READ,
@@ -185,7 +185,7 @@ async def generate_video(
     Answers [$`price_credits`, `balance_credits`, $]`models` (options[$,
     prices$]), `element_map`, `left_out_notes` (for the user) and a `confirmation_token`.[$ Nothing is charged.$]
 
-    **2. Start**: the `confirmation_token` alone, for a [$price|quote$] the user has agreed to
+    **2. Start**: the `confirmation_token` alone, once the user's yes or ask covers the [$price|quote$]
     (once, 10 minutes). Answers `generation_id`, `status`
     (`pending`, `succeeded`, `failed`), [$`credits_charged`, $]on success `video`
     {`asset_id`, `url`}. `pending`: `get_video_generation`.
@@ -194,7 +194,7 @@ async def generate_video(
     $]Refusals: [$`credit_limit` (with a `buy_url` where one can buy), $]`reference_unavailable`,
     `reference_not_video`, `reference_photo_not_supported`, `reference_audio_*`,
     `frame_with_references` (a frame or references, not both),
-    `rate_limited` (10/hour), `too_many_running` (4). The same token again is
+    `too_many_running` (4). Same token again:
     safe (`replayed`); a used one `confirmation_expired`; a [$moved price|changed quote$]
     `quote_changed`. A card shows the [$price|quote$], then the video.
     """
@@ -287,11 +287,11 @@ async def upscale_video(
     (`upscalers`) and a `confirmation_token` for the one named. A long video is split, made in `parts`
     and joined back: tell the user `split_note`.
 
-    **2. Start**: the `confirmation_token` alone, for a [$price|quote$] the user has agreed to. Answers
+    **2. Start**: the `confirmation_token` alone, once the user's yes or ask covers the [$price|quote$]. Answers
     as generate_video; `pending`: get_video_generation.
 
     Refusals: `upscale_not_needed` (1080p already), `upscale_too_long`,
-    [$`credit_limit`, $]`rate_limited`, `too_many_running`. A card shows it to the user.
+    [$`credit_limit`, $]`too_many_running`. A card shows it to the user.
     """
     from app.mcp import upscale_ops
 
@@ -338,10 +338,10 @@ async def change_video(
     (a person or thing to put in). `changer`: [[changers]]. [[default]] Answers `changers` and a
     `confirmation_token`.
 
-    **2. Start**: the token alone, for a [$price|quote$] the user has agreed to.
+    **2. Start**: the token alone, once the user's yes or ask covers the [$price|quote$].
 
     Refusals: `change_too_long` (cut it: edit_video), `change_too_short`,
-    `change_photos_not_supported`, [$`credit_limit`, $]`rate_limited`. A card shows it to the user.
+    `change_photos_not_supported`, [$`credit_limit`, $]`too_many_running`. A card shows it to the user.
     """
     from app.mcp import change_ops
     from app.mcp.errors import McpFailure
@@ -363,23 +363,26 @@ async def change_video(
     scope=SCOPE_DRAFTS,
     tool_class=ToolClass.MEDIA,
     rate_class=RateClass.MEDIA,
-    # The same moment of the same video answers the same library file.
+    # The same moment of the same video answers the same library file; a temporary one deletes itself.
     idempotent=True,
 )
 async def save_video_frame(
     video_id: Annotated[str, Field(max_length=36)],
     at_seconds: Annotated[float, Field(ge=0, le=36000)],
     folder: Folder = None,
+    keep: bool = False,
 ) -> ToolResult:
-    """Save the still of a video at `at_seconds` to the media library as an
-    image (PNG), e.g. the start frame of the next video. `video_id`:
-    library `asset_id`, draft `media_id` or chat video id. Free. Lands in
-    `folder`, else beside the library video. Returns `asset`, `duplicate`
-    and `at_seconds`; you see the picture too. `frame_time_out_of_range`
-    past the end.
+    """Take the still of a video at `at_seconds` as an image (PNG). `video_id`:
+    library `asset_id`, draft `media_id` or chat video id. Free. Temporary
+    by default: its `asset.id` is an image of the next generation (a
+    `start_image`, a `reference_images` item) for a day, never in the library.
+    `keep` true (or a `folder`) saves it to the media library: only when the
+    user wants the file, or it goes on a post or an element. Returns `asset`,
+    `duplicate` and `at_seconds`; you see the picture too.
+    `frame_time_out_of_range` past the end.
     """
     caller = resolve_caller()
-    info, shown = await anyio.to_thread.run_sync(frame_ops.save, caller, video_id, at_seconds, folder)
+    info, shown = await anyio.to_thread.run_sync(frame_ops.save, caller, video_id, at_seconds, folder, keep)
     content: list = [TextContent(type="text", text=json.dumps(info))]
     if shown:
         content.append(ImageContent(type="image", mimeType="image/jpeg", data=base64.b64encode(shown).decode("ascii")))

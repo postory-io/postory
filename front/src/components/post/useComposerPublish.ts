@@ -1,13 +1,15 @@
 import { toast } from "sonner"
 import { useIntl } from "react-intl"
 import { composerErrorText } from "@/components/post/composerApiMessage"
-import { updatePostStatus } from "@/services/posts"
 import { isLimitError, isXReauthError, notifyXReauth } from "@/services/api"
 import { canGhost } from "@/types/post"
 import type { ComposerScheduleSubmitStage } from "@/components/post/composerContext"
 import { accountTarget, reconnectChannel } from "@/components/connectors/reconnect"
 import { blueskyVideoLimit } from "@/lib/mediaTypes"
 import { wholeMb } from "@/lib/mediaLimitLabels"
+
+/** What came of the confirm's Publish now: `not_started` — a guard stopped it with the confirm still open. */
+export type PublishOutcome = "accepted" | "refused" | "not_started"
 
 export function useComposerPublish(ctx: ComposerScheduleSubmitStage) {
   const intl = useIntl()
@@ -16,7 +18,7 @@ export function useComposerPublish(ctx: ComposerScheduleSubmitStage) {
     onOpenChange, onPostCreated, onScheduledChange,
     onApplyContent, newPostContent, isThread, sessionId,
     dispatchBatch, dispatchPublish, setIsPublishing, setIsPublishConfirmOpen,
-    selectedPublishAccounts, contentOverrides, partsOverrides, existingRows, resetState,
+    selectedPublishAccounts, contentOverrides, partsOverrides, resetState,
     blockedBlueskyIds, publishTargetsValid, contentValid, buildSubmitParts, xLinkViolation,
     xLinkViolationForIds, writeContentToServer, ensureDeliveryMediaReady, selectedConnector,
   } = ctx
@@ -82,9 +84,9 @@ export function useComposerPublish(ctx: ComposerScheduleSubmitStage) {
 
   // Confirmed publish: persist the post, dispatch the global publish task, and
   // close. The task's onSuccess fires after this modal unmounts — it must only
-  // archive (best-effort) and ping the parent, never touch modal state.
-  const handlePublishNow = async () => {
-    if (!ensureDeliveryMediaReady() || ctx.xLinkPrice.guard()) return
+  // ping the parent, never touch modal state.
+  const handlePublishNow = async (): Promise<PublishOutcome> => {
+    if (!ensureDeliveryMediaReady() || ctx.xLinkPrice.guard()) return "not_started"
     if (selectedPublishAccounts.size > 0) {
       setIsPublishing(true)
       try {
@@ -102,22 +104,23 @@ export function useComposerPublish(ctx: ComposerScheduleSubmitStage) {
         // Refused or not, the confirm closes: its question is answered, and the
         // refusal's toast (or the limit / X-reauth dialog) must not sit under it.
         setIsPublishConfirmOpen(false)
-        if (!accepted) return
+        if (!accepted) return "refused"
         resetState()
         onOpenChange(false)
         onPostCreated(saved.id)
+        return "accepted"
       } catch (err) {
         // A failed publish closes the confirm; the composer stays open with the post.
         setIsPublishConfirmOpen(false)
         if (!isLimitError(err) && !isXReauthError(err)) {
           toast.error(composerErrorText(err, formatMessage({ id: "post_studio.post.publish_failed", defaultMessage: "Couldn't publish post. Try again." }), formatMessage, intl.locale))
         }
+        return "refused"
       } finally {
         setIsPublishing(false)
       }
-      return
     }
-    if (!selectedConnector) return
+    if (!selectedConnector) return "not_started"
     setIsPublishing(true)
     try {
       const saved = await writeContentToServer()
@@ -142,21 +145,10 @@ export function useComposerPublish(ctx: ComposerScheduleSubmitStage) {
         saved.communityId ?? undefined,
         saved.shareWithFollowers,
         // After a successful publish the worker archives the post itself —
-        // unless a delivery is still queued for another account, in which case
-        // it deliberately keeps the post in Scheduled. Archiving from here
-        // would cancel those rows (the server cancels live rows on archive),
-        // so with live rows only let the parent refetch its feeds.
-        async () => {
-          const hasLiveRows = Object.values(existingRows).some((row) =>
-            ["pending", "publishing", "reminded", "failed"].includes(row.status),
-          )
-          if (!hasLiveRows) {
-            try {
-              await updatePostStatus(postId, "archived")
-            } catch {
-              // Published fine; archiving is best-effort.
-            }
-          }
+        // unless a delivery is still queued for another account, one scheduled
+        // since this press too. Archiving from here would cancel it (the server
+        // cancels live rows on archive): only let the parent refetch its feeds.
+        () => {
           onScheduledChange?.(postId, { title: formatMessage({ id: "post_studio.post.published", defaultMessage: "Post published" }), kind: "published" })
         },
         "manual",
@@ -164,15 +156,17 @@ export function useComposerPublish(ctx: ComposerScheduleSubmitStage) {
         ghost,
       )
       setIsPublishConfirmOpen(false)
-      if (!accepted) return
+      if (!accepted) return "refused"
       resetState()
       onOpenChange(false)
       onPostCreated(postId)
+      return "accepted"
     } catch (err) {
       setIsPublishConfirmOpen(false)
       if (!isLimitError(err) && !isXReauthError(err)) {
         toast.error(composerErrorText(err, formatMessage({ id: "post_studio.post.publish_failed", defaultMessage: "Couldn't publish post. Try again." }), formatMessage, intl.locale))
       }
+      return "refused"
     } finally {
       setIsPublishing(false)
     }
@@ -180,9 +174,7 @@ export function useComposerPublish(ctx: ComposerScheduleSubmitStage) {
 
   // Publish now empties the schedule before its confirm opens
   // (useComposerSplitActions): the confirm always publishes, never a mix.
-  const handleConfirmDelivery = () => {
-    void handlePublishNow()
-  }
+  const handleConfirmDelivery = handlePublishNow
 
   return {
     handlePublishClick, handleConfirmDelivery,

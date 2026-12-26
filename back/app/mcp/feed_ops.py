@@ -29,8 +29,6 @@ from __future__ import annotations
 from app.mcp import ratelimit
 from app.mcp.errors import Denied, McpFailure
 from app.mcp.gates import publisher_for, require_writer
-from app.plans import turn_total
-from app.edition_text import sold
 
 #: The web's per-user hourly limits (``api/routes/feeds.py``).
 PREVIEW_PER_HOUR = 30
@@ -167,7 +165,7 @@ def preview_feed(caller, url: str) -> dict:
 # writes
 # --------------------------------------------------------------------------- #
 def create_feed(caller, url: str, connection_ids: list[str], mode: str) -> dict:
-    from app.services.feeds.studio import ITEM_PARTS
+    from app.services.feeds.studio import item_price_text
 
     svc = _service()
 
@@ -180,7 +178,7 @@ def create_feed(caller, url: str, connection_ids: list[str], mode: str) -> dict:
         return {
             "feed": row, "poll": _poll(result),
             "message": f"Feed added. Its {result.seeded} current items are marked seen; each newer one becomes a "
-            f"draft{sold(f', {turn_total(ITEM_PARTS):g} credits each (a post and its link read)')}.",
+            f"draft{item_price_text(db, user)}.",
         }
 
     return _run(work)

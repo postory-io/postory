@@ -15,7 +15,6 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-import pytest
 import jwt
 
 from app.config import settings
@@ -69,8 +68,7 @@ def test_a_token_with_no_version_claim_still_works_at_version_zero(client, db):
     assert client.get(ME, headers={"Authorization": f"Bearer {legacy}"}).status_code == 200
 
 
-@pytest.mark.parametrize("forged", ["0", True, None, 0.0, [0]])
-def test_a_non_integer_version_claim_never_coerces_its_way_in(client, db, forged):
+def test_a_non_integer_version_claim_never_coerces_its_way_in(client, db):
     """Every one of these is 0-ish to something in Python and none may pass.
 
     ``False == 0`` and ``True == 1`` are both True, so a bare ``bool`` sails
@@ -79,60 +77,24 @@ def test_a_non_integer_version_claim_never_coerces_its_way_in(client, db, forged
     only thing that produces one is someone editing the claim: fail closed.
     """
     user = make_user(db, is_email_verified=True)
-    token = jwt.encode(
-        {
-            "sub": str(user.id),
-            "ver": forged,
-            "exp": datetime.now(timezone.utc) + timedelta(days=30),
-        },
-        settings.jwt_secret_key,
-        algorithm=settings.jwt_algorithm,
-    )
+    for forged in ("0", True, False, None, 0.0, [0]):
+        token = jwt.encode(
+            {
+                "sub": str(user.id),
+                "ver": forged,
+                "exp": datetime.now(timezone.utc) + timedelta(days=30),
+            },
+            settings.jwt_secret_key,
+            algorithm=settings.jwt_algorithm,
+        )
 
-    resp = client.get(ME, headers={"Authorization": f"Bearer {token}"})
-    assert resp.status_code == 401
+        resp = client.get(ME, headers={"Authorization": f"Bearer {token}"})
+        assert resp.status_code == 401, repr(forged)
 
 
 # --------------------------------------------------------------------------- #
-# password change / reset
+# password reset and a first password (a change: security/test_hardening_tokens_and_ssrf.py X6)
 # --------------------------------------------------------------------------- #
-def test_changing_a_password_kills_every_other_session(client, db):
-    user = _password_user(db)
-    other_device = auth_headers(user)
-
-    resp = client.put(
-        "/api/auth/change-password",
-        headers=auth_headers(user),
-        json={
-            "current_password": "OldPassw0rd!",
-            "new_password": "BrandNewPassw0rd!",
-            "new_password_confirm": "BrandNewPassw0rd!",
-        },
-    )
-    assert resp.status_code == 200
-
-    assert client.get(ME, headers=other_device).status_code == 401
-
-
-def test_changing_a_password_hands_the_caller_a_working_replacement(client, db):
-    """Otherwise changing your password logs you out of the tab you did it in."""
-    user = _password_user(db)
-
-    resp = client.put(
-        "/api/auth/change-password",
-        headers=auth_headers(user),
-        json={
-            "current_password": "OldPassw0rd!",
-            "new_password": "BrandNewPassw0rd!",
-            "new_password_confirm": "BrandNewPassw0rd!",
-        },
-    )
-    assert resp.status_code == 200
-
-    replacement = resp.json()["access_token"]
-    assert client.get(ME, headers={"Authorization": f"Bearer {replacement}"}).status_code == 200
-
-
 def test_resetting_a_password_kills_every_session(client, db):
     """No replacement token here on purpose — a reset is an unauthenticated
     flow, and auto-logging-in whoever opened the emailed link would hand a

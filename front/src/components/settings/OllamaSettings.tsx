@@ -122,9 +122,9 @@ export function OllamaSettings() {
         <label htmlFor="ollama-address" className="block text-sm font-medium">
           {intl.formatMessage({ id: "settings.ollama.address", defaultMessage: "Server address" })}
         </label>
-        <div className="flex gap-2">
-          <Input id="ollama-address" value={address} placeholder={saved.default_base_url} spellCheck={false}
-            onChange={(event) => setAddress(event.target.value)} className="min-w-0 flex-1" />
+        <div className="flex gap-2 max-sm:flex-wrap">
+          <Input id="ollama-address" value={address} placeholder={saved.default_base_url} spellCheck={false} inputMode="url" autoCapitalize="none" autoCorrect="off"
+            onChange={(event) => setAddress(event.target.value)} className="min-w-0 flex-1 max-sm:basis-full" />
           <Button variant="outline" size="sm" className="h-9 shrink-0" disabled={checking || !address.trim()} onClick={() => { void check(address); }}>
             {checking
               ? intl.formatMessage({ id: "settings.ollama.checking", defaultMessage: "Checking…" })

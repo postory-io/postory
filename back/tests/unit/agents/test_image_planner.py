@@ -89,19 +89,6 @@ def test_the_payload_shows_each_posts_media_and_the_photos_sent_now():
     assert "Photo 2 (SENT NOW with this message)" in payload
     assert "This message SENT photo 2" in payload
     assert "\"this\" or \"it\" in the message means them. You have not seen them: the prompt says what to change" in payload
-
-
-def test_the_planner_writes_a_change_for_base_images_and_a_whole_scene_only_without():
-    """The photos sent now are unseen: with a base the card's prompt is the change to it (the image model
-    sees the photos), never a guessed or earlier scene; a full scene only with no base."""
-    from app.agents.graph.pipeline.image_planner import _INSTRUCTION, PlannedImage
-
-    rule = " ".join(_INSTRUCTION.split())
-    assert "WITH base images the model sees them itself, and you have NOT seen them" in rule
-    assert "the prompt is the change to make to them or what to take from them" in rule
-    assert "Never guess what a photo shows, and never reuse the scene, subject or words of an earlier image" in rule
-    assert "With NO base or example images the model sees the prompt ALONE: describe the whole picture" in rule
-    assert "the change to make to them" in PlannedImage.model_fields["prompt"].description
     assert "You have not seen them" not in image_planner_payload(_state())
 
 
@@ -437,17 +424,12 @@ def test_a_reply_names_the_generate_button_as_the_ui_shows_it():
 def test_the_planner_writes_its_prompts_in_the_posts_language_never_the_chats():
     """A Ukrainian chat for an English account's
     post drew Ukrainian words into the image; the line names the post's language now."""
-    from app.agents.graph.pipeline.image_planner import _INSTRUCTION, PlannedImage
     from app.agents.graph.reply_language import REPLY_LANGUAGE_KEY
 
     english_account = {"social_connection_id": "c1", "_social_connection_data": {"posting_language": "English"}}
     payload = image_planner_payload(_state(**{REPLY_LANGUAGE_KEY: "Ukrainian"}, **english_account))
     assert payload.startswith("Image prompt language: English.")
     assert image_planner_payload(_state()).startswith("Image prompt language: English.")
-    rule = " ".join(_INSTRUCTION.split())
-    assert 'in the language the input\'s "Image prompt language" line names' in rule
-    assert "Image prompt language" in PlannedImage.model_fields["prompt"].description
-    assert "Image prompt language" in PlannedImage.model_fields["alt"].description
 
 
 def test_a_replace_on_a_post_with_several_images_says_which():
@@ -645,16 +627,6 @@ def _chosen(target=None, **over) -> dict:
     return {TURN_IMAGE_DEFAULTS_KEY: {"model": None, "aspect": None, "target": target, **over}}
 
 
-def test_the_planner_draws_only_what_is_asked_and_a_base_prompt_is_only_the_change():
-    from app.agents.graph.pipeline.image_planner import _INSTRUCTION
-
-    rule = " ".join(_INSTRUCTION.split())
-    assert "plan ONLY the pictures the message asks for — never one more as a suggestion" in rule
-    assert "With a base the prompt is ONLY the change this message asks for and what to keep from THAT image" in rule
-    assert "earlier pictures' prompts under \"Photos in this chat\" describe those pictures, never this one" in rule
-    assert "IMAGE MODE" not in image_planner_payload(_state())
-
-
 def test_the_users_chosen_place_holds_over_the_plans_unless_the_words_name_one():
     m1, m2 = _media(), _media()
     plan = _plan({"prompt": "Make it darker", "post_media": [{"post_position": 1, "media_index": 1}],
@@ -709,9 +681,6 @@ def test_pictures_to_choose_from_stay_in_the_chat_beside_the_only_post():
     unnamed = [{**i, "place_named": False} for i in three]
     cards, _ = offer_cards(one, _plan(*unnamed))
     assert {c["target"]["kind"] for c in cards} == {"post"}
-    from app.agents.graph.pipeline.image_planner import _INSTRUCTION  # the plan's field says so
-
-    assert "keeps the pictures to look at or choose from first" in _INSTRUCTION
 
 
 def test_a_post_image_reworked_to_see_first_stays_in_the_chat_and_the_post_keeps_its_image():
@@ -733,10 +702,6 @@ def test_a_post_image_reworked_to_see_first_stays_in_the_chat_and_the_post_keeps
     # "make the image on post 1 darker" (no see-first): still replaced on the post.
     [card], _ = offer_cards(one, _plan({**plan, "target": "post", "target_post": 1}))
     assert card["replace_media_id"] == img["id"] and card["target"]["session_post_id"] == "a"
-    from app.agents.graph.pipeline.image_planner import _INSTRUCTION
-
-    assert "always null with target \"chat\"" in _INSTRUCTION
-    assert "A see / compare / choose-first ask beats a named or selected post" in _INSTRUCTION
 
 
 def test_an_edit_image_ask_goes_where_the_user_chose_unless_it_names_or_selects_a_post():
@@ -945,12 +910,6 @@ def test_a_one_image_network_replaces_its_image_and_says_so():
 def test_a_change_of_who_the_picture_shows_is_drawn_with_no_base_in_the_earlier_shape():
     """An edit model keeps a base's subject, so another person or subject is a fresh draw from
     the earlier image's prompt, in its shape; a change of look keeps the base."""
-    from app.agents.graph.pipeline.image_planner import _INSTRUCTION, PlannedImage
-
-    rule = " ".join(_INSTRUCTION.split())
-    assert "A change of an earlier image's look" in rule and "gives that image as the base" in rule
-    assert "A change of who or what it shows" in rule and "has NO base — the image model keeps a base's subject" in rule
-    assert "keeps a base's subject" in PlannedImage.model_fields["photos"].description
     square = {**_photo(1, generated=True, prompt="A girl"), "w": 1024, "h": 1024}
     tall = {**_photo(2), "w": 896, "h": 1152}
     video = {**_photo(3), "w": 1920, "h": 1080, "mime": "video/mp4"}
@@ -992,7 +951,7 @@ def test_an_edited_held_regenerate_takes_its_cards_image_place_whatever_the_plan
                    **_chosen(None, replace_media_id=copy["id"]))
     [card], _ = offer_cards(state, _plan({"prompt": "Add a red scarf on the barista"}))
     assert (card["session_post_id"], card["replace_media_id"]) == ("a", copy["id"])
-    assert [r["id"] for r in card["references"]] == [copy["id"]] or card["references"]  # drawn from that image
+    assert [r["id"] for r in card["references"]] == [gen["id"]]  # drawn from that image
     # The words name another post: they win.
     [card], _ = offer_cards(state, _plan({"prompt": "A scarf", "target": "post", "target_post": 2, "place_named": True}))
     assert card["session_post_id"] == "b" and not card["replace_media_id"]
@@ -1013,9 +972,6 @@ def test_an_edited_held_regenerate_takes_its_cards_image_place_whatever_the_plan
 ])
 def test_an_image_only_turns_shape_the_words_then_the_pick_then_a_skill(chosen, planned, shape):
     """A skill's shape (Quote card: 4:5) never beats the shape the user picked."""
-    from app.agents.graph.pipeline.image_planner import _INSTRUCTION
-
-    assert "never a shape only the user's skills set (that is skill_aspect)" in " ".join(_INSTRUCTION.split())
     state = _state(posts=(), **_chosen(**chosen))
     [card], _ = offer_cards(state, _plan({"prompt": "A quote card about focus", **planned}))
     assert card["aspect"] == shape

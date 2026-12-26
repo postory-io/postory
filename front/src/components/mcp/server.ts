@@ -1,5 +1,5 @@
 /**
- * The three URLs and the one date every other module on this page reads.
+ * The URLs and the one date every other module on this page reads.
  *
  * Leaf module (it imports only the site's address) on purpose: `clients.chat.ts`, `clients.dev.ts`,
  * `content.ts`, `agentMarkdown.ts`, the page and the `agent.md` route all pull
@@ -13,6 +13,8 @@ const PROD_ORIGIN = SITE_URL;
 
 /** Hosted clients need an endpoint reachable from the vendor's servers. */
 export const MCP_PUBLIC_SERVER_URL = `${PROD_ORIGIN}/mcp`;
+
+export const CHATGPT_DIRECTORY_URL = "https://chatgpt.com/plugins/plugin_asdk_app_6b1d52001c9481918c121566c4d5c679";
 
 /**
  * Postory's listing in Claude's connector directory (published 2026-12-05; the

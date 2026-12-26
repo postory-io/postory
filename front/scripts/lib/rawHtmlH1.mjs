@@ -158,9 +158,7 @@ function objectKeys(source, opener) {
  * The code-derived public routes, read out of `src/app/(cloud)/sitemap.ts`.
  *
  * Read from SOURCE rather than restated here, and cross-checked in
- * `cloud/test/seo/rawHtmlH1.test.ts` against the module's real exports — the same
- * reason `e2e/utils/sitemap.ts` reads the served artefact instead of listing
- * pages: a hand-kept second list is a list that goes stale in silence, and this
+ * `cloud/test/seo/rawHtmlH1.test.ts` against the module's real exports: a hand-kept second list is a list that goes stale in silence, and this
  * check is worthless the day it stops covering a page.
  *
  * DB-derived URLs (`/blog/<slug>`, `/blog/tag/<slug>`) are NOT here — they exist

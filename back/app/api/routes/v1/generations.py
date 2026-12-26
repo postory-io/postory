@@ -35,11 +35,11 @@ class CharsRange(BaseModel):
 
 @sold_docs
 class TextCredits(BaseModel):
-    """What a request [$costs, in credits|counts$], line by line.[$| Always 0 on a self-hosted server.$]"""
+    """What a request [$costs on `default_model`, in credits (`models` has every model's `credits`)|counts$], line by line.[$| Always 0 on a self-hosted server.$]"""
 
     chat: float = Field(description="The request itself.")
     first_post: float
-    more_post: float = Field(description="Each post after the first.")
+    more_post: float = Field(description=f"Each post after the first{sold(': the same price')}.")
     link: float = Field(description="Each page or social link read.")
     web_search: float
     photo_read: float = Field(description="Each photo read.")
@@ -54,6 +54,15 @@ class ImageCredits(BaseModel):
 
     no_photos: int
     with_photos: int = Field(description="Drawn from photos.")
+
+
+class TextModelCredits(BaseModel):
+    request: float = Field(description="The request itself.")
+    post: float = Field(description="Each post it writes.")
+
+
+class GenerationTextModel(Choice):
+    credits: TextModelCredits
 
 
 class GenerationImageModel(BaseModel):
@@ -76,7 +85,7 @@ class GenerationVideoOptions(BaseModel):
 
 
 class GenerationOptionsAnswer(Answer):
-    models: list[Choice]
+    models: list[GenerationTextModel]
     default_model: Optional[str] = Field(default=None, description="The `slug` of the model that writes when none is named: yours, else Postory's.")
     post_types: list[Choice]
     languages: list[Choice]

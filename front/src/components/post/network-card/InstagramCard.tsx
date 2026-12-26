@@ -36,7 +36,7 @@ function InstagramComment({
     <div className="flex gap-3" data-testid="network-card-comment" data-part-kind={part.kind ?? "thread"}>
       <CardAvatar author={author} size={32} />
       <div className="min-w-0 flex-1">
-        <CardText platform="instagram" text={part.content} className="text-[14px] leading-[18px]" lead={<span className="mr-1.5 font-semibold">{handle}</span>} />
+        <CardText platform="instagram" text={part.content} className="text-[14px] leading-[18px]" lead={<><span className="font-semibold">{handle}</span>{" "}</>} />
         <p data-testid="network-card-comment-meta" className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] font-medium text-faint">
           {time && <span>{time}</span>}
           {likes !== undefined && (
@@ -175,7 +175,7 @@ export function InstagramCard({ post, hideAuthor = false, hideEngagement = false
               platform="instagram"
               text={first.content}
               className="mt-2.5 text-[14px] leading-[18px]"
-              lead={first.content.trim() ? <span className="mr-1.5 font-semibold">{handle}</span> : undefined}
+              lead={first.content.trim() ? <><span className="font-semibold">{handle}</span>{" "}</> : undefined}
             />
           )}
           {comments.length > 0 && (

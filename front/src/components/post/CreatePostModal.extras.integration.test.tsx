@@ -294,7 +294,7 @@ describe("Add to queue", () => {
         const body = (await request.json()) as { interval: string; until: string | null };
         return HttpResponse.json({
           post_id: params.id, interval: body.interval, until: body.until,
-          next_occurrence_at: "2030-01-22T14:00:00Z", source_post_id: null, warnings: [],
+          next_occurrence_at: "2030-01-22T14:00:00Z", source_post_id: null, paused_by_post_id: null, warnings: [],
         });
       }),
     );

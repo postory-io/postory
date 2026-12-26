@@ -188,6 +188,7 @@ async def _run_stub_turn(db, user: User, session_id: str, message: str, task_id:
     from app.services.adk_session import append_assistant_message, append_user_message, get_session
     from app.services.agent_requests import record_agent_request
     from app.agents.generation_turn import field_of
+    from app.agents.slug_compat import base_model_slug
     from app.services.sessions.accounts import NETWORK_VERSIONS_KEY
 
     session = await get_session(user.id, session_id, with_events=False)
@@ -231,15 +232,17 @@ async def _run_stub_turn(db, user: User, session_id: str, message: str, task_id:
         state_delta={"posts": [*(state.get("posts") or []), *posts], "selected_post_id": posts[-1]["id"],
                      NETWORK_VERSIONS_KEY: charged, **delta},
     )
+    model = base_model_slug(state)  # its price, as a real turn's
+    parts = {"posts": len(posts), **({"model": model} if model else {})}
     if task_id is not None:
         from app.services.turn_finish import bill_turn
 
         bill_turn(task_id, str(user.id), session_id, status="success", network_versions=charged,
-                  parts={"posts": len(posts)}, merged=True)
+                  parts=parts, merged=True)
         return
     record_agent_request(
         db, user.id, session_id, status="success", model=None, network_versions=charged,
-        parts={"posts": len(posts)},
+        parts=parts,
     )
     plan_limits.settle_extra_credits(db, user)
 

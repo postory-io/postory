@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.agents.graph.agent_v2 import account_reads, media_data_adapters as mda, tools
-from app.agents.graph.agent_v2.actions import Batch, DataAction, ManageAction, MediaAction
+from app.agents.graph.agent_v2.actions import DataAction, ManageAction, MediaAction
 from app.agents.graph.agent_v2.validate import check_batch
 from app.agents.shared.connected_accounts import CONNECTED_ACCOUNTS_KEY
 from app.agents.shared.constants import TURN_RECORD_KEY
@@ -62,15 +62,6 @@ async def _all(gen):
 
 
 # --- the actions parse and are checked --------------------------------------------------------- #
-def test_the_batch_takes_media_and_data_actions():
-    batch = Batch.model_validate({"actions": [
-        {"kind": "media", "op": "attach_url", "target": "1", "url": "https://e.com/a.jpg"},
-        {"kind": "data", "op": "refresh", "account": X, "quote": "refresh my X"},
-        {"kind": "manage", "op": "set_default_account", "account": X},
-    ]})
-    assert [type(a) for a in batch.actions] == [MediaAction, DataAction, ManageAction]
-
-
 def _codes(message, *actions, **extra):
     return [(e["field"], e["code"]) for e in check_batch({**_state(**extra), "_turn_message": message},
                                                          list(actions), [])]
@@ -439,17 +430,6 @@ def test_the_home_chat_writes_under_the_users_own_gate(monkeypatch):
     assert account_data.chat_caller({"_user_id": "nope"}) is None
 
 
-def test_v2_refreshes_only_through_the_data_action():
-    from app.agents.graph.agent_v2.prompt import DATA_RULES
-    from app.agents.graph.agent_v2.workflow import CHAT_AGENT_TOOLS
-    from app.agents.shared.consultant_blocks import DATA_TOOLS_RULES, REFRESH_CHANNEL_RULE
-
-    names = {getattr(t, "__name__", getattr(t, "name", "")) for t in CHAT_AGENT_TOOLS}
-    assert "refresh_channel" not in names
-    assert {"get_connect_link", "search_mentions", "get_my_replies", "get_account_data"} <= names
-    assert "refresh_channel" not in DATA_RULES and REFRESH_CHANNEL_RULE in DATA_TOOLS_RULES
-
-
 def test_no_chat_reviews_the_users_posts_or_account():
     """Postory reviews no posts or accounts; asked for one, both the v2 core and
     the old consultant say so and point to Analytics and another product, reading nothing (was the review rule)."""
@@ -459,4 +439,3 @@ def test_no_chat_reviews_the_users_posts_or_account():
     assert DATA_RULES in CHAT_AGENT_STATIC_INSTRUCTION
     for prompt in (DATA_RULES, CONSULTANT_STATIC_INSTRUCTION):
         assert "Postory doesn't review posts or accounts" in prompt and "[Analytics](/analytics)" in prompt
-        assert "get_my_posts` and `get_my_performance` first" not in prompt

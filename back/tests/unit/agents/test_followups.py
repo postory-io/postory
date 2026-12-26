@@ -1,7 +1,7 @@
 """A post's own account caps it (2), the account a post is written
 for gives its instructions, two network edits of one post both apply (4), a redo with
-fewer new posts keeps the cards on the calendar and a restore takes its own slot (5), a
-save naming a network lands on that account, asks which one, or says to connect one (W1).
+fewer new posts keeps the cards on the calendar (5), a save naming a network lands on that
+account, asks which one, or says to connect one (W1).
 
 No test calls a model: the writer answers from ``responses``.
 """
@@ -18,14 +18,11 @@ from app.agents.graph.pipeline.schemas import EditOperation
 from app.agents.graph.pipeline.versions import Profile, Target, account_instructions, version_brief
 from app.agents.shared.connected_accounts import CONNECTED_ACCOUNTS_KEY
 from app.agents.shared.preference_helpers import build_writer_preferences_display
-from app.agents.tools.post_core_manage import restore_last_archived_core
-from app.agents.tools.post_order import SLOT_BEFORE_KEY, SLOT_INDEX_KEY
 from app.agents.tools.post_limits import (
     TURN_DESTINATION_ACCOUNT_KEY, TURN_DESTINATION_KEY, content_platform_for_turn, resolve_char_limit,
     writing_state,
 )
 from app.agents.tools.thread_limits import thread_part_cap
-from app.services.sessions.accounts import CONTEXTS_KEY
 from app.services.sessions.post_updates import merge_post_update
 from tests.factories.adk_sessions import make_session_post
 from tests.support.fakes.graph import FakeCtx
@@ -208,7 +205,7 @@ def test_two_whole_post_edits_or_one_network_twice_still_collide():
 
 
 # ---------------------------------------------------------------------------
-# 5 — fewer new posts than old: the cards on the calendar stay; restore's own slot
+# 5 — fewer new posts than old: the cards on the calendar stay
 # ---------------------------------------------------------------------------
 
 
@@ -237,19 +234,6 @@ def test_a_redo_that_replaces_every_card_keeps_none_and_says_nothing():
     state["_turn_kept_entries"] = ["p9"]
     settle_regeneration(state, [], [], 0)
     assert kept_entry_notes(state) == []
-
-
-def test_a_restored_card_goes_back_to_its_own_slot_before_its_replacement():
-    a, b, c = (make_session_post(id=i, post=i) for i in ("A", "B", "C"))
-    state = {"posts": [a, b, c], "_turn_archived_count": 0, "_pending_post:B2": make_session_post(id="B2")}
-
-    settle_regeneration(state, ["B"], [{"success": True, "post_id": "B2"}], 1)
-    replacement = state.pop("_pending_post:B2")
-    state["posts"].insert(1, {k: v for k, v in replacement.items() if k not in (SLOT_BEFORE_KEY, SLOT_INDEX_KEY)})
-    assert [p["id"] for p in state["posts"]] == ["A", "B2", "C"]
-
-    assert restore_last_archived_core(state)["success"]
-    assert [p["id"] for p in state["posts"]] == ["A", "B", "B2", "C"]
 
 
 # ---------------------------------------------------------------------------
@@ -287,17 +271,6 @@ def _save_op(network="bluesky", quote="for my Bluesky account"):
 
 
 @pytest.mark.asyncio
-async def test_a_follow_up_save_for_a_named_account_lands_there_and_says_so(saved):
-    from app.agents.graph.pipeline.op_accounts import save_on_named_account
-
-    state = _save_state("save this as a draft for my Bluesky account", accounts=[BLUESKY])
-    result = await save_on_named_account(state, _save_op())
-
-    assert saved == [{"post_id": "p1", "connection_id": "bs-9"}]
-    assert result["note"] == "It is on your Bluesky account @me.bsky.social."
-
-
-@pytest.mark.asyncio
 async def test_a_save_for_threads_in_an_x_chat_goes_to_threads(saved):
     from app.agents.graph.pipeline.op_accounts import save_on_named_account
 
@@ -306,7 +279,8 @@ async def test_a_save_for_threads_in_an_x_chat_goes_to_threads(saved):
                                   {"id": THREADS_ONLY, "platform": "threads", "username": "me_th"}],
                         main={"id": X1, "platform": "x", "username": "me"})
     result = await save_on_named_account(state, _save_op("threads", "for Threads"))
-    assert saved[0]["connection_id"] == THREADS_ONLY and "Threads account @me_th" in result["note"]
+    assert saved == [{"post_id": "p1", "connection_id": THREADS_ONLY}]
+    assert result["note"] == "It is on your Threads account @me_th."
 
 
 @pytest.mark.asyncio

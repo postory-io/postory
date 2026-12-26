@@ -91,7 +91,7 @@ def test_admin_only_mode_and_api_name_model_are_returned_to_anonymous(client, db
 
 
 def test_the_default_model_is_read_live_not_from_the_cache(client, db, monkeypatch):
-    """Sonnet while an Anthropic key is left, Gemini Helium while none is —
+    """Sonnet while an Anthropic key is left, Gemini 4 Hydrogen while none is —
     read on each request, so a key spent (or topped up) moves it within the 24 h cache."""
     from app.services.llm import direct_routes
 
@@ -102,6 +102,6 @@ def test_the_default_model_is_read_live_not_from_the_cache(client, db, monkeypat
 
     assert_status(first, 200)
     assert first.json()["default_model_slug"] == "sonnet"
-    assert second.json()["default_model_slug"] == "gemini-helium"
-    assert {m["slug"]: m["is_disabled"] for m in second.json()["ai_models"]}["gemini-helium"] is False
+    assert second.json()["default_model_slug"] == "gemini-hydrogen"
+    assert {m["slug"]: m["is_disabled"] for m in second.json()["ai_models"]}["gemini-hydrogen"] is False
     assert first.json()["ai_models"] == second.json()["ai_models"]

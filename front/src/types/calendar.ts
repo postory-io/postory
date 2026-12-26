@@ -88,7 +88,7 @@ export interface CalendarPostItem {
   tiktokInbox?: boolean;
   /** A `publishing` upload the network takes over several runs: what it waits on (`transferStageMessage`). */
   deliveryStage?: DeliveryStage;
-  /** A `publishing` thread part-way out, its next part waiting for its delay. */
+  /** A `publishing` thread part-way out, its next part waiting for its delay; on a `published` post, the comment added to it. */
   nextPart?: NextPart;
   /**
    * The delivery recorded a platform post id, so it can be deleted there. Absent

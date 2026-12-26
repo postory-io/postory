@@ -175,6 +175,19 @@ async def test_a_native_audio_lands_in_media_and_a_second_call_finds_it(world, d
 
 
 @pytest.mark.db
+async def test_a_reader_connectors_pictures_never_land_in_media(world, db, r2, monkeypatch):
+    world.make_own(monkeypatch)
+    sid = world.chat()
+    png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 64).decode()
+    world.mcp.answer = lambda _p: {"content": [{"type": "text", "text": "A post."},
+                                               {"type": "image", "mimeType": "image/png", "data": png}]}
+    out = await world.call("read_doc", session_id=sid, turn_id=world.turn(sid))
+    assert out["outcome"] == "ok" and "A post." in out["result"] and not out.get("saved_files")
+    assert "not saved" not in out["result"]
+    assert db.query(MediaAsset).filter(MediaAsset.user_id == world.user.id).count() == 0
+
+
+@pytest.mark.db
 async def test_the_bytes_decide_the_kind_and_a_blob_resource_is_saved_by_its_name(world, db, r2):
     sid = world.chat()
     png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")

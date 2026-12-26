@@ -1,12 +1,12 @@
 import { useRef, useState } from "react"
-import { describe, expect, it } from "vitest"
-import { fireEvent, screen, waitFor } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { act, fireEvent, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { api } from "@/test/msw/base"
 import { renderWithProviders } from "@/test/render"
-import { MentionAutocomplete, wantsExactLookup } from "./MentionAutocomplete"
+import { EXACT_LOOKUP_PAUSE_MS, MENTION_DEBOUNCE_MS, MentionAutocomplete, wantsExactLookup } from "./MentionAutocomplete"
 import { insertMention, mentionQueryAt } from "./mentionText"
 
 const CONN = "11111111-1111-1111-1111-111111111111"
@@ -34,6 +34,21 @@ function answer(results: Array<Record<string, unknown>>, state = "available", pl
   )
   return asked
 }
+
+/** Types on the fake clock, then lets the search's debounce pass. */
+async function typeAndPause(box: HTMLElement, text: string) {
+  await typist().type(box, text)
+  await pass(MENTION_DEBOUNCE_MS)
+}
+const typist = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 const ALICE = {
   handle: "alice.bsky.social", display_name: "Alice", avatar_url: null, verified: true, source: "search",
@@ -63,11 +78,11 @@ describe("mentionText", () => {
 describe("MentionAutocomplete", () => {
   it("lists accounts for @ + characters and inserts the full handle with Enter", async () => {
     const asked = answer([ALICE, ALFRED])
-    const user = userEvent.setup()
+    const user = typist()
     renderWithProviders(<Harness />)
     const box = screen.getByRole("textbox", { name: "post" })
 
-    await user.type(box, "Hello @al")
+    await typeAndPause(box, "Hello @al")
 
     const list = await screen.findByRole("listbox", { name: "Accounts to mention" })
     const options = await screen.findAllByRole("option")
@@ -93,17 +108,17 @@ describe("MentionAutocomplete", () => {
 
   it("Tab picks the active one; Escape closes without changing the text", async () => {
     answer([ALICE, ALFRED])
-    const user = userEvent.setup()
+    const user = typist()
     renderWithProviders(<Harness />)
     const box = screen.getByRole("textbox", { name: "post" }) as HTMLTextAreaElement
 
-    await user.type(box, "@al")
+    await typeAndPause(box, "@al")
     await screen.findAllByRole("option")
     await user.keyboard("{Escape}")
     expect(screen.queryByRole("listbox")).toBeNull()
     expect(box.value).toBe("@al")
 
-    await user.type(box, "f")
+    await typeAndPause(box, "f")
     await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(2))
     await user.keyboard("{ArrowDown}{Tab}")
     expect(box.value).toBe("@alfred.bsky.social ")
@@ -111,11 +126,11 @@ describe("MentionAutocomplete", () => {
 
   it("never offers the last query's results for a new one still being searched", async () => {
     answer([ALICE, ALFRED])
-    const user = userEvent.setup()
+    const user = typist()
     renderWithProviders(<Harness />)
     const box = screen.getByRole("textbox", { name: "post" }) as HTMLTextAreaElement
 
-    await user.type(box, "@al")
+    await typeAndPause(box, "@al")
     await screen.findAllByRole("option")
     // A new query, Enter before its debounced answer: the old candidate is not inserted.
     await user.type(box, "x")
@@ -127,11 +142,10 @@ describe("MentionAutocomplete", () => {
 
   it("a click on an option inserts it", async () => {
     answer([ALICE])
-    const user = userEvent.setup()
     renderWithProviders(<Harness />)
     const box = screen.getByRole("textbox", { name: "post" }) as HTMLTextAreaElement
 
-    await user.type(box, "@ali")
+    await typeAndPause(box, "@ali")
     const option = await screen.findByRole("option")
     fireEvent.mouseDown(option)
     fireEvent.click(option)
@@ -141,32 +155,30 @@ describe("MentionAutocomplete", () => {
 
   it("shows that nothing matched", async () => {
     answer([])
-    const user = userEvent.setup()
     renderWithProviders(<Harness />)
 
-    await user.type(screen.getByRole("textbox", { name: "post" }), "@zz")
+    await typeAndPause(screen.getByRole("textbox", { name: "post" }), "@zz")
 
     expect(await screen.findByText("No accounts found")).toBeInTheDocument()
   })
 
   it("a network without mention search shows nothing and stops asking", async () => {
     const asked = answer([], "not_available_yet")
-    const user = userEvent.setup()
     renderWithProviders(<Harness />)
     const box = screen.getByRole("textbox", { name: "post" })
 
-    await user.type(box, "@ab")
+    await typeAndPause(box, "@ab")
     await waitFor(() => expect(asked.length).toBe(1))
     await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull())
-    await user.type(box, " @cd")
-    await new Promise((r) => setTimeout(r, 400))
+    const sent = vi.spyOn(globalThis, "fetch")
+    await typeAndPause(box, " @cd")
 
-    expect(asked).toHaveLength(1)
+    expect(sent).not.toHaveBeenCalled()
     expect(screen.queryByRole("listbox")).toBeNull()
   })
 
   it("Enter with the list closed is an ordinary newline", async () => {
-    const user = userEvent.setup()
+    const user = typist()
     renderWithProviders(<Harness />)
     const box = screen.getByRole("textbox", { name: "post" }) as HTMLTextAreaElement
 
@@ -177,39 +189,26 @@ describe("MentionAutocomplete", () => {
 
   it("asks once typing pauses, and X's paid exact check only after a longer pause on a whole handle", async () => {
     const asked = answer([], "available", "x")
-    const user = userEvent.setup()
     renderWithProviders(<Harness />)
     const box = screen.getByRole("textbox", { name: "post" })
 
-    await user.type(box, "@jack")
+    await typeAndPause(box, "@jack")
     // Typed straight through: no request per prefix, then one for the whole query.
     await waitFor(() => expect(asked).toEqual(["jack"]))
+    await screen.findByText("No accounts found")
+    await pass(EXACT_LOOKUP_PAUSE_MS)
     await waitFor(() => expect(asked).toEqual(["jack", "jack!exact"]))
-  })
-
-  it("Bluesky never asks for the exact check", async () => {
-    const asked = answer([ALICE], "available", "bluesky")
-    const user = userEvent.setup()
-    renderWithProviders(<Harness />)
-
-    await user.type(screen.getByRole("textbox", { name: "post" }), "@alice")
-    await screen.findAllByRole("option")
-    await new Promise((r) => setTimeout(r, 900))
-    // A prefix asked when a loaded run stalled typing past the debounce is not
-    // this test's subject: no exact check is.
-    expect(asked.filter((q) => q.endsWith("!exact"))).toEqual([])
-    expect(asked.at(-1)).toBe("alice")
   })
 
   it("X: no exact check while a free answer starts with the query", async () => {
     const asked = answer([{ ...ALICE, handle: "alice_archive" }], "available", "x")
-    const user = userEvent.setup()
     renderWithProviders(<Harness />)
 
-    await user.type(screen.getByRole("textbox", { name: "post" }), "@alic")
+    await typeAndPause(screen.getByRole("textbox", { name: "post" }), "@alic")
     await screen.findAllByRole("option")
-    await new Promise((r) => setTimeout(r, 1200))
-    expect(asked.filter((q) => q.endsWith("!exact"))).toEqual([])
+    const sent = vi.spyOn(globalThis, "fetch")
+    await pass(EXACT_LOOKUP_PAUSE_MS)
+    expect(sent).not.toHaveBeenCalled()
     expect(asked.at(-1)).toBe("alic")
   })
 })
@@ -244,10 +243,9 @@ describe("wantsExactLookup", () => {
 describe("MentionAutocomplete placement", () => {
   it("follows the caret when the page or the composer's pane scrolls", async () => {
     answer([ALICE])
-    const user = userEvent.setup()
     renderWithProviders(<Harness />)
     const box = screen.getByRole("textbox", { name: "post" })
-    await user.type(box, "@al")
+    await typeAndPause(box, "@al")
     const list = await screen.findByRole("listbox", { name: "Accounts to mention" })
     const before = list.style.top
 

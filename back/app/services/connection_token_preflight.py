@@ -122,6 +122,10 @@ async def require_fresh_connection_token(
         from app.services.token_refresh_pinterest import ensure_pinterest_token_fresh
 
         usable = await ensure_pinterest_token_fresh(connection, db)
+    elif connection.platform == "snapchat":
+        from app.services.token_refresh_snapchat import ensure_snapchat_token_fresh
+
+        usable = await ensure_snapchat_token_fresh(connection, db)
     elif connection.platform == "instagram":
         from app.services.token_refresh import ensure_instagram_token_fresh
 

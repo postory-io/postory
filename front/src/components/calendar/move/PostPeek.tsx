@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
-import { ArrowLeft, CalendarClock, CalendarX2, Copy, Pencil, RefreshCw, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, CalendarClock, CalendarX2, CircleStop, Copy, Pencil, RefreshCw, Send, Trash2 } from "lucide-react";
 import { useIntl } from "react-intl";
 import { scheduledFailureMessage, stoppedPartwayMessage } from "@/components/post/publishFailureMessage";
+import { stopWaitingLabel } from "@/components/post/StopWaitingDialog";
 import { MediaGallery } from "@/components/post/MediaGallery";
 import { postTypeLabel } from "@/components/post/postTypeIssues";
 import { ThreadPreview, type ThreadPreviewPart } from "@/components/post/ThreadPreview";
@@ -21,6 +22,7 @@ import { atHandle } from "@/lib/platformNames";
 import { cn } from "@/lib/utils";
 import { getPost } from "@/services/posts";
 import { getScheduledPost } from "@/services/scheduled-posts";
+import type { WaitingDelivery } from "@/services/platformDeletions";
 import type { CalendarMedia, CalendarPostItem } from "@/types/calendar";
 import type { Post, PostMedia } from "@/types/post";
 import type { ScheduledPost } from "@/types/scheduled-post";
@@ -30,6 +32,7 @@ import { cardStatusKind, cardStatusTitle, cardStatusWord } from "../cards/cardSt
 import { CardPostLinks } from "../cards/CardMenuParts";
 import { CardStatusBadge } from "../cards/CardStatusBadge";
 import { isOverdue } from "../cards/usePostCardState";
+import { useWaitingRows } from "../cards/useWaitingRows";
 import { formatClock } from "../timeFormat";
 import { useClientNow } from "@/hooks/useClientNow";
 
@@ -142,6 +145,7 @@ export function PostPeek({
   onPublishNow,
   onReschedule,
   retry,
+  onStop,
   onDuplicate,
   duplicateBusy,
   del,
@@ -154,6 +158,8 @@ export function PostPeek({
   onReschedule?: () => void;
   /** A failed Publish now's Retry of the deliveries that failed; absent on every other card. */
   retry?: { busy: boolean; start: () => void } | null;
+  /** Stop what still waits of a card going out now (its confirm is the card's). */
+  onStop?: (delivery: WaitingDelivery) => void;
   onDuplicate: () => void;
   duplicateBusy: boolean;
   del: {
@@ -194,6 +200,7 @@ export function PostPeek({
   }, [item.postId, deliveryId, direct]);
 
   const rows = unscheduled ? [] : rowsOf(item);
+  const stopRows = useWaitingRows(item, !!onStop);
   const at = new Date(item.publishedAt ?? item.scheduledAt);
   const when = `${intl.formatDate(at, { weekday: "short", month: "short", day: "numeric" })} · ${formatClock(item.startTime, intl.locale)}`;
   const parts: ThreadPreviewPart[] = full ?? cardPartsOf(item);
@@ -206,8 +213,8 @@ export function PostPeek({
   const mediaPlatform = new Set(rows.map((r) => r.socialConnectionPlatform)).size > 1 ? null : platform;
   const statusKind = cardStatusKind(item, unscheduled, isOverdue(item, now));
   const peekRef = useRef<HTMLDivElement>(null);
-  // Text over the frame (TikTok's overlay, a story's account) stays legible.
-  const overlaid = network === "tiktok" || (postType?.frame === "vertical" && postType.caption === false);
+  // Text over the frame (TikTok's and Snapchat's overlay, a story's account) stays legible.
+  const overlaid = network === "tiktok" || network === "snapchat" || (postType?.frame === "vertical" && postType.caption === false);
   const frameMaxHeight = useFrameFit(peekRef, !!network, overlaid ? OVERLAID_FRAME_FLOOR : FRAME_FLOOR);
 
   return (
@@ -329,6 +336,11 @@ export function PostPeek({
                     {partsOutLabel(r.nextPart, intl)} · <NextPartWhen at={r.nextPart.at} />
                   </p>
                 )}
+                {r.status === "published" && r.nextPart && (
+                  <p data-testid="post-peek-comment-waits" className="pl-[26px] text-[11.5px] leading-snug text-dim">
+                    <NextPartWhen at={r.nextPart.at} comment />
+                  </p>
+                )}
                 {stopped && (
                   <p data-testid="post-peek-stopped" className="pl-[26px] text-[11.5px] leading-snug text-block-text">
                     {stopped}
@@ -356,6 +368,12 @@ export function PostPeek({
             {intl.formatMessage({ id: "calendar.post_actions.retry", defaultMessage: "Retry" })}
           </button>
         )}
+        {stopRows.map(({ r, delivery }) => (
+          <button key={r.id} type="button" data-testid="post-peek-stop" onClick={() => onStop?.(delivery)} className={action}>
+            <CircleStop />
+            {stopWaitingLabel(intl, delivery, rows.length > 1)}
+          </button>
+        ))}
         {onReschedule && (
           <button type="button" data-testid="post-peek-reschedule" onClick={onReschedule} className={action}>
             <CalendarClock />

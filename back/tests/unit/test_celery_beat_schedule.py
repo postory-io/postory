@@ -1,37 +1,10 @@
-"""Celery beat + routing wiring for the scheduling domain.
+"""Celery's clock and routing for the scheduling domain (the beat entries: ``test_beat_schedule_golden.py``).
 
-The beat entry is the *only* thing that makes auto-publishing happen — deleting an
-entry, slowing its interval, or renaming a task silently stops the timer with no
-error anywhere. And routing scheduler/publisher onto any queue but the default one
-would strand every publish where no worker holds its credentials. These make both loud.
+Routing scheduler/publisher onto any queue but its own would strand every publish where no
+worker holds its credentials, with no error anywhere.
 """
 
 from app.celery_app import celery_app
-
-
-def test_check_due_posts_entry():
-    """Delete or slow this entry and all auto-publishing silently stops."""
-    assert celery_app.conf.beat_schedule["check-due-posts"] == {
-        "task": "app.tasks.scheduler.check_due_posts",
-        "schedule": 30.0,
-    }
-
-
-def test_scan_reminder_overdue_entry():
-    assert celery_app.conf.beat_schedule["scan-reminder-overdue"] == {
-        "task": "app.tasks.reminder_notifications.scan_reminder_overdue",
-        "schedule": 60.0,
-    }
-
-
-def test_every_beat_task_is_registered():
-    """A task rename that misses its beat entry turns the entry into a silent
-    no-op — beat would keep firing a name nothing answers to."""
-    registry = celery_app.tasks
-    for name, entry in celery_app.conf.beat_schedule.items():
-        assert entry["task"] in registry, (
-            f"beat entry {name!r} -> {entry['task']!r} is not a registered task"
-        )
 
 
 def test_utc_is_enforced():

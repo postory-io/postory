@@ -86,7 +86,7 @@ async def test_read_set_and_read_back_as_the_apps_routes_answer(db, fake_redis, 
 
     # The app's own reads see the same values.
     prefs = _prefs(db, x)
-    web = web_prefs(_conn(db, x), prefs)
+    web = web_prefs(db, _conn(db, x), prefs)
     assert (web.finisher_enabled, web.finisher_text, web.finisher_delay_seconds, web.finisher_min_parts) == (
         True, "Follow for more", 120, 3)
     found = account_slots(db, _conn(db, x))

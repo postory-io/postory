@@ -363,13 +363,11 @@ async def test_the_format_numbers_the_options_and_says_how_to_page(
     # One draft per item by default; numbered options only when the user asks
     # for more (— three options per item since 2026-09-14).
     assert "one draft" in layout
-    # The close asks which answers to keep, never for the yes to send: that yes
-    # comes only after the priced answer_replies preview.
+    # An ask to answer is the yes to send; an ask for drafts is not.
     assert "Reply 2 to send it" not in layout
-    assert "never as a yes to send" in layout and "exact price" in layout
+    assert "When they asked only for drafts" in layout
     note = body["note"]
-    assert "not yet consent to send" in note and "cost.credits_total" in note
-    assert "only a yes given after that preview" in note
+    assert "that ask is the yes" in note and "send nothing until the user says so" in note
     assert "only when the user asks for more options" in layout
     assert "N.1, N.2, N.3" in layout
     assert "say next" in layout and "next_cursor" in layout

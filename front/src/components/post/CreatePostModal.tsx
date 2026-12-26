@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/useAuth"
 import { useAccessState } from "@/hooks/useAccessState"
 import { useReferenceData } from "@/hooks/useReferenceData"
 import { useIsMobile } from "@/hooks/useIsMobile"
+import { TikTokDeclaration } from "@/components/post/TikTokDeclaration"
 import { ComposerActionBar } from "@/components/post/ComposerActionBar"
 import type { ComposerView, CreatePostModalProps } from "@/components/post/composerContext"
 import { useComposerState } from "@/components/post/useComposerState"
@@ -101,7 +102,6 @@ function PostWindow({
   onPickExistingPost,
   onOpenPost,
   setMode = false,
-  addToDraftsMode = false,
   suppressScheduleToast = false,
   onApplyContent,
 }: CreatePostModalProps & { live: LivePost }) {
@@ -123,7 +123,7 @@ function PostWindow({
     open, onOpenChange, connectors: freshConnectors, filterConnectionId, onPostCreated, initialContent, initialPost, sessionId,
     chatPostId, savedDraftId, assistantCaller, assistantRefId,
     initialActiveConnectionId, initialCopyConnectionId, initialScheduleMode, initialScheduleAll, initialPublishNow, initialScheduledPosts,
-    initialScheduledAt, initialConnectionIds, initialLibraryAssets, initialStep, onScheduledChange, onPickExistingPost, onOpenPost, setMode, addToDraftsMode, suppressScheduleToast, onApplyContent,
+    initialScheduledAt, initialConnectionIds, initialLibraryAssets, initialStep, onScheduledChange, onPickExistingPost, onOpenPost, setMode, suppressScheduleToast, onApplyContent,
     user, referenceData, isMobile, isEditMode, takeInitialStep,
   }
   const stateCtx = { ...base, ...useComposerState(base) }
@@ -159,7 +159,7 @@ function PostWindow({
   const splitCtx = { ...footerCtx, ...useComposerSplitActions(footerCtx) }
   const c: ComposerView = { ...splitCtx, ...useComposerAssistantFlow(splitCtx) }
   const {
-    assistantOpen, setAssistantOpen, assistantDrawer, isBusy, handleSaveDraft, handleAddToDrafts,
+    assistantOpen, setAssistantOpen, assistantDrawer, isBusy, handleSaveDraft,
     handleCancelCreate, splitActions: planActions, primary: planPrimary, issues, focusOn, saveDraftLabel, saveDraftDisabled,
     saveDraftReason, mediaActionStatus, phoneView, draftPostId, ensureDraftPost, existingRows,
     selectedScheduleAccounts, repeatChoice, setRepeatChoice, savedRepeat, assistantBusy,
@@ -337,7 +337,7 @@ function PostWindow({
               setAssistantOpen(false)
             }
           }}
-          className="flex h-dvh w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 left-0 top-0 translate-x-0 translate-y-0 sm:max-w-none md:left-6 md:top-11 md:h-[calc(100dvh-68px)] md:w-[calc(100vw-48px)] md:rounded-[20px] md:border md:border-line2 md:shadow-float"
+          className="flex h-dvh max-h-none w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 left-0 top-0 translate-x-0 translate-y-0 sm:max-w-none md:left-6 md:top-11 md:h-[calc(100dvh-68px)] md:w-[calc(100vw-48px)] md:rounded-[20px] md:border md:border-line2 md:shadow-float short:left-0 short:top-0 short:h-dvh short:w-full short:rounded-none short:border-0"
         >
           <DialogDescription className="sr-only">
             {isEditMode
@@ -415,10 +415,11 @@ function PostWindow({
                 )}
               </>
             )}
+            notice={!setMode && c.tiktokTerms && <TikTokDeclaration branded={c.tiktokTerms.branded} />}
             primaryOnly={setMode}
             when={<ComposerWhenControl c={c} />}
             saveDraftLabel={saveDraftLabel}
-            onSaveDraft={addToDraftsMode ? handleAddToDrafts : handleSaveDraft}
+            onSaveDraft={handleSaveDraft}
             saveDraftDisabled={saveDraftDisabled}
             saveDraftReason={saveDraftReason}
             primaryLabel={primary.label}

@@ -141,14 +141,6 @@ def test_a_model_the_user_picked_is_stored_as_picked_and_read_back(client, fake_
     assert detail.json()["model"]["picked"] is True
 
 
-def test_the_retired_assistant_surface_is_refused(client, fake_adk, user, as_user):
-    """The Account Assistant moved to another product: `surface` accepts only `posts`,
-    so an old client asking for an assistant chat is refused before any session exists."""
-    resp = _create(client, as_user, surface="assistant", mode={"slug": "auto", "name": "Auto"})
-    assert resp.status_code == 422
-    assert fake_adk.session_ids(user.id) == []
-
-
 def test_the_retired_assistant_mode_falls_back_to_auto_on_the_posts_surface(
     client, db, fake_adk, user, as_user
 ):

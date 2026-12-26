@@ -1,5 +1,5 @@
 "use client";
-import React, { useCallback, useEffect, useMemo, useRef } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import {
   addDays,
   eachDayOfInterval,
@@ -31,6 +31,7 @@ import { useClientNow } from "@/hooks/useClientNow";
 import { isHourSlotPast } from "@/components/post/scheduleTime";
 import type { CalendarPostItem } from "@/types/calendar";
 import { towardEnd } from "@/lib/direction";
+import { useHorizontalOverflow } from "./useHorizontalOverflow";
 
 interface Props {
   currentDate: Date;
@@ -54,7 +55,9 @@ const FULL_CARDS = 2;
 /** Compact rows an hour shows before "+N more". */
 const HOUR_ROWS = 3;
 /** The day row and the hours share one column geometry, so they stay aligned. */
-const WEEK_COLUMNS = "50px repeat(7, minmax(112px, 1fr))";
+const HOURS_PX = 50;
+/** On a tablet a column may be narrower, so all seven days fit an upright one (`--week-col`, set on the box). */
+const WEEK_COLUMNS = `${HOURS_PX}px repeat(7, minmax(var(--week-col, 112px), 1fr))`;
 
 function hourOf(hms: string | null): number | null {
   if (!hms) return null;
@@ -130,10 +133,36 @@ export function CalendarWeekView({
   // A grid wider than its box scrolls its hours sideways; the sticky day row,
   // outside that scroller, takes the same offset.
   const dayRowRef = useRef<HTMLDivElement>(null);
-  const hoursRef = useRef<HTMLDivElement>(null);
+  const { ref: hoursRef, edges, scrollBy } = useHorizontalOverflow(!isMobile);
   const followHours = useCallback(() => {
     if (dayRowRef.current && hoursRef.current) dayRowRef.current.scrollLeft = hoursRef.current.scrollLeft;
-  }, []);
+  }, [hoursRef]);
+
+  // This week opens with today's column in view (Saturday and Sunday sit past a
+  // narrow box's edge). Once per entry, never on a refresh or clock tick, and in
+  // the first layout: a ?focus= link then scrolls to its own card.
+  const weekKey = format(weekStart, "yyyy-MM-dd");
+  const todayShown = days.some((day) => isToday(day));
+  const positionedWeek = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!todayShown) {
+      positionedWeek.current = null;
+      return;
+    }
+    const scroller = hoursRef.current;
+    if (!scroller || isMobile || positionedWeek.current === weekKey) return;
+    positionedWeek.current = weekKey;
+    const slot = scroller.querySelector(`[data-testid="calendar-slot"][data-date="${format(new Date(), "yyyy-MM-dd")}"]`);
+    if (!slot) return;
+    const box = scroller.getBoundingClientRect();
+    const column = slot.getBoundingClientRect();
+    // The hours stay over the starting edge, so the days are seen past them.
+    const rtl = getComputedStyle(scroller).direction === "rtl";
+    const left = box.left + (rtl ? 0 : HOURS_PX);
+    const right = box.right - (rtl ? HOURS_PX : 0);
+    if (column.left < left) scroller.scrollLeft += column.left - left;
+    else if (column.right > right) scroller.scrollLeft += column.right - right;
+  }, [weekKey, todayShown, isMobile, hoursRef]);
 
   if (isMobile) {
     return (
@@ -239,7 +268,7 @@ export function CalendarWeekView({
                         )
                   }
                   className={cn(
-                    "flex h-14 min-w-0 flex-col items-center justify-start gap-0.5 rounded-lg border pt-1 transition-colors",
+                    "flex h-16 min-w-0 flex-col items-center justify-start gap-0.5 rounded-lg border pt-1 transition-colors",
                     selected ? "border-spot-text bg-spot-text/[0.07]" : "border-transparent hover:bg-muted/40",
                   )}
                 >
@@ -288,50 +317,68 @@ export function CalendarWeekView({
     );
   }
 
+  const edgeButton =
+    "absolute top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-lg border border-line2 bg-background text-muted-foreground hover:border-spot-text hover:text-spot-text cursor-pointer";
+
   return (
     // `overflow-clip`, never a scroller: the day row sticks to <main>, the page's
     // scroller; only the hours scroll sideways, and the day row follows them.
     // z-[25]: over the slots' drag overlays (z-20) and the now line passing under it.
-    <div className="overflow-clip rounded-xl border border-line2 bg-background">
-      <div
-        ref={dayRowRef}
-        data-calendar-day-row
-        data-testid="calendar-week-days"
-        className="sticky top-[var(--calendar-controls-h,0px)] z-[25] grid overflow-hidden"
-        style={{ gridTemplateColumns: WEEK_COLUMNS }}
-      >
-        <div className="bg-panel border-b border-line2" />
-        {days.map((day) => {
-          const today = isToday(day);
-          return (
-            <div
-              key={day.toISOString()}
-              className={cn(
-                "bg-panel border-b border-l border-line2 px-2 py-2 text-center",
-                today && "shadow-[inset_0_2px_0_0_var(--spot-text)]"
-              )}
-            >
-              <div className={cn("text-[11px]", today ? "text-spot-text" : "text-faint")}>
-                {intl.formatDate(day, { weekday: "short" })}
-              </div>
+    // `isolate`: those layers are the week's own, all under the controls row (z-20) it scrolls beneath.
+    <div className="isolate overflow-clip rounded-xl border border-line2 bg-background max-lg:[--week-col:80px] pointer-coarse:[--week-col:80px]">
+      <div data-calendar-day-row className="sticky top-[var(--calendar-controls-h,0px)] z-[25]">
+        <div
+          ref={dayRowRef}
+          data-testid="calendar-week-days"
+          className="grid overflow-hidden"
+          style={{ gridTemplateColumns: WEEK_COLUMNS }}
+        >
+          <div className="sticky left-0 z-10 bg-panel border-b border-line2" />
+          {days.map((day) => {
+            const today = isToday(day);
+            return (
               <div
+                key={day.toISOString()}
                 className={cn(
-                  "font-display text-lg font-black leading-none tracking-[-0.03em] tabular-nums mt-1",
-                  today ? "text-spot-text" : "text-ink"
+                  "bg-panel border-b border-l border-line2 px-2 py-2 text-center",
+                  today && "shadow-[inset_0_2px_0_0_var(--spot-text)]"
                 )}
               >
-                {format(day, "d")}
+                <div className={cn("text-[11px]", today ? "text-spot-text" : "text-faint")}>
+                  {intl.formatDate(day, { weekday: "short" })}
+                </div>
+                <div
+                  className={cn(
+                    "font-display text-lg font-black leading-none tracking-[-0.03em] tabular-nums mt-1",
+                    today ? "text-spot-text" : "text-ink"
+                  )}
+                >
+                  {format(day, "d")}
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
+        {/* Decorative, as Month's: the hours scroll by trackpad, wheel and keys. Outside the row they scroll. */}
+        {edges.left && (
+          <button type="button" aria-hidden tabIndex={-1} data-testid="calendar-week-scroll-left" onClick={() => scrollBy(-1)} className={cn(edgeButton, "left-1")}>
+            <ChevronLeft className="size-4" />
+          </button>
+        )}
+        {edges.right && (
+          <button type="button" aria-hidden tabIndex={-1} data-testid="calendar-week-scroll-right" onClick={() => scrollBy(1)} className={cn(edgeButton, "right-1")}>
+            <ChevronRight className="size-4" />
+          </button>
+        )}
       </div>
       <div ref={hoursRef} onScroll={followHours} className="overflow-x-auto">
         <div data-testid="calendar-week-grid" className="grid" style={{ gridTemplateColumns: WEEK_COLUMNS }}>
           {hours.map((hour) => (
             <React.Fragment key={`hour-${hour}`}>
-              <div className="bg-panel border-b border-line2 px-1 py-1 font-mono text-[10.5px] tabular-nums text-faint text-right pr-2 min-h-[80px] flex items-start justify-end pt-1">
+              {/* Stays beside the days as they scroll sideways; z-[21]: over a slot's drag overlay (z-20). */}
+              <div data-calendar-hour className="sticky left-0 z-[21] bg-panel border-b border-line2 px-1 py-1 font-mono text-[10.5px] tabular-nums text-faint text-right pr-2 min-h-[80px] flex items-start justify-end pt-1">
                 {formatHour(hour, intl.locale)}
+                <NowLine hour={hour} active={includesToday} markerOnly />
               </div>
               {days.map((day) => {
                 const dateKey = format(day, "yyyy-MM-dd");
@@ -356,7 +403,7 @@ export function CalendarWeekView({
                       slotPast && arr.length === 0 && "cursor-not-allowed",
                     )}
                   >
-                    <NowLine hour={hour} active={includesToday} showMarker={isSameDay(day, weekStart)} />
+                    <NowLine hour={hour} active={includesToday} showMarker={false} />
                     <div className="flex min-w-0 flex-col gap-1">
                       {(arr.length > HOUR_ROWS ? arr.slice(0, HOUR_ROWS) : arr).map((it) => (
                         <CalendarPostCard

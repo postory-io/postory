@@ -3,14 +3,15 @@
 * a ``1d`` series makes exactly one copy over two beat ticks, at anchor + 1 day,
   on the same accounts, offsets and mode, with the origin's parts, delays,
   first comment and settings;
+* an occurrence keeps the user's local hour over a clock change, and neither that nor
+  a move to another zone makes a second copy of one day;
 * a second tick that read the cursor before the first committed is refused by
   the unique occurrence index (concurrent ticks);
 * ``repeat_until`` ends the series; clearing it or deleting the origin stops
   future copies and keeps the copies made;
 * a copy that cannot be scheduled stays a draft and pauses the series;
 * ``GET/PUT/DELETE /api/posts/{id}/repeat``: owner only, the X duplicate warning
-  as a code, the refusals;
-* MCP and ``/api/v1`` have no repeat operation; the beat entry is registered.
+  as a code, the refusals.
 
 Reminder rows keep the spawn tests off the live token check and the credit gate.
 """
@@ -21,6 +22,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from app.models.notification import Notification
 from app.models.post import Post
 from app.models.scheduled_post import ScheduledPost
 from app.services.posts import repeat
@@ -76,6 +78,12 @@ def _copies(db, origin_id) -> list[Post]:
     )
 
 
+def _told(db, user) -> list[Notification]:
+    return db.query(Notification).filter(
+        Notification.user_id == user.id, Notification.type == "repeat_paused",
+    ).all()
+
+
 # --------------------------------------------------------------------------- #
 # occurrences
 # --------------------------------------------------------------------------- #
@@ -89,6 +97,33 @@ def test_next_occurrence_counts_from_the_anchor():
     assert repeat.next_occurrence(
         anchor, "1m", after=datetime(2026, 3, 1, tzinfo=timezone.utc)
     ) == datetime(2026, 3, 31, 9, tzinfo=timezone.utc)
+
+
+def test_an_occurrence_keeps_the_local_hour_over_a_clock_change():
+    from zoneinfo import ZoneInfo
+
+    warsaw = ZoneInfo("Europe/Warsaw")  # changes and 2027-10-31
+
+    def first(anchor, interval, after=None):
+        return repeat.next_occurrence(anchor, interval, after=after or anchor, zone=warsaw)
+
+    winter = datetime(2027, 3, 22, 8, tzinfo=timezone.utc)  # Monday 09:00 there
+    assert first(winter, "1w") == datetime(2027, 3, 29, 7, tzinfo=timezone.utc)
+    assert first(winter, "1d", after=datetime(2027, 3, 27, 8, tzinfo=timezone.utc)) == datetime(
+        2027, 3, 28, 7, tzinfo=timezone.utc)
+    summer = datetime(2027, 10, 25, 7, tzinfo=timezone.utc)
+    assert first(summer, "1w") == datetime(2027, 11, 1, 8, tzinfo=timezone.utc)
+    # Years on, still 09:00: nothing drifts and none is skipped by the jump to k.
+    assert first(winter, "1d", after=datetime(2029, 7, 10, 6, 59, tzinfo=timezone.utc)) == datetime(
+        2029, 7, 10, 7, tzinfo=timezone.utc)
+    # 02:30 does not exist that night: the hour after it.
+    night = datetime(2027, 3, 27, 1, 30, tzinfo=timezone.utc)
+    assert first(night, "1d") == datetime(2027, 3, 28, 1, 30, tzinfo=timezone.utc)
+    # A month from the 31st, across the change.
+    assert first(datetime(2027, 1, 31, 8, tzinfo=timezone.utc), "1m", after=datetime(2027, 3, 1, tzinfo=timezone.utc)) == (
+        datetime(2027, 3, 31, 7, tzinfo=timezone.utc))
+    assert repeat.next_occurrence(datetime(9999, 12, 28, 9, tzinfo=timezone.utc), "1d", zone=warsaw,
+                                  after=datetime(9999, 12, 31, 9, tzinfo=timezone.utc)) is None
 
 
 def test_next_occurrence_past_year_9999_is_none():
@@ -154,6 +189,82 @@ def test_a_tick_with_a_stale_cursor_is_refused_by_the_occurrence_index(db):
     db.commit()
     assert repeat.spawn_one(db, origin.id, now=NOW) is None
     assert len(_copies(db, origin.id)) == 1
+
+
+def _in_zone(db, user, name) -> None:
+    user.calendar_preferences = {**(user.calendar_preferences or {}), "tz": name}
+    db.commit()
+
+
+def _hours(db, origin_id) -> list[datetime]:
+    return [c.repeat_occurrence_at for c in _copies(db, origin_id)]
+
+
+def _ticks(db, start: datetime, days: int) -> None:
+    """The beat over ``days``, every 3 hours."""
+    for step in range(days * 8):
+        repeat.spawn_due(db, now=start + timedelta(hours=3 * step))
+
+
+def test_a_series_makes_one_copy_a_day_over_both_clock_changes(db):
+    for month, day, before, after in ((3, 28, 8, 7), (10, 31, 7, 8)):
+        anchor = datetime(2027, month, day, before, tzinfo=timezone.utc) - 3 * D
+        user, _conn, origin = _series(db, at=anchor)
+        _in_zone(db, user, "Europe/Warsaw")
+        _ticks(db, anchor, 5)
+        assert _hours(db, origin.id) == [
+            anchor + D, anchor + 2 * D,
+            datetime(2027, month, day, after, tzinfo=timezone.utc),
+            datetime(2027, month, day, after, tzinfo=timezone.utc) + D,
+            datetime(2027, month, day, after, tzinfo=timezone.utc) + 2 * D,
+        ]
+        origin.repeat_interval = None
+        db.commit()
+
+
+def test_a_series_that_drifted_before_makes_no_second_copy_that_day(db):
+    """A live series from before copies kept the local hour: its copy of the day went out at the old
+    hour, an hour before the right one."""
+    anchor = datetime(2027, 10, 25, 7, tzinfo=timezone.utc)  # 09:00 in Warsaw, then 08:00 after 31 October
+    user, _conn, origin = _series(db, at=anchor)
+    _in_zone(db, user, "Europe/Warsaw")
+    origin.repeat_last_spawned_at = datetime(2027, 11, 3, 7, tzinfo=timezone.utc)
+    db.commit()
+    _ticks(db, datetime(2027, 11, 2, 9, tzinfo=timezone.utc), 2)
+    assert _hours(db, origin.id) == [datetime(2027, 11, 4, 8, tzinfo=timezone.utc)]
+
+
+@pytest.mark.parametrize("name", ["America/Anchorage", "Asia/Tokyo"])
+def test_a_user_who_moves_gets_one_copy_a_day(db, name):
+    """From London in summer, 9 hours west or 8 east, after London's own clock change."""
+    anchor = datetime(2027, 10, 28, 8, tzinfo=timezone.utc)
+    user, _conn, origin = _series(db, at=anchor)
+    _in_zone(db, user, "Europe/London")
+    _ticks(db, anchor, 4)
+    before = _hours(db, origin.id)
+    _in_zone(db, user, name)
+    _ticks(db, anchor + 4 * D, 4)
+    made = _hours(db, origin.id)
+    assert made[: len(before)] == before and len(made) == 8
+    gaps = [later - earlier for earlier, later in zip(made, made[1:])]
+    assert all(timedelta(hours=22) <= gap <= timedelta(hours=26) for gap in gaps), gaps
+
+
+@pytest.mark.parametrize("before, after, anchor", [
+    ("1d", "1w", datetime(2027, 3, 8, 9, tzinfo=timezone.utc)),
+    ("1w", "1m", datetime(2027, 2, 15, 9, tzinfo=timezone.utc)),
+])
+def test_a_changed_interval_still_gets_the_copy_due_tomorrow(db, before, after, anchor):
+    """The latest copy went out the day before the new interval's own next one, whose day is the last one too."""
+    due = datetime(2027, 3, 15, 9, tzinfo=timezone.utc)
+    now = due - timedelta(hours=20)
+    user, _conn, origin = _series(db, at=anchor, interval=before)
+    origin.repeat_last_spawned_at = due - D
+    db.commit()
+    state = repeat.set_repeat(db, user, origin.id, after, due + timedelta(hours=1), now=now)
+    assert state.next_occurrence_at == due
+    assert repeat.spawn_one(db, origin.id, now=now) is not None
+    assert _hours(db, origin.id) == [due]
 
 
 def test_accounts_keep_their_offsets_and_media_is_copied(db, monkeypatch):
@@ -241,7 +352,7 @@ def test_clearing_or_deleting_the_origin_stops_copies_and_keeps_the_made_ones(db
 def test_a_copy_that_cannot_be_scheduled_stays_a_draft_and_pauses_the_series(db, monkeypatch):
     from fastapi import HTTPException
 
-    _user, _conn, origin = _series(db)
+    user, _conn, origin = _series(db)
 
     def refuse(*_a, **_k):
         raise HTTPException(status_code=409, detail="nope")
@@ -253,9 +364,66 @@ def test_a_copy_that_cannot_be_scheduled_stays_a_draft_and_pauses_the_series(db,
     assert db.query(ScheduledPost).filter(ScheduledPost.post_id == copy_id).count() == 0
 
     assert repeat.spawn_due(db, now=NOW + D) == []  # paused behind the draft
+    (note,) = _told(db, user)  # once, however many ticks it waits
+    assert note.data["cta"] == f"/calendar?view=list&focus={copy_id}"
+    assert (note.data["reason"], note.data["i18n"]["key"]) == ("refused", "repeat_paused")
+    assert "nope" not in f"{note.title} {note.body}"
+    state = repeat.repeat_state(db, user, origin.id, now=NOW + D)
+    assert (state.paused_by_post_id, state.next_occurrence_at) == (copy_id, None)
+
     db.delete(db.get(Post, copy_id))
     db.commit()
+    state = repeat.repeat_state(db, user, origin.id, now=NOW + D)
+    assert state.paused_by_post_id is None and state.next_occurrence_at is not None
     assert len(repeat.spawn_due(db, now=NOW + D)) == 1  # resumes once it is gone
+    assert len(_told(db, user)) == 1  # a copy that is scheduled says nothing
+
+
+def test_a_paused_series_goes_on_once_its_draft_is_scheduled(db, client):
+    user, conn, origin = _series(db)
+    copy = make_thread_post(
+        db, user, parts=("one",), status="draft", social_connection_id=conn.id,
+        repeat_source_id=origin.id, repeat_occurrence_at=NOW + D,
+    )
+    db.commit()
+    headers = auth_headers(user)
+    paused = client.get(_url(origin.id), headers=headers).json()
+    assert (paused["paused_by_post_id"], paused["next_occurrence_at"]) == (str(copy.id), None)
+    # Changing the interval does not start it again: the draft still waits.
+    changed = client.put(_url(origin.id), json={"interval": "3d"}, headers=headers).json()
+    assert (changed["paused_by_post_id"], changed["next_occurrence_at"]) == (str(copy.id), None)
+    assert _told(db, user) == []  # a read or a change tells nobody
+
+    make_scheduled_post(db, user, copy, conn, scheduled_at=NOW + D, status="pending", mode="reminder")
+    copy.status = "scheduled"
+    db.commit()
+    going = client.get(_url(origin.id), headers=headers).json()
+    assert going["paused_by_post_id"] is None and going["next_occurrence_at"]
+
+
+def test_a_failed_pause_notice_keeps_the_copy_and_the_tick(db, monkeypatch):
+    user, _conn, origin = _series(db)
+    monkeypatch.setattr(repeat, "_schedule_copy", lambda *_a, **_k: "error")
+
+    def broken(*_a, **_k):
+        raise RuntimeError("no notifications today")
+
+    monkeypatch.setattr("app.services.notifications.upsert", broken)
+    (copy_id,) = repeat.spawn_due(db, now=NOW)
+    assert db.get(Post, copy_id).status == "draft"
+    assert _told(db, user) == []
+
+
+def test_a_series_stopped_while_its_copy_failed_tells_nobody(db, monkeypatch):
+    user, _conn, origin = _series(db)
+
+    def stopped_meanwhile(db_, user_, *_a, **_k):
+        repeat.clear_repeat(db_, user_, origin.id)
+        return "error"
+
+    monkeypatch.setattr(repeat, "_schedule_copy", stopped_meanwhile)
+    assert len(repeat.spawn_due(db, now=NOW)) == 1
+    assert _told(db, user) == []
 
 
 def test_a_copy_whose_media_did_not_copy_is_never_scheduled_text_only(db, monkeypatch):
@@ -276,6 +444,8 @@ def test_a_copy_whose_media_did_not_copy_is_never_scheduled_text_only(db, monkey
     assert db.query(ScheduledPost).filter(ScheduledPost.post_id == copy_id).count() == 0
     monkeypatch.undo()
     assert repeat.spawn_due(db, now=NOW + D) == []  # paused behind the draft
+    (note,) = _told(db, user)
+    assert (note.data["post_id"], note.data["reason"]) == (str(copy_id), "media_copy_failed")
 
 
 def test_a_mixed_mode_copy_is_scheduled_all_or_nothing(db, monkeypatch):
@@ -373,29 +543,6 @@ def test_refusals(db, client):
 # --------------------------------------------------------------------------- #
 # surfaces
 # --------------------------------------------------------------------------- #
-def test_mcp_and_the_public_api_repeat_through_the_engine():
-    """MCP and /api/v1 repeat a post through one operation, ``set_repeat``
-    (was web only), and neither writes the
-    series fields itself: ``services/posts/repeat.py`` is the one writer."""
-    import re
-
-    from app.edition import source_files
-    from app.mcp.registry import TOOL_MANIFEST
-
-    assert [name for name in TOOL_MANIFEST if "repeat" in name] == ["set_repeat"]
-    for sub in ("mcp", "api/routes/v1"):
-        hits = [p for p in source_files(sub) if re.search(r"\brepeat_\w+\s*=[^=]", p.read_text())]
-        assert hits == [], hits
-
-
-def test_the_beat_entry_is_registered():
-    from app.celery_app import celery_app
-
-    entry = celery_app.conf.beat_schedule["spawn-repeat-posts"]
-    assert entry["schedule"] == 300.0
-    assert entry["task"] in celery_app.tasks
-
-
 def test_an_auto_series_copy_is_queued_for_auto_publish(db, monkeypatch):
     monkeypatch.setattr("app.services.publish_credits.require_publish_credits", lambda *_a, **_k: None)
     _user, conn, origin = _series(db, mode="auto", platform="x")

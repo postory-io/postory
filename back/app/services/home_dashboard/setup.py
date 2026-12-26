@@ -137,7 +137,7 @@ def setup_read(db: Session, user: User) -> HomeSetupRead:
         .order_by(SocialConnection.created_at, SocialConnection.id)
         .all()
     )
-    # A channel paused until paid for is not one of the user's channels here.
+    # A channel paused past the plan's channels is not one of the user's channels here.
     paused = paused_connection_ids(db, user.id)
     if paused:
         connections = [c for c in connections if c.id not in paused]

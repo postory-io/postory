@@ -11,7 +11,7 @@ An edit is a ``video_generations`` row of the pseudo model :data:`EDIT_MODEL`, i
 number all come from the machinery AI videos already have. It differs in three things: it costs nothing
 (``price_credits`` 0, nothing held or charged), it runs one step on the worker (:func:`run`, called by
 ``pipeline.run_submit`` right after its claim — no provider job, no poll) and it counts in no AI-video limit
-(``jobs.open_count`` and ``hourly_wait`` leave it out; its own are below).
+(``jobs.open_count`` leaves it out; its own are below).
 
 **Copied** ("no re-encoding" — a long upload must not load the server): every step is ``ffmpeg -c copy``,
 so the work is the disk and the network, not the CPU. That sets two limits:

@@ -57,11 +57,7 @@ export function threadWaitingMessage(intl: IntlShape, task: PublishTaskStatus, n
 
 /** "Part 1 of 2 published — next part at 21:35": the status in full of a thread waiting between parts. */
 export function nextPartAtMessage(intl: IntlShape, part: NextPart, now = new Date()): string {
-  const at = new Date(part.at);
-  const sameDay = at.toDateString() === now.toDateString();
-  const time = sameDay
-    ? intl.formatTime(at, { hour: "numeric", minute: "2-digit" })
-    : intl.formatDate(at, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const time = clockOrDay(intl, part.at, now);
   return intl.formatMessage(
     {
       id: "publish.toast.thread_waiting",
@@ -69,6 +65,22 @@ export function nextPartAtMessage(intl: IntlShape, part: NextPart, now = new Dat
     },
     { published: part.published, parts: part.parts, time },
   );
+}
+
+/** "Comment goes out at 21:35": a comment added to a post that is already out. */
+export function commentAtMessage(intl: IntlShape, part: NextPart, now = new Date()): string {
+  return intl.formatMessage(
+    { id: "posts.add_comment.goes_at", defaultMessage: "The comment goes out at {time}" }, { time: clockOrDay(intl, part.at, now) },
+  );
+}
+
+/** The time today, the day and time past it. */
+function clockOrDay(intl: IntlShape, iso: string, now: Date): string {
+  const at = new Date(iso);
+  const sameDay = at.toDateString() === now.toDateString();
+  return sameDay
+    ? intl.formatTime(at, { hour: "numeric", minute: "2-digit" })
+    : intl.formatDate(at, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 /** The wait a publish's toast lets go of: every delivery not finished yet stands between two

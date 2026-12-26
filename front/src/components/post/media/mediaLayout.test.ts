@@ -21,60 +21,57 @@ const SHAPES: Record<string, number> = { portrait916: 9 / 16, portrait34: 3 / 4,
 type Grid = Extract<MediaLayout, { mode: "grid" }>
 
 /** Every cell of the grid is covered by exactly one tile: nothing ragged, no hole. */
-function expectFullyCovered(grid: Grid) {
+function expectFullyCovered(grid: Grid, at: string) {
   const cells = new Map<string, number>()
   for (const t of grid.tiles) {
-    expect(t.col + t.colSpan - 1).toBeLessThanOrEqual(grid.columns.length)
-    expect(t.row + t.rowSpan - 1).toBeLessThanOrEqual(grid.rows.length)
+    expect(t.col + t.colSpan - 1, at).toBeLessThanOrEqual(grid.columns.length)
+    expect(t.row + t.rowSpan - 1, at).toBeLessThanOrEqual(grid.rows.length)
     for (let c = t.col; c < t.col + t.colSpan; c++) {
       for (let r = t.row; r < t.row + t.rowSpan; r++) cells.set(`${c}:${r}`, (cells.get(`${c}:${r}`) ?? 0) + 1)
     }
   }
-  expect(cells.size).toBe(grid.columns.length * grid.rows.length)
-  for (const n of cells.values()) expect(n).toBe(1)
+  expect(cells.size, at).toBe(grid.columns.length * grid.rows.length)
+  for (const n of cells.values()) expect(n, at).toBe(1)
 }
 
-describe("layoutMedia: every preset × count × shape × editable", () => {
-  for (const id of PRESETS) {
+describe("layoutMedia: every count × shape, read-only and editable", () => {
+  it.each(PRESETS)("%s", (id) => {
     const preset = MEDIA_PRESETS[id]
     for (const count of COUNTS) {
       for (const [shapeName, shape] of Object.entries(SHAPES)) {
         for (const editable of [false, true]) {
-          it(`${id} · ${count} · ${shapeName} · ${editable ? "editable" : "read-only"}`, () => {
-            const layout = layoutMedia(preset, Array.from({ length: count }, () => shape), { editable })!
-            expect(layout).not.toBeNull()
-            if (count === 1) {
-              expect(layout.mode).toBe("single")
-              if (layout.mode !== "single") return
-              expect(layout.ratio).toBeGreaterThanOrEqual(preset.single.min - 1e-9)
-              expect(layout.ratio).toBeLessThanOrEqual(preset.single.max + 1e-9)
-              if (!preset.frame) expect(layout.cropped).toBe(shape < preset.single.min || shape > preset.single.max)
-              return
+          const at = `${count} · ${shapeName} · ${editable ? "editable" : "read-only"}`
+          const layout = layoutMedia(preset, Array.from({ length: count }, () => shape), { editable })!
+          expect(layout, at).not.toBeNull()
+          if (count === 1) {
+            expect(layout.mode, at).toBe("single")
+            if (layout.mode !== "single") continue
+            expect(layout.ratio, at).toBeGreaterThanOrEqual(preset.single.min - 1e-9)
+            expect(layout.ratio, at).toBeLessThanOrEqual(preset.single.max + 1e-9)
+            if (!preset.frame) expect(layout.cropped, at).toBe(shape < preset.single.min || shape > preset.single.max)
+            continue
+          }
+          if (layout.mode === "grid") {
+            expect(layout.tiles, at).toHaveLength(Math.min(count, preset.maxTiles))
+            expect(layout.more, at).toBe(count - layout.tiles.length)
+            expect(layout.tiles.map((t) => t.index), at).toEqual(layout.tiles.map((_, i) => i))
+            expectFullyCovered(layout, at)
+            expect(layout.ratio, at).toBeGreaterThan(0)
+            if (preset.multi === "hero" || preset.multi === "facebook") expect(layout.ratio, at).toBeGreaterThanOrEqual(4 / 5)
+            // Editing hides nothing behind "+N".
+            if (editable) expect(layout.more, at).toBe(0)
+          } else if (layout.mode === "strip") {
+            expect(layout.widths, at).toHaveLength(count)
+            for (const w of layout.widths) {
+              expect(w, at).toBeGreaterThanOrEqual(preset.strip.min)
+              expect(w, at).toBeLessThanOrEqual(preset.strip.max)
             }
-            if (layout.mode === "grid") {
-              expect(layout.tiles).toHaveLength(Math.min(count, preset.maxTiles))
-              expect(layout.more).toBe(count - layout.tiles.length)
-              expect(layout.tiles.map((t) => t.index)).toEqual(layout.tiles.map((_, i) => i))
-              expectFullyCovered(layout)
-              expect(layout.ratio).toBeGreaterThan(0)
-              if (preset.multi === "hero" || preset.multi === "facebook") expect(layout.ratio).toBeGreaterThanOrEqual(4 / 5)
-              // Editing hides nothing behind "+N".
-              if (editable) expect(layout.more).toBe(0)
-            } else if (layout.mode === "strip") {
-              expect(layout.widths).toHaveLength(count)
-              for (const w of layout.widths) {
-                expect(w).toBeGreaterThanOrEqual(preset.strip.min)
-                expect(w).toBeLessThanOrEqual(preset.strip.max)
-              }
-            } else if (layout.mode === "frame") {
-              expect(editable).toBe(false)
-            }
-            if (editable) expect(layout.mode).not.toBe("frame")
-          })
+          }
+          if (editable) expect(layout.mode, at).not.toBe("frame")
         }
       }
     }
-  }
+  })
 })
 
 describe("layoutMedia: the networks' shapes", () => {

@@ -117,11 +117,10 @@ async def test_first_call_in_chat_mode_mints_and_sends_nothing(
     body = await answer_replies(items=_items(("5001", "thanks!"), ("5002", "ha")))
 
     assert body["will_send"] == 2 and body["refused"] == 0
-    # The public status says a chat yes is still needed — never
-    # "approved" before the user has seen this priced preview.
+    # The ask to send is the yes; an ask for drafts is not.
     assert body["approval_required"] is False
-    assert body["approval_status"] == "needs_chat_yes" and "approved_via" not in body
-    assert body["note"].startswith("The user has NOT yet agreed to this batch")
+    assert body["approval_status"] == "not_required" and "approved_via" not in body
+    assert "ask to send" in body["note"] and "Only when they asked for drafts" in body["note"]
     from app.mcp import confirm_store
     from app.services.publish_credits import publish_cost
 

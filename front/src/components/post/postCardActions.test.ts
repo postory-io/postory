@@ -58,7 +58,9 @@ describe("postCardActions (one card, every surface)", () => {
     // Not saved yet: Save as draft between them; never on the list.
     expect(postCardActions({ surface: "chat", phase: "draft", canSave: true }).top).toEqual(["open", "save", "delete"])
     expect(postCardActions({ surface: "list", phase: "draft", canSave: true }).top).toEqual(["open", "archive"])
-    expect(postCardActions({ surface: "chat", phase: "published" }).top).toEqual(["delete"])
+    expect(postCardActions({ surface: "chat", phase: "published" }).top).toEqual(["open", "delete"])
+    // Still going out: nothing to open yet.
+    expect(postCardActions({ surface: "chat", phase: "publishing" }).top).toEqual(["delete"])
     expect(postCardActions({ surface: "list", phase: "scheduled" }).top).toEqual(["open", "archive"])
     expect(postCardActions({ surface: "list", phase: "published" }).top).toEqual(["open"])
     expect(postCardActions({ surface: "list", phase: "draft", archived: true }).top).toEqual(["open", "delete_permanently"])
@@ -73,7 +75,22 @@ describe("postCardActions (one card, every surface)", () => {
     expect(postCardActions({ surface: "list", phase: "published" }).menu).toEqual({ main: ["duplicate", "copy_link", "published"], end: [] })
   })
 
+  it("gives a post part-way out the published rows, on every surface; one with nothing out yet, none", () => {
+    for (const surface of ["chat", "list", "compact"] as const) {
+      expect(postCardActions({ surface, phase: "publishing", partlyOut: true }).menu.main).toContain("published")
+      expect(postCardActions({ surface, phase: "publishing" }).menu.main).not.toContain("published")
+      expect(postCardActions({ surface, phase: "scheduled", partlyOut: true }).menu.main).not.toContain("published")
+    }
+  })
+
   // Each surface declares its moves — no Duplicate on the chat card, the list keeps it.
+  it("offers a stop on every surface while something of the post may still wait", () => {
+    for (const surface of ["chat", "list", "compact"] as const) {
+      expect(postCardActions({ surface, phase: "publishing", canStop: true }).menu.main).toContain("stop");
+      expect(postCardActions({ surface, phase: "publishing" }).menu.main).not.toContain("stop");
+    }
+  });
+
   it("offers Duplicate on the list's card and Compact row, never on the chat card", () => {
     for (const phase of ["draft", "scheduled", "published"] as const) {
       const chat = postCardActions({ surface: "chat", phase, canDuplicate: true })

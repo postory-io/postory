@@ -150,7 +150,7 @@ export function ReplyStatusLine({ card, cancelled, disabled, onCancelQueued }: {
           href={counts.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex shrink-0 items-center gap-1 text-[11px] text-spot-text hover:underline max-sm:min-h-10"
+          className="tap-target flex shrink-0 items-center gap-1 text-[11px] text-spot-text hover:underline max-sm:min-h-10"
         >
           {formatMessage({ id: "studio.reply_status.open", defaultMessage: "Open" })}
           <ArrowUpRight className="size-3" aria-hidden />
@@ -162,7 +162,7 @@ export function ReplyStatusLine({ card, cancelled, disabled, onCancelQueued }: {
           type="button"
           disabled={disabled}
           onClick={() => onCancelQueued(queuedIds)}
-          className="shrink-0 text-[11px] text-spot-text hover:underline disabled:opacity-50 max-sm:min-h-10"
+          className="tap-target shrink-0 text-[11px] text-spot-text hover:underline disabled:opacity-50 max-sm:min-h-10"
         >
           {formatMessage({ id: "studio.reply_status.cancel_queued", defaultMessage: "Cancel queued" })}
         </button>

@@ -95,13 +95,13 @@ export function MediaPreviewInfo({ asset, children, loaded }: {
         <ViewerRow label={intl.formatMessage({ id: "media_library.info_type_label", defaultMessage: "Type" })}>{kind}</ViewerRow>
         {asset.width && asset.height ? (
           <ViewerRow label={intl.formatMessage({ id: "media_library.info_dimensions", defaultMessage: "Dimensions" })}>
-            {intl.formatMessage({ id: "media_library.info_dimensions_value", defaultMessage: "{width} × {height}" }, { width: asset.width, height: asset.height })}
+            <bdi dir="ltr">{intl.formatMessage({ id: "media_library.info_dimensions_value", defaultMessage: "{width} × {height}" }, { width: asset.width, height: asset.height })}</bdi>
           </ViewerRow>
         ) : null}
         {asset.media_type !== "image" && asset.duration_seconds ? (
           <ViewerRow label={intl.formatMessage({ id: "media_library.info_duration", defaultMessage: "Duration" })}>{formatDuration(Math.floor(asset.duration_seconds))}</ViewerRow>
         ) : null}
-        <ViewerRow label={intl.formatMessage({ id: "media_library.info_size", defaultMessage: "Size" })}>{formatBytes(intl, asset.file_size)}</ViewerRow>
+        <ViewerRow label={intl.formatMessage({ id: "media_library.info_size", defaultMessage: "Size" })}><bdi dir="ltr">{formatBytes(intl, asset.file_size)}</bdi></ViewerRow>
         <ViewerRow label={intl.formatMessage({ id: "media_library.info_added", defaultMessage: "Added" })}>
           {intl.formatDate(asset.created_at, { dateStyle: "medium", timeStyle: "short" })}
         </ViewerRow>
@@ -148,7 +148,7 @@ export function MediaPreviewInfo({ asset, children, loaded }: {
               return (
                 <Link key={element.id} href={`${ELEMENTS_SETTINGS_PATH}?edit=${element.id}`}
                   data-testid="media-preview-element-link"
-                  className="flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 outline-none hover:bg-muted focus-visible:bg-muted">
+                  className="flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 pointer-coarse:py-2.5 outline-none hover:bg-muted focus-visible:bg-muted">
                   <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-dim">
                     <Icon className="size-3.5" />
                   </span>

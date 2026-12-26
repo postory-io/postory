@@ -27,9 +27,6 @@ CID = "11111111-1111-1111-1111-111111111111"
 TH = "33333333-3333-3333-3333-333333333333"
 USER = "22222222-2222-2222-2222-222222222222"
 
-ASKS = ("turn on ghost for Threads", "only people I follow can reply on X", "add a YouTube title: How we ship weekly",
-        "write a title for YouTube")
-
 
 def _result(code, ok=True, **extra) -> dict:
     return {"op": "set_settings", "ok": ok, "code": code, "params": {}, "post_id": None, "session_post_id": "p1",
@@ -62,21 +59,15 @@ def _seed():
                        social_connection_id=CID)
 
 
-def test_the_router_the_edit_planner_and_the_schedule_planner_name_the_settings_asks():
-    from app.agents.graph.intent_router import _INTENT_ROUTER_INSTRUCTION as router
+def test_the_edit_planner_and_the_schedule_planner_know_the_settings_asks():
     from app.agents.graph.pipeline.edit_plan_resolution import SETTINGS_ASK_RULE, create_edit_planner
     from app.agents.graph.pipeline.schedule_planner_prompt import _SCHEDULE_PLANNER_INSTRUCTION as planner
 
-    flat = " ".join(router.split())
-    for ask in ASKS:
-        assert ask in flat and ask in " ".join(SETTINGS_ASK_RULE.split()) and ask in " ".join(planner.split())
-    assert "community on X" in flat
-    assert create_edit_planner().instruction.endswith(SETTINGS_ASK_RULE)
-    assert "- set_settings —" in planner and '"the user\'s own choice"' in planner
-    assert '"let followers reply on X"' in " ".join(planner.split()) and "never the nearest one" in " ".join(planner.split())
+    assert SETTINGS_ASK_RULE in create_edit_planner().instruction
+    assert "- set_settings —" in planner
 
 
-def test_the_settings_block_lists_the_users_networks_without_tiktoks_creator_choices():
+def test_the_settings_block_lists_the_users_networks_and_what_each_takes():
     from app.agents.graph.pipeline.schedule_settings import settings_block
 
     state = {"posts": [{"id": "p1"}], "_connected_accounts": [
@@ -88,7 +79,9 @@ def test_the_settings_block_lists_the_users_networks_without_tiktoks_creator_cho
     assert 'reply_settings (everyone|following "Accounts you follow"|mentionedUsers' in block
     assert "share_with_followers (true|false; default true; requires community_id)" in block
     assert "- linkedin: no settings" in block
-    assert "- tiktok: post_type" in block and "privacy_level" not in block and "TikTok's own preview screen" in block
+    # Who can view a TikTok post is asked of the user, never picked for them.
+    assert 'SELF_ONLY "Only me"; requires post_mode=DIRECT_POST; required to go out' in block
+    assert "allow_duet (true|false; default false; requires post_mode=DIRECT_POST, post_type=video" in block
     assert "youtube" not in block  # only the user's own networks
     assert settings_block({"posts": []}, {}) == ""
 

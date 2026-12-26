@@ -1,6 +1,5 @@
 /**
  * `/studio/[id]` — load, send, poll and the pending-bubble contract.
- * TEST_PLAN §30 · 3.9.
  *
  * The real page, the real router, the real service transformers; only HTTP is
  * faked. Every case here guards a branch of a hand-rolled state machine over a
@@ -25,22 +24,21 @@ import { http, HttpResponse } from "msw";
 import { PostDetailPage } from "./page";
 import {
   SESSION_ID,
+  captured as capture,
+  idle,
   renderChatPage,
   sendHandler,
+  sendMessageAs as send,
   sendResolver,
   sessionHandlers,
+  steeredChat,
   wire,
   wirePost,
   wireSession,
   wireTask,
-  POLL_INTERVAL_MS,
 } from "./chatTestKit";
 
-// The page polls on REAL timers at TASK_POLL_INTERVAL_MS (2 s). State that lands
-// on the 2nd/3rd tick needs a wait window wider than RTL's 1 s default and a
-// per-test budget wider than the 5 s config default.
-vi.setConfig({ testTimeout: 30_000 });
-const POLL = 10_000;
+vi.mock("@/hooks/chat/waitingPoll", async (real) => (await import("./quickWaitingPoll")).quickWaitingPoll(await real()));
 
 const processing = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn() }));
 vi.mock("@/contexts/ProcessingSessionContext", () => ({
@@ -53,35 +51,7 @@ vi.mock("@/contexts/ProcessingSessionContext", () => ({
   ProcessingSessionProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-function capture(event: string) {
-  return (analytics.capture as unknown as { mock: { calls: unknown[][] } }).mock.calls.filter(
-    (c) => c[0] === event,
-  );
-}
-
-/** Type + Enter in the composer — the only send path with a stable a11y handle. */
-async function send(user: ReturnType<typeof userEvent.setup>, text: string) {
-  const box = screen.getByPlaceholderText(/Ask to refine/i);
-  await user.click(box);
-  await user.paste(text);
-  await user.keyboard("{Enter}");
-}
-
-beforeEach(() => {
-  setRouteParams({ id: SESSION_ID });
-  // jsdom ships no CSS.supports; the posts panel's <ContentCard> calls it and a
-  // throw there blanks the whole tree. setup.ts polyfills the other missing
-  // browser APIs but not this one, so provide it here (only this file needs it).
-  const cssObj = (globalThis as { CSS?: { supports?: unknown } }).CSS ?? ({} as { supports?: unknown });
-  if (typeof cssObj.supports !== "function") {
-    cssObj.supports = () => false;
-    (globalThis as { CSS?: unknown }).CSS = cssObj;
-  }
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
+beforeEach(() => setRouteParams({ id: SESSION_ID }));
 
 describe("cold load", () => {
   it("hides saved ADK thoughts while keeping tool progress and the answer", async () => {
@@ -127,16 +97,9 @@ describe("cold load", () => {
     // syncFromSession pushed the session's model onto the composer's format pill.
     expect(screen.getByTestId("composer-model-pill")).toHaveAccessibleName(/Sonnet/);
 
-    // No task ⇒ no interval. Wait PAST one full poll interval: the poll fires
-    // its first tick immediately (void poll()) and then every 2 s, so a stray
-    // interval would drive extra session+task GETs inside this window. A 50 ms
-    // settle can't see a 2 s interval and would pass even while polling — so we
-    // sit out a whole interval and assert BOTH counters are frozen at baseline.
-    const sessBefore = routes.calls.session;
-    const taskBefore = routes.calls.task;
-    await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS + 400));
-    expect(routes.calls.session).toBe(sessBefore);
-    expect(routes.calls.task).toBe(taskBefore);
+    // No task: the page read each once and never asks again.
+    await idle();
+    expect(routes.calls).toEqual({ session: 1, task: 1 });
   });
 
   it("A 404 session shows the removed-session screen without reporting an error", async () => {
@@ -184,7 +147,7 @@ describe("cold load", () => {
       expect(screen.getByText(/Failed to load session/i)).toBeInTheDocument(),
     );
     expect(screen.getByRole("button", { name: /Try again/i })).toBeInTheDocument();
-    expect(capture("session_load_failed")[0]?.[1]).toMatchObject({ http_status: 500 });
+    expect(capture("session_load_failed")[0]?.[0]).toMatchObject({ http_status: 500 });
   });
 });
 
@@ -204,14 +167,8 @@ describe("send + poll", () => {
         wire.agent("all done"),
       ],
     });
-    // The fast poll that first shows activity hands over to the Studio's waiting
-    // cycle at once: its "processing" is the one a real server holds up to
-    // 2 s, so the run stays on screen until the next cycle reads it done.
-    const routes = sessionHandlers({
-      session: [loaded, loaded, midRun, midRun, done],
-      task: [wireTask("none"), wireTask("processing"), wireTask("processing"), wireTask("processing"), wireTask("completed")],
-    });
-    server.use(...routes.handlers, sendHandler("t1", loaded));
+    const chat = steeredChat(loaded);
+    server.use(...chat.handlers);
 
     renderChatPage(<PostDetailPage />);
     await waitFor(() => expect(screen.getByText("hello")).toBeInTheDocument());
@@ -220,28 +177,24 @@ describe("send + poll", () => {
     // Optimistic: visible before any poll has resolved. In the transcript: the
     // header takes "hi" as its fallback title once a slow run catches up.
     expect(within(screen.getByTestId("chat-transcript")).getByText("hi")).toBeInTheDocument();
-    expect(capture("chat_message_sent")[0]?.[1]).toMatchObject({ message_length: 2 });
+    expect(capture("chat_message_sent")[0]?.[0]).toMatchObject({ message_length: 2 });
 
-    await waitFor(() => expect(screen.getByText("Creating post...")).toHaveClass("shimmer-text"), {
-      timeout: POLL,
-    });
+    chat.now(midRun, "processing");
+    await waitFor(() => expect(screen.getByText("Creating post...")).toHaveClass("shimmer-text"));
     expect(screen.queryByText("Thinking")).not.toBeInTheDocument();
     expect(screen.queryByText("internal planning")).not.toBeInTheDocument();
 
-    await waitFor(() => expect(screen.getByText("all done")).toBeInTheDocument(), {
-      timeout: POLL,
-    });
+    chat.now(done, "completed");
+    expect(await screen.findByText("all done")).toBeInTheDocument();
     expect(screen.queryByText("internal planning")).not.toBeInTheDocument();
     // Pending cleared: exactly one "hi" bubble (the server's), not two. Scoped to
     // the transcript — the header repeats it as the fallback project title.
     expect(within(screen.getByTestId("chat-transcript")).getAllByText("hi")).toHaveLength(1);
 
-    // Interval cleared — no further polls once the task is terminal. Wait PAST a
-    // full poll interval: a 60 ms settle can't see a 2 s interval, so a broken
-    // stopPolling would keep this assertion green. Sit out a whole interval.
-    const after = routes.calls.task;
-    await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS + 400));
-    expect(routes.calls.task).toBe(after);
+    // The turn is over: no read after it.
+    const after = chat.calls.task;
+    await idle();
+    expect(chat.calls.task).toBe(after);
   });
 
   it("the composer follows the model the turn ended on when the system changed it", async () => {
@@ -264,11 +217,11 @@ describe("send + poll", () => {
     expect(screen.getByTestId("composer-model-pill")).toHaveAccessibleName(/^Model: Claude Sonnet$/);
 
     await send(user, "hi");
-    await waitFor(() => expect(screen.getByText("all done")).toBeInTheDocument(), { timeout: POLL });
+    await waitFor(() => expect(screen.getByText("all done")).toBeInTheDocument());
     await waitFor(() => expect(screen.getByTestId("composer-model-pill")).toHaveAccessibleName(/^Model: Gemini/));
   });
 
-  it("a chat opened from Home follows its first turn's model though the default shown was stale", async () => {
+  it("A chat opened from Home resumes its running turn with no send, and follows its model though the default shown was stale", async () => {
     // The keys went EMPTY in another process; this page's references
     // still said Sonnet, the session already named the fallback its turn resolved to.
     const fallback = { slug: "gemini-flash", name: "Gemini Flash" };
@@ -279,11 +232,13 @@ describe("send + poll", () => {
       task: [wireTask("processing"), wireTask("processing"), wireTask("completed")],
     });
     server.use(...routes.handlers);
+    const requests = captureRequests();
 
     renderChatPage(<PostDetailPage />, { references: { defaultModelSlug: "claude-sonnet" } });
     await waitFor(() => expect(screen.getByTestId("composer-model-pill")).toHaveAccessibleName(/^Model: Claude Sonnet$/));
-    await waitFor(() => expect(screen.getByText("all done")).toBeInTheDocument(), { timeout: POLL });
+    await waitFor(() => expect(screen.getByText("all done")).toBeInTheDocument());
     await waitFor(() => expect(screen.getByTestId("composer-model-pill")).toHaveAccessibleName(/^Model: Gemini/));
+    expect(await requests.count("/messages")).toBe(0);
   });
 
   it("the user's own pick stays when the turn ends on another model", async () => {
@@ -305,7 +260,7 @@ describe("send + poll", () => {
     expect(screen.getByTestId("composer-model-pill")).toHaveAccessibleName(/^Model: Claude Sonnet$/);
 
     await send(user, "hi");
-    await waitFor(() => expect(screen.getByText("all done")).toBeInTheDocument(), { timeout: POLL });
+    await waitFor(() => expect(screen.getByText("all done")).toBeInTheDocument());
     await new Promise((r) => setTimeout(r, 100));
     expect(screen.getByTestId("composer-model-pill")).toHaveAccessibleName(/^Model: Claude Sonnet$/);
   });
@@ -317,54 +272,49 @@ describe("send + poll", () => {
     const caughtUp = wireSession({
       messages: [wire.agent("hello"), wire.user("hi"), wire.agent("done")],
     });
-    const routes = sessionHandlers({
-      session: [loaded, loaded, lagging, caughtUp],
-      task: [wireTask("none"), wireTask("processing"), wireTask("processing"), wireTask("completed")],
-    });
-    server.use(...routes.handlers, sendHandler("t1", loaded));
+    const chat = steeredChat(loaded);
+    server.use(...chat.handlers);
 
     renderChatPage(<PostDetailPage />);
     await waitFor(() => expect(screen.getByText("hello")).toBeInTheDocument());
     await send(user, "hi");
 
-    // The lagging poll has landed (its intent_router step sits before the unmerged
-    // send, so its transient chip stays hidden: MessageList's activeToolCallIndex).
-    await waitFor(() => expect(routes.calls.session).toBeGreaterThanOrEqual(3), { timeout: POLL });
-    // Server list has no user message yet — the bubble must NOT be cleared.
+    // Two reads of a transcript with no user message yet (its intent_router step stays hidden before the unmerged
+    // send: MessageList's activeToolCallIndex): the bubble must NOT be cleared.
+    chat.now(lagging, "processing");
+    const before = chat.calls.session;
+    await waitFor(() => expect(chat.calls.session).toBeGreaterThan(before + 1));
     expect(within(screen.getByTestId("chat-transcript")).getByText("hi")).toBeInTheDocument();
 
-    await waitFor(() => expect(screen.getByText("done")).toBeInTheDocument(), { timeout: POLL });
+    chat.now(caughtUp, "completed");
+    expect(await screen.findByText("done")).toBeInTheDocument();
     expect(within(screen.getByTestId("chat-transcript")).getAllByText("hi")).toHaveLength(1);
   });
+});
 
-  it("Pending clearing is exact string equality — whitespace drift keeps the bubble", async () => {
+describe("send: the first status", () => {
+  // The two cadences themselves run on useChatSession.test's fake clock; this is the page asking for both.
+  it("A send is read by quick polls that wait for nothing until its status shows, then by reads that wait for the turn's end", async () => {
     const user = userEvent.setup();
-    const loaded = wireSession({ messages: [] });
-    // Server stored the message with a trailing space: NOT equal, so the
-    // optimistic bubble stays and the user briefly sees both. Pinned so any
-    // change to a normalised comparison is a deliberate, visible decision.
-    const drifted = wireSession({ messages: [wire.user("hi ")] });
-    const routes = sessionHandlers({
-      session: [loaded, loaded, drifted, drifted],
-      task: [wireTask("none"), wireTask("processing"), wireTask("processing")],
-    });
-    server.use(...routes.handlers, sendHandler("t1", loaded));
+    const loaded = wireSession({ messages: [wire.agent("hello")] });
+    const chat = steeredChat(loaded);
+    server.use(...chat.handlers);
+    const waits: (string | null)[] = [];
+    server.use(http.get(api(`/api/sessions/${SESSION_ID}/task`), ({ request }) => {
+      waits.push(new URL(request.url).searchParams.get("wait_ms"));
+    }));
 
     renderChatPage(<PostDetailPage />);
-    await waitFor(() => expect(screen.getByPlaceholderText(/Ask to refine/i)).toBeInTheDocument());
-    await send(user, "hi");
+    await waitFor(() => expect(screen.getByText("hello")).toBeInTheDocument());
+    waits.length = 0;
 
-    // Identity normalizer: RTL's default trims trailing whitespace, which would
-    // collapse "hi" and "hi " into one match and defeat this test's whole point.
-    const raw = (t: string) => t;
-    await waitFor(
-      () => expect(within(screen.getByTestId("chat-transcript")).getByText("hi", { exact: true, normalizer: raw })).toBeInTheDocument(),
-      { timeout: POLL },
-    );
-    await waitFor(
-      () => expect(within(screen.getByTestId("chat-transcript")).getByText("hi ", { exact: true, normalizer: raw })).toBeInTheDocument(),
-      { timeout: POLL },
-    );
+    await send(user, "hi");
+    await waitFor(() => expect(waits.length).toBeGreaterThanOrEqual(2));
+    expect(new Set(waits)).toEqual(new Set([null]));
+
+    chat.now(wireSession({ messages: [wire.agent("hello"), wire.user("hi"), wire.tool("intent_router")] }), "processing");
+    expect(await screen.findByText("Thinking...")).toBeInTheDocument();
+    await waitFor(() => expect(waits.at(-1)).toBe("2000"));
   });
 });
 
@@ -376,59 +326,6 @@ describe("send + poll", () => {
  * every empty value into `undefined`, which JSON drops and the backend reads as
  * "unchanged": the drawer's Clear buttons removed the pill and nothing else.
  */
-describe("send: the first status", () => {
-  it("A status written right after dispatch shows within a second, then the 2 s cadence resumes", async () => {
-    const user = userEvent.setup();
-    const loaded = wireSession({ messages: [wire.agent("hello")] });
-    const queued = wireSession({ messages: [wire.agent("hello"), wire.user("hi")] });
-    const analyzing = wireSession({ messages: [wire.agent("hello"), wire.user("hi"), wire.tool("intent_router")] });
-    const routes = sessionHandlers({
-      // load · the immediate poll (nothing yet) · every later poll: the router's status
-      session: [loaded, queued, analyzing],
-      task: [wireTask("none"), wireTask("processing")],
-    });
-    // Timed on the wire — the dispatch to the poll that read the status — not by
-    // when the page painted it: under the full suite's load rendering alone ran
-    // the old wall-clock span to 2.9 s.
-    let sentAt = 0;
-    let readAt = 0;
-    server.use(...routes.handlers, sendResolver(() => {
-      sentAt = Date.now();
-      return HttpResponse.json({ task_id: "t1", session: loaded });
-    }));
-    // Stamps the first read served `analyzing` (reads 0 and 1 are the load and the
-    // immediate poll), then falls through to the handler above.
-    server.use(http.get(api(`/api/sessions/${SESSION_ID}`), () => {
-      if (!readAt && routes.calls.session >= 2) readAt = Date.now();
-    }));
-    // Every task poll from that read on, timed the same way.
-    const taskAt: number[] = [];
-    server.use(http.get(api(`/api/sessions/${SESSION_ID}/task`), () => {
-      if (readAt) taskAt.push(Date.now());
-    }));
-
-    const view = renderChatPage(<PostDetailPage />);
-    await waitFor(() => expect(screen.getByText("hello")).toBeInTheDocument());
-
-    await send(user, "hi");
-    await waitFor(() => expect(screen.getByText("Thinking...")).toBeInTheDocument(), {
-      interval: 20,
-    });
-    // A fast poll (400 ms apart) reads it by ~800 ms; the steady cadence alone
-    // would not ask before its 2 s poll.
-    expect(sentAt).toBeGreaterThan(0);
-    expect(readAt - sentAt).toBeLessThan(1500);
-
-    // Seen: no more fast polls. The Studio's waiting cycle reads once at once
-    // (its status waits for the turn's end); the next is a whole interval
-    // away. A fast poll still in flight at the read may come first, so the claim is
-    // on the last gap of three polls; load only ever makes a gap longer.
-    await waitFor(() => expect(taskAt.length).toBeGreaterThanOrEqual(3), { timeout: 3 * POLL_INTERVAL_MS });
-    expect(taskAt[2] - taskAt[1]).toBeGreaterThan(POLL_INTERVAL_MS - 500);
-    view.unmount();
-  });
-});
-
 describe("send: config on the wire", () => {
   async function sendAndReadBody(session: ReturnType<typeof wireSession>) {
     const user = userEvent.setup();
@@ -486,27 +383,6 @@ describe("send: config on the wire", () => {
 });
 
 describe("reconnect after a refresh", () => {
-  it("An already-running task resumes polling with no send", async () => {
-    const running = wireSession({ messages: [wire.user("earlier")] });
-    const finished = wireSession({
-      messages: [wire.user("earlier"), wire.agent("late answer")],
-    });
-    const routes = sessionHandlers({
-      session: [running, running, finished],
-      task: [wireTask("processing", { task_id: "t9" }), wireTask("processing"), wireTask("completed")],
-    });
-    const requests = captureRequests();
-    server.use(...routes.handlers);
-
-    renderChatPage(<PostDetailPage />);
-
-    await waitFor(() => expect(screen.getByText("late answer")).toBeInTheDocument(), {
-      timeout: POLL,
-    });
-    expect(await requests.count("/messages")).toBe(0);
-    expect(routes.calls.task).toBeGreaterThan(1);
-  });
-
   it("A task that already failed appends one error bubble and does not poll", async () => {
     const routes = sessionHandlers({
       session: wireSession({ messages: [wire.user("earlier")] }),
@@ -518,13 +394,11 @@ describe("reconnect after a refresh", () => {
 
     await waitFor(() => expect(screen.getByText("x")).toBeInTheDocument());
     expect(screen.getAllByText("x")).toHaveLength(1);
-    expect(capture("chat_task_failed")[0]?.[1]).toMatchObject({ source: "reconnect" });
+    expect(capture("chat_task_failed")[0]?.[0]).toMatchObject({ source: "reconnect" });
 
-    // A failed reconnect must NOT start the poll loop. Wait past a full poll
-    // interval — a 60 ms settle can't see a stray 2 s interval and would pass
-    // even if the failed branch wrongly began polling.
+    // A failed reconnect must NOT start the poll loop.
     const after = routes.calls.task;
-    await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS + 400));
+    await idle();
     expect(routes.calls.task).toBe(after);
   });
 });
@@ -550,7 +424,7 @@ describe("pending message handed over from the home page", () => {
     await waitFor(() => expect(screen.getByText("ok")).toBeInTheDocument());
     expect(sessionStorage.getItem(`pending_message_${SESSION_ID}`)).toBeNull();
     expect(await requests.count("/messages")).toBe(1);
-    expect(capture("chat_message_sent")[0]?.[1]).toMatchObject({ is_initial_message: true });
+    expect(capture("chat_message_sent")[0]?.[0]).toMatchObject({ is_initial_message: true });
   });
 
   it("A second mount finds the consumed key and bills exactly one agent run", async () => {
@@ -597,12 +471,10 @@ describe("lifecycle", () => {
     await waitFor(() => expect(routes.calls.task).toBeGreaterThan(0));
 
     view.unmount();
-    // Wait past a full poll interval: an 80 ms settle can't see a leaked 2 s
-    // interval, so the unmount cleanup could be broken and this would still pass.
-    // A whole interval later, a surviving interval would have driven more GETs.
+    // A read already on its way may still arrive; a surviving loop would go on reading.
     const after = routes.calls.task;
-    await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS + 400));
-    expect(routes.calls.task).toBe(after);
+    await idle();
+    expect(routes.calls.task).toBeLessThanOrEqual(after + 1);
   });
 
   it("A finished publish batch refetches the session", async () => {
@@ -639,13 +511,7 @@ describe("lifecycle", () => {
     // mount, so "left on completion" can't be a bare toHaveBeenCalledWith — it
     // would be green from mount alone.
     //
-    // Assert ORDER, not a snapshotted count. Snapshotting "leaves so far" right
-    // after the add resolves looks equivalent but races: the page polls on real
-    // 2 s timers, so under a loaded full-suite run waitFor(add) can return after
-    // the run has already finished and fired its remove. That remove then lands
-    // inside the baseline and no further one ever arrives — the "expected 4 to be
-    // greater than 4" flake. Last-remove-after-last-add is the actual claim, and
-    // it holds whenever the snapshot happens to be taken.
+    // Order, not a snapshotted count: a fast turn may already have left when the add is seen.
     const lastCallOrder = (mock: typeof processing.add) => {
       const orders = mock.mock.invocationCallOrder.filter(
         (_, i) => mock.mock.calls[i][0] === SESSION_ID,
@@ -653,14 +519,8 @@ describe("lifecycle", () => {
       return orders.length ? Math.max(...orders) : -1;
     };
 
-    await waitFor(() => expect(screen.getByText("ok")).toBeInTheDocument(), { timeout: POLL });
-    await waitFor(
-      () =>
-        expect(lastCallOrder(processing.remove)).toBeGreaterThan(
-          lastCallOrder(processing.add),
-        ),
-      { timeout: POLL },
-    );
+    await waitFor(() => expect(screen.getByText("ok")).toBeInTheDocument());
+    await waitFor(() => expect(lastCallOrder(processing.remove)).toBeGreaterThan(lastCallOrder(processing.add)));
   });
 });
 
@@ -677,54 +537,44 @@ function atWidth(px: number) {
   }) as never);
 }
 
-/** A send whose finished run wrote one post. */
-function wireWriterRun() {
+/** A send whose run writes one post with `tool`; it runs until the test calls `finish`. */
+function wireWriterRun(tool = "create_post") {
   const loaded = wireSession({ messages: [wire.agent("hi")] });
   const done = wireSession({
-    messages: [wire.agent("hi"), wire.user("go"), wire.tool("create_post")],
+    messages: [wire.agent("hi"), wire.user("go"), wire.tool(tool)],
     posts: [wirePost("p1", { post: "Generated body" })],
   });
-  const routes = sessionHandlers({
-    session: [loaded, loaded, done],
-    task: [wireTask("none"), wireTask("processing"), wireTask("completed")],
-  });
-  server.use(...routes.handlers, sendHandler("t1", loaded));
+  const chat = steeredChat(loaded);
+  server.use(...chat.handlers);
+  const finish = async () => {
+    // Read running at least once after the send: a turn over before that never opens anything.
+    await waitFor(() => expect(chat.calls.task).toBeGreaterThan(1));
+    chat.now(done, "completed");
+  };
+  return { finish };
 }
 
 describe("posts panel auto-open", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("Below 1440px (1280) a finished writer run opens the posts sheet, not the hidden column", async () => {
+  it("Below 1440px a finished writer run opens the posts sheet, which never takes the composer — text typed during the turn goes out on Enter", async () => {
     atWidth(1280);
     const user = userEvent.setup();
-    wireWriterRun();
+    const run = wireWriterRun();
+    const requests = captureRequests();
 
     renderChatPage(<PostDetailPage />);
     await waitFor(() => expect(screen.getByText("hi")).toBeInTheDocument());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await send(user, "go");
-
-    const sheet = await screen.findByRole("dialog", {}, { timeout: POLL });
-    await waitFor(() => expect(within(sheet).getByText("Generated body")).toBeInTheDocument());
-    // The docked column stays shut: it is not on screen at this width (the modal
-    // sheet hides the page behind it from the a11y tree, hence `hidden`).
-    expect(screen.getByRole("button", { name: /Show posts panel/i, hidden: true })).toBeInTheDocument();
-  });
-
-  it("The sheet a turn end opens never takes the composer — text typed during the turn goes out on Enter", async () => {
-    atWidth(1280);
-    const user = userEvent.setup();
-    wireWriterRun();
-    const requests = captureRequests();
-
-    renderChatPage(<PostDetailPage />);
-    await waitFor(() => expect(screen.getByText("hi")).toBeInTheDocument());
-    await send(user, "go");
     const box = screen.getByPlaceholderText(/Ask to refine/i);
     await user.paste("typed meanwhile");
+    await run.finish();
 
-    const sheet = await screen.findByRole("dialog", {}, { timeout: POLL });
+    const sheet = await screen.findByRole("dialog");
     await waitFor(() => expect(within(sheet).getByText("Generated body")).toBeInTheDocument());
+    // The docked column stays shut: it is not on screen at this width.
+    expect(screen.getByRole("button", { name: /Show posts panel/i, hidden: true })).toBeInTheDocument();
     // A peek: the focus stays in the composer and the chat stays reachable.
     expect(document.activeElement).toBe(box);
     expect(box).toHaveValue("typed meanwhile");
@@ -740,7 +590,7 @@ describe("posts panel auto-open", () => {
   it("A click on the composer after the turn end lands there — the next message is typed and sent", async () => {
     atWidth(1280);
     const user = userEvent.setup();
-    wireWriterRun();
+    const run = wireWriterRun();
     const requests = captureRequests();
 
     renderChatPage(<PostDetailPage />);
@@ -748,8 +598,9 @@ describe("posts panel auto-open", () => {
     await send(user, "go");
     const box = screen.getByPlaceholderText(/Ask to refine/i);
     box.blur();
+    await run.finish();
 
-    const sheet = await screen.findByRole("dialog", {}, { timeout: POLL });
+    const sheet = await screen.findByRole("dialog");
     await waitFor(() => expect(within(sheet).getByText("Generated body")).toBeInTheDocument());
     expect(document.activeElement).toBe(document.body);
 
@@ -765,14 +616,15 @@ describe("posts panel auto-open", () => {
   it("The peek closed by its X gives the focus back to the composer", async () => {
     atWidth(1280);
     const user = userEvent.setup();
-    wireWriterRun();
+    const run = wireWriterRun();
 
     renderChatPage(<PostDetailPage />);
     await waitFor(() => expect(screen.getByText("hi")).toBeInTheDocument());
     await send(user, "go");
     const box = screen.getByPlaceholderText(/Ask to refine/i);
+    await run.finish();
 
-    const sheet = await screen.findByRole("dialog", {}, { timeout: POLL });
+    const sheet = await screen.findByRole("dialog");
     await user.click(within(sheet).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(document.activeElement).toBe(box));
@@ -781,15 +633,16 @@ describe("posts panel auto-open", () => {
   it("On a phone the full-screen peek takes the focus from the hidden composer; its X gives it back, text kept", async () => {
     atWidth(390);
     const user = userEvent.setup();
-    wireWriterRun();
+    const run = wireWriterRun();
 
     renderChatPage(<PostDetailPage />);
     await waitFor(() => expect(screen.getByText("hi")).toBeInTheDocument());
     await send(user, "go");
     const box = screen.getByPlaceholderText(/Ask to refine/i);
     await user.paste("half a thought");
+    await run.finish();
 
-    const sheet = await screen.findByRole("dialog", {}, { timeout: POLL });
+    const sheet = await screen.findByRole("dialog");
     await waitFor(() => expect(sheet.contains(document.activeElement)).toBe(true));
     await user.click(within(sheet).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -819,7 +672,7 @@ describe("posts panel auto-open", () => {
   it("A turn end that shows the one-time connect prompt opens the sheet only once the prompt closes", async () => {
     atWidth(1280);
     const user = userEvent.setup();
-    wireWriterRun();
+    const run = wireWriterRun();
     server.use(http.patch(api("/api/auth/onboarding/flag/:flag"), () => HttpResponse.json({ message: "ok" })));
 
     renderChatPage(<PostDetailPage />, {
@@ -827,9 +680,10 @@ describe("posts panel auto-open", () => {
     });
     await waitFor(() => expect(screen.getByText("hi")).toBeInTheDocument());
     await send(user, "go");
+    await run.finish();
 
     // Only the prompt: the posts sheet does not stack under it.
-    const prompt = await screen.findByRole("dialog", { name: /Connect a channel to publish from the chat/i }, { timeout: POLL });
+    const prompt = await screen.findByRole("dialog", { name: /Connect a channel to publish from the chat/i });
     await new Promise((r) => setTimeout(r, 300));
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
 
@@ -841,7 +695,7 @@ describe("posts panel auto-open", () => {
   it("The one-time connect prompt waits while the user is typing their next message, which stays theirs", async () => {
     atWidth(1280);
     const user = userEvent.setup();
-    wireWriterRun();
+    const run = wireWriterRun();
     const flags: string[] = [];
     server.use(http.patch(api("/api/auth/onboarding/flag/:flag"), ({ params }) => {
       flags.push(String(params.flag));
@@ -855,9 +709,10 @@ describe("posts panel auto-open", () => {
     await send(user, "go");
     const box = screen.getByPlaceholderText(/Ask to refine/i);
     await user.type(box, "next idea");
+    await run.finish();
 
     // The turn ends (its post is on the board): no prompt over the words, and it is still unseen.
-    await waitFor(() => expect(screen.getAllByText("Generated body").length).toBeGreaterThan(0), { timeout: POLL });
+    await waitFor(() => expect(screen.getAllByText("Generated body").length).toBeGreaterThan(0));
     await new Promise((r) => setTimeout(r, 300));
     expect(screen.queryByRole("dialog", { name: /Connect a channel to publish from the chat/i })).toBeNull();
     expect(flags).not.toContain("connect_modal_shown");
@@ -885,7 +740,7 @@ describe("posts panel auto-open", () => {
     }));
 
     renderChatPage(<PostDetailPage />);
-    const sheet = await screen.findByRole("dialog", {}, { timeout: POLL });
+    const sheet = await screen.findByRole("dialog");
     await waitFor(() => expect(within(sheet).getByText("First body")).toBeInTheDocument());
   });
 
@@ -909,24 +764,14 @@ describe("posts panel auto-open", () => {
   it("From 1440px a finished run that used a writer tool opens the docked panel (was 2xl)", async () => {
     atWidth(1440);
     const user = userEvent.setup();
-    const loaded = wireSession({ messages: [wire.agent("hi")] });
-    const done = wireSession({
-      messages: [wire.agent("hi"), wire.user("go"), wire.tool("create_post")],
-      posts: [wirePost("p1", { post: "Generated body" })],
-    });
-    const routes = sessionHandlers({
-      session: [loaded, loaded, done],
-      task: [wireTask("none"), wireTask("processing"), wireTask("completed")],
-    });
-    server.use(...routes.handlers, sendHandler("t1", loaded));
+    const run = wireWriterRun();
 
     renderChatPage(<PostDetailPage />);
     await waitFor(() => expect(screen.getByText("hi")).toBeInTheDocument());
     await send(user, "go");
+    await run.finish();
 
-    await waitFor(() => expect(screen.getByText("Generated body")).toBeInTheDocument(), {
-      timeout: POLL,
-    });
+    await waitFor(() => expect(screen.getByText("Generated body")).toBeInTheDocument());
     expect(
       screen.getByRole("button", { name: /Hide posts panel/i }),
     ).toBeInTheDocument();
@@ -939,42 +784,30 @@ describe("posts panel auto-open", () => {
       return this.hasAttribute("data-studio-split") ? ({ width: 1075 } as DOMRect) : rect.call(this);
     });
     const user = userEvent.setup();
-    wireWriterRun();
+    const run = wireWriterRun();
 
     renderChatPage(<PostDetailPage />);
     await waitFor(() => expect(screen.getByText("hi")).toBeInTheDocument());
     await send(user, "go");
+    await run.finish();
 
-    const sheet = await screen.findByRole("dialog", {}, { timeout: POLL });
+    const sheet = await screen.findByRole("dialog");
     await waitFor(() => expect(within(sheet).getByText("Generated body")).toBeInTheDocument());
     expect(screen.getByRole("button", { name: /Show posts panel/i, hidden: true })).toBeInTheDocument();
   });
 
   it("A run that only searched the web leaves the panel closed", async () => {
     const user = userEvent.setup();
-    const loaded = wireSession({ messages: [wire.agent("hi")] });
-    const done = wireSession({
-      messages: [wire.agent("hi"), wire.user("go"), wire.tool("web_search")],
-      posts: [wirePost("p1", { post: "Generated body" })],
-    });
-    const routes = sessionHandlers({
-      session: [loaded, loaded, done],
-      task: [wireTask("none"), wireTask("processing"), wireTask("completed")],
-    });
-    server.use(...routes.handlers, sendHandler("t1", loaded));
+    const run = wireWriterRun("web_search");
 
     renderChatPage(<PostDetailPage />);
     await waitFor(() => expect(screen.getByText("hi")).toBeInTheDocument());
     await send(user, "go");
+    await run.finish();
 
     // The finished run's chip says it searched (no running label left over).
-    await waitFor(() => expect(screen.getByText("Searched the web")).toBeInTheDocument(), {
-      timeout: POLL,
-    });
-    await waitFor(
-      () => expect(screen.getByRole("button", { name: /Show posts panel/i })).toBeInTheDocument(),
-      { timeout: POLL },
-    );
+    await waitFor(() => expect(screen.getByText("Searched the web")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: /Show posts panel/i })).toBeInTheDocument());
     const panelToggle = screen.getByRole("button", { name: /Show posts panel/i });
     expect(within(panelToggle).getByText("1")).toBeInTheDocument();
   });

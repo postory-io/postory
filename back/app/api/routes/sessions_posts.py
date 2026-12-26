@@ -80,7 +80,7 @@ async def update_post_route(
     edit_lease_token: PostEditToken,
 ) -> SessionDetailResponse:
     """Update a post in place, creating an archived copy of the old version."""
-    session = await get_session(current_user.id, session_id)
+    session = await get_session(current_user.id, session_id, with_events=False)
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
 
@@ -232,7 +232,7 @@ async def delete_post_route(
 
     If hard=True, the post is permanently removed without archiving (used after publish).
     """
-    session = await get_session(current_user.id, session_id)
+    session = await get_session(current_user.id, session_id, with_events=False)
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
 
@@ -262,7 +262,7 @@ async def restore_post_route(
     edit_lease_token: PostEditToken,
 ) -> SessionDetailResponse:
     """Restore an archived post by moving it from archived_posts to posts."""
-    session = await get_session(current_user.id, session_id)
+    session = await get_session(current_user.id, session_id, with_events=False)
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
 
@@ -286,7 +286,7 @@ async def delete_archived_post_route(
     edit_lease_token: PostEditToken,
 ) -> SessionDetailResponse:
     """Permanently delete an archived post from history."""
-    session = await get_session(current_user.id, session_id)
+    session = await get_session(current_user.id, session_id, with_events=False)
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
 

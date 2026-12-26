@@ -75,12 +75,12 @@ def _strings(text: str) -> set[str]:
 UPLOAD_CARD = "media_upload.html"
 
 
-@pytest.mark.parametrize("path", SOURCES, ids=lambda p: p.name)
-def test_no_sink_no_network_no_code_from_strings(path: Path):
-    code = _code(path.read_text(encoding="utf-8"))
-    allowed = {"XMLHttpRequest"} if path.name == UPLOAD_CARD else set()
-    hits = [name for name, pattern in BANNED.items() if name not in allowed and re.search(pattern, code)]
-    assert not hits, f"{path.name}: {hits}"
+def test_no_sink_no_network_no_code_from_strings():
+    for path in SOURCES:
+        code = _code(path.read_text(encoding="utf-8"))
+        allowed = {"XMLHttpRequest"} if path.name == UPLOAD_CARD else set()
+        hits = [name for name, pattern in BANNED.items() if name not in allowed and re.search(pattern, code)]
+        assert not hits, f"{path.name}: {hits}"
 
 
 def test_the_upload_card_sends_only_to_the_payloads_upload_url():
@@ -153,26 +153,26 @@ def test_a_removed_file_leaves_no_added_row_behind():
 SVG_NS = "http://www.w3.org/2000/svg"
 
 
-@pytest.mark.parametrize("path", SOURCES, ids=lambda p: p.name)
-def test_every_url_literal_is_a_csp_image_origin(path: Path):
-    urls = [u for u in _URL.findall(path.read_text(encoding="utf-8")) if u != SVG_NS]
-    assert not urls, (
-        f"{path.name} names {urls}: a card reaches nothing by URL — data comes "
-        "through the host, links come from the payload (links.py)"
-    )
+def test_every_url_literal_is_a_csp_image_origin():
+    for path in SOURCES:
+        urls = [u for u in _URL.findall(path.read_text(encoding="utf-8")) if u != SVG_NS]
+        assert not urls, (
+            f"{path.name} names {urls}: a card reaches nothing by URL — data comes "
+            "through the host, links come from the payload (links.py)"
+        )
 
 
-@pytest.mark.parametrize("path", SOURCES, ids=lambda p: p.name)
-def test_a_card_names_only_the_read_tools(path: Path):
-    text = path.read_text(encoding="utf-8")
-    named = _strings(text) & set(TOOL_MANIFEST)
-    if path.name == "_bridge.js":
-        named -= WIDGET_WRITE_TOOLS  # what confirm() and act() may call (below)
-    if path.name == "generation.html":
-        named -= set(WIDGET_ACT_ARGS)  # its buttons' acts
-    assert named <= set(WIDGET_READ_TOOLS), f"{path.name} names {named - set(WIDGET_READ_TOOLS)}"
-    called = set(re.findall(r"callTool\(\s*[\"']([^\"']+)", _code(text)))
-    assert called <= set(WIDGET_READ_TOOLS), f"{path.name} calls {called}"
+def test_a_card_names_only_the_read_tools():
+    for path in SOURCES:
+        text = path.read_text(encoding="utf-8")
+        named = _strings(text) & set(TOOL_MANIFEST)
+        if path.name == "_bridge.js":
+            named -= WIDGET_WRITE_TOOLS  # what confirm() and act() may call (below)
+        if path.name == "generation.html":
+            named -= set(WIDGET_ACT_ARGS)  # its buttons' acts
+        assert named <= set(WIDGET_READ_TOOLS), f"{path.name} names {named - set(WIDGET_READ_TOOLS)}"
+        called = set(re.findall(r"callTool\(\s*[\"']([^\"']+)", _code(text)))
+        assert called <= set(WIDGET_READ_TOOLS), f"{path.name} calls {called}"
 
 
 def test_the_bridge_allowlist_is_the_python_one():
@@ -229,20 +229,20 @@ KIT = (TEMPLATES_DIR / "_kit.js").read_text(encoding="utf-8")
 KIT_MARKER = "<!-- @inline _kit.js -->"
 
 
-@pytest.mark.parametrize("name", CARD_TEMPLATES)
-def test_a_card_takes_links_and_args_from_the_bridge(name: str):
-    code = _code((TEMPLATES_DIR / name).read_text(encoding="utf-8"))
-    assert "POST_HOSTS" not in code and "new URL(" not in code
-    # A post link goes through B.postLink (X, Threads, Bluesky), directly or
-    # through the kit's linkButton.
-    assert ("B.postLink(" in code or "K.linkButton(" in code
-            or (name in ("media.html", "generation.html", "voice.html") and "B.allowOrigin(" in code)
-            # The elements card opens one page, ours, from the header's button (kit).
-            or (name == "elements.html" and "{ label: \"Open elements\", url: p.link }" in code)
-            # The upload card opens no link at all.
-            or (name == UPLOAD_CARD and "openLink" not in code))
-    if name in REPLAYING:
-        assert "B.pickArgs(" in code
+def test_a_card_takes_links_and_args_from_the_bridge():
+    for name in CARD_TEMPLATES:
+        code = _code((TEMPLATES_DIR / name).read_text(encoding="utf-8"))
+        assert "POST_HOSTS" not in code and "new URL(" not in code, name
+        # A post link goes through B.postLink (X, Threads, Bluesky), directly or
+        # through the kit's linkButton.
+        assert ("B.postLink(" in code or "K.linkButton(" in code
+                or (name in ("media.html", "generation.html", "voice.html") and "B.allowOrigin(" in code)
+                # The elements card opens one page, ours, from the header's button (kit).
+                or (name == "elements.html" and "{ label: \"Open elements\", url: p.link }" in code)
+                # The upload card opens no link at all.
+                or (name == UPLOAD_CARD and "openLink" not in code)), name
+        if name in REPLAYING:
+            assert "B.pickArgs(" in code, name
 
 
 def test_the_calendar_has_no_write_control():
@@ -253,33 +253,33 @@ def test_the_calendar_has_no_write_control():
 
 
 def test_reply_plan_footer_shows_the_price_and_a_minimum_spacing():
-    # The chat yes is to a priced batch, so the card names the total.
+    # The card names the total of a priced batch. The ask is the yes,
+    # so it never promises a wait for one.
     html = (TEMPLATES_DIR / "reply_answers.html").read_text(encoding="utf-8")
     assert 'credits(state.credits_total)' in html
-    assert '"Nothing is sent yet — say yes in the chat to send " + plural(n, "delivery", "deliveries") + " for "' in html
+    assert '"This plan sends " + plural(n, "delivery", "deliveries") + " for "' in html
     assert '"at least " + Math.floor(state.spacing_seconds / 60) + " min apart"' in html
     assert '"+ min apart"' not in html
     assert "out.credits_total = " in html
 
 
-def test_raw_reply_outcome_labels_its_native_post_link():
-    html = (TEMPLATES_DIR / "reply_answers.html").read_text(encoding="utf-8")
-    assert "var permalink = B.postLink(l.permalink);" in html
-    assert "platform: R.platform(permalink)" in html
+def test_no_check_card_promises_to_wait_for_a_yes_in_the_chat():
+    for name in ("post_cards.html", "reply_answers.html"):
+        assert "say yes in the chat" not in (TEMPLATES_DIR / name).read_text(encoding="utf-8"), name
 
 
-@pytest.mark.parametrize("name", CARD_TEMPLATES)
-def test_no_card_sends_unfollows_or_starts_anything(name: str):
+def test_no_card_sends_unfollows_or_starts_anything():
     """Display-only (plan decision 3): no send, unfollow, start or pay control.
     The one approve affordance is a LINK to Postory's own approval page, on the
     reply card only — approving happens there, never in the card."""
-    code = _code((TEMPLATES_DIR / name).read_text(encoding="utf-8"))
-    assert not re.search(
-        r"[\"'>](Send|Send now|Unfollow|Unfollow all|Start check|Run scan|Buy credits|Approve)[\"'<]", code
-    ), name
-    assert ("Approve in Postory" in code) == (name == "reply_answers.html"), name
-    for tool in ("answer_replies", "start_profile_audit", "confirmation_token"):
-        assert tool not in code, (name, tool)
+    for name in CARD_TEMPLATES:
+        code = _code((TEMPLATES_DIR / name).read_text(encoding="utf-8"))
+        assert not re.search(
+            r"[\"'>](Send|Send now|Unfollow|Unfollow all|Start check|Run scan|Buy credits|Approve)[\"'<]", code
+        ), name
+        assert ("Approve in Postory" in code) == (name == "reply_answers.html"), name
+        for tool in ("answer_replies", "start_profile_audit", "confirmation_token"):
+            assert tool not in code, (name, tool)
 
 
 def test_the_kit_calls_no_tool_and_keeps_its_documented_api():
@@ -315,23 +315,23 @@ def test_the_kit_sets_only_safe_image_urls():
     assert code.count('addEventListener("error"') == 2
 
 
-@pytest.mark.parametrize("name", CARD_TEMPLATES)
-def test_the_kit_is_inlined_after_the_bridge(name: str):
-    text = (TEMPLATES_DIR / name).read_text(encoding="utf-8")
-    if KIT_MARKER in text:
-        assert text.index("<!-- @inline _bridge.js -->") < text.index(KIT_MARKER)
-        assert "window.PostoryKit" in text
+def test_the_kit_is_inlined_after_the_bridge():
+    for name in CARD_TEMPLATES:
+        text = (TEMPLATES_DIR / name).read_text(encoding="utf-8")
+        if KIT_MARKER in text:
+            assert text.index("<!-- @inline _bridge.js -->") < text.index(KIT_MARKER), name
+            assert "window.PostoryKit" in text, name
 
 
-@pytest.mark.parametrize("name", sorted(WIDGETS))
-def test_a_built_card_is_one_self_contained_document(name: str):
-    html = WIDGETS[name].html
-    assert html == render(WIDGETS[name].template)
-    assert "@inline" not in html
-    assert "window.PostoryBridge" in html and f"--spot: {theme.LIGHT['spot']};" in html
-    kit = KIT_MARKER in (TEMPLATES_DIR / WIDGETS[name].template).read_text(encoding="utf-8")
-    # The bridge + (the kit) + the card, all inline.
-    assert html.count("<script") == 2 + kit
+def test_a_built_card_is_one_self_contained_document():
+    for name in sorted(WIDGETS):
+        html = WIDGETS[name].html
+        assert html == render(WIDGETS[name].template), name
+        assert "@inline" not in html, name
+        assert "window.PostoryBridge" in html and f"--spot: {theme.LIGHT['spot']};" in html, name
+        kit = KIT_MARKER in (TEMPLATES_DIR / WIDGETS[name].template).read_text(encoding="utf-8")
+        # The bridge + (the kit) + the card, all inline.
+        assert html.count("<script") == 2 + kit, name
 
 
 # --------------------------------------------------------------------------- #
@@ -357,19 +357,19 @@ def _function_bodies(code: str, name_pattern: str) -> list[str]:
     return bodies
 
 
-@pytest.mark.parametrize("name", CARD_TEMPLATES)
-def test_every_card_reads_the_raw_json_without_links_or_polls(name: str):
-    text = (TEMPLATES_DIR / name).read_text(encoding="utf-8")
-    code = _code(text)
-    assert "fromRaw: fromRaw" in code, f"{name}: no raw fallback — a host without _meta shows an error"
-    bodies = _function_bodies(code, r"fromRaw|raw\w*")
-    assert any(b.startswith("function fromRaw") for b in bodies), name
-    for body in bodies:
-        assert not _RAW_READS.search(body), (name, _RAW_READS.search(body).group(0))
-        assert "allowOrigin" not in body and "openLink" not in body, name
-    # Anywhere in the card: the raw body's own URLs are never named.
-    for key in RAW_URL_KEYS:
-        assert key not in text, (name, key)
+def test_every_card_reads_the_raw_json_without_links_or_polls():
+    for name in CARD_TEMPLATES:
+        text = (TEMPLATES_DIR / name).read_text(encoding="utf-8")
+        code = _code(text)
+        assert "fromRaw: fromRaw" in code, f"{name}: no raw fallback — a host without _meta shows an error"
+        bodies = _function_bodies(code, r"fromRaw|raw\w*")
+        assert any(b.startswith("function fromRaw") for b in bodies), name
+        for body in bodies:
+            assert not _RAW_READS.search(body), (name, _RAW_READS.search(body).group(0))
+            assert "allowOrigin" not in body and "openLink" not in body, name
+        # Anywhere in the card: the raw body's own URLs are never named.
+        for key in RAW_URL_KEYS:
+            assert key not in text, (name, key)
 
 
 def test_the_kit_raw_helpers_hold_no_link_and_raw_mode_never_polls():
@@ -389,15 +389,15 @@ def _block(css: str, selector: str) -> str:
     return css[start: css.index("\n}", start)]
 
 
-@pytest.mark.parametrize("name", sorted(WIDGETS))
-def test_the_card_palette_is_the_apps(name: str):
-    html = WIDGETS[name].html
-    light, dark = _block(html, ":root"), _block(html, ':root[data-theme="dark"]')
-    for token in CARD_TOKENS:
-        key = token.replace("-", "_")
-        assert f"--{token}: {theme.LIGHT[key]};" in light, token
-        assert f"--{token}: {theme.DARK[key]};" in dark, f"dark {token}"
-    assert "@palette" not in html
+def test_the_card_palette_is_the_apps():
+    for name in sorted(WIDGETS):
+        html = WIDGETS[name].html
+        light, dark = _block(html, ":root"), _block(html, ':root[data-theme="dark"]')
+        for token in CARD_TOKENS:
+            key = token.replace("-", "_")
+            assert f"--{token}: {theme.LIGHT[key]};" in light, (name, token)
+            assert f"--{token}: {theme.DARK[key]};" in dark, (name, f"dark {token}")
+        assert "@palette" not in html, name
 
 
 def test_the_card_shape_is_the_sites():
@@ -467,21 +467,21 @@ def _css_of(source: Path) -> str:
     return _COMMENTS.sub(" ", "\n".join(re.findall(r"<style>(.*?)</style>", text, re.S)))
 
 
-@pytest.mark.parametrize("path", SOURCES, ids=lambda p: p.name)
-def test_a_card_colours_only_through_the_palette(path: Path):
+def test_a_card_colours_only_through_the_palette():
     """No colour literal in any card's CSS or JS (a hex, rgb(), hsl()…), and
     every token a card reads is one build.py writes or one _base.css defines:
     a token the generator dropped (``--run``) would paint nothing, silently."""
-    code = _code(path.read_text(encoding="utf-8"))
-    css = _css_of(path)
-    assert not _COLOUR_LITERAL.findall(css), f"{path.name}: colour literal in CSS"
-    if path.suffix == ".js":
-        assert not re.findall(r"[\"']#[0-9a-fA-F]{3,8}[\"']|\brgba?\(", code), f"{path.name}: colour literal in JS"
-    base = _base_css()
-    defined = set(CARD_TOKENS) | set(CARD_SHAPE) | set(re.findall(r"--([\w-]+)\s*:", base))
-    defined |= set(re.findall(r"--([\w-]+)\s*:", css)) | {"font-sans"}
-    used = set(re.findall(r"var\(--([\w-]+)", code))
-    assert used <= defined, f"{path.name} reads undefined tokens {sorted(used - defined)}"
+    for path in SOURCES:
+        code = _code(path.read_text(encoding="utf-8"))
+        css = _css_of(path)
+        assert not _COLOUR_LITERAL.findall(css), f"{path.name}: colour literal in CSS"
+        if path.suffix == ".js":
+            assert not re.findall(r"[\"']#[0-9a-fA-F]{3,8}[\"']|\brgba?\(", code), f"{path.name}: colour literal in JS"
+        base = _base_css()
+        defined = set(CARD_TOKENS) | set(CARD_SHAPE) | set(re.findall(r"--([\w-]+)\s*:", base))
+        defined |= set(re.findall(r"--([\w-]+)\s*:", css)) | {"font-sans"}
+        used = set(re.findall(r"var\(--([\w-]+)", code))
+        assert used <= defined, f"{path.name} reads undefined tokens {sorted(used - defined)}"
 
 
 def test_every_card_token_is_read():
@@ -493,21 +493,21 @@ def test_every_card_token_is_read():
     assert set(CARD_TOKENS) <= read, sorted(set(CARD_TOKENS) - read)
 
 
-@pytest.mark.parametrize("path", SOURCES, ids=lambda p: p.name)
-def test_the_lime_fill_is_never_text_or_a_line(path: Path):
+def test_the_lime_fill_is_never_text_or_a_line():
     """The accent by role, as on the site: --spot is a FILL (a background, or
     the border of a box it fills); text, icons and thin lines (borders, rules,
     outlines, meters) read --spot-text. Lime text or a lime rule on the cream
     ground is unreadable (the lime accent)."""
-    for selector, body in _CSS_RULE.findall(_css_of(path)):
-        decls = dict(
-            (k.strip(), v.strip()) for k, v in (d.split(":", 1) for d in body.split(";") if ":" in d)
-        )
-        fills = any(re.search(r"var\(--spot\)", v) for k, v in decls.items() if k.startswith("background"))
-        for prop, value in decls.items():
-            if not re.search(r"var\(--spot\)", value) or prop.startswith("background"):
-                continue
-            assert prop.startswith("border") and fills, f"{path.name} {selector.strip()}: {prop} reads --spot"
+    for path in SOURCES:
+        for selector, body in _CSS_RULE.findall(_css_of(path)):
+            decls = dict(
+                (k.strip(), v.strip()) for k, v in (d.split(":", 1) for d in body.split(";") if ":" in d)
+            )
+            fills = any(re.search(r"var\(--spot\)", v) for k, v in decls.items() if k.startswith("background"))
+            for prop, value in decls.items():
+                if not re.search(r"var\(--spot\)", value) or prop.startswith("background"):
+                    continue
+                assert prop.startswith("border") and fills, f"{path.name} {selector.strip()}: {prop} reads --spot"
 
 
 def test_a_status_tag_has_its_meanings_and_no_green():
@@ -547,14 +547,14 @@ RAW_PROSE = {
 }
 
 
-@pytest.mark.parametrize("name", sorted(RAW_PROSE))
-def test_a_raw_fallback_cuts_prose_on_a_word_at_the_servers_cap(name: str):
-    raw = _function_bodies(_code((TEMPLATES_DIR / name).read_text(encoding="utf-8")), "fromRaw")[0]
-    for call in RAW_PROSE[name]:
-        assert call in raw, (name, call)
-    # A plain slice never takes the prose fields back.
-    assert not re.search(r"R\.str\((pl|a|w|x|i|parent|mine)\.(summary|detail|fix|text)\b", raw), name
-    assert not re.search(r"R\.str\(x,", raw), name
+def test_a_raw_fallback_cuts_prose_on_a_word_at_the_servers_cap():
+    for name in sorted(RAW_PROSE):
+        raw = _function_bodies(_code((TEMPLATES_DIR / name).read_text(encoding="utf-8")), "fromRaw")[0]
+        for call in RAW_PROSE[name]:
+            assert call in raw, (name, call)
+        # A plain slice never takes the prose fields back.
+        assert not re.search(r"R\.str\((pl|a|w|x|i|parent|mine)\.(summary|detail|fix|text)\b", raw), name
+        assert not re.search(r"R\.str\(x,", raw), name
 
 
 def test_the_kit_exposes_the_word_cut_beside_the_plain_slice():
@@ -582,39 +582,25 @@ def test_a_reply_card_quotes_its_parent_with_the_word_cut():
         assert not re.search(r"text_truncated \? \"…\"", code), name
 
 
-def test_reply_outcome_reads_as_a_snapshot_with_planned_times():
-    # The host keeps the outcome card as a saved snapshot. It says
-    # when its status was read, a queued time is a plan (never an ETA), and the
-    # only way to a current status is asking the AI app — no control re-sends.
-    html = (TEMPLATES_DIR / "reply_answers.html").read_text(encoding="utf-8")
-    assert 'state.replayed ? "Status at retry" : "Status when sent"' in html
-    assert '"Scheduled for " + B.fmtDate(line.scheduled_at) : "Queued"' in html
-    assert '"Queued · "' not in html
-    assert "Latest status" not in html
-    assert ">Ask your AI app for the current status.<" in html
-    assert 'note.hidden = !(state.phase === "outcome" && counts && counts.queued);' in html
-    assert "Date.now" not in html and "new Date()" not in html
-
-
-@pytest.mark.parametrize("path", [p for p in SOURCES if p.suffix in {".js", ".html"}], ids=lambda p: p.name)
-def test_no_local_variable_hides_a_function_it_calls(path: Path):
+def test_no_local_variable_hides_a_function_it_calls():
     """A ``var who = …`` in a function that also calls ``who(…)`` throws
     ("who is not a function") and the card draws nothing: the var is hoisted
     over the whole function. Each function, its own declarations only."""
-    code = _code(path.read_text(encoding="utf-8"))
-    named = set(re.findall(r"function\s+(\w+)\s*\(", code))
-    for body in _function_bodies(code, r"\w+"):
-        inner = re.sub(r"function\s+\w*\s*\([^)]*\)\s*\{", "{", body[body.index("{") + 1:])
-        for name in named:
-            if re.search(rf"\bvar {name}\s*=", inner) and re.search(rf"(?<![\w.]){name}\s*\(", inner):
-                pytest.fail(f"{path.name}: a local `var {name}` hides the function {name}() it calls")
+    for path in [p for p in SOURCES if p.suffix in {".js", ".html"}]:
+        code = _code(path.read_text(encoding="utf-8"))
+        named = set(re.findall(r"function\s+(\w+)\s*\(", code))
+        for body in _function_bodies(code, r"\w+"):
+            inner = re.sub(r"function\s+\w*\s*\([^)]*\)\s*\{", "{", body[body.index("{") + 1:])
+            for name in named:
+                if re.search(rf"\bvar {name}\s*=", inner) and re.search(rf"(?<![\w.]){name}\s*\(", inner):
+                    pytest.fail(f"{path.name}: a local `var {name}` hides the function {name}() it calls")
 
 
-@pytest.mark.parametrize("path", SOURCES, ids=lambda p: p.name)
-def test_no_card_draws_a_sparkle_icon(path: Path):
+def test_no_card_draws_a_sparkle_icon():
     """No sparkle "AI" icon anywhere in the product. The front's noSparkleIcons.test.ts
     reads only its own imports; a card writes its icons as paths, and one came in that way: held by name and by the
     path lucide's sparkle(s) and wand share."""
-    code = _code(path.read_text(encoding="utf-8"))
-    assert not re.search(r"sparkle|auto_?awesome", code, re.I), path.name
-    assert "M9.937 15.5" not in code and "M20 3v4" not in code, path.name
+    for path in SOURCES:
+        code = _code(path.read_text(encoding="utf-8"))
+        assert not re.search(r"sparkle|auto_?awesome", code, re.I), path.name
+        assert "M9.937 15.5" not in code and "M20 3v4" not in code, path.name

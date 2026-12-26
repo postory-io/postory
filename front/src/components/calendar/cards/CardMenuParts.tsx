@@ -40,7 +40,7 @@ export function CardMenuAccounts({ rows }: { rows: CalendarPostItem[] }) {
   );
 }
 
-const ROW = "flex w-full items-center gap-2 px-2 py-1.5 text-left text-sm text-foreground hover:bg-muted";
+const ROW = "flex w-full items-center gap-2 px-2 py-1.5 text-left text-sm text-foreground hover:bg-muted pointer-coarse:min-h-11";
 
 /** Open in chat and Copy link, as the menu's rows or (`rowClassName`) the peek's buttons. An archived post has neither. */
 export function CardPostLinks({ item, source, onDone, rowClassName = ROW, testIdPrefix = "card-menu" }: {

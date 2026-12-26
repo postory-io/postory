@@ -14,7 +14,7 @@ from app.services.videos.models import (
     validate_reference_audio,
 )
 
-SEEDANCE = ("bytedance/seedance-2.6", "bytedance/seedance-2.5-draft")
+SEEDANCE = ("bytedance/seedance-2.6", "bytedance/seedance-2.6-flash")
 FAST = VIDEO_MODELS["bytedance/seedance-2.6"]
 GROK = VIDEO_MODELS["x-ai/grok-imagine-video-1.5-lite"]
 
@@ -60,7 +60,7 @@ def test_a_frame_with_audio_is_refused_the_provider_would_drop_it():
 
 
 def test_the_body_sends_audio_after_the_photos_and_videos_and_a_model_without_it_refuses():
-    body = generate.request_body(FAST, prompt="p", aspect="9:16", seconds=4, resolution="480p", sound=True,
+    body = generate.request_body(FAST, prompt="p", aspect="9:16", seconds=4, resolution="720p", sound=True,
                                  photos=["data:image/jpeg;base64,AA"], references=["https://r2.example/c.mp4"],
                                  audios=["https://r2.example/a.mp3"])
     assert body["input_references"] == [

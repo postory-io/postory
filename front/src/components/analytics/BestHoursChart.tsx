@@ -82,7 +82,7 @@ export function BestHoursChart({ overview }: { overview: AnalyticsOverview }) {
             })}
       </p>
       <div className="px-3 pb-3">
-        <ChartContainer config={config} className="aspect-auto h-[180px] w-full">
+        <ChartContainer config={config} className="aspect-auto h-[180px] w-full pointer-coarse:[&_.recharts-layer]:outline-none">
           <BarChart data={bars} margin={{ left: 4, right: 8, top: 8, bottom: 0 }} barCategoryGap={2}>
             <CartesianGrid vertical={false} stroke="var(--line)" />
             <XAxis dataKey="label" axisLine={false} tickLine={false} interval={5} tick={{ fontSize: 11 }} />

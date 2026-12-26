@@ -93,13 +93,12 @@ def _suspended(db, caller, account) -> Optional[dict]:
 
 
 def schema_for_apps(schema: Optional[dict]) -> Optional[dict]:
-    """A provider's settings schema as MCP and /api/v1 serve it: a field the creator
-    picks on Postory's review screen (``x-postory-creator-preview``) left out — no
-    app sets it — and ``x-postory-options`` pointing at ``account_choices`` (read
-    with ``connection_id``), never the web session's path."""
+    """A provider's settings schema as MCP and /api/v1 serve it: ``x-postory-options``
+    points at ``account_choices`` (read with ``connection_id``), never the web
+    session's path."""
     import copy
 
-    from app.services.networks.settings_models import CREATOR_PREVIEW, OPTIONS
+    from app.services.networks.settings_models import OPTIONS
 
     if not schema:
         return schema
@@ -107,11 +106,6 @@ def schema_for_apps(schema: Optional[dict]) -> Optional[dict]:
     props = out.get("properties")
     if not isinstance(props, dict):
         return out
-    hidden = [k for k, v in props.items() if isinstance(v, dict) and v.get(CREATOR_PREVIEW)]
-    for key in hidden:
-        props.pop(key)
-    if hidden and isinstance(out.get("required"), list):
-        out["required"] = [k for k in out["required"] if k not in hidden]
     for spec in props.values():
         if isinstance(spec, dict) and spec.get(OPTIONS):
             spec[OPTIONS] = OPTIONS_POINTER
@@ -176,6 +170,8 @@ def issue_hint(issue: Any, body: dict) -> None:
     if provider is None or not name:
         return
     spec = (provider.settings_schema().get("properties") or {}).get(name) or {}
+    if name in provider.remembered_keys():
+        body["note"] = "Ask the user which one they want, never pick it for them: the account's next posts start at it."
     body.setdefault("network", provider.platform)
     body.setdefault("setting", name)
     if spec.get(OPTIONS):

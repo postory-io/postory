@@ -150,7 +150,7 @@ export function NetworkCounters({
               data-platform={item.connector.platform}
               onClick={() => onShorten(item.connector.id)}
               className={cn(
-                "inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border px-2 text-xs font-medium transition-colors hover:bg-muted",
+                "tap-target inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border px-2 text-xs font-medium transition-colors hover:bg-muted",
                 tone === "over" ? "border-block-text/40 text-block-text" : "border-wait-text/40 text-wait-text",
               )}
             >

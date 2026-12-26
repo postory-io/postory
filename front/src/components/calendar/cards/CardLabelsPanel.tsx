@@ -41,7 +41,7 @@ export function CardLabelsPanel({
           type="button"
           onClick={onBack}
           aria-label={intl.formatMessage({ id: "calendar.card_menu.back", defaultMessage: "Back" })}
-          className="grid size-6 place-items-center text-foreground-tertiary hover:text-foreground"
+          className="tap-target grid size-6 place-items-center text-foreground-tertiary pointer-coarse:size-9 hover:text-foreground"
         >
           <ArrowLeft className="size-3.5" />
         </button>

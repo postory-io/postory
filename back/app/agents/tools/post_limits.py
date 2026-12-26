@@ -213,10 +213,15 @@ class _WritingView(Mapping):
         return key in self._over or key in self._base
 
     def __iter__(self):
-        return iter(dict.fromkeys([*self._base.keys(), *self._over]))
+        # ADK's ``State`` is no mapping: it has ``to_dict`` and no ``keys``.
+        base = self._base.to_dict() if hasattr(self._base, "to_dict") else self._base
+        return iter(dict.fromkeys([*base, *self._over]))
 
     def __len__(self) -> int:
         return len(list(iter(self)))
+
+    def __bool__(self) -> bool:
+        return True
 
 
 def writing_state(state: Any) -> Any:
@@ -440,6 +445,11 @@ def counting_platform(platform: Optional[str]) -> Optional[str]:
     from app.agents.shared.networks import canonical_platform
 
     return canonical_platform(platform)
+
+
+#: In every writer's length rule. Told to count, a thinking model counts every draft: Grok 4.7 spent up to 10,700
+#: tokens (120 s, the writer's timeout) on one "make it shorter", Gemini 4 twice what the post needed.
+LENGTH_BY_EYE = "Judge the length by eye, never count characters one by one: code measures the result."
 
 
 def counting_note(platform: Optional[str]) -> str:

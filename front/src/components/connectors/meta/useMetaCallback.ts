@@ -150,6 +150,13 @@ export function useMetaCallback(network: MetaNetwork) {
     // No Postory session in this browser: ask for the sign-in instead of
     // burning the single-use code on a 401.
     if (!getAuthToken()) {
+      // The backend never sees this one: no request is made.
+      captureWhenReady("oauth_connect_failed", {
+        platform: network,
+        connect_way: attemptWay,
+        entry_point: attemptRef.current.entryPoint,
+        reason: "no_session",
+      });
       toast.error(
         intl.formatMessage(
           { id: "connectors.meta.no_session", defaultMessage: "Sign in to Postory, then connect {platform} again" },

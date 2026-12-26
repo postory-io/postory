@@ -94,7 +94,6 @@ export function SettingsPanel({
         align={align}
         side={side}
         sideOffset={6}
-        collisionPadding={8}
         collisionBoundary={column}
         aria-label={title}
         // Escape in a search field holding words clears it (the field's own handler); the next Escape closes.

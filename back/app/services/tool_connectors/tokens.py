@@ -16,7 +16,8 @@ Every caller that is about to talk to a user's server — the broker, the web
 
 ``invalid_grant`` (or ``invalid_client``) at the token endpoint means the grant
 is gone: status ``reconnect``, a ``refresh_failed`` event, and
-``RECONNECT_NEEDED`` to the caller. A 401 from the server on a call asks for one
+``RECONNECT_NEEDED`` to the caller; ``invalid_client`` also drops the cached
+registration (``oauth.forget_client``), so Reconnect registers anew. A 401 from the server on a call asks for one
 forced refresh (``stale_bearer``: the token it refused); a second 401 is
 :func:`mark_reconnect`. Each server gets only its own token, refreshed with its
 own ``resource=`` (RFC 8707). No token is ever logged, raised or recorded.
@@ -40,7 +41,7 @@ from sqlalchemy.orm import Session
 from app import database
 from app.models.tool_connector import ToolConnection
 from app.services.loop_safe_locks import run_coroutine_blocking, run_off_loop
-from app.services.tool_connectors import credentials, logs, outbound
+from app.services.tool_connectors import credentials, logs, oauth, outbound
 from app.services.tool_connectors import errors as E
 from app.services.tool_connectors.errors import ToolConnectorError
 from app.services.tool_connectors.mcp_client import ServerAuth
@@ -94,6 +95,8 @@ class _Answer:
     refresh_token: str | None = None
     expires_at: datetime | None = None
     dead: bool = False
+    #: The server no longer knows our client: its cached registration is of no use to anyone.
+    client_gone: bool = False
 
     def __repr__(self) -> str:  # never print a token
         return f"_Answer(dead={self.dead}, rotated={bool(self.refresh_token)})"
@@ -128,12 +131,11 @@ async def _token_request(grant: _Grant) -> _Answer | None:
     error = answer.get("error") if isinstance(answer.get("error"), str) else None
     if response.status in (400, 401) and error in DEAD_GRANT_ERRORS:
         logger.info("Tool connector refresh at %s refused: %s", host, error)
-        return _Answer(dead=True)
+        return _Answer(dead=True, client_gone=error == "invalid_client")
     token = answer.get("access_token")
     token_type = str(answer.get("token_type") or "bearer").lower()
     if response.status != 200 or not isinstance(token, str) or not token or token_type != "bearer":
-        logger.info("Tool connector refresh at %s answered %s %s", host, response.status,
-                    error if error and error.isidentifier() else "")
+        logger.info("Tool connector refresh at %s answered %s %s", host, response.status, oauth.logged_error(error))
         return None
     expires_in = answer.get("expires_in")
     expires_at = (
@@ -206,6 +208,8 @@ def _refresh_under_lock(connection_id: uuid.UUID, stale_bearer: str | None,
                 return ServerAuth(bearer=current, known=credentials.known(row))
             raise ToolConnectorError(E.REFRESH_UNAVAILABLE, "The connector's sign-in server is not answering.")
         if answer.dead:
+            if answer.client_gone:
+                oauth.forget_client(db, meta.get("issuer"), grant.client_id)
             _mark_reconnect(db, row, f"refresh refused at {outbound.host_of(grant.token_endpoint) or '?'}")
             db.commit()
             raise _reconnect_error()

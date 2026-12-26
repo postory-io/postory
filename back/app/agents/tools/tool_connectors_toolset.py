@@ -72,6 +72,10 @@ _SHUT_CODES = ("reconnect_needed", "review_needed", "tool_changed", "connector_d
 #: What the user fixes in Settings → Connectors.
 _SETTINGS_CODES = ("reconnect_needed", "review_needed", "tool_changed", "connector_disabled", "connector_error",
                    "connector_not_found", "tool_off", "connector_changed")
+#: Beside an answer the service's own card draws in the chat (``tool_connectors.widgets``).
+WIDGET_LINE = ("The user sees this answer as a card right here: its posts, player, pictures and words, with a link to each "
+               "post. Don't give them again in the reply (no list of the posts, no words of the video written out, no `![]` "
+               "of its files) unless they ask for them changed, translated or put in a text: say what they asked to know.")
 APPROVAL_LINE = ("Nothing ran yet: the user sees an approval card for this call under your reply and it runs only "
                  "when they press Approve (the button's name in any language). End your reply now with one short "
                  "line saying what it will do; call no connector tool again.")
@@ -318,6 +322,8 @@ def model_answer(state: Any, tool: ConnectorTool, args: dict, answer: dict) -> d
             out["truncated"] = True
         if answer.get("is_error"):
             out["is_error"] = True
+        if answer.get("widget"):
+            out["card"] = WIDGET_LINE
         return out
     if outcome == "needs_approval" and isinstance(answer.get("pending"), dict) and answer["pending"].get("id"):
         log_cards(state, [approval_card(tool, answer["pending"], args)])

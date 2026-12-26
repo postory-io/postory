@@ -1,11 +1,13 @@
 // front/src/app/[lang]/(protected)/calendar/page.tsx
 "use client";
 
+import { useState } from "react";
 import { useIntl } from "react-intl";
 
 import { useCreditPurchaseReturn } from "@/components/billing/useCreditPurchaseReturn";
 import { ChannelPanelList, useChannelPanelText } from "@/components/connectors/ChannelPanelList";
 import { SidePanel, SidePanelButton } from "@/components/layout/side-panel/SidePanel";
+import { SIDE_PANEL_LIST_CLASS } from "@/components/layout/side-panel/sidePanelRow";
 import { useSidePanelState } from "@/components/layout/side-panel/useSidePanelState";
 import { AppTopBar } from "@/components/layout/topbar/AppTopBar";
 import { PlatformAvatar } from "@/components/ui/platform-avatar";
@@ -18,6 +20,30 @@ import { useCalendarPageState } from "./_lib/useCalendarPageState";
 
 /** "1" pinned, "0" collapsed by the user; absent: pinned (the list is the page's navigation). */
 const CALENDAR_PANEL_KEY = "postory-calendar-panel-pinned";
+
+/** The Channels panel when their read failed: never "No channels connected yet", which may be untrue. */
+function ChannelsLoadFailed({ retry }: { retry: () => Promise<unknown> }) {
+  const intl = useIntl();
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className={SIDE_PANEL_LIST_CLASS} data-testid="channel-panel-error" role="alert">
+      <p className="px-2 text-sm text-muted-foreground">
+        {intl.formatMessage({ id: "analytics.error.accounts", defaultMessage: "Couldn't load your channels" })}
+      </p>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          void retry().finally(() => setBusy(false));
+        }}
+        className="mt-1 self-start px-2 text-sm font-medium text-spot-text underline-offset-2 hover:underline disabled:opacity-50"
+      >
+        {intl.formatMessage({ id: "analytics.error.retry", defaultMessage: "Try again" })}
+      </button>
+    </div>
+  );
+}
 
 /**
  * The Calendar page: the calendar (Today / Week / Month / Day) or the posts
@@ -71,14 +97,16 @@ export default function CalendarPage() {
       toggleLabels={{ ...toggleLabels, expand: showingOnly(toggleLabels.expand) }}
       marker={shownMark(16)}
       testId="calendar-panel"
-      renderBody={() => (
-        <ChannelPanelList
-          accounts={state.connectorsLoading ? null : state.connectors}
-          selectedId={state.filterConnectionId}
-          onSelect={select}
-          filter
-        />
-      )}
+      renderBody={() => state.connectorsError && !state.connectorsLoading && state.connectors.length === 0
+        ? <ChannelsLoadFailed retry={state.refreshConnectors} />
+        : (
+          <ChannelPanelList
+            accounts={state.connectorsLoading ? null : state.connectors}
+            selectedId={state.filterConnectionId}
+            onSelect={select}
+            filter
+          />
+        )}
     >
       <AppTopBar
         title={intl.formatMessage({ id: "nav.calendar", defaultMessage: "Calendar" })}

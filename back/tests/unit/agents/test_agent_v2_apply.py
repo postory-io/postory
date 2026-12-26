@@ -160,6 +160,15 @@ async def test_an_accepted_batch_sets_the_turns_languages_and_is_kept_once():
     assert again["status"] == "error" and state[BATCH_KEY]["actions"][0]["brief"] == "coffee"
 
 
+def test_an_answer_beside_the_work_keeps_its_lines_and_its_last_word():
+    from app.agents.graph.agent_v2.actions import MAX_MESSAGE_CHARS
+    from app.agents.graph.agent_v2.apply_tool import said_lines
+
+    answer = "The hook:\n\n\n\n- a  question\n- " + "word " * (MAX_MESSAGE_CHARS // 5) + "end"
+    said = said_lines(answer)
+    assert said.startswith("The hook:\n\n- a question\n- word") and said.endswith("word end")
+
+
 def test_russian_needs_a_russian_only_word():
     from app.agents.graph.agent_v2.apply_tool import _set_languages
     from app.agents.graph.reply_language import TURN_LANGUAGE_KEY
@@ -437,7 +446,7 @@ def v2_root(monkeypatch):
     apply_adk_compat_shims()
     monkeypatch.setattr("app.services.sessions.board_view.turn_board", lambda state: {"gone": [], "drafts": {}})
     model = _Calls(replies=[], seen=[])
-    monkeypatch.setattr(v2_workflow, "chat_model", lambda effort: model)
+    monkeypatch.setattr(v2_workflow, "chat_model", lambda *_a: model)
     monkeypatch.setattr(v2_workflow, "with_last_message_cache", lambda m: m)
     monkeypatch.setattr(v2_workflow, "chat_agent_instruction", lambda ctx: "BLOCK")
     monkeypatch.setattr(v2_nodes, "start_account_language", lambda ctx: None)
@@ -532,6 +541,36 @@ def _content(role, *parts):
     return types.Content(role=role, parts=list(parts))
 
 
+def test_no_thinking_or_signature_of_an_earlier_turn_reaches_the_next_model():
+    """The user may switch the model mid-chat: another provider refuses a thinking block or a signature it did
+    not make. The accepted batch that stays native loses its own too; this turn's rounds keep theirs."""
+    from google.adk.models.llm_request import LlmRequest
+
+    from app.agents.graph.agent_v2.history import flatten_earlier_tool_rounds
+
+    def round_(text, signature):
+        call = types.Part(function_call=types.FunctionCall(name="apply_actions", args={}, id=text),
+                          thought_signature=signature)
+        return [_content("model", types.Part(text=text, thought=True, thought_signature=signature), call),
+                _content("user", types.Part(function_response=types.FunctionResponse(
+                    name="apply_actions", response={"status": "ok"}, id=text)))]
+
+    def signed(contents):
+        return [p for c in contents for p in c.parts if p.thought or p.thought_signature]
+
+    earlier = [_content("user", types.Part(text="write it")), *round_("one", b"claude"),
+               _content("model", types.Part(text="hm", thought=True, thought_signature=b"g")),
+               _content("model", types.Part(text="Done", thought_signature=b"gemini"))]
+    now = [_content("user", types.Part(text="and again")), *round_("two", b"now")]
+    request = LlmRequest(contents=[*earlier, *now])
+    flatten_earlier_tool_rounds(None, request)
+
+    sent = request.contents
+    assert sent[-3:] == now and not signed(sent[:-3]) and len(signed(sent)) == 2
+    assert sent[1].parts[0].function_call.id == "one" and [p.text for p in sent[3].parts] == ["Done"]
+    assert len(signed(earlier)) == 4  # the session's own contents are untouched
+
+
 def test_earlier_turns_tool_rounds_go_as_text_and_this_turns_stay_native():
     from google.adk.models.llm_request import LlmRequest
 
@@ -560,8 +599,9 @@ def test_earlier_turns_tool_rounds_go_as_text_and_this_turns_stay_native():
     assert request.contents[5].parts[0].function_response.name == "get_free_slots"
 
 
-def test_no_earlier_round_reads_as_a_call_after_many_turns():
-    """Walk: after 16 turns of "[I called apply_actions with {...}]" lines Hydrogen wrote that line."""
+def test_an_earlier_accepted_batch_stays_a_call_and_a_refused_one_goes():
+    """Walk: after 16 turns of "[I called apply_actions with {...}]" lines Hydrogen wrote that line. Chat
+    with the calls gone Helium answered "I'm drawing a new picture" and called nothing."""
     from google.adk.models.llm_request import LlmRequest
 
     from app.agents.graph.agent_v2.history import flatten_earlier_tool_rounds
@@ -571,6 +611,9 @@ def test_no_earlier_round_reads_as_a_call_after_many_turns():
         args = {"actions": [{"kind": "edit", "target": "1"}], "message": "Shortening."}
         contents += [
             _content("user", types.Part(text=f"shorten post 1, take {n}")),
+            _content("model", types.Part(function_call=types.FunctionCall(name="apply_actions", args={}, id=f"r{n}"))),
+            _content("user", types.Part(function_response=types.FunctionResponse(
+                name="apply_actions", response={"status": "error", "errors": []}, id=f"r{n}"))),
             _content("model", types.Part(text="Shortening.", thought=True),
                      types.Part(function_call=types.FunctionCall(name="apply_actions", args=args, id=f"a{n}"))),
             _content("user", types.Part(function_response=types.FunctionResponse(
@@ -581,13 +624,15 @@ def test_no_earlier_round_reads_as_a_call_after_many_turns():
     request = LlmRequest(contents=contents)
     flatten_earlier_tool_rounds(None, request)
     texts = [p.text or "" for c in request.contents for p in c.parts or []]
-    assert not any(p.function_call or p.function_response for c in request.contents for p in c.parts or [])
-    assert not any("apply_actions" in t or t.startswith("[") for t in texts)
-    assert [c.role for c in request.contents[:3]] == ["user", "model", "user"]     # each turn: ask, its result
+    parts = [p for c in request.contents for p in c.parts or []]
+    assert [p.function_call.id for p in parts if p.function_call] == [f"a{n}" for n in range(16)]
+    assert [p.function_response.id for p in parts if p.function_response] == [f"a{n}" for n in range(16)]
+    assert not any("apply_actions" in t or t.startswith("[") for t in texts)       # never a call as text
+    assert [c.role for c in request.contents[:4]] == ["user", "model", "user", "model"]  # ask, call, result, line
     assert texts[-1] == "schedule post 1 for tomorrow at 9"
 
 
-async def test_the_next_turn_reads_the_batch_it_made_as_text(v2_root):
+async def test_the_next_turn_sees_the_batch_it_made_as_its_own_call(v2_root):
     model, root, ran = v2_root
     model.replies = [[CREATE], ["Done before; anything else?"]]
     service = InMemorySessionService()
@@ -599,9 +644,9 @@ async def test_the_next_turn_reads_the_batch_it_made_as_text(v2_root):
                 role="user", parts=[types.Part(text=message)])):
             pass
     later = model.seen[-1].contents
-    assert not any(p.function_call or p.function_response for c in later for p in c.parts or [])
+    assert [p.function_call.name for c in later for p in c.parts or [] if p.function_call] == ["apply_actions"]
     flat = [p.text for c in later for p in c.parts or [] if p.text]
-    assert not any("apply_actions" in t for t in flat)                      # no call the agent could copy
+    assert not any("apply_actions" in t for t in flat)                      # no call as text it could copy
     assert any("Here is your post." in t for t in flat)                     # the batch's result, quoted
 
 

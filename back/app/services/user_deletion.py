@@ -32,7 +32,7 @@ Two correctness rules baked in here:
   ``ADDRESS_COLUMN_ERASURE`` with how erasure reaches it; a test fails on one
   that is not.
 - **Erasure reaches outside our database.** Provider OAuth grants are revoked at
-  X/Bluesky, and the product analytics person profile plus its event history is
+  X/Bluesky and at the servers of the connected tools, and the product analytics person profile plus its event history is
   deleted in the US. Both are best-effort and post-commit.
 
 Cancelling a paid subscription is intentionally NOT done here — its failure semantics differ
@@ -122,6 +122,10 @@ def purge_user_data(db: Session, user: User) -> None:
         snapshot_connection(c)
         for c in db.query(SocialConnection).filter(SocialConnection.user_id == user_id).all()
     ]
+    # The connected tools' grants too; their rows cascade with the user.
+    from app.services.tool_connectors import account_revoke
+
+    tool_grants = account_revoke.copy_grants(db, user_id)
 
     # FK-safe order: the no-cascade FKs (post media) must go before the user row;
     # agent_requests has no FK but is swept to avoid orphans.
@@ -174,6 +178,8 @@ def purge_user_data(db: Session, user: User) -> None:
     # all it needs; a broker that refuses it gets one attempt here, never a raise.
     for target in revoke_targets:
         enqueue_revoke(target)
+    for grant in tool_grants:
+        account_revoke.enqueue_revoke(grant)
 
     # Art.17 does not stop at our own database. Product analytics holds an identified
     # person profile plus the full event history, in the US. No-ops unless the

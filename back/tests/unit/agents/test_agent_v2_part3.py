@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.agents.graph.agent_v2 import feed_adapters as fa, media_data_adapters as mda, tools
-from app.agents.graph.agent_v2.actions import Batch, DataAction, FeedAction
+from app.agents.graph.agent_v2.actions import DataAction, FeedAction
 from app.agents.graph.agent_v2.validate import check_batch
 from app.agents.shared.connected_accounts import CONNECTED_ACCOUNTS_KEY
 from app.agents.tools import account_data
@@ -40,6 +40,10 @@ def _turn(n, **state):
                            session=SimpleNamespace(id="s1", events=[*events, _event("user", f"inv-{n}")]))
 
 
+#: ``feeds.studio.item_price_text`` on the user's model.
+PRICE = ", 14 credits each (a post and its link read)"
+
+
 @pytest.fixture
 def ops(monkeypatch):
     calls: list[tuple[str, object, dict]] = []
@@ -56,7 +60,11 @@ def ops(monkeypatch):
         return text
 
     monkeypatch.setattr(account_data, "run_op", fake)
+    async def price(caller):
+        return PRICE
+
     monkeypatch.setattr("app.agents.graph.reply_language.localize_reply", said)
+    monkeypatch.setattr(fa, "_credits_line", price)
     return SimpleNamespace(calls=calls, answer=answer)
 
 
@@ -77,15 +85,6 @@ ROW = {"id": FEED, "url": URL, "title": "Example News", "connection_ids": [X], "
 
 
 # --- the actions parse and are checked --------------------------------------------------------- #
-def test_the_batch_takes_feed_and_profile_rebuild_actions():
-    batch = Batch.model_validate({"actions": [
-        {"kind": "feed", "op": "create", "url": URL, "accounts": [X], "quote": "add"},
-        {"kind": "data", "op": "rebuild_profile", "account": X, "quote": "refresh my writing style"},
-    ]})
-    assert [type(a) for a in batch.actions] == [FeedAction, DataAction]
-    assert batch.actions[1].op == "rebuild_profile"
-
-
 def test_a_feed_is_added_only_from_a_link_the_user_sent():
     msg = f"add the RSS feed {URL} for my X account as drafts"
     assert _codes(msg, _feed(url=URL, accounts=[X], quote="add the RSS feed")) == []

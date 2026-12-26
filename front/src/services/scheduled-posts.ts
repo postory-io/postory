@@ -1,7 +1,8 @@
 /**
  * Scheduled posts API service for managing post scheduling
  */
-import { apiRequest, openTikTokPreview } from "./api"
+import { apiRequest } from "./api"
+import { refreshLastSettings } from "./lastSettings"
 import { videoFacts } from "@/lib/mediaTypes"
 import { announceScheduledPosts } from "@/lib/calendarFeedEvents"
 import type {
@@ -136,15 +137,12 @@ interface BackendScheduledPostsListResponse {
   scheduled_posts: BackendScheduledPost[]
   total: number
   pace_warnings?: BackendPaceWarning[]
-  /** TikTok was asked beside other accounts: those went ahead, TikTok waits here. */
-  tiktok_preview_url?: string | null
 }
 
 interface BackendDeliveryPlanMutationResponse {
   scheduled_posts: BackendScheduledPost[]
   removed_ids: string[]
   pace_warnings?: BackendPaceWarning[]
-  tiktok_preview_url?: string | null
 }
 
 interface BackendPaceWarning {
@@ -321,8 +319,7 @@ export async function scheduleDeliveries(
   const created = response.scheduled_posts.map(transformScheduledPost)
   // Let a mounted calendar feed paint these before its own reload lands.
   announceScheduledPosts(created)
-  // The other accounts are scheduled; TikTok waits on the creator's confirmation.
-  openTikTokPreview(response.tiktok_preview_url)
+  refreshLastSettings(created.map((row) => row.socialConnectionId))
   return { scheduledPosts: created, paceWarnings: transformPaceWarnings(response.pace_warnings) }
 }
 
@@ -498,7 +495,7 @@ export async function updateDeliveryPlan(
   )
   const rows = response.scheduled_posts.map(transformScheduledPost)
   announceScheduledPosts(rows)
-  openTikTokPreview(response.tiktok_preview_url)
+  refreshLastSettings(rows.map((row) => row.socialConnectionId))
   return {
     scheduledPosts: rows,
     removedIds: response.removed_ids,
@@ -632,7 +629,6 @@ export async function reArmFailedDeliveries(
   )
   const rows = response.scheduled_posts.map(transformScheduledPost)
   announceScheduledPosts(rows)
-  openTikTokPreview(response.tiktok_preview_url)
   return {
     scheduledPosts: rows,
     total: response.total,

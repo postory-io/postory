@@ -10,6 +10,7 @@ import { useComposerElements } from "@/components/elements/useComposerElements"
 import { MediaLibraryDialog } from "@/components/media/MediaLibraryDialog"
 import { Hint } from "@/components/ui/tooltip"
 import type { DialogSkills } from "@/components/skills/useDialogSkills"
+import { fileChangedText } from "@/lib/apiErrorText"
 import { ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES, MODEL_AUDIO_TYPES } from "@/lib/mediaTypes"
 import { cn } from "@/lib/utils"
 import type { AiVideoModels } from "@/services/aiVideos"
@@ -253,8 +254,8 @@ function useBarAttach(form: AiVideoFormController) {
       const asset = await uploadLibraryFile(file)
       if (kind === "video") addVideo(asset)
       else addAudio(asset)
-    } catch {
-      toast.error(intl.formatMessage({ id: "media_library.upload_failed", defaultMessage: "Couldn't upload that file" }))
+    } catch (error) {
+      toast.error(fileChangedText(error, intl) ?? intl.formatMessage({ id: "media_library.upload_failed", defaultMessage: "Couldn't upload that file" }))
     } finally {
       setPending((now) => now.filter((p) => p.key !== key))
       latest.current.trackUpload(-1)

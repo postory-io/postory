@@ -212,7 +212,7 @@ def revoke_or_raise(target: RevokeTarget) -> None:
         from app.services.discord_servers.connect import leave_if_last as leave_server
 
         leave_server(target.platform_user_id, REVOKE_TIMEOUT_SECONDS)
-    # threads / linkedin / instagram / facebook / pinterest: no provider revoke — see module docstring.
+    # threads / linkedin / instagram / facebook / pinterest / snapchat: no provider revoke — see module docstring.
 
 
 #: Their own revoke reads whether a live row still needs the grant (a consent's rows, a chat's).

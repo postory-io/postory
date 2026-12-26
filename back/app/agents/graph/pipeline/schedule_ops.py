@@ -125,7 +125,7 @@ def resolve_time(state: Any, op: ScheduleOp, target: Optional[tuple[str, dict]] 
 
     if not op.at_local or not time_words_this_turn(state, op.at_quote, asked_ok=True, chat_ok=True):
         return None
-    slots, at_local = own_slots(state, target), op.at_local
+    slots, at_local = own_slots(state, target, delivery_accounts(state, op)), op.at_local
     own, own_days = {f"{s:%H:%M}" for s in slots}, {f"{s:%Y-%m-%d}" for s in slots}
     if not hour_named(state, at_local, op.at_quote, op.hour_quote, own):
         # A new day alone keeps the post's one own time; its own day asks ("two hours later").
@@ -170,6 +170,40 @@ def view_range(state: Any, op: ScheduleOp) -> tuple[datetime, datetime]:
     return start, end
 
 
+#: The deliveries an op takes, the first of these there is (:func:`_acted_line`), as a board post's ops do.
+_QUEUED, _SENDING, _FAILED = ("pending", "reminded"), ("publishing",), ("failed",)
+
+
+def _acted_line(state: Any, op: ScheduleOp, lines: list[dict]) -> dict:
+    """The one line ``op`` acts on of its calendar post's ``lines``. A post named by its id stands on one line per time,
+    status and mode ("next free slot" gives each account its own), and a found post's line holds queued and sending
+    deliveries alike: its queued deliveries together, else those being sent, else the failed ones — a retry or a
+    failure's reason the failed ones first. A cancel or a move naming an account takes the first of them on it. The
+    line itself when it is all of that, else a new one with each delivery's own time (``schedule_hour.own_slots``)."""
+    rows = list({d.get("scheduled_post_id") or id(d): {
+        **d, "status": d.get("status") or line.get("status") or "pending", "mode": d.get("mode") or line.get("mode"),
+        "at": d.get("at") or line.get("at"), "line": line}
+        for line in lines if line.get("kind") == "scheduled" for d in line.get("deliveries") or [line]}.values())
+    groups = [[r for r in rows if r["status"] in names] for names in (_QUEUED, _SENDING, _FAILED)]
+    if op.action in ("retry", "explain_failure"):
+        groups.insert(0, groups[2])
+    elif op.action in ("cancel", "move") and sum(map(bool, groups)) > 1:
+        named = delivery_accounts(state, op) or []
+        groups = [g for g in groups[:2 if op.action == "cancel" else 3]
+                  if any(str(r.get("connection_id")) in named for r in g)] + groups
+    taken = next((g for g in groups if g), None)
+    if taken is None:
+        return lines[0]
+    first = min(taken, key=lambda r: str(r["at"] or ""))
+    if [r for r in rows if r["line"] is first["line"]] == taken:
+        return first["line"]
+    return {**first["line"], "status": first["status"], "mode": first["mode"], "at": first["at"],
+            "scheduled_post_id": first.get("scheduled_post_id"), "connection_id": first.get("connection_id"),
+            "connection_ids": list(dict.fromkeys(str(r.get("connection_id")) for r in taken)),
+            "deliveries": [{k: r.get(k) for k in ("scheduled_post_id", "connection_id", "status", "mode", "at")}
+                           for r in taken]}
+
+
 def resolve_target(state: Any, op: ScheduleOp) -> Optional[tuple[str, dict]]:
     """``("board", session_post)`` or ``("calendar", item)``; None for a post the
     user could not have meant (not on the board, not in this turn's list)."""
@@ -178,11 +212,10 @@ def resolve_target(state: Any, op: ScheduleOp) -> Optional[tuple[str, dict]]:
     if op.list == "calendar":
         if op.position is not None:
             index = resolve_position(op.position, len(listing))
-            return ("calendar", listing[index]) if index is not None else None
-        for item in listing:
-            if op.post_id and op.post_id in (item.get("post_id"), item.get("scheduled_post_id")):
-                return "calendar", item
-        return None
+            return ("calendar", _acted_line(state, op, [listing[index]])) if index is not None else None
+        lines = [i for i in listing if op.post_id and i.get("post_id") == op.post_id] or \
+            [i for i in listing if op.post_id and i.get("scheduled_post_id") == op.post_id][:1]
+        return ("calendar", _acted_line(state, op, lines)) if lines else None
     if op.position is not None:
         index = resolve_position(op.position, len(board))
         return ("board", board[index]) if index is not None else None
@@ -315,6 +348,8 @@ class _Run(MoreOps, CardOps, SetupOps, SettingsOps):
         target = resolve_target(self.state, op)
         if target is None:
             self.add(_result(op.action, "unknown_post", params={"list": op.list, "position": op.position}))
+            return
+        if op.action == "cancel" and self.stop_rest(op, *target):
             return
         if target[0] == "calendar" and self.not_for(op, target[1]):
             return
@@ -558,9 +593,18 @@ def run_plan(user_id: str, state: Any, plan: SchedulePlan) -> tuple[list[dict], 
 
 
 def skipped_numbers(state: Any, ops: Sequence[ScheduleOp]) -> list[int]:
-    """The board numbers of the ops past :data:`studio_actions.MAX_OPS` (the reply names them)."""
-    size = len(state.get("posts") or [])
-    found = [resolve_position(op.position, size) for op in ops if op.list == "board" and op.position is not None]
+    """The board numbers of the ops past :data:`studio_actions.MAX_OPS` (the reply names them), by position or by the
+    post's id (the chat agent's ops, one per network: a post the cap cut between two of them is named too). None when
+    one names a calendar post by its id: it has no number, so the reply says "the rest" instead of only some."""
+    ids = [str(p.get("id")) for p in state.get("posts") or []]
+    found = []
+    for op in ops:
+        if op.position is not None:
+            found += [resolve_position(op.position, len(ids))] if op.list == "board" else []
+        elif op.post_id and op.list != "board":
+            return []
+        elif op.post_id in ids:
+            found.append(ids.index(op.post_id))
     return sorted({i + 1 for i in found if i is not None})
 
 

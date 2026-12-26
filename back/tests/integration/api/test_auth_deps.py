@@ -32,12 +32,9 @@ def _future() -> datetime:
     return datetime.now(timezone.utc) + timedelta(hours=1)
 
 
-def _sign(claims: dict, *, secret: str | None = None) -> str:
-    """A JWT signed with the app secret unless `secret` overrides it, so a test can
-    forge claims or forge the signature independently."""
-    return jwt.encode(
-        claims, secret or settings.jwt_secret_key, algorithm=settings.jwt_algorithm
-    )
+def _sign(claims: dict) -> str:
+    """A JWT signed with the app secret, so a test can forge its claims."""
+    return jwt.encode(claims, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
 
 # --------------------------------------------------------------------------- #
@@ -51,80 +48,32 @@ def test_get_current_user_resolves_the_row_for_a_valid_token(client, user, as_us
 
 
 # --------------------------------------------------------------------------- #
-# missing Authorization
+# missing or malformed Authorization
 # --------------------------------------------------------------------------- #
-def test_missing_authorization_header_is_401_bearer_challenge(client):
-    resp = client.get(ME)
+def test_missing_or_malformed_authorization_header_is_401_bearer_challenge(client):
+    for headers in ({}, *({"Authorization": h} for h in ("Basic x", "Bearer", "Bearerabc", "token abc"))):
+        resp = client.get(ME, headers=headers)
 
-    assert resp.status_code == 401
-    assert resp.headers["www-authenticate"] == "Bearer"
-
-
-# --------------------------------------------------------------------------- #
-# malformed Authorization header
-# --------------------------------------------------------------------------- #
-@pytest.mark.parametrize("header", ["Basic x", "Bearer", "Bearerabc", "token abc"])
-def test_malformed_authorization_header_is_401(client, header):
-    resp = client.get(ME, headers={"Authorization": header})
-
-    assert resp.status_code == 401
+        assert resp.status_code == 401, headers
+        assert resp.headers["www-authenticate"] == "Bearer", headers
 
 
 # --------------------------------------------------------------------------- #
-# token signed with a foreign secret  (the forge-any-user hole)
+# validly signed but no user behind `sub` (a foreign signature: security/test_auth_sweeps.py S7)
 # --------------------------------------------------------------------------- #
-def test_token_signed_with_foreign_secret_is_rejected(client, user):
-    forged = _sign(
-        {"sub": str(user.id), "is_admin": True, "status": "active", "exp": _future()},
-        secret="not-the-application-signing-secret",
-    )
+def test_a_validly_signed_token_that_names_no_user_is_401_never_500(client):
+    for claims in (
+        {},
+        {"sub": "not-a-uuid", "status": "active"},  # UUID() raises: the `except ValueError` branch
+        # A syntactically valid uuid4 that no factory in this transaction ever minted.
+        {"sub": "3fa85f64-5717-4562-b3fc-2c963f66afa6", "status": "active"},
+    ):
+        token = _sign({**claims, "exp": _future()})
 
-    resp = client.get(ME, headers={"Authorization": f"Bearer {forged}"})
+        resp = client.get(ME, headers={"Authorization": f"Bearer {token}"})
 
-    assert resp.status_code == 401
-    assert resp.json()["detail"] == "Could not validate credentials"
-
-
-# --------------------------------------------------------------------------- #
-# validly signed but `sub` claim missing
-# --------------------------------------------------------------------------- #
-def test_token_without_sub_claim_is_rejected(client):
-    token = _sign({"exp": _future()})
-
-    resp = client.get(ME, headers={"Authorization": f"Bearer {token}"})
-
-    assert resp.status_code == 401
-    assert resp.json()["detail"] == "Could not validate credentials"
-
-
-# --------------------------------------------------------------------------- #
-# `sub` present but not a UUID (the ValueError branch — must be 401, not 500)
-# --------------------------------------------------------------------------- #
-def test_token_with_non_uuid_sub_is_401_not_500(client):
-    token = _sign({"sub": "not-a-uuid", "status": "active", "exp": _future()})
-
-    resp = client.get(ME, headers={"Authorization": f"Bearer {token}"})
-
-    assert resp.status_code == 401, (
-        "A non-UUID sub must be caught by the `except ValueError` branch and answered "
-        "401 — an unhandled UUID() crash would be a 500 on a hostile input."
-    )
-    assert resp.json()["detail"] == "Could not validate credentials"
-
-
-# --------------------------------------------------------------------------- #
-# token for a user that no longer exists
-# --------------------------------------------------------------------------- #
-def test_token_for_deleted_user_is_rejected(client):
-    # A syntactically valid uuid4 that no factory in this transaction ever minted.
-    token = _sign(
-        {"sub": "3fa85f64-5717-4562-b3fc-2c963f66afa6", "status": "active", "exp": _future()}
-    )
-
-    resp = client.get(ME, headers={"Authorization": f"Bearer {token}"})
-
-    assert resp.status_code == 401
-    assert resp.json()["detail"] == "Could not validate credentials"
+        assert resp.status_code == 401, claims
+        assert resp.json()["detail"] == "Could not validate credentials", claims
 
 
 # --------------------------------------------------------------------------- #
@@ -142,26 +91,24 @@ def test_active_gate_rejects_unverified_email(client, unverified_user):
 # --------------------------------------------------------------------------- #
 # get_current_active_user rejects banned / suspended, structured detail
 # --------------------------------------------------------------------------- #
-@pytest.mark.parametrize(
-    "status_value,reason,expected_reason",
-    [
+def test_active_gate_rejects_banned_and_suspended_with_structured_detail(client, db):
+    """The frontend switches on `detail.type` to render the ban/suspend screen, and
+    falls back to the default copy when no `status_reason` was set — pin both."""
+    account = make_user(db)
+    headers = auth_headers(account)
+    for status_value, reason, expected_reason in (
         ("banned", None, "Your account has been banned."),
         ("banned", "spam bot", "spam bot"),
         ("suspended", None, "Your account has been suspended."),
         ("suspended", "chargeback", "chargeback"),
-    ],
-)
-def test_active_gate_rejects_banned_and_suspended_with_structured_detail(
-    client, db, status_value, reason, expected_reason
-):
-    """The frontend switches on `detail.type` to render the ban/suspend screen, and
-    falls back to the default copy when no `status_reason` was set — pin both."""
-    account = make_user(db, status=status_value, status_reason=reason)
+    ):
+        account.status, account.status_reason = status_value, reason
+        db.commit()
 
-    resp = client.get(ACTIVE, headers=auth_headers(account))
+        resp = client.get(ACTIVE, headers=headers)
 
-    assert resp.status_code == 403
-    assert resp.json()["detail"] == {"type": status_value, "reason": expected_reason}
+        assert resp.status_code == 403
+        assert resp.json()["detail"] == {"type": status_value, "reason": expected_reason}
 
 
 # --------------------------------------------------------------------------- #

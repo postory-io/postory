@@ -1,4 +1,5 @@
-import { apiRequest, openTikTokPreview } from "./api";
+import { apiRequest } from "./api";
+import { refreshLastSettings } from "./lastSettings";
 
 import type { DeliveryNote, DeliveryStage } from "@/types/scheduled-post";
 
@@ -13,8 +14,6 @@ export interface PublishTaskResponse {
 export interface PublishBatchResponse {
   batch_id: string;
   tasks: PublishTaskResponse[];
-  /** TikTok was asked beside other accounts: those are publishing, TikTok waits here. */
-  tiktok_preview_url?: string | null;
 }
 
 export interface PublishTaskStatus {
@@ -103,7 +102,7 @@ export async function createPublishBatch(
       retry_task_ids: retryTaskIds,
     },
   });
-  openTikTokPreview(response.tiktok_preview_url);
+  refreshLastSettings(connectionIds);
   return response;
 }
 

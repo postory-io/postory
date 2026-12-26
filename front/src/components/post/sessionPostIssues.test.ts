@@ -3,7 +3,7 @@
  * the composer's footer does — its rows, its words — each naming the fix.
  */
 import { createIntl } from "react-intl"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import enMessages from "@/locales/en.json"
 import { setNetworksCatalog, type NetworkDescriptor } from "@/lib/networkLimits"
 import { networksCatalog } from "@/test/factories/networks"
@@ -69,7 +69,10 @@ function verdict(issues: ReturnType<typeof sessionPostIssues>): Record<string, s
   return Object.fromEntries(Object.entries(out).map(([id, kinds]) => [id, [...new Set(kinds)].sort()]))
 }
 
-afterEach(() => setNetworksCatalog(networksCatalog()))
+afterEach(() => {
+  vi.useRealTimers()
+  setNetworksCatalog(networksCatalog())
+})
 
 describe("sessionPostIssues", () => {
   it("no channel ticked: one row, Pick a channel, to the account picker", () => {
@@ -177,8 +180,9 @@ describe("sessionPostIssues", () => {
     const card = document.createElement("div")
     card.innerHTML = '<div data-testid="thread-part"><textarea id="p1"></textarea></div><div data-testid="thread-part"><textarea id="p2"></textarea></div>'
     document.body.appendChild(card)
+    vi.useFakeTimers()
     focusCardField(card, "text", 2)
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await vi.advanceTimersByTimeAsync(100)
     expect(document.activeElement?.id).toBe("p2")
     card.remove()
   })
@@ -191,8 +195,9 @@ describe("sessionPostIssues", () => {
       card.insertAdjacentHTML("beforeend", '<div data-testid="thread-part"><textarea id="q1"></textarea></div><div data-testid="thread-part"><textarea id="q2"></textarea></div>')
     })
     document.body.appendChild(card)
+    vi.useFakeTimers()
     focusCardField(card, "text", 2)
-    await new Promise((resolve) => setTimeout(resolve, 200))
+    await vi.advanceTimersByTimeAsync(200)
     expect(document.activeElement?.id).toBe("q2")
     card.remove()
   })

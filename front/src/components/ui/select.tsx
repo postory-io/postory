@@ -130,7 +130,7 @@ function SelectItem({
       data-slot="select-item"
       className={cn(
         // Base styles - Claude design system
-        "relative flex w-full cursor-pointer items-center gap-2 rounded-lg py-2 pr-8 pl-3 text-sm outline-hidden select-none transition-colors",
+        "relative flex w-full cursor-pointer items-center gap-2 rounded-lg py-2 pr-8 pl-3 text-sm outline-hidden pointer-coarse:min-h-11 select-none transition-colors",
         // Focus/hover state
         "focus:bg-spot-text/[0.07] focus:text-foreground",
         // Icon styling

@@ -79,7 +79,7 @@ function Choice({ on, onClick, children, testId }: { on: boolean; onClick: () =>
   return (
     <button type="button" aria-pressed={on} onClick={onClick} data-testid={testId}
       className={cn(
-        "inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-full border px-3 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+        "inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-full border px-3 text-[13px] pointer-coarse:h-10 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
         on ? "border-spot-text bg-spot/15 font-medium text-foreground" : "border-line2 bg-card text-foreground hover:bg-muted",
       )}>
       {on && <Check className="size-3.5 shrink-0 text-spot-text" aria-hidden />}
@@ -110,7 +110,7 @@ export function LibraryFiltersButton({ view, accounts, compact }: { view: Librar
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size={compact ? "sm" : "default"} className="rounded-[11px] bg-transparent shadow-none" data-testid="library-filters-button"
+        <Button variant="outline" size={compact ? "sm" : "default"} className="rounded-[11px] bg-transparent shadow-none max-sm:has-[>svg]:px-3" data-testid="library-filters-button"
           aria-label={view.activeCount ? intl.formatMessage({ id: "media_library.filters_on", defaultMessage: "Filters, {count} on" }, { count: view.activeCount }) : label}>
           <ListFilter className="size-4" aria-hidden />
           <span className="max-sm:sr-only">{label}</span>
@@ -170,7 +170,7 @@ export function LibrarySortMenu({ view, compact }: { view: LibraryView; compact?
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size={compact ? "sm" : "default"} className="rounded-[11px] bg-transparent shadow-none" data-testid="library-sort-button"
+        <Button variant="outline" size={compact ? "sm" : "default"} className="rounded-[11px] bg-transparent shadow-none max-sm:has-[>svg]:px-3" data-testid="library-sort-button"
           aria-label={`${label}: ${sortLabel(intl, view.sort)}`}>
           <ArrowDownUp className="size-4" aria-hidden />
           <span className="max-sm:sr-only">{sortLabel(intl, view.sort)}</span>
@@ -222,10 +222,10 @@ export function LibraryActiveFilters({ view, accounts }: { view: LibraryView; ac
   return (
     <div className="flex flex-wrap items-center gap-1.5" data-testid="library-active-filters">
       {chips.map((chip) => (
-        <span key={chip.key} className="inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-full bg-foreground pr-1 pl-2.5 text-xs font-medium text-background">
+        <span key={chip.key} className="inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-full bg-foreground pr-1 pl-2.5 text-xs font-medium text-background pointer-coarse:h-9">
           {chip.label}
           <button type="button" onClick={chip.remove}
-            className="flex size-5 shrink-0 items-center justify-center rounded-full text-background/70 outline-none hover:bg-background/15 hover:text-background focus-visible:ring-2 focus-visible:ring-ring"
+            className="tap-target flex size-5 shrink-0 items-center justify-center rounded-full text-background/70 pointer-coarse:size-8 outline-none hover:bg-background/15 hover:text-background focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={intl.formatMessage({ id: "media_library.remove_filter", defaultMessage: "Remove filter {name}" }, { name: chip.text })}>
             <X className="size-3" aria-hidden />
           </button>

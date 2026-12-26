@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 
 from app.agents.graph.agent_v2.prompt import chat_agent_instruction, media_limits_line, network_settings_block
-from app.agents.graph.pipeline.schedule_settings_ops import SettingsOps
+from app.agents.graph.pipeline.schedule_settings_ops import SettingsOps, settings_line
 from app.agents.shared.connected_accounts import CONNECTED_ACCOUNTS_KEY
 
 pytestmark = pytest.mark.unit
@@ -26,6 +26,25 @@ def test_the_block_lists_each_connected_networks_keys_once_and_skips_networks_wi
     assert "linkedin" not in block
     assert network_settings_block(_state("linkedin")) == ""
     assert network_settings_block(_state()) == ""
+
+
+def test_a_kind_of_post_with_no_caption_says_so_to_the_agent_and_in_the_reply():
+    """A Story was written a caption and set, and nobody said that a Story shows none."""
+    block = network_settings_block(_state("instagram", "snapchat", "tiktok"))
+    lines = {line.split(":")[0]: line for line in block.splitlines()}
+    assert "story: shows no caption" in lines["- instagram"]
+    assert "story, saved_story: shows no caption" in lines["- snapchat"]
+    assert "shows no caption" not in lines["- tiktok"]
+
+    def said(platform, value, key="post_type"):
+        return settings_line(_state(platform), {"op": "set_settings", "code": "setting_set", "board_n": 1,
+                                                "connection_ids": ["c0"],
+                                                "params": {"key": key, "network": platform, "value": value}}, False)
+
+    assert said("instagram", "story").endswith(
+        " A Story shows no caption: only the photo or video goes out there, not the post's text.")
+    assert "A Saved Story shows no caption" in said("snapchat", "saved_story")
+    assert "shows no caption" not in said("instagram", "reel") + said("snapchat", "spotlight")
 
 
 def test_the_per_turn_instruction_carries_the_block_with_an_empty_board(monkeypatch):

@@ -156,8 +156,10 @@ def refusal_words(exc: Exception) -> str:
     return " ".join(str(detail or "Media did not take this file.").split())[:200].rstrip(".")
 
 
-def save_native(result: dict, user_id: uuid.UUID, connector: str) -> tuple[dict[int, str], list[dict]]:
-    """``(line per content index, files saved)`` for a result's native files (module docstring)."""
+def save_native(result: dict, user_id: uuid.UUID, connector: str, *,
+                images: bool = True) -> tuple[dict[int, str], list[dict]]:
+    """``(line per content index, files saved)`` for a result's native files (module docstring); ``images`` False:
+    its ``image`` items are only what the tool looked at (``catalog.saves_images``) and are left out."""
     notes: dict[int, str] = {}
     saved: list[dict] = []
     try:
@@ -165,6 +167,8 @@ def save_native(result: dict, user_id: uuid.UUID, connector: str) -> tuple[dict[
     except Exception:  # noqa: BLE001 - a result we cannot read keeps its plain lines
         logger.exception("Connector files unreadable")
         return notes, saved
+    if not images:
+        found = [f for f in found if result["content"][f[0]].get("type") != "image"]
     several = len(found) > 1
     for nth, (index, data, _declared, name) in enumerate(found[:MAX_FILES], start=1):
         item = result["content"][index]

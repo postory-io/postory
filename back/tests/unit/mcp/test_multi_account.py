@@ -19,11 +19,9 @@ accounts a tool reaches, reads and writes alike:
 
 A user with ONE account a tool reaches names nothing, exactly as before. Since
 drafts, deliveries and the calendar also reach
-Threads and Bluesky accounts, and since S2 the archive reads do too
-(``MULTI_PLATFORM_READS``), so for those an X account beside a Threads one is
-two accounts; an X-only read would answer a Threads id with
-``unsupported_platform``. Setting and clearing the default:
-``test_mcp_default_account.py``.
+Threads and Bluesky accounts, and since S2 the archive reads do too, so for
+those an X account beside a Threads one is two accounts. Setting and clearing
+the default: ``test_mcp_default_account.py``.
 """
 
 from __future__ import annotations
@@ -138,11 +136,6 @@ def solo(db, monkeypatch):
     return user, alpha, threads
 
 
-@pytest.fixture()
-def no_embeddings():
-    """Kept for the signatures: the searches match words now."""
-
-
 # --------------------------------------------------------------------------- #
 # The listing reads, driven through the real tools
 # --------------------------------------------------------------------------- #
@@ -161,15 +154,6 @@ READS = {
     "get_archive_summary": {},
     "list_scheduled": {"status": "all"},
     "list_drafts": {"status": "all"},
-}
-
-
-#: The reads over X, Threads and Bluesky accounts; the rest read X's alone.
-MULTI_PLATFORM_READS = {
-    "list_drafts", "list_scheduled",
-    # The archive reads.
-    "list_posts", "list_replies", "search_posts", "search_replies",
-    "search_replies_by_parent", "get_archive_summary",
 }
 
 
@@ -192,14 +176,6 @@ def _set_default(user, conn) -> None:
 def _expected(name: str, handle: str) -> set[str]:
     # A named `list_drafts` also carries drafts never aimed at any account.
     return {handle, "nobody"} if name == "list_drafts" else {handle}
-
-
-#: The reads that answer every account, merged, where the others ask
-#: (``accounts.merged_read_connections``:, the searches,
-#: the archive listings, the drafts and the data summary 2026-12-12; the
-#: comments and the numbers: ``test_every_account_reads.py``). One account's
-#: own facts still ask: its post profile.
-ASKING_READS = {"get_voice_profile": {}}
 
 
 async def test_list_drafts_naming_no_account_with_no_default_lists_every_accounts(db, fake_redis, pair):
@@ -227,11 +203,9 @@ async def test_the_data_summary_naming_no_account_lists_every_one(db, fake_redis
     assert [a["id"] for a in body["accounts"]] == [str(alpha.id), str(beta.id), str(threads.id)]
 
 
-@pytest.mark.parametrize("name", sorted(ASKING_READS))
-async def test_a_read_naming_no_account_asks_when_there_is_no_default(
-    name, db, fake_redis, no_embeddings, pair
-):
-    """A read with 2+ accounts, none named and no default asks.
+async def test_a_read_naming_no_account_asks_when_there_is_no_default(db, fake_redis, pair):
+    """A read of one account's own facts, with 2+ accounts, none named
+    and no default, asks.
 
     It once answered from the most recently imported account; the user gets the
     question instead, once, answered for good by a default.
@@ -242,16 +216,16 @@ async def test_a_read_naming_no_account_asks_when_there_is_no_default(
     _seed_user_wide(db, user, threads)
 
     with pytest.raises(ToolError) as raised:
-        await _tool(name)(**ASKING_READS[name])
+        await _tool("get_voice_profile")()
     body = _error(raised)
-    assert body["code"] == "account_choice_required", name
+    assert body["code"] == "account_choice_required"
     assert body["can_set_default"] is True
     offered = [a["connection_id"] for a in body["accounts"]]
     assert offered[:2] == [str(alpha.id), str(beta.id)]
 
 
 async def test_the_calendar_naming_no_account_lists_every_account_when_there_is_no_default(
-    db, fake_redis, no_embeddings, pair
+    db, fake_redis, pair
 ):
     """"show my calendar" asked which account first (and a daily
     brief read it once per account). With no default, every account's
@@ -291,87 +265,53 @@ async def test_the_calendar_naming_no_account_lists_every_account_when_there_is_
     assert _marks("list_scheduled", await _tool("list_scheduled")()) == {"alpha"}
 
 
-async def test_every_write_naming_no_account_still_asks(db, fake_redis, no_embeddings, pair):
-    """The merge is the calendar's alone: a write never guesses an account."""
-    user, alpha, beta, threads, _ = pair
-    with pytest.raises(ToolError) as raised:
-        await _tool("create_draft")(parts=[{"text": "which account?"}])
-    assert _error(raised)["code"] == "account_choice_required"
-
-
-@pytest.mark.parametrize("name", sorted(READS))
-async def test_a_read_naming_no_account_answers_from_the_default(
-    name, db, fake_redis, no_embeddings, pair
-):
-    """The default answers, and an account the call names still wins over it."""
-    user, alpha, beta, threads, _ = pair
-    _seed(db, user, alpha, "alpha")
-    _seed(db, user, beta, "beta")
-    _seed_user_wide(db, user, threads)
-    _set_default(user, beta)
-    db.flush()
-
-    body = await _tool(name)(**READS[name])
-    assert _marks(name, body) == _expected(name, "beta"), name
-    assert body["acting_as"]["x"] == "beta"
-
-    named = await _tool(name)(connection_id=str(alpha.id), **READS[name])
-    assert _marks(name, named) == _expected(name, "alpha"), name
-
-
-@pytest.mark.parametrize("name", sorted(READS))
-async def test_a_named_read_returns_only_that_accounts_rows(
-    name, db, fake_redis, no_embeddings, pair
-):
+async def test_every_read_answers_the_named_account_and_else_the_default(db, fake_redis, pair):
+    """Only the named account's rows come back, with a default set or not; naming none, the default's."""
     user, alpha, beta, threads, _ = pair
     _seed(db, user, alpha, "alpha")
     _seed(db, user, beta, "beta")
     _seed_user_wide(db, user, threads)
 
-    for conn, handle in ((alpha, "alpha"), (beta, "beta")):
-        body = await _tool(name)(connection_id=str(conn.id), **READS[name])
-        assert _marks(name, body) == _expected(name, handle), (name, handle)
+    for default in (None, beta):
+        _set_default(user, default)
+        db.flush()
+        for name, args in READS.items():
+            for conn, handle in ((alpha, "alpha"), (beta, "beta")):
+                body = await _tool(name)(connection_id=str(conn.id), **args)
+                assert _marks(name, body) == _expected(name, handle), (name, handle, default)
+
+    for name, args in READS.items():
+        body = await _tool(name)(**args)
+        assert _marks(name, body) == _expected(name, "beta"), name
+        assert body["acting_as"]["x"] == "beta", name
 
 
-@pytest.mark.parametrize("name", sorted(READS))
-async def test_a_single_account_user_names_nothing(
-    name, db, fake_redis, no_embeddings, solo
-):
-    """One account the tool reaches: never asked, no default needed."""
+async def test_a_single_account_user_names_nothing(db, fake_redis, solo):
+    """One account the reads reach: never asked, no default needed."""
     user, alpha, threads = solo
     _seed(db, user, alpha, "alpha")
     make_post(db, user, content="nobody draft")
-    if name in MULTI_PLATFORM_READS:
-        # X beside Threads is two accounts for these reads: make it one.
-        db.delete(threads)
+    db.delete(threads)  # X beside Threads is two accounts for these reads: make it one
     db.flush()
 
-    body = await _tool(name)(**READS[name])
-    assert _marks(name, body) == _expected(name, "alpha")
+    for name, args in READS.items():
+        assert _marks(name, await _tool(name)(**args)) == _expected(name, "alpha"), name
 
 
-@pytest.mark.parametrize("name", sorted(READS))
-async def test_a_foreign_or_non_x_account_is_refused(
-    name, db, fake_redis, no_embeddings, pair
-):
+async def test_a_read_refuses_a_foreign_account_and_takes_a_threads_one(db, fake_redis, pair):
     user, _, _, threads, theirs = pair
     _seed_user_wide(db, user, threads)
 
-    with pytest.raises(ToolError) as raised:
-        await _tool(name)(connection_id=str(theirs.id), **READS[name])
-    assert _error(raised)["code"] == "not_found"
-    assert "list_accounts" in _error(raised)["hint"]
+    for name, args in READS.items():
+        with pytest.raises(ToolError) as raised:
+            await _tool(name)(connection_id=str(theirs.id), **args)
+        assert _error(raised)["code"] == "not_found", name
+        assert "list_accounts" in _error(raised)["hint"], name
 
-    body = await _tool(name)(connection_id=str(threads.id), **READS[name])
-    if name in MULTI_PLATFORM_READS:
         # Threads is a publishing and archive account: its own rows, nothing refused.
-        assert "code" not in body
-        assert body["acting_as"]["threads"] == threads.platform_username
-    else:
-        # A fact about the tool, answered as a result (`errors.SETUP_STATES`).
-        assert body["code"] == "unsupported_platform"
-        assert body["platform"] == "threads"
-        assert body["message"].startswith(f"{name} reads X accounts' data")
+        body = await _tool(name)(connection_id=str(threads.id), **args)
+        assert "code" not in body, name
+        assert body["acting_as"]["threads"] == threads.platform_username, name
 
 
 async def test_list_drafts_still_serves_a_user_with_no_x_account(
@@ -430,7 +370,7 @@ async def test_list_accounts_publishes_the_id_under_the_name_every_tool_takes(
 
 
 async def test_a_channel_paused_until_paid_for_is_not_listed(db, fake_redis, pair, monkeypatch):
-    """A channel paused until paid for does not exist to an AI app:
+    """A channel paused past the plan's channels does not exist to an AI app:
     not listed, and the rest say `suspended` false."""
     from app.mcp import tools_accounts
     from app.services import plan_limits

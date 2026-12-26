@@ -69,7 +69,7 @@ def _charges(db, user):
 
 async def _quote_and_start(**args):
     quote = await tools_images.generate_image(**args)
-    assert quote["status"] == "quote" and quote["approval_status"] == "needs_chat_yes"
+    assert quote["status"] == "quote" and quote["approval_status"] in ("yes_or_prior_ask", "not_required")
     started = await tools_images.generate_image(confirmation_token=quote["confirmation_token"])
     return quote, started
 

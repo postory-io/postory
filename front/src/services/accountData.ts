@@ -124,9 +124,8 @@ const listeners = new Set<AccountDataChangeListener>();
  * "This connection's data changed" as a broadcast, not a prop.
  *
  * A refresh mutates; the accounts list, the account page and the card all show
- * a digest of the same rows and live under different roots. A module-level bus is the same shape
- * `services/accountSlotRequest.ts` uses for the same reason: no provider the
- * accounts page owns can reach a portal it does not render.
+ * a digest of the same rows and live under different roots. A module-level bus,
+ * for no provider the accounts page owns can reach a portal it does not render.
  *
  * @returns unsubscribe
  */

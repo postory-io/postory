@@ -169,32 +169,19 @@ def _set_status(db, victim, status: str) -> None:
 # =========================================================================== #
 # Point 2 — the background auto-publisher (check_due_posts claim SQL)
 # =========================================================================== #
-def test_a_banned_users_due_post_is_not_claimed_by_the_scheduler(db, dispatched):
-    """F8.2. The ban clause lives only in the scheduler's claim SQL — nowhere else in
-    the pipeline re-checks status. If it regresses, a banned account keeps auto-posting
-    to its socials on schedule while every interactive door is shut. The row must stay
-    ``pending`` (not fail/cancel) so it resumes cleanly on unban."""
-    user = make_user(db, status="banned")
-    conn = make_x_connection(db, user)
-    sp = _due_auto_post(db, user, conn)
-
-    _tick()
-
-    assert _mine(dispatched, sp.id) == []
-    assert _sp_status(db, sp.id) == "pending"
-
-
 def test_unbanning_auto_resumes_the_same_scheduled_row(db, dispatched):
-    """F8.3. Auto-resume is the whole point of holding (not failing) a banned user's
-    posts: reinstatement is a single ``status`` flip with no per-row cleanup, and the
-    identical row must be claimed on the next tick. Nothing between the two ticks
-    touches the ScheduledPost — only ``users.status`` changes."""
+    """F8.2, F8.3. The ban clause lives only in the scheduler's claim SQL: without it a
+    banned account keeps auto-posting. Auto-resume is the whole point of holding (not
+    failing) a banned user's posts: reinstatement is a single ``status`` flip with
+    no per-row cleanup, and the identical row must be claimed on the next tick. Nothing
+    between the two ticks touches the ScheduledPost — only ``users.status`` changes."""
     user = make_user(db, status="banned")
     conn = make_x_connection(db, user)
     sp = _due_auto_post(db, user, conn)
 
     _tick()
     assert _mine(dispatched, sp.id) == []          # held while banned
+    assert _sp_status(db, sp.id) == "pending"
 
     user.status = "active"
     db.flush()

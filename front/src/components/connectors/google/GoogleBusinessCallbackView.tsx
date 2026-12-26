@@ -112,6 +112,10 @@ export function GoogleBusinessCallbackView() {
       return;
     }
     if (!getAuthToken()) {
+      // The backend never sees this one: no request is made.
+      captureWhenReady("oauth_connect_failed", {
+        platform: NETWORK, connect_way: NETWORK, entry_point: attemptRef.current.entryPoint, reason: "no_session",
+      });
       toast.error(intl.formatMessage(
         { id: "connectors.meta.no_session", defaultMessage: "Sign in to Postory, then connect {platform} again" },
         { platform: label },

@@ -2,6 +2,7 @@
 each model gets, the bodies, the scale-up Kling needs and the rows known by their model id."""
 from __future__ import annotations
 
+import json
 import subprocess
 
 import pytest
@@ -72,38 +73,34 @@ def test_rows_are_known_by_model_id():
     assert expected_seconds(FLUX.id, 10, None) == 80
 
 
-def _clip(tmp_path, w, h, d=1) -> str:
+def _clip(tmp_path, w, h, d=0.4) -> str:
+    """Five frames a second: the frames' size is what these tests read, and each one written costs."""
     path = str(tmp_path / f"c{w}x{h}-{d}.mp4")
-    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color=c=red:s={w}x{h}:d={d}:r=24",
-                    "-f", "lavfi", "-i", f"sine=d={d}", "-shortest", "-c:v", "libx264", "-c:a", "aac", path],
-                   check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color=c=red:s={w}x{h}:d={d}:r=5",
+                    "-f", "lavfi", "-i", f"sine=d={d}", "-shortest", "-c:v", "libx264", "-preset", "ultrafast", "-c:a",
+                    "aac", path], check=True)
     return path
 
 
-def _seconds(path) -> float:
-    return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
-                                capture_output=True, check=True).stdout.decode().strip())
-
-
-def _size(path):
-    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
-                          "-of", "csv=p=0", path], capture_output=True, check=True).stdout.decode().strip()
-    return tuple(int(v) for v in out.split(","))
+def _facts(path) -> dict:
+    """The picture's size and pixel shape, whether there is sound, and the length."""
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height,"
+                          "sample_aspect_ratio", "-of", "json", path], capture_output=True, check=True).stdout
+    read = json.loads(out)
+    picture = next(s for s in read["streams"] if s["codec_type"] == "video")
+    return {"size": (picture["width"], picture["height"]), "sar": picture["sample_aspect_ratio"],
+            "sound": any(s["codec_type"] == "audio" for s in read["streams"]),
+            "seconds": float(read["format"]["duration"])}
 
 
 def test_kling_gets_a_small_clip_scaled_up_and_its_sound_kept(tmp_path):
     small = _clip(tmp_path, 480, 854)
     ready = change.prepare(small, KLING)
-    assert ready != small and _size(ready) == (720, 1282)  # 854 × 1.5, even
-    streams = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0",
-                              ready], capture_output=True, check=True).stdout.decode().split()
-    assert "audio" in streams
+    made = _facts(ready)
+    assert ready != small and made["size"] == (720, 1282) and made["sound"]  # 854 × 1.5, even
     # Square pixels: Kling refuses any other; the even rounding alone would leave SAR 1281:1282.
-    sar = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                          "stream=sample_aspect_ratio", "-of", "csv=p=0", ready], capture_output=True,
-                         check=True).stdout.decode().strip()
-    assert sar == "1:1"
-    assert _size(change.prepare(_clip(tmp_path, 854, 480), KLING)) == (1282, 720)
+    assert made["sar"] == "1:1"
+    assert _facts(change.prepare(_clip(tmp_path, 854, 480), KLING))["size"] == (1282, 720)
     # Big enough, or FLUX: as it is.
     big = _clip(tmp_path, 720, 1280)
     assert change.prepare(big, KLING) == big and change.prepare(small, FLUX) == small
@@ -141,7 +138,8 @@ def test_a_clip_past_the_longest_is_cut_to_it(tmp_path):
     short_flux = replace(FLUX, max_seconds=1)
     long = _clip(tmp_path, 480, 854, d=2)
     ready = change.prepare(long, short_flux, 2.0)
-    assert ready != long and _seconds(ready) < 1.1 and _size(ready) == (480, 854)  # FLUX: cut, never scaled
+    made = _facts(ready)
+    assert ready != long and made["seconds"] < 1.1 and made["size"] == (480, 854)  # FLUX: cut, never scaled
     assert change.prepare(long, FLUX, 2.0) == long  # within FLUX's 15 s: as it is
 
 

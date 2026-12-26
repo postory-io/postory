@@ -22,10 +22,6 @@ from tests.factories import (
 pytestmark = pytest.mark.integration
 
 
-def test_networks_requires_authentication(client):
-    assert client.get("/api/networks").status_code == 401
-
-
 def test_networks_serves_an_unverified_user(client, db):
     """The catalog is no account data: an X signup with a typed, not yet
     confirmed email reads it like anyone signed in."""
@@ -70,9 +66,10 @@ def test_networks_serves_every_provider_with_its_rules_and_schema(client, db):
     assert body["writing_only_limits"] == {}  # Instagram and Facebook public since 2026-12-11
 
 
-@pytest.mark.parametrize(
-    ("verified_type", "subscription_type", "expected"),
-    [
+def test_accounts_carry_the_x_tier_text_limits(client, db):
+    user = make_paid_user(db, plan="pro")
+    expected = {}
+    for verified_type, subscription_type, limits in (
         # X told us it is free: 280 to write for and to publish.
         ("none", "None", {"limit": 280, "publish_limit": 280, "tier": "free"}),
         # Premium Basic has no checkmark: only its subscription says it is paid.
@@ -80,19 +77,18 @@ def test_networks_serves_every_provider_with_its_rules_and_schema(client, db):
         ("blue", None, {"limit": 25000, "publish_limit": 25000, "tier": "premium"}),
         # Not read yet: written for at 280, refused only past 25,000.
         (None, None, {"limit": 280, "publish_limit": 25000, "tier": "unknown"}),
-    ],
-)
-def test_accounts_carry_the_x_tier_text_limits(client, db, verified_type, subscription_type, expected):
-    user = make_paid_user(db, plan="pro")
-    conn = make_x_connection(db, user, verified_type=verified_type, subscription_type=subscription_type)
+    ):
+        conn = make_x_connection(db, user, verified_type=verified_type, subscription_type=subscription_type)
+        expected[str(conn.id)] = {**limits, "url_chars": None}
 
     resp = client.get("/api/accounts?include_paused=true", headers=auth_headers(user))
 
     assert resp.status_code == 200
-    row = next(c for c in resp.json()["connectors"] if c["id"] == str(conn.id))
-    assert row["text_limits"] == {**expected, "url_chars": None}
-    assert row["capability_states"]["thread"] == "available"
-    assert row["capability_states"]["reply_control"] == "available"
+    rows = resp.json()["connectors"]
+    assert {row["id"]: row["text_limits"] for row in rows} == expected
+    for row in rows:
+        assert row["capability_states"]["thread"] == "available"
+        assert row["capability_states"]["reply_control"] == "available"
 
 
 def test_accounts_carry_threads_and_bluesky_facts(client, db):

@@ -28,16 +28,13 @@ PW = "CorrectHorse1!"
 # one mailbox, one account
 # --------------------------------------------------------------------------- #
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "lookup",
-    ["Bob@Example.com", "bob@example.com", "BOB@EXAMPLE.COM", "  bob@example.com  "],
-)
-async def test_a_user_is_found_whatever_the_case(db, lookup):
+async def test_a_user_is_found_whatever_the_case(db):
     user = make_user(db, email="Bob@Example.com")
 
-    found = await get_user_by_email(db, lookup)
+    for lookup in ("Bob@Example.com", "bob@example.com", "BOB@EXAMPLE.COM", "  bob@example.com  "):
+        found = await get_user_by_email(db, lookup)
 
-    assert found is not None and found.id == user.id
+        assert found is not None and found.id == user.id
 
 
 @pytest.mark.asyncio

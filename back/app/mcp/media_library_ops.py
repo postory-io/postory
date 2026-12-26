@@ -254,11 +254,11 @@ def list_page(caller, params: dict) -> dict:
         # An AI file: what made it, to make it again — the web preview's facts.
         from app.services import media_ai_inputs
 
+        details = media_ai_inputs.ai_details(db, user.id, [a.id for a, _used in page["items"] if a.source == "ai"])
         for item, (asset, _used) in zip(items, page["items"]):
-            if asset.source == "ai":
-                made = media_ai_inputs.for_agents(media_ai_inputs.ai_detail(db, user.id, asset.id))
-                if made:
-                    item["ai"] = made
+            made = media_ai_inputs.for_agents(details.get(asset.id))
+            if made:
+                item["ai"] = made
         has_more = offset + len(items) < page["total"]
         mark = _query_mark(q, params.get("folder"), filters)
         next_cursor = (

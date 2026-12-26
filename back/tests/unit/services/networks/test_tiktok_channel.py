@@ -37,7 +37,7 @@ def test_authentication_gate_and_user_bound_state(monkeypatch):
     with TestClient(app) as client:
         assert client.get("/tiktok/auth-url").status_code == 403
         assert client.post("/tiktok/callback", json={"state": "bad", "code": "bad"}).status_code == 403
-        assert client.get(f"/tiktok/{uuid4()}/creator-info").status_code == 403
+        assert client.get(f"/tiktok/{uuid4()}/creator").status_code == 403
         monkeypatch.setattr(PROVIDERS["tiktok"], "release", "public")  # open to every user since 2026-12-22
         response = client.get("/tiktok/auth-url")
         assert response.status_code == 200
@@ -94,13 +94,17 @@ def _cover_response(req, ids):
         {"id": i, "cover_image_url": "https://test.tiktokcdn.com/" + i} for i in batch]}})
 
 
+def _account():
+    return SimpleNamespace(id=uuid4(), platform="tiktok", granted_scopes="video.upload video.publish")
+
+
 def test_effective_tiktok_media_rules_on_multiple_destinations():
     desc = describe("tiktok")
     assert network_available(None, "tiktok")
     assert desc["media"]["max_video_bytes"] == 4 * 1024**3
     assert desc["media"]["max_image_bytes"] == 8 * 1024**2
-    p = SimpleNamespace(per_connection_settings={})
-    c = SimpleNamespace(id=uuid4())
+    c = _account()
+    p = SimpleNamespace(per_connection_settings={str(c.id): {"privacy_level": "SELF_ONLY"}})
     image = SimpleNamespace(media_type="image", mime_type="image/webp", file_size=10)
     video = SimpleNamespace(media_type="video", mime_type="video/mp4", file_size=600 * 1024**2)
     assert not collect_tiktok_post_issues(p, c, [[image]])
@@ -139,7 +143,8 @@ def _video(**facts):
 def test_tiktok_video_spec_is_judged_before_scheduling(facts, codes):
     """TikTok refuses a frame rate outside 23-60 or a side outside 360-4096 px only at
     publish (frame_rate_check_failed): the collector names it first; an unknown fact passes."""
-    p, c = SimpleNamespace(per_connection_settings={}), SimpleNamespace(id=uuid4())
+    c = _account()
+    p = SimpleNamespace(per_connection_settings={str(c.id): {"privacy_level": "SELF_ONLY"}})
     issues = collect_tiktok_post_issues(p, c, [[_video(**facts)]])
     assert [issue.code for issue in issues] == codes
     assert all(issue.fields["platform"] == "tiktok" and issue.message.startswith("TikTok needs videos")

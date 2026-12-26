@@ -44,7 +44,6 @@ import os
 import re
 from pathlib import Path
 
-import pytest
 
 from app.mcp.oauth_provider import MCP_SCOPES
 from app.mcp.registry import (
@@ -393,7 +392,12 @@ MAX_PARAM_DESCRIPTION_CHARS = 745
 #: 2026-12-22, TikTok is public: its name and media rule in the network lists, and its creator's
 #: confirmation (`preview_url`) in the tools that queue, move or publish. Measured 150,612. Raised to 150,620.
 #: 2026-12-22, `put_image_on_background`. Measured 152,085. Raised to 152,090.
-MAX_CATALOG_CHARS = 152_090
+#: 2026-12-25, Snapchat (in preview): its two post types, `spotlight` and `saved_story`, in the drafts tools' enums.
+#: Measured 152,161. Raised to 152,170.
+#: 2026-12-25, the Social Scraper connector's slug. Measured 152,177. Raised to 152,190.
+#: 2026-12-25, `comment_on_published_post`: 960 on the wire, and `cancel_scheduled` stops one that
+#: waits. Measured 153,255. Raised to 153,270.
+MAX_CATALOG_CHARS = 153_270
 
 #: Ceiling on ONE tool's descriptor ``_meta``, compact JSON. Wire bytes, not
 #: model context — but every host downloads it on every ``tools/list``, and a
@@ -518,13 +522,8 @@ async def test_server_exposes_exactly_the_manifest():
     )
 
 
-def test_manifest_is_not_empty():
-    assert TOOL_MANIFEST, "no MCP tools registered — the tool modules did not import"
-
-
-@pytest.mark.parametrize("name", sorted(TOOL_MANIFEST))
-def test_scope_is_grantable(name):
-    assert TOOL_MANIFEST[name].scope in GRANTABLE_SCOPES
+def test_every_scope_is_grantable():
+    assert {spec.scope for spec in TOOL_MANIFEST.values()} <= set(GRANTABLE_SCOPES)
 
 
 #: The webhook tools' writes sit on the base read scope, the one exception to
@@ -538,23 +537,22 @@ WEBHOOK_WRITES = frozenset({
 })
 
 
-@pytest.mark.parametrize("name", sorted(TOOL_MANIFEST))
-def test_class_and_scope_agree(name):
-    spec = TOOL_MANIFEST[name]
-    if name in WEBHOOK_WRITES:
-        assert (spec.scope, spec.tool_class) == (SCOPE_READ, ToolClass.WRITE)
-    elif spec.tool_class in (ToolClass.WRITE, ToolClass.MEDIA, ToolClass.DELETE):
-        assert spec.scope == SCOPE_DRAFTS
-    elif spec.tool_class is ToolClass.PUBLISH:
-        assert spec.scope == SCOPE_PUBLISH
-    elif spec.tool_class is ToolClass.IMPORT:
-        # Fetching fresh account data from X — its own row on the consent page,
-        # and it spends credits, so it can never sit behind a read scope.
-        assert spec.scope == SCOPE_IMPORT
-    else:
-        # A read is either the connection's own drafts, accounts and deliveries
-        # (the always-on base) or the imported archive (`postory:data`).
-        assert spec.scope in (SCOPE_READ, SCOPE_DATA)
+def test_class_and_scope_agree():
+    for name, spec in TOOL_MANIFEST.items():
+        if name in WEBHOOK_WRITES:
+            assert (spec.scope, spec.tool_class) == (SCOPE_READ, ToolClass.WRITE), name
+        elif spec.tool_class in (ToolClass.WRITE, ToolClass.MEDIA, ToolClass.DELETE):
+            assert spec.scope == SCOPE_DRAFTS, name
+        elif spec.tool_class is ToolClass.PUBLISH:
+            assert spec.scope == SCOPE_PUBLISH, name
+        elif spec.tool_class is ToolClass.IMPORT:
+            # Fetching fresh account data from X — its own row on the consent page,
+            # and it spends credits, so it can never sit behind a read scope.
+            assert spec.scope == SCOPE_IMPORT, name
+        else:
+            # A read is either the connection's own drafts, accounts and deliveries
+            # (the always-on base) or the imported archive (`postory:data`).
+            assert spec.scope in (SCOPE_READ, SCOPE_DATA), name
 
 
 #: The imported archive: posts, replies, the follow rosters and the counts
@@ -589,10 +587,8 @@ ARCHIVE_TOOLS = frozenset({
 })
 
 
-@pytest.mark.parametrize("name", sorted(TOOL_MANIFEST))
-def test_archive_tools_and_only_they_need_account_data(name):
-    spec = TOOL_MANIFEST[name]
-    assert (spec.scope == SCOPE_DATA) is (name in ARCHIVE_TOOLS)
+def test_archive_tools_and_only_they_need_account_data():
+    assert {name for name, spec in TOOL_MANIFEST.items() if spec.scope == SCOPE_DATA} == ARCHIVE_TOOLS
 
 
 #: Fetching fresh data from X into Postory. Every one of these SPENDS the
@@ -609,8 +605,7 @@ IMPORT_TOOLS = frozenset({
 })
 
 
-@pytest.mark.parametrize("name", sorted(TOOL_MANIFEST))
-def test_import_tools_and_only_they_need_the_import_scope(name):
+def test_import_tools_and_only_they_need_the_import_scope():
     """The other half of the binding above.
 
     ``test_class_and_scope_agree`` holds "an IMPORT tool sits behind
@@ -619,8 +614,7 @@ def test_import_tools_and_only_they_need_the_import_scope(name):
     would lose reading) and an import tool cannot be moved out of it (where a
     user who unticked it would still be billed).
     """
-    spec = TOOL_MANIFEST[name]
-    assert (spec.scope == SCOPE_IMPORT) is (name in IMPORT_TOOLS)
+    assert {name for name, spec in TOOL_MANIFEST.items() if spec.scope == SCOPE_IMPORT} == IMPORT_TOOLS
 
 
 #: The batch tools (``tools_bulk.py``): "bulk" in the name, but never "all" —
@@ -629,13 +623,12 @@ BOUNDED_BATCH_TOOLS = frozenset({"bulk_deliveries", "bulk_drafts"})
 BATCH_CAP = 10
 
 
-@pytest.mark.parametrize("name", sorted(TOOL_MANIFEST))
-def test_name_promises_nothing_sweeping(name):
-    parts = set(name.lower().split("_"))
-    allowed = {"bulk"} if name in BOUNDED_BATCH_TOOLS else set()
-    assert not (parts & (FORBIDDEN_NAME_PARTS - allowed)), (
-        f"{name}: an agent must not get one call that touches everything"
-    )
+def test_no_name_promises_anything_sweeping():
+    for name in TOOL_MANIFEST:
+        allowed = {"bulk"} if name in BOUNDED_BATCH_TOOLS else set()
+        assert not (set(name.lower().split("_")) & (FORBIDDEN_NAME_PARTS - allowed)), (
+            f"{name}: an agent must not get one call that touches everything"
+        )
 
 
 async def test_batch_tools_are_capped():
@@ -648,15 +641,13 @@ async def test_batch_tools_are_capped():
         assert not {"bulk_token", "confirmation_token"} & set(props), name
 
 
-@pytest.mark.parametrize("name", sorted(TOOL_MANIFEST))
-def test_every_tool_has_a_timeout_and_a_bucket(name):
-    spec = TOOL_MANIFEST[name]
-    assert spec.timeout_s > 0
-    assert isinstance(spec.rate_class, RateClass)
+def test_every_tool_has_a_timeout_and_a_bucket():
+    for name, spec in TOOL_MANIFEST.items():
+        assert spec.timeout_s > 0, name
+        assert isinstance(spec.rate_class, RateClass), name
 
 
-@pytest.mark.parametrize("name", sorted(TOOL_MANIFEST))
-def test_no_tool_takes_a_target_user(name):
+def test_no_tool_takes_a_target_user():
     """No tool may name whose data it reads.
 
     There is no admin cross-user override: support
@@ -665,10 +656,12 @@ def test_no_tool_takes_a_target_user(name):
     would come back — so the shape of the signature is what holds it, not a
     comment in ``auth.py``.
     """
-    params = inspect.signature(TOOL_MANIFEST[name].fn).parameters
-    offenders = [p for p in params if p.startswith("target_user")]
+    offenders = {
+        name: params for name, spec in TOOL_MANIFEST.items()
+        if (params := [p for p in inspect.signature(spec.fn).parameters if p.startswith("target_user")])
+    }
     assert not offenders, (
-        f"{name} takes {offenders}: an MCP caller must only ever reach its own "
+        f"{offenders}: an MCP caller must only ever reach its own "
         "data. Support uses the admin panel."
     )
 
@@ -750,18 +743,6 @@ def test_instructions_say_where_a_blocked_tool_is_allowed():
     assert "blocked in this app's settings" in MCP_INSTRUCTIONS
     assert "Permissions" in MCP_INSTRUCTIONS
     assert "off and on in its + menu" in MCP_INSTRUCTIONS
-
-
-def test_instructions_name_the_identity_block_without_backticks():
-    """The several-accounts paragraph points at ``acting_as``, plainly.
-
-    It is a RESPONSE FIELD, not a tool, so backticks would red
-    ``test_instructions_name_only_real_tools`` — and an agent that had to guess
-    which account it was on is the whole reason the block exists
-    (``mcp/identity.py``).
-    """
-    assert "acting_as" in MCP_INSTRUCTIONS
-    assert "`acting_as`" not in MCP_INSTRUCTIONS
 
 
 async def _wire_catalog() -> dict[str, dict]:

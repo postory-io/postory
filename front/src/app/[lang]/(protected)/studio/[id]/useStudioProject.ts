@@ -17,6 +17,7 @@ import { useHistory } from "@/contexts/HistoryContext";
 import { useReferenceData } from "@/hooks/useReferenceData";
 import { useChatRenames } from "@/hooks/useStudioProjects";
 import type { ConnectorResponse } from "@/types/connector";
+import type { PendingMessage } from "@/components/chat/MessageList";
 import type { ChatPhoto, SessionDetail } from "@/types/session";
 import { deleteChatPhoto } from "@/services/chatAttachments";
 import { useChatPhotoViewerOpen } from "@/components/chat/attachments/ChatPhotoDialog";
@@ -127,6 +128,9 @@ export function useStudioProject() {
     chatInputState.state.selectedConnectionIds,
   ]);
 
+  // The chat column's own (its composer's files live there): puts a failed message's words and photos back.
+  const putBackFailedRef = useRef<((failed: PendingMessage) => void) | null>(null);
+  const onFailedDisplaced = useCallback((failed: PendingMessage) => putBackFailedRef.current?.(failed), []);
   const {
     session,
     setSession,
@@ -146,7 +150,7 @@ export function useStudioProject() {
     discardFailed,
     refresh,
   } = useChatSession(sessionId, {
-    expectedSurface: "posts", buildSendConfig, onTurnComplete: followTurnModel, fastFirstStatus: true, waitForTurnEnd: true,
+    expectedSurface: "posts", buildSendConfig, onTurnComplete: followTurnModel, onFailedDisplaced, fastFirstStatus: true, waitForTurnEnd: true,
   });
 
   // Renamed in the chats list: the header and the tab say so at once.
@@ -310,7 +314,7 @@ export function useStudioProject() {
   const postActions = useStudioPostActions({ sessionId, session, setSession, connectors });
   return {
     sessionId, session, setSession, isLoading, isStartingTurn, notFound, error, pendingMessage, isProcessing, isQueued,
-    showConnectModal, setShowConnectModal, stop, isStopping, retry, discardFailed, refresh, refreshUser, handleDeletePhoto,
+    showConnectModal, setShowConnectModal, stop, isStopping, retry, discardFailed, putBackFailedRef, refresh, refreshUser, handleDeletePhoto,
     chatInputState: composerState, chatMessage, setChatMessage, handleQuoteText,
     toolConnectors,
     connectors, needsPlanAccount, refs, postsSheetOpen, setPostsSheetOpen, postsSheetPeek, isDesktopPanelOpen, setIsDesktopPanelOpen,

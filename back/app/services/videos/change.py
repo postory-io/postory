@@ -192,7 +192,7 @@ def request_change(
     the library (``folder_id`` optional). Refusals: ``change_prompt_required``, ``prompt_too_long``, :func:`clip_of`'s,
     ``changer_unknown``, ``change_photos_not_supported``, ``too_many_reference_photos`` (``max``),
     ``change_too_long`` (``max``) / ``change_too_short`` (``min``), a photo's ``reference_unavailable`` /
-    ``reference_not_image``, then an AI video's under the credits lock — 429 ``rate_limited`` / ``too_many_running``,
+    ``reference_not_image``, then an AI video's under the credits lock — 429 ``too_many_running``,
     the ``credit_limit`` shortfall, ``media_library_full``."""
     from app.plans import FEATURE_VIDEO_EDITING
     from app.services.plan_limits import plan_features, trial_caps
@@ -227,7 +227,6 @@ def request_change(
     if existing is not None:
         db.commit()
         return existing, False
-    jobs._require_hourly_room(db, user.id)
     jobs._require_running_room(db, user.id)
     plan_features.require(user, FEATURE_VIDEO_EDITING)
     trial_caps.require_video(db, user, price)

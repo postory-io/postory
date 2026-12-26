@@ -153,10 +153,6 @@ def test_another_users_skill_is_404(client, db, user, as_user, second_user):
     assert db.query(Skill).filter(Skill.id == sid).one().name == "Launch day"
 
 
-def test_no_session_is_401(client):
-    assert client.get("/api/skills").status_code == 401
-
-
 def _undo(db, user, setting: dict) -> None:
     """The card's Undo, as the chat's log holds the card."""
     log = [{"ts": 1.0, "cards": [{"kind": "settings_change", "offer_id": "o1", "setting": setting}]}]

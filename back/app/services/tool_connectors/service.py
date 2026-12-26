@@ -5,7 +5,8 @@ and API v1 operations will call the same functions (manage only — a connector 
 never callable through Postory's own MCP or API: confused deputy). Every outbound
 step goes through ``outbound`` (pinned, https only, bounded); a refusal by the
 address guard writes an ``ssrf_refused`` event. No transaction stays open across
-a network call; no answer carries a secret (``view`` is the one serializer).
+a network call; no answer carries a secret (``view`` is the one serializer). What
+locks a row runs off the event loop: a token refresh may hold it for 20 seconds.
 """
 
 from __future__ import annotations
@@ -17,10 +18,11 @@ from datetime import datetime, timezone
 from typing import Any, AsyncIterator
 from urllib.parse import urlsplit
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from app.models.tool_connector import ToolConnection, ToolConnectorCall, ToolConnectorEvent
 from app.services import analytics
+from app.services.loop_safe_locks import run_off_loop
 from app.services.tool_connectors import (
     catalog,
     credentials,
@@ -200,14 +202,14 @@ async def start(db: Session, user_id: uuid.UUID, *, slug: str | None, name: str 
     async with _guarded(db, user_id):
         if key is not None:
             tools = await mcp_client.list_tools(server_url, mcp_client.ServerAuth(bearer=key))
-            row = _save(db, user_id, slug=slug, name=name, server_url=server_url, auth_kind="api_key",
-                        tools=tools, secrets={"api_key": key})
+            row = await run_off_loop(_save, db, user_id, slug=slug, name=name, server_url=server_url,
+                                     auth_kind="api_key", tools=tools, secrets={"api_key": key})
             return {"status": CONNECTED, "connection": view(row)}
         plan = await discovery.discover(server_url)
         if plan is None:
             tools = await mcp_client.list_tools(server_url, mcp_client.ServerAuth())
-            row = _save(db, user_id, slug=slug, name=name, server_url=server_url, auth_kind="none",
-                        tools=tools, secrets={})
+            row = await run_off_loop(_save, db, user_id, slug=slug, name=name, server_url=server_url,
+                                     auth_kind="none", tools=tools, secrets={})
             return {"status": CONNECTED, "connection": view(row)}
         authorize_url = await oauth.start(db, user_id, plan, slug=slug, name=name)
     return {"status": "authorize", "authorize_url": authorize_url}
@@ -224,8 +226,8 @@ async def complete(db: Session, user_id: uuid.UUID, *, code: str, state: str, is
         tokens, client_secret = await oauth.exchange(db, payload, code)
         tools = await mcp_client.list_tools(server_url, mcp_client.ServerAuth(
             bearer=tokens.access_token, known=tuple(v for v in (tokens.refresh_token, client_secret) if v)))
-    return _save(
-        db, user_id, slug=payload["slug"], name=payload["name"], server_url=server_url, auth_kind="oauth",
+    return await run_off_loop(
+        _save, db, user_id, slug=payload["slug"], name=payload["name"], server_url=server_url, auth_kind="oauth",
         tools=tools,
         secrets={"access_token": tokens.access_token, "refresh_token": tokens.refresh_token,
                  "client_secret": client_secret},
@@ -348,18 +350,25 @@ async def refresh_tools(db: Session, user_id: uuid.UUID, connection_id: uuid.UUI
                 auth = await tokens.fresh_auth(row_id, stale_bearer=auth.bearer or "")
                 tools = await mcp_client.list_tools(server_url, auth)
     except ToolConnectorError as exc:
-        row = get(db, user_id, connection_id, lock=True)
-        row.last_error_code = exc.code
-        if exc.code == E.AUTH_REJECTED:
-            row.status = RECONNECT
-        db.commit()
+        await run_off_loop(_keep_refresh_error, db, user_id, connection_id, exc.code)
         raise
-    live = snapshot.live(tools)
+    return await run_off_loop(_keep_live, db, user_id, connection_id, snapshot.live(tools))
+
+
+def _keep_refresh_error(db: Session, user_id: uuid.UUID, connection_id: uuid.UUID, code: str) -> None:
+    row = get(db, user_id, connection_id, lock=True)
+    row.last_error_code = code
+    if code == E.AUTH_REJECTED:
+        row.status = RECONNECT
+    db.commit()
+
+
+def _keep_live(db: Session, user_id: uuid.UUID, connection_id: uuid.UUID, live: list[dict]) -> ToolConnection:
     row = get(db, user_id, connection_id, lock=True)
     change = snapshot.diff(row.tools_snapshot or [], live)
     row.tools_checked_at = _now()
     row.last_error_code = None
-    if snapshot.differs(change):
+    if snapshot.differs(change) and not snapshot.take_update(row, live):
         row.pending_snapshot = live
         row.status = REVIEW
         logs.record(db, user_id, logs.TOOL_CHANGED, connection_id=row.id, detail=_names(change))
@@ -384,12 +393,15 @@ async def disconnect(db: Session, user_id: uuid.UUID, connection_id: uuid.UUID) 
     slug, row_id = row.provider_slug, row.id
     db.commit()
     revoked = await oauth.revoke(*revoke_args) if revoke_args else False
+    await run_off_loop(_delete, db, user_id, row_id, f"{slug}{', revoked at the server' if revoked else ''}")
+    return revoked
+
+
+def _delete(db: Session, user_id: uuid.UUID, connection_id: uuid.UUID, detail: str) -> None:
     row = get(db, user_id, connection_id, lock=True)
-    logs.record(db, user_id, logs.DISCONNECTED, connection_id=row_id,
-                detail=f"{slug}{', revoked at the server' if revoked else ''}")
+    logs.record(db, user_id, logs.DISCONNECTED, connection_id=connection_id, detail=detail)
     db.delete(row)
     db.commit()
-    return revoked
 
 
 # --- activity ----------------------------------------------------------------
@@ -402,6 +414,7 @@ def activity(db: Session, user_id: uuid.UUID, *, limit: int = 50, offset: int = 
     window = offset + limit + 1
     calls = (
         db.query(ToolConnectorCall).filter(ToolConnectorCall.user_id == user_id)
+        .options(defer(ToolConnectorCall.result_json), defer(ToolConnectorCall.args_json))  # what a call read is not listed
         .order_by(ToolConnectorCall.created_at.desc(), ToolConnectorCall.id.desc()).limit(window).all()
     )
     events = (

@@ -59,7 +59,7 @@ export function AiSourceCard() {
         type="button"
         onClick={dismiss}
         aria-label={t("start.ai_source.dismiss", "Hide")}
-        className="absolute right-3 top-3 grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-panel hover:text-foreground"
+        className="tap-target absolute right-3 top-3 grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-panel hover:text-foreground"
       >
         <X className="size-4" aria-hidden />
       </button>

@@ -97,6 +97,19 @@ def bucket_names() -> tuple[str, ...]:
     return tuple(name for name in (settings.r2_bucket_name, backups) if name)
 
 
+@lru_cache
+def _moto_client() -> S3Client:
+    """One client for the process: moto answers it afresh inside each ``mock_aws()``, while building one
+    lists and parses botocore's service files (~0.3 s of every test here)."""
+    return boto3.session.Session().client(
+        "s3",
+        aws_access_key_id=FAKE_ACCESS_KEY_ID,
+        aws_secret_access_key=FAKE_SECRET_ACCESS_KEY,
+        config=Config(signature_version="s3v4"),
+        region_name=MOTO_REGION,
+    )
+
+
 @pytest.fixture()
 def r2(monkeypatch: pytest.MonkeyPatch) -> Iterator[S3Client]:
     """In-memory R2. Yields the moto S3 client backing ``app.services.r2_storage``.
@@ -129,13 +142,7 @@ def r2(monkeypatch: pytest.MonkeyPatch) -> Iterator[S3Client]:
     mock = mock_aws()
     mock.start()
     try:
-        client: S3Client = boto3.client(
-            "s3",
-            aws_access_key_id=FAKE_ACCESS_KEY_ID,
-            aws_secret_access_key=FAKE_SECRET_ACCESS_KEY,
-            config=Config(signature_version="s3v4"),
-            region_name=MOTO_REGION,
-        )
+        client = _moto_client()
         for bucket in bucket_names():
             client.create_bucket(Bucket=bucket)
 

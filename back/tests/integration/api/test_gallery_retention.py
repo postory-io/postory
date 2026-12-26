@@ -2,11 +2,8 @@
 last use a draft or schedule leaves behind; the three periods of
 Media settings — post files on drafts, post files nothing holds, library files —
 and what holds a file under all of them."""
-import importlib.util
 import json
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
-from types import SimpleNamespace
 from uuid import uuid4
 
 from sqlalchemy import text
@@ -385,5 +382,3 @@ def test_impact_names_chats_by_title(client, db, user, as_user, r2):
     preview = client.post("/api/media-library/delete/preview", headers=as_user, json={"asset_ids": [str(asset.id)]})
     assert preview.status_code == 200, preview.text
     assert preview.json()["chats"] == [{"id": "blank", "title": ""}, {"id": "named", "title": "Launch week"}]
-
-

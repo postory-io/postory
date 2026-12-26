@@ -13,6 +13,12 @@ it("counts down under an hour, names the time past it, and says when the part is
   expect(nextPartLabel(at(0), now, intl)).toBe("sending the next part");
 });
 
+it("names a comment added to a live post as one", () => {
+  expect(nextPartLabel(at(29), now, intl, true)).toBe("comment in 29 min");
+  expect(nextPartLabel(at(90), now, intl, true)).toMatch(/^comment at 8:30/);
+  expect(nextPartLabel(at(0), now, intl, true)).toBe("sending the comment");
+});
+
 it("picks the account whose next part goes first", () => {
   const first = { published: 1, parts: 2, at: at(5) };
   expect(soonestPart([undefined, { published: 1, parts: 3, at: at(9) }, first, null])).toBe(first);

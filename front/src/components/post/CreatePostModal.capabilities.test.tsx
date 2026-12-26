@@ -109,6 +109,21 @@ describe("thread parts on All channels", () => {
     expect(screen.getByTestId("one-part-note")).toHaveTextContent(/^LinkedIn takes no multi-part posts: only part 1 goes out here\.$/)
   })
 
+  it("LinkedIn's own version starts from part 1 alone, so it can be saved", async () => {
+    const user = userEvent.setup({ delay: null })
+    openModal([x, linkedin], makePost({
+      content: "part one", socialConnectionId: x.id, isThread: true,
+      segments: [makePostSegment({ content: "part two" })],
+    }))
+    await planRead()
+    await pick(user, "Alice Smith")
+    await user.click(screen.getByRole("tab", { name: /Alice Smith/ }))
+    await user.click(screen.getByRole("button", { name: /Edit only for Alice Smith/ }))
+    expect(screen.getAllByText("part one")).not.toHaveLength(0)
+    expect(screen.queryAllByText("part two")).toHaveLength(0)
+    expect(screen.getByRole("tab", { name: /Alice Smith/ })).not.toHaveAccessibleName(/has an issue/)
+  })
+
   it("are off when no selected channel takes them", async () => {
     const user = userEvent.setup({ delay: null })
     openModal([linkedin, linkedin2], makePost({ content: "hello", socialConnectionId: linkedin.id }))

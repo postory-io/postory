@@ -149,6 +149,8 @@ PARITY = _rows(
     get_publish_status=({"get_publish_status"}, {"GET /deliveries/{task_id}"}),
     # A sent post's text changed on its network, the app's menu.
     edit_published_post=({"edit_published_post"}, {"POST /posts/{post_id}/edit-on-network"}),
+    # The user's own comment under a sent post, now or later.
+    comment_on_published_post=({"comment_on_published_post"}, {"POST /posts/{post_id}/comment-on-network"}),
     answer_replies=({"answer_replies"}, {"POST /replies"}),
     # Media
     attach_media_from_url=({"attach_media_from_url"}, {"POST /drafts/{post_id}/media/from-url", "POST /media-library/from-url"}),
@@ -411,12 +413,13 @@ CHAT = {
         publish_draft={"publish"},
         # retry: a failed post sent again at a time.
         schedule_draft={"schedule.schedule", "schedule.next_slot", "schedule.retry"},
-        cancel_scheduled={"schedule.cancel"},
+        cancel_scheduled={"schedule.cancel", "published.stop"},
         bulk_deliveries={"schedule.schedule", "schedule.next_slot", "schedule.move", "schedule.cancel"},
         list_scheduled={"get_calendar", "find_calendar_posts"},
         list_published={"find_calendar_posts"},
         # A sent post's part 1 on its network, edit_published_post's own body, no confirmation.
         edit_published_post={"published.edit"},
+        comment_on_published_post={"published.comment"},
         get_publish_status={"find_calendar_posts"},
         # The card's Send sends them (reply_send).
         answer_replies={"get_replies_to_answer", "propose_replies"},

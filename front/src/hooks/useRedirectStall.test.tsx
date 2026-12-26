@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useRedirectStall } from "@/hooks/useRedirectStall";
+import { isNavigatingAwayNow, markFullPageNavigation } from "@/services/apiRetry";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -43,6 +44,16 @@ describe("useRedirectStall", () => {
 
     act(() => void vi.advanceTimersByTime(1));
     expect(onStalled).toHaveBeenCalledTimes(1);
+  });
+
+  it("a launch that never left lets this page's requests fail again", () => {
+    vi.useFakeTimers();
+    renderHook(() => useRedirectStall(true, 30_000, vi.fn()));
+    markFullPageNavigation();
+
+    act(() => void vi.advanceTimersByTime(30_000));
+
+    expect(isNavigatingAwayNow()).toBe(false);
   });
 
   it("stays disarmed while not armed", () => {

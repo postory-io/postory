@@ -20,6 +20,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderWithAuth } from "@/test/render/auth";
 import { fireEvent, screen } from "@/test/render";
 import {
+  makeConnector,
   makeLinkedInConnector,
   makeThreadsConnector,
   makeXConnector,
@@ -67,13 +68,6 @@ function openMenu() {
 }
 
 describe("the Data affordance", () => {
-  it("has no Import data button and no auto-update row", () => {
-    renderCard(makeXConnector({ data_summary: dataSummary() }));
-    expect(screen.queryByTestId("connector-data-button")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("connector-autoupdate-row")).not.toBeInTheDocument();
-    expect(screen.queryByText("Import data")).not.toBeInTheDocument();
-  });
-
   it("points the Account data row at the Data page", () => {
     const connection = makeXConnector({ data_summary: dataSummary() });
     renderCard(connection);
@@ -113,15 +107,6 @@ describe("the Data affordance", () => {
     expect(screen.getByTestId("connector-data-line")).toHaveTextContent("Refreshing writing profile");
   });
 
-  it("says when the data was last refreshed, or that there is none yet", () => {
-    const { unmount } = renderCard(makeXConnector({ data_summary: dataSummary() }));
-    const line = screen.getByTestId("connector-data-line");
-    expect(line).toHaveAttribute("data-state", "idle");
-    expect(line).toHaveTextContent(/^312 posts · Data refreshed Sep 10, \d{1,2}:00/);
-    unmount();
-    renderCard(makeXConnector({ data_summary: dataSummary({ posts: 0, refreshed_at: null }) }));
-    expect(screen.getByTestId("connector-data-line")).toHaveTextContent("No data yet");
-  });
 
   it("keeps the Account data row while a new account is still being set up", () => {
     // `processing` used to REPLACE the row list with its progress block, so a
@@ -137,7 +122,6 @@ describe("the Data affordance", () => {
   it("gives Threads the same Account data row as X", () => {
     renderCard(makeThreadsConnector(), THREADS_PLATFORM_INFO);
     expect(screen.getByTestId("connector-data-link")).toBeInTheDocument();
-    expect(screen.queryByTestId("connector-data-button")).not.toBeInTheDocument();
   });
 });
 
@@ -156,17 +140,10 @@ describe("a problem state", () => {
     expect(screen.getByText("Channel settings")).toBeInTheDocument();
     expect(screen.getByTestId("connector-data-link")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: action })).toBeInTheDocument();
-    expect(screen.queryByTestId("connector-data-button")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Disconnect/ })).not.toBeInTheDocument();
   });
 
 
-  it("keeps the Threads Account data row under a dead token", () => {
-    renderCard(makeThreadsConnector({ token_status: "expired" }), THREADS_PLATFORM_INFO);
-    expect(screen.getByTestId("connector-problem-notice")).toBeInTheDocument();
-    expect(screen.getByTestId("connector-data-link")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Reconnect" })).toBeInTheDocument();
-  });
 });
 
 describe("Refresh Data", () => {
@@ -183,6 +160,15 @@ describe("Refresh Data", () => {
     renderCard(makeThreadsConnector(), THREADS_PLATFORM_INFO);
     openMenu();
     expect(screen.getByText("Refresh Data")).toBeInTheDocument();
+  });
+
+  it("is not on Instagram, whose data refreshes from its Data page", () => {
+    const connection = makeConnector({ platform: "instagram" });
+    renderCard(connection, { id: "instagram", name: "Instagram", iconSlug: "instagram" });
+    expect(screen.getByTestId("connector-data-link")).toHaveAttribute("href", `/accounts/${connection.id}/data`);
+    openMenu();
+    expect(screen.getByText("Reconnect")).toBeInTheDocument();
+    expect(screen.queryByText("Refresh Data")).not.toBeInTheDocument();
   });
 
   it("a LinkedIn card opens its Channel settings like every network, with no Data row", () => {

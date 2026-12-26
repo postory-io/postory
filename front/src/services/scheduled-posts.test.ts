@@ -113,7 +113,7 @@ describe("cancelScheduledPost", () => {
     servePatch(
       {
         detail: "Publishing already started; cancellation requested.",
-        scheduled_post: backendScheduledPost({ id: SP_ID, status: "publishing" }),
+        scheduled_post: backendScheduledPost({ id: SP_ID, status: "publishing", published_part_count: 2 }),
       },
       202,
     );
@@ -124,6 +124,7 @@ describe("cancelScheduledPost", () => {
     expect(result.detail).toBe("Publishing already started; cancellation requested.");
     expect(result.scheduledPost.id).toBe(SP_ID);
     expect(result.scheduledPost.status).toBe("publishing");
+    expect(result.scheduledPost.publishedPartCount).toBe(2);
   });
 
   it("rejects with ApiError on a non-cancellable status — no half-built result object", async () => {

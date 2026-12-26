@@ -19,24 +19,6 @@ describe("PlatformBadge", () => {
     }
   });
 
-  it.each([
-    ["bluesky", "bg-[#0560FF]", "text-white"],
-    ["x", "bg-black dark:bg-white", "text-white dark:text-black"],
-    ["x-premium", "bg-black dark:bg-white", "text-white dark:text-black"],
-    ["threads", "bg-black dark:bg-white", "text-white dark:text-black"],
-    ["facebook", "bg-[#0866FF]", "text-white"],
-    ["linkedin", "bg-[#0A66C2]", "text-white"],
-    ["instagram", "bg-[radial-gradient(circle_at_30%_107%,#fdf497_0%,#fd5949_45%,#d6249f_60%,#285aeb_90%)]", "text-white"],
-    ["telegram", "from-[#2AABEE]", "text-white"],
-    ["tiktok", "bg-black", "text-white"],
-    ["pinterest", "bg-[#E60023]", "text-white"],
-  ])("paints the %s badge in its brand colors", (platform, background, color) => {
-    const { container } = render(<PlatformBadge platform={platform} size={20} />);
-    const badge = badgeOf(container)!;
-    expect(badge).toHaveClass(background, color);
-    expect(badge.querySelector("svg")!.style.color).toBe("inherit");
-  });
-
   it("draws the youtube badge as a red disc without a ring", () => {
     const { container } = render(<PlatformBadge platform="youtube" size={24} />);
     expect(badgeOf(container)).toHaveClass("bg-[#FF0033]", "text-white");

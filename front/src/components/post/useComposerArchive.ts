@@ -5,7 +5,6 @@ import { deletePost, updatePostStatus } from "@/services/posts"
 import { deleteMedia } from "@/services/media"
 import { updateMediaAlt } from "@/services/mediaLibrary"
 import type { ComposerAltLedger } from "@/components/post/composerAltLedger"
-import { isOpeningTikTokPreview } from "@/services/api"
 import { cancelScheduledPost } from "@/services/scheduled-posts"
 import { keepBeforeCheckout } from "@/lib/beforeCheckout"
 import { postsListPostUrl } from "@/lib/postsListUrl"
@@ -197,8 +196,6 @@ export function useComposerArchive(ctx: ComposerRowActionsStage) {
   useEffect(() => {
     if (!open || !hasUnsavedWork) return
     const warn = (event: BeforeUnloadEvent) => {
-      // Saved and on its way to TikTok's confirmation (`openTikTokPreview`).
-      if (isOpeningTikTokPreview()) return
       event.preventDefault()
       // Chrome before 119 and older Safari ask only when returnValue is set.
       event.returnValue = ""

@@ -22,7 +22,7 @@ from app.agents.graph.pipeline.versions import build_versions
 from app.agents.shared.post_guidelines import WRITER_MODE_RULES
 from app.agents.shared.turn_quotes import AGENT_READ
 from app.agents.tools.post_limits import fitting_format
-from app.services.post_formats import POST_FORMATS, chat_format, format_option, resolve_format
+from app.services.post_formats import chat_format, format_option, resolve_format
 from app.services.sessions.accounts import CONTEXTS_KEY
 from tests.support.fakes.graph import FakeCtx
 
@@ -36,13 +36,6 @@ def _state(card=None, **extra) -> dict:
 
 
 # --- the cards --------------------------------------------------------------------------------- #
-def test_the_registry_is_exactly_the_three_formats():
-    assert [(c.id, c.slug, c.max_chars, c.is_thread, bool(c.list_style)) for c in POST_FORMATS] == [
-        (4, "one_liner", 150, False, False), (5, "thread", None, True, False), (6, "listicle", None, False, True)]
-    with pytest.raises(Exception):
-        ONE.max_chars = 10  # frozen
-
-
 @pytest.mark.parametrize("value, card", [
     ("one_liner", ONE), ("oneliner", ONE), ({"slug": "thread", "name": "X"}, THREAD),
     (SimpleNamespace(slug="listicle"), LIST), ("hot_take", None), ({"name": "Thread"}, None), (None, None), (5, None),

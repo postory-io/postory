@@ -15,6 +15,8 @@ invisible if this broke:
 * a batch is one account: an item on a second account is refused alone;
 * the pace is re-checked for the new time with this delivery's OWN slot left
   out, so moving a post five minutes never collides with itself;
+* a batch is paced as one set: a shift or a swap of queued posts moves whole,
+  and a row that stays keeps its place against the others;
 * a row that moved between the check and the write is refused
   (``delivery_changed``) instead of being overwritten;
 * "approve in browser" governs publishing only: a re-time goes through.
@@ -273,7 +275,7 @@ async def test_an_ai_app_still_cannot_move_a_delivery_past_30_days(db, fake_redi
 
 
 def test_only_an_in_app_caller_skips_the_far_bound():
-    from app.services.publish import check_mcp_horizon, far_bound
+    from app.services.publish import far_bound, mcp_time
     from app.services.studio_actions import StudioPrincipal
 
     class AiApp:  # McpCaller and the API key's caller carry no ``in_app``
@@ -282,14 +284,15 @@ def test_only_an_in_app_caller_skips_the_far_bound():
     far = _at(60 * 24 * 45)
     assert far_bound(AiApp()) is True
     with pytest.raises(ValueError, match="within 30 days"):
-        check_mcp_horizon(far, far=far_bound(AiApp()))
+        mcp_time(far, far=far_bound(AiApp()))
     assert far_bound(StudioPrincipal(user_id=None)) is False
-    check_mcp_horizon(far, far=far_bound(StudioPrincipal(user_id=None)))
-    with pytest.raises(ValueError, match="2 minutes"):
-        check_mcp_horizon(_at(1), far=False)
+    mcp_time(far, far=far_bound(StudioPrincipal(user_id=None)))
+    with pytest.raises(ValueError, match="2 hours in the past"):
+        mcp_time(_at(-121), far=False)
+    assert mcp_time(_at(-119), far=False) > _at(1)
     # Unbounded is still inside the date range every read can show.
     with pytest.raises(ValueError, match="outside the supported date range"):
-        check_mcp_horizon(datetime(9999, 12, 31, 23, tzinfo=timezone.utc), far=False)
+        mcp_time(datetime(9999, 12, 31, 23, tzinfo=timezone.utc), far=False)
 
 
 async def test_browser_approval_does_not_hold_a_retime(db, fake_redis, solo):
@@ -310,27 +313,209 @@ async def test_browser_approval_does_not_hold_a_retime(db, fake_redis, solo):
     assert db.get(ScheduledPost, row.id).scheduled_at.replace(tzinfo=timezone.utc) == target
 
 
-async def test_a_new_time_for_a_tiktok_delivery_goes_to_its_creator(db, fake_redis, solo):
-    """TikTok's creator confirmed the old time: moved in place, the delivery is refused
-    when due (``tiktok_preview_changed``) and never goes out. The answer is the preview
-    page's link for the new time, and the queued one stands until it is confirmed."""
+async def test_a_tiktok_delivery_moves_in_place(db, fake_redis, solo):
+    """No confirmation of its own for the new time (until 2026-12-25 it had one)."""
     user, _connection, _grant = solo
     tiktok = make_connection(db, user, platform="tiktok", platform_user_id="tt-1",
                              granted_scopes="video.publish video.upload")
     video = {"media_type": "video", "mime_type": "video/mp4", "duration_seconds": 10}
-    post = make_post(db, user, content="clip", status="scheduled", social_connection_id=tiktok.id)
+    post = make_post(db, user, content="clip", status="scheduled", social_connection_id=tiktok.id,
+                     per_connection_settings={str(tiktok.id): {"privacy_level": "SELF_ONLY"}})
     make_post_media(db, post, **video)
     was = _at(120)
-    row = make_scheduled_post(db, user, post, tiktok, scheduled_at=was,
-                              confirmed_settings={"tiktok": {"when": was.isoformat()}})
+    row = make_scheduled_post(db, user, post, tiktok, scheduled_at=was)
     db.commit()
 
-    out = await _move([{"scheduled_post_id": str(row.id), "scheduled_at": _at(300).isoformat()}])
+    target = _at(300)
+    out = await _move([{"scheduled_post_id": str(row.id), "scheduled_at": target.isoformat()}])
 
-    assert (out["applied"], out["refused"]) == (0, 1)
-    error = out["results"][0]["error"]
-    assert error["code"] == "tiktok_consent_required", error
-    assert f"post={post.id}" in error["preview_url"] and "at=" in error["preview_url"]
-    assert "preview_url" in error["hint"] and "do not retry" in error["hint"]
+    assert (out["applied"], out["refused"]) == (1, 0), out
     db.expire_all()
-    assert db.get(ScheduledPost, row.id).scheduled_at.replace(tzinfo=timezone.utc) == was
+    assert db.get(ScheduledPost, row.id).scheduled_at.replace(tzinfo=timezone.utc) == target
+
+
+# --------------------------------------------------------------------------- #
+# a batch is paced as one set
+# --------------------------------------------------------------------------- #
+#: Whole minutes, so an exact hour's shift lands exactly on the next post.
+_BASE = _at(60 * 24).replace(second=0, microsecond=0)
+_HOUR = timedelta(hours=1)
+
+
+def _series(db, user, connection, *offsets, **kw):
+    return [
+        _queued(db, user, connection, when=_BASE + offset, content=f"series {i}", **kw)
+        for i, offset in enumerate(offsets)
+    ]
+
+
+async def _move_to(rows, times):
+    return await _move([
+        {"scheduled_post_id": str(row.id), "scheduled_at": at.isoformat()}
+        for row, at in zip(rows, times)
+    ])
+
+
+def _times(db, ids):
+    db.expire_all()
+    return [db.get(ScheduledPost, i).scheduled_at.replace(tzinfo=timezone.utc) for i in ids]
+
+
+@pytest.mark.parametrize(
+    ("offsets", "shift"),
+    [((0, 1, 2), 1), ((0, 1, 2), -1), ((0, 24, 48, 72), 24)],
+    ids=["an-hour-later", "an-hour-earlier", "a-daily-series-by-a-day"],
+)
+async def test_a_batch_shift_moves_every_post(
+    db, fake_redis, solo, real_mcp_guards, offsets, shift
+):
+    user, connection, _grant = solo
+    rows = _series(db, user, connection, *(_HOUR * offset for offset in offsets))
+    ids = [row.id for row in rows]
+    later = [_BASE + _HOUR * (offset + shift) for offset in offsets]
+
+    body = await _move_to(rows, later)
+
+    assert (body["applied"], body["refused"]) == (len(rows), 0), body["results"]
+    assert _times(db, ids) == later
+    assert datetime.fromisoformat(body["results"][0]["previous_scheduled_at"]) == _BASE
+
+
+async def test_a_batch_swaps_two_posts(db, fake_redis, solo, real_mcp_guards):
+    user, connection, _grant = solo
+    rows = _series(db, user, connection, _HOUR * 0, _HOUR)
+    ids = [row.id for row in rows]
+
+    body = await _move_to(rows, [_BASE + _HOUR, _BASE])
+
+    assert body["applied"] == 2, body["results"]
+    assert _times(db, ids) == [_BASE + _HOUR, _BASE]
+
+
+async def test_a_post_that_stays_holds_its_place_against_the_batch(
+    db, fake_redis, solo, real_mcp_guards
+):
+    """The last of three is refused by a post outside the batch, so it stays, and
+    the two that would have landed on the row before them stay as well."""
+    user, connection, _grant = solo
+    rows = _series(db, user, connection, _HOUR * 0, _HOUR, _HOUR * 2)
+    _queued(db, user, connection, when=_BASE + _HOUR * 3, content="outside")
+    free = _queued(db, user, connection, when=_BASE + _HOUR * 6, content="free to go")
+    ids = [row.id for row in (*rows, free)]
+
+    body = await _move_to(
+        [*rows, free], [_BASE + _HOUR, _BASE + _HOUR * 2, _BASE + _HOUR * 3, _BASE + _HOUR * 7]
+    )
+
+    assert [line["ok"] for line in body["results"]] == [False, False, False, True]
+    assert {line["error"]["code"] for line in body["results"][:3]} == {"posting_too_often"}
+    assert _times(db, ids) == [_BASE, _BASE + _HOUR, _BASE + _HOUR * 2, _BASE + _HOUR * 7]
+
+
+async def test_two_moves_inside_the_gap_refuse_the_second(db, fake_redis, solo, real_mcp_guards):
+    user, connection, _grant = solo
+    rows = _series(db, user, connection, _HOUR * 0, _HOUR)
+    ids = [row.id for row in rows]
+    first = _BASE + _HOUR * 5
+
+    body = await _move_to(rows, [first, first + timedelta(minutes=5)])
+
+    assert [line["ok"] for line in body["results"]] == [True, False]
+    assert body["results"][1]["error"]["code"] == "posting_too_often"
+    assert _times(db, ids) == [first, _BASE + _HOUR]
+
+
+async def test_the_daily_cap_holds_across_a_batch(
+    db, fake_redis, solo, real_mcp_guards, monkeypatch
+):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "mcp_account_daily_cap", 3)
+    user, connection, _grant = solo
+    rows = _series(db, user, connection, _HOUR * 0, _HOUR)
+    ids = [row.id for row in rows]
+    day = _BASE + timedelta(days=5)
+    for i in range(2):
+        _queued(db, user, connection, when=day + _HOUR * i, content=f"that day {i}")
+
+    body = await _move_to(rows, [day + _HOUR * 2, day + _HOUR * 3])
+
+    assert [line["ok"] for line in body["results"]] == [True, False]
+    assert body["results"][1]["error"]["code"] == "daily_post_limit"
+    assert _times(db, ids) == [day + _HOUR * 2, _BASE + _HOUR]
+
+
+async def test_a_batch_of_replies_shifts_on_the_reply_floor(
+    db, fake_redis, solo, real_mcp_guards
+):
+    from app.mcp import reschedule_ops
+    from app.mcp.auth import resolve_caller
+
+    user, connection, _grant = solo
+    minute = timedelta(minutes=1)
+    rows = _series(db, user, connection, minute * 0, minute, minute * 2)
+    for row in rows:
+        row.post.reply_to_platform_post_id = "1750000000000000000"
+    db.commit()
+    moves = [reschedule_ops._Move(row, connection, _BASE + minute * (i + 1), [f"series {i}"])
+             for i, row in enumerate(rows)]
+
+    assert reschedule_ops._settle_pace(db, resolve_caller(), moves) == {}
+
+    moves[2].at = moves[1].at + timedelta(seconds=30)
+    refused = reschedule_ops._settle_pace(db, resolve_caller(), moves)
+    assert {exc.code for exc in refused.values()} == {"replying_too_often"}
+    # The third stays at its old time, so the second (moving there) stays too, and the first.
+    assert set(refused) == set(moves)
+
+
+async def test_a_row_changed_after_the_check_keeps_its_place_in_the_batch(
+    db, fake_redis, solo, real_mcp_guards
+):
+    """Its siblings are settled again around the time it has now: nothing lands on it."""
+    from app.mcp import reschedule_ops
+    from app.mcp.auth import resolve_caller
+
+    user, connection, _grant = solo
+    rows = _series(db, user, connection, _HOUR * 0, _HOUR, _HOUR * 5)
+    ids = [row.id for row in rows]
+    caller = resolve_caller()
+    entries = reschedule_ops.check_batch(db, caller, user, [
+        {"scheduled_post_id": row_id, "scheduled_at": at}
+        for row_id, at in zip(ids, (_BASE + _HOUR, _BASE + _HOUR * 2, _BASE + _HOUR * 6))
+    ])
+    assert all(isinstance(entry, dict) for entry in entries)
+    db.rollback()
+    db.get(ScheduledPost, ids[1]).scheduled_at = _BASE + _HOUR + timedelta(minutes=5)
+    db.commit()
+
+    first, second, third = reschedule_ops.apply_batch(db, caller, user, entries)
+
+    assert (first.code, second.code) == ("posting_too_often", "delivery_changed")
+    assert third["scheduled_at"]
+    assert _times(db, ids) == [
+        _BASE, _BASE + _HOUR + timedelta(minutes=5), _BASE + _HOUR * 6,
+    ]
+
+
+async def test_an_item_the_pace_refuses_does_not_set_the_batchs_account(
+    db, fake_redis, solo, real_mcp_guards
+):
+    """The account is that of the first item that passes everything, the pace
+    included, and another account's rows are never left out of the pace."""
+    user, connection, _grant = solo
+    other = make_x_connection(db, user, platform_user_id="2", platform_username="beta")
+    blocked = _queued(db, user, connection, when=_BASE, content="blocked")
+    _queued(db, user, connection, when=_BASE + _HOUR * 3, content="in its way")
+    moves = _queued(db, user, other, when=_BASE, content="moves")
+    late = _queued(db, user, connection, when=_BASE + _HOUR, content="too late")
+    ids = [row.id for row in (blocked, moves, late)]
+
+    body = await _move_to(
+        [blocked, moves, late], [_BASE + _HOUR * 3, _BASE + _HOUR * 3, _BASE + _HOUR * 8]
+    )
+
+    assert [line["ok"] for line in body["results"]] == [False, True, False]
+    assert body["results"][0]["error"]["code"] == "posting_too_often"
+    assert body["results"][2]["error"]["batch_handle"] == "beta"
+    assert _times(db, ids) == [_BASE, _BASE + _HOUR * 3, _BASE + _HOUR]

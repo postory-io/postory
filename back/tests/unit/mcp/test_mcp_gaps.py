@@ -182,6 +182,19 @@ async def test_a_range_with_no_draft_in_it_says_others_wait(db, fake_redis, one)
     merged = await list_scheduled(include=["drafts"], **ahead)
     assert len(merged["accounts"]) == 2 and merged["drafts"] == [] and merged["drafts_outside_range"] is True
 
+    # A draft inside the range is no reason to keep the other one quiet, before the range or after it.
+    inside = make_post(db, user, content="dated ahead", social_connection_id=connection.id,
+                       event_date=datetime.now(timezone.utc) + timedelta(days=5))
+    db.commit()
+    for page in (await list_scheduled(include=["drafts"], **ahead),
+                 await list_scheduled(include=["drafts"], connection_id=str(connection.id), **ahead)):
+        assert [d["id"] for d in page["drafts"]] == [str(inside.id)] and page["drafts_outside_range"] is True
+    before = await list_scheduled(include=["drafts"], connection_id=str(connection.id), **around)
+    assert len(before["drafts"]) == 1 and before["drafts_outside_range"] is True
+    both = {"since": around["since"], "until": ahead["until"]}
+    whole = await list_scheduled(include=["drafts"], connection_id=str(connection.id), **both)
+    assert len(whole["drafts"]) == 2 and "drafts_outside_range" not in whole
+
 
 # --------------------------------------------------------------------------- #
 # /api/v1

@@ -1,4 +1,4 @@
-"""Recreate in 1080p and Seedance 2.5 Draft: the upscalers' prices and bodies, fal's
+"""Recreate in 1080p: the upscalers' prices and bodies, fal's
 queue client read from its HTTP answers, the draft model's row, and the chat agent's upscale gate."""
 from __future__ import annotations
 
@@ -65,17 +65,6 @@ def test_upscaler_rows_are_known_by_model_id():
     assert upscaler_of("bytedance/seedance-2.6") is None
     assert model_label("black-forest-labs/flux-video-upscale") == "Flux Upscale"
     assert upscale.on_fal("fal-ai/bytedance-upscaler/standard") and not upscale.on_fal("black-forest-labs/flux-video-upscale")
-
-
-# --------------------------------------------------------------------------- Seedance 2.5 Draft
-
-
-def test_draft_row_is_480p_only_and_sent_as_seedance_2_5():
-    draft = get_model("bytedance/seedance-2.5-draft")
-    assert draft.resolutions == ("480p",)
-    assert "1080p" in draft.summary
-    body = generate.request_body(draft, prompt="a cat", aspect="9:16", seconds=4, resolution="480p", sound=True)
-    assert body["model"] == "bytedance/seedance-2.5"
 
 
 # --------------------------------------------------------------------------- fal's queue client

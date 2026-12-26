@@ -15,9 +15,9 @@ import { deliveryPartCount, isApprovedFrozen } from "@/lib/approvedDelivery"
 import { ApprovedDeliveryNotice } from "@/components/post/ApprovedDeliveryNotice"
 import { ReconnectAccountButton } from "@/components/post/ReconnectAccountButton"
 import { requiresReconnectForAutoPublish } from "@/components/post/scheduleAccountAvailability"
-import { isScheduleWrite, scheduleToIso } from "@/components/post/composerScheduleDiff"
-import { deliveryNoteMessage, scheduledFailureMessage } from "@/components/post/publishFailureMessage"
-import { deliveryStageMessage, nextPartAtMessage } from "@/components/post/publishing/threadWait"
+import { isScheduleWrite, isSentDelivery, scheduleToIso } from "@/components/post/composerScheduleDiff"
+import { deliveryNoteMessage, scheduledFailureMessage, stoppedPartwayMessage } from "@/components/post/publishFailureMessage"
+import { commentAtMessage, deliveryStageMessage, nextPartAtMessage } from "@/components/post/publishing/threadWait"
 import type { ConnectorResponse } from "@/types/connector"
 import type { ScheduledPost, ScheduledPostMode } from "@/types/scheduled-post"
 import type { AccountSchedule } from "@/components/post/accountSchedule"
@@ -32,8 +32,6 @@ interface ScheduleAccountRowProps {
   schedules: Record<string, AccountSchedule>
   existingRows?: Record<string, ScheduledPost>
   onToggleAccount: (id: string) => void
-  /** A delivery already out (or going out): the channel stays part of the post. */
-  locked?: boolean
   onUpdateSchedule: (id: string, field: "date" | "time", value: string) => void
   onPublishRow?: (id: string) => void
   onCancelRow?: (id: string) => void
@@ -54,7 +52,6 @@ export function ScheduleAccountRow({
   schedules,
   existingRows,
   onToggleAccount,
-  locked = false,
   onUpdateSchedule,
   onPublishRow,
   onCancelRow,
@@ -93,7 +90,8 @@ export function ScheduleAccountRow({
   const isRetrying = isPublishingStatus && (existing?.retryCount ?? 0) > 0
   const isReminderRow = existing?.mode === "reminder"
   // An upload the network takes over several runs: what it waits on now.
-  const stageMessage = !isPublishingStatus ? null
+  const stageMessage = !isPublishingStatus ? isPublishedStatus && existing?.nextPart ? commentAtMessage(intl, existing.nextPart)
+    : existing ? stoppedPartwayMessage(existing, intl.formatMessage) : null
     : existing?.nextPart ? nextPartAtMessage(intl, existing.nextPart)
       : deliveryStageMessage(intl, existing?.deliveryStage, connector.platform)
   // Went out, with something its owner should do (YouTube refused the cover).
@@ -111,6 +109,8 @@ export function ScheduleAccountRow({
 
   const todayStr = format(new Date(), "yyyy-MM-dd")
   const sch = schedules[connector.id]
+  // Already out and not picked again: nothing goes there. Picked, it goes out once more, and can be unticked back.
+  const isSent = isSentDelivery(existing, sch)
   const schIso = scheduleToIso(sch)
   const schDate = schIso ? new Date(schIso) : null
   // Instants, not strings: the backend sends "…:00Z" and this composer
@@ -140,20 +140,12 @@ export function ScheduleAccountRow({
   // freezing it made every other row unsaveable too. Only ARMING a new auto
   // delivery needs working credentials.
   const checkboxDisabled =
-    locked ||
-    (blockReconnect && !existing) ||
+    isPublishingStatus ||
+    (blockReconnect && (!existing || isSent)) ||
     isPublishNow ||
-    isCancellationRequested ||
     modeSelectionRequired
-  const disabledReason = locked
-    ? isPublishedStatus && existing?.platformDeleted
-      ? intl.formatMessage(
-        { id: "composer.channels.locked_deleted", defaultMessage: "Deleted from {platform} — it stays part of this post." },
-        { platform: platformName(connector.platform, "account") },
-      )
-      : isPublishedStatus && existing?.tiktokInbox
-      ? intl.formatMessage({ id: "composer.channels.locked_tiktok_inbox", defaultMessage: "Sent to your TikTok inbox — it stays part of this post." })
-      : intl.formatMessage({ id: "composer.channels.locked", defaultMessage: "Already published there — it stays part of this post." })
+  const disabledReason = isPublishingStatus && !isCancellationRequested
+    ? intl.formatMessage({ id: "composer.channels.state_publishing", defaultMessage: "Publishing now" })
     : modeSelectionRequired
     ? intl.formatMessage({ id: "schedule_row.disabled.mode_required", defaultMessage: "Choose Auto-publish or Remind to post before adding another channel." })
     : isCancellationRequested
@@ -161,7 +153,7 @@ export function ScheduleAccountRow({
       : isPublishNow
         ? intl.formatMessage({ id: "schedule_row.disabled.publish_now", defaultMessage: "This channel is selected under Publish now. Uncheck it there to schedule it instead." })
         : blockReconnect
-          ? isSelected
+          ? isSelected && !isSent
             ? intl.formatMessage({ id: "schedule_row.disabled.reconnect_to_change", defaultMessage: "Reconnect this channel before saving changes to its automatic schedule." })
             : intl.formatMessage({ id: "schedule_row.disabled.reconnect_to_auto", defaultMessage: "Reconnect this channel to auto-publish, or use Remind to post." })
           : null
@@ -183,7 +175,7 @@ export function ScheduleAccountRow({
     >
       <div
         className={cn(
-          "flex items-center gap-3 p-3 transition-colors",
+          "flex items-center gap-3 p-3 transition-colors max-sm:flex-wrap max-sm:gap-y-1",
           (blockReconnect || isPublishNow) && "bg-muted/30",
         )}
       >
@@ -196,13 +188,13 @@ export function ScheduleAccountRow({
                 : undefined}
               aria-describedby={checkboxDisabled ? disabledReasonId : undefined}
               className={
-                isPublishNow || blockReconnect || isCancellationRequested || modeSelectionRequired
+                isPublishNow || blockReconnect || isPublishingStatus || modeSelectionRequired
                   ? "inline-flex"
                   : "contents"
               }
             >
               <Checkbox
-                checked={isSelected && !isPublishNow}
+                checked={isSelected && !isPublishNow && !isSent}
                 disabled={checkboxDisabled}
                 aria-label={intl.formatMessage({ id: "schedule_row.schedule_account", defaultMessage: "Schedule {handle}" }, { handle })}
                 aria-describedby={checkboxDisabled ? disabledReasonId : undefined}
@@ -275,7 +267,7 @@ export function ScheduleAccountRow({
         {existing && (
           // Labelled, never bare icons (▷ and ⊘ read as nothing);
           // the tooltip says the longer sense. The handle truncates, never these.
-          <div className="flex shrink-0 items-center gap-0.5">
+          <div className="flex shrink-0 items-center gap-0.5 max-sm:basis-full max-sm:justify-end">
             {/* An unticked row is dropped by the next save:
                 no Post now on a delivery that save deletes. */}
             {(isPending || isReminded || isFailed) && isSelected && onPublishRow && (
@@ -420,7 +412,7 @@ export function ScheduleAccountRow({
             </p>
           )}
 
-          {blockReconnect && !!existing && (
+          {blockReconnect && !!existing && !isSent && (
             <p className="text-[11px] text-muted-foreground">
               {intl.formatMessage({ id: "schedule_row.reconnect_to_change_delivery", defaultMessage: "Reconnect to change this delivery. Unchecking it drops it on save." })}
             </p>

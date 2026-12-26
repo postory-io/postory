@@ -122,9 +122,54 @@ function publishFailureReason(code: string | null, platform: string, intl: IntlS
   }
 }
 
+/**
+ * Why a comment added to a live post did not go out (`comment`, the back's `_comment_reason`): the post is
+ * out, so no sentence may read as its failure. Null: the reason names the channel alone and stands for both.
+ */
+function commentFailureReason(code: string | null, platform: string, intl: IntlShape): string | null {
+  switch (code) {
+    case "auth":
+    case "x_reauth_required":
+    case "reply_permission":
+    case "connection_missing":
+    case "account_restricted":
+    case "retries_exhausted":
+      return null;
+    case "client_error":
+      return intl.formatMessage({ id: "notifications.copy.post_failed.reason.client_error_comment", defaultMessage: "{platform} rejected this comment. Check its text." }, { platform });
+    case "rate_limited":
+      return intl.formatMessage({ id: "notifications.copy.post_failed.reason.rate_limited_comment", defaultMessage: "{platform}'s posting limit was reached. Wait a while before you add it again." }, { platform });
+    case "ai_app_not_authorized":
+    case "ai_app_revoked":
+      return intl.formatMessage({ id: "notifications.copy.post_failed.reason.ai_app_comment", defaultMessage: "The AI agent that added this comment may no longer publish." });
+    case "channel_paused":
+      return intl.formatMessage({ id: "notifications.copy.post_failed.reason.channel_paused_comment", defaultMessage: "This channel was paused when the comment was due." });
+    case "outcome_unconfirmed":
+      return intl.formatMessage({ id: "notifications.copy.post_failed.reason.outcome_unconfirmed_comment", defaultMessage: "{platform} didn't confirm whether the comment went out. Check the post there before you add it again." }, { platform });
+    default:
+      return intl.formatMessage({ id: "notifications.copy.post_failed.reason.unknown_comment", defaultMessage: "The comment didn't go out." });
+  }
+}
+
+/** A comment added to a post that went out, and did not itself. */
+function commentFailed(p: Params, platform: string, intl: IntlShape): NotificationCopy {
+  const handle = account(p);
+  const code = str(p.failure_code);
+  const reason = commentFailureReason(code, platform, intl) ?? publishFailureReason(code, platform, intl);
+  return {
+    title: handle
+      ? intl.formatMessage({ id: "notifications.copy.post_failed.title_comment_handle", defaultMessage: "Your comment under a post on {handle} ({platform}) wasn't sent" }, { handle, platform })
+      : intl.formatMessage({ id: "notifications.copy.post_failed.title_comment", defaultMessage: "Your comment under a post on {platform} wasn't sent" }, { platform }),
+    body: `${reason} ${p.fix === "reconnect"
+      ? intl.formatMessage({ id: "notifications.copy.post_failed.fix_comment_reconnect", defaultMessage: "The post itself is live. Reconnect the channel, then add the comment again." })
+      : intl.formatMessage({ id: "notifications.copy.post_failed.fix_comment", defaultMessage: "The post itself is live. You can add the comment again from its menu." })}`,
+  };
+}
+
 function postFailed(p: Params, intl: IntlShape): NotificationCopy | null {
   const platform = str(p.platform);
   if (!platform) return null;
+  if (p.comment === true) return commentFailed(p, platform, intl);
   const handle = account(p);
   // A reply is named one, to whom it answered (the back's `reply`, from the post's reply target).
   const replyTo = account({ handle: p.reply_to, handle_prefix: p.handle_prefix });
@@ -357,6 +402,12 @@ export function notificationCopy(n: Notification, intl: IntlShape): Notification
         body: intl.formatMessage({ id: "notifications.copy.feed_paused.failing_body", defaultMessage: "Postory could not read this feed several times in a row. Check the address, then turn it back on." }),
       };
     }
+    case "repeat_paused":
+      // A repeating post's copy got no delivery (back/app/services/posts/repeat.py).
+      return {
+        title: intl.formatMessage({ id: "notifications.copy.repeat_paused.title", defaultMessage: "A repeating post is paused" }),
+        body: intl.formatMessage({ id: "notifications.copy.repeat_paused.body", defaultMessage: "Its next copy could not be scheduled and is waiting as a draft. Schedule or delete it to continue." }),
+      };
     default:
       return null;
   }

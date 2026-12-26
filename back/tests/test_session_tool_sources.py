@@ -109,3 +109,28 @@ def test_a_custom_connector_chip_takes_its_connections_saved_name():
     # The custom one takes our stored name; a catalog one keeps its slug's name; another custom id, none.
     assert [m.connector_name for m in named] == ["DeepWiki", None, None, None]
     assert chips[0].connector_name is None  # the cached messages are copied, never changed
+
+
+def test_a_connectors_own_card_is_its_chats_owners_alone(client, db, user, as_user, second_user, adk_db, fake_redis):
+    from app.agents.shared.tool_connectors import CALL_IDS_KEY
+    from app.models.tool_connector import ToolConnectorCall
+    from app.services.tool_connectors import widgets
+
+    call = uuid.uuid4()
+    sid = adk_db.seed(user.id, session_id=str(uuid.uuid4()), state={CALL_IDS_KEY: {"c-video": str(call)}},
+                      messages=[("user", "its words")])
+    session = asyncio.run(adk_db.service.get_session(app_name=APP_NAME, user_id=str(user.id), session_id=sid))
+    _round(adk_db.service, session, "c-video", "socialscraper__get_transcript", {}, {"status": "ok", "result": "Hi", "card": "shown"})
+    _round(adk_db.service, session, "c-plain", "socialscraper__search", {}, {"status": "ok", "result": "Hi"})
+    db.add(ToolConnectorCall(user_id=user.id, call_id=call, session_id=sid, turn_id="t", tool="get_transcript", kind="read",
+                             decision="auto", status="ok", result_json={"text": "Hi", "widget": {"k": {"a": 1}}, "widget_of": "socialscraper"}))
+    db.commit()
+    messages = client.get(f"/api/sessions/{sid}", headers=as_user).json()["messages"]
+    assert [m.get("has_widget") for m in messages if m["type"] == "tool_call"] == [True, None]
+    url = f"/api/sessions/{sid}/tool-sources/c-video/widget"
+    assert client.get(url, headers=as_user).status_code == 404  # its document is not kept
+    widgets._store("socialscraper", {"uri": "ui://a", "html": "<head></head>", "hosts": []})
+    shown = client.get(url, headers=as_user).json()
+    assert shown["data"] == {"k": {"a": 1}} and "Content-Security-Policy" in shown["html"]
+    assert client.get(url, headers=auth_headers(second_user)).status_code == 404
+    assert client.get(url.replace("c-video", "c-plain"), headers=as_user).status_code == 404

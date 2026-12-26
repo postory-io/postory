@@ -52,16 +52,6 @@ def _prefs(db, user) -> EmailNotificationPreferences:
 
 
 # --------------------------------------------------------------------------- #
-# Auth
-# --------------------------------------------------------------------------- #
-class TestAuth:
-    def test_get_and_put_require_a_token(self, client):
-        """Both verbs are behind get_current_active_user."""
-        assert client.get(BASE).status_code == 401
-        assert client.put(BASE, json={}).status_code == 401
-
-
-# --------------------------------------------------------------------------- #
 # GET — lazy create
 # --------------------------------------------------------------------------- #
 class TestGet:

@@ -1,4 +1,4 @@
-"""HTTP adapters for Studio post shadows, saved drafts and customization."""
+"""HTTP adapters for Studio post shadows and saved drafts."""
 
 from typing import Annotated
 
@@ -8,12 +8,11 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_active_user
 from app.database import get_db
 from app.models.user import User
-from app.schemas.post import CreatePostFromSessionRequest, CustomizePostRequest
-from app.schemas.session import CreateSessionResponse
+from app.schemas.post import CreatePostFromSessionRequest
 from app.schemas.session_post import CreateSessionShadowRequest
 from app.services.adk_session import session_exists
 from app.services.session_edit_lease import async_session_edit_lease
-from app.services.sessions import post_shadow_create, post_from_session, post_customize
+from app.services.sessions import post_shadow_create, post_from_session
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
 CurrentUser = Annotated[User, Depends(get_current_active_user)]
@@ -60,13 +59,3 @@ async def create_post_from_session(
 ) -> dict:
     """Save a session post as its draft (once; a later save updates that draft)."""
     return await post_from_session.create_post_from_session(data, current_user, db, edit_lease_token)
-
-
-@router.post("/customize", response_model=CreateSessionResponse)
-async def customize_post(
-    data: CustomizePostRequest,
-    current_user: CurrentUser,
-    db: DbSession,
-) -> CreateSessionResponse:
-    """Create a new session from a post with the content pre-loaded."""
-    return await post_customize.customize_post(data, current_user, db)

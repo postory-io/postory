@@ -77,17 +77,6 @@ def test_later_publish_now_success_on_same_account_archives(db):
     assert post.status == "archived"
 
 
-def test_publish_now_success_reconciles_a_scheduled_post(db):
-    user, a, _b, post, _failed = _failed_on_a(db)
-    make_publish_task(db, user, post=post, connection=a, status="success",
-                      created_at=T0 + timedelta(hours=1))
-    db.commit()
-
-    assert reconcile_post_scheduled_status(db, post.id) is True
-    db.refresh(post)
-    assert post.status == "archived"
-
-
 def test_published_on_another_account_only_keeps_it_scheduled(db):
     user, a, b, post, failed = _failed_on_a(db)
     _published_row(db, user, post, b, T0 + timedelta(hours=2))
@@ -379,45 +368,6 @@ def test_a_stamp_older_than_a_retime_never_backdates_the_attempt(db):
     assert superseded_ids(db, [row]) == set()
 
 
-def test_the_scheduler_claim_stamps_the_attempt(db, monkeypatch):
-    from app.config import settings
-    from app.tasks import scheduler as scheduler_mod
-
-    class _Lock:
-        def acquire(self, blocking=False):
-            return True
-
-        def release(self):
-            return None
-
-    class _Redis:
-        def lock(self, *args, **kwargs):
-            return _Lock()
-
-    monkeypatch.setattr(settings, "publisher_enabled", True, raising=False)
-    monkeypatch.setattr(scheduler_mod, "get_redis", lambda: _Redis())
-    dispatched = _no_dispatch(monkeypatch)
-    user = _funded(db)
-    from tests.factories import make_threads_connection
-
-    conn = make_threads_connection(db, user)
-    post = make_post(db, user, status="scheduled")
-    due = make_scheduled_post(db, user, post, conn, status="pending", mode="auto",
-                              scheduled_at=datetime.now(timezone.utc) - timedelta(minutes=5))
-    db.commit()
-    before = datetime.now(timezone.utc) - timedelta(seconds=5)
-
-    scheduler_mod.check_due_posts()
-
-    assert str(due.id) in dispatched
-    db.expire_all()
-    from app.models.scheduled_post import ScheduledPost
-
-    row = db.get(ScheduledPost, due.id)
-    assert row.status == "publishing"
-    assert row.attempted_at is not None and row.attempted_at >= before
-
-
 # ─── round 2: a direct publish's moments are its attempt and its delivery ──
 # A batch retry re-arms the failed ``publish_tasks`` row in place: ``created_at``
 # stays (the per-cycle meter), ``attempt_started_at`` moves, and the success
@@ -448,6 +398,8 @@ def test_a_retried_direct_publish_that_succeeded_supersedes_a_failure_between(db
     assert is_superseded(db, failed) is True
     assert superseded_ids(db, [failed]) == {failed.id}
     assert reconcile_post_scheduled_status(db, post.id) is True
+    db.refresh(post)
+    assert post.status == "archived"
 
 
 def test_a_direct_failure_retried_after_a_scheduled_delivery_stays_live(db):

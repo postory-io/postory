@@ -85,6 +85,8 @@
 }
 .sp-quiet:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .sp-quiet:disabled { opacity: .5; }
+/* a finger: Skip and Undo stand right beside the row they skip */
+@media (pointer: coarse) { .sp-row-main, .sp-quiet { min-height: 44px; } .sp-quiet { min-width: 44px; } }
 
 /* the next step: the one card, its poster on the dark mat and its one button */
 .sp-next {

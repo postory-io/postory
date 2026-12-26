@@ -18,9 +18,6 @@ class PlanTier(str, Enum):
     TRIAL = "trial"
 
 
-CREDIT_COST_CHAT = 0.0
-CREDIT_COST_FIRST_POST = 0.0
-CREDIT_COST_MORE_POST = 0.0
 CREDIT_COST_LINK = 0.0
 CREDIT_COST_WEB_SEARCH = 0.0
 CREDIT_COST_PHOTO_READ = 0.0
@@ -131,9 +128,10 @@ def turn_total(parts: Optional[Mapping[str, Any]] = None) -> float:
 def credit_costs() -> dict:
     """What each act costs, for the API clients that read it."""
     return {
-        "chat": CREDIT_COST_CHAT,
-        "first_post": CREDIT_COST_FIRST_POST,
-        "more_post": CREDIT_COST_MORE_POST,
+        "chat": 0.0,
+        "first_post": 0.0,
+        "more_post": 0.0,
+        "chat_models": [],
         "link": CREDIT_COST_LINK,
         "web_search": CREDIT_COST_WEB_SEARCH,
         "photo_read": CREDIT_COST_PHOTO_READ,

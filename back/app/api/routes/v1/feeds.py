@@ -124,8 +124,8 @@ async def preview_feed(caller: ApiCaller, body: PreviewFeedBody) -> Response:
 )
 async def create_feed(request: Request, caller: ApiCaller, body: CreateFeedBody) -> Response:
     """Follow a feed. Its current items are marked seen; Postory checks it hourly
-    and each newer article becomes one Studio draft[$, 17 credits each (a
-    post and its link read)$], at most 3 an hour per feed[$ (out of credits, it pauses)$]. 20 an hour.
+    and each newer article becomes one Studio draft[$, 17 credits each on Claude Sonnet, 14 on Gemini 4 Hydrogen
+    (a post and its link read; by your default text model)$], at most 3 an hour per feed[$ (out of credits, it pauses)$]. 20 an hour.
     Already followed: `409 feed_exists` with the feed's `feed_id`; 10 feeds
     already: `409 feed_limit`; not a readable feed: `422 feed_unreadable`."""
 
@@ -147,7 +147,7 @@ async def get_feed(caller: ApiCaller, feed_id: FeedId) -> Response:
 )
 async def update_feed(caller: ApiCaller, feed_id: FeedId, body: UpdateFeedBody) -> Response:
     """Change a feed's accounts, mode or name, or turn it off or on. Turning it on
-    reads it now: new articles become drafts[$, 17 credits each$]."""
+    reads it now: new articles become drafts[$, 17 credits each on Claude Sonnet, 14 on Gemini 4 Hydrogen$]."""
     return await invoke("update_feed", caller, feed_id=feed_id, **body.model_dump(exclude_none=True))
 
 

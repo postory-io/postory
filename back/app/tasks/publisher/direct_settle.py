@@ -128,7 +128,8 @@ def abandon_transfer(db, row, task_id=None) -> dict:
     (``async_delivery.cancel_abandons``: YouTube's before its upload session, so
     the network made nothing). ``publish_tasks`` has no 'cancelled': the row fails
     with the ``cancelled`` code, its slot released, nothing charged and no
-    failure alert. The caller holds the delivery lock (``chain.lock_row``)."""
+    failure alert, and dismissed: the user's own stop is no failure waiting on
+    them (the Failed tab, the "failed publishes" badge). The caller holds the delivery lock (``chain.lock_row``)."""
     from app.services import publish_failure_codes as failure_codes
     from app.services.task_redis import clear_publish_task, set_publish_result
 
@@ -138,6 +139,7 @@ def abandon_transfer(db, row, task_id=None) -> dict:
     row.next_part_at = None
     row.continuation_claimed_at = None
     row.continuation_attempts = 0
+    row.dismissed_at = datetime.now(timezone.utc)
     db.commit()
     logger.info("Publish task %s: cancel abandoned its transfer", row.id)
     record_publish_task_outcome(db, row.id, "failed", error, failure_code=failure_codes.CANCELLED)

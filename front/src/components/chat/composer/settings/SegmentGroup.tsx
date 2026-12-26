@@ -295,8 +295,8 @@ function SegmentTrack({
               variant === "tile"
                 ? "min-h-14 flex-col gap-1 px-1 py-2"
                 : list
-                  ? cn("min-h-9 flex-col gap-0.5 py-1.5 pr-3", option.icon ? "min-h-12 pl-12.5" : "pl-3")
-                  : cn("min-h-8 gap-1.5 px-1 py-1", option.hint && "flex-col gap-0.5"),
+                  ? cn("min-h-9 flex-col gap-0.5 py-1.5 pr-3", option.icon ? "min-h-12 pl-12.5" : "pl-3 pointer-coarse:min-h-11")
+                  : cn("min-h-8 gap-1.5 px-1 py-1 pointer-coarse:min-h-10", option.hint && "flex-col gap-0.5"),
               // The track: the chosen segment a brighter fill, the rest transparent and muted.
               on ? "bg-seg-on text-ink shadow-seg-on" : "text-dim enabled:hover:bg-glass-hover enabled:hover:text-ink",
             )}

@@ -187,7 +187,7 @@ export function NotificationItem({
                 // translations ("…") and the account/platform on
                 // phones (no hover hint on touch). The /notifications page
                 // shows the whole title.
-                variant === "compact" ? "line-clamp-2" : "break-words",
+                "break-words", variant === "compact" && "line-clamp-2",
                 isUnread ? "font-medium" : "text-muted-foreground"
               )}
             >
@@ -209,9 +209,8 @@ export function NotificationItem({
             <p
               className={cn(
                 "mt-0.5 text-xs text-muted-foreground",
-                variant === "compact"
-                  ? "line-clamp-2"
-                  : "break-words"
+                "break-words",
+                variant === "compact" && "line-clamp-2"
               )}
             >
               {v.body}
@@ -225,7 +224,7 @@ export function NotificationItem({
             data-href={v.secondary.href}
             data-external={v.secondary.external ? "true" : undefined}
             onClick={handleSecondaryClick}
-            className="mt-1 text-xs font-medium text-foreground underline underline-offset-2 hover:text-spot-text"
+            className="tap-target mt-1 text-xs font-medium text-foreground underline underline-offset-2 hover:text-spot-text"
           >
             {v.secondary.label}
           </button>

@@ -15,7 +15,6 @@ from app.agents.graph.pipeline.dispatch import run_one_post
 from app.agents.graph.pipeline.fit_facts import FIT_KEY, keep_fit, text_digest
 from app.agents.graph.pipeline.planner import normalize_plan
 from app.agents.graph.pipeline.schemas import PostPlan
-from app.agents.graph.pipeline.writers import SHORTFALL_RULES
 from tests.support.fakes.graph import FakeCtx
 from tests.unit.agents.test_char_limit_fit import (  # noqa: F401  (its autouse fixtures)
     WRITER_SLUG,
@@ -53,9 +52,7 @@ async def test_a_written_post_with_a_shortfall_keeps_it_through_run_one_post():
     assert "note" not in post[FIT_KEY] and "cut" not in post[FIT_KEY]
 
 
-def test_the_writer_and_the_thread_brief_name_the_fixed_count_shortfall():
-    # The thread brief names it, only when the count is fixed; the writer's shortfall rule defers to it.
-    assert "unless the brief names it so" in SHORTFALL_RULES
+def test_the_thread_brief_names_the_shortfall_only_when_the_count_is_fixed():
     state = _state("a thread of exactly 2 parts listing all 50 US states")
     fixed = build_brief(state, normalize_plan(state, PostPlan(brief="50 states", is_thread=True, thread_parts=2)),
                         0, 1, "English", "", "", "", "")

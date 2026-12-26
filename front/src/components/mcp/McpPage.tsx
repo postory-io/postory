@@ -49,7 +49,7 @@ export function McpPage({ introLoop }: { introLoop?: LoopMedia }) {
     takeFocus.current = true;
     changeTab("connect");
   };
-  const trigger = "min-w-0 whitespace-normal px-2 text-center text-xs leading-tight sm:whitespace-nowrap sm:px-3 sm:text-sm";
+  const trigger = "min-w-0 whitespace-normal px-2 text-center text-xs leading-tight sm:whitespace-nowrap sm:px-3 sm:text-sm pointer-coarse:min-h-10";
 
   return (
     <SettingsSection

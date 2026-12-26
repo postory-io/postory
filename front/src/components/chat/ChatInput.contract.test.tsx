@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ReferenceDataContext } from "@/contexts/ReferenceDataContext";
@@ -52,20 +53,6 @@ describe.each([false, true])("controlled composer (simple=%s)", (simple) => {
     await waitFor(() => expect(input).toHaveValue("A controlled request"));
   });
 
-  it("keeps the text when the host sends nothing (a refused Recreate select, R2-18)", async () => {
-    const user = userEvent.setup();
-    const onSubmit = vi.fn<NonNullable<ChatInputProps["onSubmit"]>>(async () => false);
-    mount({ simple, hideModelDropdown: true, onSubmit });
-    const input = await screen.findByTestId("chat-composer");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Send message" })).toBeEnabled());
-
-    await user.click(input);
-    await user.keyboard("{Enter}");
-
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
-    await waitFor(() => expect(input).toHaveValue("A controlled request"));
-  });
-
   it("routes Stop to the host without submitting", async () => {
     const user = userEvent.setup();
     const onStop = vi.fn();
@@ -90,5 +77,41 @@ describe.each([false, true])("controlled composer (simple=%s)", (simple) => {
     expect(access.planFirst).toHaveBeenCalledTimes(2);
     expect(onSubmit).not.toHaveBeenCalled();
     expect(input).toHaveValue("A controlled request about tea");
+  });
+});
+
+describe("a controlled composer whose send did not go", () => {
+  it("keeps the text when the host sends nothing (a refused Recreate select, R2-18)", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<NonNullable<ChatInputProps["onSubmit"]>>(async () => false);
+    mount({ simple: true, hideModelDropdown: true, onSubmit });
+    const input = await screen.findByTestId("chat-composer");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send message" })).toBeEnabled());
+
+    await user.click(input);
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    await waitFor(() => expect(input).toHaveValue("A controlled request"));
+  });
+
+  it.each([
+    ["fails", (reject: (err: Error) => void) => reject(new Error("offline"))],
+    ["is refused by the host", (_reject: (err: Error) => void, resolve: (sent: false) => void) => resolve(false)],
+  ])("keeps words typed while the send is out when it %s", async (_, end) => {
+    const user = userEvent.setup();
+    let finish: () => void = () => {};
+    const onSubmit = vi.fn<NonNullable<ChatInputProps["onSubmit"]>>(() => new Promise<boolean>((resolve, reject) => { finish = () => end(reject, resolve); }));
+    mount({ simple: true, hideModelDropdown: true, onSubmit });
+    const input = await screen.findByTestId("chat-composer");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send message" })).toBeEnabled());
+
+    await user.click(input);
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(input).toHaveValue(""));
+    await user.type(input, "and one more thing");
+    await act(async () => finish());
+
+    await waitFor(() => expect(input).toHaveValue("A controlled request\nand one more thing"));
   });
 });

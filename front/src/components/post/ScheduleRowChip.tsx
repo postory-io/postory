@@ -30,7 +30,7 @@ import type { ScheduledPost } from "@/types/scheduled-post"
 
 import { scheduledFailureMessage, stoppedPartwayMessage } from "./publishFailureMessage"
 import { partCountFor, rowHoldReason } from "./scheduleRowInsight"
-import { deliveryStageMessage, nextPartAtMessage } from "./publishing/threadWait"
+import { commentAtMessage, deliveryStageMessage, nextPartAtMessage } from "./publishing/threadWait"
 import { apiErrorText } from "@/lib/apiErrorText"
 import { ApiError } from "@/services/apiError"
 import { Hint } from "@/components/ui/tooltip"
@@ -204,7 +204,7 @@ export function ScheduleRowChip({
   // A stop asked for while it was already publishing says so; else an upload
   // the network takes over several runs says what it waits on now.
   const stageMessage = row.status !== "publishing"
-    ? null
+    ? row.status === "published" && row.nextPart ? commentAtMessage(intl, row.nextPart) : null
     : row.cancelRequestedAt
       ? intl.formatMessage({ id: "schedule_row.cancellation_requested", defaultMessage: "Cancellation requested. Publishing was already in progress, so this post may still go live." })
       : row.nextPart

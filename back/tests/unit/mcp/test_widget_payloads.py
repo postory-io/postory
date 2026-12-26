@@ -512,7 +512,7 @@ def test_the_reply_plan_card_carries_the_batch_price():
 
     chat = P.build_payload("answer_replies", fr.answer_plan_body(approval=False), {})
     assert chat["credits_total"] == 6 and chat["deliveries"] == 2
-    assert chat["approval_required"] is False and chat["approval_status"] == "needs_chat_yes"
+    assert chat["approval_required"] is False and chat["approval_status"] == "not_required"
     body = fr.answer_plan_body(approval=False)
     for bad in (True, "6", -1, 10**9, float("nan")):
         body["cost"] = {"deliveries": 2, "credits_total": bad}

@@ -24,7 +24,6 @@ from google.adk.workflow import DEFAULT_ROUTE
 from google.adk.models.lite_llm import LiteLlm
 
 from app.agents.graph.consultant import (
-    CONSULTANT_MODEL,
     CONSULTANT_STATIC_INSTRUCTION,
     consultant_instruction,
 )
@@ -53,13 +52,16 @@ from app.agents.graph.routing import ASSIST_ROUTE, INTENTS
 from app.agents.shared.event_authors import INTENT_ROUTER_NAME
 from app.agents.graph.intent_router import ROUTES, create_intent_router
 from app.agents.graph.route_decision import RouteDecision
-from app.agents.shared.constants import CHAT_AGENT_EFFORT, CHAT_AGENT_MODEL
+from app.agents.shared.constants import CHAT_AGENT_MODEL
 from app.agents.graph.workflow import build_root_workflow, is_internal_graph_author
 from app.agents.shared.constants import FAST_MODEL, FAST_MODEL_EFFORT
 from app.agents.model_config import get_model_for_agent
 from app import edition
 from app.services.llm.openrouter import openrouter_claude_id
 from tests.factories.graph_wiring import api_name_for, seed_model_configs
+
+#: The chat's graph runs on a catalogue row.
+pytestmark = pytest.mark.usefixtures("model_rows")
 
 
 
@@ -181,11 +183,13 @@ def test_root_dispatches_to_its_one_named_sub_workflow():
     assert arms["POSTS"].name == POSTS_WORKFLOW_NAME == "posts_wf"
 
 
-def test_a_picked_model_never_reaches_the_chat_agents(monkeypatch):
-    """The session's picked model drives the writers alone: the Post assistant,
-    studio_reply and the router run on the chat's agent model (Gemini Helium),
+def test_the_turns_model_runs_the_agents_that_talk_and_no_other(monkeypatch):
+    """The picked model runs the Post assistant and studio_reply too, at its
+    row's effort; the router stays on the chat's background model (Gemini Helium), low,
     the planners on the fast model."""
-    seed_model_configs(monkeypatch, {"opus": "anthropic"})
+    from tests.test_graph_model_config import seed_model_configs as seed_rows
+
+    seed_rows(monkeypatch, {"opus": ("openai", "gpt-x", "medium")})
     root = build_root_workflow(consultant_slug="opus")
     arms = _dispatch_dicts(root)["domain_entry"]
 
@@ -196,10 +200,8 @@ def test_a_picked_model_never_reaches_the_chat_agents(monkeypatch):
     for name in ("consultant", STUDIO_REPLY_NAME, INTENT_ROUTER_NAME, POST_PLANNER_NAME):
         assert isinstance(posts_nodes[name].model, LiteLlm)
         assert posts_nodes[name].model.model == (
-            fast_route if name == POST_PLANNER_NAME else CHAT_AGENT_MODEL)
-    # Helium at medium for the assistant and studio_reply, low for the router.
-    for name, effort in (("consultant", CHAT_AGENT_EFFORT), (STUDIO_REPLY_NAME, CHAT_AGENT_EFFORT),
-                         (INTENT_ROUTER_NAME, "low")):
+            {POST_PLANNER_NAME: fast_route, INTENT_ROUTER_NAME: CHAT_AGENT_MODEL}.get(name, "openrouter/openai/gpt-x"))
+    for name, effort in (("consultant", "medium"), (STUDIO_REPLY_NAME, "medium"), (INTENT_ROUTER_NAME, "low")):
         assert posts_nodes[name].model._additional_args["extra_body"]["reasoning"]["effort"] == effort
 
 

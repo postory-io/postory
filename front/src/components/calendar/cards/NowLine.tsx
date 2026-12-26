@@ -16,13 +16,15 @@ interface Props {
   active?: boolean;
   /** Show the current time in the hour gutter to the left of the line. */
   showMarker?: boolean;
+  /** The time alone, for an hour gutter that stays in view while the days scroll past it. */
+  markerOnly?: boolean;
 }
 
 /**
  * Self-contained "current time" indicator. Owns its own `now` state and ticks
  * every minute, so the parent timeline does not re-render for the marker.
  */
-export function NowLine({ hour, active = true, showMarker = true }: Props) {
+export function NowLine({ hour, active = true, showMarker = true, markerOnly = false }: Props) {
   const intl = useIntl();
   const [now, setNow] = useState(() => new Date());
 
@@ -37,6 +39,15 @@ export function NowLine({ hour, active = true, showMarker = true }: Props) {
 
   const minutePct = (now.getMinutes() / 60) * 100;
 
+  const marker = "w-[50px] -translate-y-1/2 whitespace-nowrap rounded-md bg-spot-text px-0.5 py-0.5 text-center font-sans text-[10px] font-medium leading-4 tracking-tight tabular-nums text-background";
+  if (markerOnly) {
+    return (
+      <span className={`pointer-events-none absolute right-0 mt-1 ${marker}`} style={{ top: `${minutePct}%` }}>
+        {formatClockAt(now, intl.locale)}
+      </span>
+    );
+  }
+
   return (
     <div
       className="pointer-events-none absolute -left-px right-0 z-10"
@@ -44,7 +55,7 @@ export function NowLine({ hour, active = true, showMarker = true }: Props) {
     >
       <div className="relative flex h-2 items-center">
         {showMarker && (
-          <span className="absolute right-full top-1/2 w-[50px] -translate-y-1/2 whitespace-nowrap rounded-md bg-spot-text px-0.5 py-0.5 text-center font-sans text-[10px] font-medium leading-4 tracking-tight tabular-nums text-background">
+          <span className={`absolute right-full top-1/2 ${marker}`}>
             {formatClockAt(now, intl.locale)}
           </span>
         )}

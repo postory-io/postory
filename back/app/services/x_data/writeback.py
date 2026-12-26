@@ -428,8 +428,7 @@ def _media_for_parts(
 def _media_fields(rows: list) -> dict:
     """The archive's three media columns for one part's attachments.
 
-    ``media_type`` follows the tweet parser's own ladder
-    (``x_connector_tweet_parser``): a video wins, then several images is a
+    ``media_type`` follows the X readers' own ladder: a video wins, then several images is a
     carousel, then one image, else TEXT. ``video_urls`` stays separate from
     ``media_urls`` because every consumer renders the latter in an ``<img>``.
     """

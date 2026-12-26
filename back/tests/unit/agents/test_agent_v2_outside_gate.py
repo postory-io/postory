@@ -26,6 +26,7 @@ from app.agents.graph.agent_v2.apply_tool import BATCH_KEY, apply_actions
 from app.agents.graph.agent_v2.tools import get_my_settings, read_link
 from app.agents.graph.pipeline import context as link_context
 from app.agents.shared import outside_text, tool_connectors as tc
+from app.agents.shared.connected_accounts import CONNECTED_ACCOUNTS_KEY
 from app.agents.shared.constants import ACTION_CARDS_LOG_KEY, TURN_OFFER_ID_KEY, TURN_RECORD_KEY
 from app.agents.tools import tool_connectors_toolset as ts
 from tests.support.fakes.graph import FakeCtx, text_event
@@ -149,6 +150,8 @@ GATED = [
     {"kind": "share", "op": "review", "target": "1"},
     {"kind": "auto_plug", "target": "1", "min_likes": 10, "reply": "Buy here"},
     {"kind": "feed", "op": "create", "url": "https://example.com/feed.xml"},
+    {"kind": "posting_times", "finisher_text": "Follow me"},
+    {"kind": "posting_times", "finisher_on": True},
 ]
 CLOUD = [{"kind": "renewal", "renewal": "plan", "on": True},
          {"kind": "support", "op": "support", "message": "Please refund"}]
@@ -159,6 +162,8 @@ FREE = [
     {"kind": "schedule", "op": "duplicate", "targets": ["1"]},
     {"kind": "repeat", "target": "1", "every": "stop"},
     {"kind": "manage", "op": "save_draft", "targets": ["1"]},
+    {"kind": "posting_times", "add": [{"days": "mon", "time": "09:00"}]},
+    {"kind": "posting_times", "finisher_on": False, "finisher_text": "", "finisher_min_parts": 3},
 ]
 
 
@@ -209,6 +214,18 @@ def test_a_create_that_schedules_itself_after_a_read_keeps_its_placing_for_the_c
          "at_zone": ""}]
     drafts = {"kind": "create", "brief": "x", "place": {"where": "drafts"}}
     assert click_gate.held_numbers(state, _actions(drafts), "inv1") == ([], [])
+
+
+@pytest.mark.parametrize("posts, times, placed", [
+    (2, 3, [["id:n1"], ["id:n2"]]),    # one writer failed: Monday and Tuesday, never both on Monday
+    (3, 2, [["id:n1"], ["id:n2"]]),    # the third stays on the board
+    (2, 1, [["id:n1", "id:n2"]]),      # one time for all, as asked
+])
+def test_a_held_placing_gives_each_post_its_own_time(posts, times, placed):
+    at = [f"2026-12-2{n}T10:00" for n in range(times)]
+    ops = click_gate.placing_actions({"kind": "create", "brief": "x", "place": {"where": "at", "publish": True, "at": at}},
+                                     [f"n{n}" for n in range(1, posts + 1)])
+    assert [op["targets"] for op in ops] == placed and [op["at"] for op in ops] == at[:len(placed)]
 
 
 def test_the_whole_chat_made_public_always_waits_and_an_ai_app_turn_holds_nothing():
@@ -453,3 +470,122 @@ async def test_a_held_action_naming_what_this_turn_made_runs_on_its_real_ids(mon
     _ = [e async for e in executor.executor_node(ctx, None)]
     assert ran[0][0] == "schedule" and ran[0][1][0]["value"] == '"board-77"' and ran[0][1][0]["accounts"] == ["acc-pin"]
     assert ran[1] == ("manage", "asset-55")
+
+
+def _held_turn(raw: list[dict], confirm=(), placing=(), **extra) -> dict:
+    return {"posts": [], "_noop": False, **extra, BATCH_KEY: {
+        "turn": "i1", "actions": raw, "message": "", "said_beside": False, "confirm": list(confirm),
+        "confirm_place": list(placing)}}
+
+
+def _create_adapter(count: int):
+    async def create(ctx, action, made=None):
+        ids = [f"n{n}" for n in range(1, count + 1)]
+        for pid in ids:
+            ctx.state[f"_pending_post:{pid}"] = {"id": pid, "post": f"Post {pid}", "created_at": "1"}
+        yield ActionResult(ok=True, noop=False, text="Wrote them.", post_ids=ids)
+    return create
+
+
+@pytest.mark.parametrize("posts, times, more", [(9, 10, []), (10, 10, [
+    {"kind": "schedule", "op": "schedule", "targets": ["id:p0"], "at": "2027-01-20T10:00"}])])
+async def test_approve_runs_more_held_actions_than_one_call_takes(monkeypatch, english, posts, times, more):
+    """A create of ten posts with a time each is ten schedule ops: over the model's cap of eight, the click failed."""
+    ran: list = []
+    monkeypatch.setitem(executor.ADAPTERS, "schedule", _schedule_adapter(ran))
+    monkeypatch.setitem(executor.ADAPTERS, "create", _create_adapter(posts))
+    at = [f"2027-01-{n + 1:02d}T10:00" for n in range(times)]
+    raw = [{"kind": "create", "brief": "x", "count": times, "place": {"where": "at", "publish": True, "at": at}}, *more]
+    state = _held_turn(raw, confirm=[2] if more else [], placing=[1])
+    state["posts"] = [{"id": "p0", "post": "An older one"}]
+    _ = [e async for e in executor.executor_node(FakeCtx(state, invocation_id="i1"), None)]
+    assert ran == []
+
+    _out, ctx = await _click(state, "approve", "i2")
+    _ = [e async for e in executor.executor_node(ctx, None)]
+    assert ran == [("schedule", [f"id:n{n + 1}"], at[n]) for n in range(posts)] + \
+        [("schedule", ["id:p0"], "2027-01-20T10:00")] * len(more)
+
+
+async def test_a_held_action_on_one_post_is_refused_when_two_were_made(monkeypatch, english):
+    """A create of count 1 that redoes two posts makes two: the card would have published the first alone."""
+    monkeypatch.setitem(executor.ADAPTERS, "create", _create_adapter(2))
+    state = _held_turn([{"kind": "create", "brief": "again", "replaces": ["1", "2"]},
+                        {"kind": "publish", "target": "$1"}], confirm=[2])
+    events = [e async for e in executor.executor_node(FakeCtx(state, invocation_id="i1"), None)]
+    assert click_gate.SEVERAL_LINE in _texts(events)[-1] and click_gate.CLICK_LINE not in _texts(events)[-1]
+    assert not state.get(click_gate.HELD_KEY)
+
+
+ACC_X, ACC_B = "6f1c2d3e-0000-4000-8000-00000000000a", "6f1c2d3e-0000-4000-8000-00000000000b"
+ACCOUNTS = [{"id": ACC_X, "platform": "x", "username": "me"}, {"id": ACC_B, "platform": "bluesky", "username": "me.b"}]
+FINISHER = {"kind": "posting_times", "finisher_text": "Follow me for more"}
+#: The held changes of one account's own page that name none: each is the chat's account's.
+ON_AN_ACCOUNT = [FINISHER, *({"kind": "manage", "op": "set_instructions", "section": section, "text": text}
+                             for section, text in (("bio", "I bake."), ("writing_profile", "Short lines."),
+                                                   ("posting_language", "Spanish")))]
+
+
+async def _held_on_the_account(raw: dict) -> dict:
+    """``raw`` held for the chat's X account, the chat switched to Bluesky before the click."""
+    state = _held_turn([dict(raw)], confirm=[1], social_connection_id=ACC_X, social_connection_platform="x",
+                       **{CONNECTED_ACCOUNTS_KEY: ACCOUNTS})
+    _ = [e async for e in executor.executor_node(FakeCtx(state, invocation_id="i1"), None)]
+    card = state[ACTION_CARDS_LOG_KEY][-1]["cards"][0]
+    fields = {k: v for k, v in raw.items() if k not in ("kind", "op")}
+    assert card["connector"]["args"] == {"account": "X @me", **fields}
+    state.update(social_connection_id=ACC_B, social_connection_platform="bluesky")
+    return state
+
+
+@pytest.mark.parametrize("raw", ON_AN_ACCOUNT)
+async def test_an_approved_change_runs_once_on_the_account_it_was_offered_for(monkeypatch, english, raw):
+    ran: list = []
+
+    async def adapter(ctx, action, made=None):
+        ran.append((action.account, getattr(action, "finisher_text", None) or action.text))
+        yield ActionResult(ok=True, noop=True, text="Set.")
+
+    monkeypatch.setitem(executor.ADAPTERS, raw["kind"], adapter)
+    state = await _held_on_the_account(raw)
+    assert ran == []
+    _out, ctx = await _click(state, "approve", "i2")
+    _ = [e async for e in executor.executor_node(ctx, None)]
+    assert ran == [(ACC_X, raw.get("finisher_text") or raw["text"])]
+
+
+@pytest.mark.parametrize("raw", [{"kind": "posting_times", "finisher_on": True}, ON_AN_ACCOUNT[1]])
+async def test_a_held_change_with_no_account_to_take_is_not_offered(english, raw):
+    state = _held_turn([dict(raw)], confirm=[1], **{CONNECTED_ACCOUNTS_KEY: ACCOUNTS})
+    events = [e async for e in executor.executor_node(FakeCtx(state, invocation_id="i1"), None)]
+    assert _texts(events)[-1] == executor.HELD_LINE and not state.get(click_gate.HELD_KEY)
+
+
+async def test_held_instructions_for_every_chat_name_no_account(english):
+    state = _held_turn([{"kind": "manage", "op": "set_instructions", "section": "writer", "text": "No hashtags."}],
+                       confirm=[1], social_connection_id=ACC_X, social_connection_platform="x",
+                       **{CONNECTED_ACCOUNTS_KEY: ACCOUNTS})
+    _ = [e async for e in executor.executor_node(FakeCtx(state, invocation_id="i1"), None)]
+    assert "account" not in state[ACTION_CARDS_LOG_KEY][-1]["cards"][0]["connector"]["args"]
+
+
+@pytest.mark.parametrize("left", [ACCOUNTS[1:], []])
+@pytest.mark.parametrize("raw", ON_AN_ACCOUNT[:2])
+async def test_an_approved_change_for_an_account_disconnected_since_says_so(monkeypatch, english, raw, left):
+    from app.agents.graph.agent_v2 import account_settings_adapters
+    from app.services import settings_changes
+
+    changed, said = [], []
+
+    async def reply(ctx, setting=None, failure="", ask=""):
+        said.append(ask or failure)
+        yield ActionResult(ok=False, noop=True, text=ask or failure, code="needs_account")
+
+    monkeypatch.setattr(account_settings_adapters, "_posting_times", lambda *a: changed.append(a) or (None, ""))
+    monkeypatch.setattr(settings_changes, "account_page_change", lambda *a: changed.append(a) or {})
+    monkeypatch.setattr(account_settings_adapters, "_card_reply", reply)
+    state = await _held_on_the_account(raw)
+    state[CONNECTED_ACCOUNTS_KEY] = left
+    _out, ctx = await _click(state, "approve", "i2")
+    _ = [e async for e in executor.executor_node(ctx, None)]
+    assert not changed and said == [account_settings_adapters.GONE_LINE]

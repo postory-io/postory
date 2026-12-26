@@ -129,10 +129,10 @@ export function ElementsSettings() {
 
   // One example per category: each opens the form with its name; a visual one asks for its photo first.
   const examples: { label: string; category: ElementCategory; text?: string }[] = [
-    { label: intl.formatMessage({ id: "elements.example.character", defaultMessage: "Mia, our mascot" }), category: "character" },
-    { label: intl.formatMessage({ id: "elements.example.prop", defaultMessage: "Our coffee mug" }), category: "prop" },
-    { label: intl.formatMessage({ id: "elements.example.location", defaultMessage: "The studio" }), category: "location" },
     { label: intl.formatMessage({ id: "elements.example.brand", defaultMessage: "Logo & colors" }), category: "brand" },
+    { label: intl.formatMessage({ id: "elements.example.prop", defaultMessage: "Our coffee mug" }), category: "prop" },
+    { label: intl.formatMessage({ id: "elements.example.character", defaultMessage: "Mia, our mascot" }), category: "character" },
+    { label: intl.formatMessage({ id: "elements.example.location", defaultMessage: "The studio" }), category: "location" },
     { label: intl.formatMessage({ id: "elements.example.voice", defaultMessage: "Maya's voice" }), category: "voice" },
     {
       label: intl.formatMessage({ id: "elements.example.text", defaultMessage: "Summer sale CTA" }), category: "other",

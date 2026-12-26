@@ -87,19 +87,35 @@ def _search_pattern(search: Optional[str]) -> Optional[str]:
     return f"%{escaped}%"
 
 
-def _project_query(has_cursor: bool) -> str:
+def _project_query(has_cursor: bool, searching: bool = False) -> str:
     """SQL for the Post Studio's chat feed (the rail).
 
     The ADK `sessions` table also holds the legacy Account Assistant chats
     (`state->>'surface' = 'assistant'`; that product left Postory). They are
     never listed here — absent means "posts" (every row created before the split).
     The Formatter's projects went with its page: their texts are drafts.
+
+    The rail polls this: with no search the page's ids are picked first, so the names,
+    previews and accounts are read out of those chats' states alone, not every chat's.
     """
     cursor_clause = """
       AND (updated_at < :cursor_at
            OR (updated_at = :cursor_at AND type > :cursor_type)
            OR (updated_at = :cursor_at AND type = :cursor_type AND id > :cursor_id))
     """ if has_cursor else ""
+    page_clause = "" if searching else f"""
+              AND s.id IN (
+                  SELECT id FROM (
+                      SELECT s.id, 'ai'::text AS type, s.update_time AS updated_at
+                      FROM sessions s
+                      WHERE s.app_name = :app_name AND s.user_id = :adk_user_id
+                        AND COALESCE(s.state->>'surface', 'posts') <> 'assistant'
+                  ) feed
+                  WHERE true {cursor_clause}
+                  ORDER BY updated_at DESC, type ASC, id ASC
+                  LIMIT :fetch_limit
+              )
+    """
     return f"""
         WITH projects AS (
             SELECT s.id, 'ai'::text AS type,
@@ -115,6 +131,7 @@ def _project_query(has_cursor: bool) -> str:
             FROM sessions s
             WHERE s.app_name = :app_name AND s.user_id = :adk_user_id
               AND COALESCE(s.state->>'surface', 'posts') <> 'assistant'
+              {page_clause}
         )
         SELECT * FROM projects
         WHERE (:search IS NULL
@@ -280,7 +297,7 @@ def list_studio_projects(
             cursor_id=cursor_values[2],
         )
     rows = db.execute(
-        text(_project_query(cursor_values is not None)), params
+        text(_project_query(cursor_values is not None, searching=params["search"] is not None)), params
     ).mappings().all()
     has_more = len(rows) > limit
     rows = rows[:limit]

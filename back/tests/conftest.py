@@ -18,6 +18,7 @@ body has finished running, so the rule above is unaffected by the split.
 from __future__ import annotations
 
 import atexit
+import gc
 import hashlib
 import os
 import socket
@@ -35,6 +36,9 @@ from tests.support.db_names import (
     stamp_template_used,
     template_db_name,
 )
+
+# Off until everything is imported and collected (`pytest_collection_finish`): imports make no garbage worth a walk.
+gc.disable()
 
 # When the Docker VM itself runs out (no container at its cap), the kernel kills the process with the
 # largest score: a test run raises its own, its workers inherit it, so it goes before the live dev
@@ -449,6 +453,14 @@ def pytest_configure(config) -> None:
     clamp_workers(config)
 
 
+def pytest_collection_finish() -> None:
+    """Nothing imported or collected so far is garbage: out of the collector's reach, or each full
+    collection walks it all again (a quarter of a run's time)."""
+    from tests.support.heap import keep_out_of_gc
+
+    keep_out_of_gc()
+
+
 def pytest_collection_modifyitems(items) -> None:
     """The open edition's copy holds a list of tests that say what only the cloud edition does (money,
     limits, the hosted edition's letters): it lies beside this file there."""
@@ -474,12 +486,11 @@ def no_paused_channels(monkeypatch):
     still say which are paused by monkeypatching ``plan_limits.paused_connection_ids``;
     the pausing itself is proved in
     ``tests/integration/services/plan_limits/test_channel_plan.py``."""
-    import sys
-
     from app.services import plan_limits
 
-    real = plan_limits.paused_connection_ids
-    none = lambda *_a, **_k: set()  # noqa: E731
-    for name, module in list(sys.modules.items()):
-        if name.startswith("app.") and getattr(module, "paused_connection_ids", None) is real:
-            monkeypatch.setattr(module, "paused_connection_ids", none)
+    def none(*_a, **_k):
+        return set()
+
+    # The function's own body, so every module that imported it by name sees it at once: a walk over
+    # sys.modules for the importers took 23 ms before each of the 8,000 unit tests.
+    monkeypatch.setattr(plan_limits.paused_connection_ids, "__code__", none.__code__)

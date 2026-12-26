@@ -143,7 +143,7 @@ async def test_grok_502_fails_over_with_backup_reasoning_and_request_model(
 ):
     seed_model_configs(monkeypatch, {
         "sonnet": ("anthropic", "claude-sonnet-5.6"),
-        "gemini-pro": ("google", "gemini-4-argon", "medium"),
+        "gemini-hydrogen": ("google", "gemini-4-hydrogen", "medium"),
     })
     monkeypatch.setattr(model_config.random, "shuffle", lambda slugs: slugs.reverse())
     observed = []
@@ -159,8 +159,8 @@ async def test_grok_502_fails_over_with_backup_reasoning_and_request_model(
     assert calls == [1, 2, 3]
     assert len(sleeps) == 1
     assert observed[-1] == (
-        "openrouter/google/gemini-4-argon",
-        "openrouter/google/gemini-4-argon",
+        "openrouter/google/gemini-4-hydrogen",
+        "openrouter/google/gemini-4-hydrogen",
         {"reasoning": {"effort": "medium"}},
     )
 
@@ -171,8 +171,8 @@ async def test_all_backups_fail_once_each_in_randomized_distinct_order(
 ):
     seed_model_configs(monkeypatch, {
         "sonnet": ("anthropic", "claude-sonnet-5.6"),
-        "gemini-pro": ("google", "gemini-4-argon"),
-        "chatgpt": ("openai", "gpt-6.2-sol", "medium"),
+        "gemini-hydrogen": ("google", "gemini-4-hydrogen"),
+        "terra": ("openai", "gpt-6.1-terra", "medium"),
     })
     monkeypatch.setattr(model_config.random, "shuffle", lambda slugs: slugs.reverse())
     errors = [_capacity_error() for _ in range(5)]
@@ -186,8 +186,8 @@ async def test_all_backups_fail_once_each_in_randomized_distinct_order(
     assert calls == [1, 2, 3, 4, 5]
     assert len(sleeps) == 1
     assert [item[0] for item in observed[2:]] == [
-        "openrouter/openai/gpt-6.2-sol",
-        "openrouter/google/gemini-4-argon",
+        "openrouter/openai/gpt-6.1-terra",
+        "openrouter/google/gemini-4-hydrogen",
         "openrouter/anthropic/claude-sonnet-5.6",
     ]
 
@@ -195,7 +195,7 @@ async def test_all_backups_fail_once_each_in_randomized_distinct_order(
 async def test_backup_uses_actual_primary_request_model_for_exclusion(monkeypatch, sleeps):
     seed_model_configs(monkeypatch, {
         "sonnet": ("anthropic", "claude-sonnet-5.6"),
-        "gemini-pro": ("google", "gemini-4-argon"),
+        "gemini-hydrogen": ("google", "gemini-4-hydrogen"),
     })
     monkeypatch.setattr(model_config.random, "shuffle", lambda slugs: None)
     observed = []
@@ -208,14 +208,14 @@ async def test_backup_uses_actual_primary_request_model_for_exclusion(monkeypatc
     await _collect(RetryingLiteLlm(model=MODEL), request=request)
 
     assert calls == [1, 2, 3]
-    assert observed[-1][0] == "openrouter/google/gemini-4-argon"
+    assert observed[-1][0] == "openrouter/google/gemini-4-hydrogen"
     assert request.model == "openrouter/anthropic/claude-sonnet-5.6"
 
 
 async def test_backup_error_after_partial_yield_does_not_replay(monkeypatch, sleeps):
     seed_model_configs(monkeypatch, {
         "sonnet": ("anthropic", "claude-sonnet-5.6"),
-        "gemini-pro": ("google", "gemini-4-argon"),
+        "gemini-hydrogen": ("google", "gemini-4-hydrogen"),
     })
     monkeypatch.setattr(model_config.random, "shuffle", lambda slugs: None)
     first = object()

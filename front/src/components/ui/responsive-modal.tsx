@@ -38,12 +38,31 @@ import { cn } from "@/lib/utils";
  */
 type ResponsiveModalVariant = "sheet" | "dialog";
 
+type Surface = ResponsiveModalVariant | "drawer";
+
 /**
  * Root → Content/Header/Title/Description must agree on the primitive: a
  * `DialogTitle` inside a `Sheet` is an unparented Radix title and throws. The
- * variant therefore travels by context rather than by every part taking a prop.
+ * surface therefore travels by context rather than by every part working it out.
  */
-const VariantContext = React.createContext<ResponsiveModalVariant>("sheet");
+const SurfaceContext = React.createContext<Surface>("sheet");
+
+/**
+ * An open modal keeps the surface it opened on. A phone turned on its side
+ * crosses the breakpoint, and another surface is another tree: the form in it
+ * would start again, empty. What is kept is the first width known (`useIsMobile`
+ * answers `undefined` before it), until the next opening.
+ */
+function useIsMobileAtOpening(open: boolean | undefined) {
+  const isMobile = useIsMobile();
+  const [kept, setKept] = React.useState<{ open?: boolean; isMobile?: boolean }>({});
+  let current = kept;
+  if (kept.open !== open || (open && kept.isMobile === undefined && isMobile !== undefined)) {
+    current = { open, isMobile: open ? isMobile : kept.isMobile };
+    setKept(current);
+  }
+  return current.isMobile ?? isMobile;
+}
 
 // === Root Component ===
 interface ResponsiveModalProps {
@@ -63,13 +82,13 @@ function ResponsiveModal({
   autoFocus,
   variant = "sheet",
 }: ResponsiveModalProps) {
-  const isMobile = useIsMobile();
+  const surface: Surface = useIsMobileAtOpening(open) ? "drawer" : variant;
 
-  const inner = isMobile ? (
+  const inner = surface === "drawer" ? (
     <Drawer open={open} onOpenChange={onOpenChange} autoFocus={autoFocus}>
       {children}
     </Drawer>
-  ) : variant === "dialog" ? (
+  ) : surface === "dialog" ? (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {children}
     </Dialog>
@@ -79,7 +98,7 @@ function ResponsiveModal({
     </Sheet>
   );
 
-  return <VariantContext.Provider value={variant}>{inner}</VariantContext.Provider>;
+  return <SurfaceContext.Provider value={surface}>{inner}</SurfaceContext.Provider>;
 }
 
 // === Content Component ===
@@ -112,10 +131,9 @@ function ResponsiveModalContent({
   onCloseAutoFocus,
   ...identity
 }: ResponsiveModalContentProps) {
-  const isMobile = useIsMobile();
-  const variant = React.useContext(VariantContext);
+  const surface = React.useContext(SurfaceContext);
 
-  if (!isMobile && variant === "dialog") {
+  if (surface === "dialog") {
     return (
       <DialogContent
         data-variant="dialog"
@@ -132,11 +150,12 @@ function ResponsiveModalContent({
     );
   }
 
-  if (isMobile) {
+  if (surface === "drawer") {
     return (
       <DrawerContent
         data-variant="drawer"
-        className={cn("max-h-[80vh]", className)}
+        // Centred when the caller caps its width (or the phone was turned with it open).
+        className={cn("mx-auto max-h-[80vh]", className)}
         onEscapeKeyDown={onEscapeKeyDown}
         onOpenAutoFocus={onOpenAutoFocus}
         onCloseAutoFocus={onCloseAutoFocus}
@@ -155,7 +174,7 @@ function ResponsiveModalContent({
     <SheetContent
       side="right"
       data-variant="sheet"
-      className={cn("w-[400px] sm:max-w-[400px] overflow-y-auto", className)}
+      className={cn("w-[400px] max-w-full sm:max-w-[400px] overflow-y-auto", className)}
       onEscapeKeyDown={onEscapeKeyDown}
       onOpenAutoFocus={onOpenAutoFocus}
       onCloseAutoFocus={onCloseAutoFocus}
@@ -171,14 +190,13 @@ function ResponsiveModalHeader({
   className,
   ...props
 }: React.ComponentProps<"div">) {
-  const isMobile = useIsMobile();
-  const variant = React.useContext(VariantContext);
+  const surface = React.useContext(SurfaceContext);
 
-  if (isMobile) {
+  if (surface === "drawer") {
     return <DrawerHeader className={className} {...props} />;
   }
 
-  if (variant === "dialog") {
+  if (surface === "dialog") {
     return <DialogHeader className={className} {...props} />;
   }
 
@@ -190,10 +208,9 @@ function ResponsiveModalTitle({
   className,
   ...props
 }: React.ComponentProps<"div">) {
-  const isMobile = useIsMobile();
-  const variant = React.useContext(VariantContext);
+  const surface = React.useContext(SurfaceContext);
 
-  if (isMobile) {
+  if (surface === "drawer") {
     return (
       <DrawerTitle
         className={className}
@@ -202,7 +219,7 @@ function ResponsiveModalTitle({
     );
   }
 
-  if (variant === "dialog") {
+  if (surface === "dialog") {
     return (
       <DialogTitle
         className={className}
@@ -219,10 +236,9 @@ function ResponsiveModalDescription({
   className,
   ...props
 }: React.ComponentProps<"p">) {
-  const isMobile = useIsMobile();
-  const variant = React.useContext(VariantContext);
+  const surface = React.useContext(SurfaceContext);
 
-  if (isMobile) {
+  if (surface === "drawer") {
     return (
       <DrawerDescription
         className={className}
@@ -231,7 +247,7 @@ function ResponsiveModalDescription({
     );
   }
 
-  if (variant === "dialog") {
+  if (surface === "dialog") {
     return (
       <DialogDescription
         className={className}

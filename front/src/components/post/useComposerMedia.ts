@@ -26,7 +26,7 @@ export function useComposerMedia(ctx: ComposerAssistantStateStage) {
     newPostShareWithFollowers, newPostIsGhost, setHasPendingEdits, isThread, threadPartsRef, setThreadMedia, setThreadInitialParts, bumpLiveParts,
     isPreparingMediaDraft, setIsPreparingMediaDraft, draftPostId, setDraftPostId, draftPostIdRef,
     pendingFilesRef, connectionPlatformSettingsPayload, sessionId, noteMediaStandIn, deferMediaRemoval, deferMediaReorder, eventDate,
-    connectors, selectedPublishAccounts, selectedScheduleAccounts, settingsForConnection, chatPostId,
+    connectors, variantConnectionIds, settingsForConnection, chatPostId,
   } = ctx
   const intl = useIntl()
   const { formatMessage } = intl
@@ -35,8 +35,7 @@ export function useComposerMedia(ctx: ComposerAssistantStateStage) {
   // (an Instagram carousel's 20); each account's check names the one that
   // takes fewer (X: one). One while none is known.
   useNetworks() // the caps are the network registry's: re-render when it arrives
-  const tickedIds = new Set([...selectedPublishAccounts, ...selectedScheduleAccounts])
-  const destinationIds = tickedIds.size > 0 ? [...tickedIds] : newPostConnectionId ? [newPostConnectionId] : []
+  const destinationIds = variantConnectionIds.size > 0 ? [...variantConnectionIds] : newPostConnectionId ? [newPostConnectionId] : []
   const destinations = destinationIds.map((id) => connectors.find((connector) => connector.id === id))
   const postTypeIds = destinations.map((connector) => connector ? settingsValues(settingsForConnection(connector.id)).post_type : undefined)
   const maxVideos = composerVideoMax(destinations, postTypeIds)

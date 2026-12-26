@@ -27,6 +27,7 @@ import type { ScheduledPost } from "@/types/scheduled-post"
 
 import { hintOf } from "@/test/support/hint"
 
+import { isoToSchedule } from "@/components/post/composerScheduleSeed"
 import { ScheduleAccountRow } from "./ScheduleAccountRow"
 import type { AccountSchedule } from "./accountSchedule"
 
@@ -364,12 +365,14 @@ describe("ScheduleAccountRow", () => {
     expect(screen.queryByRole("link")).toBeNull()
   })
 
-  test("a locked TikTok-inbox row says it went to the inbox", () => {
-    const row = publishedScheduledPost({ socialConnectionId: alice.id, tiktokInbox: true })
-    renderRow({ locked: true, existingRows: { [alice.id]: row } })
+  test("a published row is unticked until it is picked again, and a click picks it", async () => {
+    const user = userEvent.setup()
+    const row = publishedScheduledPost({ socialConnectionId: alice.id })
+    const { onToggleAccount } = renderRow({ existingRows: { [alice.id]: row }, schedules: { [alice.id]: isoToSchedule(row.scheduledAt) } })
 
-    expect(screen.getByText("Sent to your TikTok inbox — it stays part of this post.")).toBeInTheDocument()
-    expect(screen.queryByText(/already published there/i)).toBeNull()
+    expect(screen.getByRole("checkbox")).not.toBeChecked()
+    await user.click(screen.getByRole("checkbox"))
+    expect(onToggleAccount).toHaveBeenCalledWith(alice.id)
   })
 
   test("a pending row offers Publish and Cancel, never Remove — removing would lose the delivery silently", () => {

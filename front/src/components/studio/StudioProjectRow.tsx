@@ -184,7 +184,7 @@ export function ProjectRow({ project, state, onNavigate, onLayerOpenChange }: Pr
             size="icon-xs"
             aria-label={intl.formatMessage({ id: "studio.rail.row_menu", defaultMessage: "Chat actions for {title}" }, { title: shownTitle })}
             className={cn(
-              "absolute right-1 top-1.5 size-7 rounded-[8px] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 max-md:opacity-100",
+              "absolute right-1 top-1.5 size-7 rounded-[8px] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 max-md:opacity-100 [@media(hover:none)]:opacity-100",
               active ? "text-background hover:bg-background/15 hover:text-background" : "hover:bg-foreground/[0.08]",
             )}
           >
@@ -204,7 +204,7 @@ export function ProjectRow({ project, state, onNavigate, onLayerOpenChange }: Pr
       <Dialog open={renameOpen} onOpenChange={(open) => { if (open || !busy) setRenameOpen(open); }}>
         <DialogContent closeDisabled={busy}>
           <DialogHeader><DialogTitle>{intl.formatMessage({ id: "studio.rail.rename_title", defaultMessage: "Rename chat" })}</DialogTitle></DialogHeader>
-          <Input value={title} placeholder={!project.title ? shownTitle : undefined} onChange={(event) => setTitle(event.target.value)} maxLength={120} autoFocus onKeyDown={(event) => { if (event.key === "Enter") void submitRename(); }} />
+          <Input value={title} placeholder={!project.title ? shownTitle : undefined} onChange={(event) => setTitle(event.target.value)} maxLength={120} autoFocus enterKeyHint="done" onKeyDown={(event) => { if (event.key === "Enter") void submitRename(); }} />
           {renameError && <p role="alert" className="text-sm text-block-text">{renameError}</p>}
           <DialogFooter><Button variant="outline" onClick={() => setRenameOpen(false)} disabled={busy}><FormattedMessage id="common.cancel" defaultMessage="Cancel" /></Button><Button onClick={() => void submitRename()} disabled={busy || !title.trim()}><FormattedMessage id="studio.rail.save_name" defaultMessage="Save name" /></Button></DialogFooter>
         </DialogContent>

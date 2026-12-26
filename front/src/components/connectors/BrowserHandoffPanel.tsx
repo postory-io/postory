@@ -172,7 +172,7 @@ export function BrowserHandoffPanel({
           value={handoffUrl}
           aria-label={intl.formatMessage({ id: "connectors.handoff.secure_link_label", defaultMessage: "Secure browser link" })}
           // Its `value` holds a one-time sign-in token.
-          className={cn("h-9 text-xs", NO_CAPTURE)}
+          className={cn("h-9 text-base md:text-xs", NO_CAPTURE)}
           onFocus={(event) => event.currentTarget.select()}
           onClick={() => inputRef.current?.select()}
         />

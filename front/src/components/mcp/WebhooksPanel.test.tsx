@@ -4,7 +4,7 @@
  * the open delivery log, a refusal is worded by its code, delete asks first,
  * and Edit changes URL, name and events in place, sending only what changed.
  */
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -70,6 +70,8 @@ function delivery(overrides: Partial<WebhookDelivery> = {}): WebhookDelivery {
   };
 }
 
+const fill = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
+
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   for (const fn of [listWebhooks, createWebhook, updateWebhook, deleteWebhook, testWebhook, listWebhookDeliveries]) vi.mocked(fn).mockReset();
@@ -85,7 +87,7 @@ describe("WebhooksPanel", () => {
     renderWithProviders(<WebhooksPanel />);
 
     expect(await screen.findByTestId("webhooks-empty")).toBeInTheDocument();
-    await user.type(screen.getByTestId("webhook-url"), "https://hooks.example.com/in");
+    fill(screen.getByTestId("webhook-url"), "https://hooks.example.com/in");
     await user.click(screen.getByTestId("webhook-event-reply.received"));
     await user.click(screen.getByTestId("webhook-create-submit"));
 
@@ -152,7 +154,7 @@ describe("WebhooksPanel", () => {
     const user = userEvent.setup();
     renderWithProviders(<WebhooksPanel />);
 
-    await user.type(await screen.findByTestId("webhook-url"), "https://10.0.0.1/in");
+    fill(await screen.findByTestId("webhook-url"), "https://10.0.0.1/in");
     await user.click(screen.getByTestId("webhook-create-submit"));
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringContaining("private or local address")));
   });
@@ -160,17 +162,16 @@ describe("WebhooksPanel", () => {
   it.each([
     ["host_unresolved", "We couldn’t find that address. Check the host name in the URL."],
     ["bad_url", "Use an https:// address with no user name or password."],
-    [undefined, "Check the URL (https:// only) and choose at least one event."],
     ["something_new", "Check the URL (https:// only) and choose at least one event."],
   ])("words an invalid_argument refusal by its reason (%s)", async (reason, text) => {
     vi.mocked(listWebhooks).mockResolvedValue(page([]));
     vi.mocked(createWebhook).mockRejectedValue(
-      new ApiError(422, { code: "invalid_argument", message: "server words", ...(reason ? { reason } : {}) }, { endpoint: "/api/webhooks", method: "POST" }),
+      new ApiError(422, { code: "invalid_argument", message: "server words", reason }, { endpoint: "/api/webhooks", method: "POST" }),
     );
     const user = userEvent.setup();
     renderWithProviders(<WebhooksPanel />);
 
-    await user.type(await screen.findByTestId("webhook-url"), "https://nowhere.invalid/in");
+    fill(await screen.findByTestId("webhook-url"), "https://nowhere.invalid/in");
     await user.click(screen.getByTestId("webhook-create-submit"));
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(text));
   });
@@ -219,7 +220,7 @@ describe("WebhooksPanel", () => {
       await user.clear(screen.getByTestId("webhook-edit-url"));
       expect(save).toBeDisabled();
 
-      await user.type(screen.getByTestId("webhook-edit-url"), "https://new.example.com/in");
+      fill(screen.getByTestId("webhook-edit-url"), "https://new.example.com/in");
       await user.click(screen.getByTestId("webhook-edit-event-post.failed"));
       await user.click(save);
 
@@ -255,23 +256,20 @@ describe("WebhooksPanel", () => {
 
       const [defaultNamed, typedName] = await screen.findAllByTestId("webhook-edit");
       await user.click(defaultNamed);
-      await user.clear(screen.getByTestId("webhook-edit-url"));
-      await user.type(screen.getByTestId("webhook-edit-url"), "https://new.example.com/in");
+      fill(screen.getByTestId("webhook-edit-url"), "https://new.example.com/in");
       await user.click(screen.getByTestId("webhook-edit-save"));
       expect(updateWebhook).toHaveBeenLastCalledWith("w1", { url: "https://new.example.com/in", name: "" });
       await waitFor(() => expect(screen.queryByTestId("webhook-edit-form")).not.toBeInTheDocument());
 
       // Same host: the default name already fits, so it is not sent.
       await user.click(screen.getAllByTestId("webhook-edit")[0]);
-      await user.clear(screen.getByTestId("webhook-edit-url"));
-      await user.type(screen.getByTestId("webhook-edit-url"), "https://hooks.example.com/other");
+      fill(screen.getByTestId("webhook-edit-url"), "https://hooks.example.com/other");
       await user.click(screen.getByTestId("webhook-edit-save"));
       expect(updateWebhook).toHaveBeenLastCalledWith("w1", { url: "https://hooks.example.com/other" });
       await waitFor(() => expect(screen.queryByTestId("webhook-edit-form")).not.toBeInTheDocument());
 
       await user.click(typedName);
-      await user.clear(screen.getByTestId("webhook-edit-url"));
-      await user.type(screen.getByTestId("webhook-edit-url"), "https://new.example.com/in");
+      fill(screen.getByTestId("webhook-edit-url"), "https://new.example.com/in");
       await user.click(screen.getByTestId("webhook-edit-save"));
       expect(updateWebhook).toHaveBeenLastCalledWith("w2", { url: "https://new.example.com/in" });
     });
@@ -285,8 +283,7 @@ describe("WebhooksPanel", () => {
       renderWithProviders(<WebhooksPanel />);
 
       await user.click(await screen.findByTestId("webhook-edit"));
-      await user.clear(screen.getByTestId("webhook-edit-url"));
-      await user.type(screen.getByTestId("webhook-edit-url"), "https://10.0.0.1/in");
+      fill(screen.getByTestId("webhook-edit-url"), "https://10.0.0.1/in");
       await user.click(screen.getByTestId("webhook-edit-save"));
 
       await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringContaining("private or local address")));

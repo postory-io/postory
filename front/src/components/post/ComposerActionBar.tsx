@@ -25,6 +25,8 @@ interface ComposerActionBarProps {
   isBusy: boolean
   /** At the left: the post's Tags and Repeat. */
   left?: ReactNode
+  /** A line over the buttons: what sending agrees to (TikTok's declaration). */
+  notice?: ReactNode
   /** Creating a Set: the primary alone — no date, draft, issues or menu, and no plan asked (nothing is sent). */
   primaryOnly?: boolean
   /** Before Save draft: the date chip. */
@@ -61,7 +63,7 @@ interface ComposerActionBarProps {
  * reminder", "Update"), its other ways out in the menu.
  */
 export function ComposerActionBar({
-  isBusy, left, primaryOnly = false, when, saveDraftLabel, onSaveDraft, saveDraftDisabled, saveDraftReason, primaryLabel,
+  isBusy, left, notice, primaryOnly = false, when, saveDraftLabel, onSaveDraft, saveDraftDisabled, saveDraftReason, primaryLabel,
   primaryDisabled, primaryReason, onPrimary, menuActions, issues, onIssue, onReconnect, onMoveLink,
   deliveryMediaStatus,
 }: ComposerActionBarProps) {
@@ -75,8 +77,9 @@ export function ComposerActionBar({
   return (
     <div
       data-testid="composer-footer"
-      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line2 bg-panel px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shrink-0"
+      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line2 bg-panel px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] short:pt-1.5 short:pb-[calc(0.375rem+env(safe-area-inset-bottom))] shrink-0"
     >
+      {notice && <div className="basis-full md:text-end">{notice}</div>}
       <div className="flex min-w-0 flex-wrap items-center gap-1">
         {left}
       </div>

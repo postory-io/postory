@@ -219,15 +219,16 @@ def made(generation_id: Any) -> dict[str, str]:
 
 def done(db: Session, generation_id: UUID) -> Done:
     """What the run had done by its last save (``acts``), no more posts than it created: a
-    batch of three whose first was saved before the worker died is billed for that one."""
-    from app.services.turn_credits import SUB, parts_of
+    batch of three whose first was saved before the worker died is billed for that one, by its own model."""
+    from app.services.turn_credits import SUB, acted, parts_of
 
     rows = db.execute(
-        select(PostGenerationPost.kind, PostGenerationPost.post_id, PostGenerationPost.acts)
+        select(PostGenerationPost.kind, PostGenerationPost.acts, Post.model)
+        .outerjoin(Post, Post.id == PostGenerationPost.post_id)
         .where(PostGenerationPost.generation_id == generation_id).order_by(PostGenerationPost.created_at)
     ).all()
     charges: dict[str, Any] = {}
-    versions, chat, free_versions, sub = 0, False, 0, None  # sub: the local subscription its message ran on
+    versions, chat, free_versions, sub, model = 0, False, 0, None, None  # sub: the local subscription its message ran on
     for row in rows:
         acts = row.acts or {}
         charges.update(acts.get("charges") or {})
@@ -235,17 +236,25 @@ def done(db: Session, generation_id: UUID) -> Done:
         free_versions = max(free_versions, int(acts.get("free_versions") or 0))
         # Each receipt holds the meter as it stood: the last one's, the message paid once an API edit reserved it.
         chat, sub = chat or bool(acts.get("chat")), acts.get(SUB)
-    parts = parts_of(charges, free_versions=free_versions, chat_sub=sub)
+        model = acts.get("model") or model
+    parts = parts_of(charges, free_versions=free_versions, chat_sub=sub, model=model)
     written = int(parts.get("posts") or 0)
-    created_posts = sum(row.kind == RECEIPT_CREATED for row in rows)
+    saved = [row for row in rows if row.kind == RECEIPT_CREATED]
+    created_posts = len(saved)
     if written > created_posts:
         parts["posts"] = created_posts
         versions = versions * created_posts // written
+        writers = parts.pop("post_models", None) or []
+        # One writer for all is theirs; of several (an act may name none), each saved post names its own.
+        one = len(writers) == written and len(set(writers)) == 1
+        writers = writers[:created_posts] if one else [row.model for row in saved if row.model]
+        if writers and created_posts:
+            parts["post_models"] = writers
         if not created_posts:
             del parts["posts"]
     # Every version, as a merged turn bills them: the row prices those not written on a subscription.
     return Done(parts, versions + free_versions,
-                bool(rows and (parts or versions or chat or not formatted_only(db, generation_id))))
+                bool(rows and (acted(parts) or versions or chat or not formatted_only(db, generation_id))))
 
 
 def formatted_only(db: Session, generation_id: UUID) -> bool:

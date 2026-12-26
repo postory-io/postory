@@ -243,6 +243,8 @@ def test_a_shadow_out_on_one_account_no_longer_hides_the_draft_queued_on_another
 
     assert placement["state"] == "scheduled" and placement["connection_ids"] == [str(other.id)]
     assert placement["sent"] == {str(main.id): "published"}
+    # Open and "Add a comment…" act on the post that went out, never the draft still queued.
+    assert placement["post_id"] == str(draft.id) and placement["published_post_id"] == str(shadow.id)
 
 
 def test_sent_accounts_takes_the_strongest_standing():

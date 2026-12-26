@@ -1,28 +1,19 @@
-"""A library file's AI model and its full preview record; the backfill link.
+"""A library file's AI model and its full preview record.
 
 ``image_generations.asset_id`` names the gallery file a generation made, on every path: the
 list carries the model (``ai``), ``GET /api/media-library/{id}`` the model, the prompt, the
-folder and every post. A backfill links older generations by their chat
-photo's and post media's structured traces.
+folder and every post.
 """
 
 from __future__ import annotations
 
-import importlib.util
 import uuid
-from datetime import timedelta
 from decimal import Decimal
-from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import text
 
-from app.models.chat_attachment import ChatAttachment
 from app.models.image_generation import ImageGeneration
-from app.models.media_asset import MediaAsset
 from app.models.media_folder import MediaFolder
-from app.models.post_media import PostMedia
 from app.services.images.models import IMAGE_MODELS
 from app.services.media_library_list import POSTS_PER_FILE
 from tests.factories import make_post, make_x_connection
@@ -93,14 +84,3 @@ def test_a_plain_file_in_general_and_another_users_file(client, db, user, second
     assert (body["folder"], body["ai"], body["posts"], body["used_in_posts"]) == (None, None, [], 0)
     for missing in (theirs.id, gone.id, uuid.uuid4()):
         assert client.get(f"{LIBRARY}/{missing}", headers=as_user).status_code == 404
-
-
-def _medialib11(db):
-    path = next(Path(__file__).resolve().parents[3].glob("alembic/versions/*_medialib11_*.py"))
-    spec = importlib.util.spec_from_file_location("medialib11", path)
-    migration = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(migration)
-    migration.op = SimpleNamespace(execute=lambda sql: db.execute(text(sql)))
-    return migration
-
-

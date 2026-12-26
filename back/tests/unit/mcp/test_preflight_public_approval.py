@@ -36,7 +36,7 @@ async def test_wire_quote_reports_human_state_without_sending(db, fake_redis, ow
     async with Client(server) as client:
         result = await client.call_tool("preflight_publish", {"post_id": str(post.id)})
     body = json.loads(result.content[0].text)
-    assert body["approval_status"] == "needs_chat_yes"
+    assert body["approval_status"] == "not_required"
     assert "approved_via" not in body
     assert "approval_url" not in body
     assert body["confirmation_token"]

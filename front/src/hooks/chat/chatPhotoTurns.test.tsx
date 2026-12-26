@@ -1,7 +1,7 @@
 /** A turn's own id: it clears the pending bubble (never the same words of an earlier turn) and photos ride with it. */
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthContext } from "@/contexts/AuthContext";
 import { ProcessingSessionProvider } from "@/contexts/ProcessingSessionContext";
@@ -64,6 +64,8 @@ describe("turnActivity", () => {
 });
 
 describe("a sent turn's bubble", () => {
+  afterEach(() => { vi.useRealTimers(); });
+
   it("stays while the transcript holds only an earlier turn of the same words, and goes when its own lands", async () => {
     const earlier = [user("same words", "old"), { type: "agent" as const, content: "first answer", timestamp: TS }];
     let transcript = detail(earlier);
@@ -73,6 +75,8 @@ describe("a sent turn's bubble", () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     await waitFor(() => expect(getTaskStatus).toHaveBeenCalled());
 
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+    const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
     vi.mocked(getTaskStatus).mockResolvedValue(task("processing"));
     const photo = { id: "ph1", url: "https://cdn.test/ph1.jpg" };
     await act(async () => { await result.current.send({ message: "same words", model: null, photos: [photo] }); });
@@ -81,12 +85,15 @@ describe("a sent turn's bubble", () => {
     expect(body).toMatchObject({ message: "same words", attachmentIds: ["ph1"], clientTurnId: expect.any(String) });
     expect(result.current.pendingMessage).toMatchObject({ content: "same words", clientTurnId: body.clientTurnId, photos: [photo] });
 
-    // The first poll reads the earlier turn only: the bubble stays.
-    await waitFor(() => expect(vi.mocked(getSession).mock.calls.length).toBeGreaterThan(1));
+    // A poll that reads the earlier turn only: the bubble stays.
+    const reads = vi.mocked(getSession).mock.calls.length;
+    await advance(2000);
+    expect(vi.mocked(getSession).mock.calls.length).toBe(reads + 1);
     expect(result.current.pendingMessage).not.toBeNull();
 
     transcript = detail([...earlier, user("same words", body.clientTurnId, { attachments: [{ ...photo, n: 1 }] })]);
-    await waitFor(() => expect(result.current.pendingMessage).toBeNull(), { timeout: 4000 });
+    await advance(2000);
+    expect(result.current.pendingMessage).toBeNull();
     expect(result.current.isProcessing).toBe(true);
   });
 

@@ -49,12 +49,20 @@ function MessageCount({ message, limited, skillSlugs, elementSlugs }: {
   )
 }
 
-/** The text with the attach tile at its left; attached tiles take the row over it. */
-const TEXT_AREA = "relative flex flex-wrap items-start gap-x-3 gap-y-3 px-3 pt-3 pb-3 sm:gap-x-4"
+/** The text with the attach tile at its left; attached tiles take the row over it. A touch field scrolls early, so its text starts under the count. */
+const TEXT_AREA = "relative flex flex-wrap items-start gap-x-3 gap-y-3 px-3 pt-3 pb-3 pointer-coarse:pt-4 sm:gap-x-4"
 
 /** The tools' row: settings stay together on the left and scroll when needed; Send stays in view. */
 const ROW = "flex min-w-0 items-center gap-2 px-3 pb-3 max-sm:gap-1.5"
 const ROW_END = "flex shrink-0 items-center gap-1 sm:gap-1.5"
+
+/**
+ * The text itself. Empty on a phone it is as tall as its hint, which a longer language wraps
+ * past the two or three rows an English one takes.
+ */
+const FIELD =
+  "w-full resize-none bg-transparent text-foreground placeholder:text-muted-foreground max-md:placeholder:text-[14px] outline-none text-base leading-6 md:text-base md:leading-6 notranslate " +
+  "max-md:placeholder-shown:field-sizing-content max-md:placeholder-shown:h-auto! max-md:placeholder-shown:min-h-12"
 
 /** Why Send is held, under the text. */
 function TooLongNotice({ text }: { text?: string | null }) {
@@ -155,7 +163,7 @@ export function SimpleInput({
             onKeyDown={onKeyDown}
             placeholder={placeholder}
             rows={2}
-            className="w-full resize-none bg-transparent text-foreground placeholder:text-muted-foreground max-md:placeholder:text-[14px] outline-none text-base leading-6 md:text-base md:leading-6 notranslate"
+            className={FIELD}
           />
         </div>
       </div>
@@ -262,6 +270,9 @@ export function FullInput({
   limited = false,
   tooLongNotice,
 }: FullInputProps) {
+  // Here, where the field mounts: a draft kept from the last visit is in it from the first render.
+  useChatTextareaAutosize(textareaRef, message)
+
   return (
     <>
       <div className={TEXT_AREA}>
@@ -281,7 +292,7 @@ export function FullInput({
             onKeyDown={onKeyDown}
             placeholder={placeholder}
             rows={rows}
-            className="w-full resize-none bg-transparent text-foreground placeholder:text-muted-foreground max-md:placeholder:text-[14px] outline-none text-base leading-6 md:text-base md:leading-6 notranslate"
+            className={FIELD}
           />
         </div>
       </div>

@@ -104,6 +104,8 @@ export interface CalendarPageState {
   // Connectors
   connectors: ConnectorResponse[];
   connectorsLoading: boolean;
+  /** The last read of the accounts failed: an empty `connectors` is "not known", not "none". */
+  connectorsError: boolean;
   refreshConnectors: () => Promise<ConnectorResponse[] | null>;
 
   // Filter / selected connection — one for both modes
@@ -301,6 +303,7 @@ export function useCalendarPageState(): CalendarPageState {
 
   const [connectors, setConnectors] = useState<ConnectorResponse[]>([]);
   const [connectorsLoading, setConnectorsLoading] = useState(true);
+  const [connectorsError, setConnectorsError] = useState(false);
   // Persisted account filter, read in the initializer so render 1 already has the
   // real scope (see `remembered` above).
   const [filterConnectionId, setFilterConnectionId] = useState<string | null>(readFilter);
@@ -310,6 +313,27 @@ export function useCalendarPageState(): CalendarPageState {
   const filterRef = useRef<string | null>(filterConnectionId);
   filterRef.current = filterConnectionId;
 
+  // Validate the saved filter against the LATEST one (filterRef), so a stale
+  // closure can't clobber a newer user selection.
+  const checkFilter = useCallback((list: ConnectorResponse[]) => {
+    const current = filterRef.current;
+    // Reset a stored account that is no longer connected.
+    if (current !== null && !list.some((c) => c.id === current)) {
+      setFilterConnectionId(null);
+      setCalendarSelectedConnection(null);
+      return;
+    }
+    // The only account is every account: a filter on it (older builds set it on a first visit) only makes an
+    // empty calendar say that filters hide its posts, and hides the next account connected. The composer ticks
+    // the only account by itself.
+    if (current !== null && list.length === 1) {
+      setFilterConnectionId(null);
+      setCalendarSelectedConnection(null);
+    }
+  }, []);
+  // The filter still waits for the check a failed read could not make.
+  const filterUncheckedRef = useRef(false);
+
   const refreshConnectors = useCallback(() => {
     // The catalog first: an account on a network the user may not use (a
     // preview network after their access ended) is not one of their channels.
@@ -317,6 +341,9 @@ export function useCalendarPageState(): CalendarPageState {
       .then(([r]) => {
         const list = (r.connectors ?? []).filter((c) => isAvailableNetwork(c.platform));
         setConnectors(list);
+        setConnectorsError(false);
+        if (filterUncheckedRef.current) checkFilter(list);
+        filterUncheckedRef.current = false;
         return list;
       })
       .catch((e) => {
@@ -324,31 +351,20 @@ export function useCalendarPageState(): CalendarPageState {
         // Signal failure (null) rather than an empty list: a transient fetch
         // error must NOT be mistaken for "user has no accounts", which would
         // wipe the persisted account filter in the init reconciliation below.
+        setConnectorsError(true);
         return null;
       });
-  }, []);
+  }, [checkFilter]);
 
-  // Initial connector load: validate against the LATEST filter (filterRef)
-  // so a stale closure can't clobber a newer user selection.
+  // Initial connector load: a saved filter is checked against it.
   useEffect(() => {
     let cancelled = false;
     refreshConnectors()
       .then((list) => {
-        if (cancelled || list === null) return; // fetch failed → leave filter intact
-        const current = filterRef.current;
-        // Reset a stored account that is no longer connected.
-        if (current !== null && !list.some((c) => c.id === current)) {
-          setFilterConnectionId(null);
-          setCalendarSelectedConnection(null);
-          return;
-        }
-        // The only account is every account: a filter on it (older builds set it on a first visit) only makes an
-        // empty calendar say that filters hide its posts, and hides the next account connected. The composer ticks
-        // the only account by itself.
-        if (current !== null && list.length === 1) {
-          setFilterConnectionId(null);
-          setCalendarSelectedConnection(null);
-        }
+        if (cancelled) return;
+        // Fetch failed → leave filter intact until a read succeeds.
+        if (list === null) filterUncheckedRef.current = true;
+        else checkFilter(list);
       })
       .finally(() => {
         if (!cancelled) setConnectorsLoading(false);
@@ -356,7 +372,7 @@ export function useCalendarPageState(): CalendarPageState {
     return () => {
       cancelled = true;
     };
-  }, [refreshConnectors]);
+  }, [refreshConnectors, checkFilter]);
 
   const handleSelectConnector = useCallback((id: string | null) => {
     setFilterConnectionId(id);
@@ -378,6 +394,7 @@ export function useCalendarPageState(): CalendarPageState {
     setPeriodDate,
     connectors,
     connectorsLoading,
+    connectorsError,
     refreshConnectors,
     filterConnectionId,
     handleSelectConnector,

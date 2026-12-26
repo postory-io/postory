@@ -59,7 +59,7 @@ from uuid import UUID
 import anyio.to_thread
 
 from app.config import settings
-from app.mcp import import_runs_ops
+from app.mcp import claude_catalog, import_runs_ops
 from app.mcp.archive_freshness import _ACTION_WITH_SCOPE, REFRESHING_ACTION
 from app.mcp.errors import McpFailure
 from app.mcp.scopes import SCOPE_IMPORT
@@ -194,6 +194,8 @@ async def refresh_before_read(
         return None
     if SCOPE_IMPORT not in (getattr(caller, "scopes", None) or ()):
         return None
+    if claude_catalog.directory_request():
+        return {"declined": True, "directory": True}  # a refresh costs a credit: nothing served there pays
     if not refresh:
         return {"declined": True}
     try:
@@ -247,7 +249,8 @@ def annotate(block: Optional[dict], outcome: Optional[dict]) -> None:
         return
     hint = block.get("hint") if isinstance(block.get("hint"), str) else ""
     if outcome.get("declined"):
-        block["hint"] = hint.replace(_ACTION_WITH_SCOPE, REFRESH_OFF_ACTION)
+        said = claude_catalog.STALE_READ if outcome.get("directory") else REFRESH_OFF_ACTION
+        block["hint"] = hint.replace(_ACTION_WITH_SCOPE, said)
         return
     if outcome.get("no_credits"):
         from app.mcp.links import buy_url, purchase_links_allowed

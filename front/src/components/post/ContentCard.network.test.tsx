@@ -17,7 +17,7 @@ it("LinkedIn reads as LinkedIn until clicked, then edits in place", async () => 
   const onContentChange = vi.fn()
   renderWithAuth(
     <TooltipProvider>
-      <ContentCard content="Hello LinkedIn" model={null} onGhostChange={vi.fn()} network="linkedin" onContentChange={onContentChange} bodyTestId="post-body" unsent />
+      <ContentCard content="Hello LinkedIn" model={null} network="linkedin" onContentChange={onContentChange} bodyTestId="post-body" unsent />
     </TooltipProvider>,
     { referenceData: true },
   )
@@ -35,7 +35,7 @@ it("a read-only LinkedIn post never opens the editor", async () => {
   const user = userEvent.setup()
   renderWithAuth(
     <TooltipProvider>
-      <ContentCard content="Published" model={null} onGhostChange={vi.fn()} network="linkedin" bodyTestId="post-body" />
+      <ContentCard content="Published" model={null} network="linkedin" bodyTestId="post-body" />
     </TooltipProvider>,
     { referenceData: true },
   )
@@ -48,7 +48,7 @@ it("any network reads as its own post with its media until clicked", async () =>
   const photo = makePostMedia({ id: "m1", publicUrl: "https://cdn.test/photo.jpg" })
   renderWithAuth(
     <TooltipProvider>
-      <ContentCard content="Hello X" model={null} onGhostChange={vi.fn()} network="x" onContentChange={vi.fn()} bodyTestId="post-body" cardMedia={[photo]} />
+      <ContentCard content="Hello X" model={null} network="x" onContentChange={vi.fn()} bodyTestId="post-body" cardMedia={[photo]} />
     </TooltipProvider>,
     { referenceData: true },
   )

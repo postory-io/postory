@@ -115,7 +115,7 @@ def test_account_filter_matches_each_kind_as_its_own_tab(client, db, user, as_us
 
     posts = _all(client, as_user, connection_id=str(threads.id))["posts"]
     assert {p["id"] for p in posts} == {str(primary.id), str(delivered.id), str(sent_now.id), str(sent_scheduled.id)}
-    # With the account picked, a post that went out carries that account's copies.
+    # Every copy of a post that went out: this one went to the picked account alone.
     by_id = {p["id"]: p for p in posts}
     assert [d["platform"] for d in by_id[str(sent_scheduled.id)]["published_deliveries"]] == ["threads"]
     # On X: its scheduled post and draft, and the two that went out there; not the one that went out on Threads.

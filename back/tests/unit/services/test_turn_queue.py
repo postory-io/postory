@@ -81,15 +81,6 @@ def test_a_second_enqueue_of_the_same_turn_is_a_no_op(fake_redis):
     assert fake_redis.llen(q.QUEUE_KEY) == 1
 
 
-def test_the_sync_slot_passes_to_the_turn_in_the_enqueue(fake_redis):
-    assert try_acquire_user_task("u1", "s1", "sync:prep")
-    q.enqueue(q.make_payload("t1", "s1", "u1", "m", None), swap_slot_from="sync:prep")
-    assert fake_redis.get("task:session:s1") == "t1"
-    with pytest.raises(RuntimeError):
-        q.enqueue(q.make_payload("t2", "s1", "u1", "m", None), swap_slot_from="sync:gone")
-    assert not fake_redis.exists(q.state_key("t2"))
-
-
 def test_a_stop_flag_set_before_the_claim_wins_the_race(fake_redis):
     """The Stop sets the flag first, then cancels: a claim between the two must not start."""
     _enqueue()

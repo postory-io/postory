@@ -63,12 +63,12 @@ export function WebhookFields({
           className="max-w-sm"
         />
       </div>
-      <fieldset className="flex flex-col gap-2 border-t pt-4">
+      <fieldset className="flex min-w-0 flex-col gap-2 border-t pt-4 pointer-coarse:gap-0">
         <legend className="mb-2 text-sm font-medium">
           {intl.formatMessage({ id: "mcp.webhooks.events", defaultMessage: "Send these events" })}
         </legend>
         {available.map((event) => (
-          <label key={event} className="flex items-center gap-2 text-sm">
+          <label key={event} className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
             <Checkbox
               checked={value.events.includes(event)}
               disabled={disabled}

@@ -5,7 +5,7 @@ import { useIntl } from "react-intl";
 
 import { McpCopySnippet } from "@/components/mcp/McpCopySnippet";
 import { MCP_PERMISSIONS } from "@/components/mcp/permissions";
-import { AGENT_POST_CREDITS, MORE_POST_CREDITS } from "@/lib/credits";
+import { AGENT_POST_CREDITS, EXAMPLE_MODEL, POST_CREDITS } from "@/lib/credits";
 
 import { prettyJson } from "./prettyJson";
 import { API_BASE_URL, AUTH_HEADER, IDEMPOTENCY_HEADER, KEY_ENV, MODE_BODIES, NOW_ANSWER, type PostMode } from "./apiExamples";
@@ -34,7 +34,7 @@ function GenerateStep({ generateCurl, readCurl }: { generateCurl: string; readCu
       <p>
         {intl.formatMessage(
           { id: "docs_api.quickstart_generate", defaultMessage: "No AI in your n8n, Make or Zapier flow? Postory's AI writes the posts and saves drafts." },
-          { first: AGENT_POST_CREDITS, more: MORE_POST_CREDITS }
+          { model: EXAMPLE_MODEL, first: AGENT_POST_CREDITS, more: POST_CREDITS }
         )}
       </p>
       <McpCopySnippet label={terminal} body={generateCurl} testId="docs-api-curl-generate" />
@@ -189,9 +189,9 @@ export function PostModesGuide() {
   const intl = useIntl();
   const modeText: Record<PostMode, string> = {
     draft: intl.formatMessage({ id: "docs_api.mode_draft", defaultMessage: "Saves a draft (or a thread). Nothing is published." }),
-    schedule: intl.formatMessage({ id: "docs_api.mode_schedule", defaultMessage: "Saves it and schedules it for scheduled_at, 2 minutes to 30 days ahead, one delivery per account. No confirmation." }),
+    schedule: intl.formatMessage({ id: "docs_api.mode_schedule", defaultMessage: "Saves it and schedules it for scheduled_at, up to 30 days ahead, one delivery per account. A time up to 2 hours past goes out in 2 minutes." }),
     queue: intl.formatMessage({ id: "docs_api.mode_queue", defaultMessage: "Saves it and puts it in each account's next free posting slot; the answer says when. An account with posting slots off is refused with slots_off." }),
-    now: intl.formatMessage({ id: "docs_api.mode_now", defaultMessage: "Saves it and answers the preview and a confirmation token (needs_confirmation). Publish with POST /api/v1/drafts/'{post_id}'/publish and the token, never by sending the request again (the resend answers the same draft and a new token). Send \"confirm\": true the first time to publish in one call." }),
+    now: intl.formatMessage({ id: "docs_api.mode_now", defaultMessage: "Saves it and publishes it in this call; the answer has its status and link. Send \"confirm\": false to get only the preview and a confirmation token, then publish with POST /api/v1/drafts/'{post_id}'/publish and the token." }),
   };
   const body = intl.formatMessage({ id: "docs_api.body", defaultMessage: "Body" });
   return (

@@ -69,7 +69,7 @@ export function PanelList({
         onClick={onNavigate}
         data-testid="chat-panel-new"
         className={cn(
-          "mb-2 flex h-9 shrink-0 items-center gap-2 rounded-[10px] px-2 text-sm font-medium text-foreground transition-colors",
+          "mb-2 flex h-9 shrink-0 pointer-coarse:h-11 items-center gap-2 rounded-[10px] px-2 text-sm font-medium text-foreground transition-colors",
           "hover:bg-foreground/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         )}
       >
@@ -77,7 +77,7 @@ export function PanelList({
         {intl.formatMessage({ id: "studio.rail.new_chat", defaultMessage: "New chat" })}
       </Link>
       <div className="relative">
-        <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
@@ -89,7 +89,8 @@ export function PanelList({
           }}
           placeholder={searchPlaceholder}
           aria-label={searchPlaceholder}
-          className="h-9 rounded-[10px] pl-8 text-sm"
+          enterKeyHint="search"
+          className="h-9 rounded-[10px] pl-8 text-base pointer-coarse:h-11 md:text-sm"
         />
       </div>
       {/* -mx-1/px-1: `overflow-y-auto` also clips horizontally, and the rows sit

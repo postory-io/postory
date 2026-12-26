@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ast
 from datetime import datetime, timedelta, timezone
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -73,6 +74,7 @@ def _code_values(node, consts) -> set[str]:
     return set()
 
 
+@cache
 def raised_codes() -> dict[str, str]:
     """code -> one place it is raised."""
     trees = _trees()

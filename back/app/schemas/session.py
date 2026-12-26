@@ -653,8 +653,14 @@ class SessionPostPlacement(BaseModel):
     # part — as its shadow or its saved draft: that version tab reads it, never a Queue
     # (``board_view``); the other accounts' tabs offer their own.
     sent: dict[str, Literal["publishing", "published", "partial"]] = {}
+    # The post that went out, the saved draft or the card's own shadow: what Open and
+    # "Add a comment…" on the card act on. Null while no account is out.
+    published_post_id: Optional[str] = None
     # Each account whose thread is part-way out, its next part waiting for its delay.
     waiting: dict[str, NextPartResponse] = {}
+    # {connection_id: post_id} of each account whose delivery still waits and can be stopped
+    # (``publish/stop_waiting``), the post being the saved draft or the card's own shadow.
+    stoppable: dict[str, str] = {}
     # The post's Publish now deliveries: one sent from its card gets its line in the
     # chat, where it was sent, as one the chat itself sent has its card.
     publishes: list[PlacementPublish] = []
@@ -715,6 +721,9 @@ class AccountSourceRef(BaseModel):
     username: Optional[str] = None
     kind: Literal["performance", "top_posts", "received_replies"]
     days: Optional[int] = None  # days back the read covered
+    # The local days (YYYY-MM-DD) of a named span ("in October"); none for a read of days back.
+    since: Optional[str] = None
+    until: Optional[str] = None
     count: Optional[int] = None  # items read; none for the numbers
     # When the account's data it read was last refreshed (ISO); none when never.
     refreshed_at: Optional[str] = None
@@ -834,7 +843,7 @@ class VideoCardGeneration(BaseModel):
     #: About how long it takes from ``created_at`` to done, in seconds (``videos.models.expected_seconds``):
     #: the progress bar's full length (none on a refused start or an older card).
     expected_seconds: Optional[int] = None
-    #: A start refused by the hourly limit (``error_code`` ``rate_limited``): when the next one can start.
+    #: A video edit refused by its hourly limit (``error_code`` ``rate_limited``): when the next one can start.
     retry_at: Optional[datetime] = None
 
 
@@ -1076,9 +1085,10 @@ class ConnectorVoice(BaseModel):
 
 
 class SavedMediaFile(BaseModel):
-    """One file a ``media_saved`` card shows: saved to the user's Media from a connector."""
+    """One file a ``media_saved`` card shows: saved to the user's Media from a connector, or a video's
+    still that is only the chat's (``asset_id`` None: no library file)."""
 
-    asset_id: str
+    asset_id: Optional[str] = None
     name: str
     media_type: str
     duration_seconds: Optional[float] = None
@@ -1090,7 +1100,7 @@ class SavedMediaFile(BaseModel):
     audio_n: Optional[int] = None
     width: Optional[int] = None
     height: Optional[int] = None
-    #: An image shown at its own shape, not as a row: a picture put on a background is the reply itself.
+    #: An image shown at its own shape, not as a row: a picture put on a background or a video's still is the reply itself.
     large: bool = False
     #: The named voice it was spoken in, when a connector's text_to_speech made it.
     voice: Optional[ConnectorVoice] = None
@@ -1454,6 +1464,9 @@ class ChatMessage(BaseModel):
     # connector's answer or write): the chat's owner reads it at
     # ``GET /api/sessions/{id}/tool-sources/{source_call_id}`` (``services/sessions/tool_sources.py``).
     source_call_id: Optional[str] = None
+    # The connector's own card of this call's answer is to be drawn under the chip, for the chat's owner:
+    # ``GET /api/sessions/{id}/tool-sources/{source_call_id}/widget``.
+    has_widget: Optional[bool] = None
     # A custom connector's call: the connection's saved name ("DeepWiki"), the chip's name for it (a catalog
     # one's comes from its slug); ``tool_sources.attach_connector_names``.
     connector_name: Optional[str] = None

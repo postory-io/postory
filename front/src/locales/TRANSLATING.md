@@ -10,6 +10,7 @@ English is the source; nineteen languages follow it (`LOCALES` in `src/lib/i18n/
 `node scripts/i18n.mjs` (run in `front/`) lists what is missing (`todo`), puts finished lines in (`put`) and checks
 everything (`check`). Never edit the JSON by hand for more than a line or two.
 `locales/public/` is written by the script (`public`, and by each build): the lines a public page loads in the browser.
+`public/en.json` is the English of every page; the whole `en.json` comes with `<AppText>`, which every app layout has.
 The few sentences the server itself writes for the screen are in `back/app/locales/<lang>.json`, by key.
 
 ## The public site in code
@@ -29,8 +30,11 @@ The few sentences the server itself writes for the screen are in `back/app/local
 - A page's `<head>`: `export const generateMetadata = pageMetadata({ … })`. JSON-LD: give `<JsonLd>` the English data.
   Both find their lines in the dictionary, so a title is one whole string, and a title with a value in it is made with
   `t("… {value} …", { value })` first.
-- Stays English: the blog's articles and tags, the API docs, the legal texts, admin, names of networks, models and
+- Stays English: the blog's tags, the API docs, the legal texts, admin, names of networks, models and
   products, code, prompts sent to a model by the code, server error details.
+
+A blog article is not in these stores: its translations are `blog/<slug>/i18n/<lang>.md` and `.json`, only for the
+languages people search for it in.
 
 ## How it must read
 

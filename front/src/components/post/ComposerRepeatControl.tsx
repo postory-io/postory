@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { AlertTriangle, Loader2, Repeat, RotateCw, X } from "lucide-react"
 import { useIntl, type IntlShape } from "react-intl"
 import { toast } from "sonner"
@@ -8,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { DateField } from "@/components/ui/date-time-field"
 import { usePlanGate } from "@/components/billing/plans/usePlanGate"
 import { apiErrorText } from "@/lib/apiErrorText"
+import { postsListPostUrl } from "@/lib/postsListUrl"
 import { ApiError } from "@/services/apiError"
 import { cn } from "@/lib/utils"
 import { formatSlotTime } from "@/components/post/composerPaceWarnings"
@@ -167,17 +169,22 @@ export function ComposerRepeatControl({
         )
     : intl.formatMessage({ id: "composer.repeat.add", defaultMessage: "Repeat" })
 
+  // A copy that got no delivery holds the series: no date until it is dealt with.
+  const pausedBy = live && !isCopy ? state?.paused_by_post_id ?? null : null
+
   // Copies are made a day before they go out (the server's SPAWN_HORIZON), so
   // a later week of the calendar shows none yet: say when the next one comes.
   const nextCopyAt = live && !isCopy ? state?.next_occurrence_at ?? null : null
   const nextCopyNote = !current || isCopy
     ? null
-    : nextCopyAt
-      ? intl.formatMessage(
-          { id: "composer.repeat.next_copy", defaultMessage: "Next copy goes out {date}; it shows on the calendar a day before." },
-          { date: formatSlotTime(nextCopyAt, intl) },
-        )
-      : intl.formatMessage({ id: "composer.repeat.copies_appear", defaultMessage: "Each copy shows on the calendar a day before it goes out." })
+    : pausedBy
+      ? intl.formatMessage({ id: "composer.repeat.paused", defaultMessage: "Paused: the latest copy is an unscheduled draft. Schedule or delete it to continue." })
+      : nextCopyAt
+        ? intl.formatMessage(
+            { id: "composer.repeat.next_copy", defaultMessage: "Next copy goes out {date}; it shows on the calendar a day before." },
+            { date: formatSlotTime(nextCopyAt, intl) },
+          )
+        : intl.formatMessage({ id: "composer.repeat.copies_appear", defaultMessage: "Each copy shows on the calendar a day before it goes out." })
 
   // What happens to a repeat while the post has no delivery time.
   const waitingNote = !current || live || isCopy
@@ -213,7 +220,7 @@ export function ComposerRepeatControl({
                 disabled={dead}
                 data-testid="composer-repeat-trigger"
                 className={cn(
-                  "inline-flex h-7 w-fit items-center gap-1.5 rounded-md px-2 text-xs transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-60",
+                  "tap-target inline-flex h-7 w-fit items-center gap-1.5 rounded-md px-2 text-xs transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-60",
                   current ? "bg-spot/10 text-spot-text hover:bg-spot/15" : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
@@ -221,7 +228,9 @@ export function ComposerRepeatControl({
                   ? <Loader2 className="size-3.5 animate-spin" />
                   : load === "error"
                     ? <AlertTriangle className="size-3.5 text-block-text" />
-                    : <Repeat className="size-3.5" />}
+                    : pausedBy
+                      ? <AlertTriangle className="size-3.5 text-wait-text" />
+                      : <Repeat className="size-3.5" />}
                 {summary}
               </button>
             </PopoverTrigger>
@@ -232,7 +241,7 @@ export function ComposerRepeatControl({
             type="button"
             onClick={saved.retry}
             data-testid="composer-repeat-retry"
-            className="inline-flex h-7 w-fit items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+            className="tap-target inline-flex h-7 w-fit items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
           >
             <RotateCw className="size-3" />
             {intl.formatMessage({ id: "composer.repeat.retry", defaultMessage: "Retry" })}
@@ -250,7 +259,7 @@ export function ComposerRepeatControl({
                 disabled={!!refused}
                 onClick={() => void apply({ interval, until: current?.until ?? null })}
                 className={cn(
-                  "h-7 rounded-md px-2 text-left text-xs transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-60",
+                  "h-7 rounded-md px-2 text-left text-xs pointer-coarse:h-11 transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-60",
                   current?.interval === interval ? "bg-spot/10 text-spot-text" : "hover:bg-muted",
                 )}
               >
@@ -271,6 +280,20 @@ export function ComposerRepeatControl({
               {!refused && nextCopyNote && (
                 <p className="mt-2 px-2 text-[11px] text-muted-foreground" data-testid="composer-repeat-next-copy">
                   {nextCopyNote}
+                  {pausedBy && (
+                    <>
+                      {" "}
+                      {/* A new tab: this composer may hold unsaved changes. */}
+                      <Link
+                        href={postsListPostUrl(pausedBy, "drafts")}
+                        target="_blank"
+                        data-testid="composer-repeat-paused-link"
+                        className="text-foreground underline underline-offset-2"
+                      >
+                        {intl.formatMessage({ id: "composer.repeat.open_draft", defaultMessage: "Open the draft" })}
+                      </Link>
+                    </>
+                  )}
                 </p>
               )}
               {!refused && <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
@@ -289,7 +312,7 @@ export function ComposerRepeatControl({
                 type="button"
                 onClick={() => void apply(null)}
                 data-testid="composer-repeat-clear"
-                className="mt-2 inline-flex w-full items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+                className="mt-2 inline-flex w-full items-center gap-1 rounded-md px-1.5 py-1 text-xs pointer-coarse:min-h-11 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
               >
                 <X className="size-3" />
                 {intl.formatMessage({ id: "composer.repeat.off", defaultMessage: "Don't repeat" })}

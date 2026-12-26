@@ -51,7 +51,7 @@ interface DraftsTopBarProps extends DraftsToolbarProps {
 
 const BOX_BUTTON_CLASS = cn(
   ROW_BOX_CLASS,
-  "gap-1.5 px-2.5 transition-colors hover:bg-muted/50 hover:text-foreground",
+  "tap-target gap-1.5 px-2.5 transition-colors hover:bg-muted/50 hover:text-foreground",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
 );
 

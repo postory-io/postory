@@ -59,7 +59,7 @@ export function CaptureSource({
         onClick={onRemove}
         data-testid="start-capture-remove"
         aria-label={intl.formatMessage({ id: "start.capture.remove", defaultMessage: "Remove source" })}
-        className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-dim transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="tap-target inline-flex size-6 shrink-0 items-center justify-center rounded-md text-dim transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <X aria-hidden className="size-3.5" />
       </button>}
@@ -82,7 +82,7 @@ export function CaptureNotice({ text, onDismiss }: { text: string; onDismiss: ()
         type="button"
         onClick={onDismiss}
         aria-label={intl.formatMessage({ id: "start.capture.dismiss_notice", defaultMessage: "Dismiss" })}
-        className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-dim transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="tap-target inline-flex size-6 shrink-0 items-center justify-center rounded-md text-dim transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <X aria-hidden className="size-3.5" />
       </button>

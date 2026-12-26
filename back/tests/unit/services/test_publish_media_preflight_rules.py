@@ -1,9 +1,6 @@
-"""X media-entity preflight rules — the gate that stops the publisher sending an
-attachment set X would reject and silently truncate.
+"""X media-entity preflight: the branch *ordering*, which is user-visible in the error copy.
 
-``validate_x_media_items`` reads only ``.media_type`` and ``.mime_type``, so every
-branch (and the branch *ordering*, which is user-visible in the error copy) is
-driven with ``SimpleNamespace`` and no database. Covers.
+The plain counts and mixes are in ``test_publish_media_preflight.py``.
 """
 
 from types import SimpleNamespace
@@ -34,27 +31,8 @@ def _reject(items, suffix: str = "") -> str:
     return exc.value.detail
 
 
-# ─── acceptance ──────────────────────────────────────────────────────────────
-
-
-def test_empty_media_is_allowed():
-    """A text-only post reaches the publisher — no attachments, no rule."""
-    validate_x_media_items([])
-
-
-@pytest.mark.parametrize("n", [1, 4, 5, 20])
-def test_up_to_twenty_images_ok(n):
-    """X accepts up to 20 images as one entity."""
-    validate_x_media_items([_img() for _ in range(n)])
-
-
 def test_single_video_ok():
     validate_x_media_items([_video()])
-
-
-def test_lone_gif_is_legal():
-    """A single GIF is a valid X entity; the GIF branch must not fire on it."""
-    validate_x_media_items([_gif()])
 
 
 def test_gif_mime_on_video_type_counts_as_video():
@@ -62,29 +40,6 @@ def test_gif_mime_on_video_type_counts_as_video():
     so one is fine and two trip the video cap (not the GIF rule)."""
     validate_x_media_items([_video(mime="image/gif")])
     assert "at most 1 video" in _reject([_video(mime="image/gif"), _video(mime="image/gif")])
-
-
-# ─── rejection: counts ───────────────────────────────────────────────────────
-
-
-def test_twenty_one_images_rejected():
-    assert "at most 20 images" in _reject([_img() for _ in range(21)])
-
-
-def test_two_videos_rejected():
-    assert "at most 1 video" in _reject([_video(), _video()])
-
-
-def test_image_plus_video_is_mixed_media():
-    assert "not mixed media" in _reject([_img(), _video()])
-
-
-def test_two_gifs_rejected():
-    assert "up to 20 images, 1 GIF, or 1 video" in _reject([_gif(), _gif()])
-
-
-def test_gif_plus_image_rejected():
-    assert "up to 20 images, 1 GIF, or 1 video" in _reject([_gif(), _img()])
 
 
 # ─── rejection: branch ordering is user-visible ──────────────────────────────
@@ -104,13 +59,6 @@ def test_twenty_images_plus_gif_reports_gif_rule():
     detail = _reject([*[_img()] * 20, _gif()])
     assert "up to 20 images, 1 GIF, or 1 video" in detail
     assert "at most 20 images" not in detail
-
-
-def test_suffix_is_appended_verbatim():
-    """The per-part suffix is concatenated onto the detail unchanged, so the user
-    is told which thread part failed."""
-    detail = _reject([_img() for _ in range(21)], suffix=" in thread part 3")
-    assert detail == "X supports at most 20 images in thread part 3"
 
 
 # ─── _part_label ─────────────────────────────────────────────────────────────

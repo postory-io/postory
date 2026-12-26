@@ -13,7 +13,8 @@ each, off the event loop) and :func:`apply_board` puts it on the response:
   picked since in Edit & Schedule reads ``scheduled``), a failed one ``failed``
   (``partial`` when a thread went out only in part: no Queue, only its Retry);
   one whose shadow its card's own "Post to …" sent reads that publish the same way;
-  ``sent`` names each account already out, going or partly out (``board_sent``);
+  ``sent`` names each account already out, going or partly out (``board_sent``),
+  ``published_post_id`` the post that went out;
 * a receipt whose deliveries are no longer queued shows ``current``
   (``cancelled`` / ``published`` / ``publishing`` / ``failed``, no Cancel); each
   still-queued account's time now (``current_times``), and its Cancel takes back
@@ -231,6 +232,8 @@ def read_board(state: dict) -> dict:
     from app.models.scheduled_post import ScheduledPost
     from app.services.post_status import was_ever_delivered
     from app.services.posts.guards import edit_version
+    from app.services.publish_failure_codes import CANCELLED
+    from app.services.publish.stop_waiting import COMMENT, what_waits
     from app.services.publish.waiting import next_part
 
     user_id = _uuid((state or {}).get("_user_id"))
@@ -270,7 +273,10 @@ def read_board(state: dict) -> dict:
         publish_tasks: dict = {}
         publishes: dict = {}
         waiting: dict = {}
+        stoppable: dict = {}
         for row in rows:
+            if row.social_connection_id and what_waits(row) not in (None, COMMENT):
+                stoppable.setdefault(row.post_id, {})[str(row.social_connection_id)] = str(row.post_id)
             if row.social_connection_id and (wait := next_part(row)):
                 waiting.setdefault(row.post_id, {})[str(row.social_connection_id)] = wait.model_dump(mode="json")
         if saved or shadows:
@@ -283,9 +289,13 @@ def read_board(state: dict) -> dict:
                         "task_id": task.celery_task_id, "connection_id": str(task.social_connection_id),
                         "at": _utc(task.created_at).isoformat(),
                     })
+                if task.status == "failed" and task.failure_code == CANCELLED:
+                    continue  # its user cancelled it before anything was posted: no failure, the card is a draft again
                 settled = _settled_task(task)
                 if task.social_connection_id and settled is task and (wait := next_part(task)):
                     waiting.setdefault(task.post_id, {})[str(task.social_connection_id)] = wait.model_dump(mode="json")
+                if task.social_connection_id and settled is task and what_waits(task) not in (None, COMMENT):
+                    stoppable.setdefault(task.post_id, {})[str(task.social_connection_id)] = str(task.post_id)
                 tasks_by_post.setdefault(task.post_id, []).append(settled)
         placements = {}
         # Each board post's live draft as board fields: a draft the composer edited
@@ -313,6 +323,12 @@ def read_board(state: dict) -> dict:
             sent = sent_accounts([t for i in ids if i for t in tasks_by_post.get(i, [])], by_post.get(ids[0], []))
             if isinstance(value, dict) and sent:
                 value["sent"] = sent
+                # The post that really went out, the saved draft or the shadow: Open on the
+                # card and "Add a comment…" act on it (``post_id`` may name the other one).
+                live = next((str(i) for i in ids if i and "published" in sent_accounts(
+                    tasks_by_post.get(i, []), by_post.get(i, [])).values()), None)
+                if live:
+                    value["published_post_id"] = live
             if isinstance(value, dict):
                 # The saved draft's and the shadow's, the newest of each account.
                 own = [p for i in ids if i for p in publishes.get(i, {}).values()]
@@ -321,6 +337,8 @@ def read_board(state: dict) -> dict:
                     value["publishes"] = sorted(newest.values(), key=lambda p: p["at"])
                 if waits := {c: w for i in ids if i for c, w in waiting.get(i, {}).items()}:
                     value["waiting"] = waits
+                if stops := {c: p for i in ids if i for c, p in stoppable.get(i, {}).items()}:
+                    value["stoppable"] = stops
         # A cancel deletes its row: a receipt's delivery no longer there was cancelled.
         deliveries = {str(i): {"status": "cancelled", "at": None} for i in receipt_ids}
         deliveries.update({

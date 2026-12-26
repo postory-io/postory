@@ -22,6 +22,7 @@ import {
 } from "./chatTestKit";
 
 vi.mock("sonner", async () => (await import("@/test/fakes/toast")).sonnerMock());
+vi.mock("@/hooks/chat/waitingPoll", async (real) => (await import("./quickWaitingPoll")).quickWaitingPoll(await real()));
 
 beforeEach(() => {
   setRouteParams({ id: SESSION_ID });
@@ -73,12 +74,12 @@ it.each([
   renderChatPage(<PostDetailPage />);
 
   // The board is empty, so the Plan tab is the one shown; until the turn ends nothing opens it.
-  await waitFor(() => expect(screen.getByText(label)).toBeInTheDocument(), { timeout: 8000 });
+  await waitFor(() => expect(screen.getByText(label)).toBeInTheDocument());
   await waitFor(() => expect(plan.starts).toEqual([weekStartOf(new Date(RANGE_FROM))]));
   expect(await screen.findByRole("button", { name: view, pressed: true })).toBeInTheDocument();
   // This once: what the user last picked stays theirs.
   expect(Object.keys(localStorage).filter((key) => /plan/i.test(key))).toEqual([]);
-}, 15000);
+});
 
 it("cancels a receipt's deliveries over REST, and reads a delivery already gone as no longer scheduled", async () => {
   const receipt = (scheduled: string) => ({
@@ -114,7 +115,7 @@ it("cancels a receipt's deliveries over REST, and reads a delivery already gone 
   await waitFor(() => expect(toast).toHaveBeenCalledWith("It's no longer scheduled."));
   expect(toast.error).not.toHaveBeenCalled();
   await waitFor(() => expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull());
-}, 15000);
+});
 
 /** `POST …/messages` that records each body and accepts it. */
 function sendRecorder(session: ReturnType<typeof wireSession>) {
@@ -159,7 +160,7 @@ it("keeps the newest reply's offer cards live when hidden thoughts precede them"
   expect(sends.bodies[0]).toMatchObject({
     message: "Send 1 reply", intent: "reply_send", offer_id: "r1", replies: [{ reply_to: "c1", text: "Thanks!" }],
   });
-}, 15000);
+});
 
 it("asks before the post card's Publish now…, naming its accounts, and publishes to them only once confirmed", async () => {
   const x = makeConnector({ platform: "x", platform_username: "me" });
@@ -191,7 +192,7 @@ it("asks before the post card's Publish now…, naming its accounts, and publish
   // The bubble reads "Publish now", not the menu's "Publish now…".
   expect(sends.bodies[0]).toMatchObject({ message: "Publish now", intent: "offer_publish", post_ids: ["p1"], connection_ids: [x.id, th.id] });
   expect(screen.queryByRole("alertdialog")).toBeNull();
-}, 15000);
+});
 
 it("lists what holds the card's Queue in the composer's issues badge, each row a way to its fix", async () => {
   const th = makeConnector({ platform: "threads", platform_username: "me_th" });
@@ -212,7 +213,7 @@ it("lists what holds the card's Queue in the composer's issues badge, each row a
   // The text it is about: the card's editor, opened and focused.
   await user.click(row);
   await waitFor(() => expect(screen.getByTestId("session-post-body")).toHaveFocus());
-}, 15000);
+});
 
 it("shows the chat's archive (History) when the turn ends on an archive click, leaving the chat box its next click", async () => {
   const asked = wire.user("Archive post");
@@ -232,7 +233,7 @@ it("shows the chat's archive (History) when the turn ends on an archive click, l
   const user = userEvent.setup();
   renderChatPage(<PostDetailPage />);
 
-  const sheet = await screen.findByRole("dialog", { name: /Post History/ }, { timeout: 8000 });
+  const sheet = await screen.findByRole("dialog", { name: /Post History/ });
   expect(sheet).toHaveTextContent("Tea notes");
   // Opened by the turn, not the user: no focus trap, no overlay — one click on the chat box
   // lands there and what is typed after it stays (a modal sheet ate that click).
@@ -242,4 +243,4 @@ it("shows the chat's archive (History) when the turn ends on an archive click, l
   await user.keyboard("restore it");
   expect(box).toHaveFocus();
   expect(box).toHaveValue("restore it");
-}, 15000);
+});

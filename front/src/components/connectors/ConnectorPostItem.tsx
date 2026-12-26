@@ -282,7 +282,7 @@ export function PostItem({
                   // A bare 14px glyph is unhittable with a thumb; the negative
                   // margin keeps the row's own box unchanged while the padding
                   // grows the hit area to ~34px on a phone.
-                  className="ml-auto shrink-0 text-muted-foreground transition-colors hover:text-foreground max-sm:-m-2.5 max-sm:p-2.5"
+                  className="ml-auto shrink-0 text-muted-foreground transition-colors hover:text-foreground max-sm:-m-2.5 max-sm:p-2.5 sm:pointer-coarse:-m-3.5 sm:pointer-coarse:p-3.5"
                 >
                   <ExternalLink className="size-3.5" />
                 </a>

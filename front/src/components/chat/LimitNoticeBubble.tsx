@@ -164,7 +164,7 @@ export function LimitNoticeBubble({ detail }: { detail: LimitErrorDetail }) {
                   type="button"
                   data-testid="chat-limit-start-trial"
                   onClick={next.freeTrial.act}
-                  className="inline-flex w-fit items-center gap-1 text-sm font-medium text-spot-text hover:underline"
+                  className="tap-target inline-flex w-fit items-center gap-1 text-sm font-medium text-spot-text hover:underline"
                 >
                   {next.freeTrial.label}
                 </button>
@@ -174,7 +174,7 @@ export function LimitNoticeBubble({ detail }: { detail: LimitErrorDetail }) {
                 data-testid="chat-limit-buy-credits"
                 data-next-step={next.kind}
                 onClick={() => next.act({ neededCredits: shortfall?.needed, returnPath })}
-                className="inline-flex w-fit items-center gap-1 text-sm font-medium text-spot-text hover:underline"
+                className="tap-target inline-flex w-fit items-center gap-1 text-sm font-medium text-spot-text hover:underline"
               >
                 {next.label}
               </button>

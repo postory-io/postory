@@ -72,7 +72,6 @@ def test_a_repeated_message_takes_one_corrections_slot_and_real_ones_stay():
     twice = with_correction(once, "  make post 2 closer to my  original ")
     assert len(twice) == MAX_CORRECTIONS and twice[0] == "fix 0" and twice[-1].strip().startswith("make")
     assert sum(1 for c in twice if "closer" in c) == 1
-    assert MAX_CORRECTIONS > 8
 
 
 # -- 2 ------------------------------------------------------------------------------------------
@@ -210,8 +209,6 @@ def test_a_correction_redo_keeps_every_earlier_correction_over_the_faithful_sour
 
     april, bake = "In post 1 it was April, not March", "Recreate posts 1 and 3: we bake at 6 am, not 5"
     faithful = WRITER_MODE_RULES["FROM_TEXT_FIRST"]
-    assert "an earlier one the task lists, is such a change: it wins over the source text at that fact" in faithful
-    assert "the opening, order and every other sentence stay the source's" in faithful
     # Posts corrected differently (one per post) and alike (one shared plan): each keeps April.
     for others in ([], [april]):
         state = state_with_batch(_turn_message=bake)

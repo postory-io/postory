@@ -73,24 +73,6 @@ def test_mcp_names_the_pause_of_a_paused_account_on_a_publishing_call(monkeypatc
     assert status_for(caught.value, "network_paused") == 409
 
 
-def test_tiktok_confirm_on_a_paused_network_makes_no_creator_lookup(monkeypatch):
-    from app.api.routes import posts_tiktok
-
-    monkeypatch.setattr(PROVIDERS["tiktok"], "paused", True)
-    monkeypatch.setattr(posts_tiktok, "account", lambda db, user, account_id: SimpleNamespace(platform="tiktok"))
-    monkeypatch.setattr(posts_tiktok, "schedule_for_idempotency_key", lambda *args: None)
-
-    async def lookup(*args):
-        raise AssertionError("a creator lookup (a token call) on a paused network")
-
-    monkeypatch.setattr(posts_tiktok, "creator_info", lookup)
-    body = SimpleNamespace(idempotency_key=None, options=SimpleNamespace(post_mode="DIRECT_POST"))
-
-    with pytest.raises(CodedHTTPException) as caught:
-        asyncio.run(posts_tiktok.confirm(uuid4(), uuid4(), body, SimpleNamespace(id=uuid4()), None))
-    assert (caught.value.status_code, caught.value.code) == (409, "network_paused")
-
-
 # --- 3. A full mixed-media album is full -----------------------------------------
 
 

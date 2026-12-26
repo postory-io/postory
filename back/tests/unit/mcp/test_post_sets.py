@@ -318,7 +318,7 @@ async def test_rest_sets_and_post_drafts_with_a_set(db, three):
         assert deleted.status_code == 200 and deleted.json()["deleted"] is True
 
 
-def test_web_routes_save_list_and_start_a_draft(db, three, client):
+def test_web_routes_save_list_and_start_a_draft(db, three, client, monkeypatch):
     from tests.factories.users import auth_headers
 
     user, x, threads, bsky = three
@@ -329,11 +329,14 @@ def test_web_routes_save_list_and_start_a_draft(db, three, client):
     assert made.status_code == 201, made.text
     set_id = made.json()["id"]
     assert [s["name"] for s in client.get("/api/sets", headers=mine).json()["sets"]] == ["Web"]
+    fired = []
+    monkeypatch.setattr("app.services.posts.created_event.analytics_capture", lambda **kw: fired.append(kw))
     drafted = client.post(f"/api/sets/{set_id}/draft", headers=mine)
     assert drafted.status_code == 201, drafted.text
     new = drafted.json()["post"]
     assert new["id"] != str(post.id) and new["content"] == "Web template"
     assert drafted.json()["dropped_accounts"] == []
+    assert [(e["event"], e["properties"]["source"]) for e in fired] == [("post_created", "set")]
     other = make_user(db)
     db.commit()
     assert client.post(f"/api/sets/{set_id}/draft", headers=auth_headers(other)).status_code == 404

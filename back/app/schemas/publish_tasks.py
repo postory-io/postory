@@ -46,9 +46,6 @@ class PublishBatchRequest(BaseModel):
 class PublishBatchResponse(BaseModel):
     batch_id: uuid.UUID
     tasks: list[PublishTaskResponse]
-    #: Set when TikTok was asked beside other accounts: those were dispatched,
-    #: and TikTok waits on the creator's confirmation at this page.
-    tiktok_preview_url: Optional[str] = None
 
 
 class PublishTaskStatus(BaseModel):

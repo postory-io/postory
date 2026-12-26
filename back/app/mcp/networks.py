@@ -277,8 +277,8 @@ def post_type_line() -> str:
 
 
 def required_settings() -> str:
-    """Each publish network's post settings with no default that always show
-    (``x-postory-no-default``, no ``x-postory-requires``), e.g. "; YouTube must
+    """Each publish network's post settings with no default that a post takes as it starts
+    (``x-postory-no-default``, its ``x-postory-requires`` met by the defaults), e.g. "; YouTube must
     set title, privacy_status, made_for_kids"; "" when none (``network_settings``)."""
     from app.services.networks.settings_models import NO_DEFAULT
 
@@ -286,7 +286,7 @@ def required_settings() -> str:
     for p in publish_platforms():
         found = provider(p)
         props = (found.settings_schema().get("properties") or {}) if found is not None else {}
-        must = [k for k, v in props.items() if v.get(NO_DEFAULT) and not v.get("x-postory-requires")]
+        must = [k for k, v in props.items() if v.get(NO_DEFAULT) and found.setting_applies(k, {}, "")]
         if must:
             words.append(f"{name(p)} must set {', '.join(must)}")
     return "".join(f"; {w}" for w in words)
@@ -469,12 +469,6 @@ def counting_notes() -> str:
     return "; ".join(notes) or "each network counts its own way"
 
 
-def creator_confirmed_platforms() -> tuple[str, ...]:
-    """The publish networks whose every delivery the account's owner confirms on
-    Postory's preview page (``x-postory-creator-preview``, TikTok's rules)."""
-    return tuple(p for p in publish_platforms() if (found := provider(p)) is not None and found.creator_preview_keys())
-
-
 def _or_none(words: str, fallback: str = "none") -> str:
     return words or fallback
 
@@ -492,7 +486,6 @@ TOKENS = {
     "{counting_notes}": counting_notes,
     "{post_types}": lambda: _or_none(post_type_line(), "no network yet"),
     "{required_settings}": required_settings,
-    "{creator_confirmed}": lambda: _or_none(names(creator_confirmed_platforms(), "and"), "no network"),
 }
 
 
@@ -518,7 +511,7 @@ def doc(fn):
 
 
 __all__ = [
-    "archive_platforms", "doc", "can_thread", "canonical", "card_platforms", "counting_unit", "creator_confirmed_platforms",
+    "archive_platforms", "doc", "can_thread", "canonical", "card_platforms", "counting_unit",
     "display_handle", "fill", "free_platforms", "unread_platforms", "viewless_platforms", "platform_choices", "split_premium", "has_views", "hosts", "kit_data", "media_line", "media_origins",
     "media_rules", "media_summary", "name", "names", "platform_of_host", "post_hosts", "provider", "providers",
     "networks_with", "post_type_ids", "post_type_line", "post_type_platforms", "post_types", "publish_platforms", "reply_platforms", "required_settings", "supports", "who",

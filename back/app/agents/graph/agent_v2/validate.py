@@ -16,7 +16,7 @@ from typing import Any, Optional
 from app.agents.graph.agent_v2 import named_zone
 from app.agents.graph.agent_v2.edition_kinds import NOT_OFFERED
 from app.agents.graph.agent_v2.actions import (
-    MAX_POSTS, AccountsAction, AutoPlugAction, ChoiceAction, CreateAction, DataAction, EditAction, FeedAction,
+    MAX_ACTIONS, MAX_POSTS, AccountsAction, AutoPlugAction, ChoiceAction, CreateAction, DataAction, EditAction, FeedAction,
     ImageAction, LabelAction, LibraryAction, ManageAction, MediaAction, NotificationsAction, PostingTimesAction,
     PublishAction, PublishedAction, RepeatAction, ScheduleAction, SetAction, ShareAction, ThreadAction,
 )
@@ -35,6 +35,8 @@ PAGE_SECTIONS = ("bio", "writing_profile", "posting_language")
 _CLOCK = re.compile(r"^([01]?\d|2[0-3]):[0-5]\d$")
 #: The kinds whose ``$N`` names the posts they made.
 MAKES_POSTS = ("create",)
+#: The kinds that act on one post (``target``), refused on a create of several (:func:`check_many_posts`).
+ONE_POST = ("publish", "thread", "media", "repeat", "auto_plug", "share", "published", "set")
 _UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 #: An X post's ceiling for a paid account; the account's own limit clamps it later (``resolve_char_limit``).
 X_PAID_LIMIT = 25_000
@@ -70,6 +72,11 @@ HINTS = {
                    "find_calendar_posts gave, or \"$N\" for the posts an earlier create action N makes.",
     "unsupported_ref": "Here only board posts can be named.",
     "bad_ref": "\"$N\" names an earlier create action of this call (N is its number, from 1).",
+    "many_posts": "\"$N\" is several posts and this action takes one: send one create of count 1 per post, naming in "
+                  "photos the chat photos each carries, and for each its own action with its own \"$N\".",
+    "many_posts_full": "\"$N\" is several posts, this action takes one, and one action per post does not fit in this "
+                       "call: leave this action out, write the posts, and say in message which posts are written and "
+                       "how to ask for this step next, by the posts' numbers.",
     "no_part_delay": "This network does not support waits between parts: {reason}",
     "root_delay": "Part 1 cannot have a delay: set a wait on a follow-up part.",
     "needs_delay": "Set delay_seconds: 0 clears, otherwise 60–7200 seconds after the previous part.",
@@ -161,6 +168,21 @@ HINTS = {
                           "remove) and create a post for it (create, networks: [it], its photos, a brief from "
                           "this post's text)."),
     "alt_not_theirs": "alt_text is the user's own words for it, copied exactly; leave it empty to have it written.",
+    "takes_saved_draft": ("The post it replaces is a saved draft: the new version takes that draft over, and `place` would "
+                          "leave it undated. Call again with `place` left out of this create and a schedule action "
+                          "right after it on \"$N\", N this create's place: op schedule with the time they gave, or "
+                          "op next_slot for a free slot."),
+    "takes_scheduled_post": ("The post it replaces is already scheduled: the new version takes its place on the calendar, at "
+                             "its time, and `place` would not move it. Call again with `place` left out of this create. "
+                             "They gave a time: a schedule action right after it on \"$N\", N this create's place, op "
+                             "schedule with that exact at. They gave none (the next free slot): no schedule action, and "
+                             "`message` says plainly it keeps its time; next_slot moves nothing here."),
+    "takes_saved_posts": ("Some of the posts replaced are saved already (saved; scheduled: at their own times too): their new "
+                          "versions take those over, and `place` would leave them as they are. Call again with `place` "
+                          "left out. A time of its own for each: one create per post, count 1, with only its own post in "
+                          "replaces, and after each a schedule action on that create's \"$N\" with that post's own at. "
+                          "One time for all: one schedule action on this create's \"$N\". op next_slot only for a post "
+                          "not in scheduled; one there with no exact time given keeps its time, and `message` says so."),
     "text_not_found": "my_text must be the user's own words copied exactly (or the first and last words of a "
                       "long text as my_text_start / my_text_end), from their message or a chat document the "
                       "create's `documents` names.",
@@ -216,7 +238,11 @@ HINTS = {
     "needs_switch": "Send the switches the user asks to turn on or off.",
     "needs_report": "Write the report for the team, 10 to 5,000 characters, from what the user said.",
     "bad_folder_ref": "\"$N\" names an earlier library save_folder action of this call (N: its number).",
-    "needs_sent_text": "edit: give part 1's whole new text.",
+    "needs_sent_text": "edit: give part 1's whole new text; comment: the comment's text.",
+    "comment_delay": "delay_minutes is 0 (at once) to 120. Later than that can't be done: tell the user.",
+    "already_out": "This post already went out on every account of it: its parts here are not the live post, and a "
+                   "change to them reaches no one. Something to add under the live post (a link, a comment, now or "
+                   "later): published comment. Its live text: published edit. A new version to publish: create.",
     "not_allowed_here": "A request by an app only writes new posts and changes its own drafts or those of the request it "
                         "replies to ($N, or their board number): leave this out and say it isn't done here.",
     "own_posts_only": "Only a draft this request or the one it replies to made can be changed, and only this request's "
@@ -273,6 +299,24 @@ def check_ref(state: Any, ref: Any, n: int, actions: list) -> Optional[str]:
             return "bad_ref"
         return None
     return resolve_board_ref(state, text)[1]
+
+
+def check_many_posts(actions: list) -> list[dict]:
+    """An action on one post whose ``$N`` is a create of several: they would be written and billed, then this step
+    said no such post was found. The hint asks one create per post only when all of it fits the call's actions."""
+    found = []
+    for n, action in enumerate(actions, 1):
+        ref = str(getattr(action, "target", "") or "").strip()
+        if action.kind not in ONE_POST or getattr(action, "op", "") == "use_version" or ref_kind(ref) != "made":
+            continue  # a chat photo's version goes on every post named (``check_media``)
+        number = int(ref[1:]) if ref[1:].isdigit() else 0
+        made = actions[number - 1] if 1 <= number < n else None
+        if isinstance(made, CreateAction) and made.count > 1 and not made.combine:
+            found.append((n, number))
+    needed = len(actions) + sum((actions[number - 1].count - 1) * (1 + sum(m == number for _n, m in found))
+                                for number in {m for _n, m in found})
+    code = "many_posts" if needed <= MAX_ACTIONS else "many_posts_full"
+    return [error(n, "target", code, ref=f"${number}") for n, number in found]
 
 
 def _network_cap(network: str) -> Optional[int]:
@@ -370,10 +414,54 @@ def _lacks_ideas(action: CreateAction) -> bool:
             and not distinct_ideas(action.angles, action.count))
 
 
+def _saved_replaced(state: Any, action: CreateAction) -> dict[str, dict]:
+    """``{ref: board post}`` of the saved posts a redo asked onto the calendar replaces; none for a deck."""
+    if action.place is None or not action.place.publish or action.place.where == "drafts":
+        return {}
+    if action.slides and action.slide_media != "text":
+        return {}
+    return {str(ref): post for ref in action.replaces
+            if (post := _board_post(state, ref)) and post.get("saved_draft_id")}
+
+
+async def saved_states(state: Any, actions: list) -> dict[str, str]:
+    """``{board post id: its draft's state}`` (``regeneration.entry_states``) of every post :func:`_place_on_saved`
+    asks about, read off the event loop in the reader's own session; nothing read when there is none."""
+    from app.agents.graph.pipeline.regeneration import entry_states
+    from app.services.loop_safe_locks import run_off_loop
+
+    posts = {str(post["id"]): dict(post) for action in actions if isinstance(action, CreateAction)
+             for post in _saved_replaced(state, action).values()}
+    if not posts:
+        return {}
+    try:
+        return await run_off_loop(entry_states, {"_user_id": state.get("_user_id")}, list(posts.values()))
+    except Exception:  # the database blinked: each is taken for a draft
+        logger.exception("[GRAPH:v2] the replaced posts' drafts not read")
+        return {}
+
+
+def _place_on_saved(state: Any, n: int, action: CreateAction, states: dict[str, str]) -> list[dict]:
+    """A redo asked onto the calendar whose replaced post is saved: the new version is written onto that draft
+    (``regeneration.carry_entries``) and never placed again, so its time was dropped. The way that keeps it is a
+    ``schedule`` of the new post. A draft that went out, failed or is gone is not taken over, nor is one by a deck.
+    ``states``: :func:`saved_states`; a post it does not name is taken for a draft."""
+    from app.agents.graph.pipeline.regeneration import SETTLED_STATES
+
+    saved = {ref: states.get(str(post["id"]), "") for ref, post in _saved_replaced(state, action).items()}
+    saved = {ref: read for ref, read in saved.items() if read not in (*SETTLED_STATES, "gone")}
+    scheduled = [ref for ref, read in saved.items() if read in ("queued", "scheduled")]
+    if not saved:
+        return []
+    if action.count > 1 or (len(action.replaces) > 1 and not action.combine):
+        return [error(n, "place", "takes_saved_posts", saved=list(saved), scheduled=scheduled)]
+    return [error(n, "place", "takes_scheduled_post" if scheduled else "takes_saved_draft")]
+
+
 def check_create(state: Any, n: int, action: CreateAction, earlier: list[str],
-                 documents: Optional[dict[int, str]] = None) -> list[dict]:
+                 documents: Optional[dict[int, str]] = None, states: Optional[dict[str, str]] = None) -> list[dict]:
     """The refusals of create action ``n`` (1-based); [] when it may run. ``documents``: the text of the chat documents an
-    own-text create may copy from (``chat_documents.own_text_documents``)."""
+    own-text create may copy from (``chat_documents.own_text_documents``); ``states``: :func:`saved_states`."""
     from app.agents.graph.agent_v2.named_settings import check_image_settings, check_post_type, check_text_model
     from app.agents.graph.pipeline.photo_notes import live_entries
     from app.agents.graph.pipeline.source_span import source_span
@@ -391,6 +479,7 @@ def check_create(state: Any, n: int, action: CreateAction, earlier: list[str],
         out.append(error(n, "combine", "nothing_to_combine"))
     if action.source == "format" and action.replaces:
         out.append(error(n, "replaces", "format_no_replaces"))
+    out += _place_on_saved(state, n, action, states or {})
 
     texts = _user_texts(state, earlier)
     if action.source in ("my_text", "format"):
@@ -540,6 +629,16 @@ def check_edit(state: Any, n: int, action: EditAction, actions: list, earlier: l
     return out + check_text_model(state, n, action)
 
 
+def _all_out(state: Any, post: dict) -> bool:
+    """Every account of the board post took it already (``nodes.BOARD_LOCKS_KEY``): it is live, no draft any more."""
+    from app.agents.graph.agent_v2.nodes import BOARD_LOCKS_KEY
+    from app.services.sessions.card_change import _accounts_of
+
+    locks = (state.get(BOARD_LOCKS_KEY) or {}).get(str(post.get("id"))) or {}
+    out = {cid for cid, lock in locks.items() if lock.get("lock") == "published"}
+    return bool(out) and set(map(str, _accounts_of(state, post))) <= out and len(out) == len(locks)
+
+
 def check_thread(state: Any, n: int, action: ThreadAction, actions: list, earlier: Optional[list[str]] = None,
                  ) -> list[dict]:
     """Part ops need a thread: on a single post only ``add`` (it becomes a thread); each op's part is one the
@@ -561,6 +660,8 @@ def check_thread(state: Any, n: int, action: ThreadAction, actions: list, earlie
             out.append(error(n, "ops.text", "needs_text"))
         elif op.their_words and op.op in ("add", "edit") and op.text.strip() and not _in_user_text(texts, op.text):
             out.append(error(n, "ops.text", "part_not_theirs"))
+    if post is not None and _all_out(state, post):
+        return [error(n, "target", "already_out")]
     if post is not None:
         parts = [str(p) for p in current_parts(post)]
         try:
@@ -1005,6 +1106,8 @@ def check_post_links(state: Any, n: int, action: Any, actions: list, earlier: li
         out.append(error(n, "target", code))
     if action.op in ("review_status", "chat_status", "delete"):
         return out
+    if action.op == "stop":
+        return out + _accounts(state, n, action.accounts)
     if of_chat and not said_in_message(state, action.quote):
         out.append(error(n, "quote", "words_not_typed"))
     if isinstance(action, PublishedAction):
@@ -1012,7 +1115,11 @@ def check_post_links(state: Any, n: int, action: Any, actions: list, earlier: li
             out.append(error(n, "text", "needs_sent_text"))
         elif action.their_words and not _in_user_text(_user_texts(state, earlier), action.text):
             out.append(error(n, "text", "sent_text_not_theirs"))
-        if action.account.strip() and action.account.strip() not in {
+        if action.op == "comment":
+            if not 0 <= action.delay_minutes <= 120:
+                out.append(error(n, "delay_minutes", "comment_delay"))
+            out += _accounts(state, n, action.accounts)
+        elif action.account.strip() and action.account.strip() not in {
                 str(a.get("id")) for a in connected_accounts(state)}:
             out.append(error(n, "account", "unknown_account"))
     return out
@@ -1076,9 +1183,9 @@ def check_user_settings(state: Any, n: int, action: Any) -> list[dict]:
 
 
 def check_batch(state: Any, actions: list, earlier: list[str], scope: Optional[frozenset[str]] = None,
-                documents: Optional[dict[int, str]] = None) -> list[dict]:
+                documents: Optional[dict[int, str]] = None, states: Optional[dict[str, str]] = None) -> list[dict]:
     """Every refusal of the batch; [] when it may run whole. ``scope``: the drafts a ``generate_post`` request may
-    change (``generation_rules``); ``documents``: :func:`check_create`'s."""
+    change (``generation_rules``); ``documents``, ``states``: :func:`check_create`'s."""
     from app.agents.graph.agent_v2.generation_rules import refusals
 
     out: list[dict] = refusals(state, actions, scope)
@@ -1086,7 +1193,7 @@ def check_batch(state: Any, actions: list, earlier: list[str], scope: Optional[f
         if action.kind not in SUPPORTED_KINDS:
             out.append(error(n, "kind", "unsupported", kind=action.kind))
         elif isinstance(action, CreateAction):
-            out += check_create(state, n, action, earlier, documents)
+            out += check_create(state, n, action, earlier, documents, states)
         elif isinstance(action, AccountsAction):
             out += check_accounts(state, n, action)
         elif isinstance(action, EditAction):
@@ -1140,9 +1247,9 @@ def check_batch(state: Any, actions: list, earlier: list[str], scope: Optional[f
             from app.agents.graph.agent_v2.backdrop_adapters import check as check_backdrop
 
             out += check_backdrop(state, n, action, actions)
-    return out
+    return out + check_many_posts(actions)
 
 
 __all__ = ["HINTS", "MAKES_POSTS", "SUPPORTED_KINDS", "check_accounts",
-           "check_batch", "check_choice", "check_choice_refs", "check_create", "check_data", "check_feed", "check_library", "check_media", "check_post_links", "check_ref", "check_user_settings", "exact_copies", "ref_kind",
-           "resolve_board_ref", "user_span"]
+           "check_batch", "check_choice", "check_choice_refs", "check_create", "check_data", "check_feed", "check_library", "check_many_posts", "check_media", "check_post_links", "check_ref", "check_user_settings", "exact_copies", "ref_kind",
+           "resolve_board_ref", "saved_states", "user_span"]

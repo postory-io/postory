@@ -1,4 +1,4 @@
-import { reportFetchNetworkFailure } from "@/services/apiRetry";
+import { isNavigatingAwayNow, NETWORK_RETRY_DELAYS_MS, reportFetchNetworkFailure } from "@/services/apiRetry";
 
 /**
  * One JSON of `locales/`, read as a file and never compiled: the server reads it from disk (next.config.ts
@@ -18,13 +18,22 @@ export async function readLocaleFile<T>(file: string, url: () => URL): Promise<T
   }
   const startedAt = performance.now();
   const { pathname } = url();
-  try {
-    const response = await fetch(pathname);
-    if (!response.ok) throw new Error(`GET ${pathname}: ${response.status}`);
-    return (await response.json()) as T;
-  } catch (error) {
-    // A lost connection, or a load the browser cut on leaving the page (which is not reported at all).
-    if (error instanceof TypeError) reportFetchNetworkFailure(pathname, "GET", error, startedAt);
-    throw error;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await fetch(pathname);
+      if (!response.ok) throw new Error(`GET ${pathname}: ${response.status}`);
+      return (await response.json()) as T;
+    } catch (error) {
+      // A lost connection, or a load the browser cut on leaving the page (which is not reported at all).
+      if (!(error instanceof TypeError)) throw error;
+      // Asked again as `apiRequest` asks a GET: the caller keeps the answer for the whole visit, so one blip on a
+      // phone left the page in English.
+      if (attempt < NETWORK_RETRY_DELAYS_MS.length && !isNavigatingAwayNow()) {
+        await new Promise((resolve) => setTimeout(resolve, NETWORK_RETRY_DELAYS_MS[attempt]));
+        continue;
+      }
+      reportFetchNetworkFailure(pathname, "GET", error, startedAt);
+      throw error;
+    }
   }
 }

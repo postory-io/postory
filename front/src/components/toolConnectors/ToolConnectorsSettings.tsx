@@ -374,7 +374,7 @@ function StatusBanner({ kind, name, onDismiss }: { kind: Banner; name: string | 
         type="button"
         onClick={onDismiss}
         aria-label={intl.formatMessage({ id: "tool_connectors.banner.dismiss", defaultMessage: "Dismiss" })}
-        className="-m-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-dim outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ring"
+        className="tap-target -m-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-dim outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ring"
       >
         <X className="size-4" aria-hidden />
       </button>

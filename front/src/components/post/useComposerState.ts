@@ -1,4 +1,4 @@
-import { useState, useCallback, useLayoutEffect, useRef } from "react"
+import { useState, useCallback, useLayoutEffect, useMemo, useRef } from "react"
 import { deliveryPartCount } from "@/lib/approvedDelivery"
 import { type AccountSchedule, type ScheduleComposerMode } from "@/components/post/accountSchedule"
 import { type ThreadComposerHandle } from "@/components/post/ThreadComposer"
@@ -6,6 +6,7 @@ import { usePublishTask } from "@/components/PublishTaskProvider"
 import type { PartInput, Post, PostMedia } from "@/types/post"
 import type { ScheduledPost, ScheduledPostMode } from "@/types/scheduled-post"
 import type { InitialPart } from "@/hooks/useThreadComposer"
+import { channelsToSend } from "@/components/post/composerScheduleDiff"
 import { getDefaultSchedule, nowSchedule } from "@/components/post/composerScheduleSeed"
 import type { ComposerBase } from "@/components/post/composerContext"
 import { atHandle } from "@/lib/platformNames"
@@ -177,6 +178,17 @@ export function useComposerState(ctx: ComposerBase) {
   const [conflictingScheduleRows, setConflictingScheduleRows] = useState<ScheduledPost[]>([])
   const [isSubmittingSchedule, setIsSubmittingSchedule] = useState(false)
 
+  // The post's channels: the plan's (Publish now holds them while its confirm is open), one it already went to too.
+  const postConnectionIds = useMemo<ReadonlySet<string>>(
+    () => new Set([...selectedPublishAccounts, ...selectedScheduleAccounts]),
+    [selectedPublishAccounts, selectedScheduleAccounts],
+  )
+  // The ones it still goes to: the editor's tabs, preview, counters and limits are theirs.
+  const variantConnectionIds = useMemo(
+    () => channelsToSend(postConnectionIds, existingRows, schedules),
+    [postConnectionIds, existingRows, schedules],
+  )
+
   const composerScheduleMode: ScheduleComposerMode = preserveExistingScheduleModes
     ? "mixed"
     : scheduleMode
@@ -258,6 +270,7 @@ export function useComposerState(ctx: ComposerBase) {
     setPreserveExistingScheduleModes, selectedScheduleAccounts, setSelectedScheduleAccounts,
     schedules, setSchedules, deliveryTime, setDeliveryTime, perChannelTimes, setPerChannelTimes, whenOpen, setWhenOpen,
     versionBases, setVersionBases, existingRows, setExistingRows,
+    postConnectionIds, variantConnectionIds,
     conflictingScheduleRows, setConflictingScheduleRows, isSubmittingSchedule,
     setIsSubmittingSchedule, composerScheduleMode, scheduleModeForAccount, eventDate, setEventDate,
     rowActionPending, setRowActionPending, isRowActionLoading, setIsRowActionLoading,

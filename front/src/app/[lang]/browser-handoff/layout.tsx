@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AppText } from "@/components/i18n/AppText";
 import { serverIntl } from "@/lib/i18n/serverIntl";
 import "@/app/app-utilities.css";
 
@@ -15,5 +16,5 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function BrowserHandoffLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  return children;
+  return <AppText>{children}</AppText>;
 }

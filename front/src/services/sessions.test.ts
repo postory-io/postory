@@ -69,3 +69,23 @@ it("carries canonical part waits through the session API transformer", async () 
   const detail = await getSession(SESSION_ID)
   expect(detail.posts[0].partDelays).toEqual([null, 600])
 })
+
+it("moves a post's mediaRev when an AI video has landed on it, so its card reads its media again", async () => {
+  const video = (media: string | null) => ({
+    type: "ai", content: "", timestamp: "2026-09-20T10:01:00Z",
+    cards: [{ kind: "video", video: {
+      prompt: "x", model: "m", aspect: "1:1", duration_s: 1, target: "post", session_post_id: "p1",
+      placed_on: media ? [{ session_post_id: "p1", number: 1, media_id: media }] : [],
+    } }],
+  });
+  const posts = [{ id: "p1", post: "One", media_rev: 2 }, { id: "p2", post: "Two", media_rev: 2 }];
+  const revs = async (media: string | null) => {
+    serve(backendDetail({ posts, messages: [video(media)] }));
+    return (await getSession(SESSION_ID)).posts.map((p) => p.mediaRev);
+  };
+  expect(await revs(null)).toEqual([2, 2]);
+  const [first, other] = await revs("e2d5296f-0000-4000-8000-000000000000");
+  expect([first === 2, other]).toEqual([false, 2]);
+  // A new one in its place: as many videos as before, another file.
+  expect((await revs("d252dd0a-0000-4000-8000-000000000000"))[0]).not.toBe(first);
+});

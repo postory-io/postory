@@ -60,6 +60,22 @@ async def test_a_turn_drops_a_second_account_that_is_gone_and_keeps_the_rest(db)
     assert state["posts"] == posts  # a post's target mark stays
 
 
+async def test_a_turn_reads_an_accounts_choices_again(db):
+    """A failed read of a TikTok audience, a Pinterest board or a Discord channel is that turn's alone: kept, the chat
+    said "I couldn't read" after the account was reconnected."""
+    from app.agents.graph.pipeline.schedule_settings import ACCOUNT_CHOICES_KEY
+    from app.agents.graph.routing import domain_entry
+
+    user = make_user(db)
+    main = make_x_connection(db, user)
+    db.commit()
+    state = {**_chat(user, main.id), ACCOUNT_CHOICES_KEY: {str(main.id): None}}
+
+    await domain_entry(FakeCtx(state, [text_event("user", "hi")]), "hi")
+
+    assert not state[ACCOUNT_CHOICES_KEY]
+
+
 MAIN_KEYS = ("social_connection_id", "social_connection_platform", "social_connection_username",
              "social_connection_avatar_url", "_social_connection_data")
 

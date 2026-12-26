@@ -21,8 +21,8 @@ from app.services.cloud_accounts import on_cloud
 from app.services.networks.transfer import AsyncTransfer
 from app.services.networks.validation import NetworkValidation
 from app.services.networks.settings_models import (
-    CREATOR_PREVIEW,
     OPTIONS,
+    REMEMBERED,
     NetworkSettings,
     NetworkSettingsInvalid,
 )
@@ -196,8 +196,7 @@ class Capabilities:
     auto_plug_reply: CapState = "unsupported"
     auto_plug_repost: CapState = "unsupported"
     #: A repeating post (``services/posts/repeat``). No act of the network's API, so on unless
-    #: the network forbids the same post again (YouTube's spam policy) or
-    #: has every post confirmed by hand (TikTok).
+    #: the network forbids the same post again (YouTube's spam policy; TikTok).
     repeat: CapState = "available"
 
 
@@ -428,10 +427,24 @@ class NetworkProvider(NetworkValidation, AsyncTransfer):
         props = self.settings_schema().get("properties") or {}
         return tuple(k for k, v in props.items() if isinstance(v, Mapping) and v.get(marker))
 
-    def creator_preview_keys(self) -> tuple[str, ...]:
-        """The settings the creator picks on Postory's review screen per delivery
-        (``x-postory-creator-preview``): never set on a draft by an app or the chat."""
-        return self._schema_keys(CREATOR_PREVIEW)
+    def remembered_keys(self) -> tuple[str, ...]:
+        """The settings that start at the account owner's last choice
+        (``x-postory-remembered``, ``services/publish/remembered``)."""
+        return self._schema_keys(REMEMBERED)
+
+    def setting_applies(self, name: str, values: Mapping[str, Any], post_type: str) -> bool:
+        """Whether ``name``'s ``x-postory-requires`` (``field=a|b``) hold with ``values`` set on a
+        post of ``post_type``. A rule on the post itself (``no_media``) is its own gate's."""
+        properties = self.settings_schema().get("properties") or {}
+        for rule in (properties.get(name) or {}).get("x-postory-requires") or []:
+            field_name, _, wanted = rule.partition("=")
+            if not wanted:
+                continue
+            have = post_type if field_name == "post_type" else values.get(
+                field_name, (properties.get(field_name) or {}).get("default"))
+            if str(have) not in wanted.split("|"):
+                return False
+        return True
 
     def account_choice_fields(self) -> tuple[str, ...]:
         """The settings whose choices are the account's own (``x-postory-options``),
@@ -524,13 +537,20 @@ class NetworkProvider(NetworkValidation, AsyncTransfer):
     async def publish_part(self, db: Any, req: PartRequest) -> dict:
         raise UnsupportedCapability(f"{self.platform} does not publish")
 
+    def takes_delete(self, platform_post_id: str) -> bool:
+        """Whether the network has a delete call for this kind of post at all."""
+        return True
+
     async def delete_post(self, db: Any, account: Any, platform_post_id: str, *, is_first: bool = False) -> str:
         """Delete one part from the platform: ``deletion.DELETED`` or ``ALREADY_GONE``,
         else ``deletion.DeleteFailed``. ``is_first``: the delivery's first part."""
         raise UnsupportedCapability(f"{self.platform}: delete is {self.capability_state(account, 'delete')}")
 
-    async def edit_post(self, db: Any, account: Any, platform_post_id: str, text: str) -> None:
+    async def edit_post(
+        self, db: Any, account: Any, platform_post_id: str, text: str, *, settings: NetworkSettings | None = None,
+    ) -> None:
         """Replace the text of a post already live on the network (``edit_published``).
+        ``settings``: the ones the post went out with, for a network whose edit states them again.
         Returns when the network took it; raises an ``HTTPException`` when it refused."""
         raise UnsupportedCapability(
             f"{self.platform}: editing a published post is {self.capability_state(account, 'edit_published')}"

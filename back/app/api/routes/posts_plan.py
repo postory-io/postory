@@ -60,7 +60,7 @@ def get_delivery_plan(
     from app.services.post_variants import draft_target_ids
 
     post, _connection = posts_service.get_post(db, current_user, post_id)
-    # A channel paused until paid for does not exist here.
+    # A channel paused past the plan's channels does not exist here.
     paused = paused_connection_ids(db, current_user.id)
     connections = {
         str(row.id): row

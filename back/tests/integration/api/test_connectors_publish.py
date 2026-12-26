@@ -56,7 +56,8 @@ def _threads_publisher(monkeypatch):
 
 
 def test_threads_publish_happy_writes_one_meter_row(client, db, _threads_publisher):
-    """A successful publish writes exactly one success meter row for threads."""
+    """A successful publish writes exactly one success meter row for threads, with
+    a synthesized post id for a session-only publish (post_id=None; the column is NOT NULL)."""
     user = _funded_user(db)
     conn = make_x_connection(db, user, platform="threads", auth_version="oauth2")
 
@@ -70,6 +71,7 @@ def test_threads_publish_happy_writes_one_meter_row(client, db, _threads_publish
     assert len(rows) == 1
     assert rows[0].status == "success"
     assert rows[0].platform == "threads"
+    assert rows[0].post_id is not None
     assert len(_threads_publisher) == 1
 
 
@@ -104,22 +106,6 @@ def test_threads_publish_failure_writes_no_meter_row(client, db, monkeypatch):
     )
     assert resp.status_code == 502
     assert _publish_tasks(db, user) == []
-
-
-def test_threads_publish_session_only_post_meters_with_synthesized_id(client, db, _threads_publisher):
-    """A session-only publish (post_id=None) still writes a meter row (NOT NULL satisfied)."""
-    user = _funded_user(db)
-    conn = make_x_connection(db, user, platform="threads", auth_version="oauth2")
-
-    resp = client.post(
-        "/api/accounts/threads/publish",
-        json={"text": "x", "connection_id": str(conn.id)},  # no post_id
-        headers=auth_headers(user),
-    )
-    assert resp.status_code == 200
-    rows = _publish_tasks(db, user)
-    assert len(rows) == 1
-    assert rows[0].post_id is not None
 
 
 # ─── Bluesky ─────────────────────────────────────────────────────────────────

@@ -105,9 +105,8 @@ describe("Create on the Media page", () => {
     const ui = userEvent.setup()
     renderPage()
 
-    for (const n of [3, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
-      await ui.click(await screen.findByRole("checkbox", { name: `Select f${n}.jpg` }))
-    }
+    const boxes = await screen.findAllByRole("checkbox", { name: /^Select f\d+\.jpg$/ })
+    for (const n of [3, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12]) await ui.click(boxes[n - 1])
     await ui.click(screen.getByRole("button", { name: "Create (12)" }))
     await ui.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Create post in AI Studio" }))
 

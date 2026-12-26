@@ -16,6 +16,7 @@ export interface AnalyticsRecorder {
   reset: Mock;
   opt_in_capturing: Mock;
   opt_out_capturing: Mock;
+  has_opted_out_capturing: Mock;
   startSessionRecording: Mock;
   stopSessionRecording: Mock;
   /** Every call in ORDER across all methods — U117 needs ordering, not counts. */
@@ -37,6 +38,8 @@ export function recordingAnalytics(): AnalyticsRecorder {
     reset: track("reset"),
     opt_in_capturing: track("opt_in_capturing"),
     opt_out_capturing: track("opt_out_capturing"),
+    // identifyWhenReady asks before every identify(): not a recorded step.
+    has_opted_out_capturing: vi.fn(() => false),
     // The admin replay policy calls these right after identify(); omitting them
     // makes every admin sign-in throw inside handleUserData.
     startSessionRecording: track("startSessionRecording"),

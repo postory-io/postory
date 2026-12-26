@@ -35,6 +35,13 @@ class ToolSourceResponse(BaseModel):
                                   "connection is gone and so is its record).")
 
 
+class ToolWidgetResponse(BaseModel):
+    """The connector's own card of one call's answer (MCP Apps), for a frame with scripts alone allowed."""
+
+    html: str = Field(description="The card's whole document, its content policy in it.")
+    data: dict = Field(description="What it draws: the answer's `_meta`, posted to it as a tool result.")
+
+
 class MediaRefItem(BaseModel):
     """One media ref of a chat reply, resolved (``GET /api/sessions/{id}/media-refs``,
     ``services/sessions/media_refs.py``)."""

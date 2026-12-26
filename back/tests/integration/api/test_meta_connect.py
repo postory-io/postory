@@ -174,11 +174,6 @@ def test_a_normal_user_is_refused_the_preview_networks(client, db, mock_http, me
     assert not exchange.called
 
 
-def test_an_app_reviewer_may_connect(client, db):
-    reviewer = make_user(db, is_app_reviewer=True)
-    assert client.get(FB_URL, headers=auth_headers(reviewer)).status_code == 200
-
-
 # ─── state ─────────────────────────────────────────────────────────────────
 
 
@@ -221,16 +216,13 @@ def test_instagram_login_connects_the_account(client, db, admin, mock_http):
     assert meta == {"auth_variant": "instagram_login", "meta_user_id": "ig-scoped-9"}
 
 
-def test_instagram_login_refuses_declined_permissions(client, db, admin, mock_http):
+def test_instagram_login_refuses_declined_permissions_and_a_personal_account(client, db, admin, mock_http):
     mock_instagram_login(mock_http, permissions=meta_oauth.INSTAGRAM_LOGIN_SCOPES[:2])
     resp = _callback(client, admin, _state(client, admin))
     assert resp.status_code == 400
     assert resp.json()["code"] == "meta_permissions_declined"
     assert resp.json()["missing"] == list(meta_oauth.INSTAGRAM_LOGIN_SCOPES[2:])
-    assert _rows(db, admin, "instagram") == []
 
-
-def test_a_personal_instagram_account_is_refused(client, db, admin, mock_http):
     mock_instagram_login(mock_http, account_type="PERSONAL")
     resp = _callback(client, admin, _state(client, admin))
     assert resp.status_code == 400 and resp.json()["code"] == "meta_not_professional"
@@ -248,14 +240,12 @@ def test_facebook_refuses_declined_permissions_naming_them(client, db, admin, mo
     assert resp.json()["missing"] == ["pages_manage_posts", "read_insights"]
 
 
-def test_no_pages_answers_an_empty_pick(client, admin, mock_http):
+def test_nothing_to_pick_says_why(client, admin, mock_http):
     mock_facebook(mock_http, pages=[])
     body = _callback(client, admin, _state(client, admin, network="facebook")).json()
     assert body == {"status": "select", "grant_id": None, "network": "facebook",
                     "candidates": [], "empty_reason": "no_pages"}
 
-
-def test_pages_without_instagram_answer_no_instagram_linked(client, admin, mock_http):
     mock_facebook(mock_http, network="instagram", pages=[_page("p1", "One")])
     body = _callback(client, admin, _state(client, admin, variant="facebook_login")).json()
     assert body["status"] == "select" and body["candidates"] == []

@@ -49,17 +49,20 @@ def _chosen(value: Any) -> bool:
     return value is not None and not (isinstance(value, str) and not value.strip())
 
 
-def missing_choice_issues(provider, post: Any, connection: Any) -> list[Issue]:
+def missing_choice_issues(provider, post: Any, connection: Any, *, post_type: str = "") -> list[Issue]:
     """Each setting the user must pick (``x-postory-no-default``) still empty
-    on ``post`` for ``connection``: what the composer lists as an issue, held
-    on the server too."""
-    entry = ((getattr(post, "per_connection_settings", None) or {}).get(str(connection.id)) or {})
+    on ``post`` for ``connection``, where it applies (``x-postory-requires``) and the
+    account has no last choice of it (``publish/remembered``): what the composer
+    lists as an issue, held on the server too."""
+    from app.services.publish.remembered import overlay
+
+    entry = overlay(post, connection, (getattr(post, "per_connection_settings", None) or {}).get(str(connection.id)))
     properties = provider.settings_schema().get("properties") or {}
     return [
-        Issue(f"settings.{name}", "setting_required", f"Choose a {provider.label} {name.removesuffix('_id')} for this post.",
+        Issue(f"settings.{name}", "setting_required", f"Choose a {provider.label} {name.removesuffix('_id').replace('_', ' ')} for this post.",
               fields={"platform": provider.platform, "field": name})
         for name, spec in properties.items()
-        if spec.get(NO_DEFAULT) and not _chosen(entry.get(name) if isinstance(entry, dict) else None)
+        if spec.get(NO_DEFAULT) and not _chosen(entry.get(name)) and provider.setting_applies(name, entry, post_type)
     ]
 
 

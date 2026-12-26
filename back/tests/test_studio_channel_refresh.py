@@ -43,6 +43,9 @@ from tests.factories import (
 )
 from tests.support.fakes.redis import fake_redis  # noqa: F401  (fixture import)
 
+#: The chat's graph runs on a catalogue row.
+pytestmark = pytest.mark.usefixtures("model_rows")
+
 @pytest.fixture(autouse=True)
 def _plan_reads_90_days(monkeypatch):
     monkeypatch.setattr(account_data, "_plan_days", lambda _user_id: 90)

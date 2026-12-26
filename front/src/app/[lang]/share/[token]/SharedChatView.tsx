@@ -31,7 +31,7 @@ function SharedChatHeader({ title }: { title: string }) {
   const intl = useIntl()
   return (
     <header className="flex h-14 items-center gap-3 px-3 sm:px-5">
-      <Link href="/" className="shrink-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Link href="/" className="tap-target shrink-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <Logo className="max-sm:hidden" />
         <LogoMark className="block h-[30px] w-5 sm:hidden" />
         <span className="sr-only sm:hidden">Postory</span>
@@ -124,8 +124,8 @@ export function SharedChatView({ chat }: { chat: SharedChat }) {
           {bar(
             <div className="px-3 pb-2 lg:hidden">
               <TabsList className="w-full sm:w-full group-data-[orientation=horizontal]/tabs:h-11">
-                <TabsTrigger value="chat" className="h-full sm:flex-1">{chatLabel}</TabsTrigger>
-                <TabsTrigger value="posts" className="h-full sm:flex-1">
+                <TabsTrigger value="chat" className="tap-target h-full sm:flex-1">{chatLabel}</TabsTrigger>
+                <TabsTrigger value="posts" className="tap-target h-full sm:flex-1">
                   {postsLabel} <span className="tabular-nums text-dim">{chat.posts.length}</span>
                 </TabsTrigger>
               </TabsList>

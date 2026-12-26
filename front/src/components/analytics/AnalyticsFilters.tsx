@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useIntl } from "react-intl";
 
 import { usePlanGate } from "@/components/billing/plans/usePlanGate";
@@ -50,11 +51,23 @@ export function PeriodToggle({ value, onChange }: { value: AnalyticsPeriod; onCh
     );
   };
   const { openUpgrade } = usePlanGate();
+  // Where the track scrolls, the picked period is always in it whole.
+  const track = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = track.current;
+    const on = box?.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (!box || !on || box.scrollWidth <= box.clientWidth) return;
+    const boxRect = box.getBoundingClientRect();
+    const onRect = on.getBoundingClientRect();
+    if (onRect.right > boxRect.right) box.scrollLeft += onRect.right - boxRect.right + 2;
+    else if (onRect.left < boxRect.left) box.scrollLeft -= boxRect.left - onRect.left + 2;
+  }, [value]);
   return (
     <div
+      ref={track}
       role="radiogroup"
       aria-label={intl.formatMessage({ id: "analytics.filters.period", defaultMessage: "Period" })}
-      className="scrollbar-hide inline-flex h-8 max-w-full gap-0 overflow-x-auto rounded-full p-0.5 inset-ring inset-ring-line2 sm:gap-0.5"
+      className="scrollbar-hide inline-flex h-8 max-w-full gap-0 overflow-x-auto max-sm:w-full pointer-coarse:h-11 rounded-full p-0.5 inset-ring inset-ring-line2 sm:gap-0.5"
     >
       {ANALYTICS_PERIODS.map((period) => {
         const on = period === value;
@@ -70,7 +83,7 @@ export function PeriodToggle({ value, onChange }: { value: AnalyticsPeriod; onCh
             }}
             data-testid={`analytics-period-${period}`}
             className={cn(
-              "shrink-0 whitespace-nowrap rounded-full px-2 text-xs transition-colors sm:px-3",
+              "shrink-0 whitespace-nowrap rounded-full px-2 text-xs transition-colors max-sm:grow max-[380px]:px-[5px] sm:px-3",
               FOCUS,
               on ? "bg-primary text-primary-foreground" : "text-foreground hover:text-spot-text",
             )}

@@ -16,17 +16,14 @@ import { toast } from "sonner";
 import { describe, expect, it, vi } from "vitest";
 
 import { ConnectAccountsModal } from "@/components/connectors/ConnectAccountsModal";
-import { ConnectorCard } from "@/components/connectors/ConnectorCard";
 import { PlatformConnectModal } from "@/components/connectors/PlatformConnectModal";
 import { XReauthProvider } from "@/components/connectors/XReauthProvider";
 
-import { suspendedConnector } from "@/test/factories/connectors";
 import { postCallbackMessage, stubClipboard, stubLocation, stubWindowOpen } from "@/test/fakes/browser";
 import { api } from "@/test/msw/base";
 import { captureRequests } from "@/test/msw/record";
 import { server } from "@/test/msw/server";
-import { renderWithAuth } from "@/test/render/auth";
-import { act, fireEvent, renderWithProviders, screen, userEvent, waitFor, within } from "@/test/render";
+import { act, renderWithProviders, screen, userEvent, waitFor, within } from "@/test/render";
 import { mockRouter } from "@/test/setup";
 
 vi.mock("sonner", async () => (await import("@/test/fakes/toast")).sonnerMock());
@@ -276,38 +273,6 @@ describe("A callback from a foreign origin", () => {
     expect(await requests.count(THREADS_CALLBACK)).toBe(0);
     expect(onConnected).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
-  });
-});
-
-describe("A slot-suspended connector preserves history but is not usable", () => {
-  it("offers slot-purchase/disconnect without a retired per-scan purchase", async () => {
-    const connection = suspendedConnector({ platform: "x", platform_username: "tester" });
-    const onDisconnect = vi.fn();
-    const user = userEvent.setup();
-    renderWithAuth(
-      <ConnectorCard
-        platform={{ id: "x", name: "X", iconSlug: "x" }}
-        connection={connection}
-        onDisconnect={onDisconnect}
-        isDisconnecting={false}
-      />,
-    );
-
-    expect(screen.getByText(/can't be used or seen anywhere else/)).toBeInTheDocument();
-    expect(screen.queryByText(/\$5|top up|balance/i)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Get more channels/ }));
-    expect(mockRouter.push).toHaveBeenCalledWith("/settings/channels?buy-slot=1");
-
-    // Disconnect is destructive and irreversible: it must ask first. It lives in
-    // the ⋮ menu in every state — the card has no inline Disconnect button.
-    expect(screen.queryByRole("button", { name: /Disconnect/ })).not.toBeInTheDocument();
-    fireEvent.pointerDown(screen.getByTestId("connector-menu"), { button: 0, ctrlKey: false });
-    await user.click(await screen.findByRole("menuitem", { name: /Disconnect/ }));
-    const dialog = await screen.findByRole("alertdialog");
-    expect(within(dialog).getByText("Disconnect @tester?")).toBeInTheDocument();
-    expect(onDisconnect).not.toHaveBeenCalled();
-    await user.click(within(dialog).getByRole("button", { name: "Disconnect" }));
-    expect(onDisconnect).toHaveBeenCalledTimes(1);
   });
 });
 

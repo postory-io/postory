@@ -2,7 +2,7 @@ import { useEffect, useCallback, useMemo, useState } from "react"
 import { useIntl } from "react-intl"
 import {
   isScheduleWrite,
-  isSettledDelivery,
+  isSentDelivery,
   scheduleToIso,
 } from "@/components/post/composerScheduleDiff"
 import {
@@ -26,6 +26,7 @@ import { countHashtags, hashtagLimit, mediaRules, postTypeFor, settingsSchema } 
 import { networkName, accountCapabilityState, networkOffers } from "@/lib/capabilities"
 import { settingsValues } from "@/components/post/ComposerNetworkSettings"
 import { settingIssue } from "@/components/post/networkSettingsSchema"
+import { tiktokAccountIssue, useTikTokCreators } from "@/components/post/tiktokAccount"
 import { postTypeIssue, postTypeLabel } from "@/components/post/postTypeIssues"
 import { useMediaSizes } from "@/components/post/useMediaSizes"
 import { liveMedia } from "@/hooks/media/mediaUploadItems"
@@ -47,9 +48,9 @@ const audioFact = (item: PostMedia) => ({ mimeType: item.mimeType, fileSize: ite
 export function useComposerValidation(ctx: ComposerAssistantScopeStage) {
   const {
     connectors, newPostConnectionId, isThread, threadMedia, selectedPublishAccounts,
-    contentOverrides, partsOverrides, activeCopyTarget, settingsForConnection,
+    contentOverrides, partsOverrides, activeCopyTarget, settingsForConnection, lastPending,
     selectedScheduleAccounts, schedules, existingRows, scheduleModeForAccount, newPostMedia,
-    newPostUploads, variantConnectionIds, canonicalParts, effectivePartsFor, firstComment, commentOverrides,
+    newPostUploads, postConnectionIds, variantConnectionIds, canonicalParts, effectivePartsFor, firstComment, commentOverrides,
     initialPost, publishPrefs, ensurePublishPrefs, open,
   } = ctx
   const intl = useIntl()
@@ -75,9 +76,9 @@ export function useComposerValidation(ctx: ComposerAssistantScopeStage) {
     if (activeCopyTarget !== "shared") return [byId(activeCopyTarget)]
     const inheritedTargetIds = sharedTextTargets(variantConnectionIds, contentOverrides, partsOverrides)
     if (inheritedTargetIds.length > 0) return inheritedTargetIds.map(byId)
-    if (selectedScheduleAccounts.size > 0) return Array.from(selectedScheduleAccounts).map(byId)
+    if (variantConnectionIds.size > 0) return Array.from(variantConnectionIds).map(byId)
     return [byId(newPostConnectionId)]
-  }, [activeCopyTarget, variantConnectionIds, contentOverrides, partsOverrides, selectedScheduleAccounts, connectors, newPostConnectionId])
+  }, [activeCopyTarget, variantConnectionIds, contentOverrides, partsOverrides, connectors, newPostConnectionId])
   // Every ticked channel has its own version: the shared text goes nowhere, so no
   // network's limit applies to it (Bluesky's 300 stayed red after Adapt
   // gave Bluesky its own 285-character copy).
@@ -264,7 +265,7 @@ export function useComposerValidation(ctx: ComposerAssistantScopeStage) {
 
   // Only block over the hard ceiling when scheduling/publishing — a plain draft
   // can hold over-limit text the user intends to trim before it goes out.
-  const scheduledContentLengthValid = [...selectedScheduleAccounts].every((id) => {
+  const scheduledContentLengthValid = [...selectedScheduleAccounts].filter((id) => variantConnectionIds.has(id)).every((id) => {
     const connector = connectors.find((item) => item.id === id)
     const parts = effectivePartsFor(id)
     return !!connector && !multipartTextError(intl, connector, parts, blankRootOk(connector.platform, parts))
@@ -276,6 +277,12 @@ export function useComposerValidation(ctx: ComposerAssistantScopeStage) {
   const firstPartItems = useCallback((parts: PartInput[]): PostMedia[] => (isThread
     ? (parts[0]?.mediaIds ?? []).map((id) => threadMediaById.get(id)).filter((item): item is PostMedia => !!item)
     : liveNewPostMedia), [isThread, threadMediaById, liveNewPostMedia])
+
+  // What each picked TikTok account allows now: a choice it no longer takes or a video
+  // over its own limit is named here, never first at send.
+  const creators = useTikTokCreators(connectors
+    .filter((account) => account.platform === "tiktok" && (variantConnectionIds.has(account.id) || account.id === newPostConnectionId))
+    .map((account) => account.id))
 
   // What the network's catalog entry asks before it takes the post, for any
   // network alike: what the account's post type takes (media it needs on the
@@ -329,12 +336,16 @@ export function useComposerValidation(ctx: ComposerAssistantScopeStage) {
         ))
       }
     }
-    const settingsContext = { isThread, hasMedia: firstPart.images + firstPart.videos > 0 }
+    const settingsContext = {
+      isThread, hasMedia: firstPart.images + firstPart.videos > 0, postType: type?.id, lastPending: lastPending(connector.id),
+    }
     const missing = settingIssue(intl, connector.platform, settingsSchema(connector.platform), values, settingsContext)
-    return missing ? setting(missing) : null
+    if (missing) return setting(missing)
+    const refused = tiktokAccountIssue(intl, creators[connector.id]?.value, values, firstPartItems(parts)[0])
+    return refused ? setting(refused) : null
     // The rules are the network registry's: recompute when it arrives.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [intl, settingsForConnection, isThread, commentOverrides, firstComment, firstPartItems, sizeOf, partsImageMimes, networks, threadMediaById, liveNewPostMedia])
+  }, [intl, settingsForConnection, lastPending, creators, isThread, commentOverrides, firstComment, firstPartItems, sizeOf, partsImageMimes, networks, threadMediaById, liveNewPostMedia])
 
   // Each map's `parts` names the part (1-based) an error is about, where it is
   // about one: the footer's blocker line focuses it.
@@ -404,7 +415,6 @@ export function useComposerValidation(ctx: ComposerAssistantScopeStage) {
     intl,
     selectedPublishAccounts,
     connectors,
-    existingRows,
     effectivePartsFor, permissionFor,
     blockedBlueskyIds,
     blueskyVideoMax,
@@ -435,7 +445,7 @@ export function useComposerValidation(ctx: ComposerAssistantScopeStage) {
       // validated again — the current draft has nothing to do with what it
       // published, and letting it fail here blocked saving the whole plan.
       const existing = existingRows[id]
-      if (existing && isSettledDelivery(existing.status)) continue
+      if (isSentDelivery(existing, schedules[id])) continue
       const accountParts = effectivePartsFor(id)
       const textIssue = multipartTextIssue(intl, connector, accountParts, blankRootOk(connector.platform, accountParts))
       if (textIssue) {
@@ -524,7 +534,9 @@ export function useComposerValidation(ctx: ComposerAssistantScopeStage) {
     parts.every((part, index) => !!part.content.trim() || (index === 0 && blankRoot))
   const contentValid =
     copyFilled(canonicalParts(), blankRootCopies.has("shared")) &&
-    Object.entries(partsOverrides).every(([id, parts]) => copyFilled(parts, blankRootCopies.has(id)))
+    // An account the post already went to keeps its copy as it was sent.
+    Object.entries(partsOverrides).every(([id, parts]) =>
+      (postConnectionIds.has(id) && !variantConnectionIds.has(id)) || copyFilled(parts, blankRootCopies.has(id)))
   // A selected schedule is a real delivery target even though the old
   // schedule-mode toggle no longer exists. Keep its platform limits out of the
   // plain-draft path, but enforce them for every schedule/reminder action.

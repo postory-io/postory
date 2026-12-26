@@ -48,8 +48,8 @@ def test_asked_to_see_it_first_on_a_board_post_too(client, db, user, as_user, ch
 
 
 @pytest.mark.parametrize("named, model, line", [
-    (dict(resolution="1080p", resolution_quote="1080p"), "seedance-2.5-draft",
-     "Seedance 2.5 Draft doesn't make 1080p videos (only 480p), so I didn't start it. Seedance 2.6, "
+    (dict(resolution="480p", resolution_quote="480p"), "seedance-2.6-flash",
+     "Seedance 2.6 Flash doesn't make 480p videos (only 720p, 1080p), so I didn't start it. "
      "HappyWan or Grok Imagine Lite can make it."),
     (dict(resolution="4k", resolution_quote="4k"), "grok-imagine-lite",
      "Grok Imagine Lite doesn't make 4k videos (only 480p, 720p, 1080p), so I didn't start it."),
@@ -57,7 +57,7 @@ def test_asked_to_see_it_first_on_a_board_post_too(client, db, user, as_user, ch
 def test_a_resolution_or_silence_the_model_cant_make_is_said_and_nothing_starts(
     client, db, user, as_user, chat: Chat, dispatched, named, model, line,
 ):
-    words = f"a 4 second video with {model}, 1080p, 4k, no sound"
+    words = f"a 4 second video with {model}, 480p, 4k, no sound"
     sid = chat.seed()
     asked(client, sid, as_user, message=words, pill=PILL)
     state = turn_state(chat, sid, words)

@@ -17,7 +17,7 @@ would open silently:
 from __future__ import annotations
 
 import json
-import time
+import threading
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -600,11 +600,14 @@ async def test_a_failed_or_slow_read_costs_the_card_not_the_call(db, fake_redis,
     assert made.is_error is False and PAYLOAD_KEY not in (made.meta or {})
     assert json.loads(made.content[0].text)["draft"]["id"]
 
-    monkeypatch.setattr(post_card_facts, "load_facts", lambda *a: time.sleep(1.0) or post_card_facts.empty_facts())
+    answered = threading.Event()
+    monkeypatch.setattr(post_card_facts, "load_facts",
+                        lambda *a: (answered.wait(5), post_card_facts.empty_facts())[1])
     monkeypatch.setattr(result_middleware, "CARD_READ_TIMEOUT_S", 0.05)
     async with Client(_server()) as client:
         made = await client.call_tool("create_draft", {"parts": [{"text": "slow card"}],
                                                        "connection_ids": [str(owner[1].id)]})
+    answered.set()
     assert made.is_error is False and PAYLOAD_KEY not in (made.meta or {})
 
 

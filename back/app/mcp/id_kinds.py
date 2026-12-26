@@ -51,7 +51,7 @@ _HINTS = {
         "here, as does publish_draft's task_id.",
     },
     "scheduled_post_id": {
-        "task": _IS_TASK + "It cannot be cancelled; get_publish_status reads it.",
+        "task": _IS_TASK + "Nothing of it still waits, so it cannot be cancelled; get_publish_status reads it.",
         "post": _IS_POST + "Take the scheduled_post_id from get_draft's schedules "
         "or from list_scheduled.",
     },

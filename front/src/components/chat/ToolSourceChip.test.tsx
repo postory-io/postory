@@ -101,11 +101,13 @@ describe("a tool chip with a call of its own", () => {
   it("names a custom connector by its saved connection name", () => {
     renderWithAuth(<MessageList messages={[{ ...chip("customd8ba4d__ask_question", "d1"), connectorName: "DeepWiki" }]} onLoadToolSource={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Show what the agent read" })).toHaveTextContent(/^Used DeepWiki$/);
+    expect(screen.queryByTestId("tool-connector-logo")).not.toBeInTheDocument();
   });
 
   it("is a plain step where the chat is not the viewer's own (no loader)", () => {
     renderWithAuth(<MessageList messages={[chip("notion__notion-fetch", "c1")]} />);
     expect(screen.getByText("Used Notion")).toBeInTheDocument();
+    expect(screen.getByTestId("tool-connector-logo").querySelector("img")).toHaveAttribute("src", "/tool-connectors/notion.svg");
     expect(screen.queryByRole("button", { name: "Show what the agent read" })).not.toBeInTheDocument();
   });
 
@@ -131,4 +133,23 @@ describe("the older graph's link marker", () => {
     expect(await screen.findByText("The article's text")).toBeInTheDocument();
   });
 
+});
+
+describe("a chip whose connector draws a card of its own", () => {
+  const media = { ...chip("socialscraper__get_media", "m1"), hasWidget: true };
+  const load = vi.fn(async () => ({ html: "<html></html>", data: {} }));
+  const props = { onLoadToolSource: vi.fn(), onLoadToolWidget: load };
+
+  it("shows it under the chip, unless the video it plays was saved to Media in the same turn", async () => {
+    const saved: ChatMessage = {
+      type: "agent", content: "Saved.", timestamp: TS,
+      cards: [{ kind: "media_saved", savedFiles: [{ assetId: "a1", name: "clip.mp4", mediaType: "video" }] } as NonNullable<ChatMessage["cards"]>[number]],
+    };
+    const { rerender } = renderWithAuth(<MessageList messages={[media]} {...props} />);
+    expect(await screen.findByTestId("connector-widget")).toBeInTheDocument();
+    rerender(<MessageList messages={[media, saved]} {...props} />);
+    expect(screen.queryByTestId("connector-widget")).not.toBeInTheDocument();
+    rerender(<MessageList messages={[media, { type: "user", content: "another", timestamp: TS }, saved]} {...props} />);
+    expect(await screen.findByTestId("connector-widget")).toBeInTheDocument();
+  });
 });

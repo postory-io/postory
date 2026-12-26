@@ -67,21 +67,14 @@ def test_a_post_for_each_photo_with_no_number_writes_one_per_photo():
 # --- 11. a writer's reasoning effort --------------------------------------------------------
 
 
-def test_a_writers_effort_is_capped_at_low_on_every_reasoning_row(monkeypatch):
+def test_a_writers_effort_is_its_rows_own(monkeypatch):
+    """Medium on every row; the cap at low went with it."""
     seed_model_configs(monkeypatch, {
         "grok": ("x-ai", "grok-4.7", "medium"), "chatgpt": ("openai", "gpt-6.2-sol", "medium"),
         "fast": ("x-ai", "grok-fast"), "plain": ("openai", "gpt-x", "none"),
     })
-    cap = model_config.WRITER_EFFORT_CAP
-
-    assert extra_body(model_config.get_model_for_agent("grok", effort_cap=cap)) == {"reasoning": {"effort": "low"}}
-    assert extra_body(model_config.get_model_for_agent("chatgpt", effort_cap=cap)) == {"reasoning": {"effort": "low"}}
-    # A lower effort stays as it is; no cap leaves the row's own.
-    assert extra_body(model_config.get_model_for_agent("fast", effort_cap=cap)) == {"reasoning": {"effort": "minimal"}}
-    assert extra_body(model_config.get_model_for_agent("plain", effort_cap=cap)) == {"reasoning": {"effort": "none"}}
-    assert extra_body(model_config.get_model_for_agent("grok")) == {"reasoning": {"effort": "medium"}}
-    assert model_config.capped_effort("max", "low") == "low"
-    assert model_config.capped_effort(None, "low") is None
+    for slug, effort in (("grok", "medium"), ("chatgpt", "medium"), ("fast", "minimal"), ("plain", "none")):
+        assert extra_body(model_config.get_model_for_agent(slug)) == {"reasoning": {"effort": effort}}
 
 
 # --- 12. one post by default; options said ---------------------------------------------------

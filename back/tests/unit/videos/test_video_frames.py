@@ -201,8 +201,10 @@ def test_agent_frame_needs_a_chat_video_a_moment_inside_it_and_nothing_else(monk
     assert codes(VideoAction(kind="video", quote="", from_video=2, frame_at=9)) == ["frame_time_out_of_range"]
     assert codes(VideoAction(kind="video", quote="", from_video=2, frame_at=1, prompt="x")) == ["frame_with_settings"]
     assert codes(VideoAction(kind="video", quote="", from_video=2, frame_at=1, upscale="flux")) == ["frame_with_settings"]
-    assert line(2, 7, 3.2, False) == "Saved the frame of Video 2 at 0:03.2 as Photo 7 (saved to Media too)."
-    assert line(2, 7, 64.0, True) == "Saved the frame of Video 2 at 1:04 as Photo 7 (it was already in Media)."
+    assert codes(VideoAction(kind="video", quote="", from_video=2, frame_at=1, keep_frame=True)) == []
+    assert line(2, 7, 3.2) == "The frame of Video 2 at 0:03.2 is Photo 7."
+    assert line(2, 7, 3.2, True) == "The frame of Video 2 at 0:03.2 is Photo 7, saved to Media too."
+    assert line(2, 7, 64.0, False) == "The frame of Video 2 at 1:04 is Photo 7, already in Media."
 
 
 def test_agent_frame_is_numbered_after_the_chat_s_files():

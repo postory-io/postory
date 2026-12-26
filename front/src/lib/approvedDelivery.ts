@@ -34,8 +34,8 @@ const APPROVED_SEND_AHEAD_STATUSES: ReadonlySet<string> = new Set([
 
 /**
  * Whether an AI app or API key scheduled the frozen row, so "Scheduled by…"
- * applies. A TikTok row the user confirmed in Postory (`created_via` "web",
- * `posts_tiktok.confirm`) is frozen on that confirmation too, but no agent
+ * applies. A TikTok row the user confirmed in Postory before 2026-12-25
+ * (`created_via` "web") is frozen on that confirmation too, but no agent
  * scheduled it.
  */
 export function approvedByAgent(approved: { source?: string | null } | null | undefined): boolean {

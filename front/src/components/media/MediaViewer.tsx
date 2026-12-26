@@ -2,7 +2,7 @@
 
 import { VideoPlayer } from "@/components/ui/video-player"
 import { ChevronLeft, ChevronRight, Loader2, MoreHorizontal, Trash2, X } from "lucide-react"
-import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode, type Ref } from "react"
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type Ref, type TouchEvent } from "react"
 import { useIntl } from "react-intl"
 
 import { Button } from "@/components/ui/button"
@@ -205,7 +205,15 @@ function FittedMedia({ item, videoRef, autoPlay, loop }: { item: ViewerItem; vid
   )
 }
 
+/** A phone held upright: the file large, its details scrolling under it, the close button and the actions always in view. */
+const UPRIGHT = {
+  window: "max-md:[@media(min-height:35rem)]:grid-rows-[auto_46dvh_minmax(0,1fr)_auto] max-md:[@media(min-height:35rem)]:overflow-hidden",
+  details: "max-md:[@media(min-height:35rem)]:overflow-y-auto max-md:[@media(min-height:35rem)]:overscroll-contain",
+}
+
 const ARROW = "absolute top-1/2 z-10 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-sm transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+/** Previous and next lie on the picture itself on a phone and a tablet: dark, so they read on a light one too. */
+const STEP = cn(ARROW, "max-md:bg-black/50 max-md:hover:bg-black/60 pointer-coarse:bg-black/50 pointer-coarse:hover:bg-black/60")
 
 interface MediaViewerDialogProps {
   open: boolean
@@ -277,6 +285,23 @@ export function MediaViewerDialog({
   }
   const closeLabel = intl.formatMessage({ id: "common.close", defaultMessage: "Close" })
   const step = (by: -1 | 1) => onIndexChange?.((at + by + count) % count)
+  // A finger drawn across the stage steps too. Not from a control (a video's seek bar), nor while the page is zoomed in.
+  const swipe = useRef<{ x: number; y: number } | null>(null)
+  const onSwipeStart = (event: TouchEvent<HTMLElement>) => {
+    const onControl = event.target instanceof Element && !!event.target.closest("button, input, [role=slider]")
+    const zoomed = (window.visualViewport?.scale ?? 1) > 1.05
+    swipe.current = event.touches.length === 1 && !onControl && !zoomed
+      ? { x: event.touches[0].clientX, y: event.touches[0].clientY }
+      : null
+  }
+  const onSwipeEnd = (event: TouchEvent<HTMLElement>) => {
+    const from = swipe.current
+    swipe.current = null
+    const to = event.changedTouches[0]
+    if (!from || !to) return
+    const across = to.clientX - from.x
+    if (Math.abs(across) > 48 && Math.abs(across) > 1.5 * Math.abs(to.clientY - from.y)) step(across < 0 ? 1 : -1)
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -293,7 +318,8 @@ export function MediaViewerDialog({
         className={cn(
           noCapture && "ph-no-capture",
           // The whole page, edge to edge: no margin, border or rounded corners ("…").
-          "inset-0 top-0 left-0 h-dvh w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none border-0 bg-card p-0 shadow-none sm:max-w-none data-[state=closed]:zoom-out-[0.98] data-[state=open]:zoom-in-[0.98]",
+          "inset-0 top-0 left-0 h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none border-0 bg-card p-0 shadow-none sm:max-w-none data-[state=closed]:zoom-out-[0.98] data-[state=open]:zoom-in-[0.98]",
+          panel && UPRIGHT.window,
           panel
             ? "grid-cols-1 grid-rows-[auto_minmax(16rem,55dvh)_max-content_max-content] content-start overflow-y-auto md:content-stretch md:grid-cols-[minmax(0,1fr)_25rem] md:grid-rows-[auto_minmax(0,1fr)_auto] md:overflow-hidden"
             : "grid-cols-1 grid-rows-[auto_minmax(0,1fr)]",
@@ -319,18 +345,19 @@ export function MediaViewerDialog({
           </button>
         </Hint>
         <DialogDescription className="sr-only">{description}</DialogDescription>
-        <div className={cn("relative min-h-0 min-w-0 bg-black", panel && "md:col-start-1 md:row-span-3 md:row-start-1")} data-testid="media-viewer-stage">
+        <div className={cn("relative min-h-0 min-w-0 bg-black", panel && "md:col-start-1 md:row-span-3 md:row-start-1")} data-testid="media-viewer-stage"
+          onTouchStart={several ? onSwipeStart : undefined} onTouchEnd={several ? onSwipeEnd : undefined}>
           <div data-viewer-backdrop="" onClick={onBackdrop}
             className="absolute inset-0 flex items-center justify-center p-3 [container-type:size] sm:p-6">
             {item && <FittedMedia key={item.key} item={item} videoRef={videoRef} autoPlay={autoPlay} loop={loop} />}
           </div>
           {several && (
             <>
-              <button type="button" className={cn(ARROW, "left-3")} onClick={() => step(-1)} data-testid="media-viewer-previous"
+              <button type="button" className={cn(STEP, "left-3")} onClick={() => step(-1)} data-testid="media-viewer-previous"
                 aria-label={intl.formatMessage({ id: "media_viewer.previous", defaultMessage: "Previous" })}>
                 <ChevronLeft className="size-5" aria-hidden />
               </button>
-              <button type="button" className={cn(ARROW, "right-3")} onClick={() => step(1)} data-testid="media-viewer-next"
+              <button type="button" className={cn(STEP, "right-3")} onClick={() => step(1)} data-testid="media-viewer-next"
                 aria-label={intl.formatMessage({ id: "media_viewer.next", defaultMessage: "Next" })}>
                 <ChevronRight className="size-5" aria-hidden />
               </button>
@@ -343,12 +370,12 @@ export function MediaViewerDialog({
           )}
         </div>
         {panel && (
-          <div className="min-h-0 min-w-0 px-5 py-4 md:col-start-2 md:row-start-2 md:overflow-y-auto md:border-l md:border-line2" data-testid="media-viewer-details">
+          <div className={cn("min-h-0 min-w-0 px-5 py-4 md:col-start-2 md:row-start-2 md:overflow-y-auto md:border-l md:border-line2", UPRIGHT.details)} data-testid="media-viewer-details">
             {details}
           </div>
         )}
         {panel && (primary || more) && (
-          <div className="flex min-w-0 flex-col gap-2 border-t border-line2 px-5 py-4 md:col-start-2 md:row-start-3 md:border-l">
+          <div className="flex min-w-0 flex-col gap-2 border-t border-line2 px-5 py-4 max-md:py-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] md:col-start-2 md:row-start-3 md:border-l">
             <div data-testid="media-viewer-actions" className="flex min-w-0 gap-2">
               {primary && (
                 <div className="flex min-w-0 flex-1 [&>*]:w-full [&>span>*]:w-full [&_button]:h-9 [&_button]:w-full [&_button]:min-w-0">

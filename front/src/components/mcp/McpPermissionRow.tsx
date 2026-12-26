@@ -80,7 +80,7 @@ export function McpPermissionRow({
         <div className="text-xs text-muted-foreground">{brief ?? hint}</div>
         {brief && (
           <details className="mt-1 text-xs text-muted-foreground">
-            <summary className="w-fit cursor-pointer underline underline-offset-2">{detailsLabel}</summary>
+            <summary className="w-fit cursor-pointer underline underline-offset-2 pointer-coarse:py-3">{detailsLabel}</summary>
             <p className="mt-1">{hint}</p>
           </details>
         )}

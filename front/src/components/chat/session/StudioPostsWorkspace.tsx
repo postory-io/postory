@@ -149,7 +149,7 @@ export function StudioPostsWorkspace({
             onClick={openHistory}
             aria-label={formatMessage({ id: "post_studio.history.label", defaultMessage: "Post history" })}
             className={cn(
-              "text-muted-foreground hover:text-foreground",
+              "text-muted-foreground hover:text-foreground pointer-coarse:size-8",
               hasArchivedPosts && "text-spot-text"
             )}
           >
@@ -167,7 +167,7 @@ export function StudioPostsWorkspace({
               disabled={isProcessing}
               onClick={onRemoveOtherPosts}
               aria-label={formatMessage({ id: "post_studio.header.remove_others", defaultMessage: "Remove other posts" })}
-              className="text-muted-foreground hover:text-block-text"
+              className="text-muted-foreground hover:text-block-text pointer-coarse:size-8"
             >
               <ListX className="size-5" strokeWidth={1.5} />
             </Button>
@@ -185,8 +185,7 @@ export function StudioPostsWorkspace({
         onTabChange={onTabChange}
         postCount={postCount}
         posts={
-          // The e2e page object finds the board by this testid (e2e/pages/ChatPage.ts).
-          <div ref={boardRef} data-testid="session-posts-panel">
+          <div ref={boardRef}>
             {postCount === 0 ? (
               <EmptyBoardNote hasArchivedPosts={hasArchivedPosts} onOpenHistory={openHistory} />
             ) : (

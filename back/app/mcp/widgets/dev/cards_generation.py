@@ -32,7 +32,7 @@ SLOW = "0e000000-0000-4000-8000-000000000012"
 TAKES = [f"0e000000-0000-4000-8000-00000000002{n}" for n in range(4)]
 CLIP = files.FIXTURE_ORIGIN + "/library/clip.mp4"
 DRAFT = files._draft_dest()
-DRAFT_MODEL = registry.model_for("draft")
+FAST_MODEL = registry.model_for("fast")
 LIBRARY = files._library_dest()
 UGC = ("@mira sits at her kitchen table by the window, holds the glazed cup up to the camera and says: \"I threw away "
        "three mugs before I found this one.\" Handheld phone shot, morning light, small natural camera shake, she takes "
@@ -44,8 +44,8 @@ SOURCES = [
 
 
 def _video(status: str, gid: str = SLOW, **extra) -> dict:
-    body = {"generation_id": gid, "status": status, "model": DRAFT_MODEL.id, "aspect_ratio": "9:16",
-            "duration": 12, "resolution": "480p", "sound": True, "price_credits": 96.0, "credits_charged": 0.0,
+    body = {"generation_id": gid, "status": status, "model": FAST_MODEL.id, "aspect_ratio": "9:16",
+            "duration": 12, "resolution": "720p", "sound": True, "price_credits": 96.0, "credits_charged": 0.0,
             "destination": LIBRARY}
     body.update(extra)
     if status == "succeeded":
@@ -57,7 +57,7 @@ def _video(status: str, gid: str = SLOW, **extra) -> dict:
 
 def _video_quote(**extra) -> dict:
     return {"status": "quote", "price_credits": 96, "balance_credits": 412.5, "aspect_ratio": "9:16", "duration": 12,
-            "model": {"id": DRAFT_MODEL.id, "label": DRAFT_MODEL.label}, "resolution": "480p",
+            "model": {"id": FAST_MODEL.id, "label": FAST_MODEL.label}, "resolution": "720p",
             "sound": True, "destination": LIBRARY, "takes": "about 2 min", "confirmation_token": "fixture-token", **extra}
 
 

@@ -42,9 +42,9 @@ async def restore_draft(post_id: PostId) -> dict:
     extract_targets=post_target,
 )
 async def duplicate_draft(post_id: PostId, idempotency_key: IdempotencyKey = None) -> dict:
-    """Copy any post (draft, scheduled, published or archived) into a new draft, as the app's Duplicate does: parts, each part's media and alt text, labels, account settings; no schedule or reply target. A card shows the user the whole post; the reply need not repeat it.
+    """Copy any post (draft, scheduled, published or archived) into a new draft: parts with waits, media and alt text, first comment, Auto-plug, labels, account settings; no schedule or reply target. A card shows the user the whole post; the reply need not repeat it.
 
-    Every stored file is copied or nothing is saved (`storage_unavailable`: retry; `media_library_full`); `media_not_copied` counts source files no longer stored. `idempotency_key`: a retry answers the same copy (`replayed: true`, no `media_not_copied`).
+    Every file is copied or nothing is saved (`storage_unavailable`: retry; `media_library_full`); `media_not_copied` counts files no longer stored. `idempotency_key`: a retry answers the same copy (`replayed: true`, no `media_not_copied`).
     """
     caller = resolve_caller()
     return await anyio.to_thread.run_sync(partial(

@@ -16,7 +16,10 @@ export const isPhoneUserAgent = (ua: string): boolean => /android|iphone|ipad|ip
  * app has no session: Meta shows a cookie wall, "Choose how you want to create
  * a Threads account", then an Instagram username + password form. Most phone
  * users leave there with nothing (`oauth_connect_stalled`, no callback), so the
- * drawer says it before the tap. Phones only; null on the server and desktop.
+ * drawer says it before the tap. On that choice screen sign-in is a small grey
+ * "Log in" under two sign-up buttons; each language names it in the word Meta's
+ * own page shows (read live 12-24). Phones only; null on the server and
+ * desktop.
  */
 export function ThreadsPhoneSignInNote() {
   const intl = useIntl();
@@ -27,7 +30,7 @@ export function ThreadsPhoneSignInNote() {
       {intl.formatMessage({
         id: "connectors.drawer.threads.phone_signin_note",
         defaultMessage:
-          "Threads opens in your browser and asks for your Instagram username and password — signing in to the app doesn’t carry over. No password? Reset it in the Instagram app first.",
+          "Threads opens in your browser. If it asks how to create an account, tap the small “Log in” under the buttons and use your Instagram username and password. No password? Reset it in the Instagram app first.",
       })}
     </p>
   );

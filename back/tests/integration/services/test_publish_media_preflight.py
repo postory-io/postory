@@ -120,18 +120,6 @@ def test_x_over_limit_names_the_thread_part(db, user):
     assert exc.value.detail.endswith(" in thread part 2")
 
 
-def test_bluesky_oversized_video_rejected(db, user):
-    """Bluesky rejects a video over its size ceiling with the deselect hint."""
-    conn = make_bluesky_connection(db, user)
-    post = make_post(db, user)
-    make_post_media(db, post, media_type="video", file_size=MAX_VIDEO_BYTES + 1)
-    with pytest.raises(HTTPException) as exc:
-        validate_publish_media(db, post, [conn])
-    assert exc.value.status_code == 400
-    assert size_label(MAX_VIDEO_BYTES) in exc.value.detail
-    assert "deselect" in exc.value.detail
-
-
 def test_all_targets_validated_not_just_the_first(db, user):
     """A set valid for X but not Bluesky must still raise — the batch is
     all-or-nothing, so EVERY target is validated, not only the first."""
@@ -144,3 +132,4 @@ def test_all_targets_validated_not_just_the_first(db, user):
         validate_publish_media(db, post, [x_conn, bsky_conn])
     assert exc.value.status_code == 400
     assert size_label(MAX_VIDEO_BYTES) in exc.value.detail
+    assert "deselect" in exc.value.detail

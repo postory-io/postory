@@ -7,8 +7,10 @@ import { useIntl, type MessageDescriptor } from "react-intl";
 import type { FormatOption } from "@/components/studio/workspace/types";
 import { isSectionModelPickable, useModelMenu } from "@/hooks/useModelMenu";
 import type { AIModelItem } from "@/types/reference";
+import { useCreditCosts } from "@/hooks/useCreditCosts";
 import { useRoomySide } from "@/hooks/useRoomySide";
-import { NotReadyDot, PANEL_WIDE_WIDTH, PanelModelColumns, SectionStatusNote, startCommandShownBefore, useApiModelHeading, useSubscriptionTriggerName } from "@/components/chat/modelSections";
+import { NotReadyDot, PanelModelColumns, SectionStatusNote, startCommandShownBefore, useApiModelHeading, useSubscriptionTriggerName } from "@/components/chat/modelSections";
+import { chatPriceOf } from "@/lib/chatPrices";
 import { getAiModelIcon } from "@/utils/referenceIcons";
 
 import { TOOL_PILL } from "./glass";
@@ -24,7 +26,9 @@ const MODEL_HINTS: Record<string, MessageDescriptor> = {
   sonnet: { id: "studio.composer.model_hint_sonnet", defaultMessage: "Clear, polished everyday posts" },
   chatgpt: { id: "studio.composer.model_hint_chatgpt", defaultMessage: "Creative, high-quality writing" },
   "gemini-pro": { id: "studio.composer.model_hint_gemini_pro", defaultMessage: "Direct tone, strong on long sources" },
+  "gemini-hydrogen": { id: "studio.composer.model_hint_gemini_hydrogen", defaultMessage: "Quick, natural everyday posts" },
   "gemini-helium": { id: "studio.composer.model_hint_gemini_helium", defaultMessage: "Fast and reliable, a balance of speed and quality" },
+  terra: { id: "studio.composer.model_hint_terra", defaultMessage: "Solid all-round help at a low price" },
   grok: { id: "studio.composer.model_hint_grok", defaultMessage: "Works through detailed topics" },
 };
 const MODEL_MARKS: Record<string, MessageDescriptor> = {
@@ -38,11 +42,13 @@ interface ModelPillProps {
   disabled?: boolean;
 }
 
-/** The composer's model: its maker's mark and short name; a click lists each model with when to use it. */
+/** The composer's model: its maker's mark and short name; a click lists each model with when to use it and
+ *  what its message and each post it writes cost (none where nothing is sold, nor on a subscription). */
 export function ModelPill({ value, models, onChange, disabled }: ModelPillProps) {
   const intl = useIntl();
   const { formatMessage } = intl;
   const [open, setOpen] = useState(false);
+  const costs = useCreditCosts(open);
   const { ref: triggerRef, side, measure } = useRoomySide();
   // With local subscription sections: the API models, then a section each; else `models` as is.
   const menu = useModelMenu(models);
@@ -60,12 +66,21 @@ export function ModelPill({ value, models, onChange, disabled }: ModelPillProps)
     const MakerIcon = getAiModelIcon(model.slug);
     const hint = MODEL_HINTS[model.slug];
     const mark = MODEL_MARKS[model.slug];
+    const price = costs?.chat_models?.some((one) => one.slug === model.slug) ? chatPriceOf(costs, model.slug) : null;
     return {
       value: model.slug,
       label: model.name,
       icon: <MakerIcon aria-hidden />,
       ...(hint ? { hint: formatMessage(hint) } : {}),
       ...(mark ? { badge: formatMessage(mark) } : {}),
+      ...(price
+        ? {
+            meta: formatMessage(
+              { id: "studio.composer.model_price", defaultMessage: "{message, plural, one {# credit} other {# credits}}, +{post} per post" },
+              { message: price.message, post: price.post },
+            ),
+          }
+        : {}),
     };
   });
 
@@ -131,7 +146,7 @@ export function ModelPill({ value, models, onChange, disabled }: ModelPillProps)
       disabled={disabled}
       align="start"
       side={side}
-      className={columns ? `${PANEL_WIDE_WIDTH} px-2 py-3` : "w-[min(calc(100vw-16px),360px)] px-2 py-3"}
+      className={columns ? "w-[min(calc(100vw-16px),840px)] px-2 py-3" : "w-[min(calc(100vw-16px),500px)] px-2 py-3"}
       trigger={
         <button
           ref={triggerRef}
@@ -154,7 +169,7 @@ export function ModelPill({ value, models, onChange, disabled }: ModelPillProps)
         </button>
       }
     >
-      {columns ? <PanelModelColumns models={apiModels} sections={sections} /> : <>{apiModels}{sections}</>}
+      {columns ? <PanelModelColumns models={apiModels} sections={sections} split="@[40rem]:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]" /> : <>{apiModels}{sections}</>}
     </SettingsPanel>
   );
 }

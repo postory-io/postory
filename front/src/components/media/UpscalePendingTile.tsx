@@ -76,7 +76,7 @@ export function UpscalePendingTile({ upscale, onDismiss }: { upscale: PendingUps
         </span>
         <button type="button" onClick={onDismiss} data-testid="media-upscale-tile-dismiss"
           aria-label={intl.formatMessage({ id: "ai_video.upscale.tile_dismiss", defaultMessage: "Hide this" })}
-          className="absolute top-2 right-2 z-10 flex size-7 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-sm outline-none hover:bg-black/70 focus-visible:ring-2 focus-visible:ring-white/80">
+          className="tap-target absolute top-2 right-2 z-10 flex size-7 pointer-coarse:size-9 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-sm outline-none hover:bg-black/70 focus-visible:ring-2 focus-visible:ring-white/80">
           <X className="size-3.5" aria-hidden />
         </button>
         {!failed && (

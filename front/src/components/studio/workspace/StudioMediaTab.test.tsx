@@ -2,6 +2,7 @@
  * files are deleted together — what they take (posts, chats, elements, skills) named before the confirm, as in the
  * Media library; files posts came to hold since that read asked about once more, then forced. */
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { IntlProvider } from "react-intl";
 import { describe, expect, it, vi } from "vitest";
@@ -19,6 +20,8 @@ vi.mock("@/components/ui/tooltip", () => ({
   Hint: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+const openUpgrade = vi.hoisted(() => vi.fn(() => false));
+vi.mock("@/components/billing/plans/usePlanGate", () => ({ usePlanGate: () => ({ upgradeFor: () => null, openUpgrade }) }));
 const impact = vi.hoisted(() => vi.fn());
 vi.mock("@/services/chatAttachments", async (original) => ({
   ...(await original<typeof import("@/services/chatAttachments")>()),
@@ -31,13 +34,13 @@ const messages = [
   { type: "user", content: "", timestamp: "2026-12-06T10:00:00Z", attachments: [{ id: "a1", n: 1, url: "https://r2/a1.jpg" }, { id: "a2", n: 2, url: "https://r2/a2.jpg" }] },
 ] as ChatMessage[];
 
-function setup(remove: StudioMediaActions["remove"] = vi.fn().mockResolvedValue(undefined)) {
+function setup(remove: StudioMediaActions["remove"] = vi.fn().mockResolvedValue(undefined), shown = messages) {
   const actions = {
     attach: vi.fn(), showInChat: vi.fn(), compose: vi.fn(), image: {} as never, remove, reload: vi.fn().mockResolvedValue(undefined),
   } satisfies StudioMediaActions;
   render(
     <IntlProvider locale="en" messages={enMessages}>
-      <StudioMediaTab messages={messages} busy={false} actions={actions} />
+      <StudioMediaTab messages={shown} busy={false} actions={actions} />
     </IntlProvider>,
   );
   return actions;
@@ -100,5 +103,23 @@ describe("StudioMediaTab", () => {
     await waitFor(() => expect(remove).toHaveBeenCalledTimes(4));
     // The tab's messages did not change here, so both are still listed: the second pass forces both still shown.
     expect(remove.mock.calls.slice(2).every(([, options]) => options?.force === true)).toBe(true);
+  });
+
+  it("Change video asks the plan first, as Recreate in 1080p does, and fills the composer only on one that has it", async () => {
+    const video = [{ type: "user", content: "", timestamp: "2026-12-06T10:00:00Z", attachments: [{ id: "v1", n: 1, url: "https://r2/v1.mp4", video: true, seconds: 6 }] }] as ChatMessage[];
+    const actions = setup(undefined, video);
+    const user = userEvent.setup();
+    const press = async () => {
+      await user.click(screen.getByTestId("studio-media-more"));
+      await user.click(await screen.findByTestId("studio-media-change"));
+    };
+
+    openUpgrade.mockReturnValueOnce(true);
+    await press();
+    expect(openUpgrade).toHaveBeenLastCalledWith("video_editing");
+    expect(actions.compose).not.toHaveBeenCalled();
+
+    await press();
+    expect(actions.compose).toHaveBeenCalledOnce();
   });
 });

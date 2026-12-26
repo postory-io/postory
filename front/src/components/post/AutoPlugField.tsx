@@ -131,7 +131,7 @@ export function AutoPlugField({ value, onChange, connectors, runs = [], postId, 
             onClick={remove}
             disabled={disabled || saving}
             aria-label={formatMessage({ id: "auto_plug.remove", defaultMessage: "Remove the Auto-plug" })}
-            className="ml-auto inline-flex size-6 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+            className="tap-target ml-auto inline-flex size-6 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
           >
             <X className="size-3.5" />
           </button>

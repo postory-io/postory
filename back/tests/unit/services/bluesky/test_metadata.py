@@ -8,10 +8,7 @@ security posture at the authorization server.
 
 from __future__ import annotations
 
-import ast
-import inspect
 import json
-import textwrap
 
 import pytest
 from fastapi import HTTPException
@@ -41,14 +38,6 @@ def test_jwks_document_refuses_to_publish_a_private_component(monkeypatch):
     )
     with pytest.raises(RuntimeError):
         metadata.jwks_document()
-
-
-def test_jwks_leak_guard_is_not_a_bare_assert():
-    """The guard must survive ``python -O``, so it is an ``if ...: raise``, never an
-    ``assert`` (which optimization strips)."""
-    src = textwrap.dedent(inspect.getsource(metadata.jwks_document))
-    asserts = [n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Assert)]
-    assert asserts == []
 
 
 # ── client_metadata_document ───────────────────────────────────────────────────

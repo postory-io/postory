@@ -6,7 +6,7 @@ archive, a live data refresh refused, a live rebuild joined, a short balance ref
 before any hold), the same ``voice`` run, the same 1 credit
 (``pricing.hold_for("voice")``), charged only when a profile was built
 (``account_voice.execute_voice_run``). Nothing rebuilds a profile by itself:
-only this paid start, after the user's yes.
+only this paid start.
 
 A paid start is two calls (product decisions 3.6, 3.8; ``image_ops`` is the
 precedent):
@@ -15,7 +15,7 @@ precedent):
   replaces and keeps, and mints a single-use chat-approved confirmation
   (``confirm_store``, kind ``voice``) bound to the user, the grant, the account and
   the price;
-* :func:`start` spends it after the user's yes. Every refusal is read from the
+* :func:`start` spends it. Every refusal is read from the
   unspent record (``peek``) before the token is consumed; a replay of the same token
   from the same grant answers the run it started (the new run carries a key derived
   from the token and the grant; a joined run is remembered in Redis), never a second
@@ -32,7 +32,7 @@ import logging
 from typing import Optional
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from app.mcp import confirm_store
+from app.mcp import confirm_store, paid_quote
 from app.mcp.common import ARCHIVE_PLATFORMS, iso, read_connections
 from app.mcp.errors import McpFailure
 from app.mcp.gates import require_writer
@@ -47,10 +47,6 @@ NAMESPACE_VOICE = uuid5(NAMESPACE_URL, "https://postory.io/mcp/refresh_voice_pro
 _JOINED_PREFIX = "mcp:voice:joined:"
 _JOINED_TTL_S = 24 * 3600
 
-QUOTE_NOTE = (
-    "Show the user the price and what the rebuild replaces; call refresh_voice_profile "
-    "with only this confirmation_token after an explicit yes."
-)
 RUNNING_NOTE = (
     f"The rebuild is running{sold(' and holds 1 credit, charged only if a profile is built')}; "
     "get_import_run with run_id follows it."
@@ -224,9 +220,8 @@ def quote(caller, connection_id: Optional[UUID]) -> dict:
             "keeps": keeps,
             "confirmation_token": confirm_store.mint_chat_approved(record),
             "expires_in": confirm_store.CONFIRM_TTL_SECONDS,
-            "approval_status": confirm_store.NEEDS_CHAT_YES,
-            "note": QUOTE_NOTE,
-            "hint_id": "voice_quote",
+            **paid_quote.approval(
+                caller, show="the price and what the rebuild replaces", tool="refresh_voice_profile", hint_id="voice_quote"),
         }
     finally:
         db.close()

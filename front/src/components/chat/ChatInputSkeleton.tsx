@@ -1,3 +1,8 @@
+"use client"
+
+import { FormattedMessage } from "react-intl"
+
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 import { GLASS_BOX } from "./composer/glass"
@@ -9,6 +14,8 @@ interface ChatInputSkeletonProps {
   /** The full input's textarea rows: the field's height, 24px a row. */
   rows: number
   className?: string
+  /** The reference data did not load: the same box says so, with Try again. */
+  onRetry?: () => void
 }
 
 /**
@@ -17,10 +24,18 @@ interface ChatInputSkeletonProps {
  * field, then the toolbar (format row and Send, 36px controls), and a footer bar only when
  * the host brings one — the format row lives in the toolbar, not a bar below.
  */
-export function ChatInputSkeleton({ simple, footer, rows, className }: ChatInputSkeletonProps) {
+export function ChatInputSkeleton({ simple, footer, rows, className, onRetry }: ChatInputSkeletonProps) {
   return (
     <div className={cn("w-full", !simple && "max-w-4xl", className)}>
-      <div className={cn(GLASS_BOX, "overflow-hidden")}>
+      <div className={cn(GLASS_BOX, "relative overflow-hidden", onRetry && "[&>*:not([role=alert])]:invisible")}>
+        {onRetry && (
+          <div role="alert" data-testid="chat-composer-failed" className="absolute inset-0 flex flex-wrap content-center items-center justify-center gap-x-3 gap-y-2 px-4 text-center text-sm text-muted-foreground">
+            <FormattedMessage id="chat.input.load_failed" defaultMessage="Couldn't load the message box." />
+            <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+              <FormattedMessage id="chat.session.try_again" defaultMessage="Try again" />
+            </Button>
+          </div>
+        )}
         <div className="flex items-start gap-3 px-4 pt-4 pb-1 sm:gap-4">
           {/* The attach tile (none: a host with its own footer). */}
           {!footer && <div className={cn("size-12 shrink-0 animate-pulse rounded-xl bg-muted", !simple && "sm:size-16")} />}

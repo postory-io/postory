@@ -18,7 +18,8 @@ from app.mcp.tools_publish import _confirm_free_summary
 #: What the model is told where the card is drawn: the card's button makes the voice and plays it.
 CARD_NOTE = (
     "The card above shows the voice, its words and a button that makes it and plays the samples: the user may press it "
-    "or say yes here. Say in one line what voice it is and whose credits it spends, and end your turn. When they write "
+    "or say yes here. Say in one line what voice it is and whose credits it spends, and end your turn, unless their ask "
+    "already covers it (`note`): then make it now. When they write "
     "as if it is made, call `generate_voice` with this `confirmation_token`: it answers what their press made."
 )
 
@@ -45,7 +46,7 @@ async def generate_voice(
     characters of natural speech), `language` (its ISO code). Answers `quote`: the `service` [$whose credits it spends
     (none of Postory's)|it runs on$] and a `confirmation_token`. Or `connect_needed`: the `connect_url` of each service the user can choose.
 
-    **2. Make**: the token alone, once the user has agreed; about 20 s. Answers `voices` [{`asset_id`, `url`,
+    **2. Make**: the token alone, once the user's yes or ask covers it; about 20 s. Answers `voices` [{`asset_id`, `url`,
     `duration_seconds`, `fits`}], in their media library. The one the user picks is kept by `save_element`, category=voice,
     `characters` = the hero. The same token answers the same samples. Refusals: `voice_refused` (`service_said`),
     `voice_unknown` (not to be repeated at once). A card shows the user the words, then the samples to play.

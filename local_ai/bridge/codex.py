@@ -19,7 +19,7 @@ def _settings(e):
         or os.path.join(os.path.expanduser("~"), ".codex"),
         # Reasoning effort when a request names none (Claude then keeps the model's own default).
         "codex_effort": {t: e.get(f"LOCAL_AI_CODEX_EFFORT_{t.upper()}", d)
-                         for t, d in (("writing", "medium"), ("chat", "low"), ("fast", "low"))},
+                         for t, d in (("writing", "medium"), ("chat", "medium"), ("fast", "low"))},
     }
 
 
@@ -29,7 +29,7 @@ SPEC = Spec(
                   keeps=("auth.json",), home="CODEX_HOME",
                   logout=("logout",)),
     models={"writing": "gpt-6.2-sol", "chat": "gpt-6.2-sol", "fast": "gpt-6-luna"},
-    # The app's ChatGPT 6.3 Astra row writes with Astra; its chat and fast tiers stay Sol's and Luna's.
+    # The app's ChatGPT 6.3 Astra row: Astra runs its chat and its writing; the fast tier stays Luna's.
     # GPT-6.3 Astra: codex 0.173.0 is refused ("model is not supported"), 0.177.1 lists it.
     writers={"astra": "gpt-6.3-astra"},
     capabilities=frozenset({"chat", "search", "image"}),

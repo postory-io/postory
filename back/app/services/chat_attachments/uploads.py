@@ -160,8 +160,9 @@ def _read_incoming(key: str, cap: int | None = None, too_large: str = "chat_phot
     return data
 
 
-def confirm_upload(db: Session, user: User, attachment_id: UUID) -> ChatAttachment:
-    """Make an uploaded photo attachable (idempotent); refuse and forget one we do not keep."""
+def confirm_upload(db: Session, user: User, attachment_id: UUID, *, temporary: bool = False) -> ChatAttachment:
+    """Make an uploaded photo attachable (idempotent); refuse and forget one we do not keep. ``temporary``: no
+    library file is made of it (a video's still for the next message, ``video_frames``)."""
     row = owned(db, user.id, attachment_id)
     if row.status == "uploaded":
         return row
@@ -198,8 +199,9 @@ def confirm_upload(db: Session, user: User, attachment_id: UUID) -> ChatAttachme
         row.original_etag, row.original_size = hashlib.md5(sent, usedforsecurity=False).hexdigest(), len(sent)
         row.status = "uploaded"
         db.flush()
-        from app.services.chat_attachments.library import link_chat_file
-        link_chat_file(db, user, row, explicit=False)
+        if not temporary:
+            from app.services.chat_attachments.library import link_chat_file
+            link_chat_file(db, user, row, explicit=False)
     db.commit()
     db.refresh(row)
     return row

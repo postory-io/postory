@@ -97,3 +97,67 @@ def test_duplicate_of_an_unlabelled_post_has_no_labels(client: TestClient, db: S
     resp = client.post(f"/api/posts/{src.id}/duplicate", headers=auth_headers(user))
     assert resp.status_code == 201, resp.text
     assert db.query(PostLabelLink).filter(PostLabelLink.post_id == uuid.UUID(resp.json()["id"])).count() == 0
+
+
+def _thread_with_everything(db: Session, user, **extra):
+    src = make_post(
+        db, user, content="part one", status="published", is_thread=True, first_comment="link in here",
+        first_comment_delay_seconds=120, plug_min_likes=10, plug_window_minutes=60, plug_reply="More", **extra,
+    )
+    make_post_segment(db, src, content="part two", position=1).delay_seconds = 600
+    make_post_segment(db, src, content="part three", position=2)
+    db.commit()
+    return src
+
+
+def _grant(db: Session, user) -> uuid.UUID:
+    from app.mcp.oauth_provider import MCP_SCOPES
+    from app.models.mcp_oauth import McpOAuthGrant
+
+    grant = McpOAuthGrant(
+        user_id=user.id, client_id=f"dup-{uuid.uuid4().hex[:8]}", scopes=list(MCP_SCOPES),
+        token_version=user.token_version or 0,
+    )
+    db.add(grant)
+    db.flush()
+    return grant.id
+
+
+def test_duplicate_keeps_the_comment_the_waits_and_the_auto_plug(client: TestClient, db: Session):
+    user = make_user(db)
+    src = _thread_with_everything(db, user)
+
+    resp = client.post(f"/api/posts/{src.id}/duplicate", headers=auth_headers(user))
+
+    assert resp.status_code == 201, resp.text
+    copy = db.get(Post, uuid.UUID(resp.json()["id"]))
+    db.refresh(copy)
+    assert (copy.first_comment, copy.first_comment_delay_seconds) == ("link in here", 120)
+    assert [s.delay_seconds for s in sorted(copy.segments, key=lambda s: s.position)] == [600, None]
+    assert (copy.plug_min_likes, copy.plug_window_minutes, copy.plug_reply, copy.plug_mcp_grant_id) == (
+        10, 60, "More", None)
+
+
+def test_an_apps_plug_is_copied_only_while_the_app_may_publish(db: Session):
+    from datetime import datetime, timezone
+
+    from app.models.mcp_oauth import McpOAuthGrant
+    from app.services.posts.duplicate import duplicate_post
+
+    user = make_user(db)
+    owner, caller = _grant(db, user), _grant(db, user)
+    src = _thread_with_everything(db, user, plug_mcp_grant_id=owner)
+    key = uuid.uuid4()
+
+    first = duplicate_post(db, user, src.id, idempotency_key=key, mcp_grant_id=caller)
+    # Its setter stays its owner, never the app that made the copy.
+    assert (first.post.plug_min_likes, first.post.plug_mcp_grant_id, first.post.mcp_grant_id) == (10, owner, caller)
+
+    db.get(McpOAuthGrant, owner).revoked_at = datetime.now(timezone.utc)
+    db.commit()
+    without = duplicate_post(db, user, src.id).post
+    assert (without.plug_min_likes, without.plug_reply, without.plug_mcp_grant_id) == (None, None, None)
+    assert without.first_comment == "link in here"
+
+    again = duplicate_post(db, user, src.id, idempotency_key=key, mcp_grant_id=caller)
+    assert again.replayed and again.post.id == first.post.id and again.part_count == 3

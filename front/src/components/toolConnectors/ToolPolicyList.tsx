@@ -50,7 +50,7 @@ function ToolDetails({ tool, open, onOpenChange }: { tool: ToolConnectorToolDeta
         type="button"
         onClick={() => onOpenChange(!open)}
         aria-expanded={open}
-        className="flex items-center gap-1 text-xs text-dim outline-none hover:text-ink focus-visible:underline"
+        className="tap-target flex items-center gap-1 text-xs text-dim outline-none hover:text-ink focus-visible:underline"
         data-testid="tool-details-toggle"
       >
         <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} aria-hidden />

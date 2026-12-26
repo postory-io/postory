@@ -114,6 +114,18 @@ describe("the media library and alt text", () => {
     expect(attach.jsonBody).toMatchObject({ asset_id: "a1" });
   });
 
+  it("the preview's empty frame opens the Media menu, from a channel's own tab too", async () => {
+    const user = setup();
+    const insta = makeXConnector({ id: "ig1", platform: "instagram", platform_username: "alice" });
+    const x = makeXConnector({ id: "x1", platform_username: "bob" });
+    openModal([insta, x]);
+    for (const channel of await screen.findAllByTestId("composer-channel")) await user.click(channel);
+    await user.click(await screen.findByRole("button", { name: /^Preview for .* on Instagram/ }));
+    await user.click(await screen.findByRole("button", { name: "Add a photo or video" }));
+    expect(await screen.findByRole("menuitem", { name: "Upload media" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "From library" })).toBeInTheDocument();
+  });
+
   it("text typed after a file made the draft is saved into it, while it is still that draft", async () => {
     const user = setup();
     const x = makeXConnector({ platform_username: "alice" });
@@ -167,7 +179,7 @@ describe("the media library and alt text", () => {
     const badge = await screen.findByTestId("media-alt-badge");
     expect(badge).not.toHaveAttribute("data-filled");
     await user.click(badge);
-    await user.type(await screen.findByRole("textbox", { name: "Alt text" }), "A red bike");
+    fireEvent.change(await screen.findByRole("textbox", { name: "Alt text" }), { target: { value: "A red bike" } });
     await user.click(screen.getByRole("button", { name: "Save alt text" }));
 
     await waitFor(() => expect(screen.getByTestId("media-alt-badge")).toHaveAttribute("data-filled", "true"));
@@ -209,25 +221,7 @@ describe("@-mentions", () => {
     await waitFor(() => expect(box.value).toBe("Hi @alice.bsky.social "));
   });
 
-  it("inserts a handle in a thread part", async () => {
-    const user = setup();
-    const bsky = makeBlueskyConnector({ platform_username: "me.bsky.social" });
-    const asked = mentionsAnswer(bsky.id);
-    openModal([bsky], makePost({
-      content: "part one", socialConnectionId: bsky.id, isThread: true,
-      segments: [makePostSegment({ content: "" })],
-    }));
-
-    const part2 = (await screen.findByPlaceholderText("Add part 2...")) as HTMLTextAreaElement;
-    await user.type(part2, "@al");
-    await waitFor(() => expect(asked).toContain("al"));
-    await screen.findByRole("option", { name: /alice\.bsky\.social/ });
-    await user.keyboard("{Enter}");
-
-    await waitFor(() => expect(part2.value).toBe("@alice.bsky.social "));
-  });
-
-  it("keeps every fast keystroke in a later thread part while the list opens", async () => {
+  it("keeps every fast keystroke in a later thread part while the list opens, and inserts the handle there", async () => {
     const user = setup();
     const bsky = makeBlueskyConnector({ platform_username: "me.bsky.social" });
     mentionsAnswer(bsky.id);
@@ -236,13 +230,17 @@ describe("@-mentions", () => {
       segments: [makePostSegment({ content: "" }), makePostSegment({ content: "" })],
     }));
 
-    for (const placeholder of ["Add part 2...", "Add part 3..."]) {
+    for (const [placeholder, key, after] of [
+      ["Add part 2...", "{Escape}", "ping @ali"],
+      ["Add part 3...", "{Enter}", "ping @alice.bsky.social "],
+    ]) {
       const part = (await screen.findByPlaceholderText(placeholder)) as HTMLTextAreaElement;
       await user.type(part, "ping @ali");
       expect(part.value).toBe("ping @ali");
       await screen.findByRole("option", { name: /alice\.bsky\.social/ });
       expect(part.value).toBe("ping @ali");
-      await user.keyboard("{Escape}");
+      await user.keyboard(key);
+      await waitFor(() => expect(part.value).toBe(after));
     }
   });
 });
@@ -254,7 +252,7 @@ describe("repeat", () => {
     const post = makePost({ content: "weekly tip", socialConnectionId: x.id });
     const row = makeScheduledPost({ postId: post.id, socialConnectionId: x.id, scheduledAt: "2099-01-05T09:00:00Z" });
     const requests = captureRequests();
-    const none = { post_id: post.id, interval: null, until: null, next_occurrence_at: null, source_post_id: null, warnings: [] };
+    const none = { post_id: post.id, interval: null, until: null, next_occurrence_at: null, source_post_id: null, paused_by_post_id: null, warnings: [] };
     server.use(
       http.get(api(`/api/posts/${post.id}/repeat`), () => HttpResponse.json(none)),
       http.put(api(`/api/posts/${post.id}/repeat`), async ({ request }) => {
@@ -289,7 +287,7 @@ describe("repeat", () => {
     const x = makeXConnector();
     const post = makePost({ socialConnectionId: x.id });
     const row = makeScheduledPost({ postId: post.id, socialConnectionId: x.id, scheduledAt: "2099-01-05T09:00:00Z" });
-    const weekly = { post_id: post.id, interval: "1w", until: null, next_occurrence_at: "2099-01-12T09:00:00Z", source_post_id: null, warnings: [] };
+    const weekly = { post_id: post.id, interval: "1w", until: null, next_occurrence_at: "2099-01-12T09:00:00Z", source_post_id: null, paused_by_post_id: null, warnings: [] };
     server.use(
       http.get(api(`/api/posts/${post.id}/repeat`), () => HttpResponse.json(weekly)),
       http.put(api(`/api/posts/${post.id}/repeat`), () => HttpResponse.json({
@@ -314,7 +312,7 @@ describe("repeat", () => {
     const post = makePost({ socialConnectionId: x.id });
     const row = makeScheduledPost({ postId: post.id, socialConnectionId: x.id, scheduledAt: "2099-01-05T09:00:00Z" });
     server.use(http.get(api(`/api/posts/${post.id}/repeat`), () => HttpResponse.json({
-      post_id: post.id, interval: null, until: null, next_occurrence_at: null, source_post_id: "origin", warnings: [],
+      post_id: post.id, interval: null, until: null, next_occurrence_at: null, source_post_id: "origin", paused_by_post_id: null, warnings: [],
     })));
     openModal([x], post, [row]);
 
@@ -419,7 +417,7 @@ describe("a repeat chosen before the post is scheduled", () => {
     const requests = captureRequests();
     server.use(
       http.put(api(`/api/posts/${post.id}/repeat`), async ({ request }) => HttpResponse.json({
-        post_id: post.id, ...(await request.json() as object), next_occurrence_at: null, source_post_id: null, warnings: [],
+        post_id: post.id, ...(await request.json() as object), next_occurrence_at: null, source_post_id: null, paused_by_post_id: null, warnings: [],
       })),
     );
     renderWith(
@@ -469,7 +467,7 @@ describe("a repeat chosen before the post is scheduled", () => {
 
 describe("a draft that still holds a repeat (its schedule was cancelled)", () => {
   const held = (postId: string) => ({
-    post_id: postId, interval: "1w", until: null, next_occurrence_at: null, source_post_id: null, warnings: [],
+    post_id: postId, interval: "1w", until: null, next_occurrence_at: null, source_post_id: null, paused_by_post_id: null, warnings: [],
   });
 
   it("shows it, says it starts again, and turns it off at once", async () => {

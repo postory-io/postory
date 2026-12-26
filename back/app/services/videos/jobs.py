@@ -11,8 +11,7 @@ model's choice (``models.validate_choice``: ``model_unknown``, ``aspect_not_supp
 ``reference_not_image``) and the target (the library, or a post with its part and the
 network media rules: :func:`request_generation`; or a chat of the user's, ``session_id``:
 ``session_required`` / 404 ``session_not_found``) — all 422 ``{"detail": {"code": …}}``. Then,
-under the per-user credits lock: :data:`HOURLY_LIMIT` starts per rolling hour (429
-``rate_limited`` + ``retry_after``), :data:`RUNNING_LIMIT` open at once (429
+under the per-user credits lock: :data:`RUNNING_LIMIT` open at once (429
 ``too_many_running``), and the shown price against the spendable balance less every
 open image and video hold (``publish_credits_available``; a shortfall is the standard
 ``credit_limit`` 429, ``reason="ai_video"``). A ``queued`` row is written and
@@ -25,7 +24,7 @@ What the request leaves empty the model fills (its default shape, length, resolu
 A subscription video model (``catalog.registry.SUBSCRIPTION_MODELS``) is named explicitly or not at all:
 its provider off for the user, the mode off or the adapter absent is the typed refusal
 (``local_ai.validate_model``: 422 ``local_subscription_disabled``) before anything is written; on, it is priced 0,
-with no credit check or hold — the hourly, running and library-room limits stay.
+with no credit check or hold — the running and library-room limits stay.
 
 A row open past ``generation_holds.VIDEO_STALE_AFTER`` since its last step (``video_last_step``: the
 request, the worker's claim, the submit, the finalize claim) is a dead worker's: it holds nothing, and
@@ -88,14 +87,11 @@ from app.services.videos.models import (
 
 logger = logging.getLogger(__name__)
 
-#: Videos one user may start per rolling hour, by any path.
-HOURLY_LIMIT = 10
 #: Videos one user may have open (queued / running / finalizing) at once: room for one start of the most variants.
 RUNNING_LIMIT = 4
 #: Takes of one ask a start makes at most ("Variants" in the window, the chat, MCP, API): each its own
 #: generation, priced and charged as one; they count in the limits as that many starts.
 MAX_VARIANTS = 4
-_HOUR = timedelta(hours=1)
 #: How long a post's reads name a clip it could not take (it is in the library).
 UNPLACED_SHOWN_FOR = timedelta(hours=24)
 #: Targets stored (``store``): the library, a post, a chat.
@@ -125,38 +121,11 @@ def _is_stale(row: VideoGeneration, now: datetime) -> bool:
     return last <= now - VIDEO_STALE_AFTER
 
 
-def hourly_wait(db: Session, user_id, starts: int = 1) -> Optional[int]:
-    """Seconds until ``starts`` more fit in :data:`HOURLY_LIMIT` per rolling hour, or None
-    when they fit now. A read only (MCP checks before a commitment); the start re-checks
-    under the credits lock (:func:`_require_hourly_room`)."""
-    now = _now()
-    times = [t for (t,) in db.query(VideoGeneration.created_at).filter(
-        VideoGeneration.user_id == user_id, VideoGeneration.created_at > now - _HOUR,
-        VideoGeneration.model != EDIT_MODEL,  # an edit is no AI video: its own limits (``videos.edit``)
-    ).order_by(VideoGeneration.created_at).all()]
-    over = len(times) + starts - HOURLY_LIMIT
-    if over <= 0:
-        return None
-    oldest = times[min(over, len(times)) - 1] if times else now
-    return max(1, math.ceil((oldest + _HOUR - now).total_seconds()))
-
-
 def open_count(db: Session, user_id) -> int:
     """The user's live open generations (a stale one is no longer running)."""
     return db.query(func.count(VideoGeneration.id)).filter(
         VideoGeneration.user_id == user_id, _live_clause(_now()), VideoGeneration.model != EDIT_MODEL,
     ).scalar() or 0
-
-
-def _require_hourly_room(db: Session, user_id, starts: int = 1) -> None:
-    retry_after = hourly_wait(db, user_id, starts)
-    if retry_after is None:
-        return
-    db.rollback()
-    raise CodedHTTPException(
-        status.HTTP_429_TOO_MANY_REQUESTS, {"code": "rate_limited"},
-        code="rate_limited", fields={"retry_after": retry_after},
-    )
 
 
 def _require_running_room(db: Session, user_id, starts: int = 1) -> None:
@@ -613,7 +582,6 @@ def request_generation(
     if existing is not None:
         db.commit()
         return existing, False
-    _require_hourly_room(db, user.id, batch)
     _require_running_room(db, user.id, batch)
     if not r.model.subscription:  # made on the user's local subscription: 0 credits, nothing held
         plan_features.require_video_resolution(user, r.resolution)

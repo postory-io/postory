@@ -55,6 +55,7 @@ export function CalendarBoard({ state, modeToggle }: CalendarBoardProps) {
     setPeriodDate,
     connectors,
     connectorsLoading,
+    connectorsError,
     refreshConnectors,
     filterConnectionId,
     upcomingReloadKey,
@@ -100,7 +101,7 @@ export function CalendarBoard({ state, modeToggle }: CalendarBoardProps) {
 
   // Page-level post compose/edit modals, shared by the calendar views and the
   // floating FAB. Reload routes through bumpUpcoming (CalendarViews' reloadKey).
-  const composer = useCalendarPostComposer({ filterConnectionId });
+  const composer = useCalendarPostComposer({ filterConnectionId, onPostGone: bumpUpcoming });
 
   useEffect(() => {
     const handleBatchFinished = () => bumpUpcoming();
@@ -121,6 +122,8 @@ export function CalendarBoard({ state, modeToggle }: CalendarBoardProps) {
     draftsOnly,
     hasConnectors,
     connectorsLoading,
+    connectorsError,
+    refreshConnectors,
     composer,
   });
 
@@ -228,7 +231,8 @@ export function CalendarBoard({ state, modeToggle }: CalendarBoardProps) {
         // From md the month grid runs to the card's bottom with the side padding
         // alone: the FAB floats over its last cell, as it does
         // over a week's rows. Its rows grow to fill it (CalendarMonthView).
-        fullHeight ? "flex-1 min-h-0 md:pb-4" : ""
+        // A phone held sideways has no height to share: the month keeps its own and the page scrolls.
+        fullHeight ? "flex-1 min-h-0 md:pb-4 short:flex-none short:pb-20" : ""
       )}
     >
       <CalendarHeader
@@ -285,8 +289,7 @@ export function CalendarBoard({ state, modeToggle }: CalendarBoardProps) {
           on the single most prominent write affordance on the page. The
           handlers already wall via blockDraft(), which is the whole upsell: the
           calendar benefits dialog. Every other write affordance in this
-          file routes there too; leaving this one dead was the odd one out.
-          Pinned (e2e/specs/calendar/gate.spec.ts). */}
+          file routes there too; leaving this one dead was the odd one out. */}
       <AddFab onNewPost={() => gatedComposePost()} />
 
       <CalendarPostModals

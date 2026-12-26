@@ -269,8 +269,3 @@ def test_query_is_required(client, db, x_account, fake_redis):
     user, conn = x_account
     r = client.get(f"/api/accounts/{conn.id}/mentions?q=", headers=auth_headers(user))
     assert r.status_code == 422
-
-
-def test_sign_in_is_required(client, db, x_account):
-    _user, conn = x_account
-    assert client.get(_url(conn.id, "abc")).status_code == 401

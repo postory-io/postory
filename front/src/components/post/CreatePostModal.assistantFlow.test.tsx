@@ -23,7 +23,7 @@ import { api } from "@/test/msw/base"
 import { captureRequests } from "@/test/msw/record"
 import { server } from "@/test/msw/server"
 import { renderWith } from "@/test/render/providers"
-import { act, screen, userEvent, waitFor, within } from "@/test/render"
+import { act, fireEvent, screen, userEvent, waitFor, within } from "@/test/render"
 import type { AssistantEditRequest } from "@/services/assistant"
 import type { MediaAsset } from "@/services/mediaLibrary"
 import type { ConnectorResponse } from "@/types/connector"
@@ -233,6 +233,12 @@ describe("the assistant's suggestions", () => {
 
 
 describe("an ask only the chat can do", () => {
+  function ask(column: HTMLElement, text: string) {
+    const input = within(column).getByPlaceholderText("Ask the assistant…")
+    fireEvent.change(input, { target: { value: text } })
+    fireEvent.keyDown(input, { key: "Enter" })
+  }
+
   it("offers Continue in chat, which takes the post and the ask along", async () => {
     answering({ reply: "I can't draw images here.", needs_chat: true })
     const asked = vi.fn<(request: OpenInChatRequest) => void>()
@@ -243,7 +249,7 @@ describe("an ask only the chat can do", () => {
     await planRead()
     await user.click(screen.getByRole("button", { name: /AI assistant/ }))
     const column = await screen.findByTestId("composer-assistant")
-    await user.type(within(column).getByPlaceholderText("Ask the assistant…"), "draw me a cat{Enter}")
+    ask(column, "draw me a cat")
     await user.click(await within(column).findByTestId("assistant-continue-in-chat"))
     await waitFor(() => expect(asked).toHaveBeenCalledWith(expect.objectContaining({
       postId: post.id, source: "assistant", ask: "draw me a cat",
@@ -262,10 +268,10 @@ describe("an ask only the chat can do", () => {
     )
     return { asked, off, user: userEvent.setup({ delay: null }) }
   }
-  async function askForChat(user: ReturnType<typeof userEvent.setup>, ask: string) {
+  async function askForChat(user: ReturnType<typeof userEvent.setup>, text: string) {
     await user.click(screen.getByTestId("composer-assistant-toggle"))
     const column = await screen.findByTestId("composer-assistant")
-    await user.type(within(column).getByPlaceholderText("Ask the assistant…"), `${ask}{Enter}`)
+    ask(column, text)
     await user.click(await within(column).findByTestId("assistant-continue-in-chat"))
   }
 

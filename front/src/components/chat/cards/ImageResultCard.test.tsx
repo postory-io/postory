@@ -137,53 +137,24 @@ describe("image result card", () => {
     expect(screen.queryByTestId("chat-photo-save-library")).toBeNull();
   });
 
-  it.each([
-    [1, "On post 2 (first part)"],
-    [3, "On post 2 (part 3)"],
-  ] as const)("on a thread names the part it is on (part %s)", (part, text) => {
-    const card = imageCard({ placed: { session_post_id: "sp2", number: 2, media_id: "m9", part } } as Partial<BackendActionCard>);
-    expect(card.placed?.part).toBe(part);
-    mount(card);
-    expect(screen.getByTestId("image-result-where")).toHaveTextContent(text);
-  });
-
-  it.each([
-    ["post_full", "Not attached — the post has no room for more media"],
-    ["media_mix", "Not attached — the post has a video or GIF that must go alone"],
-    ["post_unavailable", "Not attached — the post couldn't take it right now"],
-    ["post_gone", "Not attached — the post was deleted or archived"],
-  ])("says why it stayed in the chat (%s)", (reason, text) => {
-    mount(imageCard({ placed: null, reason_code: reason as BackendActionCard["reason_code"] }));
-    expect(screen.getByTestId("image-result-where")).toHaveTextContent(`${text}`);
-  });
-
-  it("left in the chat by choice says nothing: its Add to post icon does", () => {
-    mount(imageCard({ placed: null, reason_code: "no_target" }));
-    expect(screen.queryByTestId("image-result-where")).toBeNull();
-  });
-
-  it("says where the image is now: replaced on its post by a newer version, put on a post later, or taken off", () => {
-    const replaced = imageCard({ placed: null, replaced_on: { session_post_id: "sp2", number: 2 } } as Partial<BackendActionCard>);
-    expect(replaced.replacedOn).toEqual({ sessionPostId: "sp2", number: 2 });
-    mount(replaced);
-    expect(screen.getByTestId("image-result-where")).toHaveTextContent("Replaced on post 2 by a newer version");
-    expect(screen.getByTestId("image-result-where")).not.toHaveTextContent("On post 2");
-  });
-
-  it("drawn for the chat, then put on a post (the agent, Add to post): on that post, not 'In the chat'", () => {
-    mount(imageCard({ placed: { session_post_id: "sp1", number: 1, media_id: "m3" }, reason_code: "no_target" }));
-    expect(screen.getByTestId("image-result-where")).toHaveTextContent("On post 1");
-    expect(screen.getByTestId("image-result-where")).not.toHaveTextContent("In the chat");
-  });
-
-  it("put on a post by its turn and taken off since: no longer on a post", () => {
-    mount(imageCard({ placed: null, reason_code: null }));
-    expect(screen.getByTestId("image-result-where")).toHaveTextContent("No longer on a post");
-  });
-
-  it("replaced where the post left the board: no post number", () => {
-    mount(imageCard({ placed: null, replaced_on: { session_post_id: "sp9", number: null } } as Partial<BackendActionCard>));
-    expect(screen.getByTestId("image-result-where")).toHaveTextContent("Replaced by a newer version");
+  // Its place, by its number and its part on a thread; else why it stayed in the chat, or what became of it since.
+  it.each<[string, Partial<BackendActionCard>, string | null]>([
+    ["on a thread's first part", { placed: { session_post_id: "sp2", number: 2, media_id: "m9", part: 1 } }, "On post 2 (first part)"],
+    ["on a thread's part 3", { placed: { session_post_id: "sp2", number: 2, media_id: "m9", part: 3 } }, "On post 2 (part 3)"],
+    ["no room on the post", { placed: null, reason_code: "post_full" }, "Not attached — the post has no room for more media"],
+    ["the post's media go alone", { placed: null, reason_code: "media_mix" }, "Not attached — the post has a video or GIF that must go alone"],
+    ["the post refused it", { placed: null, reason_code: "post_unavailable" }, "Not attached — the post couldn't take it right now"],
+    ["the post is gone", { placed: null, reason_code: "post_gone" }, "Not attached — the post was deleted or archived"],
+    // Its Add to post icon says it.
+    ["left in the chat by choice", { placed: null, reason_code: "no_target" }, null],
+    ["replaced by a newer version", { placed: null, replaced_on: { session_post_id: "sp2", number: 2 } }, "Replaced on post 2 by a newer version"],
+    ["replaced where the post left the board", { placed: null, replaced_on: { session_post_id: "sp9", number: null } }, "Replaced by a newer version"],
+    ["drawn for the chat, put on a post later", { placed: { session_post_id: "sp1", number: 1, media_id: "m3" }, reason_code: "no_target" }, "On post 1"],
+    ["put on a post by its turn, taken off since", { placed: null, reason_code: null }, "No longer on a post"],
+  ])("says where the image is: %s", (_state, over, text) => {
+    mount(imageCard(over));
+    if (text === null) expect(screen.queryByTestId("image-result-where")).toBeNull();
+    else expect(screen.getByTestId("image-result-where").textContent?.trim()).toBe(text);
   });
 
   // The line read "the post was deleted or archived" and offered Add to post 1 for a post on X.
@@ -262,17 +233,11 @@ describe("image result card", () => {
     expect(screen.queryByTestId("image-result-retry")).toBeNull();
   });
 
-  it("while it runs shows the drawing line", () => {
-    mount(imageCard({ generation: { id: "g1", status: "running", error_code: null, credits_charged: 0, image_url: null } } as Partial<BackendActionCard>));
-    expect(screen.getByTestId("action-image-result")).toHaveTextContent("Drawing the image...");
-    // The gradient in the image's shape, where the image will be.
-    expect(screen.getByTestId("image-drawing")).toHaveStyle({ aspectRatio: "1" });
-  });
-
-  it("while it runs the gradient takes the card's shape", () => {
-    mount(imageCard({ aspect: "4:5", generation: { id: "g1", status: "queued", error_code: null, credits_charged: 0, image_url: null } } as Partial<BackendActionCard>));
+  it.each([["running", "match", "1"], ["queued", "4:5", "0.8"]])("while it is %s shows the drawing line and the gradient in the image's shape (%s)", (status, aspect, ratio) => {
+    mount(imageCard({ aspect, generation: { id: "g1", status, error_code: null, credits_charged: 0, image_url: null } } as Partial<BackendActionCard>));
     expect(screen.getByTestId("action-image-result")).toHaveAttribute("data-status", "running");
-    expect(screen.getByTestId("image-drawing")).toHaveStyle({ aspectRatio: "0.8" });
+    expect(screen.getByTestId("action-image-result")).toHaveTextContent("Drawing the image...");
+    expect(screen.getByTestId("image-drawing")).toHaveStyle({ aspectRatio: ratio });
   });
 
   it("stopped while it drew: says it is still drawing and will appear here", () => {

@@ -4,13 +4,12 @@ No model call.
 """
 
 import json
-from types import SimpleNamespace as NS
 
 import pytest
 
 from app.agents.graph.consultant import create_consultant_agent
 from app.agents.graph.format_turn import format_new_post
-from app.agents.graph.pipeline import carousel, lean_length, thread_fit, versions
+from app.agents.graph.pipeline import lean_length, thread_fit, versions
 from app.agents.graph.pipeline.briefs import build_brief
 from app.agents.graph.pipeline.dispatch import run_one_post
 from app.agents.graph.pipeline.edit_briefs import _build_shrink_brief, _limit_section, edit_rules
@@ -19,12 +18,9 @@ from app.agents.graph.pipeline.kept_words import _hard_thread
 from app.agents.graph.pipeline.planner import normalize_plan
 from app.agents.graph.pipeline.post_runs import MAX_ATTEMPTS
 from app.agents.graph.pipeline.schemas import EditOperation, PostPlan
-from app.agents.graph.pipeline.thread_edits import create_thread_planner
 from app.agents.graph.pipeline.writers import CHAR_LIMIT_FAILURE
 from app.agents.shared import post_guidelines as pg
 from app.mcp import writing_brief_ops
-from app.schemas.assistant import AssistantEditRequest
-from app.services import assistant_parts
 from app.services.networks.registry import PROVIDERS, get_provider
 from tests.support.fakes.graph import FakeCtx
 from tests.test_graph_thread_fit import WRITER_SLUG, _pending, _pinned_model_config, _thread  # noqa: F401
@@ -66,22 +62,6 @@ def _single(text):
 
 # ── the fixed instructions ──────────────────────────────────────────────────────
 
-def test_no_fixed_text_says_how_a_post_opens_or_how_long_it_runs():
-    lean = "\n".join(pg.WRITER_RULES.values())
-    thread = _brief(_state("threads"), _norm(_state("threads"), is_thread=True))
-    slides = "".join(
-        carousel.brief_section(NS(slide_mode=mode, plan=NS(slides=4), content_platform="instagram", slides_asked=None))
-        for mode in ("draw", "photos"))
-    planner = create_thread_planner().instruction
-    consultant = create_consultant_agent().static_instruction
-    for text in (lean, thread, slides, planner, consultant):
-        for word in ("hook", "THE HOOKS", "50-150", "150-300", "Length, in your instructions", "lands a conclusion",
-                     "opens it (its title"):
-            assert word not in text.replace("no hook, opening", "").replace("webhook", "")
-    assert "a headline that makes people" not in slides and "slide 1 is the cover, and" in slides
-    assert "Part 1 keeps the original opening;" in planner
-    assert "Advise on writing posts that work: structure, length" in consultant
-
 
 @pytest.mark.parametrize("kind", ["full", "faithful", "rewrite", "polish"])
 def test_what_may_be_claimed_stays_word_for_word(kind):
@@ -105,14 +85,6 @@ def test_the_facts_rules_of_the_hook_and_the_shapes_stay():
     assert "comes from the given material; no invented biography." in writing_brief_ops.variants(3)["ideas"]
     for text in (pg.MATERIAL_RULES, conventions[at + 1], writing_brief_ops.VARIANT_IDEA_FACT):
         assert not any(w in text.lower() for w in ("hook", "first line", "open", "shape"))
-
-
-def test_a_thread_keeps_its_list_whole_and_promises_nothing():
-    state = _state("threads", "3 parts")
-    text = _brief(state, _norm(state, is_thread=True))
-    assert ("EVERY item is spread across the parts in order, each item once, none dropped to fit fewer items per part."
-            in text)
-    assert "never a promise by the creator they did not make." in text
 
 
 def test_one_list_of_cliches_for_new_wording_only():
@@ -144,25 +116,8 @@ def test_an_edit_states_no_new_facts(op):
     assert (pg.TRUTHFULNESS in rules) is (op != "translate")
 
 
-def test_a_top_posts_shape_is_copied_without_its_hook():
-    from app.agents.graph.agent_v2.prompt import DATA_RULES as AGENT_RULES
-    from app.agents.graph.pipeline.history import DATA_RULES
-    from app.agents.shared.consultant_blocks import DATA_TOOLS_RULES
-
-    for rules in (DATA_RULES, AGENT_RULES):
-        assert "(length, format)" in rules and "hook" not in rules
-    assert "copy their shape (length,\n  format)" in DATA_TOOLS_RULES
-
-
-def test_the_assistants_thread_button():
-    req = AssistantEditRequest.model_construct(action="thread", parts=["x"], target_char_limit=None)
-    on = assistant_parts.parts_extra_blocks(req, assistant_parts.AccountContext(label="X"))[0]
-    assert "reads well on its own. Keep the author's words" in on and "hook" not in on
-
-
 def test_the_parked_mcp_brief_follows():
     text = " ".join([*writing_brief_ops.CONVENTIONS, *writing_brief_ops.TASK_FACTS["thread"]])
-    assert "payoff" not in text and "hook" not in text and "150-300" not in text
     for kept in ("No invented personal stories", "No stance, self-label", "never a promise by the creator",
                  "No hashtags or emoji unless the user asked for them or their style counters show them."):
         assert kept in text

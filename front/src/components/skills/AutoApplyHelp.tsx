@@ -19,7 +19,7 @@ export function AutoApplyHelp({ className }: { className?: string }) {
         type="button"
         aria-label={text}
         onClick={(event) => event.stopPropagation()}
-        className={cn("relative inline-flex size-4 shrink-0 items-center justify-center rounded-full text-faint outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ring", className)}
+        className={cn("tap-target relative inline-flex size-4 shrink-0 items-center justify-center rounded-full text-faint outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ring", className)}
         data-testid="skill-auto-help"
       >
         <Info className="size-3.5" aria-hidden />

@@ -250,7 +250,7 @@ export function CodingAgentSetup({
             data-testid={`${testIdPrefix}-way-${option.value}`}
             onClick={() => setWay(option.value)}
             className={cn(
-              "inline-flex h-7 items-center rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-spot-text",
+              "inline-flex h-7 items-center rounded-full px-3 text-xs pointer-coarse:h-10 pointer-coarse:px-4 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-spot-text",
               way === option.value ? "bg-ink text-background" : "text-ink hover:text-spot-text",
             )}
           >

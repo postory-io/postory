@@ -81,7 +81,7 @@ it("holds Queue on a revoked account: the toast says reconnect, no turn is sent"
     "Your X channel @gone needs to be reconnected before I can schedule this post.", sticky,
   ));
   expect(sends).toEqual([]);
-}, 15000);
+});
 
 it("holds Publish now on a revoked account, worded for publishing", async () => {
   const sends = render(deadX, [deadX]);
@@ -94,7 +94,7 @@ it("holds Publish now on a revoked account, worded for publishing", async () => 
     "Your X channel @gone needs to be reconnected before you can publish.", sticky,
   ));
   expect(sends).toEqual([]);
-}, 15000);
+});
 
 it("names every dead account of a multi-account card and sends nothing", async () => {
   const sends = render(deadX, [deadX, deadThreads, liveBsky], [deadThreads.id, liveBsky.id]);
@@ -105,7 +105,7 @@ it("names every dead account of a multi-account card and sends nothing", async (
     "Your channels X @gone and Threads @th need to be reconnected before I can schedule this post.", sticky,
   ));
   expect(sends).toEqual([]);
-}, 15000);
+});
 
 it("queues a live account as before", async () => {
   const sends = render(liveX, [liveX]);
@@ -115,7 +115,7 @@ it("queues a live account as before", async () => {
   await waitFor(() => expect(sends).toHaveLength(1));
   expect(sends[0]).toMatchObject({ intent: "queue_post", post_ids: ["p1"] });
   expect(toast.error).not.toHaveBeenCalled();
-}, 15000);
+});
 
 it("still saves a draft on a revoked account", async () => {
   // A card not saved yet: its Save as draft icon at the top, between Open in editor and Delete
@@ -131,7 +131,7 @@ it("still saves a draft on a revoked account", async () => {
   await user.click(save);
   await waitFor(() => expect(sends).toHaveLength(1));
   expect(sends[0]).toMatchObject({ intent: "save_post" });
-}, 15000);
+});
 
 it("hands the focus to Queue once Save as draft has saved the post and goes", async () => {
   render(liveX, [liveX], [], false);
@@ -143,14 +143,18 @@ it("hands the focus to Queue once Save as draft has saved the post and goes", as
       placement: { state: "draft_saved", at: null, connection_ids: [], post_id: "d1" },
     } as unknown as ReturnType<typeof wirePost>],
   });
-  server.use(...sessionHandlers({ session: saved }).handlers, sendResolver(() => HttpResponse.json({ task_id: null, session: saved })));
+  // Saved from the send on: a read before it still answers the unsaved card.
+  server.use(sendResolver(() => {
+    server.use(...sessionHandlers({ session: saved }).handlers);
+    return HttpResponse.json({ task_id: null, session: saved });
+  }));
   const user = userEvent.setup();
 
   const view = await card();
   await user.click(await view.findByRole("button", { name: "Save as draft" }));
   await waitFor(() => expect(view.queryByRole("button", { name: "Save as draft" })).toBeNull());
   await waitFor(() => expect(view.getByTestId("queue-main")).toHaveFocus());
-}, 15000);
+});
 
 it("offers no Queue or Publish now on a network the user's catalog lacks (preview access gone, S5-T3)", async () => {
   // A catalog without Instagram: a demoted reviewer's row.
@@ -164,4 +168,4 @@ it("offers no Queue or Publish now on a network the user's catalog lacks (previe
   );
   expect(post.queryByRole("button", { name: QUEUE })).toBeNull();
   expect(sends).toEqual([]);
-}, 15000);
+});

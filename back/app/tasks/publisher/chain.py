@@ -6,8 +6,10 @@ cursor instead, and both publish loops share these rules (
 
 * **The cursor.** ``next_part_at`` is set, moved or cleared ONLY in the commit
   that records a sent part (:func:`record_part`): set when the next part has a
-  delay, cleared otherwise. The status stays ``publishing``. A row with a
-  cursor is led by the continuation scanner alone — stuck recovery
+  delay, cleared otherwise. The status stays ``publishing`` — but a comment
+  added to a post that already went out waits on the delivered row, which is
+  ``publishing`` only while it is sent (``services/publish/added_comment``).
+  A row with a cursor is led by the continuation scanner alone — stuck recovery
   (``tasks/scheduler.py``) and the reaper (``reaper.py``) skip it.
 * **The lease and its generation.** The scanner (``continuation.py``) claims a
   due row whose lease (``continuation_claimed_at``) is absent or older than
@@ -62,7 +64,11 @@ def _aware(value: Optional[datetime]) -> Optional[datetime]:
 
 def is_waiting(row) -> bool:
     """The row waits for its next part (whether or not it is due yet)."""
-    return getattr(row, "status", None) == "publishing" and getattr(row, "next_part_at", None) is not None
+    from app.services.publish import added_comment
+
+    if getattr(row, "next_part_at", None) is None:
+        return False
+    return getattr(row, "status", None) == "publishing" or added_comment.is_open(row)
 
 
 def lease_live(row, now: Optional[datetime] = None) -> bool:
@@ -206,6 +212,8 @@ def record_part(db, row, *, index: int, part_id: str, part_url, generation: int,
     conditioned on the part and the generation this task holds: False means
     the row is no longer this task's to advance — send nothing more.
     """
+    from app.services.publish import added_comment
+
     model = type(row)
     now = _now()
     delay = getattr(next_part, "delay_seconds", None) if next_part is not None else None
@@ -217,6 +225,8 @@ def record_part(db, row, *, index: int, part_id: str, part_url, generation: int,
         "continuation_attempts": 0,
         "updated_at": now,
     }
+    if delay and added_comment.is_open(row):
+        values["status"] = added_comment.delivered_status(model)  # the next comment waits on a live post
     if index == 0:
         values["platform_post_id"] = part_id or None
         values["platform_post_url"] = part_url
@@ -263,9 +273,14 @@ def stop_chain(
     failure ("1 of 3 parts were published") instead of "an AI app published".
     The planned part count is read here, before the cut, for that alert.
     """
+    from app.services.publish import added_comment, live_comment
+
     now = _now()
     count = int(row.published_part_count or 0)
     planned = len(list(row.resolved_parts or []))
+    comment = added_comment.is_open(row)
+    if comment:
+        live_comment.take_off_post(db, row, list(row.resolved_parts or [])[count:])
     row.resolved_parts = list(row.resolved_parts or [])[:count]
     row.next_part_at = None
     row.continuation_claimed_at = None
@@ -285,6 +300,12 @@ def stop_chain(
     else:
         db.commit()
         _stop_direct(db, row, failure_code=failure_code, planned=planned)
+        if not comment and not row.batch_id:
+            # A batch's end archives its post; a single one's here, as after its last part
+            # (``direct.py``): the live prefix never stays under a "Draft".
+            from app.services.publish.settlement import archive_post_if_settled
+
+            archive_post_if_settled(db, row.post_id, row.user_id)
 
 
 def _write_back(db, row, connection) -> None:
@@ -324,7 +345,7 @@ def _notify_stopped(db, row, conn, *, failure_code: str, planned: int, is_schedu
         db, user_id=row.user_id, post_id=row.post_id, connection=conn,
         platform=conn.platform if conn is not None else getattr(row, "platform", None),
         failure_code=failure_code, dedup_key=dedup_key, is_scheduled=is_scheduled,
-        published_part_count=int(row.published_part_count or 0), part_count=planned,
+        published_part_count=int(row.published_part_count or 0), part_count=planned, delivery=row,
     )
 
 
@@ -415,7 +436,7 @@ def fail_chain(db, row, *, error: str) -> None:
         db, user_id=row.user_id, post_id=row.post_id, connection=conn, platform=row.platform,
         failure_code=failure_codes.RETRIES_EXHAUSTED, dedup_key=f"post:{row.post_id}:{row.social_connection_id}:{row.id}",
         is_scheduled=False, published_part_count=int(row.published_part_count or 0),
-        part_count=len(list(row.resolved_parts or [])),
+        part_count=len(list(row.resolved_parts or [])), delivery=row,
     )
 
 

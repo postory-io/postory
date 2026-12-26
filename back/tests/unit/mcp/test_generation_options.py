@@ -8,6 +8,7 @@ import pytest
 
 from app.mcp.tools_generation import list_generation_options
 from app.plans import credit_costs
+from app.services.chat_prices import message_credits, post_credits
 from app.services.images.models import ASPECTS, DEFAULT_ASPECT, DEFAULT_MODEL, IMAGE_MODELS
 from app.services import api_keys, reference
 from tests.factories import make_user
@@ -33,7 +34,10 @@ async def test_it_answers_the_apps_own_catalogues_and_prices(db, owner):
     body = await list_generation_options()
     shared = catalogue_options(db)
 
-    for key in ("models", "post_types", "languages", "max_chars"):
+    assert [{"slug": m["slug"], "name": m["name"]} for m in body["models"]] == shared["models"]
+    assert all(m["credits"] == {"request": message_credits(m["slug"]), "post": post_credits(m["slug"])}
+               for m in body["models"])
+    for key in ("post_types", "languages", "max_chars"):
         assert body[key] == shared[key]
     assert body["default_model"] == reference.references_with_default(db)["default_model_slug"]
     costs = credit_costs()
@@ -50,12 +54,6 @@ async def test_it_answers_the_apps_own_catalogues_and_prices(db, owner):
         for tier in row["resolutions"]:
             assert row["credits"][tier] == {
                 "no_photos": model.price_credits_for(0, tier), "with_photos": model.price_credits_for(1, tier)}
-
-
-async def test_claudes_connector_is_offered_no_image(db, owner, monkeypatch):
-    as_caller(monkeypatch, db, owner, claude_host=True)
-    body = await list_generation_options()
-    assert body["models"] and "image" not in body
 
 
 async def test_rest_answers_the_same(fastapi_app, db, owner):

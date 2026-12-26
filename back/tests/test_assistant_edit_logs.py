@@ -62,7 +62,7 @@ def _rows(db, user):
     return db.query(AssistantEditLog).filter(AssistantEditLog.user_id == user.id).all()
 
 
-def test_studio_modal_holds_bounded_content_and_formatter_callers_are_gone(
+def test_studio_modal_holds_bounded_content(
     client, db, funded, llm, studio_session,
 ):
     headers = auth_headers(funded)
@@ -75,10 +75,7 @@ def test_studio_modal_holds_bounded_content_and_formatter_callers_are_gone(
     assert rows[0].ref_kind == "studio_session" and rows[0].ref_id == sid
     assert rows[0].outcome == "changed" and rows[0].content_state == "held"
     assert rows[0].instruction == "make it clearer" and rows[0].post_after == "private after"
-    # The Formatter's callers went with its page: a request naming one is refused.
-    for caller in ("formatter_modal", "formatter_panel"):
-        assert client.post(URL, headers=headers, json=_body(caller=caller)).status_code == 422
-    assert len(_rows(db, funded)) == 1
+
 
 def test_other_callers_and_foreign_or_missing_refs_are_metadata_only(client, db, funded, llm, studio_session):
     headers = auth_headers(funded)

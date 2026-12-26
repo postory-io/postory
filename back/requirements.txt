@@ -82,7 +82,6 @@ av==19.0.2
 certifi==2026.10.18
 # An audio file's length (services/media_audio.py): pure Python, MIT, no dependencies.
 tinytag==2.3.2
-exa-py==2.13.0
 qrcode==8.0
 tiktoken==0.12.0
 # Bluesky / AT Protocol OAuth (DPoP + identity resolution)

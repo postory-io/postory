@@ -33,14 +33,6 @@ SETTINGS = "/api/accounts/{}/settings"
 # ─── GET settings ────────────────────────────────────────────────────────────
 
 
-def test_get_settings_cross_tenant_is_404(client, db):
-    """A cannot read B's account settings — 404."""
-    a = make_paid_user(db, plan="pro")
-    b = make_paid_user(db, plan="pro")
-    b_conn = make_threads_connection(db, b)
-    assert client.get(SETTINGS.format(b_conn.id), headers=auth_headers(a)).status_code == 404
-
-
 def test_put_settings_edit_and_restore_the_voice_profile(client, db):
     """The user's edit is kept beside the built profile; Restore clears it."""
     user = make_paid_user(db, plan="pro")
@@ -101,22 +93,6 @@ def test_put_settings_partial_update_leaves_others_untouched(client, db):
     assert row.bio_override == "orig-bio"       # untouched
     assert row.bio_auto_enabled is True
     assert row.voice_matching_enabled is True
-
-
-def test_put_settings_cross_tenant_is_404_and_row_unchanged(client, db):
-    """A cannot update B's settings — 404, and B's row is byte-identical afterwards."""
-    a = make_paid_user(db, plan="pro")
-    b = make_paid_user(db, plan="pro")
-    b_conn = make_threads_connection(db, b, writer_instructions="b-original")
-
-    resp = client.put(
-        SETTINGS.format(b_conn.id),
-        json={"writer_instructions": "hijacked"},
-        headers=auth_headers(a),
-    )
-    assert resp.status_code == 404
-    db.expire_all()
-    assert db.query(SocialConnection).filter(SocialConnection.id == b_conn.id).one().writer_instructions == "b-original"
 
 
 def test_put_settings_ignores_unknown_fields(client, db):

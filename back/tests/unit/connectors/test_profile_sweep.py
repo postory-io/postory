@@ -6,7 +6,7 @@ Two halves of one story, over `app/services/profile_refresh.py` +
 1. Gating — X is never swept; the Meta networks and LinkedIn skip by cadence. These exercise the
    pure decision helpers and the refresher registry — they do NOT call
    refresh_all_profiles(), which queries the shared dev DB and would sweep real
-   connections (see the warning in test_x_token_revoked).
+   connections.
 
 2. Mid-deploy schema mismatch — a deploy can bring the new image up BEFORE
    running `alembic upgrade`, so for a few seconds the new ORM model

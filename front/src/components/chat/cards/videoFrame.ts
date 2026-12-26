@@ -117,7 +117,7 @@ export interface FrameSource {
   library?: { folderId: string | null };
 }
 
-/** The frame as an unsent chat photo: uploaded from the browser, else made by the server. */
+/** The frame as an unsent chat photo, never a library file: uploaded from the browser, else made by the server. */
 export async function frameAsChatPhoto(source: FrameSource, atSeconds: number): Promise<ChatPhoto> {
   let blob: Blob | null = null;
   try {
@@ -127,7 +127,7 @@ export async function frameAsChatPhoto(source: FrameSource, atSeconds: number): 
   }
   if (blob) {
     const file = new File([blob], `${frameFileName(source.name, atSeconds)}.${extension(blob.type)}`, { type: blob.type });
-    return confirmedToChatPhoto(await uploadChatPhoto(file));
+    return confirmedToChatPhoto(await uploadChatPhoto(file, undefined, { temporary: true }));
   }
   if (source.library) throw new Error("a library video's frame has no server chat photo");
   return confirmedToChatPhoto(await chatVideoFrame(source.id, atSeconds));
@@ -135,8 +135,7 @@ export async function frameAsChatPhoto(source: FrameSource, atSeconds: number): 
 
 /**
  * The frame as a library file named by its video and moment, and whether those bytes were there already. The
- * browser's frame goes up as a library upload; the server's is a chat photo saved to the library (a confirmed chat
- * photo always has its library twin, so its `duplicate` says nothing about this save: it is a new one).
+ * browser's frame goes up as a library upload; the server's is a chat photo saved to the library.
  */
 export async function frameToLibrary(source: FrameSource, atSeconds: number): Promise<{ duplicate: boolean }> {
   let blob: Blob | null = null;

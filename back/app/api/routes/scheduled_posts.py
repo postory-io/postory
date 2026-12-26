@@ -98,12 +98,7 @@ def update_delivery_plan(
         verify_schedule_tokens,
     )
 
-    from app.services.publish.tiktok_consent import defer_mixed_plan
-
     try:
-        # TikTok beside other changes: those apply, the composer opens the
-        # creator's confirmation for TikTok.
-        body, preview_url = defer_mixed_plan(db, current_user, post_id, body)
         # The free live token check, before the plan takes any lock.
         connections, retimed_ids = plan_auto_connections(db, current_user, post_id, body)
         verify_schedule_tokens(db, connections, retimed_ids=retimed_ids)
@@ -120,7 +115,6 @@ def update_delivery_plan(
         scheduled_posts=[_scheduled_post_to_response(row) for row in rows],
         removed_ids=removed_ids,
         pace_warnings=warnings,
-        tiktok_preview_url=preview_url,
     )
 
 

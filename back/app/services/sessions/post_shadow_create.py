@@ -134,7 +134,7 @@ async def create_session_shadow(
     edit_lease_token: str,
 ) -> dict:
     """Create a shadow DB post for a session post to enable media uploads."""
-    session = await get_adk_session(current_user.id, data.session_id)
+    session = await get_adk_session(current_user.id, data.session_id, with_events=False)
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
 

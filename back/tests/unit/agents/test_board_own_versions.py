@@ -60,8 +60,3 @@ def test_a_cut_board_marks_it_too():
 def test_a_version_of_an_account_the_post_no_longer_goes_to_is_not_listed():
     board = board_block(_state(post="One.", per_connection_settings={X: {"content_override": "Left over"}}))
     assert "[1] chars 4 · LinkedIn @me_li: One." in board and "own text" not in board.replace(BOARD_LEGEND, "")
-
-
-def test_the_legend_does_not_contradict_part_1_only():
-    board = board_block(_state(post="One.", parts=["One.", "Two."], per_connection_settings={}))
-    assert "part 1 only: LinkedIn" in board and "whole unless under part 1 only" in BOARD_LEGEND

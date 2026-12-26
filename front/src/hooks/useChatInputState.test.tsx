@@ -203,27 +203,7 @@ describe("restoring stored preferences", () => {
     expect(view.result.current.state.selectedModel?.slug).toBe("gemini-flash");
   });
 
-  it("restores a picked model the fixture marks disabled", async () => {
-    // Pinned: `validateOption` matches on slug only, so a model taken out
-    // of rotation is handed straight back to the user who picked it.
-    seed({ selectedModel: { slug: "legacy-model", name: "Legacy", picked: true } });
-
-    const view = mount();
-    await initialised(view);
-
-    expect(view.result.current.state.selectedModel?.slug).toBe("legacy-model");
-  });
-
-  /**
-   * A disabled model is restored from storage.
-   *
-   * A user who picked a model before we disabled it keeps sending to it: the
-   * picker renders it as unselectable while the state still holds it.
-   * Fix: in the init effect, drop the model when
-   * `referenceData.aiModels.find(m => m.slug === stored.selectedModel.slug)?.isDisabled`.
-   * Un-skip with the fix.
-   */
-  it.skip("A disabled stored model is replaced by an enabled one", async () => {
+  it("a disabled stored model is replaced by an enabled one", async () => {
     seed({ selectedModel: { slug: "legacy-model", name: "Legacy", picked: true } });
 
     const view = mount();

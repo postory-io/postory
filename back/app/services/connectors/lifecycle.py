@@ -340,6 +340,18 @@ def forget_platform_data(db: Session, connection_id: UUID) -> None:
         db.execute(text(statement), {"cid": str(connection_id)})
 
 
+def _forget_transfer(db: Session, connection: SocialConnection) -> None:
+    """Drop the network's upload checkpoint (its post id, media id and link) from the publish
+    rows that outlive the account. After its live deliveries are failed: none retries it now."""
+    from app.services.publish.async_delivery import is_async, state_key
+
+    if is_async(connection.platform):
+        db.execute(text("""
+            UPDATE publish_tasks SET confirmed_settings = NULLIF(confirmed_settings - :key, '{}'::jsonb)
+            WHERE social_connection_id = :cid AND jsonb_exists(confirmed_settings, :key)
+        """), {"cid": str(connection.id), "key": state_key(connection.platform)})
+
+
 async def disconnect_connection(
     db: Session,
     user_id: UUID,
@@ -472,6 +484,7 @@ async def disconnect_connection(
         db.delete(connection)
         _apart(db, "the clearing of a chat's chosen account", lambda: _cleanup_session_state(db, user_id, conn_id_str))
     else:
+        _forget_transfer(db, connection)
         db.delete(connection)
         _cleanup_session_state(db, user_id, conn_id_str)  # drop stale session-state references
     # Off the loop: the DELETE waits on the row lock a token refresh may hold (see db_locks.py).

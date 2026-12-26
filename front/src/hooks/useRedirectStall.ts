@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
+import { clearFullPageNavigation } from "@/services/apiRetry";
+
 export type RedirectStallReason = "timeout" | "returned_without_result";
 
 export interface RedirectStallInfo {
@@ -45,9 +47,8 @@ const MIN_RETURN_MS = 20_000;
  * "redirecting" flag still set and every connect button disabled, and no
  * `pageshow` ever fires — the page never unloaded, so there is nothing to
  * restore — which is precisely the gap `useResetOnPageRestore` cannot cover.
- * On 2026-08-11 a new user hit this on Android: our logs show the auth URL
- * issued, no callback of any kind, and the `/welcome` document still sending
- * analytics for 37s afterwards. He never came back.
+ * Seen on Android: the auth URL is issued, no callback of any kind follows,
+ * and the page that asked stays alive.
  *
  * Two signals, because the tab may be frozen for the whole wait. A backgrounded
  * mobile tab is throttled to the point of running no timers at all, so the
@@ -93,6 +94,9 @@ export function useRedirectStall(
     const fire = (reason: RedirectStallReason) => {
       if (settled) return;
       settled = true;
+      // The launch marked a navigation that never came: this page's failed
+      // requests must fail again, not hang.
+      if (!left) clearFullPageNavigation();
       onStalledRef.current({ reason, elapsedMs: Date.now() - startedAt, left });
     };
     const checkClock = () => {

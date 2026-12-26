@@ -1,10 +1,9 @@
 """Connect-time X account-data ingestion: the background task and its analytics.
 
-The connect / reconnect / retry routes used to run ``run_x_background_analysis``
-as their FastAPI BackgroundTask. They now run the ``connect`` run of the account
-data lifecycle (``app.services.x_data``), which fetches page 0 of the posts and
-replies timelines, writes the archive, refreshes the profile from the timeline
-author object and rebuilds the voice.
+The connect / reconnect / retry routes run it as their FastAPI BackgroundTask: the
+``connect`` run of the account data lifecycle (``app.services.x_data``), which
+fetches page 0 of the posts and replies timelines, writes the archive, refreshes
+the profile from the timeline author object and rebuilds the voice.
 
 This glue lives here rather than in ``x_connector.py``: that module is already
 over the 500-line cap, and the plan forbids growing it.

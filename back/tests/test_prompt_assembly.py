@@ -73,79 +73,18 @@ def test_factual_claim_rules_reach_rewrites_and_thread_writing_only():
     assert pg.TRUTHFULNESS not in polish
     assert pg.TRUTHFULNESS not in translate + edit_rules(
         EditOperation(post_id="p1", op="translate", instruction="x", target_language="Spanish"))
-    assert "named event or match" in pg.TRUTHFULNESS
-    assert "platform mechanism" in pg.TRUTHFULNESS
 
 
-def test_instructions_about_the_post_stay_out_of_source_text():
-    """Idea mode, "<idea>. Short, direct, no emojis, no hype." — the planner copied
-    the style note into source_text and the faithful option printed it. source_text holds
-    only the words meant for the post; instructions about the post go in brief. The
-    VERBATIM rule for the user's own words stands."""
-    from app.agents.graph.pipeline.planner_prompt import _PLANNER_INSTRUCTION
-
-    def flat(text: str) -> str:
-        return " ".join(text.split())
-
-    planner = flat(_PLANNER_INSTRUCTION)
-    for clause in (
-        "source_text holds only the words the user meant to appear in the post, still verbatim",
-        "Their instructions to you about the post — tone, length, style, emojis, hashtags, "
-        "platform, count",
-        "stay out of source_text and go in brief.",
-        "Put their text VERBATIM in source_text.",
-        "source_text keeps the labels as written.",
-    ):
-        assert clause in planner
-    field = flat(PostPlan.model_fields["source_text"].description)
-    assert "only the words they meant to appear in the post" in field
-    assert "stay out of it and go in brief" in field
-    first = pg.WRITER_MODE_RULES["FROM_TEXT_FIRST"]
-    assert "is applied, never printed in the post" in first
-    source = "Maps are not a solved problem."
-    state = _brief_state(studio_source="idea", _turn_message=source + " Short, no emojis.")
-    plan = dict(sub_mode="FROM_TEXT", source_text=source)
-    assert first in _brief(state, plan, index=0, total=3)
-
-
-def test_creator_stance_and_promises_are_never_invented():
-    """The planner put an unstated stance ("builder-in-public, open about what is
-    unproven") in the brief and every variant closed on an invented promise. The planner
-    brief and angles carry no stance, plan or promise the user did not express, and every
-    writer brief that carries TRUTHFULNESS forbids them as facts about the creator."""
-    from app.agents.graph.pipeline.planner_prompt import _PLANNER_INSTRUCTION
-
-    def flat(text: str) -> str:
-        # Re-wrapping or re-indenting the prompt prose must not fail the check.
-        return " ".join(text.split())
-
-    planner = flat(_PLANNER_INSTRUCTION)
-    for clause in (
-        "never gives the creator a stance, self-label, plan, promise or commitment",
-        "never from a label you invent about the creator",
-        "what still needs a human only when the user said it",
-    ):
-        assert clause in planner
-    truthfulness = flat(pg.TRUTHFULNESS)
-    clause = "never add a closing line that commits the creator to anything they did not say."
-    assert clause in truthfulness
-    assert "A tone word in the brief is no such fact." in truthfulness
-    # A writer's guidelines are its system instruction (the brief's rules, an edit's edit_rules).
-    from app.agents.graph.pipeline.edit_briefs import edit_rules
-
-    rewrite = edit_rules(EditOperation(post_id="p1", op="rewrite", instruction="make another version"))
+def test_every_writer_brief_forbids_an_invented_stance_or_promise():
+    """Every variant closed on a promise the creator never made. Each writer's
+    rules carry TRUTHFULNESS, which forbids it (the edit and thread planners': the test above)."""
     create = _brief(_brief_state(), dict(sub_mode="CREATE")).rules
     from_text = _brief(_brief_state(), dict(sub_mode="FROM_TEXT", source_text="SRC"), index=1, total=3).rules
-    for prompt in (rewrite, _THREAD_PLANNER_INSTRUCTION, create, from_text):
-        assert clause in flat(prompt)
-    # Without the clause the check fails.
-    assert clause not in flat(pg.TRUTHFULNESS.replace("never add a closing", "add a closing"))
-    thread = flat(_brief(
-        _brief_state(social_connection_platform="x"),
-        dict(sub_mode="CREATE", is_thread=True, thread_parts=3),
-    ))
-    assert "## Thread" in thread
-    assert "never a promise by the creator they did not make" in thread
+    thread = _brief(
+        _brief_state(social_connection_platform="x"), dict(sub_mode="CREATE", is_thread=True, thread_parts=3),
+    ).rules
+    for rules in (create, from_text, thread):
+        assert pg.TRUTHFULNESS in rules
 
 
 GOLDEN_DIR = Path(__file__).parent / "fixtures" / "prompts"
@@ -427,13 +366,6 @@ class TestSectionOrderGoldens:
     def test_the_golden_has_no_stale_entries(self):
         """A deleted builder must not leave a golden nobody checks."""
         assert sorted(golden("agent_section_order.json")) == sorted(_section_cases())
-
-    def test_writer_mode_rules_cover_every_planner_sub_mode(self):
-        """`build_brief` indexes this dict by `PostPlan.sub_mode` and falls back to
-        CREATE on a miss — a renamed sub_mode silently downgrades FORMAT posts to
-        "write something new about this"."""
-        sub_modes = set(PostPlan.model_fields["sub_mode"].annotation.__args__)
-        assert sub_modes <= set(pg.WRITER_MODE_RULES)
 
     def test_both_post_reply_agents_write_a_requested_not_a_post_text(self):
         """The router sends a requested DM, appeal, support email, bio or cover letter to

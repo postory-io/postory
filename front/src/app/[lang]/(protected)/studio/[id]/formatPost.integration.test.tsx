@@ -57,7 +57,7 @@ it("sits between Recreate and Copy, and its click sends the format turn for that
   await waitFor(() => expect(bodies).toHaveLength(1));
   expect(bodies[0]).toMatchObject({ intent: "format_post", post_ids: ["p1"], message: "Fix & Format" });
   expect(captured("chat_format_clicked")).toEqual([[{ account_count: 0, is_thread: false }]]);
-}, 15000);
+});
 
 it("saves the card's unsaved typing before the turn goes", async () => {
   const { events } = render(wireSession({ posts: [wirePost("p1", { post: "Tea" })] }));
@@ -70,7 +70,7 @@ it("saves the card's unsaved typing before the turn goes", async () => {
   await user.click(view.getByRole("button", { name: "Fix & Format" }));
   await waitFor(() => expect(events).toContain("turn:format_post"));
   expect(events).toEqual(["save:Tea time", "turn:format_post"]);
-}, 15000);
+});
 
 it("is off with a reason when the post has no text", async () => {
   render(wireSession({ posts: [wirePost("p1", { post: "" })] }));
@@ -78,13 +78,13 @@ it("is off with a reason when the post has no text", async () => {
   expect(await view.findByRole("button", { name: "Fix & Format" })).toBeDisabled();
   // The hint span carries "No text to format" (a disabled button takes no pointer events).
   expect(view.getByTestId("post-card-format").closest("[data-slot=tooltip-trigger]")).not.toBeNull();
-}, 15000);
+});
 
 it("is off while the agent works", async () => {
   render(wireSession({ posts: [wirePost("p1", { post: "Tea" })] }), { task: wireTask("processing") });
   const view = await card();
   await waitFor(() => expect(view.getByRole("button", { name: "Fix & Format" })).toBeDisabled());
-}, 15000);
+});
 
 it("shows the chat's limit notice when the credits run out, as Send does", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -97,4 +97,4 @@ it("shows the chat's limit notice when the credits run out, as Send does", async
   const view = await card();
   await user.click(await view.findByRole("button", { name: "Fix & Format" }));
   expect(await screen.findByTestId("chat-limit-notice")).toBeInTheDocument();
-}, 15000);
+});

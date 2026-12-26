@@ -8,6 +8,8 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* A phone held sideways: the rail layout (md) on a screen too low for it. */
+@custom-variant short (@media (min-width: 48rem) and (max-height: 480px));
 
 /* Ensure sonner toasts remain tappable when Radix dialogs/sheets set
    pointer-events:none on <body> (e.g. posts sheet open on mobile) */
@@ -275,9 +277,6 @@
   --sidebar-border: #d9d6cb;       /* the soft rule */
   --sidebar-ring: var(--spot-text);
 
-  /* Tile hover color */
-  --tile: #e8e6dc;                 /* subtle warm highlight for tile hover */
-
   /* Brand */
   --brand: #b4e03a;                /* the lime's hover: a step deeper */
   --brand-foreground: #141413;
@@ -406,9 +405,6 @@
   --sidebar-border: #33332f;       /* the soft rule */
   --sidebar-ring: var(--spot-text);
 
-  /* Tile hover color */
-  --tile: #30302e;                 /* subtle highlight for tile hover in dark */
-
   /* Brand */
   --brand: #d9f78a;                /* the lime's hover on dark: a step lighter */
   --brand-foreground: #141413;
@@ -479,6 +475,22 @@
   :where(thead.text-left, thead tr.text-left) th {
     text-align: inherit;
   }
+  /* A finger needs 44px; the interface's controls are drawn at 32–40. On touch each of them answers a tap a little
+     past its edge: up to 44px tall, and 4px to each side, so two buttons in a row never take each other's taps.
+     Nothing moves or grows. A control of its own markup opts in with `tap-target`. In the base layer: a control's own
+     `absolute` or `after:` utilities win. */
+  @media (pointer: coarse) {
+    :where(:is(button, a, [role="button"])[data-variant][data-size], [data-slot="select-trigger"], [data-slot="switch"],
+      [data-slot="checkbox"], [data-slot="dialog-close"], [data-topbar-control], .tap-target) { position: relative; }
+    :where(:is(button, a, [role="button"])[data-variant][data-size], [data-slot="select-trigger"], [data-slot="switch"],
+      [data-slot="checkbox"], [data-slot="dialog-close"], [data-topbar-control], .tap-target)::after {
+      content: ""; position: absolute; top: 50%; left: 50%; translate: -50% -50%;
+      width: max(100%, min(44px, 100% + 8px)); height: max(100%, min(44px, 100% + 16px));
+    }
+    :where([data-slot="switch"], [data-slot="checkbox"])::after { width: max(100%, 44px); height: max(100%, 40px); }
+    /* A row that scrolls sideways does not start to scroll down by the few pixels its buttons' tap areas add. */
+    .overflow-x-auto { overflow-y: hidden; }
+  }
   /* Headings take the display face; a heading that sets its own font keeps it. */
   h1, h2, h3 {
     font-family: var(--disp);
@@ -501,14 +513,15 @@
 
 /* ── Languages (lib/i18n/config.ts) ──
    Arabic and Hebrew read from right to left: scripts/css-logical.mjs turns the layout
-   under <html dir="rtl">, and these are what it cannot know. `dir="ltr"` on a part keeps it. */
+   under <html dir="rtl">, and these are what it cannot know. `dir="ltr"` on a part keeps it;
+   a `dir="rtl"` part of an English page (a blog article's card) turns its own. */
 [dir="rtl"] :is(
   .lucide-arrow-left, .lucide-arrow-right, .lucide-arrow-up-right, .lucide-chevron-left, .lucide-chevron-right,
   .lucide-chevrons-left, .lucide-chevrons-right, .lucide-corner-down-right, .lucide-corner-down-left, .lucide-panel-left, .lucide-panel-right,
   .lucide-panel-left-close, .lucide-panel-left-open, .lucide-panel-right-close, .lucide-panel-right-open,
   .lucide-reply, .lucide-send, .lucide-send-horizontal, .lucide-undo-2, .lucide-redo-2, .lucide-log-out, .lucide-external-link,
   .lucide-list, .lucide-text-quote, .arw, .arw-in
-):not([dir="ltr"] *) { scale: -1 1; }
+):not([dir="rtl"] [dir="ltr"] *) { scale: -1 1; }
 [dir="rtl"] :where(.arw, .arw-in) { display: inline-block; } /* an arrow in a line of text turns only as a box */
 /* Code, ids and addresses are left-to-right inside any text. */
 [dir="rtl"] :is(pre, code, kbd, samp, input[type="email"], input[type="url"], input[type="password"], input[type="tel"]) { direction: ltr; unicode-bidi: isolate; }
@@ -521,6 +534,17 @@
 :is(:lang(ar), :lang(th)) * { letter-spacing: 0 !important; }
 /* Korean breaks between words, as it is written. */
 :lang(ko) { word-break: keep-all; overflow-wrap: anywhere; }
+
+/* iPhone Safari zooms the page into a field whose text is under 16px, and does not zoom back on blur.
+   Outside every layer, so it wins over text-sm and the like; only iOS knows -webkit-touch-callout.
+   A phone held sideways is wider than a phone's width, so its height tells it. The text drawn under a field
+   to colour its /skills (SkillTextarea's mirror) keeps the field's size, or its lines part from the caret. */
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 767px), (max-height: 500px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea,
+    [data-testid="skill-text-mirror"] { font-size: 16px; }
+  }
+}
 
 /* Custom Scrollbar Styles */
 /* Standard properties — Firefox, Safari 18+, Chrome 121+ */

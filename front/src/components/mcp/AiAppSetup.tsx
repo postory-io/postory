@@ -11,13 +11,13 @@ import { AiClientLogo } from "./AiClientLogo";
 import { BRANDS, type BrandKey } from "./aiClientBrands";
 import { CodingAgentSetup, SetupSteps, bold, type CodingAgentCopied, type SetupStep } from "./CodingAgentSetup";
 import { HOSTED_LISTINGS } from "@/components/mcp/hostedListings";
-import { CLAUDE_DIRECTORY_URL, claudeCustomConnectorLink } from "@/components/mcp/server";
+import { CHATGPT_DIRECTORY_URL, CLAUDE_DIRECTORY_URL, claudeCustomConnectorLink } from "@/components/mcp/server";
 
 import { MCP_GUIDE_HREF, MCP_GUIDES } from "@/components/mcp/guide";
 import { McpCopySnippet } from "./McpCopySnippet";
 
 /** What a copy or click handed over (`welcome_ai_copied{what}` on /welcome). Never the text itself. */
-export type AiAppCopied = "server_url" | "claude_directory" | "claude_connector" | CodingAgentCopied;
+export type AiAppCopied = "server_url" | "chatgpt_directory" | "claude_directory" | "claude_connector" | CodingAgentCopied;
 
 /**
  * The MCP clients the picker offers, by their public guide id (`features/mcp`'s
@@ -44,14 +44,7 @@ export type AiAppId = (typeof AI_APPS)[number]["id"];
 type UrlAppId = Extract<(typeof AI_APPS)[number], { kind: "chat" | "url" }>["id"];
 type DevAppId = Extract<(typeof AI_APPS)[number], { kind: "dev" }>["id"];
 
-/**
- * A chat app, an automation or any other MCP client: short, localized steps
- * around the server URL, which sits under the step that pastes it. Claude is
- * the exception: Postory is in its connector directory,
- * so its steps open the listing, and the server URL sits below them as the
- * custom-connector fallback. The full, vendor-checked steps stay on the
- * public guide (linked below).
- */
+/** Server setup also serves self-hosted installs and the custom ChatGPT fallback. */
 function useUrlSteps(id: UrlAppId, url: ReactNode, claudeConnector: ReactNode): SetupStep[] {
   const intl = useIntl();
   const approve = intl.formatMessage({ id: "welcome.connect_ai.approve_step", defaultMessage: "Approve access in the Postory window that opens." });
@@ -134,6 +127,34 @@ function UrlAppSteps({
     />
   );
   const steps = useUrlSteps(id, url, claudeConnector);
+  if (id === "chatgpt-web" && HOSTED_LISTINGS) {
+    const directorySteps = [
+      {
+        text: intl.formatMessage({ id: "welcome.connect_ai.chatgpt_updates", defaultMessage: "Postory tools update automatically in the ChatGPT app." }),
+        extra: (
+          <Button asChild size="sm" className="self-start">
+            <a href={CHATGPT_DIRECTORY_URL} target="_blank" rel="noopener noreferrer" data-testid={`${testIdPrefix}-chatgpt-directory`} onClick={() => onCopied?.("chatgpt_directory")}>
+              {intl.formatMessage({ id: "welcome.connect_ai.chatgpt_open", defaultMessage: "Open Postory in ChatGPT" })}
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+            </a>
+          </Button>
+        ),
+      },
+      { text: intl.formatMessage({ id: "welcome.connect_ai.chatgpt_connect", defaultMessage: "Select Connect, then Connect Postory." }) },
+      { text: intl.formatMessage({ id: "welcome.connect_ai.chatgpt_ask", defaultMessage: "Approve access in Postory. In a chat, select @Postory and ask your question." }) },
+    ];
+    return (
+      <>
+        <SetupSteps steps={directorySteps} testId={`${testIdPrefix}-step-list`} />
+        <details className="mt-4 ml-[34px] text-sm">
+          <summary className="mb-2 cursor-pointer text-muted-foreground pointer-coarse:py-2.5">
+            {intl.formatMessage({ id: "welcome.connect_ai.chatgpt_custom", defaultMessage: "Custom MCP server (Plus or higher)" })}
+          </summary>
+          <SetupSteps steps={steps} testId={`${testIdPrefix}-custom-steps`} />
+        </details>
+      </>
+    );
+  }
   if (!isClaude) return <SetupSteps steps={steps} testId={`${testIdPrefix}-step-list`} />;
   return (
     <>
@@ -167,15 +188,7 @@ function ExternalTextLink({ href, testId, onClick, children }: { href: string; t
   );
 }
 
-/**
- * One picker (brand marks), then the picked app's numbered steps — Claude's
- * directory listing, with the server URL as its custom-connector fallback; the
- * server URL for ChatGPT, an automation or any MCP client; for a coding agent
- * Postory's plugin, with the plain MCP commands (and Cursor's one-click
- * install) as "MCP only" — and its full guide, a link out. The one setup
- * /welcome step 2 ("AI agent (MCP)") and Settings → AI agents → Connect
- * render, so the two cannot drift.
- */
+/** Shared by onboarding and Settings → AI agents → Connect. */
 export function AiAppSetup({
   initialApp = "claude-web",
   appServerUrl,
@@ -226,12 +239,12 @@ export function AiAppSetup({
                 onPick?.(item.id);
               }}
               className={cn(
-                "flex min-w-0 items-center gap-1.5 rounded-xl border px-2 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-spot-text",
+                "flex min-w-0 items-center gap-1.5 rounded-xl border px-2 py-2 text-left text-sm pointer-coarse:min-h-11 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-spot-text",
                 active ? "border-ink bg-panel font-medium" : "border-line2 hover:border-ink/50",
               )}
             >
               <AiClientLogo brandKey={item.brand} size="md" />
-              <span className="min-w-0 truncate">{label(item)}</span>
+              <span className="min-w-0 truncate max-lg:whitespace-normal max-lg:leading-tight">{label(item)}</span>
             </button>
           );
         })}

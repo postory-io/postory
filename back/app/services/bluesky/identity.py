@@ -100,7 +100,7 @@ def resolve_identity(atid: str) -> Tuple[str, str, dict]:
         if not doc:
             raise Exception("Failed to resolve DID: " + did)
         doc_handle = handle_from_doc(doc)
-        if not doc_handle or doc_handle != handle:
+        if not doc_handle or doc_handle.lower() != handle.lower():  # a handle has no case
             raise Exception("Handle did not match DID: " + handle)
         return did, handle, doc
     if is_valid_did(atid):

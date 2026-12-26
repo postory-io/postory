@@ -51,12 +51,12 @@ export function SaveToLibraryButton({ item, onSaved, className }: { item: PostMe
         }}
         disabled={saving}
         aria-label={label}
-        className="group/save flex size-full items-start justify-end pt-1 opacity-100 sm:p-0 sm:opacity-0 transition-opacity sm:group-hover/media:opacity-100 focus-visible:opacity-100 cursor-pointer disabled:cursor-wait"
+        className="group/save flex size-full items-start justify-end pt-1 opacity-100 sm:pointer-fine:p-0 sm:opacity-0 transition-opacity sm:group-hover/media:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 cursor-pointer disabled:cursor-wait"
       >
-        <span className="flex size-9 shrink-0 sm:size-6 @max-[10rem]:size-6 items-center justify-center bg-black/60 text-white group-hover/save:bg-black/80">
+        <span className="flex size-9 shrink-0 sm:pointer-fine:size-6 @max-[10rem]:size-6 items-center justify-center bg-black/60 text-white group-hover/save:bg-black/80">
           {saving
-            ? <Loader2 className="size-4 sm:size-3.5 @max-[10rem]:size-3.5 animate-spin" />
-            : <BookmarkPlus className="size-4 sm:size-3.5 @max-[10rem]:size-3.5" />}
+            ? <Loader2 className="size-4 sm:pointer-fine:size-3.5 @max-[10rem]:size-3.5 animate-spin" />
+            : <BookmarkPlus className="size-4 sm:pointer-fine:size-3.5 @max-[10rem]:size-3.5" />}
         </span>
       </button>
     </Hint>

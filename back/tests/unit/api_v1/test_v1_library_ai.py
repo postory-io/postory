@@ -6,6 +6,7 @@ it is made with now, the user's words, the settings, the skills they picked and 
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import httpx
@@ -100,3 +101,40 @@ def test_a_changed_video_says_its_words_and_changer_but_no_one_remakes_it(db, st
     assert detail["current_model_id"] is None
     assert [(i["role"], i["asset_id"]) for i in detail["inputs"]] == [("reference", clip.id)]
     assert media_ai_inputs.for_agents(detail) is None
+
+
+def test_a_pages_details_are_the_single_ones_in_one_query_a_kind(db, store):  # noqa: F811
+    from app.services import media_ai_inputs
+    from app.services.videos.models import EDIT_MODEL
+    from tests.support.assertions import count_queries
+
+    user, made, _start, _gone, picture = _library(db, store)
+    edited = make_asset(db, user, store, name="edited.mp4", media_type="video", source="ai")
+    db.add(VideoGeneration(
+        id=uuid.uuid4(), user_id=user.id, status="succeeded", model=EDIT_MODEL, prompt="Trim it", aspect="9:16", duration_s=3,
+        resolution="720p", sound=True, target="library", price_credits=Decimal("1"), idempotency_key=uuid.uuid4(),
+        asset_id=edited.id,
+    ))
+    # A twin linked to the same file later: the first generation made it.
+    db.add(ImageGeneration(
+        id=uuid.uuid4(), user_id=user.id, prompt="A later twin", model="google/gemini-nano-banana-3", aspect="1:1",
+        resolution="1K", status="succeeded", price_credits=Decimal("6"), idempotency_key=uuid.uuid4(),
+        asset_id=picture.id, references=[], created_at=datetime.now(timezone.utc) + timedelta(minutes=5),
+    ))
+    more = [make_asset(db, user, store, name=f"more-{i}.png", source="ai") for i in range(3)]
+    for asset in more:
+        db.add(ImageGeneration(
+            id=uuid.uuid4(), user_id=user.id, prompt=asset.file_name, model="google/gemini-nano-banana-3", aspect="1:1",
+            resolution="1K", status="succeeded", price_credits=Decimal("6"), idempotency_key=uuid.uuid4(),
+            asset_id=asset.id, references=[],
+        ))
+    db.commit()
+    ids = [made.id, picture.id, edited.id, *(asset.id for asset in more)]
+    single = {i: media_ai_inputs.ai_detail(db, user.id, i) for i in ids}
+    assert single[edited.id] is None and single[picture.id]["prompt"] == "A red bike"
+
+    with count_queries(db) as queries:
+        page = media_ai_inputs.ai_details(db, user.id, ids)
+
+    assert page == {i: detail for i, detail in single.items() if detail is not None}
+    assert len(queries.matching("_generations")) == 2, queries.report()

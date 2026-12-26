@@ -18,6 +18,7 @@ Two families of assertion appear throughout, and the second is the one that matt
 
 from __future__ import annotations
 
+import copy
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -91,47 +92,28 @@ FOREIGN_SESSION_ROUTES = [
 ]
 
 
-@pytest.mark.parametrize(
-    "method, suffix, body",
-    [route[1:] for route in FOREIGN_SESSION_ROUTES],
-    ids=[route[0] for route in FOREIGN_SESSION_ROUTES],
-)
-def test_session_route_on_foreign_session_returns_404(
-    client, as_user, db, second_user, adk_sessions, method, suffix, body
-):
-    session_id = str(uuid.uuid4())
-    adk_sessions.seed(
-        owner=second_user,
-        session_id=session_id,
-        state={
-            "posts": [{"id": "p1", "post": "B's draft"}],
-            "archived_posts": [{"id": "p1", "post": "B's archived draft"}],
-        },
-    )
-
-    response = client.request(
-        method, f"/api/sessions/{session_id}{suffix}", headers=as_user, json=body
-    )
-
-    assert response.status_code == 404
-
-
-def test_send_message_to_foreign_session_dispatches_no_agent_task(
+def test_every_session_route_on_a_foreign_session_is_404_and_changes_nothing(
     client, as_user, db, second_user, adk_sessions, monkeypatch
 ):
     from tests.support.turns import record_turns
 
     dispatched = record_turns(monkeypatch)
     session_id = str(uuid.uuid4())
-    adk_sessions.seed(owner=second_user, session_id=session_id)
+    state = {
+        "posts": [{"id": "p1", "post": "B's draft"}],
+        "archived_posts": [{"id": "p1", "post": "B's archived draft"}],
+    }
+    theirs = adk_sessions.seed(owner=second_user, session_id=session_id, state=copy.deepcopy(state))
 
-    client.post(
-        f"/api/sessions/{session_id}/messages",
-        headers=as_user,
-        json={"message": "continue B's chat"},
-    )
+    for label, method, suffix, body in FOREIGN_SESSION_ROUTES:
+        response = client.request(
+            method, f"/api/sessions/{session_id}{suffix}", headers=as_user, json=body
+        )
+        assert response.status_code == 404, label
 
     assert dispatched == []
+    assert adk_sessions._sessions[(str(second_user.id), session_id)] is theirs
+    assert theirs.state == state
 
 
 # --------------------------------------------------------------------------- #
@@ -139,146 +121,49 @@ def test_send_message_to_foreign_session_dispatches_no_agent_task(
 # --------------------------------------------------------------------------- #
 ACCOUNT_ROUTES = [
     ("get_settings", "GET", "/settings", None),
-    ("update_settings", "PUT", "/settings", {"bio_override": "pwned"}),
+    ("update_settings", "PUT", "/settings", {"bio_override": "pwned", "writer_instructions": "pwned"}),
     ("disconnect", "DELETE", "", None),
     ("detail", "GET", "/detail", None),
 ]
 
 
-@pytest.mark.parametrize(
-    "method, suffix, body",
-    [route[1:] for route in ACCOUNT_ROUTES],
-    ids=[route[0] for route in ACCOUNT_ROUTES],
-)
-def test_accounts_route_on_foreign_connection_returns_404(
-    client, as_user, db, second_user, method, suffix, body
-):
-    foreign_connection = make_x_connection(db, second_user)
-
-    response = client.request(
-        method,
-        f"/api/accounts/{foreign_connection.id}{suffix}",
-        headers=as_user,
-        json=body,
-    )
-
-    assert response.status_code == 404
-
-
-def test_foreign_connection_survives_every_accounts_route(
+def test_every_accounts_route_on_a_foreign_connection_is_404_and_leaves_it_whole(
     client, as_user, db, second_user
 ):
-    foreign_connection = make_x_connection(db, second_user, access_token="B-secret-token")
+    foreign_connection = make_x_connection(db, second_user, access_token="B-secret-token", writer_instructions="b-original")
     connection_id = foreign_connection.id
 
-    for _label, method, suffix, body in ACCOUNT_ROUTES:
-        client.request(
+    for label, method, suffix, body in ACCOUNT_ROUTES:
+        response = client.request(
             method, f"/api/accounts/{connection_id}{suffix}", headers=as_user, json=body
         )
+        assert response.status_code == 404, label
 
     db.expire_all()
     survivor = (
         db.query(SocialConnection).filter(SocialConnection.id == connection_id).first()
     )
     assert survivor is not None
-    assert survivor.access_token == "B-secret-token"
+    assert (survivor.access_token, survivor.bio_override, survivor.writer_instructions) == (
+        "B-secret-token", None, "b-original")
 
 
 # --------------------------------------------------------------------------- #
 # direct publish with a foreign post_id ("attach B's media to A's tweet")
 # --------------------------------------------------------------------------- #
-def test_x_publish_with_foreign_post_id_returns_404(
-    client, as_user, db, user, second_user
-):
-    own_connection = make_x_connection(db, user)
-    foreign_post = make_post(db, second_user)
-
-    response = client.post(
-        "/api/accounts/x/publish",
-        headers=as_user,
-        json={
-            "text": "hello",
-            "connection_id": str(own_connection.id),
-            "post_id": str(foreign_post.id),
-        },
-    )
-
-    assert response.status_code == 404
-    assert response.json()["detail"] == "Post not found"
-
-
-def test_x_publish_with_foreign_post_id_never_calls_the_platform(
-    client, as_user, db, user, second_user, mock_http
+@pytest.mark.parametrize("platform", ["x", "threads", "bluesky"])
+def test_publish_with_a_foreign_post_id_is_404_and_never_calls_the_platform(
+    client, as_user, db, user, second_user, mock_http, platform
 ):
     platform_api = mock_http.route()
-    own_connection = make_x_connection(db, user)
-    foreign_post = make_post(db, second_user)
-
-    client.post(
-        "/api/accounts/x/publish",
-        headers=as_user,
-        json={
-            "text": "hello",
-            "connection_id": str(own_connection.id),
-            "post_id": str(foreign_post.id),
-        },
-    )
-
-    assert platform_api.call_count == 0
-
-
-def test_threads_publish_with_foreign_post_id_returns_404(
-    client, as_user, db, user, second_user
-):
-    own_connection = make_threads_connection(db, user)
-    foreign_post = make_post(db, second_user)
-
-    response = client.post(
-        "/api/accounts/threads/publish",
-        headers=as_user,
-        json={
-            "text": "hello",
-            "connection_id": str(own_connection.id),
-            "post_id": str(foreign_post.id),
-        },
-    )
-
-    assert response.status_code == 404
-    assert response.json()["detail"] == "Post not found"
-
-
-def test_threads_publish_with_foreign_post_id_never_calls_the_platform(
-    client, as_user, db, user, second_user, mock_http
-):
-    platform_api = mock_http.route()
-    own_connection = make_threads_connection(db, user)
-    foreign_post = make_post(db, second_user)
-
-    client.post(
-        "/api/accounts/threads/publish",
-        headers=as_user,
-        json={
-            "text": "hello",
-            "connection_id": str(own_connection.id),
-            "post_id": str(foreign_post.id),
-        },
-    )
-
-    assert platform_api.call_count == 0
-
-
-def test_bluesky_publish_with_foreign_post_id_returns_404(
-    client, as_user, db, user, second_user
-):
-    # A comfortably-future expiry short-circuits the lazy token refresh, which
+    make = {"x": make_x_connection, "threads": make_threads_connection, "bluesky": make_bluesky_connection}[platform]
+    # A comfortably-future expiry short-circuits Bluesky's lazy token refresh, which
     # would otherwise reach the PDS before the ownership check runs.
-    own_connection = make_bluesky_connection(
-        db, user, token_expires_at=datetime.now(timezone.utc) + timedelta(hours=1)
-    )
+    own_connection = make(db, user, token_expires_at=datetime.now(timezone.utc) + timedelta(hours=1))
     foreign_post = make_post(db, second_user)
 
     response = client.post(
-        "/api/accounts/bluesky/publish",
+        f"/api/accounts/{platform}/publish",
         headers=as_user,
         json={
             "text": "hello",
@@ -289,27 +174,6 @@ def test_bluesky_publish_with_foreign_post_id_returns_404(
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Post not found"
-
-
-def test_bluesky_publish_with_foreign_post_id_never_calls_the_platform(
-    client, as_user, db, user, second_user, mock_http
-):
-    platform_api = mock_http.route()
-    own_connection = make_bluesky_connection(
-        db, user, token_expires_at=datetime.now(timezone.utc) + timedelta(hours=1)
-    )
-    foreign_post = make_post(db, second_user)
-
-    client.post(
-        "/api/accounts/bluesky/publish",
-        headers=as_user,
-        json={
-            "text": "hello",
-            "connection_id": str(own_connection.id),
-            "post_id": str(foreign_post.id),
-        },
-    )
-
     assert platform_api.call_count == 0
 
 
@@ -329,7 +193,7 @@ def publish_dispatches(monkeypatch) -> list:
     return calls
 
 
-def test_publish_task_with_foreign_connection_returns_404(
+def test_publish_task_with_foreign_connection_is_404_and_queues_nothing(
     client, as_user, db, user, second_user, publish_dispatches
 ):
     own_post = make_post(db, user)
@@ -347,9 +211,11 @@ def test_publish_task_with_foreign_connection_returns_404(
     )
 
     assert response.status_code == 404
+    assert publish_dispatches == []
+    assert db.query(PublishTask).count() == 0
 
 
-def test_publish_task_with_foreign_post_returns_404(
+def test_publish_task_with_foreign_post_is_404_and_queues_nothing(
     client, as_user, db, user, second_user, publish_dispatches
 ):
     own_connection = make_x_connection(db, user)
@@ -367,49 +233,11 @@ def test_publish_task_with_foreign_post_returns_404(
     )
 
     assert response.status_code == 404
-
-
-def test_publish_task_with_foreign_post_dispatches_nothing(
-    client, as_user, db, user, second_user, publish_dispatches
-):
-    own_connection = make_x_connection(db, user)
-    foreign_post = make_post(db, second_user)
-
-    client.post(
-        "/api/publish-tasks/",
-        headers=as_user,
-        json={
-            "post_id": str(foreign_post.id),
-            "connection_id": str(own_connection.id),
-            "text": "hello",
-            "platform": "x",
-        },
-    )
-
     assert publish_dispatches == []
-
-
-def test_publish_task_with_foreign_post_creates_no_task_row(
-    client, as_user, db, user, second_user, publish_dispatches
-):
-    own_connection = make_x_connection(db, user)
-    foreign_post = make_post(db, second_user)
-
-    client.post(
-        "/api/publish-tasks/",
-        headers=as_user,
-        json={
-            "post_id": str(foreign_post.id),
-            "connection_id": str(own_connection.id),
-            "text": "hello",
-            "platform": "x",
-        },
-    )
-
     assert db.query(PublishTask).count() == 0
 
 
-def test_publish_batch_with_foreign_post_returns_404(
+def test_publish_batch_with_foreign_post_is_404_and_queues_nothing(
     client, as_user, db, user, second_user, publish_dispatches
 ):
     own_connection = make_x_connection(db, user)
@@ -425,9 +253,11 @@ def test_publish_batch_with_foreign_post_returns_404(
     )
 
     assert response.status_code == 404
+    assert publish_dispatches == []
+    assert db.query(PublishTask).count() == 0
 
 
-def test_publish_batch_with_foreign_connection_returns_404(
+def test_publish_batch_with_foreign_connection_is_404_and_queues_nothing(
     client, as_user, db, user, second_user, publish_dispatches
 ):
     own_post = make_post(db, user)
@@ -443,21 +273,5 @@ def test_publish_batch_with_foreign_connection_returns_404(
     )
 
     assert response.status_code == 404
-
-
-def test_publish_batch_with_foreign_connection_creates_no_task_row(
-    client, as_user, db, user, second_user, publish_dispatches
-):
-    own_post = make_post(db, user)
-    foreign_connection = make_x_connection(db, second_user)
-
-    client.post(
-        "/api/publish-tasks/batch",
-        headers=as_user,
-        json={
-            "post_id": str(own_post.id),
-            "connection_ids": [str(foreign_connection.id)],
-        },
-    )
-
+    assert publish_dispatches == []
     assert db.query(PublishTask).count() == 0

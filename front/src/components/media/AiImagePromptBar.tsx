@@ -86,7 +86,7 @@ export function AiImagePromptBar({ form, promptMax, disabled, chatPhotos = [], s
                   focusAttach()
                 }}
                 aria-label={formatMessage({ id: "ai_image.close_picker", defaultMessage: "Close" })}
-                className="cursor-pointer text-dim hover:text-ink"
+                className="tap-target cursor-pointer text-dim hover:text-ink"
               >
                 <X className="size-3.5" aria-hidden />
               </button>
@@ -116,6 +116,8 @@ export function AiImagePromptBar({ form, promptMax, disabled, chatPhotos = [], s
         )}
 
         <div className="flex min-w-0 items-start gap-2.5">
+          {/* The photos wrap under each other past half the bar, so the words keep their room (as the video window's). */}
+          <div className="flex max-w-[55%] shrink-0 flex-wrap items-start gap-2.5">
           <ul className="contents" data-testid="ai-image-photos">
             {photos.map((entry, i) => {
               if (entry.kind === "picked") {
@@ -206,6 +208,7 @@ export function AiImagePromptBar({ form, promptMax, disabled, chatPhotos = [], s
               )}
             />
           </Captioned>
+          </div>
           <PromptWords
             textareaRef={promptRef}
             elements={form.elements}
@@ -230,7 +233,7 @@ export function AiImagePromptBar({ form, promptMax, disabled, chatPhotos = [], s
               <li key={item.key} className="flex flex-wrap items-center gap-x-2 text-block-text">
                 <span className="min-w-0 [overflow-wrap:anywhere]">{item.error}</span>
                 {item.retryable && (
-                  <button type="button" onClick={() => uploads.retry(item.key)} className="inline-flex cursor-pointer items-center gap-1 font-medium text-ink hover:underline">
+                  <button type="button" onClick={() => uploads.retry(item.key)} className="tap-target inline-flex cursor-pointer items-center gap-1 font-medium text-ink hover:underline">
                     <RotateCcw className="size-3" aria-hidden />
                     {formatMessage({ id: "chat.attach.retry", defaultMessage: "Retry" })}
                   </button>

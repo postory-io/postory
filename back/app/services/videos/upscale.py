@@ -1,5 +1,5 @@
 """Recreate a finished video in 1080p: the same clip enlarged and sharpened by one of the
-upscalers (``catalog/upscalers.py``) — never a new take — so a cheap 480p draft (Seedance 2.5 Draft) becomes the 1080p clip
+upscalers (``catalog/upscalers.py``) — never a new take — so a cheap 480p take becomes the 1080p clip
 to keep for a fraction of a direct 1080p take (video-draft-and-upscale.md).
 
 * Flux Upscale (its card) on OpenRouter's ``POST /videos``: ``input_references`` the
@@ -230,7 +230,7 @@ def request_upscale(
     ``session_id`` puts the result in that chat (one of the user's: ``session_not_found``) as its next video; without
     it the clip goes to the library (``folder_id`` optional). Refusals: :func:`clip_of`'s, ``upscaler_unknown``,
     ``upscale_not_needed``, ``upscale_too_long`` (``max``), then an AI video's under the credits lock — 429
-    ``rate_limited`` / ``too_many_running``, the ``credit_limit`` shortfall, ``media_library_full``."""
+    ``too_many_running``, the ``credit_limit`` shortfall, ``media_library_full``."""
     from app.plans import FEATURE_VIDEO_EDITING
     from app.services.plan_limits import plan_features, trial_caps
     from app.services.plan_limits.extra_credits import acquire_credits_lock
@@ -256,7 +256,6 @@ def request_upscale(
     if existing is not None:
         db.commit()
         return existing, False
-    jobs._require_hourly_room(db, user.id)
     jobs._require_running_room(db, user.id)
     plan_features.require(user, FEATURE_VIDEO_EDITING)
     trial_caps.require_video(db, user, price)

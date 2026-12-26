@@ -52,7 +52,7 @@ const ROW_COLLAPSE_ORDER = ["range", "filter", "view", "viewIcon"] as const;
 const PHONE_COLLAPSE_ORDER = ["filter", "viewIcon"] as const;
 
 const NAV_BUTTON_CLASS = cn(
-  "flex h-full w-8 shrink-0 items-center justify-center text-foreground-tertiary transition-colors hover:bg-muted/50 hover:text-foreground",
+  "tap-target flex h-full w-8 shrink-0 items-center justify-center pointer-coarse:w-10 text-foreground-tertiary transition-colors hover:bg-muted/50 hover:text-foreground",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
 );
 

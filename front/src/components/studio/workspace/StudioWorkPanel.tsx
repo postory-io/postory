@@ -219,6 +219,19 @@ function PanelBody({
     };
   }, [reveal, tab, release]);
 
+  // The tabs scroll sideways where the actions leave them no room (a phone, a longer language):
+  // the one opened comes into view, the list alone moved — never the sheet, which may be sliding in.
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = tabsRef.current;
+    const active = list?.querySelector("[aria-selected=true]");
+    if (!list || !active) return;
+    const box = list.getBoundingClientRect();
+    const at = active.getBoundingClientRect();
+    if (at.left < box.left) list.scrollLeft += at.left - box.left;
+    else if (at.right > box.right) list.scrollLeft += at.right - box.right;
+  }, [tab]);
+
   const tabs: Array<{ id: StudioWorkTab; label: string; count?: number }> = [
     { id: "posts", label: formatMessage({ id: "studio.work.tab_posts", defaultMessage: "Posts" }), count: postCount },
     { id: "plan", label: formatMessage({ id: "studio.work.tab_plan", defaultMessage: "Plan" }) },
@@ -231,7 +244,7 @@ function PanelBody({
           bottom rules run as one line. The active tab's underline is an inset
           shadow, inside the bar. */}
       <div className={cn("flex h-13 shrink-0 items-stretch border-b border-line2 pl-2", clearClose ? "pr-12" : "pr-4")}>
-        <div role="tablist" aria-label={formatMessage({ id: "studio.work.panel_title", defaultMessage: "Work panel" })} className="flex items-stretch">
+        <div ref={tabsRef} role="tablist" aria-label={formatMessage({ id: "studio.work.panel_title", defaultMessage: "Work panel" })} className="flex min-w-0 items-stretch overflow-x-auto scrollbar-hide">
           {tabs.map((item) => {
             const active = item.id === tab;
             return (
@@ -244,7 +257,7 @@ function PanelBody({
                 aria-controls={`${idPrefix}-panel-${item.id}`}
                 onClick={() => onTabChange(item.id)}
                 className={cn(
-                  "flex items-center gap-2 px-3 text-xs transition-colors",
+                  "flex shrink-0 items-center gap-2 whitespace-nowrap px-3 text-xs transition-colors focus-visible:-outline-offset-2",
                   active ? "text-ink shadow-[inset_0_-2px_0_var(--spot-text)]" : "text-faint hover:text-ink",
                 )}
               >
@@ -256,7 +269,7 @@ function PanelBody({
             );
           })}
         </div>
-        <div className="ml-auto flex items-center gap-1">{barActions}</div>
+        <div className="ml-auto flex shrink-0 items-center gap-1">{barActions}</div>
       </div>
       <div
         ref={scrollRef}

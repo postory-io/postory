@@ -57,7 +57,7 @@ logger = logging.getLogger(__name__)
 TIMEOUT_S = 60.0
 #: The submit's own read limit: OpenRouter answers a submit only once it has fetched
 #: the job's photos and voice sample; usually 10-30 s, but a Seedance part with three files went past 60 s and closed
-#: as a timeout that is never retried (recovery.py). The task's hard limit (270 s) still covers the writer and frames.
+#: as a timeout that is never retried (recovery.py). The task's hard limit (630 s) still covers the writer and frames.
 SUBMIT_TIMEOUT_S = 150.0
 #: Between two chunks of a download.
 DOWNLOAD_READ_TIMEOUT_S = 60.0
@@ -172,7 +172,7 @@ def request_body(
     if audios and not model.takes_reference_audio:
         raise ValueError(f"{model.id} takes no reference audio")
     body: dict = {
-        "model": model.api_id or model.id,
+        "model": model.id,
         "prompt": prompt,
         "duration": int(seconds),
         "resolution": resolution,

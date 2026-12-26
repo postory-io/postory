@@ -2,7 +2,7 @@
 
 A key's permissions are edited in Settings → API keys (``update_key_scopes``),
 so the refusal names the rows the call still misses and never asks for a new key
-(it did until 12-07: a real user made three keys in ten hours). An AI app's
+(it did until 12-07, which led to one new key per missing permission). An AI app's
 refusal is unchanged.
 """
 

@@ -93,7 +93,7 @@ export function MediaCreateMenu({ variant, count, name, canCreatePost, disabled 
           </Button>
         </DropdownMenuTrigger>
       )}
-      <DropdownMenuContent align={variant === "tile" ? "end" : "start"} className="min-w-52">
+      <DropdownMenuContent collisionPadding={12} align={variant === "tile" ? "end" : "start"} className="min-w-52">
         <DropdownMenuItem data-testid="media-create-post" disabled={!canCreatePost} onSelect={onCreatePost}
           aria-label={blockedHint ? createPostLabel : undefined} aria-describedby={blockedHint ? hintId : undefined}
           className={cn(blockedHint && "items-start")}>

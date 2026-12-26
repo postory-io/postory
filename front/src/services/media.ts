@@ -4,6 +4,8 @@
 import { reportR2UploadFailure } from "./mediaUploadTelemetry"
 
 import { apiRequest } from "./api"
+import { ApiError } from "./apiError"
+import { fileChangedOr } from "@/lib/fileChanged"
 import { ImageProcessingError, processImage } from "@/lib/imageProcessing"
 import { fileMd5 } from "@/lib/fileMd5"
 import { presignedPut } from "@/lib/presignedPut"
@@ -127,6 +129,12 @@ export async function reorderMedia(
 
 const MAX_IMAGE_SIZE = 8 * 1024 * 1024
 
+/** Why a confirm failed. Bytes the server can't read (422) of a file still being saved at the
+ * pick are only its first part: said as that, not as a damaged file. */
+export async function confirmFailure(error: unknown, file: File): Promise<unknown> {
+  return error instanceof ApiError && error.status === 422 ? fileChangedOr(error, file) : error
+}
+
 /** Upload a file: process image → request presigned URL → PUT to R2 → confirm */
 export async function uploadFile(
   postId: string,
@@ -194,7 +202,11 @@ export async function uploadFile(
   }
 
   // 3. Confirm upload
-  return confirmUpload(postId, media_id)
+  try {
+    return await confirmUpload(postId, media_id)
+  } catch (error) {
+    throw await confirmFailure(error, processed)
+  }
 }
 
 /** Get all media for a post */

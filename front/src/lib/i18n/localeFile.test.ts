@@ -40,9 +40,23 @@ describe("a language's file", () => {
     expect(reportFetchNetworkFailure).not.toHaveBeenCalled();
   });
 
-  it("cut on its way goes through the reporter that drops a page being left", async () => {
-    answer(() => HttpResponse.error());
+  // One lost request left the page in English for the whole visit.
+  it("lost to a blip is asked for again, with no report", async () => {
+    let asked = 0;
+    answer(() => (++asked === 1 ? HttpResponse.error() : HttpResponse.json({ "a.b": "Так" })));
+    expect(await readLocaleFile("uk.json", url)).toEqual({ "a.b": "Так" });
+    expect(asked).toBe(2);
+    expect(reportFetchNetworkFailure).not.toHaveBeenCalled();
+  });
+
+  it("cut every time goes once through the reporter that drops a page being left", async () => {
+    let asked = 0;
+    answer(() => {
+      asked++;
+      return HttpResponse.error();
+    });
     await expect(readLocaleFile("uk.json", url)).rejects.toBeInstanceOf(TypeError);
+    expect(asked).toBe(3);
     expect(reportFetchNetworkFailure).toHaveBeenCalledTimes(1);
   });
 });

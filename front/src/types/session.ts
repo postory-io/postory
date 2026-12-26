@@ -46,6 +46,8 @@ export interface ChatMessage {
   /** Set on a `tool_call` that brought outside content in (a search, a link, a connector): its chip opens
    * to it (`services/sessionToolSources.getToolSource`, the chat's owner only). */
   sourceCallId?: string;
+  /** Set beside `sourceCallId` when the connector draws a card of its own of the answer (`getToolWidget`). */
+  hasWidget?: boolean;
   /** A custom connector call's saved connection name: its chip reads "Used DeepWiki". */
   connectorName?: string;
   /** Sources this specific answer grounded on (renders a "Sources" pill). */
@@ -291,7 +293,8 @@ export interface ActionCard {
 
 /** A file a `media_saved` card shows: an audio plays in the chat, an image shows small. */
 export interface SavedMediaFile {
-  assetId: string;
+  /** Its library file; null for a video's still that is only the chat's. */
+  assetId: string | null;
   /** The connector voice it was spoken in: its voice Element says which. */
   voice?: { connector: string; voice_id: string } | null;
   name: string;
@@ -305,7 +308,7 @@ export interface SavedMediaFile {
   audioN?: number | null;
   width?: number | null;
   height?: number | null;
-  /** An image that is the reply itself (a picture put on a background): shown at its own shape, not as a row. */
+  /** An image that is the reply itself (a picture put on a background, a video's still): shown at its own shape, not as a row. */
   large?: boolean;
 }
 
@@ -553,6 +556,9 @@ export interface AccountSourceRef {
   kind: "performance" | "top_posts" | "received_replies";
   /** Days back the read covered. */
   days: number;
+  /** The local days (YYYY-MM-DD) of a named span; omitted for a read of days back. */
+  since?: string;
+  until?: string;
   /** Items read (posts, replies); omitted for the numbers. */
   count?: number;
   /** When the channel's data it read was last refreshed (ISO); omitted when unknown. */
@@ -625,14 +631,18 @@ export interface SessionPostPlacement {
   at: string | null;
   connectionIds: string[];
   postId: string | null;
+  /** The post that went out, once a part of it is live: what the card's Open opens. Never the chat's own copy. */
+  publishedPostId?: string | null;
   /** Queued: each account's own time (accounts moved apart differ). */
   times?: DeliveryTime[];
   /** Failed: a thread that went out only in part — no Queue (it would repeat the live parts), only the Retry that resumes it. */
   partial?: boolean;
   /** Each account the card already went out to, is going out to or reached only in part: its version tab reads that, never a Queue. */
   sent?: Record<string, "publishing" | "published" | "partial">;
-  /** Each account whose thread is part-way out, its next part waiting for its delay. */
+  /** Each account whose thread is part-way out, its next part waiting for its delay, or whose live post waits for its added comment. */
   waiting?: Record<string, NextPart>;
+  /** Each account whose delivery still waits and can be stopped, and the post it hangs on (`getWaitingDeliveries`). */
+  stoppable?: Record<string, string>;
   /** The post's Publish now deliveries, the newest of each account (`PlacementPublish`). */
   publishes?: { taskId: string; connectionId: string; at: string }[];
   /** Published, then every copy deleted from its platform by Postory ("Delete from X"): the card says so. */

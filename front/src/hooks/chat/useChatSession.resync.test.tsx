@@ -5,7 +5,7 @@
  */
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthContext } from "@/contexts/AuthContext";
 import { ProcessingSessionProvider } from "@/contexts/ProcessingSessionContext";
@@ -16,6 +16,7 @@ import { IntlWrapper } from "@/test/render";
 import { makeAuthValue } from "@/test/render/providers";
 import type { SessionDetail } from "@/types/session";
 
+import { CHAT_TURN_CHANNEL } from "./useChatResync";
 import { useChatSession } from "./useChatSession";
 
 vi.mock("@/services/sessions", () => ({
@@ -25,7 +26,7 @@ vi.mock("@/services/sessions", () => ({
   cancelTask: vi.fn(),
 }));
 
-const SID = "s-1";
+const SID = "s-resync"; // its own: the tabs of other test files share this process's BroadcastChannel
 type Message = SessionDetail["messages"][number];
 const user = (content: string) =>
   ({ id: `u-${content}`, type: "user", content, timestamp: "2026-11-20T10:00:00Z" }) as Message;
@@ -66,6 +67,13 @@ beforeEach(() => {
   vi.mocked(sendMessage).mockReset();
 });
 
+/** From here time moves only by `advance` (`waitFor` cannot be used: it waits on the same clock). */
+function fakeClock() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+}
+const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+afterEach(() => { vi.useRealTimers(); });
+
 describe("useChatSession — another tab changed the chat", () => {
   it("re-reads the chat when the tab comes back into view", async () => {
     const { result } = await mount();
@@ -79,16 +87,19 @@ describe("useChatSession — another tab changed the chat", () => {
 
   it("follows a run another tab started, live, until it ends", async () => {
     const { result } = await mount();
+    fakeClock();
 
     vi.mocked(getTaskStatus).mockResolvedValue(status({ status: "processing", taskId: "t-9" }));
     vi.mocked(getSession).mockResolvedValue(session([user("tea"), agent("Post 1"), user("shorter")]));
     comeBack();
-    await waitFor(() => expect(result.current.activeTaskId).toBe("t-9"));
+    await advance(0);
+    expect(result.current.activeTaskId).toBe("t-9");
     expect(result.current.isProcessing).toBe(true);
 
     vi.mocked(getTaskStatus).mockResolvedValue(status({ status: "completed" }));
     vi.mocked(getSession).mockResolvedValue(session([user("tea"), agent("Post 1"), user("shorter"), agent("Post 1, shorter")]));
-    await waitFor(() => expect(result.current.isProcessing).toBe(false), { timeout: 10_000 });
+    await advance(2000);
+    expect(result.current.isProcessing).toBe(false);
     expect(contents(result.current.session)).toEqual(["tea", "Post 1", "shorter", "Post 1, shorter"]);
   });
 
@@ -106,14 +117,30 @@ describe("useChatSession — another tab changed the chat", () => {
 
     vi.mocked(sendMessage).mockResolvedValue({ taskId: "t-1", session: null } as never);
     vi.mocked(getTaskStatus).mockResolvedValue(status({ status: "processing", taskId: "t-1" }));
+    fakeClock();
     await act(async () => { await tabA.result.current.send({ message: "shorter", model: null }); });
-    await waitFor(() => expect(tabA.result.current.activeTaskId).toBe("t-1"));
+    expect(tabA.result.current.activeTaskId).toBe("t-1");
 
     vi.mocked(getTaskStatus).mockResolvedValue(status({ status: "completed" }));
     vi.mocked(getSession).mockResolvedValue(session([user("tea"), agent("Post 1"), user("shorter"), agent("Post 1, shorter")]));
-    await waitFor(() => expect(tabA.result.current.isProcessing).toBe(false), { timeout: 10_000 });
+    await advance(2000);
+    expect(tabA.result.current.isProcessing).toBe(false);
+    vi.useRealTimers(); // the other tab hears it over a real channel
     await waitFor(() => expect(contents(tabB.result.current.session)).toEqual(["tea", "Post 1", "shorter", "Post 1, shorter"]));
     expect(tabB.result.current.isProcessing).toBe(false);
+  });
+
+  it("leaves this chat alone when another tab's turn is on another chat", async () => {
+    await mount();
+    const before = vi.mocked(getSession).mock.calls.length;
+    const heard = new BroadcastChannel(CHAT_TURN_CHANNEL);
+    const otherTab = new BroadcastChannel(CHAT_TURN_CHANNEL);
+    const delivered = new Promise((resolve) => { heard.onmessage = resolve; });
+    otherTab.postMessage({ sessionId: "another-chat", turn: "ended" });
+    await act(async () => { await delivered; });
+    heard.close();
+    otherTab.close();
+    expect(vi.mocked(getSession).mock.calls.length).toBe(before);
   });
 });
 

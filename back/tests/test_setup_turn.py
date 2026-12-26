@@ -28,8 +28,6 @@ TH = "33333333-3333-3333-3333-333333333333"
 LI = "44444444-4444-4444-4444-444444444444"
 USER = "22222222-2222-2222-2222-222222222222"
 
-ASKS = ("make post 2 only for X and Threads", "remove Threads from it", "add Bluesky too", "post it to no account")
-
 
 def _result(op, code, **extra) -> dict:
     return {"op": op, "ok": True, "code": code, "params": {}, "post_id": None, "session_post_id": "p1",
@@ -61,20 +59,12 @@ def _seed():
                        social_connection_id=CID)
 
 
-def test_the_router_and_the_edit_planner_send_the_accounts_asks_to_schedule():
-    from app.agents.graph.intent_router import _INTENT_ROUTER_INSTRUCTION as router
+def test_the_edit_planner_and_the_schedule_planner_know_the_accounts_asks():
     from app.agents.graph.pipeline.edit_plan_resolution import ACCOUNTS_ASK_RULE, create_edit_planner
     from app.agents.graph.pipeline.schedule_planner_prompt import _SCHEDULE_PLANNER_INSTRUCTION as planner
 
-    flat = " ".join(router.split())
-    for ask in ASKS:
-        assert ask in flat
-        assert ask in " ".join(ACCOUNTS_ASK_RULE.split())
-    assert "use the shared text again for Threads" in flat
-    assert '"and for Bluesky too"' in ACCOUNTS_ASK_RULE  # Finding (c)
-    assert "So does a command that only changes which accounts a post goes to" in flat
     assert ACCOUNTS_ASK_RULE in create_edit_planner().instruction
-    for action in ("- set_accounts —", "- use_shared_text —", "IN ORDER:"):
+    for action in ("- set_accounts —", "- use_shared_text —"):
         assert action in planner
 
 

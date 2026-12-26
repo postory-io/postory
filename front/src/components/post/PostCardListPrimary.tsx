@@ -25,7 +25,7 @@ import { apiErrorText } from "@/lib/apiErrorText"
 import { queueOffered } from "@/lib/postingSlots"
 import { xLinkInMain } from "@/lib/xLinks"
 import { effectivePartsFor } from "@/components/post/scheduleRowInsight"
-import { isLimitError, isXReauthError } from "@/services/api"
+import { ApiError, isLimitError, isXReauthError } from "@/services/api"
 import { scheduleDeliveries } from "@/services/scheduled-posts"
 import type { ConnectorResponse } from "@/types/connector"
 import type { Post } from "@/types/post"
@@ -120,6 +120,8 @@ export function PostCardListPrimary({
       } catch (err) {
         if (!isLimitError(err) && !isXReauthError(err) && !toastReconnectRequired(err, formatMessage)) {
           toast.error(composerErrorText(err, formatMessage({ id: "composer.queue.failed", defaultMessage: "Couldn't add the post to the queue" }), formatMessage, intl.locale))
+          // What it lacks (who can view a TikTok, a YouTube title) is chosen in the composer: it opens on it.
+          if (err instanceof ApiError && err.code === "setting_required") pickTime()
         }
       } finally {
         setBusy(false)
@@ -140,12 +142,15 @@ export function PostCardListPrimary({
   }
 
   // Reschedule: the calendar's quick time pick (`QuickReschedule`) on the post's
-  // pending deliveries, moved together as a calendar card's are, Undo for six
-  // seconds. None to move (rows not read yet, a reminder already sent): the composer.
+  // pending deliveries when they share one time, moved together as a calendar
+  // card's are, Undo for six seconds. Queued at different times (Queue gives each
+  // account its own slot), or none to move (rows not read yet, a reminder already
+  // sent): the composer, with a time per account.
   const movable = rows.filter((row) => row.status === "pending")
+  const sameTime = new Set(movable.map((row) => new Date(row.scheduledAt).getTime())).size <= 1
   const [rescheduleOpen, setRescheduleOpen] = useState(false)
-  const rescheduleItem: RescheduleItem | null = movable.length > 0 ? {
-    scheduledAt: [...movable].sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))[0].scheduledAt,
+  const rescheduleItem: RescheduleItem | null = movable.length > 0 && sameTime ? {
+    scheduledAt: movable[0].scheduledAt,
     socialConnectionId: movable[0].socialConnectionId,
     rows: movable,
   } : null

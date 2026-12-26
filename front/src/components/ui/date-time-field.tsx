@@ -63,7 +63,7 @@ function DateField({ value, onValueChange, min, max, disabled, className, ...pro
             <CalendarDays className="size-4" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-auto p-0" data-testid="date-field-calendar">
+        <PopoverContent align="end" className="max-h-(--radix-popover-content-available-height) w-auto overflow-y-auto p-0" data-testid="date-field-calendar">
           <Calendar
             mode="single"
             selected={selected}

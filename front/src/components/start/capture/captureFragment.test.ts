@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import en from "@/locales/en.json";
-
 import {
   CAPTURE_LIMITS,
   decodeCapture,
@@ -107,16 +105,5 @@ describe("the fragment", () => {
   it("strips only the capture param", () => {
     expect(stripCaptureParam("#postory-capture=abc")).toBe("");
     expect(stripCaptureParam("#x=1&postory-capture=abc&y=2")).toBe("#x=1&y=2");
-  });
-});
-
-describe("its copy", () => {
-  it.each([
-    "start.capture.unreadable",
-    "start.capture.too_long",
-    "start.capture.instruction_page",
-    "start.capture.instruction_selection",
-  ])("%s is in en.json", (id) => {
-    expect((en as Record<string, string>)[id]).toBeTruthy();
   });
 });

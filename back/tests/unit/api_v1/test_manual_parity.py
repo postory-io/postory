@@ -40,9 +40,6 @@ pytestmark = pytest.mark.unit
 
 WRITES = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
-#: Mounted only under ENVIRONMENT=e2e (app/main.py), never in production or this suite.
-E2E = "/api/_e2e"
-
 
 def _manual(**routes: set[str]) -> dict[str, frozenset[str]]:
     return {route: frozenset(ops) for route, ops in routes.items()}
@@ -141,6 +138,9 @@ MANUAL: dict[str, frozenset[str]] = {
         # A sent post's menu and the calendar's remove: the edit on MCP and the API, the
         # permanent deletes on the API only.
         "POST /api/posts/{post_id}/edit-on-platform": {"edit_published_post"},
+        "POST /api/posts/{post_id}/comment-on-platform": {"comment_on_published_post"},
+        "POST /api/posts/{post_id}/stop-comment": {"cancel_scheduled"},
+        "POST /api/posts/{post_id}/stop-waiting": {"cancel_scheduled"},
         "POST /api/posts/{post_id}/delete-from-platform": {f"POST {V1}/posts/{{post_id}}/delete-from-network"},
         f"DELETE {V1}/scheduled-posts/{{scheduled_post_id}}": {f"POST {V1}/deliveries/{{scheduled_post_id}}/remove"},
     }),
@@ -241,7 +241,7 @@ NOT_AN_OPERATION: dict[str, str] = {
         "POST /api/accounts/x/callback", "POST /api/accounts/threads/callback",
         "POST /api/accounts/bluesky/auth-url", "POST /api/accounts/bluesky/callback",
         "POST /api/accounts/linkedin/callback", "POST /api/accounts/pinterest/callback",
-        "POST /api/accounts/discord/callback",
+        "POST /api/accounts/discord/callback", "POST /api/accounts/snapchat/callback",
         "/api/accounts/google_business", "/api/accounts/mastodon", "/api/accounts/meta",
         "/api/accounts/telegram", "/api/accounts/tiktok", "/api/accounts/youtube",
     ),
@@ -249,12 +249,6 @@ NOT_AN_OPERATION: dict[str, str] = {
         "Finishes a connect whose first analysis failed (the connect's own step); a later refresh is start_import.",
         "POST /api/accounts/x/retry-analysis", "POST /api/accounts/threads/retry-analysis",
         "POST /api/accounts/bluesky/retry-analysis",
-    ),
-    "POST /api/posts/{post_id}/tiktok/{account_id}/confirm": (
-        "TikTok's rules: the creator confirms each delivery in Postory's own signed-in web session, picking its "
-        "creator choices there (privacy, comments, duet, stitch, disclosure) from a fresh creator-info read. So "
-        "MCP and the API read no creator info and refuse those fields in network_settings (creator_preview): "
-        "schedule_draft answers the screen's preview_url."
     ),
     **_each(_PROVIDER, "/api/webhooks/stripe", "/webhooks/stripe", "/api/webhooks/sendgrid", "/webhooks/sendgrid",
             "/api/meta"),
@@ -301,7 +295,7 @@ NOT_AN_OPERATION: dict[str, str] = {
     f"{V1}/notifications": "The app's own notification bell (read, cleared); MCP and API clients get webhooks.",
     "POST /api/publish-tasks/failures/dismiss": "Hides the calendar's failure badge; the failed rows stay as they were.",
     **_each(_CHAT, "/api/sessions", "/api/chat-attachments", "/api/assistant", "/api/studio",
-            "POST /api/posts/customize", "POST /api/posts/from-session", "POST /api/posts/session-shadow",
+            "POST /api/posts/from-session", "POST /api/posts/session-shadow",
             "POST /api/showcase/{item_id}/use"),
 }
 
@@ -335,7 +329,7 @@ def _manual_write_routes(app) -> set[str]:
     return {
         f"{method} {route.path_format}"
         for route in app.routes
-        if isinstance(route, APIRoute) and id(route) not in public and not route.path_format.startswith(E2E)
+        if isinstance(route, APIRoute) and id(route) not in public
         for method in route.methods & WRITES
     }
 

@@ -104,7 +104,7 @@ function EditForm({ postId, delivery, busy, setBusy, onClose, onEdited }: EditFo
         onChange={(e) => setText(e.target.value)}
         disabled={busy}
         rows={8}
-        className="max-h-[50vh]"
+        className="max-h-[50dvh]"
         data-testid="platform-edit-text"
         aria-label={intl.formatMessage({ id: "posts.platform_edit.text_label", defaultMessage: "Post text" })}
       />

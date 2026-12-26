@@ -73,7 +73,7 @@ def dispatch_session_publish(
         from app.services.networks.registry import require_network_available
 
         require_network_available(current_user, "tiktok")
-        raise HTTPException(409, "Save a TikTok draft with media to review and confirm this delivery.")
+        raise HTTPException(409, "Save this post first: a TikTok post goes out with its video or photos.")
     supplied = data.parts or [data.text]
     from app.services.post_delivery_validation import validate_effective_parts
 

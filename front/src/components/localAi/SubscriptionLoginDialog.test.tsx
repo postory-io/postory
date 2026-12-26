@@ -1,11 +1,11 @@
 /** The app's sign-in to a local subscription: the link and code flows, and closing before the end. */
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/test/msw/base";
 import { captureRequests } from "@/test/msw/record";
 import { server } from "@/test/msw/server";
-import { screen, userEvent, waitFor } from "@/test/render";
+import { act, screen, userEvent, waitFor } from "@/test/render";
 import { renderWith } from "@/test/render/providers";
 
 import { closeSubscriptionLogin } from "@/lib/subscriptionLogin";
@@ -34,14 +34,24 @@ beforeEach(() => {
   );
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("subscription sign-in", () => {
   it("opens the provider's page, takes the code it gives and says who is logged in", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const requests = captureRequests();
     renderWith(<SubscriptionLoginDialog provider="claude" onClose={vi.fn()} />);
     expect(await screen.findByRole("link", { name: "Open sign-in page" })).toHaveAttribute("href", waiting.url);
-    await userEvent.type(screen.getByRole("textbox"), " abcd-1234 #state ");
-    await userEvent.click(screen.getByRole("button", { name: "Finish" }));
-    expect(await screen.findByText("Logged in as new@example.test.", undefined, { timeout: 4000 })).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox"), " abcd-1234 #state ");
+    await user.click(screen.getByRole("button", { name: "Finish" }));
+    // The next read of the sign-in is a poll away.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4000);
+    });
+    expect(await screen.findByText("Logged in as new@example.test.")).toBeInTheDocument();
     expect((await requests.matching("/login/code")).map((r) => r.jsonBody)).toEqual([{ code: "abcd-1234#state" }]);
   });
 

@@ -20,6 +20,10 @@ VIDEO_SEGMENT_BYTES = 8 * 1024 * 1024  # X's cap for a multipart segment
 VIDEO_SEGMENTS_AT_ONCE = 6
 #: A segment X or the network dropped is sent again alone, not the whole file.
 VIDEO_SEGMENT_ATTEMPTS = 3
+#: How many times a finalized video or GIF is asked whether X is done with it.
+STATUS_ROUNDS = 60
+#: STATUS answers in a row (429 or 5xx) that say nothing before the upload is given up.
+STATUS_MISSES = 3
 
 ReadRange = Callable[[int, int], Awaitable[bytes]]
 
@@ -153,7 +157,8 @@ async def _upload_ranges_to_x(
     """Chunked upload to the OAuth 2.0 v2 media endpoints.
 
     initialize → append (``segment_bytes`` each) → finalize → poll STATUS for video/gif.
-    Bearer auth. Returns the media id string to attach to ``POST /2/tweets``.
+    Bearer auth. Returns the media id string to attach to ``POST /2/tweets``, never
+    while X still processes it: a post with unfinished media is refused for good.
 
     Each step is its own sub-endpoint. The older ``command=INIT|APPEND|FINALIZE``
     form fields on ``POST /2/media/upload`` are rejected — that path is now the
@@ -211,18 +216,19 @@ async def _upload_ranges_to_x(
 
     # Poll STATUS while X transcodes video/gif (images finalize instantly, no info).
     processing_info = _media_processing_info(final_resp.json())
-    for _ in range(60):
-        if not processing_info:
-            break
-        state = processing_info.get("state")
+    misses = 0
+    for asked in range(STATUS_ROUNDS + 1):
+        state = processing_info.get("state") if processing_info else "succeeded"
         if state == "succeeded":
-            break
+            return media_id
         if state == "failed":
             error = (processing_info.get("error") or {}).get("message", "Unknown")
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=f"X media processing failed: {error}",
             )
+        if asked == STATUS_ROUNDS:
+            break
         await asyncio.sleep(processing_info.get("check_after_secs", 5))
         st_resp = await client.get(
             X_MEDIA_UPLOAD_URL,
@@ -231,10 +237,20 @@ async def _upload_ranges_to_x(
         )
         if st_resp.status_code == 200:
             processing_info = _media_processing_info(st_resp.json())
-        else:
-            break
+            misses = 0
+            continue
+        _raise_if_media_auth_error(st_resp, "STATUS")
+        misses += 1
+        if (st_resp.status_code == 429 or st_resp.status_code >= 500) and misses < STATUS_MISSES:
+            continue
+        logger.warning("X media STATUS failed (status=%d): %s", st_resp.status_code, st_resp.text[:500])
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Failed to check media processing (X status {st_resp.status_code}: {st_resp.text[:500]})",
+        )
 
-    return media_id
+    logger.warning("X media %s is still processing after %d checks", media_id, STATUS_ROUNDS)
+    raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="X is still processing the media")
 
 
 async def _upload_image_to_x(

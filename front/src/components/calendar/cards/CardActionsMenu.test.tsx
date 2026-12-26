@@ -16,9 +16,10 @@ import type { PlatformDelivery } from "@/services/platformDeletions";
 import type { CalendarPostItem } from "@/types/calendar";
 
 import { takePublishIntent } from "./publishIntent";
+import { PostPeek } from "../move/PostPeek";
 import { CardActionsMenu } from "./CardActionsMenu";
 
-const api = vi.hoisted(() => ({ getPlatformDeletions: vi.fn(), getReviewRequest: vi.fn() }));
+const api = vi.hoisted(() => ({ getPlatformDeletions: vi.fn(), getWaitingDeliveries: vi.fn(), stopWaiting: vi.fn(), getReviewRequest: vi.fn() }));
 vi.mock("@/services/postReview", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/postReview")>()),
   getReviewRequest: api.getReviewRequest,
@@ -26,6 +27,8 @@ vi.mock("@/services/postReview", async (importOriginal) => ({
 vi.mock("@/services/platformDeletions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/platformDeletions")>()),
   getPlatformDeletions: api.getPlatformDeletions,
+  getWaitingDeliveries: api.getWaitingDeliveries,
+  stopWaiting: api.stopWaiting,
 }));
 vi.mock("@/services/posts", () => ({ duplicatePost: vi.fn(), getPost: vi.fn() }));
 vi.mock("sonner", async () => (await import("@/test/fakes/toast")).sonnerMock());
@@ -34,6 +37,7 @@ beforeEach(() => {
   vi.mocked(getPost).mockResolvedValue(makePost());
   setNetworksCatalog(networksCatalog());
   api.getPlatformDeletions.mockReset();
+  api.getWaitingDeliveries.mockReset().mockResolvedValue([]);
   api.getReviewRequest.mockReset();
   api.getReviewRequest.mockResolvedValue(null);
 });
@@ -93,11 +97,49 @@ describe("Edit on the platform", () => {
     expect(screen.queryByTestId("card-menu-delete-platform")).toBeNull();
   });
 
-  test("a network that edits nothing reads no deliveries and offers no row", async () => {
-    menu(published({ socialConnectionPlatform: "x", socialConnectionUsername: "tester" }));
+  test("a network that edits nothing and takes no comment reads no deliveries and offers no row", async () => {
+    menu(published({ socialConnectionPlatform: "linkedin", socialConnectionUsername: "tester" }));
 
     await userEvent.click(screen.getByTestId("card-actions-trigger"));
     expect(screen.queryByTestId("card-menu-edit-platform")).toBeNull();
+    expect(api.getPlatformDeletions).not.toHaveBeenCalled();
+  });
+});
+
+describe("Add a comment under a live post", () => {
+  const x = (o: Partial<CalendarPostItem> = {}) => published({ socialConnectionPlatform: "x", socialConnectionUsername: "tester", ...o });
+  const xDelivery = (o: Partial<PlatformDelivery> = {}) => delivery({ platform: "x", edit_capability: "unsupported", comment_capability: "available", comment_limit: 280, ...o });
+
+  test("opens the dialog for the card's own account; the card counts its menu open until it closes", async () => {
+    api.getPlatformDeletions.mockResolvedValue([xDelivery(), xDelivery({ delivery_id: "another-card" })]);
+    const onOpenChange = vi.fn();
+    renderWithProviders(<CardActionsMenu item={x()} onOpen={vi.fn()} onLabelsChange={vi.fn()} onOpenChange={onOpenChange} />);
+    await userEvent.click(screen.getByTestId("card-actions-trigger"));
+    await userEvent.click(await screen.findByTestId("card-menu-add-comment"));
+
+    expect(await screen.findByTestId("add-comment-text")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(onOpenChange).toHaveBeenLastCalledWith(true);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+  });
+
+  test("a post part-way out takes one too", async () => {
+    api.getPlatformDeletions.mockResolvedValue([xDelivery({ status: "in_flight" })]);
+    menu(x({ status: "publishing", hasPlatformIds: undefined, nextPart: { at: "2026-12-25T12:00:00Z", published: 1, parts: 2 } }));
+    await userEvent.click(screen.getByTestId("card-actions-trigger"));
+    expect(await screen.findByTestId("card-menu-add-comment")).toHaveTextContent("Add a comment…");
+  });
+
+  test.each([
+    ["still to go out", { status: "pending", hasPlatformIds: undefined }],
+    ["deleted from its platform", { platformDeleted: true }],
+    ["a draft", { postStatus: "draft" }],
+  ] as [string, Partial<CalendarPostItem>][])("no row, no read: %s", async (_name, over) => {
+    menu(x(over));
+    await userEvent.click(screen.getByTestId("card-actions-trigger"));
+    expect(await screen.findByTestId("card-menu-open")).toBeInTheDocument();
+    expect(screen.queryByTestId("card-menu-add-comment")).toBeNull();
     expect(api.getPlatformDeletions).not.toHaveBeenCalled();
   });
 });
@@ -157,5 +199,38 @@ describe("Publish now on a scheduled card", () => {
 
     expect(await screen.findByText("Publish now?")).toBeInTheDocument();
     expect(screen.queryByTestId("client-review-confirm")).toBeNull();
+  });
+});
+
+describe("Stopping what still waits of a card going out", () => {
+  const waits = { delivery_id: "t1", connection_id: "c", network: "x", username: "tester", display_name: null, what: "part", published_parts: 1, next_part_at: null };
+
+  test("a Publish now's thread is stopped by its bare delivery id, and the feed reads again", async () => {
+    api.getWaitingDeliveries.mockResolvedValue([waits, { ...waits, delivery_id: "another-card" }]);
+    api.stopWaiting.mockResolvedValue({ stopped: [waits], sending: [] });
+    const onChanged = vi.fn();
+    const item = published({ id: "direct:t1", delivery: "direct", status: "publishing", hasPlatformIds: undefined, socialConnectionPlatform: "x" });
+    renderWithProviders(<CardActionsMenu item={item} onOpen={vi.fn()} onLabelsChange={vi.fn()} onChanged={onChanged} />);
+    await userEvent.click(screen.getByTestId("card-actions-trigger"));
+    await userEvent.click(await screen.findByTestId("card-menu-stop"));
+    await userEvent.click(screen.getByRole("button", { name: "Stop the rest" }));
+    expect(api.stopWaiting).toHaveBeenCalledWith(item.postId, ["t1"]);
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  });
+
+  test("the peek, a Week and Month row's only menu, offers it too", async () => {
+    api.getWaitingDeliveries.mockResolvedValue([waits]);
+    const onStop = vi.fn();
+    const item = published({ id: "direct:t1", delivery: "direct", status: "publishing", hasPlatformIds: undefined, socialConnectionPlatform: "x" });
+    const del = { kind: null, label: "", busy: false, start: vi.fn() };
+    renderWithProviders(<PostPeek item={item} onOpen={vi.fn()} onStop={onStop} onDuplicate={vi.fn()} duplicateBusy={false} del={del} />);
+    await userEvent.click(await screen.findByTestId("post-peek-stop"));
+    expect(onStop).toHaveBeenCalledWith(waits);
+  });
+
+  test("a card still to go out reads nothing that waits", async () => {
+    menu(published({ status: "pending" }));
+    await userEvent.click(screen.getByTestId("card-actions-trigger"));
+    expect(api.getWaitingDeliveries).not.toHaveBeenCalled();
   });
 });

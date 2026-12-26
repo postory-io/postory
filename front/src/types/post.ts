@@ -204,6 +204,8 @@ export interface PublishedDelivery {
   failureCode?: string | null
   /** A TikTok upload delivered to the creator's TikTok inbox: "Sent to your TikTok inbox", no link. */
   tiktokInbox?: boolean
+  /** A comment added to the live post, still to go out. */
+  nextPart?: NextPart
 }
 
 export interface Post {

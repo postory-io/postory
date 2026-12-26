@@ -76,9 +76,10 @@ def _said(state: Any, at: datetime, quote: Any, date_too: bool = True) -> bool:
     return any(abs(gap - n * unit) <= FROM_NOW_SLACK for n in numbers for unit in (1, 60))
 
 
-def own_slots(state: Any, target: Optional[tuple[str, dict]]) -> set[datetime]:
+def own_slots(state: Any, target: Optional[tuple[str, dict]], accounts: Optional[Iterable[str]] = None) -> set[datetime]:
     """The instants, in the chat's zone, the target post stands at now — a calendar line's, or the board post's
-    calendar rows (``SCHEDULE_LIST_KEY``) as BOARD ON THE CALENDAR shows them; an undated draft none."""
+    calendar rows (``SCHEDULE_LIST_KEY``) as BOARD ON THE CALENDAR shows them; an undated draft none. ``accounts``:
+    the accounts the op names — the times of its deliveries there alone, when it has any there."""
     from app.agents.graph.pipeline.schedule_ops import SCHEDULE_LIST_KEY, chat_zone
 
     if not target:
@@ -90,11 +91,14 @@ def own_slots(state: Any, target: Optional[tuple[str, dict]]) -> set[datetime]:
         draft_id = str(entry.get("saved_draft_id") or "")
         items = [i for i in state.get(SCHEDULE_LIST_KEY) or [] if draft_id and str(i.get("post_id")) == draft_id]
     zone, slots = chat_zone(state), set()
-    for item in items:
-        if item.get("undated") or not item.get("at"):
-            continue
+    # A line of deliveries at several times holds each one's own (``schedule_ops._acted_line``, ``post_finder``).
+    rows = [(d.get("connection_id") or item.get("connection_id"), d.get("at") or item.get("at"))
+            for item in items if not item.get("undated") for d in item.get("deliveries") or [item]]
+    named = {str(a) for a in accounts or ()}
+    rows = [r for r in rows if str(r[0]) in named] or rows
+    for _account, value in rows:
         try:
-            at = datetime.fromisoformat(str(item["at"]))
+            at = datetime.fromisoformat(str(value or ""))
         except ValueError:
             continue
         slots.add((at if at.tzinfo else at.replace(tzinfo=timezone.utc)).astimezone(zone))
@@ -111,7 +115,8 @@ def hour_named(state: Any, at_local: Any, at_quote: Any, hour_quote: Any = "", o
         at = datetime.fromisoformat(str(at_local or ""))
     except ValueError:
         return False
-    if _said(state, at, at_quote) or at.tzinfo is None and f"{at:%H:%M}" in set(own):
+    # The post's own hour, with no words for it, only when it has one: at two hours a day alone names neither.
+    if _said(state, at, at_quote) or at.tzinfo is None and set(own) == {f"{at:%H:%M}"}:
         return True
     if not str(hour_quote or "").strip() or not time_words_this_turn(state, hour_quote, asked_ok=True, chat_ok=True):
         return False

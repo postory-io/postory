@@ -8,6 +8,8 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import logging
+from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -15,7 +17,12 @@ import pytest
 from sqlalchemy import text
 
 from app.config import settings
-from app.models.tool_connector import ToolConnection, ToolConnectorCall, ToolConnectorEvent
+from app.models.tool_connector import (
+    ToolConnection,
+    ToolConnectorCall,
+    ToolConnectorEvent,
+    ToolConnectorOAuthClient,
+)
 from app.services.tool_connectors import oauth
 from app.services.tool_connectors.catalog import CATALOG
 from tests.factories import auth_headers, make_user
@@ -366,3 +373,123 @@ def test_advertised_urls_with_a_bad_port_are_refused_not_500(client, db, fake_re
               httpx.Response(200, json={"resource": MCP, "authorization_servers": ["https://as.example.com:bad"]}))
     response = _start(client, user, {"custom": {"url": MCP}})
     assert response.status_code == 422 and response.json()["code"] == "tool_connector_auth_unsupported"
+
+
+# --- a registration the server no longer knows -------------------------------------
+
+
+@pytest.fixture()
+def registrations(oauth_server):
+    """The client ids the server gave us, a new one each time."""
+    made: list[str] = []
+
+    def register(request):
+        made.append(f"client-{len(made) + 1}")
+        return httpx.Response(201, json={**json.loads(request.content), "client_id": made[-1]})
+
+    oauth_server.on("POST", "https://as.example.com/register", register)
+    return made
+
+
+def _complete(client, user, server):
+    query = _authorize(client, user, server)
+    return client.post(f"{API}/oauth/complete", headers=auth_headers(user),
+                       json={"code": "CODE", "state": query["state"], "iss": "https://as.example.com"})
+
+
+def _token_answers(server, status: int, body: dict) -> list[dict]:
+    asked: list[dict] = []
+
+    def token(request):
+        asked.append({k: v[0] for k, v in parse_qs(request.content.decode()).items()})
+        return httpx.Response(status, json=body)
+
+    server.on("POST", "https://as.example.com/token", token)
+    return asked
+
+
+def _cached(db) -> list[str]:
+    db.expire_all()
+    return [row.client_id for row in db.query(ToolConnectorOAuthClient).filter_by(issuer="https://as.example.com")]
+
+
+def _refresh_due(client, db, user):
+    row = db.query(ToolConnection).filter_by(user_id=user.id).one()
+    row.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+    db.commit()
+    return client.post(f"{API}/connections/{row.id}/refresh-tools", headers=auth_headers(user))
+
+
+def test_a_client_refused_at_a_refresh_is_registered_anew_and_old_connections_keep_theirs(
+    client, db, fake_redis, oauth_server, registrations
+):
+    user, other = make_user(db), make_user(db)
+    assert [_complete(client, u, oauth_server).status_code for u in (user, other)] == [200, 200]
+    assert registrations == ["client-1"]
+
+    _token_answers(oauth_server, 401, {"error": "invalid_client"})
+    assert _refresh_due(client, db, user).json()["code"] == "tool_connector_reconnect_needed"
+    assert _cached(db) == []
+    assert _authorize(client, user, oauth_server)["client_id"] == "client-2"
+
+    asked = _token_answers(oauth_server, 200, {"access_token": ACCESS, "refresh_token": REFRESH,
+                                               "token_type": "Bearer", "expires_in": 3600})
+    assert _refresh_due(client, db, other).status_code == 200
+    assert [(a["grant_type"], a["client_id"]) for a in asked] == [("refresh_token", "client-1")]
+
+
+@pytest.mark.parametrize("status,error,kept", [(401, "invalid_client", False), (400, "invalid_grant", True),
+                                               (400, "unauthorized_client", True)])
+def test_only_an_unknown_client_is_forgotten_at_the_code_exchange(
+    client, db, fake_redis, oauth_server, registrations, status, error, kept
+):
+    user = make_user(db)
+    _token_answers(oauth_server, status, {"error": error})
+    refused = _complete(client, user, oauth_server)
+    assert refused.json()["code"] == "tool_connector_token_exchange_failed"
+    assert _cached(db) == (["client-1"] if kept else [])
+    assert _authorize(client, user, oauth_server)["client_id"] == ("client-1" if kept else "client-2")
+
+
+@pytest.mark.parametrize("error,word", [("invalid_grant", "invalid_grant"), ("CODE", "other"), (["CODE"], "other")])
+def test_a_refusals_own_words_are_not_logged(
+    client, db, fake_redis, oauth_server, registrations, caplog, error, word
+):
+    user = make_user(db)
+    working = oauth_server.routes[("POST", "https://as.example.com/token")]
+    caplog.set_level(logging.INFO)
+    _token_answers(oauth_server, 400, {"error": error})
+    _complete(client, user, oauth_server)
+    oauth_server.on("POST", "https://as.example.com/token", working)
+    assert _complete(client, user, oauth_server).status_code == 200
+    _token_answers(oauth_server, 503, {"error": error})
+    _refresh_due(client, db, user)
+    said = [r.getMessage() for r in caplog.records if r.name.startswith("app.services.tool_connectors")]
+    assert f"Tool connector token exchange at as.example.com refused: 400 {word}" in said
+    assert f"Tool connector refresh at as.example.com answered 503 {word}" in said
+    assert not [line for line in said if "CODE" in line]
+
+
+def test_a_token_in_a_refusal_is_not_taken(client, db, fake_redis, oauth_server, registrations):
+    user = make_user(db)
+    _token_answers(oauth_server, 400, {"access_token": ACCESS, "token_type": "Bearer"})
+    assert _complete(client, user, oauth_server).json()["code"] == "tool_connector_token_exchange_failed"
+    assert db.query(ToolConnection).filter_by(user_id=user.id).count() == 0
+
+
+def test_an_old_registration_is_made_anew_or_kept_when_the_server_refuses(
+    client, db, fake_redis, oauth_server, registrations
+):
+    user = make_user(db)
+    _authorize(client, user, oauth_server)
+    row = db.query(ToolConnectorOAuthClient).filter_by(client_id="client-1").one()
+    row.created_at = datetime.now(timezone.utc) - oauth.CLIENT_MAX_AGE - timedelta(days=1)
+    db.commit()
+
+    register = oauth_server.routes[("POST", "https://as.example.com/register")]
+    oauth_server.on("POST", "https://as.example.com/register", httpx.Response(429))
+    assert _authorize(client, user, oauth_server)["client_id"] == "client-1"
+    oauth_server.on("POST", "https://as.example.com/register", register)
+    assert _authorize(client, user, oauth_server)["client_id"] == "client-2"
+    assert _cached(db) == ["client-2"]
+    assert _authorize(client, user, oauth_server)["client_id"] == "client-2" and len(registrations) == 2

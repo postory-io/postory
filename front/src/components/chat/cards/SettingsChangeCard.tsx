@@ -226,14 +226,14 @@ export function SettingsChangeCard({ card, disabled, onUndo }: SettingsChangeCar
             type="button"
             disabled={disabled}
             onClick={() => onUndo(card)}
-            className="text-xs text-spot-text hover:underline disabled:opacity-50"
+            className="tap-target text-xs text-spot-text hover:underline disabled:opacity-50"
           >
             {formatMessage({ id: "studio.setting_card.undo", defaultMessage: "Undo" })}
           </button>
         )}
         <Link
           href={settingsHref(setting)}
-          className="group/settings flex items-center gap-1 text-xs text-dim hover:text-ink"
+          className="tap-target group/settings flex items-center gap-1 text-xs text-dim hover:text-ink"
         >
           {setting.what === "media"
             ? formatMessage({ id: "studio.setting_card.open_media", defaultMessage: "Open Media" })

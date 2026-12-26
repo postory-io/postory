@@ -5,7 +5,7 @@ import { createPortal } from "react-dom"
 import { Check } from "lucide-react"
 
 import { GLASS_POPOVER } from "@/components/chat/composer/glass"
-import { caretOffset } from "@/components/mentions/mentionText"
+import { caretListSide, caretOffset } from "@/components/mentions/mentionText"
 import { cn } from "@/lib/utils"
 
 import type { TextQuery } from "./textMenuQuery"
@@ -33,13 +33,14 @@ export interface TextMenuProps<T extends { id: string }> {
 }
 
 const MENU_WIDTH = 320
-const MENU_ROOM = 300
+const MENU_HEIGHT = 288
 
 interface Placement {
   container: HTMLElement
   top: number
   left: number
   above: boolean
+  maxHeight: number
 }
 
 function placeAt(el: HTMLTextAreaElement, at: TextQuery): Placement {
@@ -55,11 +56,11 @@ function placeAt(el: HTMLTextAreaElement, at: TextQuery): Placement {
     : { top: -window.scrollY, left: -window.scrollX, width: document.documentElement.clientWidth }
   const scrollTop = dialog ? dialog.scrollTop : 0
   // The chat's composer sits at the bottom: the list opens above when there is no room under it.
-  const above = caretBottom + MENU_ROOM > window.innerHeight && caretTop > 160
+  const { above, maxHeight } = caretListSide(caretTop, caretBottom, MENU_HEIGHT)
   const width = Math.min(MENU_WIDTH, frame.width - 16)
   const left = Math.max(8, Math.min(box.left + caret.left - frame.left, frame.width - width - 8))
   const top = (above ? caretTop - 4 : caretBottom + 4) - frame.top + scrollTop
-  return { container, top, left, above }
+  return { container, top, left, above, maxHeight }
 }
 
 /**
@@ -208,10 +209,10 @@ export function TextMenu<T extends { id: string }>({
       role="listbox"
       data-testid={testId}
       aria-label={label}
-      style={{ top: placement.top, left: placement.left, width: `min(${MENU_WIDTH}px, calc(100vw - 16px))` }}
+      style={{ top: placement.top, left: placement.left, maxHeight: placement.maxHeight, width: `min(${MENU_WIDTH}px, calc(100vw - 16px))` }}
       className={cn(
         GLASS_POPOVER,
-        "absolute z-50 max-h-72 overflow-y-auto overscroll-contain p-1",
+        "absolute z-50 overflow-y-auto overscroll-contain p-1",
         placement.above && "-translate-y-full",
       )}
       // Keep the textarea focused: a click picks without blurring it.

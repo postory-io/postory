@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { toast } from "sonner";
 import { duplicatePost, getPost } from "@/services/posts";
@@ -8,16 +8,22 @@ import { ApiError } from "@/services/api";
 import { focusRunGuard, resolveFocusAction } from "@/components/post/postFocusResolution";
 import { postsListUrl } from "@/lib/postsListUrl";
 import type { Post } from "@/types/post";
+import { stripFocusParam as stripAddressFocus } from "../useCalendarFocus";
 import { listQueryOf, listTabOf, type DraftFilters } from "./useDraftFilters";
 import type { DraftsFeed } from "./useDraftsFeed";
+
+/** How long an opened post is kept in view after it is shown, and after each page that loads around it. */
+const FOLLOW_MS = 5_000;
 
 /** URL entry points reuse the existing focus policy and async run guard. */
 export function useDraftDeepLinks(filters: DraftFilters, feed: DraftsFeed) {
   const intl = useIntl();
   const { searchParams, statusParam, focusParam, repurposeParam, filterConnectionId, handleSelectFilterConnection } = filters;
-  const { posts, setPosts, isLoading, isRefetching, loadError, refreshRowsForPosts, isListLoadInFlight, listLoads } = feed;
+  const { posts, setPosts, isLoading, isRefetching, isLoadingMore, loadError, refreshRowsForPosts, isListLoadInFlight, listLoads } = feed;
   const [focusedPostId, setFocusedPostId] = useState<string | null>(null)
   const focusHandledRef = useRef<string | null>(null)
+  // A Retry after a failed read runs the same link again.
+  const [attempt, setAttempt] = useState(0)
   const focusTimerRef = useRef<number | null>(null)
   /** The post a focus deep-link resolved to, so a tab switch doesn't refetch it. */
   const resolvedFocusRef = useRef<{ id: string; post: Post } | null>(null)
@@ -33,12 +39,37 @@ export function useDraftDeepLinks(filters: DraftFilters, feed: DraftsFeed) {
     window.history.replaceState(null, "", postsListUrl(sp))
   }, [searchParams])
 
+  // A post past the first page is put in its own day, and the pages before that day then load above it: it is
+  // brought back to the middle after each, until the user scrolls or FOLLOW_MS passes with no page loading.
+  const followRef = useRef<{ id: string; until: number } | null>(null)
+  useLayoutEffect(() => {
+    if (!isLoadingMore) return
+    const follow = followRef.current
+    // However slow this page is, the post is still followed when it lands (the cleanup, before the effect below).
+    if (follow && Date.now() <= follow.until) follow.until = Infinity
+    return () => { if (followRef.current) followRef.current.until = Date.now() + FOLLOW_MS }
+  }, [isLoadingMore])
+  useLayoutEffect(() => {
+    const follow = followRef.current
+    if (!follow) return
+    if (Date.now() > follow.until) followRef.current = null
+    else document.getElementById(`post-${follow.id}`)?.scrollIntoView({ block: "center" })
+  }, [posts])
+  useEffect(() => {
+    const letGo = () => { followRef.current = null }
+    const own = ["wheel", "touchstart", "pointerdown", "keydown"] as const
+    own.forEach((name) => window.addEventListener(name, letGo, { passive: true, capture: true }))
+    return () => own.forEach((name) => window.removeEventListener(name, letGo, { capture: true }))
+  }, [])
+
   const pulsePost = useCallback((id: string) => {
     setFocusedPostId(id)
+    followRef.current = { id, until: Date.now() + FOLLOW_MS }
+    const pulledIn = resolvedFocusRef.current?.id === id
     if (focusTimerRef.current) window.clearTimeout(focusTimerRef.current)
     focusTimerRef.current = window.setTimeout(() => setFocusedPostId(null), 3000)
     requestAnimationFrame(() => {
-      document.getElementById(`post-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })
+      document.getElementById(`post-${id}`)?.scrollIntoView({ behavior: pulledIn ? "auto" : "smooth", block: "center" })
     })
   }, [])
 
@@ -85,8 +116,27 @@ export function useDraftDeepLinks(filters: DraftFilters, feed: DraftsFeed) {
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
           toast.error(intl.formatMessage({ id: "drafts.focus.not_found", defaultMessage: "That post no longer exists" }))
+          stripFocusParam()
+          return
         }
-        stripFocusParam()
+        if (cancelled) return
+        // Any other failure keeps the link in the address, handled: only Retry (or a reload) reads it again,
+        // never the next change of the list (as `useCalendarFocus`).
+        run.settle()
+        toast.error(intl.formatMessage({ id: "calendar.focus.load_failed", defaultMessage: "Couldn't open that post" }), {
+          duration: 10_000,
+          // Closed with no Retry: the link goes, so a second click on the same alert is a new one. Off the
+          // address as it is by then, not as this run read it.
+          onAutoClose: () => stripAddressFocus(id),
+          onDismiss: () => stripAddressFocus(id),
+          action: {
+            label: intl.formatMessage({ id: "calendar.load_error.retry", defaultMessage: "Retry" }),
+            onClick: () => {
+              focusHandledRef.current = null
+              setAttempt((n) => n + 1)
+            },
+          },
+        })
         return
       }
       resolvedFocusRef.current = { id, post: target }
@@ -147,6 +197,7 @@ export function useDraftDeepLinks(filters: DraftFilters, feed: DraftsFeed) {
     listLoads,
     setPosts,
     intl,
+    attempt,
   ])
 
   // Open the Create Post modal when arriving with ?new=1 (profile audit fix deep-links).

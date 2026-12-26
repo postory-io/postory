@@ -1,11 +1,10 @@
 """Web search tool: Exa search + Claude Haiku summarization."""
 
-import asyncio
 import logging
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from exa_py import Exa
+import httpx
 from google.adk.tools import ToolContext
 
 from app.agents.graph.pipeline.usage_state import add_external_api
@@ -15,6 +14,7 @@ from app.services.llm import get_llm_client
 logger = logging.getLogger(__name__)
 
 _SUMMARIZER_MODEL = "claude-haiku-5-5"
+_EXA_TIMEOUT_S = 25.0
 _NUM_RESULTS = 5
 _TEXT_CHAR_LIMIT = 2000
 # YouTube's pages are never read (its Developer Policies III.E.6).
@@ -42,11 +42,27 @@ def _format_results_for_llm(results) -> str:
     """Format Exa search results as numbered blocks for the summarizer."""
     lines = []
     for i, r in enumerate(results, 1):
-        title = getattr(r, "title", "") or ""
-        text = (getattr(r, "text", "") or "")[:_TEXT_CHAR_LIMIT]
-        url = getattr(r, "url", "") or ""
+        title = r.get("title") or ""
+        text = (r.get("text") or "")[:_TEXT_CHAR_LIMIT]
+        url = r.get("url") or ""
         lines.append(f"[{i}] {title}\nURL: {url}\n{text}")
     return "\n\n".join(lines)
+
+
+async def _exa_search(access: ai_access.Access, query: str) -> list[dict]:
+    """Exa's results for ``query``. Raises on an error status, a failed call and one Exa leaves unanswered."""
+    body = {
+        "query": query,
+        "numResults": _NUM_RESULTS,
+        "type": "auto",
+        "excludeDomains": list(_EXCLUDED_DOMAINS),
+        "contents": {"text": {"maxCharacters": _TEXT_CHAR_LIMIT}},
+    }
+    async with httpx.AsyncClient(timeout=_EXA_TIMEOUT_S) as client:
+        response = await client.post(f"{access.url}/search", json=body, headers={"x-api-key": access.key})
+    if response.status_code >= 400:
+        raise RuntimeError(f"Exa answered HTTP {response.status_code}: {response.text[:200]}")
+    return response.json().get("results") or []
 
 
 async def web_search_impl(query: str) -> dict:
@@ -70,24 +86,15 @@ async def web_search_impl(query: str) -> dict:
         return {"success": False, "error": "Web search not configured."}
 
     try:
-        exa = Exa(api_key=access.key, base_url=access.url)
-        search_response = await asyncio.to_thread(
-            exa.search_and_contents,
-            query,
-            num_results=_NUM_RESULTS,
-            text={"max_characters": _TEXT_CHAR_LIMIT},
-            type="auto",
-            exclude_domains=list(_EXCLUDED_DOMAINS),
-        )
-        results = list(getattr(search_response, "results", []) or [])
-        sources = [r.url for r in results if getattr(r, "url", None)]
+        results = await _exa_search(access, query)
+        sources = [r["url"] for r in results if r.get("url")]
         # Richer (url, title) pairs for the per-message "Sources" pill — kept
         # separate from `sources` (URL-only) which the result bubble + inline
         # [n] citation linkifier depend on, so their shape never changes.
         source_items = [
-            {"url": r.url, "title": (getattr(r, "title", "") or "")}
+            {"url": r["url"], "title": r.get("title") or ""}
             for r in results
-            if getattr(r, "url", None)
+            if r.get("url")
         ]
 
         if not results:
@@ -117,7 +124,7 @@ async def web_search_impl(query: str) -> dict:
             logger.warning("[TOOL:web_search] Empty summary from LLM")
             return {"success": False, "error": "Web search summary was empty."}
 
-        # Exa search_and_contents: ~$0.005 search + ~$0.001 per content result.
+        # Exa's search with contents: ~$0.005 search + ~$0.001 per content result.
         exa_cost_est = 0.005 + 0.001 * len(results)
         llm_cost = usage.get("cost") or 0.0
         total_est = exa_cost_est + llm_cost
@@ -138,7 +145,7 @@ async def web_search_impl(query: str) -> dict:
 
     except Exception as e:
         logger.exception(f"[TOOL:web_search] Failed for query: {query}")
-        return {"success": False, "error": f"Web search failed: {str(e)}"}
+        return {"success": False, "error": f"Web search failed: {str(e) or type(e).__name__}"}
 
 
 def no_search_line(engine: str) -> str:

@@ -5,7 +5,6 @@ export { CREDITS_SPENT_EVENT, notifyCreditsSpent };
 export interface ChannelPlanSummary {
   effective_limit: number | null;
   reason: string | null;
-  add_cost: number;
 }
 
 export type CreditBalance = number | "unlimited";
@@ -17,7 +16,7 @@ export interface CreditBalanceDetails {
 const USAGE = {
   enforcement_enabled: false,
   plan: { slug: "open", feature_flags: {} as Record<string, boolean> },
-  channels: { effective_limit: null, reason: "limit_bypassed", add_cost: 0 } as ChannelPlanSummary,
+  channels: { effective_limit: null, reason: "limit_bypassed" } as ChannelPlanSummary,
   metrics: {
     publish_credit_cost: 0,
     x_root_link_surcharge: 0,

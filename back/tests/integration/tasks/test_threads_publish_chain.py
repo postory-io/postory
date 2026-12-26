@@ -184,22 +184,8 @@ async def test_code_24_first_attempt_logs_no_warning(conn, db, mock_http, caplog
     )
 
 
-async def test_transient_publish_exhausts_at_four_attempts(conn, db, mock_http):
-    """Code 24 × 4 → 502 after exactly 4 attempts (never a 5th)."""
-    import httpx
-
-    _container(mock_http)
-    pub = _publish(mock_http)
-    pub.mock(side_effect=[httpx.Response(400, json=_code(24)) for _ in range(4)])
-
-    with pytest.raises(HTTPException) as exc:
-        await publish_to_threads(db, conn.user_id, "hi", conn.id)
-    assert exc.value.status_code == 502
-    assert pub.call_count == 4
-
-
 async def test_code_24_exhausted_logs_info_not_error(conn, db, mock_http, caplog):
-    """INFRA prod-watch 12-15: code 24 x4 raises the 502 the publisher retries, logged at INFO.
+    """I79, INFRA prod-watch 12-15: code 24 x4 (never a 5th) raises the 502 the publisher retries, logged at INFO.
 
     Its ERROR paged P1 (app-errors + product analytics) for a post the publisher's retry
     published 2 min later; the publisher's exhausted ERROR stays the alarm.
@@ -216,6 +202,7 @@ async def test_code_24_exhausted_logs_info_not_error(conn, db, mock_http, caplog
         with pytest.raises(HTTPException) as exc:
             await publish_to_threads(db, conn.user_id, "hi", conn.id)
     assert exc.value.status_code == 502
+    assert pub.call_count == 4
     assert "Failed to publish Threads post" in exc.value.detail
     ours = [r for r in caplog.records if r.name.startswith("app.services.connectors")]
     assert not [r for r in ours if r.levelno >= logging.WARNING]
@@ -223,30 +210,21 @@ async def test_code_24_exhausted_logs_info_not_error(conn, db, mock_http, caplog
 
 
 async def test_permanent_publish_error_still_logs_error(conn, db, mock_http, caplog):
-    """A non-transient publish refusal keeps its ERROR line (only code 24 dropped to INFO)."""
+    """A non-transient refusal fails after one attempt and keeps its ERROR line (only code 24 dropped to INFO)."""
     import logging
 
     _container(mock_http)
-    _publish(mock_http, response=_code(100), status_code=400)
+    pub = _publish(mock_http, response=_code(100), status_code=400)
 
     with caplog.at_level(logging.INFO, logger="app.services.connectors"):
-        with pytest.raises(HTTPException):
+        with pytest.raises(HTTPException) as exc:
             await publish_to_threads(db, conn.user_id, "hi", conn.id)
+    assert exc.value.status_code == 502
+    assert pub.call_count == 1
     assert any(
         r.levelno == logging.ERROR and "Failed to publish Threads post" in r.getMessage()
         for r in caplog.records
     )
-
-
-async def test_permanent_error_not_retried(conn, db, mock_http):
-    """A non-transient code 100 fails after a single attempt."""
-    _container(mock_http)
-    pub = _publish(mock_http, response=_code(100), status_code=400)
-
-    with pytest.raises(HTTPException) as exc:
-        await publish_to_threads(db, conn.user_id, "hi", conn.id)
-    assert exc.value.status_code == 502
-    assert pub.call_count == 1
 
 
 async def test_reply_permission_missing_raises_403(conn, db, mock_http):

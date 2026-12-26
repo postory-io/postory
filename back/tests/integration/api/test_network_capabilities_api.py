@@ -71,21 +71,26 @@ def test_a_comment_on_a_linkedin_only_post_is_refused_with_its_code(client, user
     assert db.query(Post).filter(Post.user_id == test_user.id).count() == 0
 
 
-def test_linkedins_own_comment_is_refused(client, user_token, test_user, db):
+def test_linkedins_own_comment_and_own_version_of_several_parts_are_refused(client, user_token, test_user, db):
     x, linkedin = _accounts(db, test_user)
-    resp = client.post(
-        "/api/posts",
-        json={
-            "content": "hello",
-            "social_connection_id": str(x.id),
-            "target_connection_ids": [str(x.id), str(linkedin.id)],
-            "connection_comment_overrides": {str(linkedin.id): "only for linkedin"},
-        },
-        headers=_h(user_token),
-    )
-    assert resp.status_code == 422, resp.text
-    assert resp.json()["code"] == "capability_unsupported"
-    assert resp.json()["connection_id"] == str(linkedin.id)
+    for own, status, code in (
+        ({"connection_comment_overrides": {str(linkedin.id): "only for linkedin"}}, 422, "capability_unsupported"),
+        ({"connection_parts_overrides": {str(linkedin.id): [{"content": "a"}, {"content": "b"}]}}, 400,
+         "multipart_unsupported"),
+    ):
+        resp = client.post(
+            "/api/posts",
+            json={
+                "content": "hello",
+                "social_connection_id": str(x.id),
+                "target_connection_ids": [str(x.id), str(linkedin.id)],
+                **own,
+            },
+            headers=_h(user_token),
+        )
+        assert resp.status_code == status, resp.text
+        assert resp.json()["code"] == code
+        assert resp.json()["connection_id"] == str(linkedin.id)
 
 
 def test_an_edit_leaving_a_commented_post_for_linkedin_alone_is_refused(client, user_token, test_user, db):
@@ -138,23 +143,6 @@ def test_shared_parts_are_saved_for_x_and_linkedin_but_not_for_linkedin_alone(
     assert alone.status_code == 400, alone.text
     assert alone.json()["code"] == "multipart_unsupported"
     assert alone.json()["network"] == "linkedin"
-
-
-def test_linkedins_own_version_of_several_parts_is_refused(client, user_token, test_user, db):
-    x, linkedin = _accounts(db, test_user)
-    resp = client.post(
-        "/api/posts",
-        json={
-            "content": "one",
-            "social_connection_id": str(x.id),
-            "target_connection_ids": [str(x.id), str(linkedin.id)],
-            "connection_parts_overrides": {str(linkedin.id): [{"content": "a"}, {"content": "b"}]},
-        },
-        headers=_h(user_token),
-    )
-    assert resp.status_code == 400, resp.text
-    assert resp.json()["code"] == "multipart_unsupported"
-    assert resp.json()["connection_id"] == str(linkedin.id)
 
 
 def test_linkedins_own_one_part_version_clears_the_gate(client, user_token, test_user, db):

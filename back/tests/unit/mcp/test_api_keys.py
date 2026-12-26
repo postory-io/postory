@@ -221,7 +221,7 @@ def test_web_routes_create_list_rotate_revoke(client, db):
 
 
 def test_a_keys_permissions_are_edited_on_the_same_key(client, db):
-    """A real user made three keys in ten hours to add one permission."""
+    """A missing permission is added to the same key; no new key is needed."""
     user = make_user(db)
     row, plaintext = _key(db, user, scopes=[SCOPE_DATA])
 

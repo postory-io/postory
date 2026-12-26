@@ -85,21 +85,12 @@ def _summary(deliveries: list) -> dict:
     priced = sum(prices) > 0
     if priced:
         out["total_credits"] = _credits(sum(prices))
-    if all(entry.get("approval_status") == "not_required" for entry in oks):
-        # An API key's publish: nothing to show first, nothing to wait for.
-        out["note"] = ("Each ok delivery has its own confirmation_token. Call publish_draft once per "
-                       "account, with that account's token.")
-        out["hint_id"] = "publish_each_account"
-        return out
     urls = any(entry.get("approval_url") for entry in oks)
+    # When to show them first is each delivery's own note (``chat_approval_text``).
     out["note"] = (
         "Each ok delivery has its own confirmation_token"
         + (" and its own approval_url for the user to open" if urls else "")
-        + ". publish_draft is called once per account, with "
-        "that account's token. The user sees every account's full text"
-        + (" and total_credits" if priced else "")
-        + " before a yes"
-        + ("." if urls else "; end your turn and publish only after their next message says yes.")
+        + ". Call publish_draft once per account, with that account's token."
     )
     out["hint_id"] = "publish_each_account"
     return out

@@ -259,9 +259,16 @@
   .pf-site .ad-menu summary .chev { flex: 0 0 auto; width: 16px; height: 16px; margin-left: auto; color: var(--dim); transition: transform .15s ease; }
   .pf-site .ad-menu[open] summary .chev { transform: rotate(180deg); }
   .pf-site .ad-menu .ad-nav {
-    max-height: 62vh; overflow-y: auto; padding: 12px 8px 14px; border-top: 1px solid var(--line);
+    max-height: 62dvh; overflow-y: auto; overscroll-behavior: contain; padding: 12px 8px 14px; border-top: 1px solid var(--line);
   }
+  /* a column's name stands over its cells, not in the middle of a table wider than the screen */
+  .pf-site .ad-table th:not(.num) { text-align: left; }
+  .pf-site .ad-sec > .ad-errlist { margin-top: 16px; }
 }
+/* the page is as wide as the menu above it */
+@media (max-width: 900px) { .pf-site .ad-page { grid-template-columns: minmax(0, 1fr); } }
+/* a finger's row in the menu */
+@media (pointer: coarse) { .pf-site .ad-nav a { padding-block: 11px; } }
 @media (max-width: 640px) {
   .pf-site .ad-content { padding: 20px 18px 64px; }
   .pf-site .ad-article { font-size: 15.5px; }
@@ -273,6 +280,14 @@
   .pf-site .ad-article pre { padding: 12px 14px 14px; font-size: 12.5px; }
   .pf-site .ad-pager { grid-template-columns: minmax(0, 1fr); }
   .pf-site .ad-pager .next { grid-column: auto; }
+  /* the small tables fit the screen: their names wrap, nothing is swiped */
+  .pf-site .ad-table:not(.fields) table { min-width: 0; }
+  .pf-site .ad-table:not(.fields) :is(td, th) { padding-inline: 10px; white-space: normal; }
+  .pf-site .ad-table:not(.fields) td.n { white-space: normal; }
+  .pf-site .ad-table .ad-scope { display: inline-block; margin: 1px 6px 1px 0; }
+  .pf-site .ad-table:has(.ad-codes) .w-20 { width: 3.5rem; }
+  .pf-site .ad-table .ad-codes { gap: 0 14px; }
+  .pf-site .ad-table .ad-codes a { display: block; padding-block: 5px; overflow-wrap: anywhere; }
   /* A parameter or field per row is a small card: name, place and type on a
      line, the description under them at full width — four columns at 390px
      left the description one letter wide. */

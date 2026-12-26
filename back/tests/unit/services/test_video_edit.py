@@ -127,6 +127,7 @@ def test_the_chat_line_says_what_will_be_made():
     from app.agents.graph.agent_v2.video_edit_adapters import clock, line
 
     assert clock(5) == "0:05" and clock(62.5) == "1:02.5"
+    assert clock(59.97) == "1:00" and clock(119.98) == "2:00"  # never "0:60"
     part = {"kind": "chat_video", "id": A, "seconds": 15}
     assert line([{**part, "n": 1}, {**part, "id": B, "n": 2}]).startswith("Joining Video 1 and Video 2 into one video")
     assert line([{**part, "n": 1, "start": 5, "end": 8}]).startswith("Trimming Video 1 to about 0:05–0:08")

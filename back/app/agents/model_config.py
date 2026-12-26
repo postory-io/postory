@@ -20,6 +20,7 @@ from typing import Optional
 import litellm
 from google.adk.models.lite_llm import LiteLlm
 
+from app.agents.gemini_direct import DIRECT_ROUTE_PREFIX, direct_gemini
 from app.agents.retrying_llm import RetryingLiteLlm
 from app.agents.route_args import (  # noqa: F401 — re-exported: the route arguments' old home
     ANTHROPIC_ROUTE_PREFIX, FAST_CACHE_TTL, OPENROUTER_MAX_OUTPUT_TOKENS, OPENROUTER_ROUTE_PREFIX,
@@ -59,6 +60,8 @@ _VALID_EFFORTS = {"none", "minimal", "low", "medium", "high", "xhigh", "max"}
 _CLAUDE_EFFORTS = {"low", "medium", "high", "xhigh", "max"}
 
 CLAUDE_PROVIDER = direct_routes.CLAUDE_PROVIDER
+#: A Google row is called on the Gemini API first, when its key is set (`gemini_direct`).
+GOOGLE_PROVIDER = "google"
 
 # Cached model configs loaded from DB, swapped whole on each load:
 # slug -> {"provider": ..., "api_name": ..., "reasoning_effort": ... | None}
@@ -70,8 +73,10 @@ _loaded_at = 0.0
 #: Rows are re-read after this: a model switched off leaves a turn worker within it.
 CONFIG_TTL_S = 60.0
 
-# Strong, enabled catalogue rows only. Order is shuffled for each failover.
-FAILOVER_MODEL_SLUGS = ("sonnet", "gemini-pro", "chatgpt")
+# The backups of a failed call: enabled catalogue rows, one of each provider, good writers at a
+# middle price, so a cheap model's outage is never paid at the dearest one's.
+# Order is shuffled for each failover.
+FAILOVER_MODEL_SLUGS = ("sonnet", "gemini-hydrogen", "terra")
 
 
 def _load_configs_from_db() -> None:
@@ -246,10 +251,11 @@ def _build_litellm_model(provider: str, api_name: str) -> str:
 
 
 def _route_ids(provider: str, api_name: str) -> set[str]:
-    """Every litellm id a row may run as: its OpenRouter id too when it is called elsewhere first."""
+    """Every route a row's answer may be stamped with: its OpenRouter id too when it is called elsewhere first."""
     if provider == local_ai.ROW_PROVIDER:
         return {_build_litellm_model(provider, api_name)}
-    return {_build_litellm_model(provider, api_name), openrouter_model(provider, api_name)}
+    ids = {_build_litellm_model(provider, api_name), openrouter_model(provider, api_name)}
+    return ids | {f"{DIRECT_ROUTE_PREFIX}{api_name}"} if provider == GOOGLE_PROVIDER else ids
 
 
 def _resolve_effort(slug: str, config: dict[str, str]) -> Optional[str]:
@@ -284,14 +290,16 @@ def _resolve_effort(slug: str, config: dict[str, str]) -> Optional[str]:
 
 def claude_model(
     api_name: str, effort: Optional[str], *, user_picked: bool = False, cache_ttl: Optional[str] = None,
-    timeout: Optional[float] = None, tier: Optional[str] = None,
+    timeout: Optional[float] = None, tier: Optional[str] = None, cls: type[RetryingLiteLlm] = RetryingLiteLlm,
+    failover: bool = True, same_twin: bool = False,
 ) -> RetryingLiteLlm:
     """A Claude model: a row's ``api_name`` (``claude-sonnet-5.6``) or a native id
     (``claude-haiku-5-5``, `fast_model`) at ``effort``.
 
     Built by `direct_routes.claude_model` where it has routes before OpenRouter
     (``user_picked``: the chat model a user picked, which they may treat apart from a
-    system-chosen agent); else on OpenRouter (``openrouter/anthropic/<id>``,
+    system-chosen agent; ``same_twin``: the agent that talks to the user keeps its Claude on
+    every route, picked or not); else on OpenRouter (``openrouter/anthropic/<id>``,
     `openrouter_claude_id`) with its effort as OpenRouter's ``extra_body.reasoning``, its
     system prompt cached by mark (``cache_ttl``). No ``temperature``/``top_p``/``top_k``
     and no forced ``tool_choice``: Claude Sonnet 5.5 and later answer those with a 400.
@@ -304,6 +312,7 @@ def claude_model(
         effort = None
     built = direct_routes.claude_model(
         api_name, effort, user_picked=user_picked, cache_ttl=cache_ttl, timeout=timeout, tier=tier,
+        cls=cls, failover=failover, same_twin=same_twin,
     )
     if built is not None:
         return built
@@ -313,46 +322,51 @@ def claude_model(
         args["timeout"] = timeout
     if effort is not None:
         args["extra_body"] = {"reasoning": {"effort": effort}}
-    return RetryingLiteLlm(model=route, tier=tier, **args)
-
-
-# The effort ladder, lowest first: ``effort_cap`` lowers a resolved effort along it.
-_EFFORT_LADDER = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
-# A writer's effort: Grok at its row's "medium" spent 60 s and 5,613 reasoning
-# tokens of 5,705 on a 208-char post; a post needs words, not a long think.
-WRITER_EFFORT_CAP = "low"
-
-
-def capped_effort(effort: Optional[str], cap: Optional[str]) -> Optional[str]:
-    """``effort`` lowered to ``cap`` on the ladder; as it is with no cap, no effort or one
-    already at or below it."""
-    if cap is None or effort is None or effort not in _EFFORT_LADDER:
-        return effort
-    return cap if _EFFORT_LADDER.index(effort) > _EFFORT_LADDER.index(cap) else effort
+    return cls(model=route, tier=tier, failover=failover, **args)
 
 
 def get_model_for_agent(
-    slug: str, *, effort: Optional[str] = None, user_picked: bool = True,
-    effort_cap: Optional[str] = None, tier: str = "writing",
-) -> LiteLlm:
+    slug: str, *, effort: Optional[str] = None, user_picked: bool = True, tier: str = "writing",
+    cls: type[RetryingLiteLlm] = RetryingLiteLlm, failover: bool = True, same_twin: bool = False,
+) -> RetryingLiteLlm:
     """The model of an agent built for ``slug`` (``_slug_model``), with its tier on a local
     subscription (``services/llm/local_ai``). There a subscription row's model answers on that
     subscription alone, and an API row a user picked or a request named stays on the API whatever
-    the turn's engine; an API row the system chose follows the turn's engine."""
+    the turn's engine; an API row the system chose follows the turn's engine. ``cls``, ``failover``
+    and ``same_twin`` (`claude_model`): how the model is built."""
     config = _get_config(slug)
     if config["provider"] == local_ai.ROW_PROVIDER:
-        return RetryingLiteLlm(model=_build_litellm_model(local_ai.ROW_PROVIDER, config["api_name"]),
-                               failover=False, tier=tier, engine=config["api_name"],
-                               writer=local_ai.writer_of(slug))
-    model = _slug_model(slug, config, effort=effort, user_picked=user_picked, effort_cap=effort_cap)
+        own = effort or config.get("reasoning_effort")
+        return cls(model=_build_litellm_model(local_ai.ROW_PROVIDER, config["api_name"]),
+                   **({"reasoning_effort": own} if own else {}), failover=False, tier=tier, engine=config["api_name"], writer=local_ai.writer_of(slug))
+    model = _slug_model(slug, config, effort=effort, user_picked=user_picked, cls=cls, failover=failover,
+                        same_twin=same_twin)
     model._tier = tier
     if user_picked and local_ai.enabled():
         model._engine = local_ai.API
     return model
 
 
+def default_model_slug() -> Optional[str]:
+    """The chat's default among the loaded rows (`chat_default.default_chat_model_slug`)."""
+    _ensure_configs()
+    return default_chat_model_slug(list(_model_configs))
+
+
+def chat_model_for(
+    slug: Optional[str], picked: bool = False, cls: type[RetryingLiteLlm] = RetryingLiteLlm,
+) -> RetryingLiteLlm:
+    """The model of an agent that talks to the user (chat_agent, the Post assistant, studio_reply): the
+    turn's own, the one its posts are written on, at its row's effort ("the picked model
+    should run everything"). ``slug`` None: the default. One conversation, one model: every route is the same
+    model, no backup row after them; ``picked`` as `get_model_for_agent`'s ``user_picked``."""
+    return get_model_for_agent(slug or default_model_slug() or "", user_picked=picked and bool(slug), tier="chat",
+                               cls=cls, failover=False, same_twin=True)
+
+
 def _slug_model(
-    slug: str, config: dict, *, effort: Optional[str], user_picked: bool, effort_cap: Optional[str],
+    slug: str, config: dict, *, effort: Optional[str], user_picked: bool, cls: type[RetryingLiteLlm],
+    failover: bool, same_twin: bool,
 ) -> RetryingLiteLlm:
     """Get the model configuration for an agent based on slug.
 
@@ -370,8 +384,7 @@ def _slug_model(
         effort: A Claude row's effort instead of the row's own (one agent's
             choice); other providers ignore it.
         user_picked: False for a row no user chose (see above).
-        effort_cap: The highest effort this agent's calls carry, on every provider
-            (the writers' ``WRITER_EFFORT_CAP``); a lower resolved effort stays.
+        cls, failover, same_twin: As `get_model_for_agent`'s.
 
     Returns:
         RetryingLiteLlm (a Claude row's from `claude_model`)
@@ -379,28 +392,30 @@ def _slug_model(
     provider = config["provider"]
     if provider == CLAUDE_PROVIDER:
         return claude_model(
-            config["api_name"], capped_effort(effort or _resolve_effort(slug, config), effort_cap),
-            user_picked=user_picked,
+            config["api_name"], effort or _resolve_effort(slug, config),
+            user_picked=user_picked, cls=cls, failover=failover, same_twin=same_twin,
         )
-    effort = capped_effort(_resolve_effort(slug, config), effort_cap)
+    effort = _resolve_effort(slug, config)
 
     litellm_model = _build_litellm_model(provider, config["api_name"])
-    route_args = _openrouter_args(litellm_model)
+    route_args = {**_openrouter_args(litellm_model), "failover": failover}
+    if provider == GOOGLE_PROVIDER:
+        route_args["direct"] = direct_gemini(effort or "low", config["api_name"])
     if effort is not None:
-        return RetryingLiteLlm(
+        return cls(
             model=litellm_model,
             extra_body={"reasoning": {"effort": effort}},
             **route_args,
         )
 
     if provider in _REASONING_ON_PROVIDERS:
-        return RetryingLiteLlm(
+        return cls(
             model=litellm_model,
             extra_body={"reasoning": {"enabled": True}},
             **route_args,
         )
 
-    return RetryingLiteLlm(model=litellm_model, **route_args)
+    return cls(model=litellm_model, **route_args)
 
 
 def failover_models(primary_model: str) -> list[LiteLlm]:

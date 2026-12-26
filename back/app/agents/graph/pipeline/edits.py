@@ -146,6 +146,16 @@ def _writer_slug_for_post(state: Any, post: dict[str, Any]) -> Optional[str]:
     return active[0] if active else None
 
 
+def _copy_acts(state: Any, writers: list[tuple[str, Optional[str]]]) -> dict[str, dict]:
+    """New copies as ``turn_credits`` prices them, ``[(key, the model that writes it)]``: each at its own writer's."""
+    picked = picked_model_slug(state)
+    acts: dict[str, dict] = {}
+    for key, slug in writers:
+        acts |= turn_credits.on_subscription(
+            turn_credits.post_acts([key], slug), slug, slug is not None and slug == picked)
+    return acts
+
+
 def _same_language(a: Optional[str], b: Optional[str]) -> bool:
     """Two language names that name the same language ("Spanish" / "spanish")."""
     a, b = clean_language(a), clean_language(b)
@@ -432,9 +442,9 @@ async def _run_edit_op(
             last_category = "wrong_shape"
             continue
 
-        if is_content_edit and not thread_parts and new_parts:
-            # A single post back as parts is joined and checked as one, never retried
-            # for its shape (GPT-6 Luna did it 5 times running, 11; post_runs as W3).
+        if not thread_parts and new_parts:
+            # A single post back as parts is joined and checked as one, never retried for its shape
+            # (GPT-6 Luna did it 5 times running, 11; post_runs as W3); a translation too.
             logger.info(f"[GRAPH:edit] op {index}: a single post came back as {len(new_parts)} parts: joined")
             content, new_parts = "\n\n".join(p.strip() for p in new_parts), None
 
@@ -539,7 +549,7 @@ async def _run_edit_op(
             if title_rules and title_copy(parsed):  # stored by refresh_edited_versions (edit_versions)
                 state[f"_pending_post:{new_post['id']}"] = {**new_post, **title_copy(parsed)}
             logger.info(f"[GRAPH:edit] translation created (op {index}): {new_post['id']}")
-            return {"success": True, "kind": "created", "post_id": new_post["id"], **shortfall_of(parsed)}
+            return {"success": True, "kind": "created", "post_id": new_post["id"], "writer": slug, **shortfall_of(parsed)}
 
         if not persist:
             return {"success": True, "kind": "written", "post_id": op.post_id, "parts": new_parts or [content]}
@@ -672,6 +682,24 @@ def _scope_to_selection(
     )
 
 
+def own_instructions(state: Any, operations: list[EditOperation], results: list[dict]) -> dict[str, str]:
+    """Each changed post's own instruction, by id (a translation's by its new post's), for its networks' versions:
+    "make post 1 shorter and end post 2 with …" told post 1's versions to end so too. {} for a message that asks one
+    edit alone, whose exact words the versions keep: one post, in no chat v2 batch of several actions."""
+    from app.agents.graph.agent_v2.apply_tool import BATCH_KEY
+    from app.agents.shared.constants import RUN_SCOPE_KEY
+
+    batch = state.get(BATCH_KEY) if state.get(RUN_SCOPE_KEY) else None
+    actions = (batch.get("actions") if isinstance(batch, dict) else None) or []
+    if len({op.post_id for op in operations}) < 2 and len(actions) < 2:
+        return {}
+    own: dict[str, list[str]] = {}
+    for op, result in zip(operations, results):
+        if result.get("kind") in ("updated", "created") and op.instruction.strip():
+            own.setdefault(str(result["post_id"]), []).append(op.instruction.strip())
+    return {post_id: "\n".join(dict.fromkeys(asked)) for post_id, asked in own.items()}
+
+
 async def edit_dispatch_node(ctx: Context, node_input: Any):
     """Execute an EditPlan: all operations in parallel."""
     quick_operations = _quick_translation_operations(ctx.state)
@@ -718,8 +746,10 @@ async def edit_dispatch_node(ctx: Context, node_input: Any):
     posts_now = ctx.state.get("posts") or []
     copies = [op for _index, op in runnable
               if op.op == "translate" and not _stamped_same_language(get_post_by_id(posts_now, op.post_id), op)]
-    hold = await turn_credits.reserve(turn_credits.on_subscription(
-        {f"writer:{uuid4().hex}": {"part": "posts"} for _op in copies}), chat=True)
+    writers = await asyncio.to_thread(lambda: [
+        (f"writer:{uuid4().hex}", _writer_slug_for_post(ctx.state, get_post_by_id(posts_now, op.post_id) or {}))
+        for op in copies])
+    hold = await turn_credits.reserve(_copy_acts(ctx.state, writers), chat=True)
     if isinstance(hold, turn_credits.Shortfall):
         return Event(output={"updated": 0, "created": 0, "failed": 0, "error": turn_credits.refusal_line(hold),
                              "error_code": turn_credits.CREDIT_LIMIT})
@@ -739,9 +769,9 @@ async def edit_dispatch_node(ctx: Context, node_input: Any):
             ctx.state, results, linked=any(op.edit_reach == "move" for op in planned),
             post_ids=[op.post_id for op in planned])
         if not refusal:
-            hold.settle(ctx.state, turn_credits.on_subscription({f"post:{r['post_id']}": {"part": "posts"}
-                                                                 for r in results if r.get("success")
-                                                                 and r.get("kind") == "created"}))
+            hold.settle(ctx.state, _copy_acts(ctx.state, [
+                (f"post:{r['post_id']}", r.get("writer")) for r in results
+                if r.get("success") and r.get("kind") == "created"]))
     finally:
         hold.release()
     if refusal:
@@ -752,7 +782,8 @@ async def edit_dispatch_node(ctx: Context, node_input: Any):
     from app.services.sessions.accounts import NETWORK_VERSIONS_KEY
 
     versions_before = int(ctx.state.get(NETWORK_VERSIONS_KEY) or 0)
-    version_notes = await refresh_edited_versions(ctx)  # the other networks follow the edit
+    version_notes = await refresh_edited_versions(  # the other networks follow the edit
+        ctx, instructions=own_instructions(ctx.state, planned, results))
     version_notes += await write_saved_drafts(ctx.state)  # a saved card's draft follows it (edit_drafts)
     version_notes = take_attach_notes(ctx.state) + version_notes  # chat photos it put on a post (post_photos)
     version_notes = take_added_account_notes(ctx.state) + version_notes  # "and for Bluesky too"

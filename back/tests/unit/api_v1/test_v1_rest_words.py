@@ -63,7 +63,9 @@ def _tool_words() -> re.Pattern:
     )
 
 
-def _trees() -> dict[str, ast.Module]:
+@pytest.fixture(scope="module")
+def trees() -> dict[str, ast.Module]:
+    """``app/`` parsed once for the scans of this file."""
     return {str(source_path(p).relative_to("app")): ast.parse(p.read_text(encoding="utf-8")) for p in source_files()}
 
 
@@ -156,9 +158,8 @@ def _ids_in(scope) -> set:
     return found
 
 
-def _unmarked() -> list[str]:
+def _unmarked(trees) -> list[str]:
     words = _tool_words()
-    trees = _trees()
     consts = _constants(trees)
     out = []
     for rel, tree in trees.items():
@@ -206,8 +207,8 @@ def _unmarked() -> list[str]:
     return sorted(set(out))
 
 
-def test_no_sentence_on_a_rest_path_names_an_mcp_tool_without_an_id():
-    assert _unmarked() == []
+def test_no_sentence_on_a_rest_path_names_an_mcp_tool_without_an_id(trees):
+    assert _unmarked(trees) == []
 
 
 def test_no_rest_sentence_names_an_mcp_tool():
@@ -217,7 +218,7 @@ def test_no_rest_sentence_names_an_mcp_tool():
             assert not words.search(text), (key, text)
 
 
-def test_every_next_tool_has_a_rest_route():
+def test_every_next_tool_has_a_rest_route(trees):
     """An answer's ``"next": "<tool>"`` is a route on REST (``REST_NEXT``):
     ``POST /api/v1/imports`` once answered ``next: get_import_run``."""
     from app.api.v1_rest_text import REST_NEXT, rest_text
@@ -226,7 +227,7 @@ def test_every_next_tool_has_a_rest_route():
     from app.mcp.registry import TOOL_MANIFEST
 
     nexts = set()
-    for rel, tree in _trees().items():
+    for rel, tree in trees.items():
         if rel.startswith(SKIP_PREFIXES):
             continue
         for node in ast.walk(tree):
@@ -268,9 +269,9 @@ def _id_values(node) -> list:
     return []
 
 
-def test_every_id_set_in_app_has_a_rest_sentence():
+def test_every_id_set_in_app_has_a_rest_sentence(trees):
     found = set()
-    for tree in _trees().values():
+    for tree in trees.values():
         for node in ast.walk(tree):
             if isinstance(node, ast.keyword) and node.arg in ID_KEYS:
                 found.update(_id_values(node.value))

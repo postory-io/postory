@@ -1,6 +1,9 @@
 "use client";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useIntl } from "react-intl";
+import { toast } from "sonner";
 import type { AddPostSlot } from "@/components/calendar/addPostSlot";
+import { ApiError } from "@/services/api";
 import { getPost } from "@/services/posts";
 import { listScheduledPosts } from "@/services/scheduled-posts";
 import type { Post } from "@/types/post";
@@ -44,6 +47,12 @@ export interface CalendarPostComposerState {
   setEditOpen: (open: boolean) => void;
 }
 
+type LoadIntoEditor = (
+  postId: string,
+  opts: { scheduledAt?: string | null; connectionId?: string | null } | undefined,
+  publishNow: boolean,
+) => Promise<void>;
+
 // Local ISO datetime from a slot's date + (optional) time. No time → noon, a
 // sane visible default the schedule section can override.
 function slotToIso(date: string, time: string | null): string {
@@ -60,7 +69,11 @@ function slotToIso(date: string, time: string | null): string {
  */
 export function useCalendarPostComposer(args: {
   filterConnectionId: string | null;
+  /** A clicked post no longer exists: the calendar reads its cards again. */
+  onPostGone: () => void;
 }): CalendarPostComposerState {
+  const intl = useIntl();
+  const { onPostGone } = args;
   const [composeOpen, setComposeOpenRaw] = useState(false);
   const [composeScheduledAt, setComposeScheduledAt] = useState<string | null>(null);
   // A free slot's one account, for this open only: the composer preselects it
@@ -84,21 +97,28 @@ export function useCalendarPostComposer(args: {
   const [editOpen, setEditOpenRaw] = useState(false);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
+  // "Couldn't open that post": its Retry would open over whatever opened since, so an opening takes it away.
+  const failedToastRef = useRef<string | number | null>(null);
+  const dismissFailedToast = useCallback(() => {
+    if (failedToastRef.current !== null) toast.dismiss(failedToastRef.current);
+    failedToastRef.current = null;
+  }, []);
+  useEffect(() => dismissFailedToast, [dismissFailedToast]);
+
   const openComposePost = useCallback((date?: string, time?: string | null, slot?: AddPostSlot) => {
     setComposeScheduledAt(slot ? slot.at : date ? slotToIso(date, time ?? null) : null);
     setSlotConnectionId(slot?.connectionIds.length === 1 ? slot.connectionIds[0] : null);
+    dismissFailedToast();
     setComposeOpenRaw(true);
-  }, []);
+  }, [dismissFailedToast]);
 
-  const openEditPostById = useCallback(
-    async (
-      postId: string,
-      opts?: { scheduledAt?: string | null; connectionId?: string | null },
-    ) => {
+  const retryRef = useRef<LoadIntoEditor | null>(null);
+  const loadIntoEditor = useCallback<LoadIntoEditor>(
+    async (postId, opts, publishNow) => {
+      dismissFailedToast();
       // Close the create modal + picker defensively (rapid-click race) before editing.
       setComposeOpenRaw(false);
       setPickerOpenRaw(false);
-      const publishNow = takePublishIntent(postId);
       setLoadingDetail(true);
       try {
         const [post, siblings] = await Promise.all([
@@ -122,12 +142,38 @@ export function useCalendarPostComposer(args: {
         setDetailPublishNow(publishNow);
         setEditOpenRaw(true);
       } catch (err) {
+        if (err instanceof ApiError && err.status === 404) {
+          toast.error(intl.formatMessage({ id: "drafts.focus.not_found", defaultMessage: "That post no longer exists" }));
+          onPostGone();
+          return;
+        }
         console.error("Failed to load post for editing:", err);
+        failedToastRef.current = toast.error(
+          intl.formatMessage({ id: "calendar.focus.load_failed", defaultMessage: "Couldn't open that post" }),
+          {
+            // Long enough to reach for its Retry: the slot picked for the post is in it.
+            duration: 10_000,
+            action: {
+              label: intl.formatMessage({ id: "calendar.load_error.retry", defaultMessage: "Retry" }),
+              onClick: () => { void retryRef.current?.(postId, opts, publishNow); },
+            },
+          },
+        );
       } finally {
         setLoadingDetail(false);
       }
     },
-    [],
+    [dismissFailedToast, intl, onPostGone],
+  );
+  useEffect(() => { retryRef.current = loadIntoEditor; }, [loadIntoEditor]);
+
+  const openEditPostById = useCallback(
+    (
+      postId: string,
+      opts?: { scheduledAt?: string | null; connectionId?: string | null },
+      // The mark is read once, by the first try: a Retry carries it.
+    ) => loadIntoEditor(postId, opts, takePublishIntent(postId)),
+    [loadIntoEditor],
   );
 
   // From the compose modal's "Pick existing post" button: remember the clicked
@@ -135,11 +181,12 @@ export function useCalendarPostComposer(args: {
   const openPickExistingPost = useCallback(() => {
     pickerScheduledAtRef.current = composeScheduledAt;
     pickerConnectionIdRef.current = slotConnectionId;
+    dismissFailedToast();
     setComposeOpenRaw(false);
     setComposeScheduledAt(null);
     setSlotConnectionId(null);
     setPickerOpenRaw(true);
-  }, [composeScheduledAt, slotConnectionId]);
+  }, [composeScheduledAt, slotConnectionId, dismissFailedToast]);
 
   // Picker selection: load the chosen post into the schedule (edit) modal,
   // seeding the slot remembered when the picker was opened.

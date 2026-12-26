@@ -4,7 +4,7 @@
    status edge. Presentation only. */
 
 .mc-ground {
-  min-height: 100vh; background-color: var(--bg); color: var(--ink);
+  min-height: 100vh; min-height: 100dvh; background-color: var(--bg); color: var(--ink);
   background-image:
     radial-gradient(48% 38% at 10% 0%, color-mix(in srgb, var(--aurora-1) 22%, transparent), transparent 72%),
     radial-gradient(40% 32% at 50% -6%, color-mix(in srgb, var(--aurora-5) 30%, transparent), transparent 74%),
@@ -29,6 +29,13 @@
 .mc-actions {
   position: sticky; bottom: 0; display: flex; gap: 12px; margin: 0 -22px -24px; padding: 14px 22px 16px;
   border-top: 1px solid var(--line); background: var(--card);
+}
+@media (max-width: 1023px) {
+  .mc-note + .mc-perms { margin-top: 16px; } /* .mc-note's own margin beats the column's gap */
+}
+@media (max-height: 500px) {
+  .mc-ground { padding-block: 12px; } /* a phone on its side: Allow and Deny whole in view */
+  .mc-ground > a { margin-bottom: 12px; }
 }
 .mc-fine { color: var(--faint); font-size: 12.5px; line-height: 1.7; }
 .mc-link { color: var(--spot-text); font-size: 13.5px; font-weight: 600; text-decoration: none; }

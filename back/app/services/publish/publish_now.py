@@ -97,10 +97,6 @@ def publish_now(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot publish; status changed",
         )
-    if sp.social_connection and sp.social_connection.platform == "tiktok":
-        from app.services.publish.tiktok_consent import preview_required
-
-        raise preview_required(current_user, sp.post_id, sp.social_connection)
     # Everything a real publish checks — account health, content, media, credits,
     # and a delivery already claimed for this (post, account) in `publish_tasks`
     # — runs BEFORE the row is claimed, so the composer refuses instead of

@@ -215,7 +215,7 @@ REFUSAL_LINES = {
                      "again.",
     "frame_not_supported": "This model can't end on a photo: send one photo, or pick a model that takes an end frame.",
     "too_many_frames": "A video takes at most two photos: the first starts it, the second ends it.",
-    "rate_limited": "You've started a lot of videos just now. Try again in a few minutes.",
+    "rate_limited": "You've edited a lot of videos just now. Try again in a few minutes.",
     "too_many_running": "A few videos are still being made. Try again when one is ready.",
     "video_target_unavailable": "That post is no longer in this chat, so no video was started.",
     # Seedance drops references beside a frame, so the two never go together.
@@ -243,6 +243,8 @@ REFUSAL_LINES = {
     "too_many_references": "A video can follow at most 3 reference videos.",
     "reference_not_supported": "This model can't follow a reference video: pick a Seedance model.",
     "continue_not_supported": "This model can't continue a video: pick another model.",
+    "media_rules": "This post can't take this video with what is already on it. I can put it in place of the video "
+                   "there, or make it in the chat.",
     # Recreate in 1080p: nothing started.
     "upscale_not_needed": "That video is 1080p already.",
     "upscale_too_long": "That video is too long for this upscaler, even split into parts: ask for another one, or have me cut "
@@ -281,7 +283,7 @@ def refusal_code(exc: BaseException) -> str:
 
 
 def retry_at(exc: BaseException) -> Optional[str]:
-    """When an hourly limit's refusal (``retry_after`` seconds) lets the next video start, as an ISO time."""
+    """When a video edit's hourly limit (``videos.edit``; ``retry_after`` seconds) lets the next one start, as ISO."""
     wait = (getattr(exc, "fields", None) or {}).get("retry_after")
     if not isinstance(wait, (int, float)) or wait <= 0:
         return None
@@ -292,7 +294,7 @@ def refusal_line(code: str, card: dict) -> str:
     free = (card["video"].get("generation") or {}).get("retry_at") if code == "rate_limited" else None
     if free:
         minutes = max(1, math.ceil((datetime.fromisoformat(free) - datetime.now(timezone.utc)).total_seconds() / 60))
-        return ("You've reached the hourly limit on videos. The next one can start in about "
+        return ("You've reached the hourly limit on video edits. The next one can start in about "
                 f"{minutes} minute{'' if minutes == 1 else 's'}.")
     if code == "credit_limit":
         return f"You don't have enough credits for this video: it costs up to {card['video']['price_credits']} credits."
@@ -326,7 +328,7 @@ def generation(row: VideoGeneration) -> dict:
 
 def failed(code: str, card: dict, retry: Optional[str] = None) -> dict:
     """The card's ``video.generation`` for a start refused before any row: failed with its code, nothing charged;
-    ``retry``: when an hourly limit lets the next one start (:func:`retry_at`)."""
+    ``retry``: when the edits' hourly limit lets the next one start (:func:`retry_at`)."""
     return {"id": "", "status": "failed", "error_code": code,
             "price_credits": float(card["video"]["price_credits"]), "credits_charged": 0.0,
             **({"retry_at": retry} if retry else {})}
@@ -528,6 +530,9 @@ def confirm_card(db: Session, user, card: dict, *, session_id: str, words: str, 
             sound=video.get("sound"), start_ref=ref(video.get("start_frame")), end_ref=ref(video.get("end_frame")),
             target="post" if post_id is not None else "chat", post_id=post_id,
             session_id=None if post_id is not None else session_id, skill_ids=skill_ids,
+            # The post's video it takes the place of: without it the post had no room for a second one.
+            replace_media_id=(uuid.UUID(str(video["replace_media_id"]))
+                              if post_id is not None and video.get("replace_media_id") else None),
             reference_videos=list(video.get("reference_videos") or ()),
             reference_photos=[ref(f) for f in video.get("reference_photos") or ()],
             reference_audios=[ref(a) for a in video.get("reference_audios") or ()],
@@ -639,6 +644,8 @@ def offer(db: Session, user, session_id: str, state: dict, video, *, prompt: str
             "start_frame": start, "end_frame": end,
             "target": "post" if post_id is not None else "chat",
             "post_id": str(post_id) if post_id is not None else None, "session_post_id": session_post_id,
+            **({"replace_media_id": str(video.replace_media_id)}
+               if post_id is not None and video.replace_media_id else {}),
         },
     }
     confirm_card(db, user, card, session_id=session_id, words=words, post_id=post_id, skill_ids=skill_ids,

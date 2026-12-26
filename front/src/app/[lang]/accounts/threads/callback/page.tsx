@@ -74,6 +74,12 @@ function ThreadsCallbackInner() {
       const { entryPoint, returnPath } = leave();
 
       if (error) {
+        // As the connect modal reports it: the backend never sees a denial.
+        captureWhenReady("oauth_connect_failed", {
+          platform: "threads",
+          entry_point: entryPoint,
+          reason: "denied",
+        });
         queueMicrotask(() => setStatus("error"));
         toast.error(intl.formatMessage(CONNECT_TOASTS.denied));
         router.replace(returnPath);
@@ -82,6 +88,11 @@ function ThreadsCallbackInner() {
 
       // (A code without `state` was refused above; this narrows it.)
       if (!code || !state) {
+        captureWhenReady("oauth_connect_failed", {
+          platform: "threads",
+          entry_point: entryPoint,
+          reason: "no_callback_data",
+        });
         queueMicrotask(() => setStatus("error"));
         toast.error(intl.formatMessage({ id: "accounts.linkedin_callback.no_code", defaultMessage: "No authorization code received" }));
         router.replace(returnPath);
@@ -109,9 +120,9 @@ function ThreadsCallbackInner() {
       }
 
       connectThreads(code, state, entryPoint)
-        .then(() => {
+        .then((connection) => {
           // social_account_connected is fired server-side from POST /accounts/threads/callback.
-          broadcastOAuthDone(payload.type, nonce);
+          broadcastOAuthDone(payload.type, nonce, connection.id);
           toast.success(intl.formatMessage({ id: "accounts.threads_callback.connected", defaultMessage: "Threads connected! Analyzing your posts..." }));
           router.replace(returnPath);
         })

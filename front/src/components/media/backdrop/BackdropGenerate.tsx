@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type RefObject } from "react"
 import { ImagePlus, Loader2 } from "lucide-react"
 import { useIntl } from "react-intl"
 
@@ -23,17 +23,21 @@ export interface MadeBackground {
 const asBackground = (words: string) =>
   `A clean abstract background to place a screenshot on: ${words}. Soft and uncluttered, edge to edge. No text, no letters, no logos, no devices, no frames, no people.`
 
-/** One line of words and Generate, over the Brand backgrounds: the image made is the chosen background. */
-export function BackdropGenerate({ ai, onMade }: {
+/**
+ * One line of words and Generate, over the Brand backgrounds: the image made is the chosen background. `askedRef` (the
+ * words sent) and `handedRef` (the image already chosen) are kept beside `ai`, which outlives this line: closed while an
+ * image is drawn or shown again after it, each image is handed over once, under its own words.
+ */
+export function BackdropGenerate({ ai, askedRef, handedRef, onMade }: {
   ai: ReturnType<typeof useAiImageGeneration>
+  askedRef: RefObject<string>
+  handedRef: RefObject<string | null>
   onMade: (made: MadeBackground) => void
 }) {
   const intl = useIntl()
   const { formatMessage } = intl
   const field = useRef<HTMLInputElement>(null)
   const [words, setWords] = useState("")
-  const asked = useRef("")
-  const handed = useRef<string | null>(null)
   const { models, phase, start, recheck } = ai
   const last = readLastPick().model
   const model = models?.models.find((item) => item.id === last) ?? models?.models.find((item) => item.id === models.default_model) ?? models?.models[0] ?? null
@@ -44,17 +48,17 @@ export function BackdropGenerate({ ai, onMade }: {
   useEffect(() => { field.current?.focus() }, [])
 
   useEffect(() => {
-    if (phase.kind !== "done" || handed.current === phase.generation.id) return
+    if (phase.kind !== "done" || handedRef.current === phase.generation.id) return
     const { id, asset_id: assetId, asset_url: url } = phase.generation
     if (!assetId || !url) return
-    handed.current = id
-    onMade({ id: assetId, url, words: asked.current })
-  }, [phase, onMade])
+    handedRef.current = id
+    onMade({ id: assetId, url, words: askedRef.current })
+  }, [phase, onMade, askedRef, handedRef])
 
   const submit = () => {
     const text = words.trim()
     if (!text || !model || !models || working) return
-    asked.current = text
+    askedRef.current = text
     // Its failure is in `phase`; the plan's own dialog says a limit.
     void start({
       prompt: asBackground(text), model: model.id, source: "backdrop",

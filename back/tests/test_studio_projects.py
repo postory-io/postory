@@ -58,12 +58,6 @@ def test_chat_list_search_and_cursor_pagination(client, user, as_user, second_us
     assert [item["id"] for item in paged.json()["projects"]] == [ids[1], ids[0]]
 
 
-def test_the_formatter_routes_are_gone(client, as_user):
-    assert client.post("/api/studio/formatter-projects", headers=as_user, json={"content": "x"}).status_code in (404, 405)
-    assert client.get("/api/studio/formatter-projects/00000000-0000-4000-8000-000000000000",
-                      headers=as_user).status_code in (404, 405)
-
-
 def test_ai_project_rename_is_owner_scoped(client, fake_adk, fake_redis, user, as_user, second_user):
     session_id = fake_adk.seed(
         user.id,

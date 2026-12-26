@@ -7,6 +7,7 @@ exercised. ``no_backoff`` swaps the real ``asyncio.sleep`` backoff for a recorde
 so the retry schedule is asserted instead of slept through.
 """
 
+import httpx
 import pytest
 
 from app.config import settings
@@ -121,6 +122,62 @@ async def test_complete_raises_after_exhausting_retries(mock_http, monkeypatch):
     assert "503" in str(exc.value)
     assert route.call_count == 3
     assert attempts == [0, 1, 2]
+
+
+def _failed_200(code=None, **choice) -> httpx.Response:
+    """OpenRouter's 200 whose body holds the provider's failure: for the whole call, or for its one choice."""
+    error = {"message": "The model is at capacity", **({} if code is None else {"code": code})}
+    return httpx.Response(200, json={"choices": [{**choice, "error": error}]} if choice else {"error": error})
+
+
+@pytest.mark.parametrize("failed", [
+    _failed_200(503), _failed_200("429"), _failed_200(), _failed_200("overloaded"),
+    _failed_200(502, finish_reason="error", message={"content": "Half an ans"}),
+    httpx.Response(200, text="<html>upstream</html>"), httpx.Response(200, json={"choices": []}),
+    httpx.Response(200, json=[]),
+], ids=["503", "429 as text", "no code", "a word for a code", "in the choice", "not JSON", "no choice", "a list"])
+async def test_a_failure_inside_a_200_is_tried_again(mock_http, monkeypatch, failed):
+    attempts, counted = no_backoff(monkeypatch), []
+    monkeypatch.setattr("app.services.llm.openrouter.track_llm_call", lambda **kw: counted.append(kw))
+    route = mock_openrouter_chat(mock_http, failed, openrouter_response({"niche": "Founder"}))
+
+    out = await build_client(max_retries=2).complete(prompt="x", purpose="in_body_test")
+
+    assert out == {"niche": "Founder"}
+    assert (route.call_count, attempts, len(counted)) == (2, [0], 1)  # a failed try is no served call
+
+
+async def test_a_failure_inside_every_200_is_an_openrouter_error(mock_http, monkeypatch):
+    attempts = no_backoff(monkeypatch)
+    route = mock_openrouter_chat(mock_http, _failed_200(503), repeat_last=True)
+
+    with pytest.raises(OpenRouterError) as exc:
+        await build_client(max_retries=2).complete(prompt="x", purpose="in_body_test")
+
+    assert "at capacity" in str(exc.value)
+    assert (route.call_count, attempts) == (3, [0, 1, 2])
+
+
+async def test_a_refusal_inside_a_200_is_final(mock_http, monkeypatch):
+    attempts = no_backoff(monkeypatch)
+    route = mock_openrouter_chat(mock_http, _failed_200(402))
+
+    with pytest.raises(OpenRouterError) as exc:
+        await build_client(max_retries=2).complete(prompt="x", purpose="in_body_test")
+
+    assert (exc.value.status, route.call_count, attempts) == (402, 1, [])
+
+
+async def test_an_empty_answer_with_no_error_is_not_paid_for_again(mock_http, monkeypatch):
+    """A token cap or a refusal answers the same way each time."""
+    no_backoff(monkeypatch)
+    route = mock_openrouter_chat(mock_http, httpx.Response(200, json={
+        "choices": [{"message": {"content": None}, "finish_reason": "length"}], "usage": None}))
+
+    with pytest.raises(OpenRouterError):
+        await build_client(max_retries=2).complete(prompt="x", purpose="in_body_test")
+
+    assert route.call_count == 1
 
 
 async def test_complete_returns_non_dict_payload_when_schemad_retries_exhaust(

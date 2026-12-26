@@ -35,6 +35,7 @@ from app.models.publish_task import PublishTask
 from app.models.scheduled_post import ScheduledPost
 from app.models.social_connection import SocialConnection
 from app.models.user import User
+from app.services.publish import added_comment
 from app.services.task_heartbeat import record_heartbeat
 
 from . import chain
@@ -63,7 +64,8 @@ def _due_ids(db, model, now: datetime) -> list:
         row_id
         for (row_id,) in db.query(model.id)
         .filter(
-            model.status == "publishing",
+            # A delivered row with a cursor: a comment added to a live post (``added_comment``).
+            model.status.in_(("publishing", added_comment.delivered_status(model))),
             model.next_part_at.isnot(None),
             model.next_part_at <= now,
             or_(model.continuation_claimed_at.is_(None), model.continuation_claimed_at < lease_cutoff),
@@ -177,6 +179,7 @@ def claim_one(db, model, row_id) -> str | None:
         logger.warning("Chain %s %s failed after %d claims", model.__tablename__, row.id, claims)
         chain.fail_chain(db, row, error=FAILED_AFTER_ATTEMPTS)
         return "failed"
+    row.status = "publishing"  # an added comment's row read delivered till its turn
     row.continuation_attempts = claims + 1
     row.continuation_claimed_at = now
     row.updated_at = now

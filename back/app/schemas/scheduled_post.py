@@ -412,9 +412,6 @@ class PaceWarning(BaseModel):
 
 class CreateScheduledPostsResponse(ScheduledPostsListResponse):
     pace_warnings: list[PaceWarning] = Field(default_factory=list)
-    #: Set when TikTok was asked beside other accounts: those were scheduled,
-    #: and TikTok waits on the creator's confirmation at this page.
-    tiktok_preview_url: Optional[str] = None
 
 
 class ScheduledCountsResponse(BaseModel):
@@ -437,9 +434,6 @@ class DeliveryPlanMutationResponse(BaseModel):
     scheduled_posts: list[ScheduledPostResponse]
     removed_ids: list[uuid.UUID]
     pace_warnings: list[PaceWarning] = Field(default_factory=list)
-    #: As ``CreateScheduledPostsResponse.tiktok_preview_url``: the plan went
-    #: ahead without its TikTok delivery, which waits on this page.
-    tiktok_preview_url: Optional[str] = None
 
 
 class DeliveryStatsTotals(BaseModel):

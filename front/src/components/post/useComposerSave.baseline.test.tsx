@@ -26,7 +26,7 @@ import { useComposerSave } from "./useComposerSave"
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }))
 vi.mock("sonner", async () => (await import("@/test/fakes/toast")).sonnerMock())
 vi.mock("@/services/posts", () => ({
-  createPost: vi.fn(), updatePost: vi.fn(), duplicatePost: vi.fn(), getPost: vi.fn(),
+  createPost: vi.fn(), updatePost: vi.fn(), getPost: vi.fn(),
 }))
 vi.mock("@/services/media", () => ({ deleteMedia: vi.fn(), reorderMedia: vi.fn() }))
 
@@ -51,6 +51,7 @@ function mount(initialPost = opened, extra: Record<string, unknown> = {}) {
     pendingMediaRemovalsRef: { current: new Set<string>() },
     eventDate: { date: "2030-01-07", time: "10:00" },
     selectedScheduleAccounts: new Set(["x"]),
+    postConnectionIds: new Set(["x"]),
     variantConnectionIds: new Set(["x"]),
     heldPostAccounts: new Set(),
     schedules: {},
@@ -360,7 +361,7 @@ describe("an emptied own caption (blank_root_allowed)", () => {
     vi.mocked(updatePost).mockResolvedValue(initialPost)
     const { view, given } = mount(initialPost, {
       connectors, newPostMedia: [photo], contentOverrides, commentOverrides: {},
-      variantConnectionIds: new Set(Object.keys(contentOverrides)), ...extra,
+      postConnectionIds: new Set(Object.keys(contentOverrides)), variantConnectionIds: new Set(Object.keys(contentOverrides)), ...extra,
     })
     await act(async () => { await view.result.current.writeContentToServer(false) })
     const setContentOverrides = given.setContentOverrides as ReturnType<typeof vi.fn>

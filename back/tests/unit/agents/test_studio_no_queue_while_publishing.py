@@ -104,9 +104,12 @@ def test_a_card_whose_publish_failed_with_nothing_out_queues_again(db, chat):
 
 # A thread whose Publish now finished (2/2) came back after a reload with
 # Queue, whose click queued a second copy; one that failed after part 1 did too.
-@pytest.mark.parametrize("action", ["schedule_next_slot", "publish_now"])
-@pytest.mark.parametrize("sent_as", ["shadow", "saved_draft"])
-@pytest.mark.parametrize(("outcome", "code"), [("success", "already_published"), ("failed", "partial_delivery")])
+@pytest.mark.parametrize(("action", "sent_as", "outcome", "code"), [  # every two of them together once
+    ("schedule_next_slot", "shadow", "success", "already_published"),
+    ("publish_now", "saved_draft", "success", "already_published"),
+    ("schedule_next_slot", "saved_draft", "failed", "partial_delivery"),
+    ("publish_now", "shadow", "failed", "partial_delivery"),
+])
 def test_a_card_whose_thread_went_out_is_refused_and_saves_nothing(db, chat, action, sent_as, outcome, code):
     user, connection = chat
     status = "session_shadow" if sent_as == "shadow" else "draft"
@@ -199,7 +202,9 @@ def test_the_get_reads_a_card_publishing_while_its_shadow_is_out(db, chat):
     waiting = placements["s"].pop("waiting")[str(connection.id)]
     assert (waiting["published"], waiting["parts"]) == (1, 2)
     assert placements["s"] == {"state": "publishing", "at": None, "connection_ids": [str(connection.id)],
-                               "post_id": str(shadow.id), "sent": {str(connection.id): "publishing"}}
+                               "post_id": str(shadow.id), "sent": {str(connection.id): "publishing"},
+                               # The rest of it can be stopped from the card.
+                               "stoppable": {str(connection.id): str(shadow.id)}}
     # A saved card keeps its draft's id; only its state reads publishing.
     assert placements["d"]["state"] == "publishing" and placements["d"]["post_id"] == str(draft.id)
     assert "idle" not in placements

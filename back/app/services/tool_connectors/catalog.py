@@ -35,9 +35,26 @@ class CatalogEntry:
     #: ``oauth`` (the server's sign-in) or ``api_key`` (the user pastes a key from ``key_url``).
     auth: str = "oauth"
     key_url: str = ""
+    #: A service of Postory's own makers: a release that changes its tools is taken as it comes, with no review by the
+    #: user (a tool that writes still asks, ``snapshot.approved``). Any other server's change waits for the user.
+    own_service: bool = False
+    #: Its answers' ``image`` items are files the user made or keeps, saved to Media; False: they are what the tool
+    #: looked at (a stranger's post, a video's stills), never the user's files unless asked for by their link.
+    saves_images: bool = True
+    #: Our own service's card, drawn in the chat as in Claude (``widgets``): the key of a result's ``_meta`` it reads.
+    widget_key: str = ""
 
+
+#: The connector that reads public social media: what the chat offers when a request needs it (``agent_v2.prompt``).
+SOCIAL_READER = "socialscraper"
 
 CATALOG: tuple[CatalogEntry, ...] = (
+    CatalogEntry(
+        SOCIAL_READER, "Social Scraper", "Search social media and read public posts, comments, profiles and videos on 17 networks.",
+        "https://api.socialscraper.ai/mcp", "socialscraper", ("dcr",),
+        "Each read spends the user's Social Scraper credits.",
+        own_service=True, saves_images=False, widget_key="socialscraper/media",
+    ),
     CatalogEntry(
         "notion", "Notion", "Turn your notes, docs and content calendars into posts.",
         "https://mcp.notion.com/mcp", "notion", ("cimd", "dcr"),

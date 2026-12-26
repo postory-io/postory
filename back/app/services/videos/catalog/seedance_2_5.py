@@ -1,6 +1,6 @@
 """Seedance 2.5 (``bytedance/seedance-2.5``): off the list since 2.6 took its place (the
-registry's ``RETIRED``). The card stays for its prices: a self-hosted copy on an older version still makes its 720p and
-1080p clips through our gateway (``copies/ai_models.py``), and its 480p is Seedance 2.5 Draft's."""
+registry's ``RETIRED``). The card stays for its prices: a self-hosted copy on an older version still makes its clips,
+480p drafts too, through our gateway (``copies/ai_models.py``)."""
 
 from decimal import Decimal
 

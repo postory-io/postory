@@ -1,4 +1,4 @@
-"""A thread part-way out: how many parts are live and when the next one goes.
+"""A thread part-way out, or a live post with a comment to come: how many parts are live and when the next one goes.
 
 The one reading of the chain's part cursor (``tasks/publisher/chain.py``) for the
 web's cards, calendar and chat; AI apps and the API read ``status._mark_waiting``.
@@ -10,6 +10,7 @@ from datetime import timezone
 from typing import Optional
 
 from app.schemas.post_delivery import NextPartResponse
+from app.services.publish import added_comment
 
 
 def next_part(row) -> Optional[NextPartResponse]:
@@ -20,7 +21,7 @@ def next_part(row) -> Optional[NextPartResponse]:
     asked to stop the rest."""
     published = int(getattr(row, "published_part_count", 0) or 0)
     at = getattr(row, "next_part_at", None)
-    if row.status != "publishing" or at is None or not published or getattr(row, "cancel_requested_at", None):
+    if (row.status != "publishing" and not added_comment.is_open(row)) or at is None or not published or getattr(row, "cancel_requested_at", None):
         return None
     return NextPartResponse(
         published=published,

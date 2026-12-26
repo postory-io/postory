@@ -134,11 +134,6 @@ def subscription_of(slug):
     return engine
 
 
-def turn_subscription(state):
-    from app.agents.slug_compat import turn_model_slug
-    return subscription_of(turn_model_slug(state)) if state is not None else None
-
-
 def uses_subscription():
     return _call("runtime", "uses_subscription", False)
 

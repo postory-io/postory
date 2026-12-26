@@ -99,15 +99,6 @@ def test_the_new_piece_alone_goes_to_the_writer_with_the_users_message():
         assert piece_replaces_as_polish(state, [same]) == [same]
 
 
-def test_the_planner_is_told_a_swap_inside_a_post_is_a_polish():
-    from app.agents.graph.pipeline.edit_planner_prompt import _EDIT_PLANNER_INSTRUCTION as prompt
-
-    fields = EditOperation.model_json_schema()["properties"]
-    assert 'op="polish", edit_reach="part"' in prompt and "never the message around it" in prompt
-    assert "polish with edit_reach 'part', never replace" in fields["op"]["description"]
-    assert "never the message around it" in fields["instruction"]["description"]
-
-
 # --- 2. the other accounts after a keep edit --------------------------------------------------------------
 def _state(*extra, main=LI, text=TEXT, edited=EDITED, versions=None, keep=True, **post):
     """The board post on ``main`` and ``extra``, and its staged edit."""

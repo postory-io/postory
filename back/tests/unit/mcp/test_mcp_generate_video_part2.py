@@ -32,7 +32,7 @@ pytestmark = pytest.mark.db
 GROK = VIDEO_MODELS["x-ai/grok-imagine-video-1.5-lite"]
 FAST = VIDEO_MODELS["bytedance/seedance-2.6"]
 ASK = dict(prompt="the cat dances to the beat", model=FAST.id, aspect_ratio="9:16", duration=4, resolution="720p")
-SEEDANCE = ["bytedance/seedance-2.6", "bytedance/seedance-2.5-draft"]
+SEEDANCE = ["bytedance/seedance-2.6", "bytedance/seedance-2.6-flash"]
 
 
 @pytest.fixture()

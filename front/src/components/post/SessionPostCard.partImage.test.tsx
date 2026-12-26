@@ -3,7 +3,7 @@
  * it, so the chat's image cards (which say where each image is) are read again once that save is done — the messages
  * alone, the open editor never rebuilt — and a read it overtook never brings the old place back.
  */
-import { beforeEach, expect, test, vi } from "vitest"
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
 vi.mock("sonner", async () => (await import("@/test/fakes/toast")).sonnerMock())
 vi.mock("@/services/sessions", () => ({ updateSessionPost: vi.fn(), getSession: vi.fn() }))
@@ -30,7 +30,7 @@ import { getPost } from "@/services/posts"
 import { getSession, updateSessionPost } from "@/services/sessions"
 import { makeConnector } from "@/test/factories"
 import { renderWith } from "@/test/render/providers"
-import { screen, userEvent, waitFor, within } from "@/test/render"
+import { act, screen, userEvent, waitFor, within } from "@/test/render"
 import type { SessionDetail, SessionPost } from "@/types/session"
 
 import { SessionPostCard } from "./SessionPostCard"
@@ -57,12 +57,17 @@ async function drawOnPart2(onPostUpdate: ReturnType<typeof updates>) {
   return parts[1]
 }
 
+/** The editor's background save falls due: the clock is moved, never waited for. */
+const autosave = () => act(async () => { await vi.advanceTimersByTimeAsync(1600) })
+
 beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
   vi.clearAllMocks()
   vi.mocked(getPost).mockImplementation(async (id: string) => ({
     id, content: "one", media: [], segments: [{ id: "seg-2", content: "two", media: [] }],
   }) as never)
 })
+afterEach(() => { vi.useRealTimers() })
 
 test("the chat's image cards are read again once the background save put the image on its part", async () => {
   const order: string[] = []
@@ -71,7 +76,8 @@ test("the chat's image cards are read again once the background save put the ima
   const onPostUpdate = updates()
   const part = await drawOnPart2(onPostUpdate)
 
-  await waitFor(() => expect(order).toEqual(["read", "saved", "read"]), { timeout: 4000 })
+  await autosave()
+  await waitFor(() => expect(order).toEqual(["read", "saved", "read"]))
   expect(vi.mocked(updateSessionPost).mock.calls[0][2].parts?.map((p) => p.mediaIds)).toEqual([[], ["drawn"]])
   await waitFor(() => expect(onPostUpdate).toHaveBeenLastCalledWith(read("get-3"), { messages: true, posts: false }))
   // The editor stays open as it was: nothing put the board's posts over it.
@@ -88,8 +94,8 @@ test("a read asked before the save that answers after it changes nothing", async
   const onPostUpdate = updates()
   await drawOnPart2(onPostUpdate)
 
-  await waitFor(() => expect(onPostUpdate).toHaveBeenCalledWith(read("after-save"), { messages: true, posts: false }), { timeout: 4000 })
-  answerFirst(read("before-save"))
-  await new Promise((resolve) => setTimeout(resolve, 50))
+  await autosave()
+  await waitFor(() => expect(onPostUpdate).toHaveBeenCalledWith(read("after-save"), { messages: true, posts: false }))
+  await act(async () => { answerFirst(read("before-save")) })
   expect(onPostUpdate.mock.calls.map(([session]) => session.id)).not.toContain("before-save")
 })

@@ -8,7 +8,7 @@ import json
 import pytest
 
 from app.agents.graph.agent_v2.actions import CreateAction
-from app.agents.graph.agent_v2.apply_tool import BATCH_KEY, ApplyActionsTool, apply_actions
+from app.agents.graph.agent_v2.apply_tool import BATCH_KEY, apply_actions
 from app.agents.graph.agent_v2.validate import IDEAS_CODE, check_create
 from app.agents.graph.pipeline import planner, planner_prompt, post_ideas
 from app.agents.graph.pipeline.angles import is_near_duplicate
@@ -227,11 +227,6 @@ class TestHome:
     def test_a_redo_a_format_and_a_post_per_photo_need_none(self):
         for fields in ({"replaces": ["1"]}, {"source": "format", "my_text": "фокус"}, {"photos_each": True}):
             assert ("angles", IDEAS_CODE) not in self._errors(**fields)
-
-    def test_the_declaration_names_the_ideas(self):
-        actions = json.dumps(ApplyActionsTool()._get_declaration().parameters_json_schema["properties"]["actions"])
-        assert "Several posts on one subject: one distinct idea each, what it says (never its form)" in actions
-        assert "angle" not in CreateAction.model_fields["angles"].description
 
     async def test_the_agent_fixes_once_then_the_posts_are_written_without_them(self):
         from types import SimpleNamespace

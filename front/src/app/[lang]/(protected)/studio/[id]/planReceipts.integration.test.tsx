@@ -98,7 +98,7 @@ it("re-reads the session after a Plan move, so the chat's receipt reads the new 
   await userEvent.setup().click(await screen.findByRole("button", { name: /^Queued .*Show in the work panel$/ }));
   await waitFor(() => {
     expect(document.querySelector('[data-plan-item="sched:s1"]')).not.toBeNull();
-  }, { timeout: 8000 });
+  });
   expect(screen.queryByTestId("studio-plan-week")).toBeNull();
   await userEvent.setup().click(screen.getByRole("button", { name: "Week" }));
   await screen.findByTestId("studio-plan-week");
@@ -112,9 +112,9 @@ it("re-reads the session after a Plan move, so the chat's receipt reads the new 
   fireEvent.drop(slot, { dataTransfer });
 
   // The open Plan sheet hides the chat from the accessibility tree: read the receipt by its label.
-  expect(await screen.findByLabelText(/^Moved .*Show in the work panel$/, {}, { timeout: 8000 })).toBeInTheDocument();
+  expect(await screen.findByLabelText(/^Moved .*Show in the work panel$/)).toBeInTheDocument();
   expect(screen.queryByLabelText(/^Queued .*Show in the work panel$/)).toBeNull();
-}, 20000);
+});
 
 it("opens a moved receipt at the week its delivery stands in now", async () => {
   const x = makeConnector({ platform: "x", platform_username: "me" });
@@ -138,7 +138,7 @@ it("opens a moved receipt at the week its delivery stands in now", async () => {
 
   await user.click(await screen.findByRole("button", { name: /^Moved .*Show in the work panel$/ }));
   await waitFor(() => expect(plan.starts.at(-1)).toBe(weekStartOf(new Date(nowAt))));
-}, 15000);
+});
 
 it("aims a receipt at its first still-queued delivery's time now, else where they moved, else its own time", () => {
   const card: ActionCard = {

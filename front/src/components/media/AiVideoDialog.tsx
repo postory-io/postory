@@ -190,6 +190,8 @@ function AiVideoGenerateWindow({ open, onOpenChange, target, source, prefill = n
   const [startedAt, setStartedAt] = useState<number | null>(null)
   const [prepareFailed, setPrepareFailed] = useState(false)
   const [lastRequest, setLastRequest] = useState<VideoRequest | null>(null)
+  /** The form's own request (`formKey`) when its last Generate or fallback ran. */
+  const [ranForm, setRanForm] = useState<string | null>(null)
   /** The model picked in this window when its last Generate ran; null: none ran here (a video picked up as it opened). */
   const [ranOn, setRanOn] = useState<string | null>(null)
   const delivered = useRef(new Set<string>())
@@ -286,9 +288,6 @@ function AiVideoGenerateWindow({ open, onOpenChange, target, source, prefill = n
   // The quote and the models price one take; Generate and the balance check, all of them.
   const price = form.price === null ? null : form.price * takeCount
   const footer = generateState({ price, balance, missing: form.missing, busy })
-  const fallback = failed?.code === "real_person_refused" ? peopleFallback(catalogue, lastRequest) : null
-  // As many takes on the people model as were asked for, priced together.
-  const fallbackPrice = fallback?.price != null ? fallback.price * (fallback.request.variants ?? 1) : null
   // A retired model (an old video's, the last Generate's) is made with its replacement: said, with what it can't take;
   // the price is the replacement's and nothing starts until Generate.
   const retiredNotes = form.pickedModel && form.retiredFrom ? [
@@ -346,6 +345,15 @@ function AiVideoGenerateWindow({ open, onOpenChange, target, source, prefill = n
     variants: takeCount,
     continueVideo: form.continueVideo,
   } : null)
+  /** What the form asks for, its previews left out (an upload that settles changes its address, not the request). */
+  const formKey = () => {
+    const request = formRequest()
+    return request && JSON.stringify({ ...quoteInput(request), variants: request.variants })
+  }
+  // Offered only while the form still asks for what was refused: it sends that request, never a form changed since.
+  const fallback = failed?.code === "real_person_refused" && formKey() === ranForm ? peopleFallback(catalogue, lastRequest) : null
+  // As many takes on the people model as were asked for, priced together.
+  const fallbackPrice = fallback?.price != null ? fallback.price * (fallback.request.variants ?? 1) : null
   const wantsQuote = (request: VideoRequest | null) => !!request && (/[@/]/.test(request.prompt) || (request.skillIds?.length ?? 0) > 0)
   const shownRequest = open && !working && !done ? formRequest() : null
   const quoteKey = wantsQuote(shownRequest) ? JSON.stringify(quoteInput(shownRequest as VideoRequest)) : null
@@ -411,6 +419,7 @@ function AiVideoGenerateWindow({ open, onOpenChange, target, source, prefill = n
       resolved = target.kind === "chat" ? { ...target, offerId } : target
     }
     setLastRequest(request)
+    setRanForm(formKey())
     setRanOn(form.pickedModel?.id ?? null)
     form.remember(request.model, request.choice)
     // The elements' files resolved now and sent as they are: nothing joins between what was shown and the charge.
@@ -419,26 +428,20 @@ function AiVideoGenerateWindow({ open, onOpenChange, target, source, prefill = n
       const key = JSON.stringify(quoteInput(request))
       frozen = quote?.key === key ? quote.value : await quoteAiVideo(quoteInput(request)).catch(() => null)
     }
+    const own = {
+      ...quoteInput(request), source: prefill?.source ?? source, target: resolved,
+      replaceMediaId: request.replaceMediaId, variants: request.variants ?? 1,
+    }
     try {
-      await start({
-        source: prefill?.source ?? source,
-        model: request.model, prompt: request.prompt, aspect: request.choice.aspect,
-        durationS: request.choice.duration, resolution: request.choice.resolution, sound: request.choice.sound,
-        startFrame: request.startFrame, endFrame: request.endFrame, target: resolved, replaceMediaId: request.replaceMediaId,
-        referenceVideos: request.references.length ? referenceRefs(request.references) : null,
-        referencePhotos: request.referencePhotos.map((p) => p.ref),
-        referenceAudios: request.referenceAudios?.length ? request.referenceAudios.map((a) => ({ kind: "library" as const, id: a.id })) : null,
-        skillIds: request.skillIds,
-        variants: request.variants ?? 1,
-        continueVideo: request.continueVideo ? { kind: request.continueVideo.kind ?? "library", id: request.continueVideo.id } : null,
-        ...(frozen ? {
-          referenceVideos: frozen.reference_videos.map((r) => ({ kind: r.kind, id: r.id })),
-          referencePhotos: frozen.reference_photos.map((p) => ({ kind: p.kind, id: p.id })),
-          // A voice's sample too; a quote from before voices keeps the request's own audio.
-          ...(frozen.reference_audios ? { referenceAudios: frozen.reference_audios.map((a) => ({ kind: a.kind, id: a.id })) } : {}),
-          elementReferences: false,
-        } : {}),
-      })
+      // `own` names the ask: a quote that failed at one press and worked at the next is still the same start.
+      await start(frozen ? {
+        ...own,
+        referenceVideos: frozen.reference_videos.map((r) => ({ kind: r.kind, id: r.id })),
+        referencePhotos: frozen.reference_photos.map((p) => ({ kind: p.kind, id: p.id })),
+        // A voice's sample too; a quote from before voices keeps the request's own audio.
+        ...(frozen.reference_audios ? { referenceAudios: frozen.reference_audios.map((a) => ({ kind: a.kind, id: a.id })) } : {}),
+        elementReferences: false,
+      } : own, own)
     } finally {
       setPreparing(false)
     }
@@ -564,13 +567,17 @@ function AiVideoGenerateWindow({ open, onOpenChange, target, source, prefill = n
     <Button variant="accent" data-testid="ai-video-recheck" onClick={() => recheck(unknown.id)} className={PROMPT_ACTION}>
       {formatMessage({ id: "ai_video.check_again", defaultMessage: "Check again" })}
     </Button>
+  ) : fallback && !busy && fallbackPrice !== null && typeof balance === "number" && balance < fallbackPrice ? (
+    <Button variant="accent" className={PROMPT_ACTION} data-testid="ai-video-buy-credits" onClick={() => openBuyCredits({ neededCredits: Math.ceil(fallbackPrice - balance) })}>
+      <NextStepLabel />
+    </Button>
   ) : fallback && !busy ? (
     // One click makes it on the people model with the same photo and words; the form stays for another try.
     <Button
       variant="accent"
       className={PROMPT_ACTION}
       data-testid="ai-video-fallback"
-      disabled={fallbackPrice === null || (typeof balance === "number" && balance < fallbackPrice)}
+      disabled={fallbackPrice === null}
       onClick={() => void run(fallback.request)}
     >
       <span className="whitespace-normal">
@@ -770,8 +777,8 @@ function VideoSettingsBody({ catalogue, form, disabled = false, clearable = fals
   return (
     <div className="flex flex-col gap-6">
       {/* The models and the chosen model's settings, each on its own panel (the two read as one bare list). */}
-      <fieldset disabled={disabled} className={cn(AI_SETTINGS_GRID, "gap-x-4")} data-testid="ai-video-settings-top">
-        <div className={cn(SETTINGS_PANEL, "grid grid-cols-2 content-start gap-x-4 gap-y-3")}>
+      <fieldset disabled={disabled} className={cn(AI_SETTINGS_GRID, "gap-x-4 md:max-lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]")} data-testid="ai-video-settings-top">
+        <div className={cn(SETTINGS_PANEL, "grid grid-cols-2 content-start gap-x-4 gap-y-3 md:max-lg:[&_.tabular-nums]:min-w-0")}>
           <VideoSettingsSections part="models" models={catalogue.models} model={form.pickedModel} heldId={form.heldSubscription} choice={form.choice} onModel={pickModel} onClearModel={clearable ? form.clearModel : undefined} onChoice={form.set} compact={compact} priceOn={(m, at) => form.priceOn(m, at, hasPhotos)} />
           {added > 0 && (
             <p className="col-span-2 text-xs text-dim" data-testid="ai-video-references-add">
@@ -807,7 +814,7 @@ function VideoSettingsBody({ catalogue, form, disabled = false, clearable = fals
         ) : upscaler ? (
           <VideoUpscaleHowTo upscaler={upscaler} clip={tools?.upscaleClip ?? null} className={cn(side, "flex min-h-52 flex-col items-center justify-center gap-2 text-center")} />
         ) : form.pickedModel ? (
-          <div className={cn(side, "grid grid-cols-2 content-start gap-x-4 gap-y-3")}>
+          <div className={cn(side, "grid grid-cols-2 content-start gap-x-4 gap-y-3 max-sm:[&>*]:col-span-2 md:max-lg:[&>*]:col-span-2")}>
             <VideoSettingsSections part="options" models={catalogue.models} model={form.pickedModel} choice={form.choice} onModel={form.setModel} onChoice={form.set} />
             {variants && <VariantsSection {...variants} />}
           </div>

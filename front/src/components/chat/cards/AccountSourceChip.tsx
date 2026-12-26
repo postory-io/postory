@@ -7,7 +7,7 @@ import { PlatformAvatar } from "@/components/ui/platform-avatar";
 import { accountHandle, type StudioAccountRef } from "@/components/studio/workspace/types";
 import { cn } from "@/lib/utils";
 
-import { chipLabel, updatedLabel } from "./accountSourceText";
+import { chipLabel, spanLabel, updatedLabel } from "./accountSourceText";
 
 /** What account data a reply read: top posts, replies received, or the numbers. */
 export type AccountSourceKind = "top_posts" | "received_replies" | "performance";
@@ -17,6 +17,9 @@ export interface AccountSourceView {
   kind: AccountSourceKind;
   /** How many days back it read. */
   days: number;
+  /** The local days (YYYY-MM-DD) of a named span ("in October"); omitted for days back. */
+  since?: string;
+  until?: string;
   /** How many items it read (posts, replies); omitted for the numbers. */
   count?: number;
   /** When the channel's data it read was last refreshed (ISO). */
@@ -37,6 +40,7 @@ export function AccountSourceChip({ sources, accounts }: { sources: AccountSourc
     .filter((account): account is StudioAccountRef => !!account);
 
   const describe = (source: AccountSourceView) => {
+    const span = source.since && source.until ? spanLabel(intl, source.since, source.until) : null;
     switch (source.kind) {
       case "top_posts":
         // days 0: ranked across every saved post (`get_my_performance(all_time)`).
@@ -46,16 +50,31 @@ export function AccountSourceChip({ sources, accounts }: { sources: AccountSourc
             { count: source.count ?? 0 },
           );
         }
+        if (span) {
+          return formatMessage(
+            { id: "studio.source.top_posts_span", defaultMessage: "Top {count, plural, one {# post} other {# posts}}, {span}" },
+            { count: source.count ?? 0, span },
+          );
+        }
         return formatMessage(
           { id: "studio.source.top_posts", defaultMessage: "Top {count, plural, one {# post} other {# posts}}, last {days} days" },
           { count: source.count ?? 0, days: source.days },
         );
       case "received_replies":
+        if (!source.days) {
+          return formatMessage(
+            { id: "studio.source.received_replies_no_period", defaultMessage: "{count, plural, one {# reply} other {# replies}} you received" },
+            { count: source.count ?? 0 },
+          );
+        }
         return formatMessage(
           { id: "studio.source.received_replies", defaultMessage: "{count, plural, one {# reply} other {# replies}} you received, last {days} days" },
           { count: source.count ?? 0, days: source.days },
         );
       default:
+        if (span) {
+          return formatMessage({ id: "studio.source.performance_span", defaultMessage: "Your numbers, {span}" }, { span });
+        }
         return formatMessage(
           { id: "studio.source.performance", defaultMessage: "Your numbers, last {days} days" },
           { days: source.days },
@@ -69,7 +88,7 @@ export function AccountSourceChip({ sources, accounts }: { sources: AccountSourc
         <button
           type="button"
           data-testid="account-source-chip"
-          className="mt-1 inline-flex min-w-0 max-w-full items-center gap-2 rounded-lg border border-line2 bg-panel px-2 py-1 transition-colors hover:border-spot-text hover:bg-spot-text/[0.05]"
+          className="tap-target mt-1 inline-flex min-w-0 max-w-full items-center gap-2 rounded-lg border border-line2 bg-panel px-2 py-1 transition-colors hover:border-spot-text hover:bg-spot-text/[0.05]"
         >
           <span className="flex shrink-0 items-center">
             {shown.map((account, index) => (

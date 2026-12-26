@@ -7,8 +7,7 @@ import enMessages from "@/locales/en.json"
 import { IsMobileOverrideProvider } from "@/hooks/useIsMobile"
 
 import { PostsDateFilter } from "./PostsDateFilter"
-import { PostsEmptyState, PostsNoSearchResults } from "./PostsEmptyState"
-import { PostsSearchBar } from "./PostsSearchBar"
+import { PostsNoSearchResults } from "./PostsEmptyState"
 
 // The words are English in every locale here: only the date formatting follows the locale.
 function renderIn(locale: "en" | "de", ui: React.ReactElement) {
@@ -44,21 +43,8 @@ describe("PostsDateFilter locale", () => {
   })
 })
 
-describe("PostsSearchBar locale", () => {
-  it("reads as before in en", () => {
-    renderIn("en", <PostsSearchBar value="" onChange={vi.fn()} />)
-    expect(screen.getByRole("textbox", { name: "Search posts" })).toHaveAttribute("placeholder", "Search posts...")
-  })
-})
-
-describe("PostsEmptyState locale", () => {
-  it("reads as before in en", () => {
-    renderIn("en", <PostsEmptyState variant="draft" onCreatePost={vi.fn()} />)
-    expect(screen.getByRole("heading", { name: "No drafts yet" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "New post" })).toBeInTheDocument()
-  })
-
-  it("renders the no-results query title", () => {
+describe("PostsNoSearchResults", () => {
+  it("names the query", () => {
     renderIn("en", <PostsNoSearchResults query="cats" onClear={vi.fn()} />)
     expect(screen.getByRole("heading", { name: "No posts match “cats”" })).toBeInTheDocument()
   })

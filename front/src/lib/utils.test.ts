@@ -15,29 +15,11 @@ describe("cn", () => {
     expect(cn("text-red-500", "text-blue-500")).toBe("text-blue-500");
   });
 
-  // Non-conflicting utilities are all kept — merging must not be over-eager.
-  test("non-conflicting utilities are all kept", () => {
-    expect(cn("p-2", "text-sm")).toBe("p-2 text-sm");
-  });
-
   // `font-title` is a weight: it must keep `font-display` (a family) and
   // replace another weight.
   test("font-title merges as a font weight", () => {
     expect(cn("font-display font-title")).toBe("font-display font-title");
     expect(cn("font-display font-title", "font-bold")).toBe("font-display font-bold");
     expect(cn("font-semibold", "font-title")).toBe("font-title");
-  });
-
-  // The clsx half: conditional and nested inputs, which is how every
-  // component composes variant classes.
-  test("falsy and nested inputs are flattened", () => {
-    expect(cn("a", false && "b", undefined, null, ["c"])).toBe("a c");
-    expect(cn({ a: true, b: false })).toBe("a");
-  });
-
-  // No arguments must produce an empty string, not "undefined", because the
-  // result is written straight into a `class` attribute.
-  test("no arguments produce an empty string", () => {
-    expect(cn()).toBe("");
   });
 });

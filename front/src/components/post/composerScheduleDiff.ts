@@ -98,16 +98,55 @@ export function isSettledDelivery(status: ScheduledPostStatus): boolean {
 }
 
 /**
+ * The account has this post and the user picked it again: its row holds a time that is not
+ * the delivered one, so a save adds a new delivery. A time half typed is still a pick.
+ */
+export function goesAgain(
+  row: Pick<ScheduledPost, "status" | "scheduledAt"> | undefined,
+  schedule: AccountSchedule | undefined,
+): boolean {
+  if (!row || !schedule || !isDeliveredHistory(row.status)) return false
+  return !sameScheduleInstant(row.scheduledAt, scheduleToIso(schedule))
+}
+
+/**
+ * The account has this post, or is getting it now, and this save sends it nothing more: a settled
+ * delivery the user has not picked again (`goesAgain`).
+ */
+export function isSentDelivery(
+  row: Pick<ScheduledPost, "status" | "scheduledAt"> | undefined,
+  schedule: AccountSchedule | undefined,
+): boolean {
+  if (!row || !isSettledDelivery(row.status)) return false
+  return !goesAgain(row, schedule)
+}
+
+/**
+ * The post's channels this edit is written for: the ones it still goes to. One it already went to stays the
+ * post's, with no tab, preview, counter or limit of its own. Once every one is out, all of them: what was sent.
+ */
+export function channelsToSend(
+  postConnectionIds: ReadonlySet<string>,
+  existingRows: Record<string, ScheduledPost>,
+  schedules: Record<string, AccountSchedule>,
+): ReadonlySet<string> {
+  const toSend = [...postConnectionIds].filter((id) => !isSentDelivery(existingRows[id], schedules[id]))
+  return toSend.length > 0 ? new Set(toSend) : postConnectionIds
+}
+
+/**
  * Publish now may send this account a fresh delivery: a queued one gives way on the server
- * (`back/app/services/publish/takeover.py`). Never one already out or on its way,
- * nor one the network may hold already (live thread parts, an outcome it never confirmed: the
+ * (`back/app/services/publish/takeover.py`). One already out only when the user picked
+ * it again (`goesAgain`); never one on its way, nor one the network may hold already (live thread parts, an outcome it never confirmed: the
  * server's `may_be_live`) — only that row's own retry resumes it.
  */
 export function publishNowTakes(
-  row: Pick<ScheduledPost, "status" | "publishedPartCount" | "failureCode" | "mediaReason"> | undefined,
+  row: Pick<ScheduledPost, "status" | "scheduledAt" | "publishedPartCount" | "failureCode" | "mediaReason"> | undefined,
+  schedule: AccountSchedule | undefined,
 ): boolean {
   if (!row) return true
-  if (isSettledDelivery(row.status) || (row.publishedPartCount ?? 0) > 0) return false
+  if (isSettledDelivery(row.status)) return goesAgain(row, schedule)
+  if ((row.publishedPartCount ?? 0) > 0) return false
   return row.failureCode !== "outcome_unconfirmed" && row.mediaReason !== "youtube_upload_unconfirmed"
 }
 

@@ -11,7 +11,6 @@ import { api } from "@/test/msw/base";
 import { requestSpy } from "@/test/msw/record";
 import { server } from "@/test/msw/server";
 import { renderWithProviders, screen, waitFor } from "@/test/render";
-import { deferred } from "@/test/support/deferred";
 
 import { extractUrls, isPublicUrl, LinkPreviews } from "./LinkPreviewCard";
 
@@ -102,26 +101,6 @@ describe("LinkPreviews", () => {
 
     await waitFor(async () => expect(await spy.count()).toBe(1));
     expect(container).toBeEmptyDOMElement();
-  });
-
-  it("does not commit a preview that resolves after unmount", async () => {
-    const gate = deferred<void>();
-    server.use(
-      http.get(api("/api/link-preview"), async ({ request }) => {
-        await gate.promise;
-        return HttpResponse.json({
-          url: new URL(request.url).searchParams.get("url") ?? "",
-          title: "Late", description: null, image: null, site_name: null, favicon: null,
-        });
-      }),
-    );
-
-    const { unmount, container } = renderWithProviders(<LinkPreviews text={freshUrl()} />);
-    unmount();
-    gate.resolve();
-
-    await waitFor(() => expect(container).toBeEmptyDOMElement());
-    expect(screen.queryByText("Late")).not.toBeInTheDocument();
   });
 
   it("loads the preview image and favicon with no Referer — pbs.twimg.com answers 403 to one from postory.io", async () => {

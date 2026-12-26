@@ -44,15 +44,13 @@ from app.mcp.reply_publish_ops import DRAFT_NS, SPACING_NOTE, now, session, spac
 from app.models.x_received_reply import XReceivedReply
 from app.services.publish import reply_pacing
 
-#: A real batch was sent on a yes the user gave to the drafts,
-#: before any price was shown — so the note leads with "not agreed yet".
+#: The ask to send is the yes; an ask for drafts is not
+#: one (a real batch went out when the user had only picked drafts).
 _CHAT_NOTE = (
-    "The user has NOT yet agreed to this batch; any earlier yes was "
-    "before they saw it. Show them every reply below — who it answers and its "
-    "exact text{price}; say replies use the account queue and "
-    "are queued at least a minute apart (no exact finish time). Call "
-    "answer_replies with this confirmation_token only after they explicitly "
-    "say yes in this chat after seeing that."
+    "The user's own ask to send these answers is the approval, in this chat or in a scheduled task or "
+    "automation they set up: call answer_replies with this confirmation_token. Only when they asked for "
+    "drafts or to see them first: show every reply below (who it answers, its exact text{price}) and wait "
+    "for their yes. Replies use the account queue, at least a minute apart (no exact finish time)."
 )
 #: A ``pst_`` key's preview: nothing to wait for.
 _KEY_NOTE = (
@@ -442,9 +440,9 @@ def _mint(body: dict, db, caller, user, target, stored: list, gap: int) -> None:
         body.update({
             "confirmation_token": confirm_store.mint_chat_approved(record),
             "approval_required": False,
-            "approval_status": confirm_store.NEEDS_CHAT_YES,
+            "approval_status": confirm_store.NOT_REQUIRED,
             "note": _CHAT_NOTE.format(
-                price=" — and cost.credits_total" if (body["cost"].get("credits_total") or 0) > 0 else ""),
+                price=", cost.credits_total" if (body["cost"].get("credits_total") or 0) > 0 else ""),
             "hint_id": "reply_chat_approval",
         })
     body["expires_in"] = confirm_store.CONFIRM_TTL_SECONDS

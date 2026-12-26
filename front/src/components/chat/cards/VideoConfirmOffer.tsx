@@ -75,8 +75,8 @@ interface VideoConfirmOfferProps {
 // (pipeline._RETRYABLE, part 2 failed on a 520 with no Try again).
 const RETRYABLE: ReadonlySet<string> = new Set(["timeout", "provider_error", "storage_unavailable", "provider_unavailable", "queue_unavailable", "internal_error", "provider_failed", "output_flagged", "start_failed"]);
 const CHIP = "inline-flex h-6 max-w-full items-center gap-1.5 rounded-md bg-seg-track px-2 text-xs text-ink";
-const REMOVE = "-mr-1 shrink-0 rounded p-0.5 text-dim hover:bg-panel hover:text-ink";
-const LINK = "shrink-0 text-xs text-spot-text hover:underline disabled:opacity-50";
+const REMOVE = "tap-target -mr-1 shrink-0 rounded p-0.5 text-dim hover:bg-panel hover:text-ink";
+const LINK = "tap-target shrink-0 text-xs text-spot-text hover:underline disabled:opacity-50";
 
 /**
  * A costly model's video offer ("is really expensive — so

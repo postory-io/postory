@@ -60,6 +60,25 @@ async def test_the_hourly_limit_is_rate_limited_and_keeps_the_token(db, writer, 
     assert provider["enqueued"] == []
 
 
+async def test_a_quote_past_the_hourly_limit_is_refused_and_mints_nothing(db, writer, provider, monkeypatch):
+    """Two takes with one start left: refused at the price, not after the user's yes."""
+    user, _connection = writer
+    _fill_the_hour(db, user)
+    db.delete(db.query(ImageGeneration).filter(ImageGeneration.user_id == user.id).first())
+    db.commit()
+    minted = []
+    real = confirm_store.mint_chat_approved
+    monkeypatch.setattr(confirm_store, "mint_chat_approved", lambda record: minted.append(record) or real(record))
+
+    with pytest.raises(ToolError) as raised:
+        await tools_images.generate_image(prompt="a lime", variants=2)
+
+    body = error(raised)
+    assert body["code"] == "rate_limited" and 1 <= body["retry_after"] <= 3600
+    assert minted == []
+    assert (await tools_images.generate_image(prompt="a lime"))["status"] == "quote"  # one still fits
+
+
 def test_a_coded_limit_with_only_its_code_is_answered_by_its_code_and_fields(db):
     """The web's own limiter raise (``_require_hourly_room``), translated for MCP and
     REST: never the reconnect sentence a bare dict detail falls back to."""

@@ -45,14 +45,14 @@ export function shownSessionModel(
   return row ? { slug: row.slug, name: row.name, picked: false } : model
 }
 
-// Validate a single option against reference data
+// Validate a single option against reference data; a model turned off since it was picked is no choice
 function validateOption(
   option: DropdownOption | null,
-  validItems: { slug: string; name: string; description?: string | null }[]
+  validItems: { slug: string; name: string; description?: string | null; isDisabled?: boolean }[]
 ): DropdownOption | null {
   if (!option) return null
   const found = validItems.find(item => item.slug === option.slug)
-  if (!found) return null
+  if (!found || found.isDisabled) return null
   const result: DropdownOption = { slug: found.slug, name: found.name }
   if ("description" in found && found.description) result.description = found.description
   return result
@@ -85,7 +85,7 @@ export interface ChatInputState {
 }
 
 export interface ChatInputActions {
-  setMessage: (message: string) => void
+  setMessage: React.Dispatch<React.SetStateAction<string>>
   setSelectedMode: (mode: DropdownOption | null) => void
   setSelectedPostType: (size: DropdownOption | null) => void
   setSelectedLanguages: React.Dispatch<React.SetStateAction<DropdownOption[]>>
@@ -109,6 +109,8 @@ export interface ChatInputStateResult {
   actions: ChatInputActions
   referenceData: ReturnType<typeof useReferenceData>["data"]
   isLoadingRefs: boolean
+  /** Reads the reference data again (its read failed: there is none, and none is loading). */
+  refreshRefs: () => Promise<void>
   // Computed values
   hasOptions: boolean
   canSubmit: boolean
@@ -142,7 +144,7 @@ export interface UseChatInputStateOptions {
 export function useChatInputState(
   { scope = "posts", connectionIds, autoConnectionId = null }: UseChatInputStateOptions = {},
 ): ChatInputStateResult {
-  const { data: referenceData, isLoading: isLoadingRefs } = useReferenceData()
+  const { data: referenceData, isLoading: isLoadingRefs, refresh: refreshRefs } = useReferenceData()
 
   const [message, setMessage] = React.useState("")
   const [selectedMode, setSelectedMode] = React.useState<DropdownOption | null>(null)
@@ -518,6 +520,7 @@ export function useChatInputState(
     },
     referenceData,
     isLoadingRefs,
+    refreshRefs,
     hasOptions,
     canSubmit,
   }

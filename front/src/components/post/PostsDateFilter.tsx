@@ -155,7 +155,7 @@ export function PostsDateFilter({ from, to, onChange, compact = false }: PostsDa
             type="button"
             onClick={() => setPreset(key)}
             className={cn(
-              "flex items-center rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-muted",
+              "flex items-center rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-muted pointer-coarse:min-h-11",
               activePreset === key && "bg-muted font-medium"
             )}
           >
@@ -217,7 +217,7 @@ export function PostsDateFilter({ from, to, onChange, compact = false }: PostsDa
   // the applied range in its place (and a clear), the icon alone when the row is out of room.
   const triggerClass = cn(
     ROW_BOX_CLASS,
-    "gap-1.5 px-2.5 transition-colors hover:bg-muted/50 hover:text-foreground",
+    "tap-target gap-1.5 px-2.5 transition-colors hover:bg-muted/50 hover:text-foreground",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
     hasFilter ? "bg-muted text-foreground" : "text-foreground-tertiary",
   )
@@ -253,7 +253,7 @@ export function PostsDateFilter({ from, to, onChange, compact = false }: PostsDa
             <DrawerHeader>
               <DrawerTitle>{filterLabel}</DrawerTitle>
             </DrawerHeader>
-            <div className="flex justify-center px-4">{content}</div>
+            <div className="flex justify-center px-4 pt-2">{content}</div>
           </DrawerContent>
         </Drawer>
       </div>
@@ -265,7 +265,7 @@ export function PostsDateFilter({ from, to, onChange, compact = false }: PostsDa
       <Hint content={hint}>
         <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
       </Hint>
-      <PopoverContent align="end" className="w-auto p-2">
+      <PopoverContent align="end" className="max-h-(--radix-popover-content-available-height) w-auto overflow-y-auto p-2">
         {content}
       </PopoverContent>
     </Popover>

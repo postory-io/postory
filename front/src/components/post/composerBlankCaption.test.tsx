@@ -40,8 +40,8 @@ function validate(opts: {
     threadMedia: isThread ? media : [], newPostMedia: isThread ? [] : media, newPostUploads: [],
     selectedPublishAccounts: new Set(opts.ids), selectedScheduleAccounts: new Set<string>(),
     contentOverrides: {}, partsOverrides: own, activeCopyTarget: "shared",
-    settingsForConnection: () => DEFAULT_PLATFORM_SETTINGS, schedules: {}, existingRows: {},
-    scheduleModeForAccount: () => "publish", variantConnectionIds: new Set(opts.ids),
+    settingsForConnection: () => DEFAULT_PLATFORM_SETTINGS, lastPending: () => false, schedules: {}, existingRows: {},
+    scheduleModeForAccount: () => "publish", postConnectionIds: new Set(opts.ids), variantConnectionIds: new Set(opts.ids),
     canonicalParts: () => shared, effectivePartsFor: (id: string) => own[id] ?? shared,
     firstComment: "", commentOverrides: {}, initialPost: opts.initialPost,
   } as unknown as ComposerAssistantScopeStage

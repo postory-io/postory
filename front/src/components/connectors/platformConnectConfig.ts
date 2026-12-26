@@ -16,6 +16,7 @@ import type { ConnectorResponse } from "@/types/connector";
 import type { ConnectKey, PlatformId } from "@/lib/connectablePlatforms";
 import { META_CONNECT_CONFIG } from "@/components/connectors/metaConnectConfig";
 import { PINTEREST_CONNECT_CONFIG } from "@/components/connectors/pinterestConnectConfig";
+import { SNAPCHAT_CONNECT_CONFIG } from "@/components/connectors/snapchatConnectConfig";
 import { GOOGLE_BUSINESS_CONNECT_CONFIG } from "@/components/connectors/googleBusinessConnectConfig";
 import { MASTODON_CONNECT_CONFIG } from "@/components/connectors/mastodonConnectConfig";
 import { TELEGRAM_CONNECT_CONFIG } from "@/components/connectors/telegramConnectConfig";
@@ -130,7 +131,7 @@ export const PLATFORM_CONNECT_CONFIG: Record<ConnectKey, PlatformConnectConfig> 
       { title: { id: "connectors.drawer.tiktok.profile", defaultMessage: "Profile and analytics" },
         detail: { id: "connectors.drawer.tiktok.profile_detail", defaultMessage: "Show your profile, audience counts, public videos and their performance." } },
       { title: { id: "connectors.drawer.tiktok.publish", defaultMessage: "Publish or send to TikTok" },
-        detail: { id: "connectors.drawer.tiktok.publish_detail", defaultMessage: "Publish content you confirm, or send it to TikTok to finish editing." } },
+        detail: { id: "connectors.drawer.tiktok.publish_detail", defaultMessage: "Publish the posts you send or schedule from Postory, or put them in your TikTok inbox to finish editing." } },
     ],
     getAuthUrl: getTikTokAuthUrl,
     parseCallback: (data, entryPoint) => {
@@ -357,6 +358,7 @@ export const PLATFORM_CONNECT_CONFIG: Record<ConnectKey, PlatformConnectConfig> 
   },
   ...META_CONNECT_CONFIG,
   ...PINTEREST_CONNECT_CONFIG,
+  ...SNAPCHAT_CONNECT_CONFIG,
   ...GOOGLE_BUSINESS_CONNECT_CONFIG,
   ...MASTODON_CONNECT_CONFIG,
   ...TELEGRAM_CONNECT_CONFIG,

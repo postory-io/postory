@@ -28,7 +28,7 @@ _CONTRACT_TYPES = json.loads(
 #: The types a sale writes: the cloud alone writes them, and only its copy of ``tasks/telegram_sale`` draws them.
 _SALE_TYPES = frozenset({
     "balance_topup_failed", "ai_credits_purchase_failed", "credits_purchased", "auto_topup_failed",
-    "auto_topup_paused_limit", "usage_limit_warning", "channels_paused", "channels_low_balance",
+    "auto_topup_paused_limit", "usage_limit_warning",
     "channels_ending", "plan_payment_failed", "plan_ended", "plan_gift_started", "plan_gift_ending",
     "trial_started", "plan_started", "plan_canceled",
 })

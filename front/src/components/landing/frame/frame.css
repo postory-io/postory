@@ -159,6 +159,11 @@
   color: var(--spot-text); font-size: 15px; font-weight: 600; text-decoration: none;
 }
 .pf-site .pf-golink:hover { text-decoration: underline; }
+/* a one-line text link gets a finger's height on touch (home.css does it for .hm-go) */
+@media (pointer: coarse) {
+  .pf-site :is(.pf-golink, .mcp-steps .go, .ff-panel .go > a:not(.pf-btn)) { position: relative; }
+  .pf-site :is(.pf-golink, .mcp-steps .go, .ff-panel .go > a:not(.pf-btn))::after { content: ""; position: absolute; inset: -11px 0; }
+}
 .pf-site .pf-golink:focus-visible { outline: 2px solid var(--spot-text); outline-offset: 3px; border-radius: 4px; }
 
 .pf-go { display: flex; align-items: center; gap: 12px; margin-top: 36px; flex-wrap: wrap; }

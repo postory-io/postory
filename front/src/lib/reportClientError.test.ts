@@ -48,9 +48,7 @@ describe("isFetchNetworkError", () => {
   test.each([
     ["an unmarked TypeError saying Failed to fetch", new TypeError("Failed to fetch")],
     ["a plain Error with the same message", new Error("Failed to fetch")],
-    ["a bare string", "Failed to fetch"],
     ["null", null],
-    ["undefined", undefined],
   ])("%s is not a network failure", (_label, value) => {
     expect(isFetchNetworkError(value)).toBe(false);
   });

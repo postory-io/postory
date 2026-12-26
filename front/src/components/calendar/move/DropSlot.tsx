@@ -81,6 +81,8 @@ function SlotGhost({ target, byHour }: { target: MoveTarget; byHour: boolean }) 
       style={top === undefined ? undefined : { top }}
       className={cn(
         "pointer-events-none absolute inset-x-1 z-20 flex h-6 items-center rounded-md border border-dashed border-spot-text bg-background/90 px-1.5 font-mono text-[11px] font-medium tabular-nums text-spot-text shadow-card",
+        // A tablet's narrow column takes the day and the hour in two lines.
+        "pointer-coarse:h-auto pointer-coarse:min-h-6 pointer-coarse:leading-tight",
         byHour ? "-translate-y-px" : "bottom-1",
       )}
     >

@@ -68,7 +68,9 @@ const AlertDialogContent = React.forwardRef<
         // so a desktop layout is untouched — and the two `w-*` classes would
         // fight in `cn`'s merge, which is why this replaces `w-full` instead of
         // joining it.
-        "fixed left-[50%] top-[50%] z-50 grid w-[calc(100%-2rem)] max-w-md translate-x-[-50%] translate-y-[-50%] gap-4 rounded-3xl border border-line2 bg-card p-6 shadow-pop duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+        // `grid-cols-1` (minmax(0, 1fr)): a long channel name or button wraps or is cut inside
+        // the panel; the implicit column grew past it and the panel slid sideways.
+        "fixed left-[50%] top-[50%] z-50 grid grid-cols-1 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto rounded-3xl border border-line2 bg-card p-6 shadow-pop duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
         animationClassName ?? defaultAnimationClasses,
         className
       )}
@@ -90,7 +92,7 @@ const AlertDialogHeader = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-col space-y-2 text-center sm:text-left",
+      "flex min-w-0 flex-col space-y-2 text-center [overflow-wrap:anywhere] sm:text-left",
       className
     )}
     {...props}

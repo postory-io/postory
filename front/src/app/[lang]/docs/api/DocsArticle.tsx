@@ -11,7 +11,7 @@ import { useDocsLabels } from "./useDocsLabels";
 type TocItem = { id: string; text: string; depth: number };
 
 /** A path wraps after a `/`, never inside a word ("…/preflig-ht"). */
-function breakAtSlashes(text: string) {
+export function breakAtSlashes(text: string) {
   return text.split("/").flatMap((part, i) => (i === 0 ? [part] : [<wbr key={i} />, "/" + part]));
 }
 

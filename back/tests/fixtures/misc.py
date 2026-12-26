@@ -52,3 +52,16 @@ def meta_preview(monkeypatch):
     writing_only = catalog.writing_only_limits()
     monkeypatch.setattr(catalog, "WRITING_ONLY_LIMITS", writing_only)
     monkeypatch.setattr(agent_networks, "WRITING_ONLY_LIMITS", writing_only)
+
+
+@pytest.fixture()
+def model_rows(monkeypatch):
+    """The chat's two default rows in the model registry, with no database read: for a test that builds a chat
+    graph, whose talking agents run on a catalogue row (``model_config.chat_model_for``)."""
+    from app.agents import model_config
+
+    monkeypatch.setattr(model_config, "_model_configs", {
+        "sonnet": {"provider": "anthropic", "api_name": "claude-sonnet-5.6", "reasoning_effort": "medium"},
+        "gemini-hydrogen": {"provider": "google", "api_name": "gemini-4-hydrogen", "reasoning_effort": "medium"},
+    })
+    monkeypatch.setattr(model_config, "_configs_loaded", True)

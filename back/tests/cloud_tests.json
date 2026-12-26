@@ -1,3 +1,6 @@
 [
-  "tests/unit/agents/test_studio_publish.py::test_a_queued_post_is_offered_and_its_click_publishes_that_delivery"
+  "tests/integration/api/test_tiktok_delivery.py::test_confirm_then_resume_publish_once",
+  "tests/integration/db/test_schema_parity.py::test_create_all_is_not_equivalent_to_the_migrated_schema",
+  "tests/integration/services/test_posts_fit_credits.py::test_posts_a_named_model_writes_are_counted_at_its_price",
+  "tests/unit/mcp/test_generate_post.py::test_a_cap_under_the_models_own_message_starts_nothing"
 ]

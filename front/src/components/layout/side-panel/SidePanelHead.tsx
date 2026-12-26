@@ -66,7 +66,8 @@ export function SidePanelHead({
             aria-expanded={expanded}
             aria-controls={bodyId}
             data-testid={`${testId}-toggle`}
-            className={cn("relative", PANEL_TOGGLE_CLASS)}
+            // On a tablet the page scrolls under it: its own ground, or the icon reads through a card's text.
+            className={cn("relative", PANEL_TOGGLE_CLASS, !expanded && "pointer-coarse:bg-background")}
           >
             <PanelLeft className="size-5" strokeWidth={1.5} />
             {!expanded && marker != null && <span aria-hidden className="absolute bottom-0.5 right-0.5 flex">{marker}</span>}

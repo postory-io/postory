@@ -118,6 +118,8 @@ def test_assistant_preferences_are_scoped_away_from_writers():
     assert "not for writer agents" in out
     assert "<user-provided-instructions>\nbe brief\n</user-provided-instructions>" in out
     assert prefs.build_assistant_preferences_display({}) == ""
+    off = {"_agent_preferences": {"assistant_preferences": {"enabled": False, "content": "be brief"}}}
+    assert prefs.build_assistant_preferences_display(off) == ""
 
 
 # --------------------------------------------------------------------------- #

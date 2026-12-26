@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 _SHOWN: dict[str, tuple[str, ...]] = {
     "mastodon": ("visibility", "spoiler_text"),
     "pinterest": ("title",),
+    "snapchat": ("title",),
     "youtube": ("title", "privacy_status", "has_paid_product_placement"),
 }
 #: A Business Profile post's, by its kind: another kind's leftovers never go out.
@@ -67,7 +68,7 @@ def _settings(platform: str, kind: Optional[str], sent: dict[str, Any]) -> Optio
     if platform == "google_business":
         names, link = _GOOGLE_BUSINESS.get(kind or "", ()), sent.get("offer_redeem_url") if kind == "offer" else None
     else:
-        names, link = _SHOWN.get(platform, ()), sent.get("link") if platform == "pinterest" else None
+        names, link = _SHOWN.get(platform, ()), sent.get("link")
     shown = {name: sent[name] for name in names if sent.get(name) is not None}
     if site := _site(link):
         shown["link_domain"] = site

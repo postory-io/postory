@@ -22,7 +22,7 @@ from app.services.videos.models import (
 )
 
 SEEDANCE = VIDEO_MODELS["bytedance/seedance-2.6"]
-DRAFT = VIDEO_MODELS["bytedance/seedance-2.5-draft"]
+FLASH = VIDEO_MODELS["bytedance/seedance-2.6-flash"]
 HAPPYWAN = VIDEO_MODELS["alibaba/happywan"]
 GROK = VIDEO_MODELS["x-ai/grok-imagine-video-1.5-lite"]
 
@@ -32,16 +32,16 @@ def shown(usd: Decimal) -> int:
 
 
 def test_the_models_and_the_default():
-    """Seedance 2.6 (in 2.5's place) and 2.5 Draft, HappyWan (the
+    """Seedance 2.6 (in 2.5's place), 2.6 Flash (in 2.5 Draft's), HappyWan (the
     default, a UGC video's model) and Grok Imagine Lite; Seedance 2.5 Flash taken off."""
     assert list(VIDEO_MODELS) == [
-        "bytedance/seedance-2.6", "bytedance/seedance-2.5-draft",
+        "bytedance/seedance-2.6", "bytedance/seedance-2.6-flash",
         "alibaba/happywan", "x-ai/grok-imagine-video-1.5-lite",
     ]
     assert models.DEFAULT_MODEL == HAPPYWAN.id == models.model_for("ugc").id and models.DEFAULT_ASPECT == "9:16"
     assert (GROK.default_resolution, GROK.default_duration, GROK.default_aspect) == ("720p", 4, "9:16")
     # Seedance is offered to check in a chat before it starts (expensive); Grok starts at once.
-    assert [m.id for m in VIDEO_MODELS.values() if m.confirm_first] == [SEEDANCE.id, DRAFT.id, HAPPYWAN.id]
+    assert [m.id for m in VIDEO_MODELS.values() if m.confirm_first] == [SEEDANCE.id, FLASH.id, HAPPYWAN.id]
     assert models.ASPECTS == ("9:16", "1:1", "16:9")
     assert models.UI_DURATIONS == (3, 4, 5, 6, 8, 10, 15, 20, 30, 45)
     assert models.PROMPT_MAX == 2000
@@ -63,7 +63,7 @@ def test_the_catalogue_sends_each_models_real_frame_size_and_never_a_guess():
     """The window's size under a resolution is the catalogue's: Seedance's from its token table (the price's),
     the per-second rows' as measured; a choice nobody measured has none."""
     entries = {m["id"]: m for m in catalogue()["models"]}
-    assert entries[DRAFT.id]["sizes"]["480p"]["9:16"] == [480, 854]
+    assert entries[FLASH.id]["sizes"]["720p"]["9:16"] == [720, 1280]
     assert entries["bytedance/seedance-2.6"]["sizes"]["1080p"]["16:9"] == [1920, 1080]
     grok = entries["x-ai/grok-imagine-video-1.5-lite"]["sizes"]
     assert grok == {"480p": {"9:16": [480, 848], "1:1": [480, 480]}, "720p": {"9:16": [720, 1280]}}
@@ -101,7 +101,8 @@ def test_the_references_are_named_as_the_model_names_them():
     ({"seconds": 31}, "duration_not_supported"),
     ({"model": GROK.id, "seconds": 16}, "duration_not_supported"),
     ({"seconds": True}, "duration_not_supported"),
-    ({"model": DRAFT.id, "resolution": "720p"}, "resolution_not_supported"),  # the draft is 480p only
+    ({"model": FLASH.id, "resolution": "480p"}, "resolution_not_supported"),
+    ({"model": "bytedance/seedance-2.5-draft"}, "model_retired"),
     ({"model": "google/veo-3.1-lite"}, "model_retired"),
     ({"model": "bytedance/seedance-2.0-fast"}, "model_retired"),
     ({"model": "bytedance/seedance-2.5-flash"}, "model_retired"),
@@ -134,7 +135,7 @@ def test_retired_models_keep_their_name_and_are_refused_with_the_replacement():
 
     for old, new in (("google/veo-3.1-fast", GROK.id), ("google/veo-3.1-lite", GROK.id),
                      ("bytedance/seedance-2.0-fast", HAPPYWAN.id), ("bytedance/seedance-2.5-flash", HAPPYWAN.id),
-                     ("bytedance/seedance-2.5", SEEDANCE.id)):
+                     ("bytedance/seedance-2.5", SEEDANCE.id), ("bytedance/seedance-2.5-draft", FLASH.id)):
         assert old not in VIDEO_MODELS and old not in [m["id"] for m in catalogue()["models"]]
         assert get_model(old) is None
         with pytest.raises(VideoChoiceError) as refused:
@@ -147,6 +148,7 @@ def test_retired_models_keep_their_name_and_are_refused_with_the_replacement():
     assert models.model_label("nope") is None
     # The chat's old name reads as the old id, so its request is refused with the replacement.
     assert model_id("seedance 2.5 flash") == "bytedance/seedance-2.5-flash"
+    assert model_id("seedance 2.5 draft") == "bytedance/seedance-2.5-draft"
     assert model_id("seedance 2.5") == "bytedance/seedance-2.5"
     assert model_id("veo fast") == "google/veo-3.1-fast" and model_id("nope") == ""
 
@@ -155,9 +157,8 @@ def test_each_summary_says_when_to_pick_it():
     assert {m.id: m.summary for m in VIDEO_MODELS.values()} == {
         SEEDANCE.id: "Best quality: ads, cinematic shots, complex motion, up to 30 s. No real people in photos.",
         GROK.id: "Real people from their photo, and the cheapest quick clip: up to 15 s.",
-        # A 480p draft, then Recreate in 1080p.
-        DRAFT.id: "Seedance 2.5 as a cheap 480p draft: keep the take you like, then recreate it "
-                                     "in 1080p and save most of the price.",
+        FLASH.id: "Seedance 2.6 for less than half the price and faster, up to 30 s; small print can blur. "
+                  "No real people in photos.",
         HAPPYWAN.id: "Real people from their own photo, beside your product, place and voice. Up to 45 s in one take. "
                      "Slower: about 4 minutes for a short clip, up to 30 for a long 1080p one; small print can blur.",
     }
@@ -172,9 +173,9 @@ def test_expected_seconds_fits_our_measured_runs():
     for d in (1, 2, 3, 4):  # Grok Imagine Lite 480p/720p 1-4 s: 37-42 s (min 34, max 42)
         assert 34 <= expected_seconds(GROK.id, d, "720p") <= 42
         assert expected_seconds(GROK.id, d, "480p") == expected_seconds(GROK.id, d, "720p")
-    # Seedance 2.6, 720p 12 s 325 s; a heavier frame longer; its draft on 2.5; a new model a guess.
+    # Seedance 2.6, 720p 12 s 325 s; a heavier frame longer; Flash 720p 12 s 68 s; a new model a guess.
     assert expected_seconds(SEEDANCE.id, 12, "720p") == 326 and expected_seconds(SEEDANCE.id, 4, "720p") == 202
-    assert expected_seconds(DRAFT.id, 4, "480p") == 94
+    assert 60 <= expected_seconds(FLASH.id, 12, "720p") <= 76 and 120 <= expected_seconds(FLASH.id, 4, "1080p") <= 140
     assert expected_seconds(SEEDANCE.id, 4, "1080p") >= 148
     assert expected_seconds("someone/new-model", 5, "720p") > 0
 
@@ -184,8 +185,7 @@ def test_every_paid_model_lets_the_user_turn_sound_off_at_the_same_price():
 
     for model in GENERATORS.values():
         assert model.sound_options == (True, False), model.id
-        res = "720p" if "720p" in model.resolutions else model.resolutions[0]  # the draft is 480p only
-        loud, quiet = (price_credits(model, resolution=res, aspect="16:9", seconds=6, sound=on, photos=0)
+        loud, quiet = (price_credits(model, resolution="720p", aspect="16:9", seconds=6, sound=on, photos=0)
                        for on in (True, False))
         assert quiet == loud, model.id
 

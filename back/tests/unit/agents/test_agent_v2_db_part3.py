@@ -5,6 +5,8 @@ operations' own bodies (``published_post_ops.edit``, ``review_link_ops``) as the
   switched off too (the in-app gate, as a Studio publish); two such accounts ask which, and the named account is
   the one edited; an X post says why it takes none, with the post's link; a model-written text never replaces
   a post longer than the preview the chat saw;
+* comment: queued on every account the card's post went out on, by Publish now too, a refusal said with its
+  reason, and stopped again;
 * delete: nothing is deleted, the reply gives the post's links;
 * share: a preview link made once and answered again; a review link answered again on an unchanged draft, new
   once it changed, revoked with its comments kept; the status read with the client's comments as data; an
@@ -335,3 +337,58 @@ def test_a_found_published_post_carries_its_link_per_account(db, fake_redis):  #
     assert "vid4" not in json.dumps(out)
     assert by_ref[f"cal:{gone.id}"] == [{"account": f"X @{x.platform_username}", "deleted": True}]
     assert by_ref[f"cal:{draft.id}"] is None
+
+
+def test_a_comment_goes_under_the_post_its_card_went_out_as_and_is_stopped(db, fake_redis):  # noqa: F811
+    from tests.factories import make_publish_task
+
+    user = make_user(db, is_admin=True)
+    x, linkedin = make_x_connection(db, user), make_connection(db, user, platform="linkedin")
+    post, shadow = make_post(db, user, status="archived"), make_post(db, user)
+    row = make_publish_task(db, user, post=post, connection=x, status="success", platform="x", platform_post_id="1",
+                            platform_post_ids=["1"], published_part_count=1, completed_at=datetime.now(timezone.utc),
+                            resolved_parts=[{"text": "Hi", "media_ids": []}])
+    _published(db, user, linkedin, post, "2")
+    db.commit()
+    card = {"id": "p1", "post": "Hi", "saved_draft_id": str(post.id), "db_post_id": str(shadow.id)}
+
+    def act(op, **fields):
+        action = PublishedAction(kind="published", op=op, target="1", quote="q", **fields)
+        [result] = _run(pla.run_published(_ctx(user, [card]), action, {}))
+        db.expire_all()
+        return result, [p["text"] for p in db.get(type(row), row.id).resolved_parts]
+
+    done, parts = act("comment", text="https://example.com", delay_minutes=30)
+    assert done.ok and parts == ["Hi", "https://example.com"]
+    assert "goes out under" in done.text and "Not added on LinkedIn" in done.text
+    stopped, parts = act("stop")
+    assert stopped.ok and "won't go out" in stopped.text and parts == ["Hi"]
+    none, parts = act("comment", text="a", accounts=[str(linkedin.id)])
+    assert not none.ok and none.code == "comment_not_possible" and "LinkedIn" in none.text and parts == ["Hi"]
+
+
+def test_a_part_added_to_a_post_that_is_live_is_sent_back_to_the_comment(db):
+    """The chat answered "updated" to "add a comment with this link in 30 minutes": the post had gone out by
+    Publish now, and only its card had changed."""
+    from app.agents.graph.agent_v2.actions import ThreadAction
+    from app.agents.graph.agent_v2.nodes import BOARD_LOCKS_KEY
+    from app.agents.graph.agent_v2.validate import check_thread
+    from app.services.sessions.card_issues import board_locks
+    from tests.factories import make_publish_task
+
+    user = make_user(db)
+    x, threads = make_x_connection(db, user), make_connection(db, user, platform="threads")
+    post = make_post(db, user, status="archived")
+    make_publish_task(db, user, post=post, connection=x, status="success", platform="x")
+    db.commit()
+    card = {"id": "p1", "post": "Hi", "saved_draft_id": str(post.id), "connection_id": str(x.id),
+            "per_connection_settings": {str(x.id): {"target": True}}}
+    add = ThreadAction(kind="thread", target="1", quote="q", ops=[{"op": "add", "text": "https://example.com"}])
+
+    def codes(card):
+        state = {"_user_id": str(user.id), "posts": [card], BOARD_LOCKS_KEY: board_locks(db, user, [card])}
+        return [e["code"] for e in check_thread(state, 1, add, [add])]
+
+    assert codes(card) == ["already_out"]
+    half = {**card, "per_connection_settings": {**card["per_connection_settings"], str(threads.id): {"target": True}}}
+    assert "already_out" not in codes(half)  # one account is still to go: the card is its draft

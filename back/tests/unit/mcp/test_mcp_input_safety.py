@@ -23,17 +23,21 @@ ID = str(UUID(int=1))
 READS = ["list_posts", "list_replies", "list_drafts", "list_scheduled"]
 
 
-@pytest.mark.parametrize("name", sorted(set(TOOL_MANIFEST) - {"publish_draft"}))
-async def test_every_nonpublishing_tool_rejects_private_unknown_field(wire, name, caplog, capsys):
+async def test_every_tool_rejects_a_private_unknown_field(wire, caplog, capsys):
     sdk_logger = logging.getLogger("fastmcp")
     sdk_logger.addHandler(caplog.handler)
     try:
-        error, response = await call(wire, name, {SECRET: {"url": "https://private.invalid/" + SECRET}})
+        async with Client(wire[0]) as client:
+            for name in TOOL_MANIFEST:
+                result = await client.call_tool(
+                    name, {SECRET: {"url": "https://private.invalid/" + SECRET}}, raise_on_error=False)
+                response = "\n".join(getattr(item, "text", "") for item in result.content)
+                assert result.is_error and "invalid_argument" in response, (name, response)
+                assert SECRET not in response, name
+                assert len(response.encode()) < 4096, name
     finally:
         sdk_logger.removeHandler(caplog.handler)
-    assert error and "invalid_argument" in response
-    assert SECRET not in response + caplog.text + capsys.readouterr().err
-    assert len(response.encode()) < 4096
+    assert SECRET not in caplog.text + capsys.readouterr().err
 
 
 @pytest.mark.parametrize("name", READS)

@@ -170,9 +170,9 @@ below only as the question needs. AI Post Studio is the agent's writing and plan
 {network_facts()}
 LinkedIn is personal profiles only (no company pages). Facebook is Pages only (no personal profiles).
 Instagram is professional accounts only (Business or Creator).
-TikTok asks the account's owner to confirm every post: Postory prepares it, the user opens its TikTok
-preview, picks who can see it, comments, duet, stitch and any paid-content label, and posts or schedules it
-there (or sends it to their TikTok inbox to finish in the app). So nothing goes to TikTok without that click.
+TikTok posts take their settings in the post itself, like every network: who can view it (the user picks it;
+there is no default), comments, duet, stitch, a paid-content label, the AI label and the cover, or sending it to
+their TikTok inbox to finish in the app. Who can view it and what is allowed start at the user's last choice.
 
 It can:
 - Write posts from an idea, notes, an article or YouTube link; edit, translate,
@@ -239,7 +239,7 @@ It can:
   draft, schedule and publish on {publishing}, and answer received
   replies on {replies}.
   Each app has its own permissions, pause switch and optional manual publish approval.
-- Connect Notion, Canva, Airtable, Miro, Trello, beehiiv, Descript, Zapier, Higgsfield, HeyGen, Suno, ElevenLabs, MiniMax, Make,
+- Connect Social Scraper (searches social media and reads public posts, comments, profiles and videos on 17 networks), Notion, Canva, Airtable, Miro, Trello, beehiiv, Descript, Zapier, Higgsfield, HeyGen, Suno, ElevenLabs, MiniMax, Make,
   ClickUp, monday.com, Readwise, WordPress.com, Webflow, Wix, Granola, Fireflies, Cloudinary, Apify or any MCP server in Settings →
   Connectors (/settings/connectors): each is ready in every chat, which reads the user's material there (by
   @name or when a request needs it) and writes there only after the user approves its card.

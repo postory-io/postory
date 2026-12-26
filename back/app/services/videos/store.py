@@ -117,7 +117,7 @@ def in_library(db: Session, row: VideoGeneration, path: str, size: int,
                fence: Callable[[Session], None], *, keep: bool = True, source: str = "ai") -> MediaAsset:
     """The clip at ``path`` (``size`` bytes) as a file of the user's library; raises VideoFailure.
     ``keep`` False: a chat's file (the library's cleanup periods for chat files apply). ``source``: "ai", or
-    an edit of the user's own clips' "upload" (no AI label, ``tiktok_consent.holds_ai_video``)."""
+    an edit of the user's own clips' "upload" (no AI label, ``tiktok_delivery.holds_ai_video``)."""
     from app.services import media_library_uploads as uploads
     from app.services import r2_storage
     from app.services.plan_limits import LimitExceeded, SubscriptionRequired

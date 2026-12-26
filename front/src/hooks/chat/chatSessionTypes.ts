@@ -10,6 +10,8 @@ export type ChatSendOptions = Pick<ChatInputOptions, "message" | "model" | "phot
   intent?: TurnIntent;
   /** A first turn handed over by its page: the slugs its text names (`pendingTurn`), for its bubble alone. */
   slugs?: TurnSlugs;
+  /** A button's turn: its text is the button's, never typed, so nothing is kept of it when another takes its bubble's place. */
+  button?: boolean;
   /** With `intent: "archive_posts"`: the posts the archive-offer button archives. */
   postIds?: string[];
   /** With `intent: "archive_posts"` / `"reply_send"`: the offer the click spends. */
@@ -43,6 +45,8 @@ export interface UseChatSessionOptions {
   buildSendConfig?: () => Record<string, unknown>;
   /** Called after the agent finishes a turn, with the fresh session. */
   onTurnComplete?: (session: SessionDetail) => void;
+  /** Another turn takes the place of a "Not sent." message the user wrote: its words and photos, to put back in the composer. */
+  onFailedDisplaced?: (failed: PendingMessage) => void;
   /**
    * Poll a sent turn fast until its first status is on screen, then at the steady
    * cadence. Off: the steady cadence from the first poll on.

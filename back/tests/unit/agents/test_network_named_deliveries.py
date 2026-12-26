@@ -74,13 +74,6 @@ def test_a_network_named_op_on_a_board_post_takes_only_that_networks_delivery(mo
     state = _network_state()
     run = _Run(state, monkeypatch)
     run.saved_draft = lambda _entry: SimpleNamespace(id="draft-1")
+    run.failed_accounts = lambda _ids: {r.social_connection_id: r.id for r in rows if r.status == "failed"}
     getattr(run, f"op_{action}")(_on_bluesky(action), "board", {"id": "card-1", "saved_draft_id": "draft-1"})
     assert run.touched == [(touch, "sp-b")]
-
-
-def test_no_network_named_still_takes_every_delivery(monkeypatch):
-    state = _network_state(BOTH_NOON)
-    run = _Run(state, monkeypatch)
-    run.op_cancel(ScheduleOp(action="cancel", list="calendar", position=1, named_by="kind"), "calendar",
-                  state[SCHEDULE_LIST_KEY][0])
-    assert run.touched == [("cancel_delivery", "sp-x"), ("cancel_delivery", "sp-b")]

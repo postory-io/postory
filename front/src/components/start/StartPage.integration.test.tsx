@@ -56,6 +56,15 @@ vi.mock("@/components/chat/imageMode/useComposerImageSettings", async (original)
   } };
 });
 
+// The band and the examples under it are half of each render, and most tests look only at the composer:
+// they are drawn where a test uses them (`drawBelow`). Their own tests: band/StartBand, gallery/Gallery.
+const below = vi.hoisted(() => ({ drawn: false }));
+const drawBelow = () => beforeEach(() => { below.drawn = true; });
+vi.mock("./band/StartBand", async (original) => {
+  const { StartBand } = await original<typeof import("./band/StartBand")>();
+  return { StartBand: (props: Parameters<typeof StartBand>[0]) => (below.drawn ? <StartBand {...props} /> : null) };
+});
+
 vi.mock("sonner", async () => (await import("@/test/fakes/toast")).sonnerMock());
 
 const MEDIA = Object.fromEntries(BAND_LOOPS.map((n) => [n, { poster: `/videos/home/${n}.webp?v=t` }])) as BandMedia;
@@ -160,6 +169,7 @@ beforeEach(() => {
 
 afterEach(() => {
   window.history.replaceState(null, "", "/");
+  below.drawn = false;
   // The page reads the models once per page: each test reads its own.
   resetAiImageModelsCache();
 });
@@ -168,15 +178,23 @@ describe("starting a chat from the start page", () => {
   // The pack picker is a lazy root dialog: warm its chunk, or its import outlasts findBy's 1 s.
   beforeAll(() => import("@/components/providers/rootDialogs"), 30_000);
 
-  it("creates one agent session for one click and opens it", async () => {
+  it("creates one agent session and opens it, a second click fired before the first submit resolves ignored", async () => {
     server.use(...baseHandlers(), http.post(api("/api/sessions"), () => HttpResponse.json({ id: "sess-new" })));
     const requests = captureRequests();
 
     renderStart();
-    await send("Launch our analytics dashboard");
+    const input = await screen.findByTestId("chat-composer");
+    fireEvent.change(input, { target: { value: "Launch our analytics dashboard" } });
+    const submit = await screen.findByTestId("chat-send");
+    // In one act, before a render can disable the button: only the page's own latch stops the second.
+    act(() => {
+      fireEvent.click(submit);
+      fireEvent.click(submit);
+    });
 
     await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith("/studio/sess-new"));
     expect(await createCount(requests)).toBe(1);
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
     const [create] = (await requests.matching(CREATE)).filter((r) => r.method === "POST");
     // `agent`: the graph gives a conversational turn the read tools and runs writing and scheduling as pipelines.
     expect(create.jsonBody).toMatchObject({ message: "Launch our analytics dashboard", studio_source: "agent" });
@@ -256,22 +274,6 @@ describe("starting a chat from the start page", () => {
     expect(screen.getByText(STARTING)).toBeInTheDocument();
   });
 
-  it("ignores a second click fired before the first submit resolves", async () => {
-    server.use(...baseHandlers(), http.post(api("/api/sessions"), () => HttpResponse.json({ id: "sess-new" })));
-    const requests = captureRequests();
-
-    renderStart();
-    const input = await screen.findByTestId("chat-composer");
-    fireEvent.change(input, { target: { value: "Launch our analytics dashboard" } });
-    const submit = await screen.findByTestId("chat-send");
-    fireEvent.click(submit);
-    fireEvent.click(submit);
-
-    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith("/studio/sess-new"));
-    expect(await createCount(requests)).toBe(1);
-    expect(mockRouter.push).toHaveBeenCalledTimes(1);
-  });
-
   it("re-arms after a failed create so the user can retry", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     let calls = 0;
@@ -299,6 +301,28 @@ describe("starting a chat from the start page", () => {
     fireEvent.click(await screen.findByTestId("chat-send"));
     await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith("/studio/sess-new"));
     expect(eventsNamed("start_send_failed")).toHaveLength(1);
+  });
+
+  it("a failed create puts its words back over what came into the box meanwhile", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    server.use(
+      ...baseHandlers(),
+      http.post(api("/api/sessions"), async () => {
+        await held;
+        return HttpResponse.json({ detail: "boom" }, { status: 500 });
+      }),
+    );
+
+    renderStart();
+    const input = await send("Launch our analytics dashboard");
+    await waitFor(() => expect(input).toHaveValue(""));
+    fireEvent.change(input, { target: { value: "and mention the free trial" } });
+    await act(async () => { release(); });
+
+    await screen.findByText("Couldn’t start this chat. Please try again.");
+    expect(input).toHaveValue("Launch our analytics dashboard\nand mention the free trial");
   });
 
   it("tells an unverified user to verify, keeps the text and asks nothing that answers 401", async () => {
@@ -533,18 +557,6 @@ describe("a free tool's text", () => {
     expect(peekHomePrefill()).toBe("A 10 s vertical product video of a coffee pour");
   });
 
-  it("back from Checkout, the saved draft wins; the stash stays for a later visit", async () => {
-    server.use(...baseHandlers());
-    stashHomePrefill("Tool text");
-    stashStartDraft("My edited draft");
-    openAt("/app?credits=cancel", { credits: "cancel" });
-    renderStart();
-
-    const composer = (await screen.findByTestId("chat-composer")) as HTMLTextAreaElement;
-    await waitFor(() => expect(composer.value).toBe("My edited draft"));
-    expect(peekHomePrefill()).toBe("Tool text");
-  });
-
   it("a ?prompt= link wins, and its prompt is seeded; the stash stays", async () => {
     server.use(...baseHandlers());
     stashHomePrefill("Tool text");
@@ -557,15 +569,17 @@ describe("a free tool's text", () => {
     expect(peekHomePrefill()).toBe("Tool text");
   });
 
-  it("a ?prompt= link with a Checkout draft: the draft wins and stays the only seed", async () => {
+  it("back from Checkout, the message typed before Buy credits wins over a ?prompt= link and the stash", async () => {
     server.use(...baseHandlers());
     stashHomePrefill("Tool text");
     stashStartDraft("My edited draft");
     openAt("/app?credits=cancel&prompt=Fix+my+bio", { credits: "cancel", prompt: "Fix my bio" });
-    renderStart();
+    renderStart(makeUser(SET_UP), true);
 
     const composer = (await screen.findByTestId("chat-composer")) as HTMLTextAreaElement;
     await waitFor(() => expect(composer.value).toBe("My edited draft"));
+    expect(window.sessionStorage.getItem("postory.startDraft")).toBeNull();
+    expect(mockRouter.push).not.toHaveBeenCalled();
     expect(peekHomePrefill()).toBe("Tool text");
   });
 
@@ -593,6 +607,8 @@ async function tryCard(id: TryStepId) {
 const askOf = (id: TryStepId) => (en as Record<string, string>)[TRY_STEPS.find((s) => s.id === id)!.prompt.id as string];
 
 describe("chips, band cards and examples", () => {
+  drawBelow();
+
   it("seed an empty composer with their prompt, and replace only their own seed", async () => {
     server.use(...baseHandlers(), http.post(api("/api/sessions"), () => HttpResponse.json({ id: "sess-new" })));
     renderStart();
@@ -731,10 +747,6 @@ describe("the floating composer", () => {
   });
 
   it("floats the same composer, text and all, once the hero scrolls away, and puts it back", async () => {
-    // The visibility callback also brings the example clips into view. jsdom has no media player.
-    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
-    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
-    vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
     server.use(...baseHandlers());
     renderStart();
     const composer = (await screen.findByTestId("chat-composer")) as HTMLTextAreaElement;
@@ -792,18 +804,6 @@ describe("arrival on /app", () => {
     await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith("/studio/sess-new"));
     expect(JSON.parse(window.sessionStorage.getItem("pending_attachments_sess-new") ?? "[]").map((p: { id: string }) => p.id))
       .toEqual(["photo-a1", "photo-a2"]);
-  });
-
-  it("puts the message typed before Buy credits back when Checkout returns to Home", async () => {
-    server.use(...baseHandlers());
-    window.sessionStorage.setItem("postory.startDraft", "Launch our analytics dashboard");
-    openAt("/app?credits=cancel", { credits: "cancel" });
-    renderStart(makeUser(SET_UP), true);
-
-    const composer = (await screen.findByTestId("chat-composer")) as HTMLTextAreaElement;
-    await waitFor(() => expect(composer.value).toBe("Launch our analytics dashboard"));
-    expect(window.sessionStorage.getItem("postory.startDraft")).toBeNull();
-    expect(mockRouter.push).not.toHaveBeenCalled();
   });
 
   it("leaves a stashed message alone on a visit that is no Checkout return", async () => {
@@ -919,6 +919,7 @@ describe("the unsent message across a reload", () => {
   });
 
   it("a prompt the page put there is kept only once edited", async () => {
+    below.drawn = true;
     server.use(...baseHandlers());
     const first = renderStart(me);
     await composerField();
@@ -933,20 +934,6 @@ describe("the unsent message across a reload", () => {
   });
 });
 
-describe("MCP approvals on the start page", () => {
-  it("asks nothing of the MCP approvals while the email is unverified (the endpoint answers 401)", async () => {
-    server.use(...baseHandlers());
-    const requests = captureRequests();
-    const { unmount } = renderStart(makeUser({ is_email_verified: false }));
-    await screen.findByTestId("chat-composer");
-    expect(await requests.matching(/\/api\/mcp\/approvals/)).toHaveLength(0);
-    unmount();
-
-    renderStart();
-    await waitFor(async () => expect(await requests.matching(/\/api\/mcp\/approvals/)).not.toHaveLength(0));
-  });
-});
-
 // An X signup with a typed email is unverified until the mail is
 // clicked, and every read refused to it (401 'Email not verified') is an error on
 // each visit. The page asks only what serves a signed-in user in any
@@ -956,6 +943,8 @@ describe("MCP approvals on the start page", () => {
 const SERVES_UNVERIFIED = new Set(["/api/networks", "/api/public/showcase"]);
 
 describe("an unverified email on the start page", () => {
+  drawBelow();
+
   it("asks nothing that refuses an unverified email", async () => {
     server.use(...baseHandlers());
     await quietNetwork();

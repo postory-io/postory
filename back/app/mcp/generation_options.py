@@ -174,6 +174,16 @@ def _image(options: dict) -> dict:
     }
 
 
+def _text_prices(slug: Optional[str]) -> dict[str, float]:
+    """What a request and each post it writes cost on a text model; nothing on a local subscription's."""
+    from app.services.chat_prices import message_credits, post_credits
+    from app.services.llm.local_ai import PROVIDER_OF
+
+    if slug in PROVIDER_OF:
+        return {"request": 0.0, "post": 0.0}
+    return {"request": message_credits(slug), "post": post_credits(slug)}
+
+
 def run_list(caller) -> dict:
     """``list_generation_options``. Worker thread."""
     from app.database import SessionLocal
@@ -189,7 +199,9 @@ def run_list(caller) -> dict:
     finally:
         db.close()
     image = options.pop("image")
-    costs = credit_costs()
+    options["models"] = [{**model, "credits": _text_prices(model["slug"])} for model in options["models"]]
+    writes = _text_prices(mine["text"]["id"])
+    costs = {**credit_costs(), "chat": writes["request"], "first_post": writes["post"], "more_post": writes["post"]}
     out = {**options, "default_model": mine["text"]["id"], "text_credits": {k: costs[k] for k in TEXT_PRICE_LINES}}
     if not getattr(caller, "claude_host", False):
         out["image"] = {**_image(image), "default_model": mine["image"]["id"]}

@@ -76,6 +76,11 @@ class _Recorded(_Run):
     def mirror(self, **entry) -> None:
         return None
 
+    def failed_accounts(self, post_ids) -> dict:
+        """The calendar's failed lines, as the delivery tables hold them."""
+        return {d["connection_id"]: d["scheduled_post_id"] for item in self.state[SCHEDULE_LIST_KEY]
+                if item.get("status") == "failed" and item["post_id"] in post_ids for d in item["deliveries"]}
+
 
 def test_a_cancel_naming_bluesky_cancels_only_its_bluesky_delivery(monkeypatch):
     """s1: the 12:00 post on X and Bluesky and a Bluesky draft at 09:00; the planner asked over both on

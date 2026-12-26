@@ -26,7 +26,7 @@ import {
   clearOAuthPopupMarker,
   readOAuthPopupNonce,
 } from "@/lib/oauthConnectChannel";
-import { makeXConnector } from "@/test/factories/connectors";
+import { makeThreadsConnector, makeXConnector } from "@/test/factories/connectors";
 import { makeUser } from "@/test/factories/user";
 import { stubFormSubmit, stubLocation, stubWindowOpen } from "@/test/fakes/browser";
 import { api } from "@/test/msw/base";
@@ -239,6 +239,50 @@ describe.each(["x", "threads"] as const)("on Android Chrome, %s (intent path)", 
     expect(analytics.capture).toHaveBeenCalledWith(
       "oauth_connect_completed",
       expect.objectContaining({ platform, finished_in: "other_tab", launch: "intent_chrome" }),
+    );
+  });
+});
+
+describe("on Android Chrome, the app switch loses the first account read", () => {
+  beforeEach(killFormLaunch);
+
+  it("Threads: the stall's reads fail too, and the next one finds the account beside an older one", async () => {
+    const connectedAt = new Date(Date.now() + 5_000).toISOString();
+    let answer: "never" | "fails" | "list" = "never";
+    let reads = 0;
+    server.use(
+      http.get(api("/api/accounts"), async () => {
+        reads += 1;
+        if (answer === "never") await delay("infinite");
+        if (answer === "fails") return HttpResponse.json({}, { status: 500 });
+        return HttpResponse.json({
+          connectors: [makeThreadsConnector({ id: "old" }), makeThreadsConnector({ id: "new", connected_at: connectedAt })],
+          total: 2,
+        });
+      }),
+    );
+    const onConnected = vi.fn();
+    await openOnAndroid("threads", { onConnected });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Connect with Threads" }));
+    await waitFor(() => expect(reads).toBe(1));
+
+    answer = "fails";
+    await wakeAfterStall();
+    await screen.findByTestId("platform-connect-stalled");
+    await waitFor(() => expect(reads).toBeGreaterThanOrEqual(3)); // the watch's and the stall's own
+    await waitFor(() =>
+      expect(analytics.capture).toHaveBeenCalledWith("oauth_connect_stalled", expect.anything()),
+    );
+    expect(onConnected).not.toHaveBeenCalled();
+
+    answer = "list";
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+
+    await waitFor(() =>
+      expect(onConnected).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "new" })),
     );
   });
 });
@@ -492,7 +536,7 @@ it.each([["youtube", true], ["google_business", false]] as const)("%s: the netwo
 describe.each(["x", "threads"] as const)("a stall in a regular desktop browser, %s", (platform) => {
   const config = PLATFORM_CONNECT_CONFIG[platform];
 
-  it("explains the provider refused the sign-in, with retry and provider sign-in, not the handoff", async () => {
+  it("says what to do on the provider's page, with retry and provider sign-in, not the handoff", async () => {
     const { popup, calls } = stubWindowOpen();
     vi.spyOn(config, "getAuthUrl").mockResolvedValue({ auth_url: AUTH_URLS[platform] });
     const user = userEvent.setup();
@@ -513,7 +557,7 @@ describe.each(["x", "threads"] as const)("a stall in a regular desktop browser, 
       within(stalled).getByText(
         platform === "x"
           ? "X didn’t send you back to Postory. These steps usually fix it:"
-          : `If ${config.label} showed an error, it refused the sign-in for that account.`,
+          : "If Threads asks how to create an account, choose the small “Log in” under the buttons and use your Instagram username and password. No password? Reset it in the Instagram app first.",
       ),
     ).toBeInTheDocument();
     // X keeps "Authorize app" greyed out until "I trust this app" is ticked:

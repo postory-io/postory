@@ -168,31 +168,27 @@ async def test_bluesky_start_mints_an_attempt_into_the_state(
     assert started["properties"]["platform"] == "bluesky"
 
 
-@pytest.mark.parametrize(
-    ("mode", "flow"),
-    [("signup", "signup"), ("login", "login"), (None, "unknown"), ("connect", "unknown")],
-)
-def test_x_sign_in_start_labels_the_flow_from_mode(
-    client, fake_redis, events, monkeypatch, mode, flow
-):
+def test_x_sign_in_start_labels_the_flow_from_mode(client, fake_redis, events, monkeypatch):
     monkeypatch.setattr(settings, "x_client_id", "cid")
-    params = {"mode": mode} if mode else {}
-    resp = client.get("/api/auth/x/auth-url", params=params)
-    assert resp.status_code == 200
+    for mode, flow in (("signup", "signup"), ("login", "login"), (None, "unknown"), ("connect", "unknown")):
+        params = {"mode": mode} if mode else {}
+        resp = client.get("/api/auth/x/auth-url", params=params)
+        assert resp.status_code == 200
 
-    stored = _stored(fake_redis, x_login._X_LOGIN_PKCE_PREFIX, resp.json()["state"])
-    assert stored["flow"] == flow
-    [started] = _of(events, "oauth_attempt_started")
-    # Anonymous: the attempt id is the distinct id, and no person is minted.
-    assert started["distinct_id"] == stored["attempt_id"]
-    assert started["properties"] == {
-        "attempt_id": stored["attempt_id"],
-        "flow": flow,
-        "platform": "x",
-        "entry_point": "x_login",
-        "scope_variant": "write",  # Always labelled on an X sign-in
-        "$process_person_profile": False,
-    }
+        stored = _stored(fake_redis, x_login._X_LOGIN_PKCE_PREFIX, resp.json()["state"])
+        assert stored["flow"] == flow
+        [started] = _of(events, "oauth_attempt_started")
+        # Anonymous: the attempt id is the distinct id, and no person is minted.
+        assert started["distinct_id"] == stored["attempt_id"]
+        assert started["properties"] == {
+            "attempt_id": stored["attempt_id"],
+            "flow": flow,
+            "platform": "x",
+            "entry_point": "x_login",
+            "scope_variant": "write",  # Always labelled on an X sign-in
+            "$process_person_profile": False,
+        }
+        events.clear()
 
 
 # ─── Connect callbacks ─────────────────────────────────────────────────────
@@ -577,9 +573,8 @@ def test_a_failing_capture_breaks_neither_start_nor_callback(
     assert _x_callback(client, "spent-too").status_code == 400  # failure path, same
 
 
-@pytest.mark.parametrize(
-    ("holder", "exc", "reason"),
-    [
+def test_failure_reasons_are_a_closed_vocabulary():
+    for holder, exc, reason in (
         ({"stage": "start"}, HTTPException(400), "state_missing"),
         ({"stage": "consumed"}, HTTPException(400), "exchange_failed"),
         ({"stage": "exchanged"}, HTTPException(400), "refused"),
@@ -589,11 +584,9 @@ def test_a_failing_capture_breaks_neither_start_nor_callback(
         ({"stage": "exchanged"}, RuntimeError("x"), "error"),
         ({"stage": "exchanged"}, LimitExceeded("social_account_limit", "social_accounts", 1, 1, "free"), "plan_limit"),
         ({"stage": "start", "reason": "browser_mismatch"}, HTTPException(400), "browser_mismatch"),
-    ],
-)
-def test_failure_reasons_are_a_closed_vocabulary(holder, exc, reason):
-    assert oauth_attempts._reason_for(holder, exc) == reason
-    assert reason in oauth_attempts.REASONS
+    ):
+        assert oauth_attempts._reason_for(holder, exc) == reason
+        assert reason in oauth_attempts.REASONS
 
 
 # ─── credit_spend_refused ──────────────────────────────────────────────────

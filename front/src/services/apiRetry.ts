@@ -110,13 +110,21 @@ function isBackgroundEndpoint(endpoint: string): boolean {
 // press or key clears it then. That handler may run after this one, so the
 // event's verdict (`defaultPrevented`, or a legacy `returnValue`) is read at
 // that press, when it is final — an unload no one cancelled keeps the flag.
+// A navigation that never left clears it too: Android hands an authorize link to
+// the provider's app, the page stays, and it comes back into view with no
+// `pagehide` since. After a `pagehide` only `pageshow` clears it: a restore from
+// the bfcache turns visible first.
 let isNavigatingAway = false;
+let pageLeft = false;
 if (typeof window !== "undefined") {
   const markLeaving = () => {
     isNavigatingAway = true;
   };
   let stayWatch: AbortController | null = null;
-  window.addEventListener("pagehide", markLeaving);
+  window.addEventListener("pagehide", () => {
+    markLeaving();
+    pageLeft = true;
+  });
   window.addEventListener("beforeunload", (event) => {
     markLeaving();
     stayWatch?.abort();
@@ -132,6 +140,10 @@ if (typeof window !== "undefined") {
   });
   window.addEventListener("pageshow", () => {
     isNavigatingAway = false;
+    pageLeft = false;
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") clearFullPageNavigation();
   });
 
   // Next.js patches `window.fetch` on the client, and its wrapper rejects a
@@ -235,6 +247,14 @@ function deviceWasOfflineSince(startedAt: number): boolean {
  */
 export function markFullPageNavigation(): void {
   isNavigatingAway = true;
+}
+
+/**
+ * The navigation marked above is not coming: this page is still here. Requests
+ * that fail from now on are real failures again. No-op once the page has left.
+ */
+export function clearFullPageNavigation(): void {
+  if (!pageLeft) isNavigatingAway = false;
 }
 
 /**

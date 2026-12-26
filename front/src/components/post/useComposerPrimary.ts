@@ -21,7 +21,7 @@ export function useComposerPrimary(ctx: ComposerArchiveStage) {
     open, connectors, user, setNewPostConnectionId, newPostConnectionId,
     setConnectionPlatformSettings, isThread,
     setIsThread, threadPartsRef, activeCopyTarget, settingsForConnection,
-    variantConnectionIds, variantConnectors, hasMedia, selectedConnector,
+    postConnectionIds, variantConnectionIds, variantConnectors, hasMedia, selectedConnector,
   } = ctx
   const intl = useIntl()
 
@@ -140,7 +140,8 @@ export function useComposerPrimary(ctx: ComposerArchiveStage) {
       return
     }
     hadSelectionRef.current = true
-    if (variantConnectors.some((connector) => connector.id === newPostConnectionId)) return
+    // One the post already went to stays its account when more channels are added.
+    if (connectors.some((connector) => connector.id === newPostConnectionId && postConnectionIds.has(connector.id))) return
     const first = variantConnectors.find((connector) => connector.id === [...variantConnectionIds][0])
       ?? variantConnectors[0]
     adoptPrimary(first)

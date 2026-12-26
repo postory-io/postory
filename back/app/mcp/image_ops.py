@@ -12,7 +12,7 @@ spend takes (product decisions 3.6, 3.8; ``import_ops`` is the precedent):
 * :func:`quote` checks what a start would check, prices it and mints a
   single-use, chat-approved confirmation (``confirm_store``, kind ``image``)
   bound to the user, the grant and the whole request;
-* :func:`start` spends it after the user's yes. A retry of the same token
+* :func:`start` spends it. A retry of the same token
   from the same grant answers the generation it already made (its
   ``idempotency_key`` is derived from the token and the grant) BEFORE the token
   is consumed; another grant or another request beside it is a mismatch; a token
@@ -39,7 +39,7 @@ import math
 from typing import Optional
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from app.mcp import confirm_store, model_defaults
+from app.mcp import confirm_store, model_defaults, paid_quote
 from app.mcp.errors import McpFailure, Unavailable
 from app.mcp.gates import require_writer
 from app.services import model_choice
@@ -50,10 +50,6 @@ logger = logging.getLogger(__name__)
 
 #: The namespace a token's generation key is derived in.
 NAMESPACE_IMAGE = uuid5(NAMESPACE_URL, "https://postory.io/mcp/generate_image")
-QUOTE_NOTE = (
-    "Show the user the price; call generate_image with only this "
-    "confirmation_token after an explicit yes."
-)
 #: The tool's answer states, by the row's status.
 STATES = {"queued": "pending", "running": "pending", "succeeded": "succeeded", "failed": "failed"}
 
@@ -252,6 +248,7 @@ def _destination_body(dest: dict, part: int) -> dict:
 def quote(caller, request: dict) -> dict:
     """Price one image, check it can start, and mint the confirmation for it."""
     from app.mcp import skill_ops
+    from app.services.images import jobs
     from app.services.images.models import DEFAULT_ASPECT
     from app.services.skills import ensure_seeded
 
@@ -269,6 +266,10 @@ def quote(caller, request: dict) -> dict:
             {**request, "prompt": found.prompt}, images, trial_caps.image_cap(user),
             model_choice.image(user.agent_preferences))
         variants = int(request.get("variants") or 1)
+        # Before the price: a yes to one that cannot start within the token's life is wasted.
+        wait = jobs.hourly_wait(db, user.id, variants)
+        if wait is not None:
+            raise rate_limited(wait)
         price = each * variants  # every take at the same price ("Variants")
         dest = _destination(db, user, request, tier)
         # A skill guides the image (``skill_ops.image_guidance`` at the start); the price is the same.
@@ -321,9 +322,7 @@ def quote(caller, request: dict) -> dict:
             **({"unavailable_elements": found.missing} if found.missing else {}),
             "confirmation_token": confirm_store.mint_chat_approved(record),
             "expires_in": confirm_store.CONFIRM_TTL_SECONDS,
-            "approval_status": confirm_store.NEEDS_CHAT_YES,
-            "note": QUOTE_NOTE,
-            "hint_id": "image_quote",
+            **paid_quote.approval(caller, show="the price", tool="generate_image", hint_id="image_quote"),
         }
     finally:
         db.close()
@@ -566,8 +565,8 @@ def rate_limited(retry_after: int) -> McpFailure:
 
     return McpFailure(
         f"You have reached Postory's limit of {HOURLY_LIMIT} AI images per hour. "
-        f"The next one can start in {retry_after} seconds; this confirmation stays valid "
-        "until it expires.",
+        f"The next one can start in {retry_after} seconds; a confirmation already given stays "
+        "valid until it expires.",
         code="rate_limited", retry_after=retry_after, limit=HOURLY_LIMIT,
     )
 

@@ -30,8 +30,8 @@ logger = logging.getLogger(__name__)
 
 RECOVER_LOCK_PREFIX = "turnworker:recovering:"
 RECOVER_LOCK_TTL = 120
-#: A dead turn's inline rescue is tried this many times; the last drops the queued edits
-#: it cannot apply (``agent_orphan_rescue``'s ``final_attempt``) rather than retry forever.
+#: A dead turn's inline rescue is tried this many times; the last closes the
+#: turn without the line it cannot write (``agent_orphan_rescue``'s ``final_attempt``) rather than retry forever.
 RESCUE_ATTEMPTS_PREFIX = "turnworker:rescue_attempts:"
 RESCUE_ATTEMPTS = 4
 RESCUE_ATTEMPTS_KEEP_S = 3600
@@ -194,7 +194,7 @@ def recover_turn(worker_id: str, raw: str) -> str:
     if outcome is not None and outcome.get("task_id") == task_id:
         # Merged (its posts are saved): billed as its worker would have, whatever state is left.
         require_billed(bill_outcome(outcome, user_id, session_id), task_id)
-        _release_merged_run(session_id, user_id, task_id)
+        _release_merged_run(session_id, task_id)
         finalize_turn(payload, raw, worker_id, turn_queue.DONE)
         if payload.get("generation_id"):
             from app.services.feeds.studio import run_async
@@ -279,30 +279,42 @@ def task_photos_read(user_id: str, session_id: str, task_id: str) -> int:
     return photos_billed(_task_photo_state(user_id, session_id, task_id))
 
 
+def _lost_turn_state(user_id: str, session_id: str, task_id: str) -> dict[str, Any]:
+    """What tells which model a lost turn ran on: the chat's, a ``generate_post`` request's own, its billing facts."""
+    from app.agents.generation_turn import TURN_KEY
+    from app.agents.shared.constants import TURN_RECORD_KEY
+    from app.services.turn_subscription import BILLING_KEY
+
+    record = read_state_value(user_id, session_id, TURN_RECORD_KEY)
+    mine = isinstance(record, dict) and record.get("task_id") == task_id
+    return {
+        "models": read_state_value(user_id, session_id, "models"),
+        BILLING_KEY: read_state_value(user_id, session_id, BILLING_KEY),
+        TURN_RECORD_KEY: record if mine else {"task_id": task_id},
+        # A later turn's request is not this one's.
+        **({TURN_KEY: read_state_value(user_id, session_id, TURN_KEY)} if mine else {}),
+    }
+
+
 def lost_turn_parts(user_id: str, session_id: str, task_id: str, model_slug: Optional[str]) -> tuple[int, dict]:
     """A lost turn's photos read and what it is billed for them (``turn_credits.stopped_parts``): each noted read
     paid or on a local subscription as it was; ``model_slug`` None, the session's model (historical facts are read even when the mode is off)."""
     from app.agents.graph.pipeline.photo_notes import photo_acts
-    from app.services.turn_subscription import BILLING_KEY, history
     from app.services.turn_credits import stopped_parts
+    from app.services.turn_subscription import history
 
     photos = task_photos_read(user_id, session_id, task_id)
     acts = photo_acts(_task_photo_state(user_id, session_id, task_id)) if photos else {}
-    state = {**_task_photo_state(user_id, session_id, task_id),
-             "models": read_state_value(user_id, session_id, "models"),
-             BILLING_KEY: read_state_value(user_id, session_id, BILLING_KEY)}
-    billing = history(state, model_slug, user_id=user_id, session_id=session_id)
+    billing = history(_lost_turn_state(user_id, session_id, task_id), model_slug, user_id=user_id, session_id=session_id)
     return photos, stopped_parts(photos, model_slug, acts=acts, billing=billing)
 
 
 def lost_turn_model(user_id: str, session_id: str, task_id: str, model_slug: Optional[str] = None,
                     *, api_fallback: bool = True) -> Optional[str]:
     """The effective historical model, before a rescue restored the chat's ordinary one."""
-    from app.services.turn_subscription import BILLING_KEY, history
+    from app.services.turn_subscription import history
 
-    state = {"_turn": {"task_id": task_id}, "models": read_state_value(user_id, session_id, "models"),
-             BILLING_KEY: read_state_value(user_id, session_id, BILLING_KEY)}
-    facts = history(state, model_slug, user_id=user_id, session_id=session_id)
+    facts = history(_lost_turn_state(user_id, session_id, task_id), model_slug, user_id=user_id, session_id=session_id)
     # Ordinary API recoveries keep their queued model (or no model for the orphan path).
     # Only subscription provenance needs the model captured before settings restoration.
     if facts.get("chat_provider") or facts.get("calls"):
@@ -335,20 +347,13 @@ def read_state_value(user_id: str, session_id: str, key: str) -> Any:
     return json.loads(value) if isinstance(value, str) else value
 
 
-def _release_merged_run(session_id: str, user_id: str, task_id: str) -> None:
-    """A merged turn whose worker died before its own ``finally``: the edits queued
-    while it was busy are applied, its progress stores dropped and its busy flag
-    released — only while the flag is still this turn's."""
+def _release_merged_run(session_id: str, task_id: str) -> None:
+    """A merged turn whose worker died before its own ``finally``: its progress stores
+    dropped and its busy flag released — only while the flag is still this turn's."""
     from app.services.adk_session import mark_session_idle
 
     if get_redis().get(f"adk:session:busy:{session_id}") != task_id:
         return
-    try:
-        from app.services.agent_orphan_rescue import _flush_queued_deltas
-
-        _flush_queued_deltas(session_id, user_id)
-    except Exception:  # noqa: BLE001 — the merge itself is saved; a queued edit is lost
-        logger.error("[SWEEP] queued edits of a merged turn not applied session=%s", session_id, exc_info=True)
     from app.agents.tools.in_progress import clear_in_progress
 
     clear_in_progress(session_id)

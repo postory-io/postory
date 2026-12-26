@@ -11,7 +11,7 @@ class NetworkValidation:
         from app.services.post_delivery_validation import issue_from_http
 
         return issue_from_http(field, "text_too_long", HTTPException(
-            status_code=400, detail=f"{self.network_name} text exceeds {limit} {self.text.unit} in {where}",
+            status_code=400, detail=f"{self.network_name} text exceeds {limit} characters in {where}",
         ))
 
     def part_text_issues(self, part, index, limit, account=None):

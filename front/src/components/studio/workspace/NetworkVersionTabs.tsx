@@ -59,7 +59,7 @@ export function NetworkVersionTabs({ versions, accounts, activeAccountId, shared
   const order = [...(sharedId ? [sharedId] : []), ...versions.map((version) => version.accountId)];
   const offset = sharedId ? 1 : 0;
   const tabClass = (active: boolean) => cn(
-    "relative inline-flex h-8 items-center gap-1.5 rounded-lg border px-1.5 transition-colors",
+    "relative inline-flex h-8 pointer-coarse:h-10 items-center gap-1.5 rounded-lg border px-1.5 pointer-coarse:px-2 transition-colors",
     active ? "border-spot-text bg-background" : "border-transparent hover:border-line2",
   );
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {

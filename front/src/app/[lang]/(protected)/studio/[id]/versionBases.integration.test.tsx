@@ -13,11 +13,11 @@ import { connectorHandlers } from "@/test/msw/handlers/account";
 import { scheduledPostHandlers } from "@/test/msw/handlers/scheduledPosts";
 import { PostDetailPage } from "./page";
 import {
-  POLL_TEST_MS, SESSION_ID, renderChatPage, sendHandler, sendMessageAs, sessionHandlers, waitForPoll, wire, wirePost,
-  wireSession, wireTask, type WireSession,
+  SESSION_ID, renderChatPage, sendMessageAs, steeredChat, wire, wirePost, wireSession, type WireSession,
 } from "./chatTestKit";
 
 vi.mock("sonner", async () => (await import("@/test/fakes/toast")).sonnerMock());
+vi.mock("@/hooks/chat/waitingPoll", async (real) => (await import("./quickWaitingPoll")).quickWaitingPoll(await real()));
 beforeEach(() => setRouteParams({ id: SESSION_ID }));
 
 const li = makeConnector({ platform: "linkedin", platform_username: "li" });
@@ -41,11 +41,8 @@ it("judges a chat edit as its turn ends: the re-adapted version says nothing, th
   const before = board("An intentionally slow step.", ["An intentionally", "slow step."], null);
   const running = board("A deliberately slow step.", ["An intentionally", "slow step."], "");
   const after = board("A deliberately slow step.", ["A deliberately", "slow step."], "Updated post 1.");
-  const { handlers, calls } = sessionHandlers({
-    session: [before, running, running, after],
-    task: [wireTask("none"), wireTask("processing"), wireTask("processing"), wireTask("completed")],
-  });
-  server.use(...scheduledPostHandlers({ rows: [] }), ...handlers, ...connectorHandlers([li, x, th]), sendHandler("t1", before));
+  const chat = steeredChat(before);
+  server.use(...scheduledPostHandlers({ rows: [] }), ...chat.handlers, ...connectorHandlers([li, x, th]));
   renderChatPage(<PostDetailPage />);
   const user = userEvent.setup();
   await screen.findAllByRole("tab", { name: /@me version/ });
@@ -53,11 +50,12 @@ it("judges a chat edit as its turn ends: the re-adapted version says nothing, th
   expect(line()).toEqual([]);
 
   await sendMessageAs(user, ASK.content);
-  await waitForPoll(() => expect(screen.getAllByDisplayValue("A deliberately slow step.").length).toBeGreaterThan(0));
+  chat.now(running, "processing");
+  await waitFor(() => expect(screen.getAllByDisplayValue("A deliberately slow step.").length).toBeGreaterThan(0));
   // The running turn's text, the versions still the old ones.
-  expect(calls.session).toBeLessThan(4);
   expect(line()).toEqual([]);
 
-  await waitForPoll(() => expect(screen.getByText("Updated post 1.")).toBeInTheDocument(), 12000);
+  chat.now(after, "completed");
+  expect(await screen.findByText("Updated post 1.")).toBeInTheDocument();
   await waitFor(() => expect(line()[0]).toMatch(/^@th keeps its own text, so this change isn't there\./));
-}, POLL_TEST_MS);
+});

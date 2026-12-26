@@ -502,7 +502,8 @@ async def read_top(
     ranges). ``refresh``: a data question's read — data over an hour
     old is refreshed first (the summary's read; the posts list then
     reads the fresh copy). Returns ``{"success": True, "summary", "top", "days",
-    "top_days", "account", "freshness"}`` (``top_days`` 0 = all time) or
+    "top_days", "since", "until", "account", "freshness"}`` (``top_days`` 0 = all time;
+    ``since``/``until``: the local days a named span covers, None for days back) or
     ``{"success": False, "error", ...}``.
     """
     missing = await needs_account(state)
@@ -536,6 +537,11 @@ async def read_top(
         logger.info("[account_data] top refused: %s", exc.code)
         return {"success": False, "error": exc.code, "message": exc.message}
     no_views = no_views or body.get("views_available") is False
+    span = (None, None)
+    if since and not all_time:
+        zone = _zone_named(period.get("tz")) or timezone.utc
+        span = (_day(period.get("since"), zone),
+                _day(period.get("until"), zone, end=True) or datetime.now(zone).date().isoformat())
     return {
         "success": True,
         "summary": summary_text(body, no_views),
@@ -545,6 +551,8 @@ async def read_top(
         ),
         "days": _period_days(period),
         "top_days": 0 if all_time else _period_days(period),
+        "since": span[0],
+        "until": span[1],
         "no_views": no_views,
         "account": _account(state),
         "freshness": freshness_facts(
@@ -818,10 +826,11 @@ def _stamp(result: dict) -> Optional[str]:
 
 
 def record_top(state: Any, result: dict) -> None:
-    sources = [{"kind": "performance", "days": result.get("days")}]
+    span = {k: result[k] for k in ("since", "until") if result.get(k)}
+    sources = [{"kind": "performance", "days": result.get("days"), **span}]
     if result.get("top"):
         sources.append({"kind": "top_posts", "days": result.get("top_days", result.get("days")),
-                        "count": len(result["top"])})
+                        "count": len(result["top"]), **span})
     record_sources(state, result.get("account") or {}, sources, refreshed_at=_stamp(result))
 
 

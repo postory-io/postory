@@ -103,18 +103,55 @@ function literal(node) {
   return null;
 }
 
-/** A file's lines: what `t(…)` and `rich(…)` ask for, and every copy string of its objects and constants. */
-function linesOf(file, client) {
+/** The file an import path names, or undefined. */
+const fileAt = (path) => [path, `${path}.ts`, `${path}.tsx`, `${path}/index.ts`, `${path}/index.tsx`].find((p) => /\.tsx?$/.test(p) && existsSync(p));
+/** The file `spec` imports into `file`; null for a package's. */
+const imported = (file, spec) => (spec.startsWith("@/") ? aliased(FRONT, spec.slice(2), fileAt) : spec.startsWith(".") ? fileAt(resolve(dirname(file), spec)) : null);
+
+/** A client component, or a file that asks for the browser's text: drawn by client components, whoever imports it. */
+const isClientFile = (file) => {
   const source = readFileSync(file, "utf8");
-  // A file that asks for the browser's text is drawn by client components, whoever imports it.
-  const isClient = /^\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/.*\n\s*)*["']use client["']/.test(source) || /\buseSiteText\(/.test(source);
-  if (client !== undefined && client !== isClient) return [];
+  return /^\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/.*\n\s*)*["']use client["']/.test(source) || /\buseSiteText\(/.test(source);
+};
+
+/** The plain files those import, through others too: a `t(…)` in one runs in the browser (the price list's FAQ was
+ * English in 19 languages). Its other strings are data, translated where they are asked for. */
+let importedByClients;
+/** Imported by a client component for its constants; a server page runs its `t(…)` and hands the words down. */
+const SERVER_WORDS = /\/features\/mcp\/guideLabels\.ts$/;
+function runsInBrowser(file) {
+  if (!importedByClients) {
+    importedByClients = new Set();
+    const queue = Object.values(AREAS).flat().flatMap(filesOf).filter(isClientFile);
+    while (queue.length) {
+      const next = queue.pop();
+      if (importedByClients.has(next)) continue;
+      importedByClients.add(next);
+      const tree = ts.createSourceFile(next, readFileSync(next, "utf8"), ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
+      for (const node of tree.statements) {
+        if (!(ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) || !node.moduleSpecifier || node.isTypeOnly || node.importClause?.isTypeOnly) continue;
+        const target = imported(next, node.moduleSpecifier.text);
+        if (target) queue.push(target);
+      }
+    }
+  }
+  return importedByClients.has(file) && !SERVER_WORDS.test(file);
+}
+
+/** A file's lines: what `t(…)` and `rich(…)` ask for, and every copy string of its objects and constants.
+ * `client`: only those a browser asks for, or only those of the other files. */
+function linesOf(file, client) {
+  const own = isClientFile(file);
+  if (client === false && own) return [];
+  if (client && !own && !runsInBrowser(file)) return [];
+  const asked = Boolean(client) && !own; // a plain file's t(…) alone
+  const source = readFileSync(file, "utf8");
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const out = [];
   const copy = (node) => {
     const text = literal(node);
     if (text === null) visit(node);
-    else if (isProse(text)) out.push(text);
+    else if (!asked && isProse(text)) out.push(text);
   };
   const visit = (node) => {
     if (ts.isImportDeclaration(node) || ts.isTypeNode(node) || ts.isExportDeclaration(node)) return;
@@ -307,15 +344,15 @@ function check() {
 /**
  * The app's lines a public page can draw: every catalogue key written in a file its pages reach
  * through imports, loaded later ones too (`import()`: a dialog opened on the page). A key built
- * from a template (`chat.${x}`) takes its whole family. So a search visitor loads a fifth of
- * the catalogue; a key missed here shows its English.
+ * from a template (`chat.${x}`) takes its whole family. So a search visitor loads a third of
+ * the catalogue; a key missed here shows its `defaultMessage`, or its id where the call has none.
+ * `more`: other folders of `PAGES` to count in.
  */
-function publicKeys(enKeys) {
+function publicKeys(enKeys, more = []) {
   const routes = readFileSync(aliased(FRONT, "edition/publicRoots.ts", (path) => (existsSync(path) ? path : null)), "utf8");
   const roots = [...routes.matchAll(/(?:TRANSLATED|ENGLISH)_ROOTS(?:: readonly string\[\])? = \[([\s\S]*?)\]/g)].flatMap((m) => [...m[1].matchAll(/^\s*"([^"]+)"|[[ ]"([^"]+)"/gm)].map((r) => r[1] ?? r[2]));
-  const fileAt = (path) => [path, `${path}.ts`, `${path}.tsx`, `${path}/index.ts`, `${path}/index.tsx`].find((p) => /\.tsx?$/.test(p) && existsSync(p));
-  const queue = routeDirs(join(FRONT, PAGES), []).flatMap((dir) => ["layout.tsx", "page.tsx", "not-found.tsx"].map((name) => join(dir, name))).filter((file) => existsSync(file));
-  for (const root of roots) {
+  const queue = routeDirs(join(FRONT, PAGES), []).flatMap((dir) => ["layout.tsx", "page.tsx", "not-found.tsx", "error.tsx"].map((name) => join(dir, name))).filter((file) => existsSync(file));
+  for (const root of [...roots, ...more]) {
     for (const dir of routeDirs(join(FRONT, PAGES), root.split("/"))) {
       queue.push(...readdirSync(dir, { recursive: true }).filter((f) => /(^|\/)(page|layout|loading|error|not-found)\.tsx$/.test(f)).map((f) => join(dir, f)));
     }
@@ -328,7 +365,7 @@ function publicKeys(enKeys) {
     if (seen.has(file)) continue;
     seen.add(file);
     const follow = (spec) => {
-      const target = spec.startsWith("@/") ? aliased(FRONT, spec.slice(2), fileAt) : spec.startsWith(".") ? fileAt(resolve(dirname(file), spec)) : null;
+      const target = imported(file, spec);
       if (target) queue.push(target);
     };
     const visit = (node) => {
@@ -344,16 +381,25 @@ function publicKeys(enKeys) {
   return enKeys.filter((key) => texts.has(key) || [...families].some((family) => key.startsWith(family)));
 }
 
-/** What a browser loads of each language on a public page, as it should be now: `public/<lang>.json` (the app's lines) and `public/site/<lang>.json` (the client areas in one file). */
+/**
+ * Pages outside `edition/publicRoots.ts` that stand without `<AppText>` (components/i18n/AppText.tsx): they are opened
+ * by people with no account yet, and the public header prefetches sign-in. English alone needs their lines here;
+ * another language's whole catalogue is loaded there.
+ */
+const LIGHT_PAGES = ["(auth)", "p", "r"];
+
+/** What a browser loads of each language on a public page, as it should be now: `public/<lang>.json` (the app's lines; the English is in every page's bundle) and `public/site/<lang>.json` (the client areas in one file). */
 function publicFiles() {
-  const keys = publicKeys(Object.keys(readJson(join(LOCALES, "en.json"))));
-  return LANGS.flatMap((lang) => {
+  const en = readJson(join(LOCALES, "en.json"));
+  const keys = publicKeys(Object.keys(en));
+  const english = { path: join(LOCALES, "public/en.json"), lines: Object.fromEntries(publicKeys(Object.keys(en), LIGHT_PAGES).map((key) => [key, en[key]])) };
+  return [english, ...LANGS.flatMap((lang) => {
     const own = readOr(join(LOCALES, `${lang}.json`), {});
     return [
       { path: join(LOCALES, "public", `${lang}.json`), lines: Object.fromEntries(keys.filter((key) => key in own).map((key) => [key, own[key]])) },
       { path: join(LOCALES, "public/site", `${lang}.json`), lines: siteLines(lang, ["chrome", "ui", "tools-ui"]) },
     ];
-  });
+  })];
 }
 
 /** Today's prices and trial length, as lib/credits.ts states them. */

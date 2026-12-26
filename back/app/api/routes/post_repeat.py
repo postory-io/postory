@@ -58,10 +58,13 @@ class RepeatResponse(BaseModel):
     interval: Optional[RepeatInterval] = None
     until: Optional[datetime] = None
     # The next occurrence no copy exists for yet; null when the post does not
-    # repeat or the series has ended.
+    # repeat, the series has ended, or it is paused (paused_by_post_id).
     next_occurrence_at: Optional[datetime] = None
     # Set when this post is one occurrence of a series: the series' original post.
     source_post_id: Optional[UUID] = None
+    # The copy left as an unscheduled draft that the series waits on: no copy
+    # is made until it is scheduled or deleted. Null: not paused.
+    paused_by_post_id: Optional[UUID] = None
     warnings: list[RepeatWarningResponse] = []
 
 
@@ -72,6 +75,7 @@ def _response(state: service.RepeatState) -> RepeatResponse:
         until=state.until,
         next_occurrence_at=state.next_occurrence_at,
         source_post_id=state.source_post_id,
+        paused_by_post_id=state.paused_by_post_id,
         warnings=[
             RepeatWarningResponse(code=w.code, connection_ids=w.connection_ids)
             for w in state.warnings

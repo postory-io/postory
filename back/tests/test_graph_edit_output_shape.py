@@ -112,6 +112,31 @@ async def test_a_one_element_parts_reply_is_persisted_as_a_single_post():
 
 
 @pytest.mark.asyncio
+async def test_a_single_post_translated_into_parts_stays_one_post():
+    """The source is one post, so its translation is one: a writer that answers in `parts` made the copy a
+    thread the user never asked for. Every part's text stays, joined."""
+    ctx = FakeCtx(_single_state(), responses=['{"text": "UNO", "parts": ["UNO", "DOS"]}'])
+    op = EditOperation(post_id="p1", op="translate", instruction="t", target_language="Spanish")
+    result = await _run_edit_op(ctx, op, 0)
+
+    assert result["success"] is True and result["kind"] == "created"
+    new_post = ctx.state[next(k for k in ctx.state if k.startswith("_pending_post:"))]
+    assert new_post["post"] == "UNO\n\nDOS"
+    assert new_post["parts"] is None and new_post["is_thread"] is False
+
+
+@pytest.mark.asyncio
+async def test_a_translated_thread_is_still_a_thread():
+    ctx = FakeCtx(_thread_state(), responses=['{"text": "UNO", "parts": ["UNO", "DOS", "TRES"]}'])
+    op = EditOperation(post_id="p1", op="translate", instruction="t", target_language="Spanish")
+    result = await _run_edit_op(ctx, op, 0)
+
+    assert result["success"] is True and result["kind"] == "created"
+    new_post = ctx.state[next(k for k in ctx.state if k.startswith("_pending_post:"))]
+    assert new_post["parts"] == ["UNO", "DOS", "TRES"] and new_post["is_thread"] is True
+
+
+@pytest.mark.asyncio
 async def test_a_multi_part_rewrite_reply_is_joined_into_one_post():
     """Pins the branch boundary: the EDIT branch never converts a single post into
     a thread — "turn this into a thread" belongs to THREAD_EDIT. A writer that
@@ -228,3 +253,59 @@ async def test_plan_level_char_limit_reaches_every_operation_of_the_plan():
     for call in ctx.run_calls:
         assert "at most 100 characters" in call["node_input"]
         assert "user-requested (100 chars)" in call["node_input"]
+
+
+class TestEachPostsVersionsReadTheirOwnEdit:
+    """"Make post 1 shorter and end post 2 with …": post 1's Facebook version read the whole message and took
+    post 2's ending too."""
+
+    MESSAGE = "make post 1 shorter and end post 2 with Link in bio"
+    OPS = (("p1", "Make it shorter."), ("p2", "End it with Link in bio."))
+
+    async def _versions(self, ops, **extra) -> dict[str, str]:
+        """``{post id: what its Facebook version was told the user asked}``."""
+        from app.services.sessions.accounts import CONTEXTS_KEY
+
+        ig, fb = "ig-1", "fb-1"
+        ctx = FakeCtx({
+            "mode": {"name": "Auto", "slug": "auto"}, "_turn_message": self.MESSAGE,
+            "social_connection_id": ig, "social_connection_platform": "instagram", "_social_connection_data": {},
+            "social_connection_ids": [ig, fb], CONTEXTS_KEY: {fb: {"platform": "facebook", "username": "page"}},
+            "posts": [{"id": pid, "post": f"Original text of {pid}", "parts": None, "is_thread": False,
+                       "model": WRITER_SLUG, "per_connection_settings": {fb: {"parts_override": [f"{pid} on the page"]}}}
+                      for pid in ("p1", "p2")],
+            **extra,
+        }, responses=['{"text": "Edited text.", "parts": null}'])
+        plan = EditPlan(operations=[EditOperation(post_id=pid, op="rewrite", instruction=ask) for pid, ask in ops])
+        event = await edit_dispatch_node(ctx, plan)
+        assert event.output["updated"] == len(ops)
+        briefs = {}
+        for call in ctx.run_calls:
+            _before, found, asked = str(call["node_input"]).partition("## What the creator asked for this post")
+            if found:
+                briefs[next(pid for pid in ("p1", "p2") if f"edit{pid}-version" in call["run_id"])] = asked
+        return briefs
+
+    @pytest.mark.asyncio
+    async def test_two_posts_edited_read_each_its_own(self):
+        briefs = await self._versions(self.OPS)
+        assert set(briefs) == {"p1", "p2"}
+        assert "Make it shorter." in briefs["p1"] and "Link in bio" not in briefs["p1"]
+        assert "End it with Link in bio." in briefs["p2"] and "shorter" not in briefs["p2"].splitlines()[1]
+
+    @pytest.mark.asyncio
+    async def test_one_edit_keeps_the_users_exact_words(self):
+        """The message itself, never the planner's reading of it."""
+        briefs = await self._versions(self.OPS[:1])
+        assert self.MESSAGE in briefs["p1"] and "Make it shorter." not in briefs["p1"]
+
+    @pytest.mark.asyncio
+    async def test_one_edit_of_a_chat_v2_batch_of_two_actions_reads_its_own(self):
+        from app.agents.graph.agent_v2.apply_tool import BATCH_KEY
+        from app.agents.shared.constants import RUN_SCOPE_KEY
+
+        two = {BATCH_KEY: {"actions": [{"kind": "edit"}, {"kind": "edit"}]}, RUN_SCOPE_KEY: "a1"}
+        briefs = await self._versions(self.OPS[:1], **two)
+        assert "Make it shorter." in briefs["p1"] and "Link in bio" not in briefs["p1"]
+        alone = {BATCH_KEY: {"actions": [{"kind": "edit"}]}, RUN_SCOPE_KEY: "a1"}
+        assert self.MESSAGE in (await self._versions(self.OPS[:1], **alone))["p1"]

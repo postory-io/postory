@@ -138,6 +138,14 @@ async def test_get_post_setup_reads_one_board_posts_card(monkeypatch):
     assert out["text"] == "two" and "parts" not in out  # its own words whole
 
 
+async def test_get_post_setup_says_why_an_account_failed(monkeypatch):
+    why = "The platform rate limit was reached. Wait before retrying."
+    monkeypatch.setattr("app.services.sessions.card_issues.load_card_facts", lambda user_id, state: [
+        {"accounts": [{"id": X, "primary": True, "failed": True, "error": why}], "issues": []}])
+    out = await tools.get_post_setup(_ctx(posts=[{"id": "a", "post": "one"}]), 1)
+    assert (out["accounts"][0]["failed"], out["accounts"][0]["error"]) == (True, why)
+
+
 async def test_get_post_setup_gives_a_posts_whole_words_even_when_its_card_is_not_read(monkeypatch):
     """A long board lists its posts cut; "split post 2 without rewriting" reads its words here."""
     long_text = "word " * 400 + "LAST"

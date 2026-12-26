@@ -14,7 +14,7 @@ export function usageFixture(overrides: Partial<UsageSnapshot> = {}): UsageSnaps
   return {
     enforcement_enabled: false,
     plan: { slug: "open", feature_flags: {} },
-    channels: { effective_limit: null, reason: "limit_bypassed", add_cost: 0 },
+    channels: { effective_limit: null, reason: "limit_bypassed" },
     metrics: {
       publish_credit_cost: 0,
       x_root_link_surcharge: 0,

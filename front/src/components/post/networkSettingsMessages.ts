@@ -136,6 +136,33 @@ export const NETWORK_SETTING_WORDS: Record<string, SettingWords> = {
     label: POST_TYPE,
     options: { video: { id: "connectors.rules.video", defaultMessage: "Video" }, photo: { id: "connectors.rules.photo", defaultMessage: "Photo post" } },
   },
+  "tiktok.photo_title": {
+    label: { id: "tiktok.review.photo_title", defaultMessage: "Title" },
+  },
+  "tiktok.post_mode": {
+    label: { id: "tiktok.review.delivery", defaultMessage: "How to post" },
+    options: {
+      DIRECT_POST: { id: "tiktok.review.direct", defaultMessage: "Post directly" },
+      MEDIA_UPLOAD: { id: "tiktok.review.inbox", defaultMessage: "Send to TikTok inbox to finish editing" },
+    },
+  },
+  "tiktok.privacy_level": {
+    label: { id: "posts.platform_settings.audience", defaultMessage: "Audience" },
+    options: {
+      PUBLIC_TO_EVERYONE: { id: "tiktok.review.privacy_everyone", defaultMessage: "Everyone" },
+      MUTUAL_FOLLOW_FRIENDS: { id: "tiktok.review.privacy_friends", defaultMessage: "Friends" },
+      FOLLOWER_OF_CREATOR: { id: "tiktok.review.privacy_followers", defaultMessage: "Followers" },
+      SELF_ONLY: { id: "tiktok.review.privacy_only_me", defaultMessage: "Only me" },
+    },
+  },
+  "tiktok.allow_comment": { label: { id: "tiktok.review.comment", defaultMessage: "Comment" } },
+  "tiktok.allow_duet": { label: { id: "tiktok.review.duet", defaultMessage: "Duet" } },
+  "tiktok.allow_stitch": { label: { id: "tiktok.review.stitch", defaultMessage: "Stitch" } },
+  "tiktok.photo_cover_index": { label: { id: "tiktok.review.cover", defaultMessage: "Cover" } },
+  "tiktok.video_cover_timestamp_ms": { label: { id: "tiktok.review.cover", defaultMessage: "Cover" } },
+  "tiktok.is_aigc": { label: { id: "tiktok.review.ai", defaultMessage: "AI-generated content" } },
+  "tiktok.brand_organic_toggle": { label: { id: "tiktok.review.brand", defaultMessage: "Your brand" } },
+  "tiktok.brand_content_toggle": { label: { id: "tiktok.review.partner", defaultMessage: "Branded content" } },
   "facebook.post_type": {
     label: POST_TYPE,
     options: { post: TYPE_POST, reel: TYPE_REEL },
@@ -149,6 +176,55 @@ export const NETWORK_SETTING_WORDS: Record<string, SettingWords> = {
   "pinterest.link": {
     label: { id: "posts.platform_settings.pin_link", defaultMessage: "Link" },
     help: { id: "posts.platform_settings.pin_link_help", defaultMessage: "Where the Pin leads when tapped." },
+  },
+  "snapchat.post_type": {
+    label: POST_TYPE,
+    options: {
+      spotlight: { id: "posts.platform_settings.option.snapchat_spotlight", defaultMessage: "Spotlight" },
+      story: { id: "posts.platform_settings.option.snapchat_story", defaultMessage: "Story" },
+      saved_story: { id: "posts.platform_settings.option.snapchat_saved_story", defaultMessage: "Saved Story" },
+    },
+  },
+  "snapchat.title": {
+    label: { id: "posts.platform_settings.pin_title", defaultMessage: "Title" },
+  },
+  "snapchat.link": {
+    label: { id: "posts.platform_settings.pin_link", defaultMessage: "Link" },
+    help: { id: "posts.platform_settings.snap_link_help", defaultMessage: "Only on a vertical 9:16 video." },
+  },
+  "snapchat.story_duration": {
+    label: { id: "posts.platform_settings.story_duration", defaultMessage: "Visible for" },
+    options: {
+      ONE_DAY: { id: "posts.platform_settings.option.snapchat_one_day", defaultMessage: "1 day" },
+      TWO_DAYS: { id: "posts.platform_settings.option.snapchat_two_days", defaultMessage: "2 days" },
+      THREE_DAYS: { id: "posts.platform_settings.option.snapchat_three_days", defaultMessage: "3 days" },
+      ONE_WEEK: { id: "posts.platform_settings.option.snapchat_one_week", defaultMessage: "1 week" },
+    },
+  },
+  "snapchat.locale": {
+    label: { id: "posts.platform_settings.video_language", defaultMessage: "Video language" },
+    options: {
+      en_US: { id: "posts.platform_settings.option.snapchat_locale_en", defaultMessage: "English" },
+      es_ES: { id: "posts.platform_settings.option.snapchat_locale_es", defaultMessage: "Spanish" },
+      de_DE: { id: "posts.platform_settings.option.snapchat_locale_de", defaultMessage: "German" },
+      fr_FR: { id: "posts.platform_settings.option.snapchat_locale_fr", defaultMessage: "French" },
+      it_IT: { id: "posts.platform_settings.option.snapchat_locale_it", defaultMessage: "Italian" },
+      pt_BR: { id: "posts.platform_settings.option.snapchat_locale_pt", defaultMessage: "Portuguese (Brazil)" },
+      nl_NL: { id: "posts.platform_settings.option.snapchat_locale_nl", defaultMessage: "Dutch" },
+      pl_PL: { id: "posts.platform_settings.option.snapchat_locale_pl", defaultMessage: "Polish" },
+      cs_CZ: { id: "posts.platform_settings.option.snapchat_locale_cs", defaultMessage: "Czech" },
+      uk_UA: { id: "posts.platform_settings.option.snapchat_locale_uk", defaultMessage: "Ukrainian" },
+      ru_RU: { id: "posts.platform_settings.option.snapchat_locale_ru", defaultMessage: "Russian" },
+      tr_TR: { id: "posts.platform_settings.option.snapchat_locale_tr", defaultMessage: "Turkish" },
+      he_IL: { id: "posts.platform_settings.option.snapchat_locale_he", defaultMessage: "Hebrew" },
+      ar_SA: { id: "posts.platform_settings.option.snapchat_locale_ar", defaultMessage: "Arabic" },
+      id_ID: { id: "posts.platform_settings.option.snapchat_locale_id", defaultMessage: "Indonesian" },
+      vi_VN: { id: "posts.platform_settings.option.snapchat_locale_vi", defaultMessage: "Vietnamese" },
+      th_TH: { id: "posts.platform_settings.option.snapchat_locale_th", defaultMessage: "Thai" },
+      zh_CN: { id: "posts.platform_settings.option.snapchat_locale_zh", defaultMessage: "Chinese (Simplified)" },
+      ja_JP: { id: "posts.platform_settings.option.snapchat_locale_ja", defaultMessage: "Japanese" },
+      ko_KR: { id: "posts.platform_settings.option.snapchat_locale_ko", defaultMessage: "Korean" },
+    },
   },
   "google_business.post_type": {
     label: POST_TYPE,
@@ -298,10 +374,12 @@ export const PANEL_WORDS = {
   instagram: { id: "posts.platform_settings.instagram", defaultMessage: "Instagram settings" },
   facebook: { id: "posts.platform_settings.facebook", defaultMessage: "Facebook settings" },
   pinterest: { id: "posts.platform_settings.pinterest", defaultMessage: "Pinterest settings" },
+  snapchat: { id: "posts.platform_settings.snapchat", defaultMessage: "Snapchat settings" },
   google_business: { id: "posts.platform_settings.google_business", defaultMessage: "Google Business Profile settings" },
   mastodon: { id: "posts.platform_settings.mastodon", defaultMessage: "Mastodon settings" },
   telegram: { id: "posts.platform_settings.telegram", defaultMessage: "Telegram settings" },
   discord: { id: "posts.platform_settings.discord", defaultMessage: "Discord settings" },
   youtube: { id: "posts.platform_settings.youtube", defaultMessage: "YouTube settings" },
+  tiktok: { id: "posts.platform_settings.tiktok", defaultMessage: "TikTok settings" },
   generic: { id: "posts.platform_settings.generic", defaultMessage: "Publishing settings" },
 } satisfies Record<string, MessageDescriptor>

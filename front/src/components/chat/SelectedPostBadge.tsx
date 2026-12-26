@@ -41,7 +41,7 @@ export function SelectedPostBadge({
         type="button"
         onClick={onDeselect}
         disabled={disabled}
-        className="p-0.5 hover:bg-spot/15 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+        className="tap-target p-0.5 hover:bg-spot/15 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
         aria-label={numbers.length > 1
           ? formatMessage({ id: "chat.selected_posts.clear", defaultMessage: "Clear selection" })
           : formatMessage({ id: "chat.selected_post.deselect", defaultMessage: "Deselect post" })}

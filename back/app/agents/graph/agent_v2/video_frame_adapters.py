@@ -1,11 +1,12 @@
 """The ``video`` action's Save frame: "save the frame of Video 2 at 0:03", "take a still at 4.5 s as a start photo"
 the still of a chat video at a moment, a new chat photo (its Photo N, ready for the next
-generation) and a file of the user's media library. Free, at once.
+generation). It is the chat's alone and goes with time (``video_frames``); ``VideoAction.keep_frame``, their ask to
+have it in Media, saves it there too (every still cut for a next clip was kept in Media). Free, at once.
 
 ``VideoAction.frame_at`` names the second and ``from_video`` the clip. :func:`check` is its gate (a video this chat
 has, a moment inside it, nothing else asked beside it); :func:`run_frame` takes it by ``services/video_frames``
 (the same service as the app's button, MCP ``save_video_frame`` and ``POST /api/v1/videos/frame``), binds it to
-the chat, numbers it on the chat's registry and saves it to Media with a ``media_saved`` card. The reply is the
+the chat, numbers it on the chat's registry and shows it on a ``media_saved`` card. The reply is the
 code's own line.
 """
 
@@ -13,7 +14,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from typing import Any, AsyncIterator
+from typing import Any, AsyncIterator, Optional
 
 from app.agents.graph.agent_v2.actions import VideoAction
 from app.agents.graph.agent_v2.adapters import ActionResult
@@ -29,9 +30,9 @@ HINTS = {
 _SETTINGS = ("prompt", "model", "start_photo", "end_photo", "start_image", "end_image", "reference_photos",
              "reference_images", "reference_videos", "audio", "edit_parts", "upscale", "target")
 FAILED = {
-    "frame_time_out_of_range": "That moment is past the end of Video {n}: nothing was saved.",
-    "frame_unreadable": "I couldn't read a frame from Video {n}: nothing was saved.",
-    "video_not_found": "Video {n} is no longer available: nothing was saved.",
+    "frame_time_out_of_range": "That moment is past the end of Video {n}: no frame was taken.",
+    "frame_unreadable": "I couldn't read a frame from Video {n}: no frame was taken.",
+    "video_not_found": "Video {n} is no longer available: no frame was taken.",
 }
 
 
@@ -63,10 +64,11 @@ def _clock(seconds: float) -> str:
     return text + (f".{round(rest * 10)}" if round(rest * 10) % 10 else "")
 
 
-def line(video: int, photo: int, at: float, duplicate: bool) -> str:
-    """The reply once the frame is saved."""
-    where = "it was already in Media" if duplicate else "saved to Media too"
-    return f"Saved the frame of Video {video} at {_clock(at)} as Photo {photo} ({where})."
+def line(video: int, photo: int, at: float, kept: Optional[bool] = None) -> str:
+    """The reply once the frame is taken. ``kept``: None, only the chat has it; else it is in Media (False: it was
+    there already)."""
+    where = "" if kept is None else ", saved to Media too" if kept else ", already in Media"
+    return f"The frame of Video {video} at {_clock(at)} is Photo {photo}{where}."
 
 
 #: A registry entry's mark: the Video N this photo is a still of (Seedance refuses such a still with a person in it,
@@ -122,22 +124,31 @@ async def run_frame(ctx: Any, action: VideoAction, made: dict) -> AsyncIterator[
         try:
             user = db.get(User, uuid.UUID(str(user_id)))
             row, frame = video_frames.frame_to_chat(db, user, uuid.UUID(str(entry["id"])), float(action.frame_at))
-            photo_id = bind(db, user.id, session_id, [row.id])[0].id  # bind hands its rows back detached
-            asset, duplicate = save_to_library(db, user, photo_id)
-            if not duplicate:  # the library lists it by what it is, not as a chat photo
-                asset.file_name = f"Video {number} frame {_clock(frame.at_seconds).replace(':', '-')}.{asset.file_name.rsplit('.', 1)[-1]}"
-                db.commit()
-            row = db.get(ChatAttachment, photo_id)
-            db.expunge(row)
-            return row, frame, {"asset_id": str(asset.id), "name": asset.file_name, "media_type": asset.media_type,
-                                "duration_seconds": None, "url": asset.public_url}, duplicate
+            row = bind(db, user.id, session_id, [row.id])[0]  # bind hands its rows back detached
+            # What it is called wherever it is listed: by what it is, not as a chat photo.
+            name = f"Video {number} frame {_clock(frame.at_seconds).replace(':', '-')}.{row.r2_key.rsplit('.', 1)[-1]}"
+            asset_id, kept = None, None
+            if action.keep_frame:
+                photo_id = row.id
+                asset, duplicate = save_to_library(db, user, photo_id)
+                if duplicate:
+                    name = asset.file_name
+                else:
+                    asset.file_name = name
+                    db.commit()
+                asset_id, kept = str(asset.id), not duplicate
+                row = db.get(ChatAttachment, photo_id)
+                db.refresh(row)
+                db.expunge(row)
+            return row, frame, {"asset_id": asset_id, "name": name, "media_type": "image", "large": True,
+                                "duration_seconds": None, "url": row.public_url}, kept
         finally:
             db.close()
 
     from app.services.video_frames import FrameRefused
 
     try:
-        row, frame, saved, duplicate = await run_off_loop(take)
+        row, frame, saved, kept = await run_off_loop(take)
     except FrameRefused as exc:
         logger.info("[GRAPH:v2] video frame refused: %s", exc.code)
         yield ActionResult(ok=False, noop=True, code=exc.code, text=await localize_reply(
@@ -147,15 +158,15 @@ async def run_frame(ctx: Any, action: VideoAction, made: dict) -> AsyncIterator[
         code = refusal_code(exc)
         logger.warning("[GRAPH:v2] video frame failed: %s", code, exc_info=not hasattr(exc, "status_code"))
         yield ActionResult(ok=False, noop=True, code=code or "failed", text=await localize_reply(
-            state, "I couldn't save the frame: nothing was saved."))
+            state, "I couldn't take the frame."))
         return
     photo = _register(state, row, number)
     saved.update(chat_photo_id=str(row.id), photo_n=photo, width=row.width, height=row.height)
     log_cards(state, [{"kind": "media_saved", "saved_files": [saved]}])
-    logger.info("[GRAPH:v2] video frame saved: Video %s at %.3f s → Photo %s", number, frame.at_seconds, photo)
+    logger.info("[GRAPH:v2] video frame taken: Video %s at %.3f s → Photo %s", number, frame.at_seconds, photo)
     # ``photos``: a later video of the batch starts on it or shows it (``start_image``, ``reference_images``).
     yield ActionResult(ok=True, noop=True, photos=[photo], text=await localize_reply(
-        state, line(number, photo, frame.at_seconds, duplicate)))
+        state, line(number, photo, frame.at_seconds, kept)))
 
 
 __all__ = ["HINTS", "check", "line", "run_frame"]

@@ -81,7 +81,7 @@ def send_target(db, caller, post, connection_id: Optional[UUID] = None):
     Named, or the draft never had an account: every write's rule
     (``resolve_write_target``). Else the first of the draft's own accounts that
     is live, primary first. When none is, never the default or the sole other
-    account: ``connection_suspended`` for one paused until paid for
+    account: ``connection_suspended`` for one paused past the plan's channels
     (once paused channels left ``owned_connections``, a
     paused Threads draft was scheduled on X), ``account_gone`` for one
     disconnected since."""
@@ -126,7 +126,7 @@ def _refuse_unusable_accounts(db, caller, own: list[str], connections: list) -> 
 
 def _refuse_paused_channel(db, caller, own: list[str]) -> None:
     """``connection_suspended`` naming the draft's channel, when one of ``own``
-    is paused until paid for."""
+    is paused past the plan's channels."""
     from app.models.social_connection import SocialConnection
     from app.services.plan_limits import paused_connection_ids
 

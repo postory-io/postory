@@ -103,7 +103,7 @@ export function MessagePhotos({ photos, onDeletePhoto, deleteBlocked = false }: 
                   data-testid="message-photo-add-element"
                   className={adding === photo.id
                     ? "absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm"
-                    : "absolute right-1 top-1 flex size-6 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/80 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/photo:opacity-100 [@media(hover:none)]:hidden"}
+                    : "tap-target absolute right-1 top-1 flex size-6 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/80 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/photo:opacity-100 [@media(hover:none)]:hidden"}
                 >
                   {adding === photo.id ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <ElementsIcon className="size-3.5" aria-hidden />}
                 </button>

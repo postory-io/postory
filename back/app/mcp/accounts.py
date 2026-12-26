@@ -33,10 +33,10 @@ cap. The rule it carries is unchanged:
   answers the first three as a normal result, not a tool error: a state the
   user fixes or a fact about the tool (``errors.SETUP_STATES``).
 
-A channel paused until paid for (past the user's paid channel count) is left
+A paused channel (past the channels the user's plan holds) is left
 out of every read and every write — ``owned_connections`` never returns it, so
 here it does not exist and its id is ``not_found``; only Settings → Channels
-shows it, to pay for or remove it. A
+shows it, to remove it or get a bigger plan. A
 needs-reconnect account still reads: the archive is the user's own data.
 
 Callers spell these names through ``common`` (``common.read_connections`` and

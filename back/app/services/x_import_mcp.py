@@ -81,7 +81,7 @@ def owned_connections(
     total order ``plan_limits._ordered_connection_ids`` derives connect order
     from, so "the accounts in a fixed order" means one thing everywhere.
 
-    A channel paused until paid for is left out:
+    A channel paused past the plan's channels is left out:
     to MCP, the API, n8n and the chat it does not exist. ``include_paused`` only
     where the user acts on it to pay for it or remove it.
     """

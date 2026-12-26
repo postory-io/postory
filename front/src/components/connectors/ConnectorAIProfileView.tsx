@@ -137,10 +137,10 @@ export function ConnectorAIProfileView({
 
       <div className="flex flex-col gap-6 max-w-3xl">
         <PlanNeededNote />
-        {readOnly && !isReadOnly && cloudLines.profileReadOnlyUnpaid && (
+        {readOnly && !isReadOnly && cloudLines.profileReadOnlyPaused && (
           <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
             <Lock className="mt-0.5 size-4 shrink-0" />
-            <span>{cloudLines.profileReadOnlyUnpaid(intl.formatMessage)}</span>
+            <span>{cloudLines.profileReadOnlyPaused(intl.formatMessage)}</span>
           </div>
         )}
         <VoiceProfileCard

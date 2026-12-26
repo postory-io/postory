@@ -206,6 +206,9 @@ NON_IDEMPOTENT: dict[str, str] = {
         "needs a sealed connection snapshot; calls the provider's live token "
         "revoke endpoint, retried with backoff until it goes through"
     ),
+    "app.tasks.tool_connector_revoke.revoke_tool_grant": (
+        "needs a sealed connector grant; calls the user's MCP server's token revoke endpoint"
+    ),
     "app.tasks.youtube_data.repeat_chat_forget": (
         "needs a sealed channel snapshot; test_youtube_chats runs it twice"
     ),

@@ -83,7 +83,7 @@ beforeEach(() => {
   vi.mocked(analytics.capture).mockClear();
 });
 
-describe.each([false, true])("the composer's image settings (simple=%s)", (simple) => {
+describe.each([false, true])("the composer's image settings in both layouts (simple=%s)", (simple) => {
   it("the pill follows the attach tile and the format row, before Skills and the elements (which stay by Send)", async () => {
     mount({ simple, onSubmit: vi.fn() });
     const button = await icon();
@@ -95,7 +95,6 @@ describe.each([false, true])("the composer's image settings (simple=%s)", (simpl
     expect(order.indexOf("Attach photos")).toBeLessThan(order.indexOf("chat-image-mode"));
     if (order.includes("context-selector")) expect(order.indexOf("chat-image-mode")).toBeLessThan(order.indexOf("context-selector"));
   });
-
 
   it("every message carries the settings; a changed pick is in the pill’s words and is remembered", async () => {
     const user = userEvent.setup();
@@ -129,31 +128,6 @@ describe.each([false, true])("the composer's image settings (simple=%s)", (simpl
     expect(onSubmit.mock.calls[1]![0].imageDefaults).toEqual({ model: "xai/grok-imagine", aspect: "16:9", aspectPicked: true, resolution: "1K" });
   });
 
-  it("a remembered pick is the settings of the next composer", async () => {
-    localStorage.setItem("postory.ai_image.last_pick", JSON.stringify({ model: "xai/grok-imagine", aspect: "4:5" }));
-    const user = userEvent.setup();
-    const onSubmit = vi.fn<NonNullable<ChatInputProps["onSubmit"]>>(async () => {});
-    mount({ simple, onSubmit });
-    await waitFor(async () => expect(await icon()).toHaveAttribute("data-changed"));
-    await user.type(textbox(), "hello");
-    await user.keyboard("{Enter}");
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
-    expect(onSubmit.mock.calls[0]![0].imageDefaults).toEqual({ model: "xai/grok-imagine", aspect: "4:5", aspectPicked: true, resolution: "1K" });
-  });
-
-
-  it("a remembered tier is the next composer's", async () => {
-    localStorage.setItem("postory.ai_image.last_pick", JSON.stringify({ model: null, aspect: null, resolution: "2K" }));
-    const user = userEvent.setup();
-    const onSubmit = vi.fn<NonNullable<ChatInputProps["onSubmit"]>>(async () => {});
-    mount({ simple, onSubmit });
-    await waitFor(async () => expect(await icon()).toHaveAttribute("data-changed"));
-    await user.type(textbox(), "hello");
-    await user.keyboard("{Enter}");
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
-    expect(onSubmit.mock.calls[0]![0].imageDefaults).toEqual({ model: "google/gemini-nano-banana-3", aspect: "4:5", aspectPicked: false, resolution: "2K" });
-  });
-
   it("a result's Edit: its image in the strip, \"What should change?\", the focus; the message carries it as a photo", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<NonNullable<ChatInputProps["onSubmit"]>>(async () => {});
@@ -175,10 +149,35 @@ describe.each([false, true])("the composer's image settings (simple=%s)", (simpl
     await waitFor(() => expect(textbox()).not.toHaveAttribute("placeholder", "What should change?"));
   });
 
+  it("is not there where the attach tile is not (the Formatter)", async () => {
+    mount({ simple, withPhotos: false });
+    await screen.findByRole("button", { name: "Send message" });
+    expect(screen.queryByTestId("chat-image-mode")).toBeNull();
+  });
+});
+
+describe("the composer's image settings", () => {
+
+  it.each([
+    ["pick", { model: "xai/grok-imagine", aspect: "4:5" }, { model: "xai/grok-imagine", aspect: "4:5", aspectPicked: true, resolution: "1K" }],
+    ["tier", { model: null, aspect: null, resolution: "2K" }, { model: "google/gemini-nano-banana-3", aspect: "4:5", aspectPicked: false, resolution: "2K" }],
+  ])("a remembered %s is the next composer's", async (_, remembered, imageDefaults) => {
+    localStorage.setItem("postory.ai_image.last_pick", JSON.stringify(remembered));
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<NonNullable<ChatInputProps["onSubmit"]>>(async () => {});
+    mount({ simple: true, onSubmit });
+    await waitFor(async () => expect(await icon()).toHaveAttribute("data-changed"));
+    await user.type(textbox(), "hello");
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(onSubmit.mock.calls[0]![0].imageDefaults).toEqual(imageDefaults);
+  });
+
+
   it("an Edit's photo taken off the strip is no edit any more: the next message names none", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<NonNullable<ChatInputProps["onSubmit"]>>(async () => {});
-    mount({ simple, onSubmit });
+    mount({ simple: true, onSubmit });
     await icon();
     act(() => outside.fill!({ source: "result_edit", editing: true, photos: [{ kind: "chat_photo", photo: PHOTO }] }));
     await waitFor(() => expect(textbox()).toHaveAttribute("placeholder", "What should change?"));
@@ -193,7 +192,7 @@ describe.each([false, true])("the composer's image settings (simple=%s)", (simpl
   it("a sent edit is over: the next message, the same photo attached again by hand, names no edit", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<NonNullable<ChatInputProps["onSubmit"]>>(async () => {});
-    mount({ simple, onSubmit });
+    mount({ simple: true, onSubmit });
     await icon();
     act(() => outside.fill!({ source: "result_edit", editing: true, photos: [{ kind: "chat_photo", photo: PHOTO }] }));
     await waitFor(() => expect(textbox()).toHaveFocus());
@@ -209,7 +208,7 @@ describe.each([false, true])("the composer's image settings (simple=%s)", (simpl
   });
 
   it("a post card's Generate image: its words in the composer, the caret at the end, the focus", async () => {
-    mount({ simple, onSubmit: vi.fn() });
+    mount({ simple: true, onSubmit: vi.fn() });
     await icon();
     act(() => outside.fill!({ source: "post_card", text: "Create an image for post 2" }));
     await waitFor(() => expect(textbox()).toHaveFocus());
@@ -218,20 +217,14 @@ describe.each([false, true])("the composer's image settings (simple=%s)", (simpl
   });
 
   it("can be set while a turn runs, and in view mode", async () => {
-    const { rerender } = mount({ simple, isLoading: true });
+    const { rerender } = mount({ simple: true, isLoading: true });
     expect(await icon()).toBeEnabled();
     access.isReadOnly = true;
     rerender(
       <ReferenceDataContext.Provider value={makeReferenceValue({ data: makeReferenceData() })}>
-        <Composer simple={simple} />
+        <Composer simple />
       </ReferenceDataContext.Provider>,
     );
     expect(screen.getByTestId("chat-image-mode")).toBeEnabled();
-  });
-
-  it("is not there where the attach tile is not (the Formatter)", async () => {
-    mount({ simple, withPhotos: false });
-    await screen.findByRole("button", { name: "Send message" });
-    expect(screen.queryByTestId("chat-image-mode")).toBeNull();
   });
 });

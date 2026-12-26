@@ -49,7 +49,7 @@ export function PostsDensitySwitch({ value, onChange, variant = "tabs", iconOnly
             aria-label={`${name}: ${current.label}`}
             className={cn(
               ROW_BOX_CLASS,
-              "min-w-0 text-foreground transition-colors hover:bg-muted/50",
+              "tap-target min-w-0 text-foreground transition-colors hover:bg-muted/50",
               iconOnly ? "gap-1 px-2" : "gap-1.5 px-2.5",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             )}

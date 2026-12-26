@@ -41,6 +41,7 @@ _TYPE_ICON = {
     "auto_run_issue": "⚠️",
     "feed_draft": "📰",
     "feed_paused": "⏸️",
+    "repeat_paused": "⏸️",
     "mcp_publish": "🤖",
     "mcp_schedule_skipped": "⚠️",
     "mcp_approval_pending": "⏳",
@@ -54,6 +55,7 @@ _TYPE_LABEL = {
     "auto_run_issue": "Scheduled check problem",
     "feed_draft": "Draft from a feed",
     "feed_paused": "Feeds paused",
+    "repeat_paused": "Repeat paused",
     # "AI app" everywhere, never the client's own name: the name comes from the
     # app's DCR registration (attacker-controlled), so the header says what kind
     # of thing did this and the row's own title says which one.
@@ -99,6 +101,8 @@ _TYPE_CTA_PATH = {
     # (buy credits / the Feeds tab).
     "feed_draft": _POSTS_LIST,
     "feed_paused": "/settings/feeds",
+    # Fallback only — every row stores a data["cta"]: the draft the series waits on.
+    "repeat_paused": _POSTS_LIST,
     # Fallbacks only - both MCP rows store a per-row data["cta"] pointing at the
     # post (the list focused on it, utils/posts_list_url). Same-origin by design: the X permalink
     # travels in data["external_url"] and renders as a separate link.

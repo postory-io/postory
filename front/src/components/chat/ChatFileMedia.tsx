@@ -146,7 +146,7 @@ export function FileMedia({ url, kind, name, host, inLibrary = false, actions }:
   )
 }
 
-const ICON = "inline-flex size-8 items-center justify-center rounded-full text-dim no-underline transition-colors hover:bg-foreground/[0.08] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+const ICON = "tap-target inline-flex size-8 items-center justify-center rounded-full text-dim no-underline transition-colors hover:bg-foreground/[0.08] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
 
 /**
  * A reply's file's hover icons, as a file saved to Media has them (`SavedMediaCard`; a voice

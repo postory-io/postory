@@ -23,6 +23,7 @@ from app.models.publish_task import PublishTask
 from app.models.scheduled_post import ScheduledPost
 from app.models.social_connection import SocialConnection
 from app.models.user import User
+from app.services.publish import added_comment
 from app.services.publish.error_summary import public_delivery_error
 
 
@@ -98,17 +99,27 @@ def _mark_waiting(body: dict, row) -> dict:
     Only once a part is out: an async upload (YouTube, TikTok) parks on the same
     cursor while the network processes it, and nothing is live yet — that stays
     ``publishing`` (the web's progress says the same, ``views.py``)."""
-    if row.status != "publishing" or row.next_part_at is None or not row.published_part_count:
+    live = added_comment.is_open(row)  # a comment added to a post that went out: it stays published
+    if (row.status != "publishing" and not live) or row.next_part_at is None or not row.published_part_count:
         return body
     from app.services.post_plan import remaining_schedule
 
     next_at = row.next_part_at if row.next_part_at.tzinfo else row.next_part_at.replace(tzinfo=timezone.utc)
-    body["status"] = "waiting"
+    if not live:
+        body["status"] = "waiting"
     body["next_part_at"] = _iso(next_at)
     body["remaining_parts"] = remaining_schedule(
         row.resolved_parts, int(row.published_part_count or 0), next_at
     )
     return body
+
+
+def _add_note(body: dict, row) -> dict:
+    """``delivery_note`` on a delivery that went out with one (``async_delivery.note``)."""
+    from app.services.publish import async_delivery
+
+    note = async_delivery.note(row) if row.status in ("success", "published") else None
+    return {**body, "delivery_note": note} if note else body
 
 
 def delivery_status(
@@ -163,7 +174,7 @@ def delivery_status(
             "published_part_count": row.published_part_count or 0,
             "part_count": len(list(row.resolved_parts or [])) or None,
             "last_error": public_delivery_error(
-                row.failure_code, row.last_error, row.status, row.media_reason,
+                row.failure_code, row.last_error, row.status, row.media_reason, comment=added_comment.failed(row),
             ),
             "failure_code": row.failure_code,
             "media_reason": row.media_reason,
@@ -176,7 +187,7 @@ def delivery_status(
         # X, Threads and Bluesky keep an archive (`classify.ARCHIVE_PLATFORMS`).
         if row.platform in ARCHIVE_PLATFORMS:
             body["archive"] = {"recorded": _archive_recorded(db, row.social_connection_id, ids)}
-        return _mark_waiting(body, row)
+        return _mark_waiting(_add_note(body, row), row)
 
     if row is None:
         sp = (
@@ -208,7 +219,7 @@ def delivery_status(
         "published_part_count": sp.published_part_count or 0,
         "part_count": len(list(sp.resolved_parts or [])) or None,
         "last_error": public_delivery_error(
-            sp.failure_code, sp.last_error, sp.status, sp.media_reason,
+            sp.failure_code, sp.last_error, sp.status, sp.media_reason, comment=added_comment.failed(sp),
         ),
         "failure_code": sp.failure_code,
         "media_reason": sp.media_reason,
@@ -219,4 +230,4 @@ def delivery_status(
     }
     if platform in ARCHIVE_PLATFORMS:
         body["archive"] = {"recorded": _archive_recorded(db, sp.social_connection_id, ids)}
-    return _mark_waiting(body, sp)
+    return _mark_waiting(_add_note(body, sp), sp)

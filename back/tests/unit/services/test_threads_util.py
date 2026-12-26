@@ -7,9 +7,10 @@ canonical list. Both are pure functions over plain objects — no session, no cl
 """
 
 from types import SimpleNamespace
+from uuid import uuid4
 
-from app.services.threads_util import can_thread, get_thread_parts
-from app.api.routes.posts import _resolve_thread_parts, _strings_to_parts
+from app.services.threads_util import get_thread_parts
+from app.api.routes.posts import _resolve_thread_parts
 from app.schemas.post import PartInput
 
 
@@ -45,14 +46,6 @@ def test_get_thread_parts_orders_by_position():
     assert get_thread_parts(post) == ["p1", "p2", "p3"]
 
 
-def test_can_thread():
-    assert can_thread("x") is True
-    assert can_thread("threads") is True
-    assert can_thread("bluesky") is True
-    assert can_thread("linkedin") is False
-    assert can_thread(None) is False
-
-
 # ─── _resolve_thread_parts (posts route) ─────────────────────────────────────
 
 
@@ -70,7 +63,7 @@ def test_resolve_parts_strips_empty_text_parts():
 
 def test_resolve_parts_keeps_media_only_part():
     # A part with no text but with media survives (media-only tweet).
-    parts = [PartInput(content=""), PartInput(content="", media_ids=[__import__("uuid").uuid4()])]
+    parts = [PartInput(content=""), PartInput(content="", media_ids=[uuid4()])]
     resolved = _resolve_thread_parts("x", parts)
     assert len(resolved) == 1 and resolved[0].media_ids
 
@@ -81,8 +74,3 @@ def test_resolve_parts_all_empty_falls_back():
 
 def test_resolve_parts_multi():
     assert _contents(_resolve_thread_parts("a", _pi("a", "b", "c"))) == ["a", "b", "c"]
-
-
-def test_strings_to_parts_adapter():
-    assert _contents(_strings_to_parts(["a", " ", "b"], "fallback")) == ["a", "b"]
-    assert _contents(_strings_to_parts(None, "fallback")) == ["fallback"]

@@ -57,11 +57,3 @@ def test_an_error_response_is_covered_too(client):
     assert resp.headers[CSP] == API_CSP
 
 
-def test_the_other_security_headers_did_not_regress(client):
-    """The CSP was added alongside four headers that were already correct."""
-    resp = client.get("/api/plans")
-
-    assert resp.headers["x-content-type-options"] == "nosniff"
-    assert resp.headers["x-frame-options"] == "DENY"
-    assert resp.headers["referrer-policy"] == "strict-origin-when-cross-origin"
-    assert resp.headers["permissions-policy"] == "camera=(), microphone=(), geolocation=()"

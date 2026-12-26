@@ -407,8 +407,11 @@ async def publish_to_telegram(
 # --------------------------------------------------------------------------- #
 
 
-async def edit_on_telegram(db: Session, connection: SocialConnection, platform_post_id: str, text: str) -> None:
-    """Replace the part's text: ``editMessageText`` on a text message,
+async def edit_on_telegram(
+    db: Session, connection: SocialConnection, platform_post_id: str, text: str, *, disable_link_preview: bool = False,
+) -> None:
+    """Replace the part's text: ``editMessageText`` on a text message (it makes
+    the link preview anew, so it says whether there is one),
     ``editMessageCaption`` on a caption (1024 at most)."""
     from app.services.networks.telegram import CAPTION_LIMIT
     from app.services.post_length import utf16_length
@@ -429,7 +432,8 @@ async def edit_on_telegram(db: Session, connection: SocialConnection, platform_p
     if kind == "c":
         method, payload = "editMessageCaption", {"chat_id": chat_id, "message_id": message_id, "caption": text}
     else:
-        method, payload = "editMessageText", {"chat_id": chat_id, "message_id": message_id, "text": text}
+        method, payload = "editMessageText", {"chat_id": chat_id, "message_id": message_id, "text": text,
+                                              "link_preview_options": {"is_disabled": disable_link_preview}}
     try:
         reply = await api.call(method, json=payload)
     except api.Unreachable:

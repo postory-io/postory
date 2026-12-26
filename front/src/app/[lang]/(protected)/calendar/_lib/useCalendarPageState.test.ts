@@ -277,6 +277,33 @@ describe("useCalendarPageState — connector filter reconciliation", () => {
     await expect(result.current.refreshConnectors()).resolves.toBeNull();
   });
 
+  // A failed read looked like "no channels" for the rest of the visit.
+  it("says the read failed until one succeeds, and checks the saved filter then", async () => {
+    seedStorage({ [FILTER_KEY]: "gone" });
+    server.use(http.get(api("/api/accounts"), () => serverError()));
+    const { result } = await renderCalendarState();
+    expect(result.current.connectorsError).toBe(true);
+    expect(result.current.connectors).toEqual([]);
+    expect(result.current.filterConnectionId).toBe("gone");
+
+    server.use(...connectorHandlers([makeXConnector({ id: "conn-1" }), makeXConnector({ id: "conn-2" })]));
+    await act(async () => { await result.current.refreshConnectors(); });
+    expect(result.current.connectorsError).toBe(false);
+    expect(result.current.connectors.map((c) => c.id)).toEqual(["conn-1", "conn-2"]);
+    expect(result.current.filterConnectionId).toBeNull();
+    expect(localStorage.getItem(FILTER_KEY)).toBeNull();
+  });
+
+  it("keeps the accounts it has when a later read fails", async () => {
+    server.use(...connectorHandlers([makeXConnector({ id: "conn-1" })]));
+    const { result } = await renderCalendarState();
+    expect(result.current.connectorsError).toBe(false);
+    server.use(http.get(api("/api/accounts"), () => serverError()));
+    await act(async () => { await result.current.refreshConnectors(); });
+    expect(result.current.connectorsError).toBe(true);
+    expect(result.current.connectors.map((c) => c.id)).toEqual(["conn-1"]);
+  });
+
   it("clears a saved filter whose account no longer exists", async () => {
     seedStorage({ [FILTER_KEY]: "gone" });
     server.use(...connectorHandlers([makeXConnector({ id: "conn-1" })]));

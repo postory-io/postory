@@ -27,7 +27,9 @@ async def _save_board_post(db: Session, user: User, state, raw: dict, session_id
     from app.services.loop_safe_locks import run_off_loop
     from app.services.session_edit_lease import require_edit_lease
 
-    result, post = studio_actions.save_draft(db, user, {**state, "_session_id": session_id}, raw)
+    # It locks the draft's row: never waited for on the loop.
+    result, post = await run_off_loop(
+        studio_actions.save_draft, db, user, {**state, "_session_id": session_id}, raw)
     if post is None:
         if result.code in ("post_deleted", "post_archived", "already_published"):
             raise CodedHTTPException(
@@ -65,7 +67,7 @@ async def create_post_from_session(
     """Save a board post as its draft (once; later saves update it); the session
     post stays on the board."""
     # Get session and find the post
-    session = await get_adk_session(current_user.id, data.session_id)
+    session = await get_adk_session(current_user.id, data.session_id, with_events=False)
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
 

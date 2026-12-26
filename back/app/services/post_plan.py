@@ -219,19 +219,21 @@ def network_settings_for(post, conn) -> dict:
 
     Read through the network's settings model, as save validated them; a
     stored value the model refuses falls back to its default, the way the
-    provider's ``stored_settings`` treats it.
+    provider's ``stored_settings`` treats it. A setting the post leaves unset
+    and its network remembers is the account's last choice (``publish/remembered``).
     """
     from app.services.networks.registry import get_provider
     from app.services.networks.settings_models import NetworkSettingsInvalid
+    from app.services.publish.remembered import overlay
 
     try:
         provider = get_provider(conn.platform)
     except Exception:  # noqa: BLE001 — an unknown network has no settings
         return {}
     settings = getattr(post, "per_connection_settings", None) or {}
-    entry = settings.get(str(conn.id)) or {}
+    entry = overlay(post, conn, settings.get(str(conn.id)))
     keys = provider.setting_keys() - _OPTION_KEYS
-    values = {key: entry[key] for key in keys if isinstance(entry, dict) and key in entry}
+    values = {key: entry[key] for key in keys if key in entry}
     if not values:
         return {}
     try:

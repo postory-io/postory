@@ -91,7 +91,7 @@ async def test_a_model_that_takes_none_refuses_naming_the_models_that_do(db, wri
                                           reference_images=[str(logo.id)])
     body = error(raised)
     assert body["code"] == "reference_photo_not_supported"
-    assert body["models"] == ["bytedance/seedance-2.6", "bytedance/seedance-2.5-draft", "alibaba/happywan"]
+    assert body["models"] == ["bytedance/seedance-2.6", "bytedance/seedance-2.6-flash", "alibaba/happywan"]
     assert db.query(VideoGeneration).count() == 0
 
 

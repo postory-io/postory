@@ -22,12 +22,12 @@ export function FeedModeField({
 }) {
   const intl = useIntl();
   return (
-    <fieldset className="flex flex-col gap-2 border-t pt-4">
+    <fieldset className="flex flex-col gap-2 border-t pt-4 pointer-coarse:gap-0">
       <legend className="mb-2 text-sm font-medium">
         {intl.formatMessage({ id: "feeds.mode_legend", defaultMessage: "Each new draft" })}
       </legend>
       {FEED_MODES.map((mode) => (
-        <label key={mode} className="flex items-start gap-2 text-sm" htmlFor={`${idPrefix}-mode-${mode}`}>
+        <label key={mode} className="flex items-start gap-2 text-sm pointer-coarse:py-1.5" htmlFor={`${idPrefix}-mode-${mode}`}>
           <input
             id={`${idPrefix}-mode-${mode}`}
             type="radio"

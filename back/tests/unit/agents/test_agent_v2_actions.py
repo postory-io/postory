@@ -814,6 +814,21 @@ def test_a_chat_only_picture_stays_in_the_chat_whatever_the_board_or_the_where_p
     assert card["target"] == chat
 
 
+def test_a_background_is_drawn_as_the_ready_made_ones_are_from_words_only():
+    """A asked in the chat came out as a picture with the logo (drawn from the logo photo) and an empty frame."""
+    from app.agents.graph.agent_v2.actions import ImageAction
+
+    asked = {"kind": "image", "background": True, "quote": "x", "targets": ["1"], "part": 2, "from_photos": [1],
+             "example_photos": [2], "aspect": "1:1", "prompt": "smooth lemon yellow to black gradient, logo in the corner"}
+    made = ImageAction.model_validate(asked)
+    assert made.chat_only and made.aspect == "16:9" and made.fresh and made.replace == 0
+    assert (made.targets, made.part, made.from_photos, made.example_photos, made.from_images) == ([], 0, [], [], [])
+    assert made.prompt.startswith("A clean abstract background to place a screenshot on: smooth lemon")
+    assert made.prompt.endswith("No text, no letters, no logos, no devices, no frames, no people.")
+    # Validated again (a retry): the words are wrapped once.
+    assert ImageAction.model_validate({**asked, "prompt": made.prompt}).prompt == made.prompt
+
+
 def test_a_picture_with_no_place_goes_where_the_user_picked_else_by_the_usual_rule():
     on_a = {"kind": "post", "session_post_id": "a"}
     assert _image_cards(_image_state())[0]["target"] == on_a
@@ -966,3 +981,40 @@ def test_the_translate_buttons_copies_are_answered_by_code():
     assert not answered_by_code(translate, {**state, "selected_post_id": "p1"})
     assert not answered_by_code(translate, {**state, "_turn_button_intent": None})
     assert not answered_by_code(EditAction(kind="edit", targets=["1"], instruction="shorter"), state)
+
+
+# --- an action on one post, "$N" of several ------------------------------------ #
+def _create(count: int = 1, **extra) -> dict:
+    return {"kind": "create", "brief": "tea", "count": count, "angles": [f"idea {n}" for n in range(count)]
+            if count > 1 else [], **extra}
+
+
+_ON_ONE = [{"kind": "publish", "target": "$1"},
+           {"kind": "thread", "target": "$1", "ops": [{"op": "add", "text": "And one more thing."}]}]
+
+
+@pytest.mark.parametrize("step", _ON_ONE, ids=lambda s: s["kind"])
+def test_a_step_on_one_post_is_refused_on_a_create_of_several(step):
+    """The posts were written and billed, then the step said no such post was found."""
+    assert (2, "target", "many_posts") in _codes({"posts": []}, [_create(3), step])
+    assert not [c for c in _codes({"posts": []}, [_create(1), step]) if c[2].startswith("many_posts")]
+
+
+def test_a_create_that_combines_and_a_step_on_several_posts_are_left_as_they_are():
+    board = {"posts": [{"id": "a", "post": "A"}, {"id": "b", "post": "B"}]}
+    combined = {**_create(2), "replaces": ["1", "2"], "combine": True}
+    schedule = {"kind": "schedule", "op": "schedule", "targets": ["$1"], "at": "2027-01-20T10:00"}
+    for actions in ([combined, _ON_ONE[0]], [_create(3), schedule]):
+        assert not [c for c in _codes(board, actions) if c[2].startswith("many_posts")]
+
+
+@pytest.mark.parametrize("actions, code", [
+    ([_create(3), _ON_ONE[0]], "many_posts"),                                      # 3 creates + 3 publishes
+    ([_create(5), _ON_ONE[0]], "many_posts_full"),                                 # 10 actions
+    ([_create(10), _ON_ONE[0]], "many_posts_full"),
+    ([_create(3), _ON_ONE[0], {"kind": "accounts", "mode": "add", "networks": ["x"]}], "many_posts"),
+    ([_create(3), *_ON_ONE], "many_posts_full"),                                   # 3 creates + 3 of each step
+])
+def test_one_create_per_post_is_asked_only_when_it_fits_one_call(actions, code):
+    codes = [c for c in _codes({"posts": []}, actions) if c[2].startswith("many_posts")]
+    assert codes and {c[2] for c in codes} == {code}

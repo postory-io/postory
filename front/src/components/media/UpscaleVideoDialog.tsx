@@ -1,7 +1,7 @@
 "use client"
 
 import { ArrowRight, Check, Clock, Film, Loader2 } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useIntl, type IntlShape } from "react-intl"
 
 import { Button } from "@/components/ui/button"
@@ -30,6 +30,7 @@ import { notifyCreditsSpent } from "@/services/usage"
 import { getVideoMakerIcon } from "@/utils/referenceIcons"
 
 import { aiVideoFailureText, aiVideoToolSummary, AI_VIDEO_START_REFUSALS, UPSCALE_TARGET_LABEL } from "./aiVideoText"
+import { startLeftNothing } from "./useAiImageGeneration"
 import { useAiVideoGeneration, videoStartLimits } from "./useAiVideoGeneration"
 import { upscaleStartLabel, UpscalePriceTag } from "@/components/media/videoToolPrice"
 
@@ -83,6 +84,8 @@ export function UpscaleVideoDialog({ open, onOpenChange, video, previewUrl, sess
   const [picked, setPicked] = useState<AiVideoUpscaler["key"] | null>(null)
   const [starting, setStarting] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
+  // The start whose answer was lost: what was asked, and the key it was sent with.
+  const unanswered = useRef<{ ask: string; key: string } | null>(null)
   const { kind: videoKind, id: videoId } = video
 
   useEffect(() => {
@@ -110,16 +113,23 @@ export function UpscaleVideoDialog({ open, onOpenChange, video, previewUrl, sess
     setStarting(true)
     setRefusal(null)
     try {
-      const made = await startUpscale({ video, upscaler: choice.key, sessionId, folderId })
+      // A start whose answer never came may be running and paid for: the same ask again carries the same key.
+      const input = { video: { kind: videoKind, id: videoId }, upscaler: choice.key, sessionId, folderId }
+      const ask = JSON.stringify(input)
+      if (unanswered.current?.ask !== ask) unanswered.current = { ask, key: crypto.randomUUID() }
+      const made = await startUpscale({ ...input, idempotencyKey: unanswered.current.key })
+      unanswered.current = null
       if (made.status === "succeeded") notifyCreditsSpent()
       onStarted(made)
       onOpenChange(false)
     } catch (err) {
+      if (startLeftNothing(err, AI_VIDEO_START_REFUSALS)) unanswered.current = null
       // Short of credits: the shared Buy credits dialog (apiRequest raised it).
       if (isLimitError(err)) return
       const code = err instanceof ApiError ? err.code : null
-      if (!code || !AI_VIDEO_START_REFUSALS.has(code)) reportClientError("start video upscale", err)
-      setRefusal(aiVideoFailureText(code ?? "", intl, videoStartLimits(err)))
+      const refused = code && AI_VIDEO_START_REFUSALS.has(code) ? code : null
+      if (!refused) reportClientError("start video upscale", err)
+      setRefusal(aiVideoFailureText(refused ?? "start_failed", intl, videoStartLimits(err)))
     } finally {
       setStarting(false)
     }

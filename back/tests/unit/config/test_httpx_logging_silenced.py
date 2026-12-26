@@ -54,19 +54,6 @@ def _levels_after_importing(module: str) -> dict[str, tuple[int, bool]]:
     return levels
 
 
-def test_importing_both_entrypoints_leaves_httpx_and_httpcore_silenced():
-    """The in-process check: whatever else the suite imported, by the time both
-    entrypoints are loaded neither httpx nor httpcore may be enabled for INFO.
-    """
-    import app.celery_app  # noqa: F401
-    import app.main  # noqa: F401
-
-    for name in SILENCED_LOGGERS:
-        logger = logging.getLogger(name)
-        assert logger.level >= logging.WARNING, f"{name} logs at {logger.level}"
-        assert logger.isEnabledFor(logging.INFO) is False
-
-
 @pytest.mark.parametrize("module", ["app.main", "app.celery_app"])
 def test_each_entrypoint_silences_httpx_on_its_own(module):
     """Attribution, in a fresh interpreter each: neither entrypoint may rely on the

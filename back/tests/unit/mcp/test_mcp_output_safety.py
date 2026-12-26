@@ -28,11 +28,12 @@ from tests.unit.mcp._publish_support import solo  # noqa: F401
     "Unexpected exception: PRIVATE_PASSWORD PRIVATE_TOKEN" + "x" * 20000,
     "PRIVATE_TOKEN\nSet-Cookie: secret=PRIVATE_PASSWORD; Secure",
 ])
-@pytest.mark.parametrize("code", [None, *sorted(failure_codes.FAILURE_CODES)])
-def test_no_arbitrary_upstream_values_are_returned(raw, code):
-    result = public_delivery_error(code, raw, "failed")
-    assert result and len(result) <= 1000
-    assert all(value not in result for value in ("PRIVATE_TOKEN", "PRIVATE_PASSWORD", "https://", "example.invalid"))
+def test_no_arbitrary_upstream_values_are_returned(raw):
+    for code in (None, *sorted(failure_codes.FAILURE_CODES)):
+        result = public_delivery_error(code, raw, "failed")
+        assert result and len(result) <= 1000, code
+        assert all(value not in result
+                   for value in ("PRIVATE_TOKEN", "PRIVATE_PASSWORD", "https://", "example.invalid")), code
 
 
 @pytest.mark.parametrize(("code", "cause"), [

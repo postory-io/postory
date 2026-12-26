@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from app.models.x_import import XImportRun, XImportedPost, XImportedReply
+from app.models.x_import import XImportedPost, XImportedReply
 from app.services.x_data import runs
 from tests.factories import (
     auth_headers,
@@ -50,26 +50,6 @@ def _post(db, connection, post_id, posted_at, **kw):
 
 def _url(connection, tail=""):
     return f"/api/accounts/{connection.id}/data{tail}"
-
-
-@pytest.mark.parametrize("make", [make_x_connection, make_threads_connection, make_bluesky_connection])
-def test_the_follow_graph_is_no_route_and_no_stream(client, db, no_enqueue, make):
-    """The roster read is gone and no write names a roster stream."""
-    user = make_user(db)
-    connection = make(db, user)
-    headers = auth_headers(user)
-
-    rel = client.get(_url(connection, "/relations?direction=followers"), headers=headers)
-    # The settings PATCH and the reset went with the import product.
-    auto = client.patch(_url(connection, "/settings"), headers=headers,
-                        json={"autoupdate_streams": ["posts", "followers"]})
-    reset = client.post(_url(connection, "/reset"), headers=headers,
-                        json={"stream": "following", "confirm": True})
-
-    assert rel.status_code == 404, rel.text
-    assert auto.status_code in (404, 405), auto.text
-    assert reset.status_code in (404, 405), reset.text
-    assert db.query(XImportRun).filter_by(social_connection_id=connection.id).count() == 0
 
 
 def test_bluesky_received_reads_are_served(client, db):

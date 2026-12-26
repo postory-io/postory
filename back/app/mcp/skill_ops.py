@@ -26,6 +26,7 @@ from typing import Annotated, Literal, Optional
 
 from pydantic import AfterValidator, Field
 
+from app.mcp import claude_catalog
 from app.mcp.errors import McpFailure
 
 #: A supplied ``skill`` that names nothing (blank, spaces): ``invalid_argument``,
@@ -88,7 +89,12 @@ def _article(word: str) -> str:
     return "an" if word[:1].lower() in "aeiou" else "a"
 
 
-def find(db, user_id, wanted: str, kinds: Optional[tuple[str, ...]] = None):
+def _writing_only(caller) -> bool:
+    """Claude's directory connector knows the writing skills alone (``claude_catalog``)."""
+    return bool(getattr(caller, "claude_host", False))
+
+
+def find(db, user_id, wanted: str, kinds: Optional[tuple[str, ...]] = None, writing_only: bool = False):
     """The user's skill ``wanted`` names (id, else slug), or the refusal: ``not_found``
     listing the user's skills; with ``kinds``, a skill of another kind is
     ``invalid_argument`` naming the kinds it takes, and one turned off is
@@ -98,11 +104,11 @@ def find(db, user_id, wanted: str, kinds: Optional[tuple[str, ...]] = None):
 
     ensure_seeded(db, user_id)  # a default named by its slug is found on the user's first call too
     skill = get_user_skill(db, user_id, (wanted or "").strip())
-    if skill is None:
+    if skill is None or (writing_only and skill.kind not in TEXT_KINDS):
         raise McpFailure(
             "No skill of this user has that id or slug.",
             code="not_found",
-            skills=[_brief(s) for s in list_user_skills(db, user_id)],
+            skills=[_brief(s) for s in list_user_skills(db, user_id) if not writing_only or s.kind in TEXT_KINDS],
             skills_url=skills_url(),
         )
     if kinds is not None and skill.kind not in kinds:
@@ -145,17 +151,18 @@ def run_list(caller, skill: Optional[str], part: Optional[str] = None, cards: Op
     from app.mcp.links import skills_url
     from app.services.skills import MAX_SKILLS_PER_USER, list_user_skills
 
+    writing_only = _writing_only(caller)
     db = _session()
     try:
         if part and require_ref(skill) is None:
             raise McpFailure("part applies with a skill: name the skill whose part to read.", code="invalid_argument")
         if require_ref(skill) is not None:
-            built_in = _built_in(skill)
+            built_in = None if writing_only else _built_in(skill)
             if built_in is not None:
                 built_in = _for_caller(caller, built_in, cards)
                 entry, parts = _built_in_entry(built_in), tuple(built_in.get("parts") or ())
             else:
-                found = find(db, caller.user_id, skill)
+                found = find(db, caller.user_id, skill, writing_only=writing_only)
                 entry, parts = entries(db, caller.user_id, [found])[0], _parts(found)
             if part:
                 read = next((p for p in parts if p["key"] == part.strip()), None)
@@ -167,8 +174,9 @@ def run_list(caller, skill: Optional[str], part: Optional[str] = None, cards: Op
             if parts:
                 entry["parts"] = [{k: p[k] for k in ("key", "title", "when")} for p in parts]
             return {"skill": entry, "skills_url": skills_url()}
-        items = entries(db, caller.user_id, list_user_skills(db, caller.user_id))
-        built_in = [_built_in_entry(s) for s in _built_ins()]
+        rows = list_user_skills(db, caller.user_id)
+        items = entries(db, caller.user_id, [s for s in rows if not writing_only or s.kind in TEXT_KINDS])
+        built_in = [] if writing_only else [_built_in_entry(s) for s in _built_ins()]
         if _is_ai_app(caller):
             items = [{k: v for k, v in item.items() if k != "instructions"} for item in items]
             built_in = [{k: v for k, v in item.items() if k != "instructions"} for item in built_in]
@@ -267,13 +275,17 @@ def run_save(caller, skill: Optional[str], changes: dict) -> dict:
     # An empty cover_asset_id is a change (it takes the cover off); a null one is left out.
     given = {k: v for k, v in changes.items() if k in FIELDS and v is not None}
     require_ref(skill)
+    writing_only = _writing_only(caller)
+    # Not an argument there (``claude_catalog.NO_IMAGE_FIELDS``); one sent is refused.
+    if writing_only and given.get("kind", "general") not in TEXT_KINDS:
+        raise claude_catalog.refusal("generate_video" if given["kind"] == "video" else "generate_image")
     db = _session()
     try:
         user_id = _writer(db, caller).id
         ensure_seeded(db, user_id)  # a new skill never takes a default's slug, to lose it at the next read
         try:
             if skill is not None:
-                found = find(db, user_id, skill)
+                found = find(db, user_id, skill, writing_only=writing_only)
                 if not given:
                     raise McpFailure("Give at least one field to change.", code="invalid_argument")
                 saved = update_skill(db, user_id, found.id, UpdateSkillRequest(**given))
@@ -319,7 +331,7 @@ def run_delete(caller, skill: str) -> dict:
     db = _session()
     try:
         user = _writer(db, caller)
-        found = find(db, user.id, skill)
+        found = find(db, user.id, skill, writing_only=_writing_only(caller))
         brief = _brief(found)
         try:
             delete_skill(db, user.id, found.id)

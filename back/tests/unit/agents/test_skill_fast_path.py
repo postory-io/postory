@@ -260,13 +260,16 @@ async def test_format_post_n_formats_that_board_post(db, user, model, graph):
 async def test_several_board_posts_are_formatted_at_once_in_board_order(monkeypatch):
     """qa: "format posts 1 and 2" formatted one after the other (4.2 s past the verdict). The test DB is one
     connection, so the formats here are faked; each real one opens its own session."""
-    import time
-
     from app.agents.graph import format_post
     from app.agents.graph.agent_v2.edit_adapters import run_format
 
+    second_done = asyncio.Event()
+
     async def fake(state, post, user_id, timing):
-        await asyncio.sleep(0.3 if post["id"] == "p1" else 0.1)  # post 1 finishes last
+        if post["id"] == "p1":  # post 1 finishes last: one after the other, its wait never ends
+            await asyncio.wait_for(second_done.wait(), 5)
+        else:
+            second_done.set()
         timing.update(before=[post["post"]], after=[post["post"].upper()], outcome="changed")
         return "formatted", 0
 
@@ -274,10 +277,8 @@ async def test_several_board_posts_are_formatted_at_once_in_board_order(monkeypa
     state = {"_user_id": "u1", "posts": [{"id": "p1", "post": "a"}, {"id": "p2", "post": "b"}],
              format_turn.BILL_KEY: {"turn": "t", "id": "r1", "changed": 0, "failed": 0, "before": [], "after": []}}
 
-    started = time.monotonic()
     result = await run_format(state, ["p1", "p2"])
 
-    assert time.monotonic() - started < 0.38  # 0.3 s and 0.1 s, at once
     assert result.text == "Formatted post 1.\n\nFormatted post 2." and result.ok and not result.noop
     assert state[format_turn.BILL_KEY]["changed"] == 2
 

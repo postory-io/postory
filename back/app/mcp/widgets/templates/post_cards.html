@@ -138,7 +138,7 @@
     }))];
     if (p.more) out.push(hint("+" + p.more + " more in Postory."));
     if (p.mode === "preflight") {
-      out.push(hint(p.ready ? "Nothing goes out until you say yes in the chat."
+      out.push(hint(p.ready ? "This is the check before publishing. This step publishes nothing."
                             : "Fix what is listed, then ask to publish again."));
     }
     // One delivery: its network links below the card (a list's tiles open each post).
@@ -176,6 +176,7 @@
       out.posts = [cardOf(json.draft, json.draft.status)];
     } else if (Array.isArray(json.items) && !K.isObj(json.account)) {
       out.mode = "list";
+      out.has_more = json.items.length > 10;
       out.posts = R.rows(json.items).slice(0, 10).map(function (i) {
         var t = K.isObj(i.target) ? i.target : {};
         return cardOf({ platform: t.platform, handle: t.handle, text: i.text, part_count: i.part_count }, i.status);

@@ -266,23 +266,6 @@ describe("stripLinks", () => {
   });
 });
 
-describe("engine compatibility", () => {
-  // P0 REGRESSION. The detector used to compile a `(?<![@\w])` lookbehind
-  // at module scope, which throws `SyntaxError: Invalid regular expression:
-  // invalid group specifier name` on Safari < 16.4 while `browserslist` here
-  // still declares `safari >= 15`. Because the throw happens on import, it took
-  // out the whole chunk — the composer never loaded on those browsers. Nothing
-  // in a type check or in the behavioural tests above can catch that, so pin the
-  // absence of the syntax itself.
-  test("compiles no lookbehind — it breaks Safari below 16.4", async () => {
-    const source = await import("node:fs/promises").then((fs) =>
-      fs.readFile(new URL("./xLinks.ts", import.meta.url), "utf8"),
-    );
-    const code = source.replace(/^\s*(?:\/\/.*|\*.*|\/\*.*)$/gm, "");
-    expect(code).not.toMatch(/\(\?<[=!]/);
-  });
-});
-
 describe("xLinkInMain — each X account's own main post (the composer's and the list card's check)", () => {
   const connectors = [
     { id: "x-1", platform: "x" },

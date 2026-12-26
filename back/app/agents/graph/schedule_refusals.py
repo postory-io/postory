@@ -11,7 +11,7 @@ from typing import Any, Optional
 
 from app.agents.graph.credit_refusals import credit_line, refused_rows
 from app.agents.graph.pipeline.op_accounts import which_account_line
-from app.agents.graph.pipeline.schedule_ops import chat_zone
+from app.agents.graph.pipeline.schedule_ops import SCHEDULE_ACCOUNTS_KEY, chat_zone
 from app.agents.graph.pipeline.schedule_targets import which_one_line
 from app.agents.graph.reply_language import quoted
 from app.agents.shared.connected_accounts import cached_connected_accounts, connected_known
@@ -278,6 +278,36 @@ def _trial_line() -> str:
     return f"Your trial includes {TRIAL_X_POSTS} posts on X, and this would go past them.\n\n{plan_link()}"
 
 
+def unset_settings_line(state: Any, r: dict, uk: bool) -> Optional[str]:
+    """A post held only by settings its network leaves to the user (``params.unset``: who can view a first TikTok
+    post): asks for them by the card's own words and options, so the answer here is enough to send it."""
+    from app.agents.graph.pipeline import schedule_settings as specs
+    from app.agents.graph.schedule_finalize import _nets  # finalize imports this module
+
+    ids = [str(i) for i in r.get("connection_ids") or []]
+    keys = (r.get("params") or {}).get("unset") or []
+    if not ids or not keys or {str(i) for i in r.get("issues") or []} != {"setting_required"}:
+        return None
+    held = {str(a.get("id")): a.get("platform") for a in cached_connected_accounts(state)}
+    held.update(state.get(SCHEDULE_ACCOUNTS_KEY) or {})
+    platforms = dict.fromkeys(held[i] for i in ids if held.get(i))
+    asks, tiktok = [], False
+    for platform in platforms:
+        for key in (k for k in keys if k in specs.field_specs(platform)):
+            options = specs.option_labels(platform, key)
+            asks.append(f"“{specs.card_label(platform, key)}”" + (f" ({', '.join(options)})" if options else ""))
+            tiktok = tiktok or (platform, key) == ("tiktok", "privacy_level")
+    if not asks:
+        return None
+    nets, what = _nets(state, r.get("connection_ids") or []), ", ".join(dict.fromkeys(asks))
+    publish = r.get("op") == "publish_now"
+    if uk:
+        return (f"Для {nets} спершу виберіть: {what}. Напишіть тут, і я {'опублікую' if publish else 'запланую'} пост."
+                + (" Коментарі, Duet і Stitch будуть вимкнені, якщо не попросите їх увімкнути." if tiktok else ""))
+    return (f"{nets} needs your choice first: {what}. Tell me here and I'll {'publish' if publish else 'schedule'} it."
+            + (" Comments, Duet and Stitch stay off unless you ask for them." if tiktok else ""))
+
+
 def refusal_line(state: Any, r: dict, uk: bool) -> str:
     """A refused (or unknown) result as one sentence, from its code."""
     # finalize imports this module: its wording helpers come in here.
@@ -336,9 +366,6 @@ def refusal_line(state: Any, r: dict, uk: bool) -> str:
     if code == "too_soon":
         return ("Це надто скоро — оберіть час щонайменше за 2 хвилини від зараз." if uk
                 else "That time is too soon — pick one at least 2 minutes from now.")
-    if code == "tiktok_consent_required" and params.get("preview_url"):
-        label = "Review and confirm in TikTok preview" if not uk else "Перевірити й підтвердити в прев’ю TikTok"
-        return f"[{label}]({params['preview_url']})"
     if code == "too_far":
         return ("Це далі ніж 30 днів — я планую щонайбільше на 30 днів уперед. "
                 "Збережіть чернетку й заплануйте ближче до часу." if uk
@@ -381,6 +408,8 @@ def refusal_line(state: Any, r: dict, uk: bool) -> str:
 
             if line := refused_line(state, r, uk):  # split into parts there, or shortened
                 return line
+        if line := unset_settings_line(state, r, uk):
+            return line
     if code == "preflight_failed" and not n and r.get("post_id"):
         return calendar_preflight_line(state, r, uk)
     if code == "preflight_failed" and op != "publish_now":
@@ -460,8 +489,10 @@ def refusal_line(state: Any, r: dict, uk: bool) -> str:
     if code == "already_publishing":
         return "Цей пост уже публікується." if uk else "That post is already being published."
     if code == "already_published":
-        return ("Цей пост уже опубліковано в цьому акаунті." if uk
-                else "That post is already published on that account.")
+        return ("Цей пост уже опубліковано в цьому акаунті. Щоб опублікувати його там ще раз, відкрийте його в "
+                "редакторі й виберіть цей акаунт." if uk
+                else "That post is already published on that account. To publish it there again, open it in the "
+                "composer and pick that account.")
     if code == "outcome_unconfirmed":
         return ("Мережа не підтвердила, чи цей пост вийшов, тож він може вже бути в акаунті. Перевірте акаунт; "
                 "якщо його там немає, опублікуйте його з редактора." if uk
@@ -517,6 +548,11 @@ def refusal_line(state: Any, r: dict, uk: bool) -> str:
                 "then ask me to retry it.")
     if code == "not_failed":
         return f"Post {n} hasn't failed — there's nothing to retry." if n else "That post hasn't failed — there's nothing to retry."
+    if code == "failed_off_post":  # it failed only on accounts taken off the post since
+        post, where = (f"Post {n}" if n else "That post"), nets or "an account"
+        ask = f'"retry post {n}{f" on {nets}" if nets else ""}"' if n else f'"retry it{f" on {nets}" if nets else ""}"'
+        return (f"{post} failed only on {where}, and it's no longer set to go there, so I didn't send it. "
+                f"To send it there anyway, say {ask}.")
     if code == "delivery_superseded":  # a failure the account got later
         it, where = (f"Post {n}" if n else "That post"), (f" on {nets}" if nets else "")
         return f"{it} already went out{where} after that delivery failed — schedule it again to post it a second time."

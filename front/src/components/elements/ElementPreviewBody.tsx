@@ -31,7 +31,7 @@ export function ElementPreviewBody({ item, onEdit }: { item: Element; /** Its Ed
             <button
               type="button"
               onClick={onEdit}
-              className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border border-line2 px-2 text-xs text-dim outline-none transition-colors hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-ring"
+              className="tap-target inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border border-line2 px-2 text-xs text-dim outline-none transition-colors hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-ring"
               data-testid="element-preview-edit"
             >
               <Pencil className="size-3" aria-hidden />

@@ -30,9 +30,11 @@ export interface MediaLibraryState {
   loadMore: () => void
   reload: () => void
   refreshVisible: () => void
+  /** Ask again for what failed (`error`): the chosen view's files, or the page Show more asked for. */
+  retry: () => void
   /** Drop files from the list after they were deleted. */
   removeLocal: (assets: MediaAsset[]) => void
-  /** Put a changed file (its alt text) in place. */
+  /** Put a changed file (its alt text) in place; the posts it is in stay (only the list says them). */
   replaceLocal: (asset: MediaAsset) => void
 }
 
@@ -54,6 +56,8 @@ export function useMediaLibrary(
   const [search, setSearch] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<unknown>(null)
+  /** What `error` failed to load: a further page of the files on screen, else the chosen view's first. */
+  const [moreFailed, setMoreFailed] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const request = useRef(0)
   const visibleCount = useRef(0)
@@ -98,6 +102,7 @@ export function useMediaLibrary(
       if (id !== request.current) return
       console.error("Media library failed to load", err)
       setError(err)
+      setMoreFailed(offset > 0)
     } finally {
       if (id === request.current) setLoading(false)
     }
@@ -143,6 +148,13 @@ export function useMediaLibrary(
   }, [])
   const reload = useCallback(() => scheduleReload(false), [scheduleReload])
   const refreshVisible = useCallback(() => scheduleReload(true), [scheduleReload])
+  const retry = useCallback(() => {
+    request.current += 1
+    // From the first page on: the list may have changed since. A first page asks again for as many as it did.
+    if (moreFailed) reloadCount.current = visibleCount.current + LIBRARY_PAGE_SIZE
+    setLoading(true)
+    setReloadKey((key) => key + 1)
+  }, [moreFailed])
 
   const removeLocal = useCallback((assets: MediaAsset[]) => {
     if (!assets.length) return
@@ -159,7 +171,7 @@ export function useMediaLibrary(
   }, [])
 
   const replaceLocal = useCallback((asset: MediaAsset) => {
-    setItems((prev) => prev.map((item) => (item.id === asset.id ? asset : item)))
+    setItems((prev) => prev.map((item) => (item.id === asset.id ? { ...item, ...asset, posts: item.posts } : item)))
   }, [])
 
   return {
@@ -173,10 +185,12 @@ export function useMediaLibrary(
     searching: Boolean(query.trim() || search),
     loading,
     error,
-    hasMore: items.length < total,
+    // A view whose first page failed still shows the last one's files: nothing to add to them.
+    hasMore: items.length < total && (!error || moreFailed),
     loadMore: () => void fetchPage(items.length),
     reload,
     refreshVisible,
+    retry,
     removeLocal,
     replaceLocal,
   }

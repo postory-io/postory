@@ -44,7 +44,9 @@ interface ConnectStalledHelpProps {
  * so that step comes first. Otherwise the provider
  * refused the sign-in on its own page (X's "Something went wrong. You weren't
  * able to give access to the App"): unlock the account, sign in with the right
- * one, then try again. The
+ * one, then try again. On Threads the usual stop is Meta's own page offering
+ * only sign-up buttons to a person with no session, so its line says where
+ * "Log in" is. The
  * in-app-browser handoff ("Open Postory in Safari or Chrome") would be wrong
  * here: the user is already in one.
  *
@@ -131,6 +133,12 @@ export function ConnectStalledHelp({
               id: "connectors.stalled.body_x_steps",
               defaultMessage:
                 "X didn’t send you back to Postory. These steps usually fix it:",
+            })
+          : platform === "threads"
+          ? intl.formatMessage({
+              id: "connectors.stalled.body_threads",
+              defaultMessage:
+                "If Threads asks how to create an account, choose the small “Log in” under the buttons and use your Instagram username and password. No password? Reset it in the Instagram app first.",
             })
           : intl.formatMessage(
               {

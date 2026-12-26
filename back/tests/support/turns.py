@@ -18,13 +18,13 @@ def record_turns(monkeypatch: pytest.MonkeyPatch, enqueue=None) -> list[dict]:
 
     calls: list[dict] = []
 
-    def _record(payload: str, **kw) -> None:
+    def _record(payload: str) -> None:
         p = json.loads(payload)
         calls.append({"args": [p["session_id"], p["user_id"], p["message"], p.get("model_slug")],
-                      "task_id": p["task_id"], "payload": p, **({"swap_slot_from": kw["swap_slot_from"]}
-                                                                 if kw.get("swap_slot_from") else {})})
+                      "task_id": p["task_id"], "payload": p})
 
     monkeypatch.setattr(turn_queue, "enqueue", enqueue or _record)
+    monkeypatch.setattr(turn_queue, "has_room", lambda: True)  # never the shared Redis's own queue
     return calls
 
 
@@ -46,20 +46,6 @@ async def run_queued_turns(worker_id: str = "w-test") -> list[str]:
         Liveness(worker_id, lambda: held).beat_once()
         ended.append(await turn.run_turn(payload, raw, worker_id))
     return ended
-
-
-def turns_run_inline(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A route that queues a turn and waits for it (Customize post) gets it run here, on
-    the route's own loop, before its wait reads the state."""
-    from app.services.sessions import post_customize
-
-    real_wait = post_customize.wait_for_turn
-
-    async def wait(task_id, timeout=5.0, poll=0.01):
-        await run_queued_turns()
-        return await real_wait(task_id, timeout=5.0, poll=0.01)
-
-    monkeypatch.setattr(post_customize, "wait_for_turn", wait)
 
 
 def set_turn_state(r, task_id: str, state: str, error: str | None = None, worker: str | None = None) -> None:

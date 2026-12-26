@@ -188,7 +188,7 @@ export function AttachmentStrip({ items, notice, remove, retry, putPicture, next
                 {putPicture && canPutOnBackground(item) && (
                   <BackdropButton testId="chat-attachment-backdrop" onClick={() => putOnBackground(item)}
                     wrapperClassName="absolute right-1 bottom-1 flex"
-                    className="size-5 rounded-full bg-black/60 opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/80 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 [@media(hover:none)]:size-6 [@media(hover:none)]:opacity-100" />
+                    className="size-5 rounded-full bg-black/60 opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/80 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 [@media(hover:none)]:size-6 [@media(hover:none)]:after:absolute [@media(hover:none)]:after:-inset-1 [@media(hover:none)]:opacity-100" />
                 )}
                 <button
                   type="button"
@@ -201,7 +201,7 @@ export function AttachmentStrip({ items, notice, remove, retry, putPicture, next
                     tile?.focus()
                   }}
                   aria-label={removeLabel}
-                  className="absolute right-1 top-1 flex size-5 cursor-pointer [@media(hover:none)]:size-6 items-center justify-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/80 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 [@media(hover:none)]:opacity-100"
+                  className="absolute right-1 top-1 flex size-5 cursor-pointer [@media(hover:none)]:size-6 [@media(hover:none)]:after:absolute [@media(hover:none)]:after:-inset-1 items-center justify-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/80 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 [@media(hover:none)]:opacity-100"
                 >
                   <X className="size-3.5" aria-hidden />
                 </button>
@@ -221,7 +221,7 @@ export function AttachmentStrip({ items, notice, remove, retry, putPicture, next
                 <button
                   type="button"
                   onClick={() => retry(item.key)}
-                  className="inline-flex cursor-pointer items-center gap-1 font-medium text-ink hover:underline"
+                  className="tap-target inline-flex cursor-pointer items-center gap-1 font-medium text-ink hover:underline"
                 >
                   <RotateCcw className="size-3" aria-hidden />
                   {intl.formatMessage({ id: "chat.attach.retry", defaultMessage: "Retry" })}

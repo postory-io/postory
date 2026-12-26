@@ -7,7 +7,7 @@ import type { ChatDocument, ChatMessage, ChatPhoto, ImageRequest, SharedSource }
 import { ProcessingIndicator } from "./ProcessingIndicator"
 import { toolChipVisible } from "./ToolCallBubble"
 import { sessionSource, ToolSourceChip } from "./ToolSourceChip"
-import type { ToolSource } from "@/services/sessionToolSources"
+import type { ToolSource, ToolWidget } from "@/services/sessionToolSources"
 import { AGENT_MARKDOWN_COMPONENTS, REMARK_PLUGINS } from "./MarkdownMedia"
 import { LinkPreviews } from "./LinkPreviewCard"
 import { MediaRefContext, PastedFiles } from "./ChatFileMedia"
@@ -30,7 +30,8 @@ import { useTipEngine } from "./tips/useTipEngine"
 import type { TipScope } from "./tips/tipDefinitions"
 import { LimitNoticeBubble } from "./LimitNoticeBubble"
 import type { LimitErrorDetail } from "@/services/api"
-import { EXTRACT_TOOLS, WEB_SEARCH_TOOLS } from "./toolInfo"
+import { ConnectorWidget } from "./ConnectorWidget"
+import { connectorOfTool, EXTRACT_TOOLS, WEB_SEARCH_TOOLS } from "./toolInfo"
 import { formatClockTime } from "@/components/ui/time-ago"
 import { MessagePhotos } from "./attachments/MessagePhotos"
 import { MessagePosts } from "./attachments/MessagePosts"
@@ -96,6 +97,8 @@ export interface MessageListProps {
    * `sourceCallId` opens to it. Keep its identity stable.
    */
   onLoadToolSource?: (callId: string) => Promise<ToolSource>
+  /** The card a connector of ours draws of a call's answer (`getToolWidget`, the owner only): under its chip. Keep its identity stable. */
+  onLoadToolWidget?: (callId: string) => Promise<ToolWidget | null>
   /** A user message's document text (`getChatDocumentText`, the chat's owner only): its row opens to it. Keep its identity stable. */
   onLoadDocumentText?: (id: string) => Promise<ChatDocumentText>
   /**
@@ -236,7 +239,7 @@ const UserMessageBubble = memo(function UserMessageBubble({
               data-testid="user-message-toggle"
               aria-expanded={expanded}
               onClick={() => setExpanded((v) => !v)}
-              className="mt-1 text-sm font-medium text-spot-text hover:underline"
+              className="tap-target mt-1 text-sm font-medium text-spot-text hover:underline"
             >
               {expanded
                 ? intl?.formatMessage({ id: "chat.message.show_less", defaultMessage: "Show less" }) ?? "Show less"
@@ -251,8 +254,8 @@ const UserMessageBubble = memo(function UserMessageBubble({
           <button
             onClick={handleCopy}
             className={cn(
-              "mt-1 ml-1 p-1 hover:bg-muted text-faint hover:text-spot-text transition-colors cursor-pointer",
-              copied ? "opacity-100" : "opacity-0 group-hover:opacity-100 max-md:opacity-100"
+              "tap-target mt-1 ml-1 p-1 hover:bg-muted text-faint hover:text-spot-text transition-colors cursor-pointer",
+              copied ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100 [@media(hover:none)]:opacity-100"
             )}
             aria-label={copyLabel}
           >
@@ -378,6 +381,7 @@ function MessageListInner({
   renderMessageExtras,
   onDeletePhoto,
   onLoadToolSource,
+  onLoadToolWidget,
   onLoadDocumentText,
   mediaRefs,
   connectorSlugs,
@@ -415,6 +419,14 @@ function MessageListInner({
     messages.length,
     tipScope,
   )
+
+  // A video the turn saved to Media plays in its own card for good: the connector's player of it, an hour's link, goes.
+  const savedVideoBelow = (from: number) => {
+    for (let i = from + 1; i < messages.length && messages[i].type !== "user"; i++) {
+      if (messages[i].cards?.some((c) => c.kind === "media_saved" && c.savedFiles?.some((f) => f.mediaType === "video"))) return true
+    }
+    return false
+  }
 
   // A chip whose call brought something in opens to it (the owner's chat); the older graph's link
   // and search markers carry no call, so the first of each opens to the chat's own `parsedContent` /
@@ -528,6 +540,9 @@ function MessageListInner({
               <div key={`tool-${message.timestamp}-${index}`} data-message-id={`tool-${index}`}>
                 <ToolSourceChip toolName={toolName} modelNames={modelNames} isActive={isActive} failed={message.toolFailed}
                   connectorName={message.connectorName} load={() => onLoadToolSource(callId)} />
+                {message.hasWidget && onLoadToolWidget && !(toolName.endsWith("__get_media") && savedVideoBelow(index)) && (
+                  <ConnectorWidget name={connectorOfTool(toolName) || ""} load={() => onLoadToolWidget(callId)} />
+                )}
               </div>
             )
           }
@@ -633,7 +648,7 @@ function MessageListInner({
                   <button
                     type="button"
                     onClick={onRetry}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
+                    className="tap-target inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
                   >
                     <RotateCcw className="size-3" />
                     {retryLabel}
@@ -643,7 +658,7 @@ function MessageListInner({
                   <button
                     type="button"
                     onClick={onEditFailed}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
+                    className="tap-target inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
                   >
                     <Pencil className="size-3" />
                     {editLabel}

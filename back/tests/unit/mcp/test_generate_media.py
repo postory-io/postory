@@ -353,7 +353,7 @@ async def _refused_turn(db, stack, monkeypatch, **kw):
     monkeypatch.setattr(link_prefetch, "settle_link_fetches", settled)
     monkeypatch.setattr("app.services.agent_runner.run_agent", run_agent)
     queued = record_turns(monkeypatch)
-    body = await _generate(**{"idempotency_key": "k", "max_credits": 5, **kw})
+    body = await _generate(**{"idempotency_key": "k", "max_credits": 7, **kw})
     [call] = queued
     assert all(p.session_id for p in _photos(db, stack))  # bound by the send
     assert await turn.run_turn(call["payload"], json.dumps(call["payload"]), "w1") == turn_queue.DONE

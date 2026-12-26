@@ -241,7 +241,7 @@ function MarkdownCodeBlock({ children, node: _node, ...rest }: ComponentProps<"p
           onClick={copy}
           aria-label={label}
           data-testid="chat-code-copy"
-          className="absolute right-2 top-2 rounded-md p-1.5 text-faint transition-colors hover:bg-muted hover:text-spot-text"
+          className="tap-target absolute right-2 top-2 rounded-md p-1.5 text-faint transition-colors hover:bg-muted hover:text-spot-text"
         >
           {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
         </button>

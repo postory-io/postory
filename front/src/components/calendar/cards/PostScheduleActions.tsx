@@ -60,7 +60,7 @@ export function PostScheduleActions(props: PostScheduleActionsProps) {
   // Circular outline buttons: a size-6 ring with a size-3 icon. Each keeps a
   // semantic hover tint so publish / cancel / remove stay distinguishable.
   const btn =
-    "shrink-0 size-6 border grid place-items-center transition-all duration-150 disabled:opacity-40 disabled:pointer-events-none";
+    "shrink-0 size-6 pointer-coarse:size-9 border grid place-items-center transition-all duration-150 disabled:opacity-40 disabled:pointer-events-none";
   const publishTone =
     "border-line2 bg-background text-foreground/80 hover:border-spot-text hover:bg-spot-text/10 hover:text-spot-text";
   const cancelTone =

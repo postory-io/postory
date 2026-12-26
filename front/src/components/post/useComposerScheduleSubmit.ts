@@ -2,7 +2,7 @@ import { toast } from "sonner"
 import { useIntl } from "react-intl"
 import {
   buildDeliveryPlanDiff,
-  isSettledDelivery,
+  isSentDelivery,
   scheduleToIso,
 } from "@/components/post/composerScheduleDiff"
 import { toastReconnectRequired } from "@/components/post/composerReconnectToast"
@@ -14,7 +14,7 @@ import { repeatUntilTooEarlyText } from "@/components/post/ComposerRepeatControl
 import { apiErrorText } from "@/lib/apiErrorText"
 import { toastPaceWarnings } from "@/components/post/composerPaceWarnings"
 import { formatChipTime } from "@/components/post/ComposerWhenControl"
-import { ApiError, isLimitError, isXReauthError, notifyXReauth } from "@/services/api"
+import { isLimitError, isXReauthError, notifyXReauth } from "@/services/api"
 import type { ScheduleEntry } from "@/types/scheduled-post"
 import type { ComposerSaveStage } from "@/components/post/composerContext"
 import { accountTarget, reconnectChannel } from "@/components/connectors/reconnect"
@@ -104,10 +104,7 @@ export function useComposerScheduleSubmit(ctx: ComposerSaveStage) {
     //    are about to save, touched or not. Only settled rows are exempt: what
     //    they published is already out.
     const writeIds = scheduleDiff().writeConnectionIds
-    const deliveringIds = ids.filter((id) => {
-      const row = existingRows[id]
-      return !row || !isSettledDelivery(row.status)
-    })
+    const deliveringIds = ids.filter((id) => !isSentDelivery(existingRows[id], schedules[id]))
     const needsXReauth = writeIds.some((id) => {
       const connector = connectors.find((item) => item.id === id)
       return scheduleModeForAccount(id) !== "reminder" && !!connector?.requires_reauth
@@ -197,9 +194,7 @@ export function useComposerScheduleSubmit(ctx: ComposerSaveStage) {
     } catch (err) {
       // Scheduling failed after the draft was created — delete the just-created
       // orphan so it doesn't silently linger in the library off the timeline.
-      // Not when TikTok waits on the creator's confirmation: the page just
-      // opened (`openTikTokPreview`) reads this draft.
-      if (createdPostId && !(err instanceof ApiError && err.code === "tiktok_consent_required")) {
+      if (createdPostId) {
         try {
           await deletePost(createdPostId)
           draftPostIdRef.current = null

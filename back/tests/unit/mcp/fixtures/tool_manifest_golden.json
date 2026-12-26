@@ -98,6 +98,15 @@
     true,
     "Check an RSS feed now"
   ],
+  "comment_on_published_post": [
+    "postory:drafts postory:publish",
+    "PUBLISH",
+    "WRITE",
+    false,
+    false,
+    true,
+    "Comment on a published post"
+  ],
   "confirm_media_upload": [
     "postory:drafts",
     "MEDIA",

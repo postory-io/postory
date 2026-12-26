@@ -16,6 +16,8 @@ from app.agents.graph.pipeline import destination_account
 from app.agents.graph.pipeline.destination_account import (
     apply_destination_account,
     destination_notes,
+    keep_own_accounts,
+    own_pick,
     resolve_destination_account,
     version_accounts,
 )
@@ -171,7 +173,10 @@ def test_a_two_account_chats_post_on_both_follows_the_chat_as_before():
     assert resolve_destination_account(state, ["p1"]) is None
 
 
-def test_posts_redone_together_on_different_accounts_keep_the_old_reading():
+def test_posts_redone_together_on_different_accounts_each_keep_their_own():
+    """Each post keeps the version of its own account, not the chat's."""
     state = _state()
     state["posts"].append({"id": "p2", "post": "b", "social_connection_id": X1, "per_connection_settings": {}})
     assert resolve_destination_account(state, ["p1", "p2"]) is None
+    keep_own_accounts(state, state["posts"])
+    assert [[p["id"], *(a["id"] for a in p["also"])] for p in (own_pick(state, 0), own_pick(state, 1))] == [[X1, TH], [X1]]

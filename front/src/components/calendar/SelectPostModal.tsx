@@ -18,6 +18,7 @@ import {
   classifyPost,
   type GroupKey,
 } from "@/components/calendar/postPickerShared";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { listPosts } from "@/services/posts";
 import { listRowsForPosts } from "@/services/scheduled-posts";
 import type { ConnectorResponse } from "@/types/connector";
@@ -39,6 +40,10 @@ interface Props {
 // Posts shown in the picker. Mirrors the "Link a post" drawer groups.
 const PICKER_STATUSES = ["scheduled", "draft"] as const;
 const PER_STATUS_LIMIT = 50;
+// From this many characters the search asks the server, over every post; below it filters the loaded ones.
+const SERVER_SEARCH_MIN = 2;
+/** The posts API's own limit on `q`. */
+const SEARCH_MAX = 200;
 
 // Schedule-picker group order: start from what you'd most likely schedule
 // (drafts), then already-scheduled posts last.
@@ -69,12 +74,19 @@ export function SelectPostModal({
     string | null
   >(defaultConnectionId);
 
+  const trimmed = query.trim();
+  const wantedSearch = trimmed.length >= SERVER_SEARCH_MIN ? trimmed : "";
+  const settledSearch = useDebouncedValue(wantedSearch);
+  // No search waits for nothing: a modal closed and opened again at once never asks for its last one.
+  const search = wantedSearch && settledSearch;
+
   const reqIdRef = React.useRef(0);
-  // The list shows its spinner until the read for this opening and account
-  // filter lands: derived, so the effect that reads sets no state up front.
+  // The list shows its spinner until the read for this opening, account filter
+  // and search lands (a search still being typed too, so "No posts match" never
+  // flashes early): derived, so the effect that reads sets no state up front.
   const [loadedKey, setLoadedKey] = React.useState<string | null>(null);
-  const loadKey = open ? (selectedConnectionId ?? "all") : null;
-  const loading = loadKey !== null && loadedKey !== loadKey;
+  const readKey = `${selectedConnectionId ?? "all"}|${search}`;
+  const loading = open && (loadedKey !== readKey || search !== wantedSearch);
   // The last finished read failed: the list says so (with Try again) instead
   // of reading as empty. A later successful read clears it; an abort never sets it.
   const [loadFailed, setLoadFailed] = React.useState(false);
@@ -88,21 +100,23 @@ export function SelectPostModal({
       setSelectedConnectionId(defaultConnectionId);
       // The last opening's pick is done: its button is live again.
       setSelectingId(null);
-    } else setLoadedKey(null);
+    } else {
+      setLoadedKey(null);
+      setQuery("");
+    }
   }
 
   // Load the two pickable statuses in parallel (backend filters by a single
   // status), then every delivery row of exactly those posts so each row shows
   // its status and when, as the posts list does — never a first page of all
   // the user's rows (oldest first: a long history left the future ones out).
-  // Only a new opening or filter spins.
+  // Only a new opening, filter or search spins.
   const loadPosts = React.useCallback(() => {
     const reqId = ++reqIdRef.current;
-    const key = selectedConnectionId ?? "all";
     // null = "all accounts"; "none"/uuid pass straight through to the API.
     const connId = selectedConnectionId ?? undefined;
     // State is set only in the read's callbacks, never before it returns.
-    return Promise.all(PICKER_STATUSES.map((s) => listPosts(s, PER_STATUS_LIMIT, undefined, connId)))
+    return Promise.all(PICKER_STATUSES.map((s) => listPosts(s, PER_STATUS_LIMIT, undefined, connId, search || undefined)))
       .then(async (byStatus) => {
         const loaded = byStatus.flatMap((r) => r.posts);
         const rows = loaded.length > 0 ? await listRowsForPosts(loaded.map((p) => p.id)) : [];
@@ -121,9 +135,9 @@ export function SelectPostModal({
         }
       })
       .finally(() => {
-        if (reqId === reqIdRef.current) setLoadedKey(key);
+        if (reqId === reqIdRef.current) setLoadedKey(readKey);
       });
-  }, [selectedConnectionId, intl]);
+  }, [selectedConnectionId, search, readKey, intl]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -147,10 +161,11 @@ export function SelectPostModal({
   };
 
   const filtered = React.useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return posts;
+    const q = trimmed.toLowerCase();
+    // The server's matches stand as they are: its search reads a thread's parts and the channels' own texts too.
+    if (!q || wantedSearch) return posts;
     return posts.filter((p) => (p.content ?? "").toLowerCase().includes(q));
-  }, [posts, query]);
+  }, [posts, trimmed, wantedSearch]);
 
   const groups = React.useMemo(() => {
     const map: Record<GroupKey, Post[]> = {
@@ -161,7 +176,7 @@ export function SelectPostModal({
     return map;
   }, [filtered]);
 
-  const isSearching = query.trim().length > 0;
+  const isSearching = trimmed.length > 0;
 
   // Read-only rows with one labelled pick: the composer the pick opens is where a post is edited.
   const renderCard = (p: Post) => (
@@ -211,6 +226,7 @@ export function SelectPostModal({
               type="text"
               placeholder={intl.formatMessage({ id: "calendar.select_post.search_placeholder", defaultMessage: "Search posts…" })}
               value={query}
+              maxLength={SEARCH_MAX}
               onChange={(e) => setQuery(e.target.value)}
               className="w-full pl-8 pr-8 py-2 text-sm rounded-md border border-border bg-card outline-none focus:ring-2 focus:ring-foreground/20"
             />
@@ -219,7 +235,7 @@ export function SelectPostModal({
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label={intl.formatMessage({ id: "calendar.select_post.clear_search", defaultMessage: "Clear search" })}
-                className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center size-5 text-foreground-tertiary hover:bg-background-secondary"
+                className="tap-target absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center size-5 text-foreground-tertiary hover:bg-background-secondary"
               >
                 <X className="size-3" />
               </button>

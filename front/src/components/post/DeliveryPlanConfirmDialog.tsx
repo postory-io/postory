@@ -16,8 +16,9 @@ import { DeliveryPlanPriceNote } from "@/components/post/PublishCostText"
 import { PlatformBadge } from "@/components/ui/platform-badge"
 import { usePublicationPrice } from "@/components/post/usePublicationPrice"
 import { Hint } from "@/components/ui/tooltip"
-import { atHandle } from "@/lib/platformNames"
+import { atHandle, platformName } from "@/lib/platformNames"
 import { ReplacesScheduleNote } from "@/components/post/ReplacesScheduleNote"
+import { TikTokDeclaration } from "@/components/post/TikTokDeclaration"
 import { publicationCost } from "@/lib/publicationCost"
 
 export interface ConfirmDeliveryTarget {
@@ -32,6 +33,10 @@ export interface ConfirmDeliveryTarget {
   isReply?: boolean
   /** A delivery queued there gives way to this publish. */
   replacesSchedule?: boolean
+  /** The post already went there: this publishes it once more. */
+  again?: boolean
+  /** A paid partnership on TikTok: its declaration names that policy too. */
+  branded?: boolean
 }
 
 interface DeliveryPlanConfirmDialogProps {
@@ -73,6 +78,8 @@ export function DeliveryPlanConfirmDialog({
     : fallbackTargetLabel
       ? intl.formatMessage({ id: "composer.delivery_plan.immediate_desc_target", defaultMessage: "This publishes immediately to {target}." }, { target: fallbackTargetLabel })
       : intl.formatMessage({ id: "composer.delivery_plan.immediate_desc_fallback", defaultMessage: "This publishes immediately to the connected channel." })
+  const again = immediateTargets.filter((target) => target.again)
+  const tiktok = immediateTargets.filter((target) => target.platform === "tiktok")
   const publishNowLabel = intl.formatMessage({ id: "schedule_row.publish_now", defaultMessage: "Publish now" })
   // The server charges each delivery once it is live: per-account price × the
   // accounts publishing now (its own rule). A free price names nothing.
@@ -89,6 +96,15 @@ export function DeliveryPlanConfirmDialog({
           <AlertDialogDescription>
             {description}
             {immediateTargets.some((target) => target.replacesSchedule) && <>{" "}<ReplacesScheduleNote /></>}
+            {again.length > 0 && (
+              <>
+                {" "}
+                {intl.formatMessage(
+                  { id: "composer.delivery_plan.again", defaultMessage: "The post already went to {channels}, so it will be there twice." },
+                  { channels: intl.formatList(again.map((target) => `${platformName(target.platform, "account")} (${atHandle(target.username, target.platform, target.name)})`)) },
+                )}
+              </>
+            )}
           </AlertDialogDescription>
           <DeliveryPlanPriceNote total={totalCost} failed={failed} onRetry={retry} />
           {immediateTargets.length > 0 && (
@@ -97,6 +113,7 @@ export function DeliveryPlanConfirmDialog({
               {immediateTargets.map((target) => <TargetRow key={target.id} target={target} />)}
             </div>
           )}
+          {tiktok.length > 0 && <TikTokDeclaration branded={tiktok.some((target) => target.branded)} className="mt-3" />}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>

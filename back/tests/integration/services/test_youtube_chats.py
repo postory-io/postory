@@ -22,6 +22,7 @@ from tests.integration.api.test_connectors_disconnect import _sessions_table  # 
 pytestmark = pytest.mark.db
 
 VIDEO = "ChatVideo01"
+CHANNEL_ID = "UC0123456789abcdefghijkl"
 LINK = f"https://www.youtube.com/watch?v={VIDEO}"
 AVATAR = "https://yt3.ggpht.com/face"
 NOW = datetime.now(timezone.utc)
@@ -201,17 +202,15 @@ def test_a_turn_that_lands_meanwhile_is_kept(db, chats, channel, monkeypatch):
     (f"See https://youtu.be/Other_vid01 and x{VIDEO} and {VIDEO}-2", None),
     (f"The word {VIDEO.lower()} and @same_name on YouTube", None),
 ])
-def test_a_reply_loses_the_links_of_the_stored_ids_alone(channel, said, left):
-    _user, row, _x = channel
-    assert youtube_chats._Channel(row, [VIDEO], {"same_name"}).words_of(said) == (said if left is None else left)
+def test_a_reply_loses_the_links_of_the_stored_ids_alone(said, left):
+    found = _named("same_name", "My Title", shared={"same_name"})
+    assert found.words_of(said) == (said if left is None else left)
 
 
-def test_the_channels_own_id_goes_and_a_channel_of_no_id_changes_nothing(channel):
-    _user, row, _x = channel
-    found = youtube_chats._Channel(row, [], set())
-    assert found.words_of(f"https://www.youtube.com/channel/{row.platform_user_id} is yours") == "(link removed) is yours"
-    row.platform_user_id = None
-    assert youtube_chats._Channel(row, [], set()).words_of("anything") == "anything"
+def test_the_channels_own_id_goes_and_a_channel_of_no_id_changes_nothing():
+    found = _named("same_name", "My Title", ids=())
+    assert found.words_of(f"https://www.youtube.com/channel/{CHANNEL_ID} is yours") == "(link removed) is yours"
+    assert _named("same_name", "My Title", ids=(), channel_id=None).words_of("anything") == "anything"
 
 
 def _chat(db, user, sid):
@@ -508,9 +507,9 @@ async def test_a_channel_connected_again_with_every_video_repeats_nothing(db, ch
 YOURS = "your YouTube channel"
 
 
-def _named(*names, shared=(), links_only=False, ids=(VIDEO,), picture=None, still=None):
+def _named(*names, shared=(), links_only=False, ids=(VIDEO,), picture=None, still=None, channel_id=CHANNEL_ID):
     username, title = names
-    row = SimpleNamespace(id=uuid.uuid4(), platform="youtube", platform_user_id="UCnames", platform_username=username,
+    row = SimpleNamespace(id=uuid.uuid4(), platform="youtube", platform_user_id=channel_id, platform_username=username,
                           platform_display_name=title, platform_avatar_url=picture)
     return youtube_chats._Channel(row, ids, set(shared), links_only=links_only, still=still)
 

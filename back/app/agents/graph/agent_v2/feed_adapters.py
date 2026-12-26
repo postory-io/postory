@@ -21,9 +21,6 @@ from typing import Any, AsyncIterator
 
 from app.agents.graph.agent_v2.actions import FeedAction
 from app.agents.graph.agent_v2.adapters import ActionResult
-from app.plans import turn_total
-from app.services.feeds.studio import ITEM_PARTS
-from app.edition_text import sold
 
 logger = logging.getLogger(__name__)
 
@@ -38,8 +35,22 @@ MODE_LINES = {
     "queue": "becomes a draft in the next free posting slot (not scheduled)",
     "auto_publish": "is scheduled into a free slot at least an hour ahead and published",
 }
-#: Said after a mode's line, its comma with it: nothing where this edition sells nothing.
-CREDITS_LINE = sold(f", {turn_total(ITEM_PARTS):g} credits each (a post and its link read)")
+
+
+async def _credits_line(caller: Any) -> str:
+    """Said after a mode's line, its comma with it: each article's price on the model the user's feeds write with."""
+    from app.services.feeds.studio import item_price_text
+    from app.services.loop_safe_locks import run_off_loop
+
+    def read() -> str:
+        from app.database import SessionLocal
+        from app.models.user import User
+
+        with SessionLocal() as db:
+            user = db.get(User, caller.user_id)
+            return item_price_text(db, user) if user is not None else ""
+
+    return await run_off_loop(read)
 
 
 def feed_caller(state: Any):
@@ -133,7 +144,7 @@ def _title(row: dict) -> str:
     return _cut(row.get("title") or row.get("url") or "the feed")
 
 
-def _check_line(row: dict, poll: dict) -> str:
+def _check_line(row: dict, poll: dict, credits: str = "") -> str:
     title = _title(row)
     if poll.get("error") or poll.get("status") == "failed":
         return f"I couldn't read {title} just now ({poll.get('error') or 'failed'})."
@@ -143,7 +154,7 @@ def _check_line(row: dict, poll: dict) -> str:
     found = f"Checked {title}: {new} new article{'s' if new != 1 else ''}"
     if not row.get("is_active"):
         return f"{found}, kept for when you turn the feed on (it's off)."
-    return f"{found}; each {MODE_LINES.get(row.get('mode'), MODE_LINES['draft'])} in the background{CREDITS_LINE}."
+    return f"{found}; each {MODE_LINES.get(row.get('mode'), MODE_LINES['draft'])} in the background{credits}."
 
 
 def _changes(action: FeedAction) -> dict:
@@ -193,15 +204,15 @@ async def run_feed(ctx: Any, action: FeedAction, made: dict) -> AsyncIterator[Ac
             row, renamed = await _rename_new(caller, row, action.name.strip())
             text = (f"I'm following {_title(row)} for {_who(row, names)}. Its {seeded} current article"
                     f"{'s are' if seeded != 1 else ' is'} marked seen; each new one {MODE_LINES[mode]}"
-                    f"{CREDITS_LINE}. Postory checks it every hour.{renamed}")
+                    f"{await _credits_line(caller)}. Postory checks it every hour.{renamed}")
         elif action.op == "update":
             row = (await run_op("update_feed", caller, feed_id=feed_id, **_changes(action)))["feed"]
             state_line = "on" if row.get("is_active") else "off"
             text = (f"Updated {_title(row)}: it's {state_line}, for {_who(row, names)}; each new article "
-                    f"{MODE_LINES.get(row.get('mode'), MODE_LINES['draft'])}{CREDITS_LINE}.")
+                    f"{MODE_LINES.get(row.get('mode'), MODE_LINES['draft'])}{await _credits_line(caller)}.")
         elif action.op == "check":
             body = await run_op("check_feed", caller, feed_id=feed_id)
-            text = _check_line(body["feed"], body.get("poll") or {})
+            text = _check_line(body["feed"], body.get("poll") or {}, await _credits_line(caller))
         else:
             row = (await run_op("get_feed", caller, feed_id=feed_id))["feed"]
             await run_op("delete_feed", caller, feed_id=feed_id)

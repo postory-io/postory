@@ -8,8 +8,8 @@ error and produced its own bell row plus Telegram/email. Five posts queued on a
 revoked account meant one reconnect alert followed by five separate failure
 alerts spread over days, and the Scheduled cards in between said nothing.
 
-They are failed here instead — in one pass, before the claim, with a single alert
-per connection per UTC day. Nothing is attempted, so nothing is retried and no
+They are failed here instead — in one pass, before the claim, each with its
+``post.failed`` webhook event and a single alert per connection per UTC day. Nothing is attempted, so nothing is retried and no
 platform is called; the rows stay listed against their posts with a reason and
 the usual re-arm actions (re-time, Publish now) once the account is back.
 
@@ -25,8 +25,8 @@ owners. Rows on healthy connections are never touched.
 Cost: the scan reads COLUMNS, never entities. ``ScheduledPost.post`` is
 ``lazy="selectin"`` and ``SocialConnection.access_token`` is Fernet-encrypted, so
 hydrating a row per due delivery on every 60-second tick would cost a post graph
-and a token decrypt each. Only the handful of connections that turn out to be
-dead are loaded as objects, for the alert.
+and a token decrypt each. Only the due rows of the handful of connections that
+turn out to be dead are loaded as objects, to fail them.
 """
 from __future__ import annotations
 
@@ -94,6 +94,59 @@ def needs_reconnect(
     if token_lapsed(platform, token_expires_at):
         return True
     return platform == "x" and auth_version not in (AUTH_VERSION_OAUTH2, CLOUD_AUTH)
+
+
+def _fail_row(db, sp_id, conn_id, now: datetime) -> bool:
+    """Fail one scanned row, with its ``post.failed`` webhook event, in its own
+    commit. False: it is no longer this pass's to fail. Read again at the write,
+    since the scan is only a candidate list: the account may have been
+    reconnected or disconnected since, the row cancelled, moved or claimed.
+
+    The connection is locked before the row, as a disconnect deletes them (its
+    delete cascades to the rows): the other order could deadlock. Either one held
+    elsewhere is left alone (a token refresh keeps the connection's lock over a
+    provider call, and this tick must not wait for it)."""
+    from app.services.networks.registry import own_account_words
+    from app.tasks.publisher.outcomes import commit_scheduled_outcome
+
+    conn = (
+        db.query(SocialConnection)
+        .filter(SocialConnection.id == conn_id)
+        .populate_existing()
+        .with_for_update(read=True, skip_locked=True, of=SocialConnection)
+        .first()
+    )
+    if (
+        conn is None
+        or conn.is_plan_paused
+        or conn.auth_version == CLOUD_AUTH
+        or not needs_reconnect(conn.platform, conn.token_status, conn.auth_version, conn.token_expires_at)
+    ):
+        db.rollback()
+        return False
+    sp = (
+        db.query(ScheduledPost)
+        .filter(
+            ScheduledPost.id == sp_id,
+            ScheduledPost.status == "pending",
+            ScheduledPost.mode == "auto",
+            ScheduledPost.scheduled_at <= now,
+        )
+        .populate_existing()
+        .with_for_update(skip_locked=True, of=ScheduledPost)
+        .first()
+    )
+    if sp is None:
+        db.rollback()
+        return False
+    sp.status = "failed"
+    sp.failure_code = failure_codes.AUTH
+    sp.next_retry_at = None
+    sp.last_error = reconnect_reason(
+        conn.platform_username, conn.platform_display_name, own_account_words(conn.platform)
+    )
+    commit_scheduled_outcome(db, sp, success=False)
+    return True
 
 
 def fail_due_deliveries_on_dead_connections(db, now: datetime) -> int:
@@ -173,39 +226,25 @@ def fail_due_deliveries_on_dead_connections(db, now: datetime) -> int:
     if not by_connection:
         return 0
 
-    connections = {
-        conn.id: conn
-        for conn in db.query(SocialConnection)
-        .filter(SocialConnection.id.in_({conn_id for _u, conn_id in by_connection}))
-        .all()
-    }
-
-    from app.services.networks.registry import own_account_words
-
-    failed = 0
+    failed_by_connection: dict = {}
     for (user_id, conn_id), sp_ids in by_connection.items():
-        conn = connections.get(conn_id)
-        handle = conn.platform_username if conn is not None else None
-        name = conn.platform_display_name if conn is not None else None
-        platform = conn.platform if conn is not None else None
-        failed += (
-            db.query(ScheduledPost)
-            .filter(ScheduledPost.id.in_(sp_ids))
-            .update(
-                {
-                    ScheduledPost.status: "failed",
-                    ScheduledPost.failure_code: failure_codes.AUTH,
-                    ScheduledPost.next_retry_at: None,
-                    ScheduledPost.last_error: reconnect_reason(handle, name, own_account_words(platform)),
-                },
-                synchronize_session=False,
-            )
-        )
-    db.commit()
+        for sp_id in sp_ids:
+            try:
+                done = _fail_row(db, sp_id, conn_id, now)
+            except Exception:  # noqa: BLE001 - one account's fault must not stop the tick
+                db.rollback()
+                logger.error("Could not fail due deliveries of dead connection %s", conn_id, exc_info=True)
+                break
+            if done:
+                key = (user_id, conn_id)
+                failed_by_connection[key] = failed_by_connection.get(key, 0) + 1
+    if not failed_by_connection:
+        return 0
+    failed = sum(failed_by_connection.values())
     logger.warning(
         "Failed %d due scheduled post(s) on %d connection(s) that need reconnecting",
         failed,
-        len(by_connection),
+        len(failed_by_connection),
     )
 
     # Parent posts keep 'scheduled': a failed row is still active in
@@ -213,19 +252,20 @@ def fail_due_deliveries_on_dead_connections(db, now: datetime) -> int:
     from app.services.publish_failure_alert import notify_dead_connection_deliveries
 
     day = now.strftime("%Y-%m-%d")
-    for (user_id, conn_id), sp_ids in by_connection.items():
-        conn = connections.get(conn_id)
-        if conn is None:
-            continue
+    for (user_id, conn_id), count in failed_by_connection.items():
         try:
+            conn = db.query(SocialConnection).filter(SocialConnection.id == conn_id).first()
+            if conn is None:
+                continue
             notify_dead_connection_deliveries(
                 db,
                 user_id=user_id,
                 connection=conn,
-                count=len(sp_ids),
+                count=count,
                 day=day,
             )
         except Exception:  # noqa: BLE001 - the rows are already committed
+            db.rollback()
             logger.error(
                 "Failed to alert dead-connection deliveries for connection %s",
                 conn_id,

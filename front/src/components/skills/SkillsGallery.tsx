@@ -279,14 +279,14 @@ function GalleryBody({ skills, isLoading, failed, onRetry, inChat = false, chose
               type="button"
               onClick={() => takeOff(skill)}
               aria-label={intl.formatMessage({ id: "skills.gallery.take_off", defaultMessage: "Take off {name}" }, { name: shownSkill(intl, skill).name })}
-              className="inline-flex h-7 max-w-40 cursor-pointer items-center gap-1 rounded-full bg-spot/15 pl-2.5 pr-1.5 text-xs text-ink outline-none transition-colors hover:bg-spot/30 focus-visible:ring-2 focus-visible:ring-ring"
+              className="tap-target inline-flex h-7 max-w-40 cursor-pointer items-center gap-1 rounded-full bg-spot/15 pl-2.5 pr-1.5 text-xs text-ink outline-none transition-colors hover:bg-spot/30 focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="truncate">{shownSkill(intl, skill).name}</span>
               <X className="size-3.5 shrink-0 text-dim" aria-hidden />
             </button>
           ))}
         </div>
-        <Link href={SKILLS_SETTINGS_PATH} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 text-[13px] text-dim hover:text-ink max-md:min-h-11">
+        <Link href={SKILLS_SETTINGS_PATH} className="tap-target inline-flex min-h-9 shrink-0 items-center gap-1.5 text-[13px] text-dim hover:text-ink max-md:min-h-11">
           <Settings2 className="size-3.5" aria-hidden />
           {intl.formatMessage({ id: "chat.toolbar.manage_skills", defaultMessage: "Manage skills" })}
         </Link>

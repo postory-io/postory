@@ -43,7 +43,7 @@ export function IssuesBadge({
           type="button"
           data-testid={`${testId}-issues`}
           className={cn(
-            "inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-block-text transition-colors hover:bg-block/10 cursor-pointer",
+            "tap-target inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-block-text transition-colors hover:bg-block/10 cursor-pointer",
             className,
           )}
         >
@@ -77,7 +77,7 @@ export function IssuesBadge({
                 type="button"
                 data-testid={`${testId}-issue`}
                 onClick={() => goToFix(issue.key)}
-                className="flex min-w-0 flex-1 items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs text-foreground hover:bg-muted cursor-pointer"
+                className="flex min-w-0 flex-1 items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs text-foreground pointer-coarse:min-h-11 pointer-coarse:py-3 hover:bg-muted cursor-pointer"
               >
                 <AlertTriangle className="mt-px size-3.5 shrink-0 text-block-text" aria-hidden="true" />
                 <span className="min-w-0 flex-1 break-words">{issue.message}</span>

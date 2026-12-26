@@ -153,6 +153,7 @@
 
   var state = null;     /* the payload drawn; its items change as reads land */
   var ticks = [];       /* redraw the clocks of the takes being made */
+  var drawn = null;     /* several takes as drawn: each one's box and clock, the header and the facts (landed) */
   var fails = 0;
   var asking = false;
   var stopped = "";     /* why the card no longer reads by itself */
@@ -638,19 +639,49 @@
     return [body];
   }
 
+  function takeBox(p, item, n) {
+    var box = el("div"), tick = null;
+    box.appendChild(el("div", "gn-name gn-take", "Take " + (n + 1)));
+    if (item.status === "done") box.appendChild(shown(p, item));
+    else if (item.status === "pending") {
+      box.appendChild(making(p));
+      box.appendChild(progress(p, item));
+      tick = ticks[ticks.length - 1];
+    } else placeholder(box.appendChild(stage(shapeOf(p, null))), "blocked", item.reason || "Not made. Nothing was charged.");
+    return { box: box, tick: tick };
+  }
+
+  function factsOfAll(p) {
+    var box = facts(p, null);
+    box.className = "gn-words";
+    return box;
+  }
+
+  function chooseHint(p) {
+    return count(p, "pending") ? null : el("p", "pk-hint gn-notes", "Say in the chat which take to use.");
+  }
+
   function several(p, items) {
     var grid = el("div", "gn-grid");
-    items.forEach(function (item, n) {
-      var box = grid.appendChild(el("div"));
-      box.appendChild(el("div", "gn-name gn-take", "Take " + (n + 1)));
-      if (item.status === "done") box.appendChild(shown(p, item));
-      else if (item.status === "pending") { box.appendChild(making(p)); box.appendChild(progress(p, item)); }
-      else placeholder(box.appendChild(stage(shapeOf(p, null))), "blocked", item.reason || "Not made. Nothing was charged.");
+    drawn = { takes: items.map(function (item, n) { return takeBox(p, item, n); }), facts: factsOfAll(p) };
+    drawn.takes.forEach(function (t) { grid.appendChild(t.box); });
+    return [grid, drawn.facts, prompt(p), chooseHint(p)];
+  }
+
+  /* Takes made while others are still being made: only their boxes change. A take the user is watching stays in
+   * the document, or the browser stops it and closes its full screen. */
+  function landed(items) {
+    var p = state;
+    function swap(old, fresh) { old.parentNode.replaceChild(fresh, old); return fresh; }
+    items.forEach(function (item) {
+      var n = takes(p).indexOf(item), old = drawn.takes[n];
+      ticks = ticks.filter(function (t) { return t !== old.tick; });
+      drawn.takes[n] = takeBox(p, item, n);
+      swap(old.box, drawn.takes[n].box);
     });
-    var out = [grid, facts(p, null), prompt(p)];
-    out[1].className = "gn-words";
-    if (!count(p, "pending")) out.push(el("p", "pk-hint gn-notes", "Say in the chat which take to use."));
-    return out;
+    drawn.head = swap(drawn.head, K.header("Postory", summary(p), action(p)));
+    drawn.facts = swap(drawn.facts, factsOfAll(p));
+    K.append(drawn.head.parentNode, chooseHint(p));
   }
 
   function action(p) {
@@ -663,9 +694,12 @@
   function draw() {
     var p = state, items = takes(p);
     ticks = [];
+    drawn = null;
     var body = p.mode === "quote" ? quote(p) : (items.length > 1 ? several(p, items) : single(p, items[0] || { status: "failed" }));
     B.clear(root);
-    root.appendChild(K.widget.apply(null, [K.header("Postory", summary(p), action(p))].concat(body.filter(Boolean))));
+    var head = K.header("Postory", summary(p), action(p));
+    if (drawn) drawn.head = head;
+    root.appendChild(K.widget.apply(null, [head].concat(body.filter(Boolean))));
   }
 
   /* ----------------------------------------------------------------- */
@@ -722,7 +756,8 @@
       asking = false;
       if (state !== asked) { read(); return; }  // another answer was drawn meanwhile
       if (changed.some(Boolean)) {
-        draw();
+        if (drawn) landed(left.filter(function (_, n) { return changed[n]; }));
+        else draw();
         if (!waiting().length) report();
       }
       if (fails >= FAILS_MAX) { stop("This card can't check by itself. Ask in the chat whether it's ready."); return; }
@@ -781,6 +816,7 @@
     fromRaw: fromRaw,
     onResult: onResult,
     onError: function (msg) {
+      drawn = null;
       B.clear(root);
       root.appendChild(K.widget(K.header("Postory", "AI image or video"), K.errorState(msg || "Postory couldn't load this.")));
     }

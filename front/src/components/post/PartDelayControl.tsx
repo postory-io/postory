@@ -64,7 +64,7 @@ export function PartDelayControl({ value, onChange, disabled, label, variant = "
                   ? formatMessage({ id: "composer.delay.aria_set", defaultMessage: "Wait before {target}: {delay}" }, { target: label, delay: formatDelay(value) })
                   : aria}
                 className={cn(
-                  "inline-flex min-h-8 min-w-8 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 transition-colors cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-50",
+                  "tap-target inline-flex min-h-8 min-w-8 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 transition-colors cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-50",
                   "@max-[30rem]/part:flex-row @max-[30rem]/part:gap-1",
                   value ? "bg-spot/10 text-spot-text hover:bg-spot/15" : "text-muted-foreground hover:bg-muted hover:text-foreground",
                   className,
@@ -89,7 +89,7 @@ export function PartDelayControl({ value, onChange, disabled, label, variant = "
           data-testid="part-delay-trigger"
           aria-label={aria}
           className={cn(
-            "inline-flex h-5 items-center gap-1 rounded-md px-1.5 text-[11px] transition-colors cursor-pointer disabled:cursor-default disabled:opacity-50",
+            "tap-target inline-flex h-5 items-center gap-1 rounded-md px-1.5 text-[11px] transition-colors cursor-pointer disabled:cursor-default disabled:opacity-50",
             value
               ? "bg-spot/10 text-spot-text hover:bg-spot/15"
               : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -110,7 +110,7 @@ export function PartDelayControl({ value, onChange, disabled, label, variant = "
               onClick={() => choose(seconds)}
               data-testid={`part-delay-preset-${seconds}`}
               className={cn(
-                "h-7 rounded-md border text-xs tabular-nums transition-colors cursor-pointer",
+                "h-7 rounded-md border text-xs tabular-nums pointer-coarse:h-11 transition-colors cursor-pointer",
                 value === seconds
                   ? "border-spot-text bg-spot/10 text-spot-text"
                   : "border-border hover:bg-muted",
@@ -137,12 +137,12 @@ export function PartDelayControl({ value, onChange, disabled, label, variant = "
               { max: MAX_PART_DELAY_SECONDS / 60 },
             )}
             data-testid="part-delay-custom"
-            className="h-7 text-xs"
+            className="h-7 text-xs pointer-coarse:h-11"
           />
           <button
             type="submit"
             disabled={customSeconds === null}
-            className="h-7 shrink-0 rounded-md border border-border px-2 text-xs transition-colors hover:bg-muted cursor-pointer disabled:cursor-default disabled:opacity-50"
+            className="h-7 shrink-0 rounded-md border border-border px-2 text-xs pointer-coarse:h-11 pointer-coarse:px-3 transition-colors hover:bg-muted cursor-pointer disabled:cursor-default disabled:opacity-50"
           >
             {formatMessage({ id: "composer.delay.custom_set", defaultMessage: "Set" })}
           </button>
@@ -160,7 +160,7 @@ export function PartDelayControl({ value, onChange, disabled, label, variant = "
             type="button"
             onClick={() => choose(null)}
             data-testid="part-delay-clear"
-            className="mt-2 inline-flex w-full items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+            className="mt-2 inline-flex w-full items-center gap-1 rounded-md px-1.5 py-1 text-xs pointer-coarse:min-h-11 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
           >
             <X className="size-3" />
             {formatMessage({ id: "composer.delay.clear", defaultMessage: "No wait" })}

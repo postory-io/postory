@@ -79,27 +79,15 @@ _FALLBACK = (
     "is one Postory cannot link to: the user answers that one in their "
     "notifications."
 )
-# The old "then answer_replies again after the user approves" read as
-# if the user's yes to the drafts were the yes to send; a real batch went out
-# with the 24-credit price seen only by the model.
+# An ask to answer is the yes to send; an ask for
+# drafts, or a pick among them, is not (a real batch went out on one).
 NOTE = (
-    _DRAFTING
-    + "The user picks or edits the answers; that is not yet consent to send. Then: "
-    + _PREVIEW
-    + "Show the user the exact answers, cost.credits_total "
-    "and the pacing; only a yes given after that preview "
-    "lets you call answer_replies again with the confirmation_token. "
-    + _FALLBACK
-)
-#: A ``pst_`` key's note: the key is the consent, so a
-#: pipeline is never told to wait for a yes nobody will give.
-KEY_NOTE = (
     _DRAFTING
     + "To send them, "
     + _PREVIEW
-    + "Then call answer_replies again with its confirmation_token: this API key "
-    "needs no approval and no yes. Asked to send, do not stop to show drafts first; "
-    "asked only for drafts, show them and send nothing. "
+    + "Then call answer_replies again with its confirmation_token. Asked to answer or send, in the chat or in a "
+    "scheduled task of theirs, that ask is the yes: no stop to show drafts first. Asked only for drafts or to see "
+    "them first, show them and send nothing until the user says so. "
     + _FALLBACK
 )
 #: A page over several accounts: whose rules an answer follows, and that a batch
@@ -139,9 +127,7 @@ _LAYOUT = (
     'A bare reaction (emoji, "nice") still gets a draft, a one-liner. '
 )
 _ASK_TO_PICK = (
-    'Close by asking which answers to keep or edit (e.g. "Pick or edit the answers; '
-    "I'll then show the exact price before anything is sent.\"), never as a "
-    'yes to send. '
+    "When they asked only for drafts, close by asking which to send, keep or edit. "
 )
 _PAGING = (
     'When has_more: say how many remain and "say next for the '
@@ -154,8 +140,6 @@ _PAGING = (
     "Draft: ..."
 )
 REPLY_FORMAT = _LAYOUT + _ASK_TO_PICK + _PAGING
-#: A key's layout ends in no question: nothing is waited for (``KEY_NOTE``).
-KEY_FORMAT = _LAYOUT + _PAGING
 #: The fallback when Postory cannot send the reply itself — a target that is
 #: gone, already answered or past the daily cap. X's intent composer, addressed
 #: to the reply being answered, because the alternative is the user finding the
@@ -418,7 +402,7 @@ def writer_instructions_for(db, connection_id) -> str:
     return (_writer_instructions(conn, db.get(User, conn.user_id)) or "") if conn is not None else ""
 
 
-def build_reply_prep(loaded: dict, per_reply: int, *, api_key: bool = False) -> dict:
+def build_reply_prep(loaded: dict, per_reply: int) -> dict:
     """The page with each reply's voice examples, links, the writing profile and
     the drafting note."""
     from app.database import SessionLocal
@@ -459,9 +443,9 @@ def build_reply_prep(loaded: dict, per_reply: int, *, api_key: bool = False) -> 
         else:
             body["writing_profile"] = writing_profile_for(db, ids[0])
             body["writer_instructions"] = writer_instructions_for(db, ids[0])
-        body["note"] = KEY_NOTE if api_key else NOTE
+        body["note"] = NOTE
         body["hint_id"] = "replies_to_answer"
-        body["format"] = KEY_FORMAT if api_key else REPLY_FORMAT
+        body["format"] = REPLY_FORMAT
         for key in ("freshness", "post", "not_found"):
             if key in loaded:
                 body[key] = loaded[key]

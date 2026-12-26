@@ -90,12 +90,12 @@ def test_v2_create_names_networks_as_a_list_and_any_network_passes():
 
 
 def test_v2_never_refuses_a_network_outside_write_for():
-    from app.agents.graph.agent_v2.validate import HINTS, check_create
+    from app.agents.graph.agent_v2.validate import check_create
 
     state = _chat([X], _turn_message="write a LinkedIn post about tea")
     errors = check_create(state, 1, CreateAction(kind="create", brief="tea", networks=["linkedin"],
                                                  network_quote="LinkedIn"), [])
-    assert errors == [] and "network_not_in_chat" not in HINTS
+    assert errors == []
 
 
 # --- stamping and pinning ---------------------------------------------------------------------------------------- #
@@ -303,12 +303,6 @@ def test_v2_opens_a_calendar_post_onto_the_board_with_no_change():
     assert _CALENDAR_MANAGE["open"] == "open"
     opened = {"op": "open", "ok": True, "code": "opened", "post_id": cal[4:], "session_post_id": "b2"}
     assert judged([opened], opens=True) == (True, []) and judged([opened]) == (False, [])
-
-
-def test_a_named_network_line_names_a_linkedin_account_without_at():
-    from app.agents.graph.pipeline.destination_account import _handle
-
-    assert (_handle("Jane Doe", "linkedin"), _handle("me_x", "x"), _handle(None, "x")) == ("Jane Doe", "@me_x", "")
 
 
 def test_a_threads_version_is_written_in_the_posts_language_not_its_accounts():

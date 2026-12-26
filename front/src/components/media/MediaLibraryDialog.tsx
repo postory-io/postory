@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Loader2, Search, Trash2, Upload } from "lucide-react"
+import { Loader2, Search, Trash2, Upload, X } from "lucide-react"
 import { useIntl } from "react-intl"
 import { toast } from "sonner"
 
@@ -32,8 +32,9 @@ import { LibraryDeleteFolderDialog } from "./LibraryFolderActions"
 import { LibraryActiveFilters, LibraryFiltersButton, LibrarySortMenu, useLibraryAccounts } from "./LibraryFilters"
 import { LibraryBreadcrumb, LibraryCreateFolderDialog, LibraryFolderNav, LibraryMoveMenu } from "./LibraryFolders"
 import { MediaFoldersPanel } from "./MediaFoldersPanel"
-import { LibraryGridEmpty } from "./LibraryGridEmpty"
+import { LibraryGridEmpty, LibraryLoadFailed } from "./LibraryGridEmpty"
 import { LibraryUploadQueue } from "./LibraryUploadQueue"
+import { LibrarySelectionBar } from "./LibrarySelectionBar"
 import { LibrarySpacePanel } from "@/components/media/LibrarySpacePanel"
 import { useAddAsElement } from "@/components/elements/useAddAsElement"
 
@@ -93,6 +94,9 @@ interface Props {
   /** Bumped by the page after a post was made here: the list and counts are read again. */
   refresh?: number
 }
+
+/** The page's Upload and Generate buttons on a phone: the icon over its words, so three fit in one row in any language. */
+const PHONE_ADD_BUTTON = "max-sm:h-auto max-sm:min-h-14 max-sm:min-w-0 max-sm:flex-col max-sm:gap-1 max-sm:px-1 max-sm:text-xs max-sm:leading-tight max-sm:whitespace-normal max-sm:has-[>svg]:px-1"
 
 /**
  * The media library (media-library): the
@@ -375,11 +379,13 @@ export function MediaLibraryDialog({ open, onOpenChange, inline = false, postId 
       setPreview((prev) => (prev && ids.has(prev.id) ? null : prev))
     },
   })
+  const deleteSelectedLabel = intl.formatMessage({ id: "media_library.delete_selected", defaultMessage: "Delete selected ({count})" }, { count: checked.length })
+  const clearSelectionLabel = intl.formatMessage({ id: "media_library.clear_selection", defaultMessage: "Clear selection" })
   const Container = inline ? "section" : DialogContent
   // Over its room the library takes no new file: the button says so instead of failing per file.
   const uploadsPaused = usage?.over_limit === true
   const content = (
-        <Container className={cn("flex min-w-0 flex-col gap-4", inline ? "w-full px-4 py-6 md:pl-[var(--side-panel-inset,1rem)]" : "h-[92dvh] max-h-[92dvh] sm:max-w-5xl md:h-[min(832px,94vh)] md:max-h-[94vh]")}
+        <Container className={cn("flex min-w-0 flex-col gap-4", inline ? "w-full px-4 py-6 md:pl-[var(--side-panel-inset,1rem)]" : "h-[92dvh] max-h-[92dvh] sm:max-w-5xl md:h-[min(832px,94vh)] md:max-h-[94vh] short:h-[97dvh] short:max-h-[97dvh] short:gap-2 short:py-3")}
           data-testid={inline ? "media-library-page" : "media-library-dialog"}
           onDragOver={inline ? organization.trackDrag : undefined} onDragLeave={inline ? organization.leavePage : undefined}
           onDragEnd={inline ? organization.endDrag : undefined}>
@@ -388,7 +394,7 @@ export function MediaLibraryDialog({ open, onOpenChange, inline = false, postId 
           {organization.dragPreview && <MediaDragPreview {...organization.dragPreview} size={LIBRARY_DRAG_PREVIEW_SIZE} />}
           {/* The standalone page's title is in the shell bar. The picker keeps its own heading. */}
           {!inline && (
-            <DialogHeader>
+            <DialogHeader className="short:flex-row short:items-baseline short:gap-3">
               <DialogTitle>{intl.formatMessage({ id: "media_library.title", defaultMessage: "Media library" })}</DialogTitle>
               <DialogDescription className="text-sm text-dim">
                 {intl.formatMessage({ id: "media_library.subtitle", defaultMessage: "Files you uploaded, ready to reuse" })}
@@ -398,20 +404,23 @@ export function MediaLibraryDialog({ open, onOpenChange, inline = false, postId 
 
           {usage && <LibrarySpacePanel usage={usage} inline={inline} onChanged={libraryChanged} />}
 
-          <div className="flex flex-wrap items-center gap-2" data-testid="library-toolbar">
+          <div className={cn("flex flex-wrap items-center gap-2", inline && "@container/toolbar")} data-testid="library-toolbar">
             <input ref={input} type="file" multiple accept={videosOnly ? ALLOWED_VIDEO_TYPES.join(",") : audioOnly ? ALLOWED_AUDIO_TYPES.join(",") : pickOnly ? (allowVideoPick ? CHAT_TYPES : ALLOWED_IMAGE_TYPES).join(",") : ALL_ACCEPT} className="hidden" data-testid="library-file-input"
               onChange={(event) => {
                 const files = Array.from(event.target.files ?? [])
                 event.target.value = ""
                 if (files.length) uploads.add(files, library.folderId)
               }} />
-            <Button variant="accent" size={inline ? "default" : "sm"} className="rounded-[11px]" onClick={pickFiles}
+            {/* The page's three ways to add a file: one even row on a phone, a row of their own on a narrow page, and on a
+                wide one (where all fits) in line with the search and its tools. */}
+            <div className={inline ? "grid w-full grid-cols-3 gap-2 sm:flex @min-[58rem]/toolbar:contents" : "contents"}>
+            <Button variant="accent" size={inline ? "default" : "sm"} className={cn("rounded-[11px]", inline && PHONE_ADD_BUTTON)} onClick={pickFiles}
               disabled={uploadsPaused} aria-describedby={uploadsPaused ? "library-uploads-paused" : undefined}>
               {uploads.busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Upload className="size-4" aria-hidden />}
               {intl.formatMessage({ id: "media_library.upload", defaultMessage: "Upload files" })}
             </Button>
             {inline && (
-              <Button variant="outline" className="rounded-[11px]" data-testid="library-generate-image"
+              <Button variant="outline" className={cn("rounded-[11px]", PHONE_ADD_BUTTON)} data-testid="library-generate-image"
                 disabled={uploadsPaused} aria-describedby={uploadsPaused ? "library-uploads-paused" : undefined}
                 onClick={() => void aiWindows.generateImage(checked)}>
                 <RiImageAiLine className="size-4" aria-hidden />
@@ -419,14 +428,15 @@ export function MediaLibraryDialog({ open, onOpenChange, inline = false, postId 
               </Button>
             )}
             {inline && (
-              <Button variant="outline" className="rounded-[11px]" data-testid="library-generate-video"
+              <Button variant="outline" className={cn("rounded-[11px]", PHONE_ADD_BUTTON)} data-testid="library-generate-video"
                 disabled={uploadsPaused} aria-describedby={uploadsPaused ? "library-uploads-paused" : undefined}
                 onClick={() => aiWindows.generateVideo(checked)}>
                 <RiVideoAiLine className="size-4" aria-hidden />
                 {intl.formatMessage({ id: "media_library.generate_video", defaultMessage: "Generate video" })}
               </Button>
             )}
-            <div className="relative order-last min-w-0 basis-full sm:order-none sm:min-w-44 sm:basis-0 sm:flex-1">
+            </div>
+            <div className={cn("relative min-w-0 sm:min-w-44 sm:flex-1 sm:basis-0", inline ? "flex-1" : "order-last basis-full sm:order-none")}>
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-dim" aria-hidden />
               <Input
                 value={library.query}
@@ -434,13 +444,13 @@ export function MediaLibraryDialog({ open, onOpenChange, inline = false, postId 
                 placeholder={searchLabel}
                 aria-label={searchLabel}
                 aria-describedby={inline && organization.reorderHint ? "library-reorder-hint" : undefined}
-                className={cn("rounded-[11px] pl-9", !inline && "h-8")}
+                className={cn("rounded-[11px] pl-9 text-ellipsis", !inline && "h-8")}
                 maxLength={120}
               />
             </div>
             <LibraryFiltersButton view={view} accounts={accounts ?? []} compact={!inline} />
             <LibrarySortMenu view={view} compact={!inline} />
-            {inline && usage && <MediaSettingsButton onChanged={libraryChanged} className="ml-auto rounded-[11px] bg-transparent shadow-none sm:ml-0" />}
+            {inline && usage && <MediaSettingsButton onChanged={libraryChanged} className="rounded-[11px] bg-transparent shadow-none" />}
           </div>
           <LibraryActiveFilters view={view} accounts={accounts ?? []} />
           {inline && organization.reorderHint && <p id="library-reorder-hint" className="-mt-2 text-xs text-dim">
@@ -448,21 +458,6 @@ export function MediaLibraryDialog({ open, onOpenChange, inline = false, postId 
               ? intl.formatMessage({ id: "media_library.reorder_search_hint", defaultMessage: "Clear search to reorder files." })
               : intl.formatMessage({ id: "media_library.reorder_view_hint", defaultMessage: "Sort by Newest with no filters to reorder files." })}
           </p>}
-          {inline && checked.length > 0 && <div className="flex flex-wrap items-center gap-2" data-testid="library-selection-bar">
-            {create && <MediaCreateMenu variant="bar" count={checked.length} canCreatePost={create.canCreatePost}
-              disabled={create.isPreparingPost}
-              onCreatePost={() => create.createPost(checked, "bar")} onCreateInStudio={() => create.createInStudio(checked, "bar")} />}
-            <LibraryMoveMenu entries={folders.entries} activeId={library.folderId} count={checked.length}
-              busy={organization.busy || library.loading} onMove={(id, name) => organization.move([...checkedIds], id, name)}
-              onMoveEarlier={organization.moveEarlier} onMoveLater={organization.moveLater} />
-            <Button variant="danger" disabled={organization.busy} onClick={() => deletion.request(checked)}>
-              <Trash2 className="size-4" aria-hidden />
-              {intl.formatMessage({ id: "media_library.delete_selected", defaultMessage: "Delete selected ({count})" }, { count: checked.length })}
-            </Button>
-            <Button variant="ghost" onClick={clearChecked}>
-              {intl.formatMessage({ id: "media_library.clear_selection", defaultMessage: "Clear selection" })}
-            </Button>
-          </div>}
           {uploadsPaused && (
             <p id="library-uploads-paused" className="-mt-2 text-sm text-dim" data-testid="library-uploads-paused">
               {intl.formatMessage({ id: "media_library.uploads_paused", defaultMessage: "Uploads are paused until your library fits." })}
@@ -477,6 +472,7 @@ export function MediaLibraryDialog({ open, onOpenChange, inline = false, postId 
               </Button>
             </p>
           )}
+          {!!library.error && !library.loading && (library.items.length > 0 || pendingUpscales.length > 0) && <LibraryLoadFailed library={library} />}
 
           {inline && library.folderId !== null && <LibraryBreadcrumb entries={folders.entries} activeId={library.folderId} onOpen={openFolder} />}
 
@@ -580,6 +576,24 @@ export function MediaLibraryDialog({ open, onOpenChange, inline = false, postId 
               )}
             </Button>
           </DialogFooter>}
+          {/* Under the grid, so the first tick moves no tile; it stays at the bottom of the screen while the page scrolls. */}
+          {inline && checked.length > 0 && <LibrarySelectionBar>
+            {create && <MediaCreateMenu variant="bar" count={checked.length} canCreatePost={create.canCreatePost}
+              disabled={create.isPreparingPost}
+              onCreatePost={() => create.createPost(checked, "bar")} onCreateInStudio={() => create.createInStudio(checked, "bar")} />}
+            <LibraryMoveMenu entries={folders.entries} activeId={library.folderId} count={checked.length}
+              busy={organization.busy || library.loading} onMove={(id, name) => organization.move([...checkedIds], id, name)}
+              onMoveEarlier={organization.moveEarlier} onMoveLater={organization.moveLater} />
+            {/* A phone has room for the icons only: one row. */}
+            <Button variant="danger" disabled={organization.busy} aria-label={deleteSelectedLabel} onClick={() => deletion.request(checked)}>
+              <Trash2 className="size-4" aria-hidden />
+              <span className="max-sm:hidden">{deleteSelectedLabel}</span>
+            </Button>
+            <Button variant="ghost" className="xl:has-[>svg]:px-5" aria-label={clearSelectionLabel} onClick={clearChecked}>
+              <X className="size-4 xl:hidden" aria-hidden />
+              <span className="max-xl:hidden">{clearSelectionLabel}</span>
+            </Button>
+          </LibrarySelectionBar>}
         </Container>
   )
   return (

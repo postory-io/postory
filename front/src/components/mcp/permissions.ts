@@ -9,13 +9,14 @@
  * with the code. Facts the hints state:
  * - publishing reaches X, Threads, Bluesky, LinkedIn, Instagram, Facebook, TikTok, YouTube, Pinterest, Mastodon
  *   and Telegram
- *   (`networks.publish_platforms`; a TikTok post is confirmed by the creator on
- *   Postory's preview screen, by a key too), and the publish scope also
+ *   (`networks.publish_platforms`; the first TikTok post to an account needs
+ *   its audience named, by a key too), and the publish scope also
  *   changes an account's posting slots and finisher (`update_publish_settings`),
  *   repeats a post (`set_repeat`), sets a post's Auto-plug (`set_auto_plug`) and
  *   arms an RSS feed's automatic scheduling (`create_feed`/`update_feed` mode
  *   `auto_publish`), and edits the text of a post that went out on a network that
- *   takes an edit (`edit_published_post`; no delete from a
+ *   takes an edit (`edit_published_post`), and comments under a
+ *   post that went out (`comment_on_published_post`; no delete from a
  *   network). An API key's publish scope also deletes a sent post
  *   from its network and disconnects an account (REST-only `delete_published_post`,
  *   `disconnect_account`): `keyNote`, shown on the key
@@ -31,18 +32,18 @@
  *   auto-delete periods, longer only (`update_media_settings`; no library delete);
  *   and acts on a Postory draft (`publish_ops.PUBLISHABLE_STATUSES`), so the
  *   AI saves a draft first;
- * - an immediate publish is approved by the user — in the AI app's chat by
- *   default, or in Postory (`preflight_publish` → `/ai-apps/approve`) when
- *   `users.mcp_require_browser_approval` is on; a schedule is queued without
- *   asking and can be cancelled in the calendar; every
+ * - the user's ask, a scheduled task's too, is the approval of a publish or a
+ *   reply; with `users.mcp_require_browser_approval`
+ *   on, an immediate one waits in Postory (`preflight_publish` → `/ai-apps/approve`);
+ *   a schedule can be cancelled in the calendar; every
  *   delivery goes out through that connection's official API;
  * - account data is the saved data of X, Threads, Bluesky, Instagram, Facebook, TikTok and Pinterest accounts
  *   (`accounts.ARCHIVE_PLATFORMS`), read from the last refresh;
  * - a refresh of one account's data costs 1 credit on every network, 0 within
  *   the hour; the AI is told to say what it cost. No
  *   auto-update and no full import exist any more. The same permission
- *   rebuilds an account's writing profile for 1 credit, the app's price, after
- *   the user's yes to the quote (`refresh_voice_profile`).
+ *   rebuilds an account's writing profile for 1 credit, the app's price, when
+ *   the user asks (`refresh_voice_profile`).
  *
  * **Every row carries its English text as well as its id.** The ids are read
  * from data, so a `formatMessage({ id: labelId })` has no literal
@@ -124,13 +125,13 @@ export const MCP_PERMISSIONS: readonly McpPermission[] = [
     labelId: "mcp.scope.publish.label",
     label: "Publish & schedule posts to your connected channels",
     briefId: "mcp.scope.publish.brief",
-    brief: "Publish when you say yes, schedule posts, and change your posting slots and repeats.",
+    brief: "Publish and schedule posts when you ask, and change your posting slots and repeats.",
     hintId: "mcp.scope.publish.hint",
-    hint: "When you ask your AI to publish or schedule, it first saves the post as a Postory draft. Postory then publishes or schedules it through the platform's official API (X, Threads, Bluesky, LinkedIn, Instagram, Facebook, TikTok, YouTube, Pinterest, Mastodon, Telegram or Discord). An immediate publish waits for your approval: in the chat, or in Postory if you turn on manual approval. A scheduled post goes out at its time, and you can cancel it in your Postory calendar. You confirm each TikTok post on Postory’s preview screen first, as TikTok requires. Your AI can also change an account’s posting slots and its finisher, repeat a post, set a post’s Auto-plug, set an RSS feed to schedule its drafts automatically, and edit the text of a post already published where the network allows it.",
+    hint: "When you ask your AI to publish or schedule, it first saves the post as a Postory draft. Postory then publishes or schedules it through the platform's official API (X, Threads, Bluesky, LinkedIn, Instagram, Facebook, TikTok, YouTube, Pinterest, Mastodon, Telegram or Discord). It publishes and replies when you ask it to, or when a task you scheduled does. To approve each one in Postory, turn on manual approval. A scheduled post goes out at its time, and you can cancel it in your Postory calendar. Your AI can also change an account’s posting slots and its finisher, repeat a post, set a post’s Auto-plug, set an RSS feed to schedule its drafts automatically, and edit the text of a post already published or comment under it where the network allows it.",
     locked: false,
     requires: MCP_SCOPE_DRAFTS,
     keyHintId: "mcp.keys.publish_hint",
-    keyHint: "Postory publishes or schedules posts through the platform's official API (X, Threads, Bluesky, LinkedIn, Instagram, Facebook, TikTok, YouTube, Pinterest, Mastodon, Telegram or Discord). A key publishes without asking for approval. A scheduled post goes out at its time, and you can cancel it in your Postory calendar. You confirm each TikTok post on Postory’s preview screen first, as TikTok requires. The key can also change an account’s posting slots and its finisher, repeat a post, set a post’s Auto-plug, set an RSS feed to schedule its drafts automatically, and edit the text of a post already published where the network allows it.",
+    keyHint: "Postory publishes or schedules posts through the platform's official API (X, Threads, Bluesky, LinkedIn, Instagram, Facebook, TikTok, YouTube, Pinterest, Mastodon, Telegram or Discord). A key publishes without asking for approval. A scheduled post goes out at its time, and you can cancel it in your Postory calendar. The key can also change an account’s posting slots and its finisher, repeat a post, set a post’s Auto-plug, set an RSS feed to schedule its drafts automatically, and edit the text of a post already published or comment under it where the network allows it.",
     keyNoteId: "mcp.keys.publish_note",
     keyNote: "With an API key, it also deletes a sent post from its network and disconnects an account.",
     requiresNoteId: "mcp.scope.publish_needs_drafts",
@@ -162,6 +163,32 @@ export const MCP_PERMISSIONS: readonly McpPermission[] = [
     requiresConsentNote: "Tick Read your channel data to use this.",
   },
 ];
+
+/**
+ * What a connection asked at Claude's directory address (`/mcp/claude`) can do is narrower: nothing paid, no AI
+ * media, data refresh, RSS feeds or repeats (`back/app/mcp/claude_catalog.py`), so its consent rows say only that,
+ * and the refresh row, which nothing there uses, is not offered.
+ */
+const LISTING_COPY: Record<string, Pick<McpPermission, "briefId" | "brief" | "hintId" | "hint">> = {
+  [MCP_SCOPE_DRAFTS]: {
+    briefId: "mcp.scope.drafts.brief_listing",
+    brief: "Write and edit drafts, and manage your media, skills and settings.",
+    hintId: "mcp.scope.drafts.hint_listing",
+    hint: "Create, read, edit, archive, restore and duplicate drafts in Postory, with their images and video, and make or revoke a post’s preview link and a client approval link. Also organise your media library (folders, files, the default folder and auto-delete settings), save and delete your skills, sets and tags, set your default account, choose which emails and Telegram alerts you get, manage webhooks, send the Postory team your bug report, feature request or support message when you ask, and change your AI instructions and each account’s bio, writing profile and posting language. Always on — the connection can’t work without it.",
+  },
+  [MCP_SCOPE_PUBLISH]: {
+    briefId: "mcp.scope.publish.brief_listing",
+    brief: "Publish and schedule posts when you ask, and change your posting slots.",
+    hintId: "mcp.scope.publish.hint_listing",
+    hint: "When you ask your AI to publish or schedule, it first saves the post as a Postory draft. Postory then publishes or schedules it through the platform's official API (X, Threads, Bluesky, LinkedIn, Instagram, Facebook, TikTok, YouTube, Pinterest, Mastodon, Telegram or Discord). It publishes and replies when you ask it to, or when a task you scheduled does. To approve each immediate publish or reply in Postory, turn on manual approval. A scheduled post goes out at its time, and you can cancel it in your Postory calendar. Your AI can also change an account’s posting slots and its finisher, and edit the text of a post already published or comment under it where the network allows it. An X post that would cost credits is not sent from here: send it in Postory.",
+  },
+};
+
+/** The rows a consent screen shows: `listing` for a connection asked at the directory address. */
+export function permissionRows(listing: boolean): readonly McpPermission[] {
+  if (!listing) return MCP_PERMISSIONS;
+  return MCP_PERMISSIONS.filter((row) => row.scope !== MCP_SCOPE_IMPORT).map((row) => ({ ...row, ...LISTING_COPY[row.scope] }));
+}
 
 /** The rows granted whatever the consent page sends (`REQUIRED_SCOPES`). */
 const LOCKED_SCOPES = MCP_PERMISSIONS.filter((row) => row.locked).map(

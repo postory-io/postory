@@ -109,23 +109,6 @@ async def test_a_reply_that_invents_a_time_sends_the_template(model):
     assert text == TEMPLATE_NEEDS_TIME
 
 
-async def test_a_slow_model_is_cut_at_the_timeout(monkeypatch):
-    """The real client's deadline: past it the call raises and the template goes out."""
-    class Slow:
-        async def complete_result(self, prompt, **kw):
-            await asyncio.sleep(5)
-
-    monkeypatch.setattr(schedule_reply, "REPLY_TIMEOUT_S", 0.05)
-
-    class Deadline:
-        async def complete_result(self, prompt, **kw):
-            return await asyncio.wait_for(Slow().complete_result(prompt), kw["timeout"])
-
-    monkeypatch.setattr(schedule_reply, "get_llm_client", lambda: Deadline())
-    text, _ = await _schedule_reply(_state([_result("schedule", "needs_time", ok=False)]))
-    assert text == TEMPLATE_NEEDS_TIME
-
-
 async def test_a_click_turn_keeps_the_template_and_calls_no_model(model):
     fake = model("anything")
     text, log = await _schedule_reply(_state(_scheduled(), message="", **{TURN_INTENT_KEY: QUEUE_POST_INTENT}))

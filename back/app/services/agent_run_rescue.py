@@ -150,7 +150,9 @@ def build_rescue_delta(
             "archived_at": now,
             "model": current.get("model"),
             "original_post_id": target_id,
-            "requested_char_limit": current.get("requested_char_limit"),  # undo restores it
+            # Undo puts each account's own version and the asked length back too, as the runner's copy does.
+            "per_connection_settings": current.get("per_connection_settings"),
+            "requested_char_limit": current.get("requested_char_limit"),
         })
         posts[index] = merge_post_update(current, update, now)
         applied += 1
@@ -334,16 +336,6 @@ async def rescue_incomplete_run(
 
         receipts = await asyncio.to_thread(made, generation)
         counts.update(receipts_counts(state, delta.get("posts", state.get("posts")) or [], receipts))
-    from app.agents.graph.agent_v2.executor import stopped_setup
-
-    if setup := stopped_setup(state):
-        # A chat v2 turn cut off after a setup change: that change is the one "undo" takes back.
-        from app.agents.tools.post_undo import LAST_CHANGE_KEY
-
-        live = {str(p.get("id")) for p in delta.get("posts", state.get("posts")) or [] if isinstance(p, dict)}
-        rows = [r for r in setup if str(r.get("post_id")) in live]
-        if rows:
-            delta[LAST_CHANGE_KEY] = {"added": [], "edited": [], "removed": [], "setup": rows}
     localize = language is None
     if language is None:
         from app.agents.graph.reply_language import REPLY_LANGUAGE_KEY, is_ukrainian
@@ -370,7 +362,7 @@ async def rescue_incomplete_run(
         from app.agents.graph.pipeline.image_run import reply_line
 
         image_line = reply_line(image.card)
-    from app.services.agent_rescue_actions import rescue_actions
+    from app.services.agent_rescue_actions import rescue_actions, undo_delta
 
     # A schedule or placement the Stop left running: wait for it, apply what it did.
     action_line = await asyncio.to_thread(rescue_actions, session_id, state, delta, reason)
@@ -380,6 +372,8 @@ async def rescue_incomplete_run(
         # A create or edit stopped while drawing what it was asked for: each image's line too.
         drawn = await _rescue_draws(user_id, state, delta, closing)
         message = drawn or message
+    # The board is as the rescue leaves it: what the turn changed on it is the change "undo" takes back.
+    delta.update(undo_delta(state, delta, in_progress_posts, in_progress_updates, archived_ids))
     # A turn that failed with nothing to show — no post kept, no edit, image, draw or
     # calendar action. (A Stop keeps its chip: what the model got, R2-16.)
     failed_empty = reason == RESCUE_FAILED and not (

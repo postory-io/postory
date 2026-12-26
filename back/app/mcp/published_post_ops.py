@@ -10,6 +10,10 @@ web's own writer, so the refusals are the app's:
   ``delivery_id`` (a ``list_published`` item's ``id``), or none when exactly one
   delivery of the post takes an edit. No confirmation: keeps
   one for an immediate publish only;
+* :func:`comment` — ``comment_on_published_post`` (an MCP tool and
+  ``POST /api/v1/posts/{post_id}/comment-on-network``): a comment under part 1, now or
+  later, on every account the post is live on or the named ones
+  (``services/publish/live_comment.add_comment``);
 * :func:`delete_from_network` — REST only,
   ``POST /api/v1/posts/{post_id}/delete-from-network``
   (``platform_delete.request_platform_delete``);
@@ -145,6 +149,56 @@ def _edit(db, user, post_id: UUID, delivery_id: Optional[UUID], text: str, deliv
     }
 
 
+def comment(caller, post_id: UUID, text: str, delay_seconds: Optional[int], delivery_ids: list[UUID],
+            connection_ids: list[UUID]) -> dict:
+    """Worker thread: ``comment_on_published_post``'s body (module docstring)."""
+    from app.services.publish import live_comment
+    from app.services.publish.platform_delete import PostNotFound
+
+    db = _session()
+    try:
+        user = publisher_for(db, caller)
+        in_app = getattr(caller, "in_app", False)
+        post_url = links.draft_url(post_id)
+        try:
+            with refusals_carry(post_url=post_url):
+                done = live_comment.add_comment(
+                    db, user, post_id, text, delay_seconds=delay_seconds or 0, delivery_ids=delivery_ids,
+                    connection_ids=connection_ids, via="chat" if in_app else caller.created_via,
+                    # An outside app's access is checked again before the comment goes; the user's own chat is the user.
+                    grant=None if in_app or caller.grant_id is None else (caller.grant_id, user.token_version or 0),
+                )
+        except PostNotFound:
+            raise McpFailure(_POST_NOT_FOUND, code="not_found") from None
+        return {
+            "status": "queued",
+            "post_id": str(post_id),
+            **done,
+            "post_url": post_url,
+            "message": "The comment is queued under each account in `added` and goes out at its `goes_out_at`.",
+        }
+    finally:
+        db.close()
+
+
+def stop(caller, post_id: UUID, connection_ids: Optional[list[UUID]] = None) -> dict:
+    """Worker thread: what of the post still waits never goes out — a comment added to it, a thread's next
+    part, an upload its network holds nothing of (the Postory Agent's ``published`` stop; an AI app names
+    the delivery to ``cancel_scheduled``)."""
+    from app.models.post import Post
+    from app.services.publish import stop_waiting
+
+    db = _session()
+    try:
+        user = publisher_for(db, caller)
+        if db.query(Post.id).filter(Post.id == post_id, Post.user_id == user.id).first() is None:
+            _deliveries(db, user, post_id)  # deleted in Postory, still live on a network: theirs all the same
+        return {"post_id": str(post_id), "post_url": links.draft_url(post_id),
+                **stop_waiting.stop(db, user, [post_id], connection_ids=connection_ids or None)}
+    finally:
+        db.close()
+
+
 def delete_from_network(caller, post_id: UUID, delivery_ids: list[UUID], connection_ids: list[UUID]) -> dict:
     """Worker thread: the REST-only ``delete_published_post`` (module docstring).
 
@@ -202,4 +256,4 @@ def remove(caller, scheduled_post_id: UUID) -> dict:
         db.close()
 
 
-__all__ = ["delete_from_network", "edit", "remove"]
+__all__ = ["comment", "delete_from_network", "edit", "remove", "stop"]

@@ -1,5 +1,6 @@
 """Disposable, wire-level adversarial QA; no external delivery or network."""
 from datetime import datetime, timezone
+import functools
 import json
 import uuid
 
@@ -18,15 +19,21 @@ pytestmark = pytest.mark.db
 SECRET = "PRIVATE_QA_SENTINEL_9c280f"
 
 
+@functools.cache
+def _every_tool_server():
+    """Every tool on one server. Building 123 schemas is the cost; the server holds no user."""
+    server = FastMCP("adversarial-qa", middleware=[McpTelemetryMiddleware()])
+    for spec in TOOL_MANIFEST.values():
+        server.tool(spec.fn)
+    return server
+
+
 @pytest.fixture()
 def wire(db, monkeypatch, fake_redis):
     user = make_user(db)
     connection = make_x_connection(db, user)
     as_caller(monkeypatch, db, user)
-    server = FastMCP("adversarial-qa", middleware=[McpTelemetryMiddleware()])
-    for spec in TOOL_MANIFEST.values():
-        server.tool(spec.fn)
-    return server, user, connection
+    return _every_tool_server(), user, connection
 
 
 async def call(wire, name, arguments):
@@ -69,6 +76,16 @@ async def test_wire_reversed_draft_dates_are_refused(wire):
     assert error and "invalid_argument" in response, response
 
 
+async def test_a_run_may_name_its_key_in_words(db, wire):
+    """A Bot's daily run named its key after the story, 38 characters, and its first publish was refused at a UUID's
+    36: any string is a key, and the same one again is a retry."""
+    args = {"parts": [{"text": "news of the day"}], "idempotency_key": "daily-news-2026-12-24-firegoat-publish"}
+    error, first = await call(wire, "create_draft", args)
+    assert not error, first
+    error, again = await call(wire, "create_draft", args)
+    assert not error and "replayed" in again, again
+
+
 async def test_wire_idempotency_replay_preserves_x_scope(db, wire):
     user = wire[1]
     other = make_threads_connection(db, user)
@@ -86,7 +103,7 @@ async def test_wire_idempotency_replay_preserves_x_scope(db, wire):
     ("create_draft", {"parts": [{"text": {"private": SECRET}}]}),
     ("create_draft", {"parts": [{"text": SECRET * 1200}]}),
     # Past max_length: any shorter string is a valid key (uuid5).
-    ("create_draft", {"parts": [{"text": "safe"}], "idempotency_key": SECRET * 2}),
+    ("create_draft", {"parts": [{"text": "safe"}], "idempotency_key": SECRET * 8}),
 ])
 async def test_wire_validation_error_keeps_private_values_out(wire, name, arguments):
     error, response = await call(wire, name, arguments)

@@ -34,6 +34,8 @@ export function PostCardQuickBar({
         "flex min-w-0 flex-wrap items-center gap-1",
         "pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11",
         "max-sm:gap-0 max-sm:pointer-coarse:[&_button]:min-w-9 max-sm:[&_[data-media-label]]:sr-only",
+        // A tablet's list stands in two columns, each about a phone wide.
+        "md:pointer-coarse:gap-0 md:pointer-coarse:[&_button]:min-w-9",
         className,
       )}
     >

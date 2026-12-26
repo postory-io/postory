@@ -28,10 +28,11 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime, timezone
-from typing import Any, Optional
+from typing import Annotated, Any, Optional
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
+from pydantic import Field
 from sqlalchemy.orm import object_session
 
 from app.mcp.accounts import (  # noqa: F401 — see the re-export note below
@@ -102,6 +103,10 @@ def parse_uuid(value: Optional[str], name: str) -> Optional[UUID]:
 #: retry", so any string is mapped to a fixed UUID; the stores' unique indexes
 #: are per user, so two users' equal strings never meet.
 _IDEMPOTENCY_NS = UUID("5d3c1b6e-8f2a-4c71-9a0e-6b4f2d8c7e15")
+
+#: The argument itself, one for every tool and /api/v1 body. Never a UUID's 36 characters: a scheduled run names
+#: its key after the work ("daily-news-2026-12-24-<story>-publish") and lost its first publish to that limit.
+IdempotencyKey = Annotated[Optional[str], Field(max_length=128)]
 
 
 def parse_idempotency_key(value: Optional[str]) -> Optional[UUID]:

@@ -49,6 +49,7 @@ _KYIV = zoneinfo.ZoneInfo("Europe/Kyiv")
         (None, "not set"),
         ("English", "not set"),               # a bare string is not a config object
         ([{"no_name": 1}], "???"),
+        (["English"], "not set"),
         ([], "not set"),
     ],
 )
@@ -79,6 +80,7 @@ def test_post_type_falls_back_through_post_format_then_size():
     contract — `post_type` wins, then `post_format`, then `size`."""
     assert sh.get_post_type_display({"post_format": {"slug": "listicle"}}) == "Listicle"
     assert sh.get_post_type_display({"size": {"slug": "thread"}}) == "Thread"
+    assert sh.get_post_type_display({"size": {"slug": "oneliner"}}) == "One-Liner"  # its old slug
     assert sh.get_post_type_display(
         {"post_type": {"slug": "one_liner"}, "post_format": {"slug": "listicle"}, "size": {"slug": "thread"}}
     ) == "One-Liner"
@@ -92,6 +94,10 @@ def test_thread_post_type_is_decided_by_slug_only(value, expected):
     """A string `"thread"` must NOT count: this flag switches the whole pipeline into
     multi-part mode, and a legacy string session would silently start emitting threads."""
     assert sh.is_thread_post_type({"post_type": value}) is expected
+
+
+def test_thread_post_type_reads_the_older_size_field():
+    assert sh.is_thread_post_type({"size": {"slug": "thread"}}) is True
 
 
 # --------------------------------------------------------------------------- #
@@ -122,6 +128,7 @@ def test_char_limit_display_is_the_config_value_alone():
     [
         ({"_timezone": "Europe/Kyiv"}, "Wed 2026-07-15 13:30 (Europe/Kyiv)"),
         ({"_timezone": "Mars/Phobos"}, "Wed 2026-07-15 10:30 (UTC)"),
+        ({"_timezone": ""}, "Wed 2026-07-15 10:30 (UTC)"),
         ({}, "Wed 2026-07-15 10:30 (UTC)"),
         (None, "Wed 2026-07-15 10:30 (UTC)"),
     ],
@@ -144,6 +151,7 @@ def test_local_datetime_falls_back_to_utc_and_never_raises(state, expected):
         ({"mode": {"slug": "assistant", "name": "Assistant"}}, True),
         ({"mode": {"slug": "assistant"}}, True),        # slug path, no name
         ({"mode": {"name": "Assistant"}}, True),        # name path, no slug
+        ({"surface": "posts", "mode": {"slug": "assistant"}}, True),  # the mode wins when set
         ({"mode": {"slug": "format"}}, False),
         ({"mode": "assistant"}, False),                 # legacy string mode
         ({}, False),

@@ -124,17 +124,16 @@ interface ResponsiveDropdownTriggerProps {
 
 function ResponsiveDropdownTrigger({ children, asChild }: ResponsiveDropdownTriggerProps) {
   const { isMobile, setOpen, open } = useResponsiveDropdown()
-  const triggerFocusClassName = "focus-visible:ring-0 focus-visible:shadow-none"
 
   if (isMobile) {
     // For Drawer, we need a button that toggles the drawer
+    const opensDrawer = { "aria-haspopup": "dialog", "aria-expanded": open } as const
     if (asChild && React.isValidElement(children)) {
       const child = children as React.ReactElement<Record<string, unknown>>
       const childProps = child.props
-      const childClassName = typeof childProps.className === "string" ? childProps.className : undefined
 
       return React.cloneElement(child, {
-        className: cn(childClassName, triggerFocusClassName),
+        ...opensDrawer,
         onClick: (e: React.MouseEvent) => {
           if (typeof childProps.onClick === "function") {
             childProps.onClick(e)
@@ -146,27 +145,13 @@ function ResponsiveDropdownTrigger({ children, asChild }: ResponsiveDropdownTrig
       })
     }
     return (
-      <button className={triggerFocusClassName} onClick={() => setOpen(!open)}>
+      <button type="button" {...opensDrawer} onClick={() => setOpen(!open)}>
         {children}
       </button>
     )
   }
 
-  if (asChild && React.isValidElement(children)) {
-    const child = children as React.ReactElement<Record<string, unknown>>
-    const childProps = child.props
-    const childClassName = typeof childProps.className === "string" ? childProps.className : undefined
-    const styledChild = React.cloneElement(child, {
-      className: cn(childClassName, triggerFocusClassName),
-    })
-    return <DropdownMenuTrigger asChild>{styledChild}</DropdownMenuTrigger>
-  }
-
-  return (
-    <DropdownMenuTrigger asChild={asChild} className={triggerFocusClassName}>
-      {children}
-    </DropdownMenuTrigger>
-  )
+  return <DropdownMenuTrigger asChild={asChild}>{children}</DropdownMenuTrigger>
 }
 
 // === Content Component ===

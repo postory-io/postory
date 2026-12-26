@@ -77,7 +77,7 @@ export function UsernamesInput({ value, onChange, max, pattern, label, disabled 
             aria-label={tags
               ? intl.formatMessage({ id: "posts.platform_settings.remove_tag", defaultMessage: "Remove {name}" }, { name })
               : intl.formatMessage({ id: "posts.platform_settings.remove_username", defaultMessage: "Remove @{name}" }, { name })}
-            className="inline-flex cursor-pointer rounded-sm text-muted-foreground hover:text-foreground"
+            className="tap-target inline-flex cursor-pointer rounded-sm text-muted-foreground hover:text-foreground pointer-coarse:p-1.5"
           >
             <X className="size-3" />
           </button>

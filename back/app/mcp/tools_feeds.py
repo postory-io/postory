@@ -65,7 +65,7 @@ async def preview_feed(url: FeedUrl) -> dict:
     timeout_s=FETCH_TIMEOUT_S, title="Add an RSS feed",
 )
 async def create_feed(url: FeedUrl, connection_ids: ConnectionIds, mode: FeedMode = "draft") -> dict:
-    """Follow a feed: its current items are marked seen; Postory checks it hourly and each newer article becomes one Studio draft for `connection_ids`[$, 17 credits each$] (3/h per feed[$; pauses when credits run out$]).
+    """Follow a feed: its current items are marked seen; Postory checks it hourly and each newer article becomes one Studio draft for `connection_ids`[$, 17 credits each on Claude Sonnet$] (3/h per feed[$; pauses when credits run out$]).
 
     `mode`: `draft`; `queue` (a draft in the account's next free posting slot, not scheduled; slots off: undated); `auto_publish` (publish permission: scheduled 1 h+ ahead into a free slot, then published; slots off[$,| or$] no slot[$ or too few credits$] leave a draft; revoking this app turns the feed off). Accounts [$the plan suspended or $]on a network not open to the user get none. 20/h, 10 feeds. Refused `feed_exists` (`feed_id`), `feed_limit`, `feed_unreadable` (`reason`)."""
     return await _run(feed_ops.create_feed, url, connection_ids, mode)
@@ -82,7 +82,7 @@ async def update_feed(
     title: Optional[Title] = None,
     is_active: Optional[bool] = None,
 ) -> dict:
-    """Change a feed; only what is sent changes. `is_active` true turns it on, lifts a pause and reads it now: new articles become drafts[$, 17 credits each$]. Modes as create_feed; setting an `auto_publish` feed's mode, accounts or `is_active` true needs the publish permission."""
+    """Change a feed; only what is sent changes. `is_active` true turns it on, lifts a pause and reads it now: new articles become drafts[$, paid as in create_feed$]. Modes as create_feed; setting an `auto_publish` feed's mode, accounts or `is_active` true needs the publish permission."""
     changes = {"connection_ids": connection_ids, "mode": mode, "title": title, "is_active": is_active}
     return await _run(feed_ops.update_feed, feed_id, changes)
 
@@ -92,7 +92,7 @@ async def update_feed(
     timeout_s=FETCH_TIMEOUT_S, title="Check an RSS feed now",
 )
 async def check_feed(feed_id: FeedId) -> dict:
-    """Read a feed now. New articles draft in the background[$, 17 credits each$] (an off feed only collects them); get_feed shows them. An `auto_publish` feed needs the publish permission. 30/h."""
+    """Read a feed now. New articles draft in the background[$, paid as in create_feed$] (an off feed only collects them); get_feed shows them. An `auto_publish` feed needs the publish permission. 30/h."""
     return await _run(feed_ops.check_feed, feed_id)
 
 

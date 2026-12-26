@@ -109,7 +109,7 @@ function FilterBar({
       role="group"
       aria-label={intl.formatMessage({ id: "connectors.received.filter_label", defaultMessage: "Show replies" })}
       data-testid="received-filter"
-      className="mx-5 mt-3 inline-flex h-8 items-center gap-0.5 rounded-md border border-border p-0.5"
+      className="scrollbar-hide mx-5 mt-3 inline-flex h-8 max-w-[calc(100%-2.5rem)] items-center gap-0.5 overflow-x-auto rounded-md border border-border p-0.5 pointer-coarse:h-11"
     >
       {FILTERS.map((option) => {
         const active = option.value === filter;
@@ -121,7 +121,7 @@ function FilterBar({
             data-testid={`received-filter-${option.value}`}
             onClick={() => onChange(option.value)}
             className={cn(
-              "inline-flex h-full cursor-pointer items-center rounded-sm px-2.5 text-xs font-medium transition-colors",
+              "inline-flex h-full shrink-0 cursor-pointer items-center whitespace-nowrap rounded-sm px-2.5 text-xs font-medium transition-colors max-sm:px-1.5",
               active
                 ? "bg-muted text-foreground"
                 : "text-foreground-tertiary hover:bg-muted/50 hover:text-foreground",

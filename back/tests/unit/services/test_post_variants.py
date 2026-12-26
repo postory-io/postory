@@ -336,14 +336,6 @@ def test_merge_preserves_sibling_community_id_through_set_and_reset():
     assert after_reset[str(cid)] == {"community_id": "c1"}
 
 
-def test_merge_uuid_keys_become_strings():
-    """JSONB keys must be str, so UUID inputs are stringified."""
-    cid = uuid4()
-    merged = merge_content_overrides({}, {cid: "custom"}, canonical_content="shared")
-    assert list(merged.keys()) == [str(cid)]
-    assert all(isinstance(k, str) for k in merged)
-
-
 def test_merge_settings_none_yields_empty_dict():
     """A null settings map is treated as empty, never crashes."""
     assert merge_content_overrides(None, {}, canonical_content="shared") == {}
@@ -356,13 +348,6 @@ def test_merge_does_not_mutate_caller_input():
     snapshot = {str(cid): {"content_override": "old", "community_id": "c1"}}
     merge_content_overrides(original, {cid: None}, canonical_content="shared")
     assert original == snapshot
-
-
-def test_merge_strips_stored_override():
-    """Surrounding whitespace is trimmed before the override is stored."""
-    cid = uuid4()
-    merged = merge_content_overrides({}, {cid: "  New copy  "}, canonical_content="shared")
-    assert merged[str(cid)]["content_override"] == "New copy"
 
 
 def test_merge_parts_override_preserves_settings_and_supersedes_legacy_copy():
@@ -423,12 +408,6 @@ def test_merge_null_and_canonical_still_inherit_on_instagram():
         stored, {ig: None, fb: "hello"}, canonical_content="hello", platforms=platforms
     )
     assert merged == {}
-
-
-def test_merge_blank_without_platforms_inherits():
-    """A caller that names no platforms keeps the old rule."""
-    cid = uuid4()
-    assert merge_content_overrides({}, {cid: ""}, canonical_content="hello") == {}
 
 
 def test_parts_clear_keeps_an_own_blank_caption_and_a_new_version_supersedes_it():

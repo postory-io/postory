@@ -98,7 +98,7 @@ export function SetupChangeCard({ card, accounts, postIds, disabled, onUndo, onS
             type="button"
             disabled={disabled}
             onClick={() => onUndo(card)}
-            className="text-xs text-spot-text hover:underline disabled:opacity-50"
+            className="tap-target text-xs text-spot-text hover:underline disabled:opacity-50"
           >
             {formatMessage({ id: "studio.setup_card.undo", defaultMessage: "Undo" })}
           </button>
@@ -107,7 +107,7 @@ export function SetupChangeCard({ card, accounts, postIds, disabled, onUndo, onS
           <button
             type="button"
             onClick={() => onShow(card)}
-            className="group/show flex items-center gap-1 text-xs text-dim hover:text-ink"
+            className="tap-target group/show flex items-center gap-1 text-xs text-dim hover:text-ink"
           >
             {formatMessage({ id: "studio.setup_card.show", defaultMessage: "Show on card" })}
             <ArrowUpRight className="size-3 text-faint transition-colors group-hover/show:text-spot-text" aria-hidden />

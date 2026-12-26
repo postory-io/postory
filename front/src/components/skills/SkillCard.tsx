@@ -62,7 +62,7 @@ export function SkillCard({ skill, onEdit, onDelete, onDuplicate, onToggleEnable
           <h3 className="truncate font-medium text-ink">{shown.name}</h3>
           <p className="truncate font-mono text-xs text-faint">/{skill.slug}</p>
         </div>
-        <div className="relative -mr-2 -mt-1.5 flex shrink-0 items-center opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+        <div className="relative -mr-2 -mt-1.5 flex shrink-0 items-center opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
           <Button variant="ghost" size="icon-xs" onClick={onEdit} aria-label={editLabel} tabIndex={-1} className="text-muted-foreground hover:text-ink">
             <Pencil className="size-3.5" />
           </Button>

@@ -5,6 +5,7 @@ import { networksCatalog } from "@/test/factories/networks";
 
 import {
   accountDataStreams,
+  canRetryAnalysis,
   dataPlatformName,
   hasAccountData,
   summaryStreams,
@@ -31,6 +32,13 @@ describe("account data platform gate", () => {
   it("offers nothing before the catalog has loaded", () => {
     setNetworksCatalog(null);
     expect(hasAccountData("x")).toBe(false);
+  });
+
+  it("retries an analysis only where one runs, whatever archive the catalog gives", () => {
+    expect(["x", "threads", "bluesky"].every(canRetryAnalysis)).toBe(true);
+    for (const platform of ["instagram", "facebook", "pinterest", "tiktok", "linkedin", undefined]) {
+      expect(canRetryAnalysis(platform)).toBe(false);
+    }
   });
 
   it("offers every archive platform the same three streams, and no follow graph", () => {

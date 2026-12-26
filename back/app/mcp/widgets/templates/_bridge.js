@@ -120,8 +120,44 @@
     var sc = result.structuredContent;
     if (isObj(sc) && sc.widget) return { payload: sc };
     if (isObj(sc)) body = sc;
-    if (isObj(body) && hooks.fromRaw) return { payload: hooks.fromRaw(body, toolArgs || {}) };
+    var part = body === null && typeof text === "string" ? wholeItems(text) : null;
+    if (isObj(part || body) && hooks.fromRaw) return { payload: hooks.fromRaw(part || body, toolArgs || {}), cut: part !== null };
     return { error: "Postory couldn't read this result." };
+  }
+
+  /* The whole items of a list the host cut short: Grok Bot hands a card the first ~20,000 characters of the text and no
+   * _meta (seen live 2026-12-24), so a long list ended inside an item and drew as an error. The text up to the last
+   * whole item of the outer list it was cut in, closed; null when it holds none (never an empty list instead). */
+  function wholeItems(text) {
+    if (text[0] !== "{") return null;
+    for (var i = 0, open = [], list = 0, end = 0, closers = "", quoted = false; i < text.length; i++) {
+      var c = text[i];
+      if (quoted) { if (c === "\\") i++; else if (c === '"') quoted = false; }
+      else if (c === '"') quoted = true;
+      else if (c === "{" || c === "[") {
+        open.push(c === "{" ? "}" : "]");
+        if (!list && c === "[") { list = open.length; end = 0; }
+      } else if (c === "}" || c === "]") {
+        open.pop();
+        if (open.length < list) list = 0;
+        else if (list && open.length === list) { end = i + 1; closers = open.slice().reverse().join(""); }
+      }
+    }
+    if (!list || !end) return null;
+    try { return JSON.parse(text.slice(0, end) + closers); } catch (e) { return null; }
+  }
+
+  /* Under a card drawn from a cut list, outside #root so a redraw keeps it: what is missing is said, never hidden. */
+  var cutNote = null;
+  function noteCut(cut) {
+    if (cut && !cutNote) {
+      cutNote = document.createElement("p");
+      cutNote.className = "pk-hint";
+      cutNote.style.paddingTop = "6px";
+      cutNote.textContent = "This app shortened the list. Open Postory to see all of it.";
+    }
+    if (cut) document.body.appendChild(cutNote);
+    else if (cutNote && cutNote.parentNode) cutNote.parentNode.removeChild(cutNote);
   }
 
   /* A result is handed to the card ONCE. ChatGPT can send the same result
@@ -140,6 +176,7 @@
     if (key !== null && key === lastKey) return;
     lastKey = key;
     if (got.payload) adoptClock(got.payload);
+    noteCut(got.cut === true);
     if (got.payload && hooks.onResult) hooks.onResult(got.payload);
     else if (got.error && hooks.onError) hooks.onError(got.error);
   }

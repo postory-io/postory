@@ -1,5 +1,5 @@
-import { beforeEach, expect, it, vi } from "vitest"
-import { fireEvent, screen, waitFor, within } from "@testing-library/react"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { userEvent } from "@/test/render"
 import { renderWith } from "@/test/render/providers"
 import { makePost, makePostSegment } from "@/test/factories/posts"
@@ -19,12 +19,17 @@ const account = makeXConnector({ id: "x1", platform_username: "writer" })
 const card = { id: "card", post: "Root", parts: ["Root", "Reply"], partDelays: [null, 600], isThread: true,
   dbPostId: "shadow", socialConnectionId: account.id, perConnectionSettings: {}, } as SessionPost
 
+/** The editor's autosave falls due: the clock is moved, never waited for. */
+const autosave = () => act(async () => { await vi.advanceTimersByTimeAsync(1600) })
+
 beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
   vi.clearAllMocks()
   vi.mocked(getPost).mockResolvedValue(makePost({ id: "shadow", content: "Root", isThread: true,
     segments: [makePostSegment({ id: "part-2", content: "Reply", delaySeconds: 600 })] }))
   vi.mocked(updateSessionPost).mockResolvedValue({} as SessionDetail)
 })
+afterEach(() => { vi.useRealTimers() })
 
 it("hydrates the existing clock, keeps root clock-free, and persists preset/custom/clear", async () => {
   renderWith(<SessionPostCard post={card} sessionId="chat" connectors={[account]} />, { auth: true, referenceData: true })
@@ -36,18 +41,20 @@ it("hydrates the existing clock, keeps root clock-free, and persists preset/cust
   await userEvent.click(clock)
   for (const seconds of [60, 300, 900, 3600]) expect(screen.getByTestId(`part-delay-preset-${seconds}`)).toBeInTheDocument()
   await userEvent.click(screen.getByTestId("part-delay-preset-300"))
-  await waitFor(() => expect(updateSessionPost).toHaveBeenCalledWith("chat", "card", { parts: [
+  await autosave()
+  expect(updateSessionPost).toHaveBeenCalledWith("chat", "card", { parts: [
     { content: "Root", mediaIds: [] }, { id: "part-2", content: "Reply", mediaIds: [], delaySeconds: 300 },
-  ] }), { timeout: 3500 })
+  ] })
   await userEvent.click(screen.getByRole("button", { name: "Wait before part 2: 5 min" }))
   fireEvent.change(screen.getByTestId("part-delay-custom"), { target: { value: "7" } })
   await userEvent.click(screen.getByRole("button", { name: "Set" }))
   expect(screen.getByRole("button", { name: "Wait before part 2: 7 min" })).toBeInTheDocument()
   await userEvent.click(screen.getByRole("button", { name: "Wait before part 2: 7 min" }))
   await userEvent.click(screen.getByTestId("part-delay-clear"))
-  await waitFor(() => expect(updateSessionPost).toHaveBeenLastCalledWith("chat", "card", { parts: [
+  await autosave()
+  expect(updateSessionPost).toHaveBeenLastCalledWith("chat", "card", { parts: [
     { content: "Root", mediaIds: [] }, { id: "part-2", content: "Reply", mediaIds: [], delaySeconds: null },
-  ] }), { timeout: 3500 })
+  ] })
 })
 
 it("prefers current session timing over a stale hydration response", async () => {
@@ -67,9 +74,10 @@ it("keeps a wait selected before a new part has text", async () => {
   await userEvent.click(screen.getByTestId("part-delay-preset-300"))
   expect(screen.getByPlaceholderText("Add part 2...")).toHaveValue("")
   fireEvent.change(screen.getByPlaceholderText("Add part 2..."), { target: { value: "New reply" } })
-  await waitFor(() => expect(updateSessionPost).toHaveBeenLastCalledWith("chat", "card", { parts: [
+  await autosave()
+  expect(updateSessionPost).toHaveBeenLastCalledWith("chat", "card", { parts: [
     { content: "Root", mediaIds: [] }, { content: "New reply", mediaIds: [], delaySeconds: 300 },
-  ] }), { timeout: 3500 })
+  ] })
 })
 
 it("moves and removes waits with their own parts", async () => {
@@ -84,7 +92,8 @@ it("moves and removes waits with their own parts", async () => {
   expect(screen.getByRole("button", { name: "Wait before part 3: 10 min" })).toBeInTheDocument()
   await userEvent.click(screen.getByRole("button", { name: "Remove part 2" }))
   await userEvent.click(screen.getByTestId("part-remove-confirm-button"))
-  await waitFor(() => expect(updateSessionPost).toHaveBeenLastCalledWith("chat", "card", { parts: [
+  await autosave()
+  expect(updateSessionPost).toHaveBeenLastCalledWith("chat", "card", { parts: [
     { content: "Root", mediaIds: [] }, { id: "part-2", content: "Reply", mediaIds: [], delaySeconds: 600 },
-  ] }), { timeout: 3500 })
+  ] })
 })

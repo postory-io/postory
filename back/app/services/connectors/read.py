@@ -209,8 +209,6 @@ def connections_for_list(db: Session, user_id: UUID, *, include_paused: bool = F
             SocialConnection.processing_stage,
             SocialConnection.posts_fetched_count, SocialConnection.replies_fetched_count,
             SocialConnection.new_posts_trained, SocialConnection.created_at,
-            # Read by ``suspended_connection_ids`` with the rows passed in.
-            SocialConnection.paused_at,
             SocialConnection.updated_at,
             SocialConnection.token_status, SocialConnection.auth_version,
             SocialConnection.reply_permission, SocialConnection.is_plan_paused,
@@ -228,7 +226,7 @@ def connections_for_list(db: Session, user_id: UUID, *, include_paused: bool = F
     )
     if include_paused:
         return rows
-    # A channel paused until paid for shows only on Settings → Channels:
+    # A channel paused past the plan's channels shows only on Settings → Channels:
     # everywhere else it does not exist.
     from app.services.plan_limits import paused_connection_ids
 

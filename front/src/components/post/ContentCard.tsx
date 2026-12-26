@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useRef, useCallback, useEffect } from "react"
-import { Loader2, UserX } from "lucide-react"
+import { Loader2 } from "lucide-react"
 import { useIntl } from "react-intl"
 import { getAiModelIcon } from "@/utils/referenceIcons"
 import { Tooltip, TooltipTrigger, TooltipContent, Hint } from "@/components/ui/tooltip"
@@ -13,23 +13,14 @@ import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/hooks/useAuth"
 import { useTextSelection } from "@/hooks/useTextSelection"
 import { FloatingEditButton } from "@/components/post/FloatingEditButton"
-import { TopicTagInput } from "@/components/post/TopicTagInput"
-import { CommunityIdInput } from "@/components/post/CommunityIdInput"
 import { ContentCardFooter } from "@/components/post/ContentCardFooter"
-import { AccountIdentity, PlatformAvatar } from "@/components/ui/platform-avatar"
+import { PlatformAvatar } from "@/components/ui/platform-avatar"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import {
   MultiAccountAvatar,
   MultiAccountCopyBanner,
   MultiAccountLabel,
 } from "@/components/post/MultiAccountPostContext"
-import {
-  ResponsiveDropdown,
-  ResponsiveDropdownTrigger,
-  ResponsiveDropdownContent,
-  ResponsiveDropdownItem,
-} from "@/components/ui/responsive-dropdown"
-import type { ConnectorResponse } from "@/types/connector"
 import { NetworkPostCard } from "@/components/post/network-card/NetworkPostCard"
 import { CardMediaCap } from "@/components/post/network-card/mediaCap"
 import { postTypeLabel } from "@/components/post/postTypeIssues"
@@ -61,8 +52,7 @@ export interface ContentCardProps {
   onCardClick?: () => void
   onQuoteText?: (text: string) => void
   headerActions?: React.ReactNode
-  /** Few header actions (the Studio card's Remove and ⋮): on phones they stay on the name's
-   *  row, and the topic and community wrap visibly under the name instead. */
+  /** Few header actions (the Studio card's Remove and ⋮): on phones they stay on the name's row. */
   inlineHeaderActions?: boolean
   /** A band across the card's top (the posts list's source strip). */
   topStrip?: React.ReactNode
@@ -72,17 +62,13 @@ export interface ContentCardProps {
   cornerSlot?: React.ReactNode
   /** A status glyph at the start of the header's actions (the posts list's). */
   statusSlot?: React.ReactNode
-  /** Stands in for the header's name and account picker (the chat card's checkbox list of accounts). */
+  /** Stands in for the header's name (the chat card's checkbox list of accounts). */
   accountPicker?: React.ReactNode
   /** Under the post and its media, above the footer (the chat card's Settings panel). */
   belowBody?: React.ReactNode
-  footerActions?: React.ReactNode
-  /**
-   * The post card's quick buttons in their one order (`PostCardQuickBar`):
-   * in place of `footerActions`, the built-in Copy and the Ghost toggle.
-   */
+  /** The post card's quick buttons in their one order (`PostCardQuickBar`). */
   quickBar?: React.ReactNode
-  /** Actions rendered after the built-in Copy button, at the very end of the row. */
+  /** Actions rendered after the quick buttons, at the very end of the row. */
   trailingFooterActions?: React.ReactNode
   mediaGallery?: React.ReactNode
   userName?: string
@@ -94,27 +80,12 @@ export interface ContentCardProps {
   charLimit?: number
   /** The platform the footer counts in, where it differs from `platform` (the strictest of several accounts). */
   counterPlatform?: string | null
+  /** The Threads topic and the X community, shown by the name on the preview. */
   topicTag?: string | null
-  onTopicTagChange?: (value: string | null) => void
-  onTopicTagBlur?: (value: string | null) => void
   communityId?: string | null
-  onCommunityIdChange?: (value: string | null) => void
-  onCommunityIdBlur?: (value: string | null) => void
-  shareWithFollowers?: boolean
-  onShareWithFollowersChange?: (value: boolean) => void
-  /** Ghost post toggle (Threads-only). Rendered in the footer toolbar when `onGhostChange` is provided. */
-  isGhost?: boolean
-  onGhostChange?: (value: boolean) => void
-  /** When set, the Ghost toggle is disabled with this string as its tooltip (e.g. has media / is a thread). */
-  ghostDisabledReason?: string | null
   createdAt?: string
   /** A word before the footer date ("Created"), where another date sits near it. */
   createdLabel?: string
-  connectors?: ConnectorResponse[]
-  onAccountChange?: (connectorId: string) => void
-  /** When provided (and an account is selected), the account dropdown gets a
-   *  "No account" item that clears the post's selected account. */
-  onAccountClear?: () => void
   /** Multi-account delivery context. When >1, the card renders a neutral
    * identity instead of implying that the post belongs to one platform. */
   deliveryAccountCount?: number
@@ -160,11 +131,11 @@ export interface ContentCardProps {
    */
   unsent?: boolean
   /**
-   * The posts list's preview (#11, #14): read only — no
-   * account picker, inputs or footer tools — and a click anywhere on it, its
-   * text too, is the card's click (`onCardClick`, the composer). The name
-   * keeps a readable width beside the actions, a thread's badge sits under
-   * it, and the media stand no taller than a list card's cap.
+   * The posts list's preview (#11, #14): read only —
+   * no inputs — and a click anywhere on it, its text too, is the card's click
+   * (`onCardClick`, the composer). The name keeps a readable width beside the
+   * actions, a thread's badge sits under it, and the media stand no taller than
+   * a list card's cap.
    */
   preview?: boolean
   /**
@@ -228,7 +199,6 @@ export function ContentCard({
   statusSlot,
   accountPicker,
   belowBody,
-  footerActions,
   quickBar,
   trailingFooterActions,
   mediaGallery,
@@ -239,21 +209,9 @@ export function ContentCard({
   charLimit,
   counterPlatform,
   topicTag,
-  onTopicTagChange,
-  onTopicTagBlur,
   communityId,
-  onCommunityIdChange,
-  onCommunityIdBlur,
-  shareWithFollowers = true,
-  onShareWithFollowersChange,
-  isGhost = false,
-  onGhostChange,
-  ghostDisabledReason,
   createdAt,
   createdLabel,
-  connectors,
-  onAccountChange,
-  onAccountClear,
   deliveryAccountCount = 0,
   deliveryAccounts,
   customizedAccountCount = 0,
@@ -279,10 +237,9 @@ export function ContentCard({
   const threadTotalChars = threadMeta?.totalChars ?? 0
   const isSocialAccount = userName !== undefined
   const isMultiAccount = deliveryAccountCount > 1
-  const hasAccountPicker = !!(connectors && connectors.length > 0 && onAccountChange)
   // A live state badge ("Publishing") beside the name: the header wraps so the
   // badge keeps its full width and the actions drop to their own line.
-  const showsAccountBadge = !isMultiAccount && !hasAccountPicker && deliveryAccountCount === 1 && !!deliveryAccountBadge
+  const showsAccountBadge = !isMultiAccount && deliveryAccountCount === 1 && !!deliveryAccountBadge
   const displayName = isSocialAccount ? (userName ?? null) : (user?.name ?? null)
   const displayAvatar = isSocialAccount ? (userAvatarUrl ?? null) : (user?.avatar_url ?? null)
   const { data: refs } = useReferenceData()
@@ -486,7 +443,7 @@ export function ContentCard({
             // both do not fit (a phone's 44px targets) the actions go whole
             // onto their own row under the name.
             <div data-testid="content-card-preview-header" className="@container flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1">
-              <div className="flex min-w-[7.5rem] flex-1 flex-col items-start gap-1">
+              <div className="flex min-w-[7.5rem] flex-1 flex-col items-start gap-1 md:pointer-coarse:min-w-[6rem]">
                 <div className="flex h-6 w-full min-w-0 items-center gap-x-1.5 text-sm">
                   {isMultiAccount ? (
                     <MultiAccountLabel accountCount={deliveryAccountCount} accounts={deliveryAccounts} />
@@ -513,7 +470,10 @@ export function ContentCard({
                 {threadBadge}
               </div>
               {/* Its menus and dialogs portal out, yet React bubbles their clicks here: never the card's open. */}
-              <div className="ml-auto flex shrink-0 items-center gap-1" onClick={stopClick} onKeyDown={stopClick}>
+              <div
+                // Under a finger the buttons stand closer, so on a phone and in a tablet's two columns they stay on the name's line.
+                className="ml-auto flex shrink-0 items-center gap-1 pointer-coarse:-mt-2.5 pointer-coarse:gap-0 pointer-coarse:[&_[data-card-menu]]:w-9"
+                onClick={stopClick} onKeyDown={stopClick}>
                 {isSaving && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
                 {statusSlot}
                 {headerActions}
@@ -527,9 +487,6 @@ export function ContentCard({
               !showsAccountBadge && "sm:flex-nowrap",
               inlineHeaderActions && !showsAccountBadge && "max-sm:flex-nowrap max-sm:items-start",
             )}>
-              {/* One 24px line: the account keeps its room; the topic and the
-                  community wrap onto a second, clipped line when they do not fit
-                  beside it, whole — never cut to "user_9d… > Add …". */}
               <div className={cn(
                 "flex h-6 min-w-0 flex-wrap content-start items-center gap-x-1.5 gap-y-4 overflow-clip py-0.5 text-sm",
                 inlineHeaderActions && !showsAccountBadge ? "max-sm:h-auto max-sm:min-h-9 max-sm:flex-1 max-sm:content-center max-sm:gap-y-1" : "w-full sm:w-auto",
@@ -538,46 +495,6 @@ export function ContentCard({
                   accountPicker
                 ) : isMultiAccount ? (
                   <MultiAccountLabel accountCount={deliveryAccountCount} accounts={deliveryAccounts} />
-                ) : hasAccountPicker && connectors && onAccountChange ? (
-                  <ResponsiveDropdown>
-                    <ResponsiveDropdownTrigger asChild>
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-0.5 font-semibold text-foreground hover:underline cursor-pointer bg-transparent border-none p-0 text-sm text-left min-w-0"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <span className="truncate">{nameShown}</span>
-                        <VerifiedBadge type={verifiedType} />
-                      </button>
-                    </ResponsiveDropdownTrigger>
-                    <ResponsiveDropdownContent align="start">
-                      {connectors.map((connector) => (
-                        <ResponsiveDropdownItem
-                          key={connector.id}
-                          onClick={() => onAccountChange(connector.id)}
-                        >
-                          <AccountIdentity
-                            platform={connector.platform}
-                            avatarUrl={connector.platform_avatar_url}
-                            username={connector.platform_username}
-                            displayName={connector.platform_display_name}
-                            verifiedType={connector.verified_type}
-                            size={20}
-                          />
-                        </ResponsiveDropdownItem>
-                      ))}
-                      {onAccountClear && isSocialAccount && (
-                        <ResponsiveDropdownItem onClick={() => onAccountClear()}>
-                          <span className="flex items-center gap-2 text-muted-foreground">
-                            <span className="flex size-5 items-center justify-center">
-                              <UserX className="size-4" />
-                            </span>
-                            {intl.formatMessage({ id: "posts.card.no_account", defaultMessage: "No channel" })}
-                          </span>
-                        </ResponsiveDropdownItem>
-                      )}
-                    </ResponsiveDropdownContent>
-                  </ResponsiveDropdown>
                 ) : (
                   <span className="inline-flex items-center gap-0.5 font-semibold text-foreground min-w-0">
                     <Hint content={nameShown} clipped>
@@ -594,54 +511,6 @@ export function ContentCard({
                     )}
                   </span>
                 )}
-                {onTopicTagChange && isGhost ? (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span className="flex shrink-0 items-center gap-1">
-                        <span className="text-muted-foreground shrink-0">&gt;</span>
-                        <TopicTagInput
-                          value={topicTag ?? null}
-                          onChange={onTopicTagChange}
-                          disabled
-                        />
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      {intl.formatMessage({ id: "posts.card.ghost_unavailable", defaultMessage: "Not available for ghost posts" })}
-                    </TooltipContent>
-                  </Tooltip>
-                ) : onTopicTagChange ? (
-                  <span className="flex shrink-0 items-center gap-1">
-                    <span className="text-muted-foreground shrink-0">&gt;</span>
-                    <TopicTagInput
-                      value={topicTag ?? null}
-                      onChange={onTopicTagChange}
-                      onBlur={onTopicTagBlur}
-                      disabled={isProcessing}
-                    />
-                  </span>
-                ) : topicTag ? (
-                  <span className="flex shrink-0 items-center gap-1">
-                    <span className="text-muted-foreground shrink-0">&gt;</span>
-                    <span className="max-w-[120px] truncate text-xs text-muted-foreground">{topicTag}</span>
-                  </span>
-                ) : null}
-                {onCommunityIdChange ? (
-                  <span className="flex shrink-0 items-center gap-1">
-                    <span className="text-muted-foreground shrink-0">&gt;</span>
-                    <CommunityIdInput
-                      value={communityId ?? null}
-                      onChange={onCommunityIdChange}
-                      onBlur={onCommunityIdBlur}
-                      disabled={isProcessing}
-                    />
-                  </span>
-                ) : communityId ? (
-                  <span className="flex shrink-0 items-center gap-1">
-                    <span className="text-muted-foreground shrink-0">&gt;</span>
-                    <span className="max-w-[120px] truncate text-xs text-muted-foreground">{communityId}</span>
-                  </span>
-                ) : null}
               </div>
 
               <div className={cn(
@@ -677,28 +546,6 @@ export function ContentCard({
           {versionsBanner}
 
           {bodyNotice}
-
-          {onShareWithFollowersChange && communityId ? (
-            <label
-              className={cn(
-                "flex items-center gap-2 text-xs text-muted-foreground select-none -mt-1",
-                isProcessing ? "cursor-not-allowed opacity-50" : "cursor-pointer",
-              )}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <input
-                type="checkbox"
-                checked={shareWithFollowers}
-                disabled={isProcessing}
-                onChange={(e) => onShareWithFollowersChange(e.target.checked)}
-                className="size-3.5 rounded border-border accent-spot-text cursor-pointer disabled:cursor-not-allowed"
-              />
-              {intl.formatMessage({
-                id: "posts.card.share_with_followers",
-                defaultMessage: "Also share with followers (cross-post to profile)",
-              })}
-            </label>
-          ) : null}
 
           {isThread ? (
             <div className="pt-1">{threadSlot}</div>
@@ -746,14 +593,8 @@ export function ContentCard({
             threadTotalChars={threadTotalChars}
             createdAt={createdAt}
             createdLabel={createdLabel}
-            isProcessing={isProcessing}
-            footerActions={footerActions}
             quickBar={quickBar}
             trailingFooterActions={trailingFooterActions}
-            isGhost={isGhost}
-            onGhostChange={onGhostChange}
-            ghostDisabledReason={ghostDisabledReason}
-            showCopy={!preview}
           />
         </div>
       </CardContent>

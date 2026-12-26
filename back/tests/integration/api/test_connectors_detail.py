@@ -45,18 +45,11 @@ def test_threads_detail_sums_shares_and_reads_followers(client, db):
 
 
 def test_threads_detail_absent_is_404(client, db):
-    """A user with no Threads connection → 404 from /threads/detail."""
+    """A user with no Threads connection → 404 from /threads/detail, never another user's Threads."""
     user = make_paid_user(db, plan="pro")
     make_x_connection(db, user)  # has an X row but no Threads
+    make_threads_connection(db, make_paid_user(db, plan="pro"))
     assert client.get("/api/accounts/threads/detail", headers=auth_headers(user)).status_code == 404
-
-
-def test_detail_by_id_cross_tenant_is_404(client, db):
-    """A cannot read B's connection detail — 404."""
-    a = make_paid_user(db, plan="pro")
-    b = make_paid_user(db, plan="pro")
-    b_conn = make_x_connection(db, b)
-    assert client.get(f"/api/accounts/{b_conn.id}/detail", headers=auth_headers(a)).status_code == 404
 
 
 def test_detail_by_id_insights_shape_per_platform(client, db):

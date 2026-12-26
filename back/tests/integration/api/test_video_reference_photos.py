@@ -30,7 +30,7 @@ from tests.integration.api.test_video_turns import (  # noqa: F401  (fixtures)
 
 pytestmark = pytest.mark.integration
 
-SEEDANCE = "bytedance/seedance-2.5-draft"  # the Seedance that makes 480p
+SEEDANCE = "bytedance/seedance-2.6-flash"
 FLASH = VIDEO_MODELS[SEEDANCE]
 LOGO_WORDS = "a smiling cat rides a surfboard, the Postory logo on the board"
 
@@ -45,14 +45,14 @@ def _size(data_url: str) -> tuple[int, int]:
 # ─── the catalogue, the request body, the photo as sent ──────────────────────────────────────────────────
 def test_only_seedance_takes_reference_photos_and_says_so_in_the_catalogue():
     entries = {m["id"]: m for m in catalogue()["models"]}
-    for model_id in ("bytedance/seedance-2.6", "bytedance/seedance-2.5-draft"):
+    for model_id in ("bytedance/seedance-2.6", "bytedance/seedance-2.6-flash"):
         assert (entries[model_id]["takes_reference_photos"], entries[model_id]["max_reference_photos"]) == (True, 9)
     for model_id in ("x-ai/grok-imagine-video-1.5-lite",):
         assert (entries[model_id]["takes_reference_photos"], entries[model_id]["max_reference_photos"]) == (False, 0)
 
 
 def test_the_body_sends_photos_before_videos_and_a_model_that_takes_none_never_gets_one():
-    body = generate.request_body(FLASH, prompt="p", aspect="9:16", seconds=4, resolution="480p", sound=True,
+    body = generate.request_body(FLASH, prompt="p", aspect="9:16", seconds=4, resolution="720p", sound=True,
                                  photos=["data:image/jpeg;base64,AA"], references=["https://r2.example/c.mp4"])
     assert body["input_references"] == [
         {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,AA"}},
@@ -79,7 +79,7 @@ def test_a_model_that_takes_no_reference_photo_refuses_it_with_the_models_that_d
     with pytest.raises(HTTPException) as refused:
         chat.ask(sid, reference_photos=[{"kind": "chat_photo", "id": logo}])
     assert refused.value.detail == {"code": "reference_photo_not_supported",
-                                    "models": ["bytedance/seedance-2.6", "bytedance/seedance-2.5-draft", "alibaba/happywan"]}
+                                    "models": ["bytedance/seedance-2.6", "bytedance/seedance-2.6-flash", "alibaba/happywan"]}
     with pytest.raises(HTTPException) as refused:
         chat.ask(sid, model=SEEDANCE, aspect="9:16", duration_s=4,
                  reference_photos=[{"kind": "chat_photo", "id": photo(db, user, session_id=sid)} for _ in range(10)])
@@ -97,7 +97,7 @@ def test_a_seedance_clip_stores_its_reference_photos_at_the_same_price_and_sends
     row = chat.ask(sid, model=SEEDANCE, aspect="9:16", duration_s=4, prompt=LOGO_WORDS,
                    reference_photos=[{"kind": "chat_photo", "id": logo}])
     assert row.reference_photos == [{"kind": "chat_photo", "id": logo}] and row.start_ref is None
-    assert row.price_credits == price_credits(FLASH, resolution="480p", aspect="9:16", seconds=4, sound=True)
+    assert row.price_credits == price_credits(FLASH, resolution="720p", aspect="9:16", seconds=4, sound=True)
     chat.submit(row)
     [body] = sent
     [ref] = body["input_references"]
@@ -123,7 +123,7 @@ def test_a_reference_photo_gone_before_the_submit_fails_the_clip_and_charges_not
 
 
 # ─── the chat agent: a user's case ──────────────────────────────────────────────────────────────────
-SEEDANCE_PILL = {"model": SEEDANCE, "aspect": "9:16", "duration_s": 4, "resolution": "480p"}
+SEEDANCE_PILL = {"model": SEEDANCE, "aspect": "9:16", "duration_s": 4, "resolution": "720p"}
 GROK_PILL = {"model": GROK.id, "aspect": "9:16", "duration_s": 4, "resolution": "720p"}
 
 
@@ -141,7 +141,7 @@ def test_on_seedance_the_logo_is_the_cards_reference_photo_never_its_frame_and_i
     assert v["start_frame"] is None and v["end_frame"] is None  # the logo is no frame
     assert [(p["kind"], p["id"], p["n"]) for p in v["reference_photos"]] == [("chat_photo", logo, 1)]
     assert v["confirm"] is True and v["price_credits"] == price_credits(
-        FLASH, resolution="480p", aspect="9:16", seconds=4, sound=True)
+        FLASH, resolution="720p", aspect="9:16", seconds=4, sound=True)
     assert rows(db, user) == [] and chat.queue["submit"] == []  # nothing started, nothing drawn
 
     # The card's Generate, as the front sends it: the reference photos go with it.

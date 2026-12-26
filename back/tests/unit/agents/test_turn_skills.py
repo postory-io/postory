@@ -38,7 +38,6 @@ def test_the_router_names_skills_in_its_decision():
     decision = RouteDecision.model_validate_json('{"intent": "EDIT", "skill_names": ["hook-first"]}')
     assert decision.skill_names == ["hook-first"]
     assert RouteDecision(intent="CONSULT").skill_names == []
-    assert "available_skills" in RouteDecision.model_json_schema()["properties"]["skill_names"]["description"]
 
 
 def test_the_catalog_block_is_absent_without_skills_and_escapes_descriptions():
@@ -344,11 +343,13 @@ def test_an_edit_logs_skills_only_for_a_content_edit():
     from app.agents.graph.pipeline.edit_briefs import edit_skills
     from app.agents.graph.pipeline.schemas import EditOperation
 
-    state = {"_agent_preferences": {"writer_preferences": {"enabled": True, "content": "End with — Postory"}}, turn_skills.ACTIVE_SKILLS_KEY: [_entry("no-ai-isms")]}
+    state = {"social_connection_id": "x-1", "_social_connection_data": {"writer_instructions": "Write in lowercase."},
+             "_agent_preferences": {"writer_preferences": {"enabled": True, "content": "End with — Postory"}},
+             turn_skills.ACTIVE_SKILLS_KEY: [_entry("no-ai-isms")]}
     rewrite = edit_skills(state, EditOperation(post_id="p1", op="rewrite", instruction="punchier"))
-    assert "do no-ai-isms" in rewrite and "— Postory" in rewrite
+    assert "do no-ai-isms" in rewrite and "— Postory" in rewrite and "Write in lowercase." in rewrite
     polish = edit_skills(state, EditOperation(post_id="p1", op="polish", instruction="typos"))
-    assert "do no-ai-isms" in polish and "— Postory" not in polish
+    assert "do no-ai-isms" in polish and "— Postory" not in polish and "Write in lowercase." not in polish
     assert edit_skills(state, EditOperation(post_id="p1", op="translate", instruction="to French",
                                             target_language="French")) == ""
 

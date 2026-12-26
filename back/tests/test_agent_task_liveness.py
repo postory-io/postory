@@ -1,6 +1,4 @@
-"""A blocking model call must keep its beat, and lost runs get one rescue."""
-
-import time
+"""A turn renews only its own slot, and lost runs get one rescue."""
 
 import pytest
 
@@ -8,7 +6,6 @@ from app.services.agent_task_liveness import (
     queue_orphan_rescue,
     queue_slotless_orphan_rescue,
     stale_reason,
-    start_agent_task_heartbeat,
 )
 from app.services.task_redis import get_session_task, renew_task_slot, try_acquire_user_task
 from tests.support.fakes.redis import fake_redis  # noqa: F401
@@ -16,31 +13,12 @@ from tests.support.fakes.redis import fake_redis  # noqa: F401
 pytestmark = pytest.mark.unit
 
 
-def test_heartbeat_keeps_running_until_stopped(fake_redis):
-    stop = start_agent_task_heartbeat("blocked-model")
-    try:
-        deadline = time.monotonic() + 1
-        while not fake_redis.exists("task:hb:blocked-model") and time.monotonic() < deadline:
-            time.sleep(0.01)
-        assert fake_redis.exists("task:hb:blocked-model")
-        assert 0 < fake_redis.ttl("task:hb:blocked-model") <= 60
-    finally:
-        stop()
-    assert 0 < fake_redis.ttl("task:hb:blocked-model") <= 60
-
-
-def test_heartbeat_renews_only_its_own_session_slot(fake_redis):
+def test_a_slot_is_renewed_only_by_its_own_turn(fake_redis):
     assert try_acquire_user_task("owner", "session", "task")
     fake_redis.expire("task:session:session", 1)
-    stop = start_agent_task_heartbeat("task", "session", "owner")
-    try:
-        deadline = time.monotonic() + 1
-        while fake_redis.ttl("task:session:session") < 100 and time.monotonic() < deadline:
-            time.sleep(0.01)
-        assert fake_redis.ttl("task:session:session") > 100
-        assert fake_redis.ttl("task:user:owner") > 100
-    finally:
-        stop()
+    assert renew_task_slot("owner", "session", "task")
+    assert fake_redis.ttl("task:session:session") > 100
+    assert fake_redis.ttl("task:user:owner") > 100
     fake_redis.set("task:session:session", "replacement", ex=60)
     assert not renew_task_slot("owner", "session", "task")
     assert fake_redis.get("task:session:session") == "replacement"
@@ -53,7 +31,7 @@ def test_orphan_rescue_uses_the_default_worker_queue():
     assert rescue_orphaned_agent_task.max_retries == 3
 
 
-def test_orphan_task_retries_only_a_queued_edit_flush_failure(monkeypatch):
+def test_orphan_task_retries_a_closing_line_that_was_not_written(monkeypatch):
     from app.services import agent_orphan_rescue
     from app.tasks.agent import rescue_orphaned_agent_task
 
@@ -61,7 +39,7 @@ def test_orphan_task_retries_only_a_queued_edit_flush_failure(monkeypatch):
 
     def failed(*args, **kwargs):
         seen.append((args, kwargs))
-        raise agent_orphan_rescue.QueuedDeltaFlushFailure("s")
+        raise agent_orphan_rescue.TranscriptRescueFailure("s")
 
     class RetryScheduled(Exception):
         pass

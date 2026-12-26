@@ -21,6 +21,7 @@ from app.agents.graph.pipeline.authorization import button_intent, offer_archive
 from app.agents.graph.pipeline.briefs import build_brief
 from app.agents.graph.pipeline.closed_facts import close_facts
 from app.agents.graph.pipeline.create_place import remember_plan_actions
+from app.agents.graph.pipeline.destination_account import OWN_PICKS_KEY, own_state
 from app.agents.graph.pipeline.language_check import confirm_output_language
 from app.agents.graph.pipeline.history import HistoryOutcome, fetch_history, progress_tool
 from app.agents.graph.pipeline.last_created import archive_rewritten, remember_created
@@ -356,9 +357,12 @@ async def create_dispatch_node(ctx: Context, node_input: Any):
     # The writers' price, reserved before anything is archived or written: short of it, the turn says so
     # and writes nothing (turn_credits). A format writes no new post.
     writes = 0 if plan.sub_mode == "FORMAT" else len(norm.board_recreate) or norm.total_posts
+    # Posts redone on accounts of their own: each one's versions are its accounts' (``keep_own_accounts``).
+    versions = (sum(expected_versions(own_state(state, i), item) for i, item in enumerate(norm.board_recreate))
+                if state.get(OWN_PICKS_KEY) else writes * expected_versions(state, norm))
     writers_hold = await turn_credits.reserve(turn_credits.on_subscription(  # free on a local subscription
-        {f"writer:{uuid4().hex}": {"part": "posts"} for _ in range(writes)}, slug, slug == picked_model_slug(state)),
-        versions=writes * expected_versions(state, norm))
+        turn_credits.post_acts((f"writer:{uuid4().hex}" for _ in range(writes)), slug), slug, slug == picked_model_slug(state)),
+        versions=versions)
     if isinstance(writers_hold, turn_credits.Shortfall):
         yield Event(output={"created": 0, "failed": 0, "error": turn_credits.refusal_line(writers_hold),
                             "error_code": turn_credits.CREDIT_LIMIT})
@@ -396,7 +400,7 @@ async def create_dispatch_node(ctx: Context, node_input: Any):
             (p for p in state.get("archived_posts", []) if p.get("id") == archived_ids[0]), None
         ))
 
-    # 4. Voice matching, once per batch.
+    # 4. Voice matching, once per batch; a post redone on accounts of its own reads its account's below.
     voice_examples = _voice_examples(state, plan)
 
     # 5. Build briefs and fan out. The text of the documents this create writes from, read once.
@@ -431,15 +435,22 @@ async def create_dispatch_node(ctx: Context, node_input: Any):
         redone = set(norm.regeneration_ids) if not plan.closer_to_original else set()
         guard = BatchGuard(semantic=semantic, replaced=replaced_texts or [
             t for pid, t in before_archive.items() if pid in redone and t], earlier=earlier_texts)
+        voices: dict[Any, str] = {}  # by account, for posts redone on accounts of their own
         for i, item in enumerate(norm.board_recreate):
+            own, voice = own_state(state, i), voice_examples
+            if own is not state:
+                account = writing_state(own).get("social_connection_id")
+                if account not in voices:
+                    voices[account] = _voice_examples(own, plan)
+                voice = voices[account]
             # A post written back from its own original is that original's faithful option —
             # the first of the turn's posts from it; a second from the same one is a variant.
             option = i if item.recreate_source_text else sum(
                 1 for prev in norm.board_recreate[:i]
                 if not prev.recreate_source_text and prev.plan.source_text == item.plan.source_text)
             briefs.append(build_brief(
-                state, item, option, 1, item.languages[0], "",
-                research_text, history_text, voice_examples, history_rules=history.rules, documents=documents,
+                own, item, option, 1, item.languages[0], "",
+                research_text, history_text, voice, history_rules=history.rules, documents=documents,
             ))
             guards.append(guard)
             post_norms.append(item)
@@ -513,11 +524,11 @@ async def create_dispatch_node(ctx: Context, node_input: Any):
 
     written = [str(r["post_id"]) for r in results if r.get("success") and r.get("post_id")] if writes else []
     writers_hold.settle(state, turn_credits.on_subscription(
-        {f"post:{post_id}": {"part": "posts"} for post_id in written}, slug, slug == picked_model_slug(state)))
+        turn_credits.post_acts((f"post:{post_id}" for post_id in written), slug), slug, slug == picked_model_slug(state)))
     created = sum(1 for r in results if r.get("success"))
     # In a thread, as the carry below: a replaced post's media is copied in the database.
     regeneration_kept = await run_off_loop(settle_regeneration, state, norm.regeneration_ids, results,
-                                           norm.total_posts)
+                                           norm.total_posts, bool(norm.board_recreate))
     if created and norm.board_recreate and not norm.regeneration_ids and len(results) == len(archived_ids):
         # The Recreate button's board: writer i is board post i's (normalize_plan). A post whose
         # replacement failed comes back, never lost with the rest written (2 of 3 left).
@@ -529,7 +540,7 @@ async def create_dispatch_node(ctx: Context, node_input: Any):
     # The Recreate button archived its card(s) before writing: their calendar entries go to
     # the replacements, never left live beside them. In a thread: it reads the
     # board's drafts and copies media.
-    await run_off_loop(carry_archived_entries, state, archived_ids, results)
+    await run_off_loop(carry_archived_entries, state, archived_ids, results, bool(norm.board_recreate))
     stamp_versions(state, norm, results, board_before, replaced_ids)
     failures = [r.get("reason", "unknown error") for r in results if not r.get("success")]
     restored = 0

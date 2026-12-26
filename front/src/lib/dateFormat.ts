@@ -47,38 +47,26 @@ export function formatHour(hour: number): string {
 // SSR-safe date formatters that always render in UTC, so server and client
 // produce identical output (avoids React #418 hydration mismatches when a
 // post is published near a date boundary in UTC).
+const PUBLISHED_DATE_OPTIONS: Record<DateStyle, Intl.DateTimeFormatOptions> = {
+  short: { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" },
+  long: { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" },
+  full: { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" },
+  compact: { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" },
+};
 const PUBLISHED_DATE_FORMATTERS: Record<DateStyle, Intl.DateTimeFormat> = {
-  short: new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  }),
-  long: new Intl.DateTimeFormat("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  }),
-  full: new Intl.DateTimeFormat("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  }),
-  compact: new Intl.DateTimeFormat("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  }),
+  short: new Intl.DateTimeFormat("en-US", PUBLISHED_DATE_OPTIONS.short),
+  long: new Intl.DateTimeFormat("en-US", PUBLISHED_DATE_OPTIONS.long),
+  full: new Intl.DateTimeFormat("en-US", PUBLISHED_DATE_OPTIONS.full),
+  compact: new Intl.DateTimeFormat("en-US", PUBLISHED_DATE_OPTIONS.compact),
 };
 
 export function formatPublishedDate(
   input: DateInput,
-  style: DateStyle = "short"
+  style: DateStyle = "short",
+  /** The language of the text it stands in; none is English. */
+  locale = "en"
 ): string {
   const date = input instanceof Date ? input : new Date(input);
-  return PUBLISHED_DATE_FORMATTERS[style].format(date);
+  if (locale === "en") return PUBLISHED_DATE_FORMATTERS[style].format(date);
+  return new Intl.DateTimeFormat(locale, PUBLISHED_DATE_OPTIONS[style]).format(date);
 }

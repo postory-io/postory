@@ -22,9 +22,12 @@ export interface PostRepeat {
   post_id: string
   interval: RepeatInterval | null
   until: string | null
+  /** Null when none is left, and while the series is paused. */
   next_occurrence_at: string | null
   /** Set when this post is one occurrence of a series: the series' original. */
   source_post_id: string | null
+  /** The copy left as an unscheduled draft that the series waits on; null: not paused. */
+  paused_by_post_id: string | null
   warnings: RepeatWarning[]
 }
 
@@ -34,24 +37,25 @@ export interface RepeatChoice {
   until: string | null
 }
 
-const DAY_MS = 86_400_000
 const STEP_DAYS: Record<Exclude<RepeatInterval, "1m">, number> = { "1d": 1, "3d": 3, "1w": 7, "2w": 14 }
 
 /**
  * A series' first copy: one interval after its earliest delivery (`anchorIso`),
- * as the server counts it (`posts/repeat.py` `next_occurrence`, UTC; a month
- * from the 31st lands on the month's last day). Null for no anchor.
+ * as the server counts it (`posts/repeat.py` `next_occurrence`): on the wall
+ * clock of the user's saved zone, which is this browser's, so the hour holds
+ * over a clock change; a month from the 31st lands on the month's last day.
+ * Null for no anchor.
  */
 export function firstRepeatCopyAt(anchorIso: string | null | undefined, interval: RepeatInterval): Date | null {
-  const anchor = anchorIso ? new Date(anchorIso) : null
-  if (!anchor || Number.isNaN(anchor.getTime())) return null
-  if (interval !== "1m") return new Date(anchor.getTime() + STEP_DAYS[interval] * DAY_MS)
-  const next = new Date(anchor.getTime())
-  const day = anchor.getUTCDate()
-  next.setUTCDate(1)
-  next.setUTCMonth(next.getUTCMonth() + 1)
-  const lastDay = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate()
-  next.setUTCDate(Math.min(day, lastDay))
+  const next = anchorIso ? new Date(anchorIso) : null
+  if (!next || Number.isNaN(next.getTime())) return null
+  const day = next.getDate()
+  if (interval !== "1m") {
+    next.setDate(day + STEP_DAYS[interval])
+    return next
+  }
+  const lastDay = new Date(next.getFullYear(), next.getMonth() + 2, 0).getDate()
+  next.setMonth(next.getMonth() + 1, Math.min(day, lastDay))
   return next
 }
 

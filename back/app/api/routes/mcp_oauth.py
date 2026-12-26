@@ -55,6 +55,8 @@ class McpOAuthTxnInfo(BaseModel):
     redirect_local: bool = False
     #: The host is a known AI app's and ``client_name`` names that same app.
     name_verified: bool = False
+    #: The app asked for Claude's directory address (``/mcp/claude``): its narrower catalog.
+    listing: bool = False
 
 
 class McpOAuthConsentRequest(BaseModel):
@@ -127,6 +129,7 @@ async def get_mcp_oauth_txn(
         is_reconnect=reconnect, queued_deliveries=queued,
         x_handles=handles,
         redirect_host=host, redirect_local=local, name_verified=verified,
+        listing=bool(txn.get("listing")),
     )
 
 

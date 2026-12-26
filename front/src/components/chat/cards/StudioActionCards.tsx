@@ -194,7 +194,7 @@ export function StudioActionCards({
                 type="button"
                 onClick={() => onOpenPlan(card)}
                 aria-label={formatMessage({ id: "studio.receipt.open", defaultMessage: "{action}. Show in the work panel" }, { action: text })}
-                className="group/receipt flex min-w-0 cursor-pointer items-center gap-2 text-left"
+                className="tap-target group/receipt flex min-w-0 cursor-pointer items-center gap-2 text-left"
               >
                 <CalendarClock className="size-3 shrink-0 text-faint" aria-hidden />
                 <span className="truncate text-[12.5px] text-dim transition-colors group-hover/receipt:text-ink" suppressHydrationWarning>
@@ -255,7 +255,7 @@ export function StudioActionCards({
                   type="button"
                   disabled={disabled}
                   onClick={() => onScheduleAt(card)}
-                  className="shrink-0 text-[11px] text-spot-text hover:underline disabled:opacity-50"
+                  className="tap-target shrink-0 text-[11px] text-spot-text hover:underline disabled:opacity-50"
                   suppressHydrationWarning
                 >
                   {formatMessage(

@@ -134,7 +134,7 @@ export function ComposerVideoControls({ settings, hasPhotos, videoId = null, onC
           disabled={disabled}
           aria-label={clearLabel}
           data-testid="chat-video-clear"
-          className="absolute right-1 top-1/2 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-faint outline-none transition-colors hover:bg-glass-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
+          className="tap-target absolute right-1 top-1/2 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-faint outline-none transition-colors hover:bg-glass-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
         >
           <X className="size-3.5" aria-hidden />
         </button>

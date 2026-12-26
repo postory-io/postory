@@ -16,9 +16,9 @@ import { Hint, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/t
 import { ChatPhotoPicker, useChatPhotoSource } from "@/components/chat/attachments/ChatPhotoPicker"
 import { ComposerEmojiPicker } from "@/components/post/ComposerEmojiPicker"
 import { MediaLibraryButton } from "@/components/post/MediaLibraryButton"
-import { MEDIA_ACCEPT } from "@/components/post/MediaUploadButton"
 import { applyStyle, insertText } from "@/components/post/composerTextInput"
 import { accountCharHardLimit, strictestTextLimit } from "@/components/post/sessionPostLimits"
+import { ALL_ACCEPT } from "@/lib/mediaTypes"
 import type { MediaTarget } from "@/lib/networkLimits"
 import { postLength } from "@/lib/postLength"
 import { cn } from "@/lib/utils"
@@ -653,7 +653,7 @@ export function PartMediaMenu({
         ref={fileRef}
         data-testid="media-file-input"
         type="file"
-        accept={MEDIA_ACCEPT}
+        accept={ALL_ACCEPT}
         multiple
         className="hidden"
         onChange={(event) => {

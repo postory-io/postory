@@ -6,7 +6,6 @@ from __future__ import annotations
 import pytest
 
 from app.edition_text import SELLS
-from app.mcp import claude_catalog
 from app.mcp.registry import TOOL_MANIFEST
 from tests.support.repo import REPO_ROOT
 
@@ -41,11 +40,5 @@ def test_the_paid_tool_is_a_destructive_open_world_write():
     assert (spec.read_only, spec.destructive, spec.open_world) == (False, True, True)
     for name in ("get_generation", "list_generation_options"):
         assert TOOL_MANIFEST[name].read_only and not TOOL_MANIFEST[name].destructive
-
-
-@pytest.mark.parametrize("name", GENERATION)
-def test_claude_reads_no_ai_image_in_them(name):
-    text = claude_catalog.rewrite(TOOL_MANIFEST[name].fn.__doc__, claude_catalog.NO_IMAGE_GENERATION.get(name, ()))
-    assert "AI image" not in text and "`image`" not in text
 
 

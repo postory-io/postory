@@ -38,7 +38,8 @@ def first_route(provider: str, api_name: str) -> Optional[str]:
 
 def claude_model(api_name: str, effort: Optional[str], **options):
     """A Claude model whose routes start before OpenRouter; None: the plain OpenRouter row
-    (`model_config.claude_model`, which passes ``user_picked``, ``cache_ttl``, ``timeout``, ``tier``)."""
+    (`model_config.claude_model`, which passes ``user_picked``, ``cache_ttl``, ``timeout``, ``tier``, ``cls``,
+    ``failover``, ``same_twin``)."""
     return None
 
 

@@ -111,7 +111,8 @@ export function MediaCheck({ checked, visible, label, testId, onCheckedChange, o
         onMouseDown={onMouseDown}
         aria-label={label}
         data-testid={testId}
-        className="size-5 border-white bg-black/30 shadow-[0_1px_3px_rgb(0_0_0/0.5)] data-[state=checked]:border-spot-text"
+        // A finger's target is 44px, past the box's own edge.
+        className="relative size-5 border-white bg-black/30 shadow-[0_1px_3px_rgb(0_0_0/0.5)] data-[state=checked]:border-spot-text pointer-coarse:before:absolute pointer-coarse:before:-inset-3 pointer-coarse:before:content-['']"
       />
     </span>
   );

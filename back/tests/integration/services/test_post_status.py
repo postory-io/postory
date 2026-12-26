@@ -14,7 +14,7 @@ import uuid
 
 import pytest
 
-from app.services.post_status import ACTIVE_STATUSES, reconcile_post_scheduled_status
+from app.services.post_status import reconcile_post_scheduled_status
 from tests.factories import (
     make_post,
     make_post_media,
@@ -73,10 +73,3 @@ def test_non_scheduled_post_is_left_untouched(db, user):
 
     assert changed is False
     assert post.status == "archived"
-
-
-def test_active_statuses_constant(
-) -> None:
-    """``failed`` and ``reminded`` counting as active is load-bearing for both the
-    reconciler and ``_finalize_publish_batch`` — pin the exact tuple."""
-    assert ACTIVE_STATUSES == ("pending", "publishing", "failed", "reminded")

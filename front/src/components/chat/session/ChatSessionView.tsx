@@ -2,8 +2,8 @@
 
 import { ArrowDown, Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useState } from "react";
+import type { Dispatch, ReactNode, Ref, SetStateAction } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
 
 import { type ChatInputOptions } from "@/components/chat/ChatInput";
@@ -22,7 +22,7 @@ import { START_PATH } from "@/components/studio/agentRoutes";
 import type { TipScope } from "@/components/chat/tips/tipDefinitions";
 import { Button } from "@/components/ui/button";
 import { useScrollManager } from "@/hooks/chat/useScrollManager";
-import { getToolSource } from "@/services/sessionToolSources";
+import { getToolSource, getToolWidget } from "@/services/sessionToolSources";
 import { getChatDocumentText } from "@/services/chatAttachments";
 import { resolveMediaRefs, saveMediaRef } from "@/services/sessionMediaRefs";
 import { OthersChatBack, OthersChatBar, OthersChatSubtitle } from "@/edition/foreignAccess";
@@ -69,7 +69,7 @@ export interface ChatSessionViewProps {
 
   chatInputState: ChatInputStateResult;
   chatMessage: string;
-  setChatMessage: (value: string) => void;
+  setChatMessage: Dispatch<SetStateAction<string>>;
   onSubmit: (options: ChatInputOptions) => void | boolean | Promise<void | boolean>;
   onStop: () => void;
   /** Stop was pressed and the turn is still closing. */
@@ -77,6 +77,8 @@ export interface ChatSessionViewProps {
   onRetry: () => void;
   /** The failed bubble's Edit: removes it and returns its words and photos (useChatSession's `discardFailed`). */
   onDiscardFailed?: () => PendingMessage | null;
+  /** Set here: puts a failed message another turn took the place of back in the composer (useChatSession's `onFailedDisplaced`). */
+  putBackFailedRef?: Ref<(failed: PendingMessage) => void>;
   isProcessing: boolean;
   /** The turn waits in the queue, not started: the transcript says it waits. */
   isQueued?: boolean;
@@ -115,6 +117,7 @@ export function ChatSessionView({
   isStopping = false,
   onRetry,
   onDiscardFailed,
+  putBackFailedRef,
   isProcessing,
   isQueued = false,
   pendingMessage,
@@ -138,6 +141,7 @@ export function ChatSessionView({
   );
   // A tool chip opens to what its call brought in: the owner's chat only (the route answers no one else).
   const loadToolSource = useCallback((callId: string) => getToolSource(session.id, callId), [session.id]);
+  const loadToolWidget = useCallback((callId: string) => getToolWidget(session.id, callId), [session.id]);
   // A reply's media refs resolve against this chat's connector files and the user's library (the owner only).
   const mediaRefs = useMemo(
     () => (isReadOnly ? undefined : createMediaRefResolver((refs) => resolveMediaRefs(session.id, refs), (ref) => saveMediaRef(session.id, ref))),
@@ -176,15 +180,19 @@ export function ChatSessionView({
   const attachments = useChatAttachments({ enabled: true, videos: true, documents: true, posts: true });
   const { restore: restorePhotos, posts: attachedPosts } = attachments;
   const { restore: restorePosts } = attachedPosts;
+  const putBackFailed = useCallback((failed: PendingMessage) => {
+    // Words typed meanwhile stay, under the bubble's; read as they are then (a send may be emptying the box).
+    setChatMessage((typed) => askOver(failed.content, typed));
+    if (failed.photos?.length) restorePhotos(failed.photos);
+    if (failed.attachedPosts?.length) restorePosts(failed.attachedPosts);
+  }, [setChatMessage, restorePhotos, restorePosts]);
+  useImperativeHandle(putBackFailedRef, () => putBackFailed, [putBackFailed]);
   const editFailedTurn = useCallback(() => {
     const failed = onDiscardFailed?.();
     if (!failed) return;
-    // Words typed meanwhile stay, under the bubble's.
-    setChatMessage(chatMessage.trim() ? `${failed.content}\n${chatMessage}` : failed.content);
-    if (failed.photos?.length) restorePhotos(failed.photos);
-    if (failed.attachedPosts?.length) restorePosts(failed.attachedPosts);
+    putBackFailed(failed);
     focusComposer();
-  }, [onDiscardFailed, chatMessage, setChatMessage, restorePhotos, restorePosts]);
+  }, [onDiscardFailed, putBackFailed]);
   // A saved post's Open in chat: the post in the strip and its ask, if any, over what was typed here.
   usePostHandoff(isReadOnly ? null : session.id, attachedPosts, (ask) => {
     const typed = chatMessage || (unsent.key && readUnsent(unsent.key)) || "";
@@ -322,6 +330,7 @@ export function ChatSessionView({
               <UnsentMessageNotice
                 message={session.unsentMessage}
                 reason={session.unsentReason}
+                model={chatInputState.state.selectedModel?.slug}
                 source={unsentCapture}
                 isReadOnly={isReadOnly}
                 onUseMessage={() => {
@@ -349,6 +358,7 @@ export function ChatSessionView({
               renderMessageExtras={renderMessageExtras}
               onDeletePhoto={isReadOnly ? undefined : onDeletePhoto}
               onLoadToolSource={isReadOnly ? undefined : loadToolSource}
+              onLoadToolWidget={isReadOnly ? undefined : loadToolWidget}
               onLoadDocumentText={getChatDocumentText}
               mediaRefs={mediaRefs}
               connectorSlugs={connectorSlugs}
@@ -359,6 +369,7 @@ export function ChatSessionView({
                 later
                 message={session.unsentMessage}
                 reason={session.unsentReason}
+                model={chatInputState.state.selectedModel?.slug}
                 isReadOnly={isReadOnly}
                 onUseMessage={() => {
                   setChatMessage(session.unsentMessage ?? "");
@@ -417,7 +428,7 @@ export function ChatSessionStatus({
           <p className="text-block-text">{error}</p>
           <button
             onClick={() => window.location.reload()}
-            className="text-sm text-muted-foreground underline hover:text-foreground"
+            className="tap-target text-sm text-muted-foreground underline hover:text-foreground"
           >
             <FormattedMessage id="chat.session.try_again" defaultMessage="Try again" />
           </button>
@@ -432,7 +443,7 @@ export function ChatSessionStatus({
         <p className="text-muted-foreground">
           <FormattedMessage id="chat.session.not_found" defaultMessage="This chat was removed or doesn’t exist." />
         </p>
-        <Link href={START_PATH} className="text-sm text-muted-foreground underline hover:text-foreground">
+        <Link href={START_PATH} className="tap-target text-sm text-muted-foreground underline hover:text-foreground">
           <FormattedMessage id="chat.session.start_new" defaultMessage="Start a new chat" />
         </Link>
       </div>

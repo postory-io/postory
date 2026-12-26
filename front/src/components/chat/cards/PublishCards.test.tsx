@@ -15,6 +15,7 @@ import { transformActionCards } from "@/services/actionCards";
 import type { StudioAccountRef } from "@/components/studio/workspace/types";
 import type { ActionCard } from "@/types/session";
 
+import { PublishStatusLine } from "./PublishCards";
 import { receiptKey, StudioActionCards } from "./StudioActionCards";
 
 const review = vi.hoisted(() => ({ openItem: vi.fn<ReturnType<typeof usePlanItemEditor>["openItem"]>() }));
@@ -422,4 +423,22 @@ it("opens the exact off-board scheduled delivery in the composer when approved c
   expect(updateScheduledPost).toHaveBeenCalledTimes(1);
   expect(updateScheduledPost).toHaveBeenCalledWith("old-row", expect.objectContaining({ keepApprovedCopy: true, expectStatus: "failed", expectScheduledAt: row.scheduledAt }));
   expect(publish.dispatchBatch).not.toHaveBeenCalled();
+});
+
+it("reads its settled deliveries once more when the board says its post goes out again (a comment added under it)", async () => {
+  vi.mocked(getPublishTasksStatus).mockReset().mockResolvedValue({ tasks: [{ task_id: "c1", status: "completed", platform: "x", connection_id: "acc-x" }] } as PublishTasksStatusResponse);
+  const [card] = transformActionCards([{ kind: "publish_status", action: "publish_now", post_id: "d1", connection_ids: ["acc-x"], task_ids: ["c1"] }])!;
+  const onSettled = vi.fn();
+  const line = (boardGoing: boolean) => (
+    <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
+      <PublishStatusLine card={card} accounts={ACCOUNTS} boardGoing={boardGoing} onSettled={onSettled} />
+    </IntlProvider>
+  );
+  const view = render(line(false));
+  await screen.findByText("Published · X");
+  expect(getPublishTasksStatus).toHaveBeenCalledTimes(1);
+  expect(onSettled).not.toHaveBeenCalled();
+  view.rerender(line(true));
+  await waitFor(() => expect(getPublishTasksStatus).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(onSettled).toHaveBeenCalledOnce());
 });

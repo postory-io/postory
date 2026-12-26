@@ -70,6 +70,26 @@ def _patch_threads(
     monkeypatch.setattr(connectors_analysis, "analyze_bio_and_niches", _aret({"bio": "enriched"}))
 
 
+def _watch_transaction(monkeypatch, module) -> dict:
+    """Whether the task's session is in a transaction while the voice model runs."""
+    from sqlalchemy.orm import object_session
+
+    seen: dict = {}
+    enrich = connectors_analysis.enrich_bio_best_effort
+
+    async def _enrich(connection, posts, **kw):
+        seen["session"] = object_session(connection)
+        return await enrich(connection, posts, **kw)
+
+    async def _analyze(_posts, _bio):
+        seen["open"] = seen["session"].in_transaction()
+        return {"bio": "enriched"}
+
+    monkeypatch.setattr(module, "enrich_bio_best_effort", _enrich)
+    monkeypatch.setattr(connectors_analysis, "analyze_bio_and_niches", _analyze)
+    return seen
+
+
 def _reload(db, conn_id) -> SocialConnection:
     """Re-read the row the task wrote through its own session."""
     db.expire_all()
@@ -104,6 +124,22 @@ async def test_threads_happy_path_walks_to_completed(db, user, monkeypatch):
     assert row.last_posts == FRESH_POSTS
     assert row.reply_permission is True
     assert row.enriched_bio == "enriched"
+
+
+async def test_threads_voice_call_holds_no_transaction(db, user, monkeypatch):
+    import app.services.connectors as connectors
+
+    _patch_threads(monkeypatch)
+    seen = _watch_transaction(monkeypatch, background_analysis)
+    conn = make_threads_connection(
+        db, user, last_posts=PRIOR_POSTS, processing_status="processing", processing_stage="fetching_posts",
+    )
+
+    await connectors.run_threads_background_analysis(user.id, conn.id, skip_profile_fetch=True)
+
+    assert seen["open"] is False
+    row = _reload(db, conn.id)
+    assert (row.processing_status, row.enriched_bio, row.last_posts) == ("completed", "enriched", FRESH_POSTS)
 
 
 async def test_threads_scan_refresh_skips_connector_llm(
@@ -207,13 +243,21 @@ async def test_threads_failed_follower_refresh_preserves_cache_but_reports_failu
 async def test_threads_early_token_refresh_failure_reports_profile_failure(
     db, user, monkeypatch
 ):
-    """Recent cached data must not make an expired token's followers fresh."""
+    """A dead token records the reconnect error and fetches nothing; recent
+    cached data must not make its followers fresh."""
     from datetime import datetime, timezone
 
     import app.services.connectors as connectors
     import app.services.token_refresh as token_refresh
 
+    fetched = []
+
+    async def _spy_posts(*_a, **_kw):
+        fetched.append(1)
+        return FRESH_POSTS
+
     _patch_threads(monkeypatch)
+    monkeypatch.setattr(background_analysis, "fetch_threads_posts_and_insights", _spy_posts)
     monkeypatch.setattr(token_refresh, "ensure_threads_token_fresh", _aret(False))
     conn = make_threads_connection(
         db,
@@ -237,7 +281,9 @@ async def test_threads_early_token_refresh_failure_reports_profile_failure(
     row = _reload(db, conn.id)
     assert metadata == {"profile_status": "failed"}
     assert row.followers_count == 777, "Insights keeps the last-known count"
+    assert fetched == []
     assert row.processing_status == "error"
+    assert row.processing_stage is None
     assert "reconnect" in row.processing_error.lower()
     assert row.processing_error_code == "threads_token_expired"
 
@@ -522,33 +568,6 @@ async def test_threads_connect_builds_the_voice_profile_free(db, user, monkeypat
     assert row.processing_status == "completed"
     assert row.voice_profile["tone"] == "dry"
     assert row.voice_refreshed_at is not None
-
-
-async def test_threads_dead_token_errors_before_any_fetch(db, user, monkeypatch):
-    """A dead token records the reconnect error and issues ZERO post/reply fetches."""
-    import app.services.connectors as connectors
-    import app.services.token_refresh as token_refresh
-
-    calls = {"posts": 0}
-
-    async def _spy_posts(*_a, **_kw):
-        calls["posts"] += 1
-        return FRESH_POSTS
-
-    monkeypatch.setattr(token_refresh, "ensure_threads_token_fresh", _aret(False))
-    monkeypatch.setattr(background_analysis, "fetch_threads_posts_and_insights", _spy_posts)
-    conn = make_threads_connection(
-        db, user, processing_status="processing", processing_stage="fetching_posts",
-    )
-
-    await connectors.run_threads_background_analysis(user.id, conn.id, skip_profile_fetch=True)
-
-    row = _reload(db, conn.id)
-    assert row.processing_status == "error"
-    assert row.processing_stage is None
-    assert "reconnect" in row.processing_error.lower()
-    assert row.processing_error_code == "threads_token_expired"
-    assert calls["posts"] == 0
 
 
 async def test_threads_unexpected_error_rolls_back_and_truncates(db, user, monkeypatch):
@@ -840,24 +859,21 @@ async def test_bluesky_reply_failure_marks_the_preserved_cache_stale(
     assert row.replies_fetched_count is None
 
 
-async def test_bluesky_connect_completes(db, user, monkeypatch):
+async def test_bluesky_voice_call_holds_no_transaction(db, user, monkeypatch):
     import app.services.bluesky.analysis as analysis
 
-    feed = [
-        {"id": "o1", "text": "original", "is_repost": False, "is_reply": False}
-    ]
+    feed = [{"id": "o1", "text": "original", "is_repost": False, "is_reply": False}]
     _patch_bluesky(monkeypatch, posts=feed)
+    seen = _watch_transaction(monkeypatch, analysis)
     conn = make_bluesky_connection(
-        db,
-        user,
-        processing_status="processing",
-        processing_stage="fetching_posts",
+        db, user, processing_status="processing", processing_stage="fetching_posts",
     )
 
     await analysis.run_bluesky_background_analysis(user.id, conn.id)
 
+    assert seen["open"] is False
     row = _reload(db, conn.id)
-    assert row.processing_status == "completed"
+    assert (row.processing_status, row.enriched_bio, row.last_posts) == ("completed", "enriched", feed)
     assert row.new_posts_trained is None
 
 
