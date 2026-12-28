@@ -6195,6 +6195,18 @@
             "description": "The videos the clip follows: `{kind, id, seconds}` (an `@slug` item's too).",
             "title": "Reference Videos"
           },
+          "reference_videos_credits": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0 when this server's own AI keys make it; when its AI goes through a linked Postory Cloud account, what that account spends on it.",
+            "title": "Reference Videos Credits"
+          },
           "resolution": {
             "anyOf": [
               {
@@ -9974,7 +9986,7 @@
                 "type": "null"
               }
             ],
-            "description": "Each account's own post settings, as the composer's settings panel sets them: `{connection_id: {field: value}}`, each key an account of this post, each value fields of that account's network settings (`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as YouTube's `title`, `privacy_status` and `made_for_kids` or TikTok's `privacy_level`, must be set before the post is scheduled or published). Only the fields sent change; `null` clears one back to its default. A cover field (`thumbnail_media_id`) takes the `id` of a JPEG or PNG in your media library (`GET /media-library?type=image`; `POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the account's own choices: `account_choices` of `GET /platforms/{platform}/rules?connection_id=\u2026` (`POST /accounts/{connection_id}/choices/{field}` makes one). For its account it wins over `post_type`, `topic_tag`, `community_id` and `share_with_followers`. Refused, nothing saved: `422 invalid_argument` (not an account of the post, or not a setting of its network: `settings` lists them), `422 network_settings_invalid` (`platform`, `errors` `[{field, code}]`), `422 cover_unavailable`, `cover_unsupported_type` or `cover_too_large`. A field marked `x-postory-remembered` (TikTok's audience and interactions), left out, takes the account's last choice. Answers show each account's `network_settings` that differ from the defaults.",
+            "description": "Each account's own post settings, as the composer's settings panel sets them: `{connection_id: {field: value}}`, each key an account of this post, each value fields of that account's network settings (`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as YouTube's `title`, `privacy_status` and `made_for_kids` or TikTok's `privacy_level`, must be set before the post is scheduled or published). Only the fields sent change; `null` clears one back to its default. A cover field (`thumbnail_media_id`, a video's cover, where a network's `settings_schema` has it) takes the `id` of an image in your media library, a type its network takes (never a GIF; `GET /media-library?type=image`; `POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the account's own choices: `account_choices` of `GET /platforms/{platform}/rules?connection_id=\u2026` (`POST /accounts/{connection_id}/choices/{field}` makes one). For its account it wins over `post_type`, `topic_tag`, `community_id` and `share_with_followers`. Refused, nothing saved: `422 invalid_argument` (not an account of the post, or not a setting of its network: `settings` lists them), `422 network_settings_invalid` (`platform`, `errors` `[{field, code}]`), `422 cover_unavailable`, `cover_unsupported_type` or `cover_too_large`. A field marked `x-postory-remembered` (TikTok's audience and interactions), left out, takes the account's last choice. Answers show each account's `network_settings` that differ from the defaults.",
             "title": "Network Settings"
           },
           "parts": {
@@ -11026,7 +11038,7 @@
                   "format": "uuid",
                   "type": "string"
                 },
-                "maxItems": 5,
+                "maxItems": 10,
                 "type": "array"
               },
               {
@@ -11919,6 +11931,18 @@
               }
             ],
             "title": "Drafts"
+          },
+          "drafts_not_queued": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only when `items` is empty and `include=drafts` was not asked: true when these accounts have drafts that are not scheduled (`GET /drafts` lists them).",
+            "title": "Drafts Not Queued"
           },
           "drafts_outside_range": {
             "anyOf": [
@@ -15613,7 +15637,7 @@
                   "maxLength": 36,
                   "type": "string"
                 },
-                "maxItems": 5,
+                "maxItems": 10,
                 "type": "array"
               },
               {
@@ -15834,6 +15858,18 @@
               }
             ],
             "title": "Aspect"
+          },
+          "card_session_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Session Id"
           },
           "continue_video": {
             "anyOf": [
@@ -24240,6 +24276,20 @@
       "NetworkDescriptor": {
         "description": "One network: how it counts, its limits, media, capabilities and settings schema.",
         "properties": {
+          "auth_variants": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auth Variants"
+          },
           "auto_post_types": {
             "items": {
               "$ref": "#/components/schemas/AutoPostType"
@@ -24524,6 +24574,20 @@
               }
             ],
             "title": "Audio Mimes"
+          },
+          "cover_mimes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Mimes"
           },
           "image_mimes": {
             "anyOf": [
@@ -27065,7 +27129,7 @@
                 "type": "null"
               }
             ],
-            "description": "Each account's own post settings, as the composer's settings panel sets them: `{connection_id: {field: value}}`, each key an account of this post, each value fields of that account's network settings (`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as YouTube's `title`, `privacy_status` and `made_for_kids` or TikTok's `privacy_level`, must be set before the post is scheduled or published). Only the fields sent change; `null` clears one back to its default. A cover field (`thumbnail_media_id`) takes the `id` of a JPEG or PNG in your media library (`GET /media-library?type=image`; `POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the account's own choices: `account_choices` of `GET /platforms/{platform}/rules?connection_id=\u2026` (`POST /accounts/{connection_id}/choices/{field}` makes one). For its account it wins over `post_type`, `topic_tag`, `community_id` and `share_with_followers`. Refused, nothing saved: `422 invalid_argument` (not an account of the post, or not a setting of its network: `settings` lists them), `422 network_settings_invalid` (`platform`, `errors` `[{field, code}]`), `422 cover_unavailable`, `cover_unsupported_type` or `cover_too_large`. A field marked `x-postory-remembered` (TikTok's audience and interactions), left out, takes the account's last choice. Answers show each account's `network_settings` that differ from the defaults.",
+            "description": "Each account's own post settings, as the composer's settings panel sets them: `{connection_id: {field: value}}`, each key an account of this post, each value fields of that account's network settings (`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as YouTube's `title`, `privacy_status` and `made_for_kids` or TikTok's `privacy_level`, must be set before the post is scheduled or published). Only the fields sent change; `null` clears one back to its default. A cover field (`thumbnail_media_id`, a video's cover, where a network's `settings_schema` has it) takes the `id` of an image in your media library, a type its network takes (never a GIF; `GET /media-library?type=image`; `POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the account's own choices: `account_choices` of `GET /platforms/{platform}/rules?connection_id=\u2026` (`POST /accounts/{connection_id}/choices/{field}` makes one). For its account it wins over `post_type`, `topic_tag`, `community_id` and `share_with_followers`. Refused, nothing saved: `422 invalid_argument` (not an account of the post, or not a setting of its network: `settings` lists them), `422 network_settings_invalid` (`platform`, `errors` `[{field, code}]`), `422 cover_unavailable`, `cover_unsupported_type` or `cover_too_large`. A field marked `x-postory-remembered` (TikTok's audience and interactions), left out, takes the account's last choice. Answers show each account's `network_settings` that differ from the defaults.",
             "title": "Network Settings"
           },
           "parts": {
@@ -30553,6 +30617,16 @@
             "title": "Elements",
             "type": "array"
           },
+          "end_frame": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VideoFrameRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "model": {
             "maxLength": 80,
             "title": "Model",
@@ -30587,6 +30661,16 @@
             "maxItems": 5,
             "title": "Reference Videos",
             "type": "array"
+          },
+          "start_frame": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VideoFrameRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -33822,7 +33906,7 @@
                   "format": "uuid",
                   "type": "string"
                 },
-                "maxItems": 5,
+                "maxItems": 10,
                 "type": "array"
               },
               {
@@ -40178,7 +40262,7 @@
                 "type": "null"
               }
             ],
-            "description": "Each account's own post settings, as the composer's settings panel sets them: `{connection_id: {field: value}}`, each key an account of this post, each value fields of that account's network settings (`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as YouTube's `title`, `privacy_status` and `made_for_kids` or TikTok's `privacy_level`, must be set before the post is scheduled or published). Only the fields sent change; `null` clears one back to its default. A cover field (`thumbnail_media_id`) takes the `id` of a JPEG or PNG in your media library (`GET /media-library?type=image`; `POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the account's own choices: `account_choices` of `GET /platforms/{platform}/rules?connection_id=\u2026` (`POST /accounts/{connection_id}/choices/{field}` makes one). For its account it wins over `post_type`, `topic_tag`, `community_id` and `share_with_followers`. Refused, nothing saved: `422 invalid_argument` (not an account of the post, or not a setting of its network: `settings` lists them), `422 network_settings_invalid` (`platform`, `errors` `[{field, code}]`), `422 cover_unavailable`, `cover_unsupported_type` or `cover_too_large`. A field marked `x-postory-remembered` (TikTok's audience and interactions), left out, takes the account's last choice. Answers show each account's `network_settings` that differ from the defaults.",
+            "description": "Each account's own post settings, as the composer's settings panel sets them: `{connection_id: {field: value}}`, each key an account of this post, each value fields of that account's network settings (`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as YouTube's `title`, `privacy_status` and `made_for_kids` or TikTok's `privacy_level`, must be set before the post is scheduled or published). Only the fields sent change; `null` clears one back to its default. A cover field (`thumbnail_media_id`, a video's cover, where a network's `settings_schema` has it) takes the `id` of an image in your media library, a type its network takes (never a GIF; `GET /media-library?type=image`; `POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the account's own choices: `account_choices` of `GET /platforms/{platform}/rules?connection_id=\u2026` (`POST /accounts/{connection_id}/choices/{field}` makes one). For its account it wins over `post_type`, `topic_tag`, `community_id` and `share_with_followers`. Refused, nothing saved: `422 invalid_argument` (not an account of the post, or not a setting of its network: `settings` lists them), `422 network_settings_invalid` (`platform`, `errors` `[{field, code}]`), `422 cover_unavailable`, `cover_unsupported_type` or `cover_too_large`. A field marked `x-postory-remembered` (TikTok's audience and interactions), left out, takes the account's last choice. Answers show each account's `network_settings` that differ from the defaults.",
             "title": "Network Settings"
           },
           "parts": {
@@ -42857,6 +42941,18 @@
             "description": "The videos the clip follows: `{kind, id, seconds}` (an `@slug` item's too).",
             "title": "Reference Videos"
           },
+          "reference_videos_credits": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0 when this server's own AI keys make it; when its AI goes through a linked Postory Cloud account, what that account spends on it.",
+            "title": "Reference Videos Credits"
+          },
           "resolution": {
             "anyOf": [
               {
@@ -43453,11 +43549,6 @@
             "title": "Is Admin",
             "type": "boolean"
           },
-          "is_app_reviewer": {
-            "default": false,
-            "title": "Is App Reviewer",
-            "type": "boolean"
-          },
           "is_email_verified": {
             "title": "Is Email Verified",
             "type": "boolean"
@@ -43917,6 +44008,18 @@
             ],
             "description": "The videos the clip follows: `{kind, id, seconds}` (an `@slug` item's too).",
             "title": "Reference Videos"
+          },
+          "reference_videos_credits": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0 when this server's own AI keys make it; when its AI goes through a linked Postory Cloud account, what that account spends on it.",
+            "title": "Reference Videos Credits"
           },
           "resolution": {
             "anyOf": [
@@ -44439,6 +44542,17 @@
               }
             ],
             "title": "Seconds"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
           }
         },
         "required": [
@@ -44730,6 +44844,17 @@
               }
             ],
             "title": "Start"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
           },
           "width": {
             "anyOf": [
@@ -46206,6 +46331,16 @@
             "title": "Elements",
             "type": "array"
           },
+          "end_frame": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VideoFrameRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reference_audios": {
             "items": {
               "$ref": "#/components/schemas/VideoAudioRef"
@@ -46229,6 +46364,16 @@
             "maxItems": 5,
             "title": "Reference Videos",
             "type": "array"
+          },
+          "start_frame": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VideoFrameRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "title": "VideoReferenceSet",
@@ -79811,8 +79956,29 @@
     },
     "/api/v1/tool-connectors": {
       "get": {
-        "description": "The user's tool connectors (outside services whose tools Postory's own\nchat uses for posts) with their tools and policies, and the `catalog` of\nservices that can be connected. No token or tool description is answered.\nFree.",
+        "description": "The user's tool connectors (outside services whose tools Postory's own\nchat uses for posts) with their `tool_counts`, and the `catalog` of services\nthat can be connected; `connection_id` adds that one's `tools` and policies.\nNo token or tool description is answered. Free.",
         "operationId": "get_tool_connectors_api_v1_tool_connectors_get",
+        "parameters": [
+          {
+            "description": "One connection alone, with its `tools` and their policies.",
+            "in": "query",
+            "name": "connection_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 36,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One connection alone, with its `tools` and their policies.",
+              "title": "Connection Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -79845,6 +80011,16 @@
               "application/problem+json": {}
             },
             "description": "The key lacks the scope, or access is paused"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or not this user's"
           },
           "422": {
             "content": {
@@ -82100,7 +82276,7 @@
     },
     "/api/videos/generate": {
       "post": {
-        "description": "Start one generation, or ``variants`` of them (or answer the ones this idempotency key made). A chat offer\ncard's Generate sends its ``offer_id``, which is the key when none is given (one take: a chat asks for more\nby more cards).",
+        "description": "Start one generation, or ``variants`` of them (or answer the ones this idempotency key made). A chat offer\ncard's Generate sends its ``offer_id``, which is the key when none is given (one take: a chat asks for more\nby more cards). A made video's Edit names its chat (``card_session_id``): the new take's card goes to its end.",
         "operationId": "generate_video_api_videos_generate_post",
         "parameters": [
           {

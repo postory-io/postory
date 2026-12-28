@@ -398,7 +398,7 @@ function MediaTile({ item, catalogue, checked, selecting, busy, actions, addingE
   const [clipPlaying, setClipPlaying] = useState(false);
   const { photo, card } = item;
   const name = fileName(photo, formatMessage);
-    const edit = editOf(item, actions, catalogue);
+    const edit = editOf(item, actions);
   const writePost = writePostOf(item, actions, intl);
   // Recreate in 1080p on a clip below it: its card goes to the chat's end.
   const [upscaling, setUpscaling] = useState(false);
@@ -552,15 +552,15 @@ function MediaTile({ item, catalogue, checked, selecting, busy, actions, addingE
   );
 }
 
-/** Edit as its card's Edit does: a drawn image or made clip set up again in the composer; a sent photo to change. Cut clips have none. */
-function editOf(item: ChatMediaItem, actions: StudioMediaActions | undefined, catalogue: VideoCatalogue): (() => void) | null {
+/** Edit as its card's Edit does: a drawn image set up again in the composer, a made clip's card opened again in the chat; a sent photo to change. Cut clips have none. */
+function editOf(item: ChatMediaItem, actions: StudioMediaActions | undefined): (() => void) | null {
   if (!actions) return null;
   const { card, photo, origin } = item;
   if (photo.video) {
     const video = card?.video;
     if (origin !== "ai" || !video || !actions.video?.edit) return null;
     const editVideo = actions.video.edit;
-    return () => void editVideo(video, catalogue);
+    return () => editVideo(video);
   }
   if (card) return () => actions.image.edit(card);
   return () => actions.compose({ source: "result_edit", editing: true, photos: [{ kind: "chat_photo", photo }] });
@@ -594,7 +594,7 @@ function MediaViewer({ item, items, busy, actions, catalogue, onNavigate, onClos
   const onDelete = actions ? async (photo: ChatPhoto) => { await actions.remove(photo); await actions.reload(); } : undefined;
   const video = item.photo.video ? item.card?.video : null;
   if (video) {
-    const edit = item.origin === "ai" && actions?.video?.edit ? async () => { await actions.video?.edit?.(video, catalogue); } : undefined;
+    const edit = item.origin === "ai" && actions?.video?.edit ? () => actions.video?.edit?.(video) : undefined;
     return (
       <VideoViewerDialog
         video={video}

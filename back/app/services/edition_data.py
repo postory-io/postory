@@ -14,8 +14,8 @@ ADDRESS_COLUMN_ERASURE: dict[tuple[str, str], tuple[str, str]] = {}
 FORGET_PLATFORM_DATA: tuple[str, ...] = ()
 
 
-def media_keys(db: Session, user_id) -> list[str]:
-    """Storage keys of the user's files that only these tables name."""
+def prepare_purge(db: Session, user_id) -> list[str]:
+    """Prepare for deletion before child rows go, returning any extra storage keys."""
     return []
 
 

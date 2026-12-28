@@ -111,7 +111,7 @@ const imported = (file, spec) => (spec.startsWith("@/") ? aliased(FRONT, spec.sl
 /** A client component, or a file that asks for the browser's text: drawn by client components, whoever imports it. */
 const isClientFile = (file) => {
   const source = readFileSync(file, "utf8");
-  return /^\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/.*\n\s*)*["']use client["']/.test(source) || /\buseSiteText\(/.test(source);
+  return /^(?:\s|\/\*(?:[^*]|\*(?!\/))*\*\/|\/\/[^\n]*\n)*["']use client["']/.test(source) || /\buseSiteText\(/.test(source);
 };
 
 /** The plain files those import, through others too: a `t(…)` in one runs in the browser (the price list's FAQ was

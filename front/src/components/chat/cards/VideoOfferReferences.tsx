@@ -12,6 +12,7 @@ import { AudioTileFace, AudioTilePlay } from "@/components/media/audio";
 import { referencePickRefusal } from "@/components/media/mediaAiEdit";
 import { MediaLibraryDialog } from "@/components/media/MediaLibraryDialog";
 import { AttachMenu, Captioned, THUMB, THUMB_REMOVE } from "@/components/media/promptBar";
+import { MediaViewerDialog, type ViewerItem } from "@/components/media/MediaViewer";
 import { ReferenceFace } from "@/components/media/ReferenceFace";
 import type { AiVideoReference } from "@/components/media/useAiVideoForm";
 import { useElements } from "@/hooks/useElements";
@@ -21,21 +22,27 @@ import { cn } from "@/lib/utils";
 import type { AiVideoModel } from "@/services/aiVideos";
 import { uploadLibraryFile, type MediaAsset } from "@/services/mediaLibrary";
 import type { Element } from "@/types/elements";
+import type { ChatVideoCard } from "@/types/session";
 
 import { addElement, dropTiles, refTiles, type OfferRefs, type OfferRefTile } from "./videoOfferRefs";
 
 /**
- * A checked offer's references in its Edit ("…"):
- * each element or file a tile with its ×, and one "+" — the device, Media, the
- * user's elements. A character comes with its own voice, as a video naming it does. `onPicking`: a menu or window of
- * it is open, so the prompt waits for the choice.
+ * What a checked offer is made from ("…"):
+ * the clip it follows, its photos, elements and voices, each
+ * a tile that opens large (a sound plays in place), with its × while the card can start, and one "+" — the device,
+ * Media, the user's elements. A character comes with its own voice, as a video naming it does. `onPicking`: a menu or
+ * window of it is open, so the prompt waits for the choice.
  */
-export function VideoOfferReferences({ refs, onChange, model, continued, disabled, onPicking }: {
+export function VideoOfferReferences({ refs, used, onChange, model, continued, editable, disabled, onPicking }: {
   refs: OfferRefs;
+  /** Those the model takes: the rest are shown faded (a line under the settings says why). */
+  used: OfferRefs;
   onChange: (refs: OfferRefs) => void;
-  model: AiVideoModel;
-  /** The clip a continuation carries on: never taken off here. */
-  continued: string | null;
+  model: AiVideoModel | null;
+  /** The clip a continuation carries on: shown first, never taken off here. */
+  continued: ChatVideoCard["continueVideo"];
+  /** The card can start: its files come off and new ones go in; else they are only shown. */
+  editable: boolean;
   disabled: boolean;
   onPicking: (open: boolean) => void;
 }) {
@@ -44,7 +51,20 @@ export function VideoOfferReferences({ refs, onChange, model, continued, disable
   const [open, setOpen] = useState<"elements" | "library" | null>(null);
   const [uploading, setUploading] = useState<{ key: string; name: string }[]>([]);
   const elements = useElements();
-  const tiles = refTiles(refs, continued);
+  const tiles = refTiles(refs, continued?.id);
+  const usedKeys = new Set(refTiles(used, continued?.id).map((t) => t.key));
+  // A clip that starts or ends on a photo takes no references: none is offered until that photo is off.
+  const adds = editable && !!model && !refs.start && !refs.end
+    && (model.takes_reference_photos || model.takes_reference_audio || model.takes_reference_video);
+  const [viewing, setViewing] = useState<string | null>(null);
+  const groupRef = useRef<HTMLDivElement>(null);
+  // The × that went away with its tile hands focus to the "+", or to the row.
+  const handOn = useRef(false);
+  useEffect(() => {
+    if (!handOn.current) return;
+    handOn.current = false;
+    (groupRef.current?.querySelector<HTMLElement>('[data-testid="video-confirm-reference-add"]') ?? groupRef.current)?.focus();
+  }, [refs]);
   // An upload ends after other changes: each change is made on the references as they are then.
   const latest = useRef(refs);
   useEffect(() => { latest.current = refs; }, [refs]);
@@ -52,7 +72,7 @@ export function VideoOfferReferences({ refs, onChange, model, continued, disable
   const drop = (key: string) => set(dropTiles(latest.current, refTiles(latest.current).filter((t) => t.key === key)));
   const show = (next: typeof open) => { setOpen(next); onPicking(next !== null); };
 
-  const tooMany = (dropped: number) => toast.warning(intl.formatMessage(
+  const tooMany = (dropped: number) => model && toast.warning(intl.formatMessage(
     { id: "ai_video.attach_too_many", defaultMessage: "{dropped, plural, one {# file wasn't added} other {# files weren't added}}: {model} takes no more." },
     { dropped, model: model.label },
   ));
@@ -63,6 +83,7 @@ export function VideoOfferReferences({ refs, onChange, model, continued, disable
       drop(tile.key);
       return true;
     }
+    if (!model) return false;
     const own = addElement(latest.current, item, model);
     if (!own.added) {
       if (own.left) tooMany(own.left);
@@ -80,6 +101,7 @@ export function VideoOfferReferences({ refs, onChange, model, continued, disable
 
   /** A file of the user's own, from Media: refused in the same words as the Generate video window. */
   const refuse = (now: OfferRefs, picked: MediaAsset[], next: MediaAsset): string | null => {
+    if (!model) return null;
     const many = intl.formatMessage(
       { id: "ai_video.attach_too_many", defaultMessage: "{dropped, plural, one {# file wasn't added} other {# files weren't added}}: {model} takes no more." },
       { dropped: 1, model: model.label },
@@ -92,7 +114,7 @@ export function VideoOfferReferences({ refs, onChange, model, continued, disable
         { model: model.label, kind },
       );
     if (kind === "video") {
-      const held: AiVideoReference[] = now.videos.map((v) => ({ id: v.id, url: null, seconds: v.seconds }));
+      const held: AiVideoReference[] = now.videos.map((v) => ({ id: v.id, url: v.url ?? null, seconds: v.seconds }));
       return held.length + same.length >= model.max_reference_videos ? many : referencePickRefusal(next, model, intl, held, same);
     }
     if (kind === "audio") {
@@ -110,10 +132,10 @@ export function VideoOfferReferences({ refs, onChange, model, continued, disable
       if (refusal) {
         toast.warning(refusal);
       } else if (asset.media_type === "video") {
-        set({ ...now, videos: [...now.videos, { kind: "library", id: asset.id, seconds: asset.duration_seconds ?? null }] });
+        set({ ...now, videos: [...now.videos, { kind: "library", id: asset.id, seconds: asset.duration_seconds ?? null, url: asset.url }] });
       } else if (asset.media_type === "audio") {
         const { id, name, seconds } = assetAudio(asset);
-        set({ ...now, audios: [...now.audios, { kind: "library", id, name, seconds }] });
+        set({ ...now, audios: [...now.audios, { kind: "library", id, name, seconds, url: asset.url }] });
       } else if (!now.photos.some((p) => p.id === asset.id)) {
         set({ ...now, photos: [...now.photos, { kind: "library", id: asset.id, n: null, url: asset.url }] });
       }
@@ -135,9 +157,19 @@ export function VideoOfferReferences({ refs, onChange, model, continued, disable
 
   const nameOf = (tile: OfferRefTile) => {
     if (tile.element) return tile.element.name;
+    if (tile.frame) {
+      const [frame] = tile.photos;
+      const photo = frame?.n
+        ? intl.formatMessage({ id: "chat.attach.photo_n", defaultMessage: "Photo {n}" }, { n: frame.n })
+        : intl.formatMessage({ id: "chat.attach.photo", defaultMessage: "Photo" });
+      return tile.frame === "start"
+        ? intl.formatMessage({ id: "ai_video.chat.starts_from", defaultMessage: "Starts from {photo}" }, { photo })
+        : intl.formatMessage({ id: "ai_video.chat.ends_on", defaultMessage: "Ends on {photo}" }, { photo });
+    }
     if (tile.audios[0]) return tile.audios[0].n
       ? intl.formatMessage({ id: "ai_video.confirm.audio_n", defaultMessage: "Audio {n}" }, { n: tile.audios[0].n })
       : tile.audios[0].name ?? intl.formatMessage({ id: "ai_video.reference_audio_tile", defaultMessage: "Audio" });
+    if (tile.videos[0]?.n) return intl.formatMessage({ id: "ai_video.chat.video_n", defaultMessage: "Video {n}" }, { n: tile.videos[0].n });
     if (tile.videos[0]) return intl.formatMessage({ id: "ai_video.reference_tile", defaultMessage: "Reference video" });
     return tile.photos[0]?.n
       ? intl.formatMessage({ id: "chat.attach.photo_n", defaultMessage: "Photo {n}" }, { n: tile.photos[0].n })
@@ -145,32 +177,64 @@ export function VideoOfferReferences({ refs, onChange, model, continued, disable
   };
   const label = intl.formatMessage({ id: "ai_video.confirm.references_label", defaultMessage: "References" });
   const accept = [
-    ...(model.takes_reference_photos ? ALLOWED_IMAGE_TYPES : []), ...(model.takes_reference_video ? ALLOWED_VIDEO_TYPES : []),
-    ...(model.takes_reference_audio ? MODEL_AUDIO_TYPES : []),
+    ...(model?.takes_reference_photos ? ALLOWED_IMAGE_TYPES : []), ...(model?.takes_reference_video ? ALLOWED_VIDEO_TYPES : []),
+    ...(model?.takes_reference_audio ? MODEL_AUDIO_TYPES : []),
   ];
   const chosen = elements.items.filter((item) => refs.elements.some((e) => e.slug === item.slug)).map((item) => item.id);
 
+  const continuedName = continued?.n
+    ? intl.formatMessage({ id: "ai_video.confirm.continues", defaultMessage: "Continues Video {n}" }, { n: continued.n })
+    : intl.formatMessage({ id: "ai_video.confirm.continues_clip", defaultMessage: "Continues a video" });
+  // Every photo and clip of the row, in its order: a tile opens on its own first one, the arrows go on to the rest.
+  const files: ViewerItem[] = [
+    ...(continued?.url ? [{ key: "continued", url: continued.url, video: true, alt: continuedName }] : []),
+    ...tiles.flatMap((tile) => [
+      ...tile.photos.flatMap((f) => (f.url ? [{ key: `${tile.key}/${f.id}`, url: f.url, alt: nameOf(tile) }] : [])),
+      ...tile.videos.flatMap((f) => (f.url ? [{ key: `${tile.key}/${f.id}`, url: f.url, video: true, alt: nameOf(tile) }] : [])),
+    ]),
+  ];
+  const shownAt = files.findIndex((f) => f.key === viewing);
+  const opener = (key: string | undefined, name: string) => key && (
+    <button
+      type="button" className="absolute inset-0 cursor-zoom-in rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" data-testid="video-confirm-reference-open"
+      aria-label={intl.formatMessage({ id: "shared_chat.open_media", defaultMessage: "Open {name}" }, { name })}
+      onClick={() => setViewing(key)}
+    />
+  );
+  if (!tiles.length && !continued && !adds && !uploading.length) return null;
+
   return (
-    <div data-testid="video-confirm-references-edit">
+    <div data-testid="video-confirm-references-row">
       <h3 className="mb-1.5 text-xs text-dim">{label}</h3>
-      <div className="flex flex-wrap items-start gap-2.5" role="group" aria-label={label}>
+      <div ref={groupRef} tabIndex={-1} className="flex flex-wrap items-start gap-2.5 outline-none" role="group" aria-label={label}>
+        {continued && (
+          <Captioned caption={continuedName}>
+            <span className={THUMB} data-testid="video-confirm-continues">
+              <ReferenceFace reference={{ id: continued.id, url: continued.url ?? null, seconds: null }} caption={continuedName} still />
+              {opener(continued.url ? "continued" : undefined, continuedName)}
+            </span>
+          </Captioned>
+        )}
         {tiles.map((tile) => {
           const name = nameOf(tile);
           const count = tile.photos.length + tile.videos.length;
           return (
             <Captioned key={tile.key} caption={name}>
-              <span className={THUMB} data-testid="video-confirm-reference" data-key={tile.key}>
-                <TileFace tile={tile} name={name} elements={elements.items} />
+              <span className={THUMB} data-testid="video-confirm-reference" data-key={tile.key} data-used={usedKeys.has(tile.key)}>
+                <TileFace tile={tile} name={name} elements={elements.items} faded={!usedKeys.has(tile.key)} />
+                {opener(files.find((f) => f.key.startsWith(`${tile.key}/`))?.key, name)}
                 {count > 1 && (
                   <span className="pointer-events-none absolute bottom-1 left-1 rounded-[4px] bg-background/90 px-1 font-mono text-[10px] leading-4 text-ink" aria-hidden>{count}</span>
                 )}
-                <button
-                  type="button" disabled={disabled} className={cn(THUMB_REMOVE, "opacity-100")} data-testid="video-confirm-reference-remove"
-                  aria-label={intl.formatMessage({ id: "ai_video.photo_remove", defaultMessage: "Remove {photo}" }, { photo: name })}
-                  onClick={() => drop(tile.key)}
-                >
-                  <X className="size-3" aria-hidden />
-                </button>
+                {editable && (
+                  <button
+                    type="button" disabled={disabled} className={cn(THUMB_REMOVE, "opacity-100")} data-testid="video-confirm-reference-remove"
+                    aria-label={intl.formatMessage({ id: "ai_video.photo_remove", defaultMessage: "Remove {photo}" }, { photo: name })}
+                    onClick={() => { handOn.current = true; drop(tile.key); }}
+                  >
+                    <X className="size-3" aria-hidden />
+                  </button>
+                )}
               </span>
             </Captioned>
           );
@@ -182,7 +246,7 @@ export function VideoOfferReferences({ refs, onChange, model, continued, disable
             </span>
           </Captioned>
         ))}
-        <Captioned caption={intl.formatMessage({ id: "ai_video.attach_caption", defaultMessage: "Add" })}>
+        {adds && <Captioned caption={intl.formatMessage({ id: "ai_video.attach_caption", defaultMessage: "Add" })}>
           <AttachMenu
             label={intl.formatMessage({ id: "ai_video.confirm.reference_add", defaultMessage: "Add a reference" })}
             disabled={disabled}
@@ -194,7 +258,7 @@ export function VideoOfferReferences({ refs, onChange, model, continued, disable
             }]}
             testIds={{ trigger: "video-confirm-reference-add", device: "video-confirm-reference-device", library: "video-confirm-reference-library" }}
           />
-        </Captioned>
+        </Captioned>}
       </div>
       <input
         ref={fileRef} type="file" multiple hidden accept={accept.join(",")} data-testid="video-confirm-reference-input" tabIndex={-1} aria-hidden
@@ -215,25 +279,31 @@ export function VideoOfferReferences({ refs, onChange, model, continued, disable
           refusePick={(picked, next) => refuse(refs, picked, next)} onPicked={addAssets}
         />
       )}
+      <MediaViewerDialog
+        open={shownAt >= 0} onOpenChange={(next) => { if (!next) setViewing(null); }}
+        title={files[shownAt]?.alt ?? label} description={label} items={files} index={Math.max(shownAt, 0)}
+        onIndexChange={(at) => setViewing(files[at]?.key ?? null)} autoPlay
+      />
     </div>
   );
 }
 
-/** A tile's face: its first photo, its sound (played here when an element holds its file), or a clip. */
-function TileFace({ tile, name, elements }: { tile: OfferRefTile; name: string; elements: Element[] }) {
+/** A tile's face: its first photo, its sound (played here), or its clip's first frame. Faded alone: its buttons still work. */
+function TileFace({ tile, name, elements, faded }: { tile: OfferRefTile; name: string; elements: Element[]; faded: boolean }) {
+  const fade = faded ? "opacity-40" : undefined;
   const [photo] = tile.photos;
   if (photo) {
     // eslint-disable-next-line @next/next/no-img-element -- a stored photo, shown as it is
-    return photo.url ? <img src={photo.url} alt={name} className="size-full object-cover" /> : <span className="sr-only">{name}</span>;
+    return photo.url ? <img src={photo.url} alt={name} className={cn("size-full object-cover", fade)} /> : <span className="sr-only">{name}</span>;
   }
   const [audio] = tile.audios;
   if (audio) {
-    const url = elements.flatMap((e) => e.images).find((f) => f.assetId === audio.id)?.url;
+    const url = audio.url ?? elements.flatMap((e) => e.images).find((f) => f.assetId === audio.id)?.url;
     return (
       <>
-        <AudioTileFace name={name} durationSeconds={audio.seconds} size="strip" />
+        <AudioTileFace name={name} durationSeconds={audio.seconds} size="strip" className={fade} />
         {url && (
-          <span className="pointer-events-none absolute inset-0 grid place-items-center pb-5">
+          <span className="pointer-events-none absolute left-1 top-1">
             <AudioTilePlay src={url} name={name} durationSeconds={audio.seconds} className="pointer-events-auto" />
           </span>
         )}
@@ -241,5 +311,5 @@ function TileFace({ tile, name, elements }: { tile: OfferRefTile; name: string; 
     );
   }
   const [video] = tile.videos;
-  return video ? <ReferenceFace reference={{ id: video.id, url: null, seconds: video.seconds }} caption={name} /> : null;
+  return video ? <span className={cn("absolute inset-0", fade)}><ReferenceFace reference={{ id: video.id, url: video.url ?? null, seconds: video.seconds }} caption={name} still /></span> : null;
 }

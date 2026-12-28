@@ -36,7 +36,7 @@ fi
 
 if [ "${YES:-}" != yes ]; then
   read -r -p "This replaces the database and files of this server with $from. Type yes (or run with YES=yes): " answer
-  [ "$answer" = yes ] || exit 1
+  [ "$answer" = yes ] || { echo "restore: not confirmed with yes; nothing was changed" >&2; exit 1; }
 fi
 [ -f .env ] || cp "$from/env" .env
 

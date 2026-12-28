@@ -4,7 +4,9 @@ Public since 2026-12-08, when Pinterest granted the app Standard access.
 One kind of post, the Pin: 1-5 images (2+ is a
 carousel Pin) or one video, never text alone. Its text is the Pin's description
 (500 characters); the board (no default), title and destination link are its
-settings (``PinterestSettings``). No parts and no first comment.
+settings (``PinterestSettings``), and a video Pin's cover: a library picture
+(``thumbnail_media_id``) or a frame (``video_cover_timestamp_ms``). No parts and
+no first comment.
 
 The numbers (read 2026-11-24): ``POST /v5/pins`` — description, ``alt_text``
 ≤ 500, ``title`` ≤ 100, ``link`` ≤ 2048, ``multiple_image_urls`` 2-5 items
@@ -54,6 +56,9 @@ class PinterestProvider(NetworkProvider):
         max_items_per_part=5, max_images=5, max_videos=1, max_gifs=0, mix_images_and_video=False,
         image_mimes=frozenset({"image/jpeg", "image/png", "image/webp"}),
         max_image_bytes=20 * MB, max_video_bytes=2 * GB, max_video_seconds=15 * 60, alt_text_max=500,
+        # A video Pin's cover: the v5 spec names JPEG and PNG for a cover (``cover_image_content_type``) and no
+        # type for ``cover_image_url``, so a WebP is not sent there on a guess.
+        cover_mimes=frozenset({"image/jpeg", "image/png"}),
     )
     # The channel refresh reads the account's Pins with their numbers (GET /pins
     # with pin_metrics) and its follower count (GET /user_account).
@@ -100,6 +105,7 @@ class PinterestProvider(NetworkProvider):
             db=db, user_id=req.user_id, text=req.text, connection_id=req.connection_id,
             post_id=req.post_id if req.is_first else None,
             board_id=settings.board_id, title=settings.title, link=settings.link,
+            cover_media_id=settings.thumbnail_media_id, cover_frame_ms=settings.video_cover_timestamp_ms,
             **req.media_kwargs(),
             **req.prepare_kwargs(),
         )

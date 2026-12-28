@@ -24,6 +24,12 @@ const CATALOGUE = {
   models: [
     model("bytedance/seedance-2.6", "Seedance 2.6", { 4: 50, 5: 60 }, { people_ok: false, takes_reference_photos: true, max_reference_photos: 9, takes_reference_audio: true, max_reference_audios: 3, max_reference_audio_seconds: 15 }),
     model("x-ai/grok-imagine-video-1.5-lite", "Grok Imagine Lite", { 4: 40, 6: 60, 8: 80 }),
+    model("alibaba/happywan", "HappyWan", { 4: 40, 5: 50 }, {
+      people_ok: false,  // not the way out of the refusals below: theirs is Grok Imagine Lite
+      takes_reference_photos: true, max_reference_photos: 9, takes_reference_audio: true, max_reference_audios: 5, max_reference_audio_seconds: 15,
+      takes_reference_video: true, max_reference_videos: 5, max_reference_seconds: 45,
+      reference_prices: { "480p": { "9:16": { "8": 60 } }, "720p": { "9:16": { "8": 120 } } },
+    }),
   ],
   default_model: "bytedance/seedance-2.6",
   people_model: "x-ai/grok-imagine-video-1.5-lite",
@@ -63,9 +69,10 @@ const dialogMounts = vi.hoisted(() => ({ n: 0 }));
 vi.mock("@/components/media/AiVideoDialog", async () => {
   const { useState } = await import("react");
   return {
-    AiVideoDialog: function AiVideoDialog({ open, prefill, onGenerated }: { open: boolean; onGenerated?: () => void; prefill: { model: string; references?: { kind?: string; id: string; seconds: number | null }[] } }) {
+    AiVideoDialog: function AiVideoDialog({ open, mode, prefill, onGenerated, onChange }: { open: boolean; mode?: string; onChange?: (next: unknown) => void; onGenerated?: () => void; prefill: { model: string; references?: { kind?: string; id: string; seconds: number | null }[] } }) {
       // Which mount this is: a remount loses the window's state (its made clip).
       const [mount] = useState(() => ++dialogMounts.n);
+      if (mode === "settings") return open ? <button type="button" data-testid="settings-pick-seedance" onClick={() => onChange?.({ model: "bytedance/seedance-2.6", choice: { aspect: "9:16", duration: 4, resolution: "720p", sound: true } })} /> : null;
       return open
         ? <div data-testid="video-dialog" data-mount={mount} data-references={JSON.stringify(prefill.references ?? [])}>{prefill.model}<button type="button" data-testid="video-dialog-made" onClick={() => onGenerated?.()} /></div>
         : null;
@@ -124,8 +131,8 @@ const generation = (status: string, over: Record<string, unknown> = {}) => ({
   id: "gen-1", status, error_code: null, price_credits: 100, credits_charged: 0, created_at: new Date().toISOString(), ...over,
 });
 
-async function mount(card: ActionCard, { readOnly = false, live = true } = {}) {
-  const actions: VideoCardActions = { sessionId: "sess-1", reload: vi.fn(), edit: vi.fn(async () => undefined), compose: vi.fn() };
+async function mount(card: ActionCard, { readOnly = false, live = true, editing = null as string | null } = {}) {
+  const actions: VideoCardActions = { sessionId: "sess-1", reload: vi.fn(), edit: vi.fn(), editing, closeEdit: vi.fn(), compose: vi.fn() };
   const tree = (c: ActionCard) => (
     <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
       <VideoOfferLine card={c} postIds={["sp1", "sp2"]} actions={readOnly ? undefined : actions} live={live} />
@@ -280,7 +287,6 @@ describe("VideoOfferLine", () => {
     fireEvent.click(screen.getByTestId("video-confirm-edit"));
     const box = screen.getByTestId("video-confirm-prompt-input") as HTMLTextAreaElement;
     expect(document.activeElement).toBe(box);
-    expect(screen.getByTestId("video-confirm-settings-open")).toBeTruthy();
     fireEvent.change(box, { target: { value: "Something else" } });
     fireEvent.click(screen.getByTestId("video-confirm-cancel"));
     expect(screen.getByTestId("video-offer-prompt").textContent).toBe("Slow push-in on the bowl");
@@ -297,8 +303,8 @@ describe("VideoOfferLine", () => {
     api.request.mockResolvedValue(generation("queued"));
     const logo = { kind: "chat_photo", id: "99999999-2222-3333-4444-555555555555", n: 1, url: "https://cdn.test/logo.png" };
     await mount(offer({ confirm: true, sent_prompt: "A cat surfs; the board carries the logo", start_frame: null, reference_photos: [logo] }));
-    expect(screen.getByAltText("Photo 1 in the video")).toBeTruthy();
-    expect(screen.queryByAltText("Starts from Photo 1")).toBeNull();
+    expect(tiles()).toEqual([`photo:${logo.id}`]);
+    expect(screen.getByAltText("Photo 1")).toBeTruthy();
     await act(async () => { fireEvent.click(screen.getByTestId("video-offer-generate")); });
     const [, init] = api.request.mock.calls[0] as [string, { body: Record<string, unknown> }];
     expect(init.body).toMatchObject({ prompt: "A cat surfs; the board carries the logo", reference_photos: [{ kind: "chat_photo", id: logo.id }] });
@@ -320,16 +326,15 @@ describe("VideoOfferLine", () => {
     });
   });
 
-  it("an element's photo is named by the element, counted against the model, and what is left out says why", async () => {
+  it("an element's photo is named by the element, and what is left out says why", async () => {
     const mo = { kind: "library", id: "aaaaaaaa-2222-3333-4444-555555555555", n: null, url: "https://cdn.test/mo.png" };
     await mount(offer({
       confirm: true, sent_prompt: "Mo, the character from reference photo 1, waves", start_frame: null, reference_photos: [mo],
       element_map: [{ slug: "mo", name: "Mo", category: "character", photos: [1], videos: [] }],
       left_out: [{ slug: "cafe", name: "Cafe", kind: "photo", count: 2, reason: "limit" }],
     }));
-    expect(screen.getByAltText("Mo in the video")).toBeTruthy();
-    expect(screen.getByTestId("video-confirm-reference-count").textContent).toBe("1 of 9 reference photos");
-    expect(screen.getByTestId("video-confirm-element-left-out").textContent)
+    expect(screen.getByAltText("Mo")).toBeTruthy();
+    expect(screen.getByTestId("video-confirm-left-out").textContent)
       .toBe("Seedance 2.6 takes at most 9 reference photos, so 2 of @cafe's photos are left out.");
   });
 
@@ -347,9 +352,11 @@ describe("VideoOfferLine", () => {
       ],
       left_out: [{ slug: "leo-voice", name: "Leo voice", kind: "audio", count: 1, reason: "unread" }],
     }));
-    expect(screen.getByTestId("video-confirm-audio").textContent).toBe("Music: Audio 2");
-    expect(screen.getByTestId("video-confirm-voice").textContent).toBe("Voice: Maya voice");
-    expect(screen.getByTestId("video-confirm-element-left-out").textContent)
+    expect(tiles()).toEqual(["audio:bbbbbbbb-2222-3333-4444-555555555555", "element:mo", "element:maya-voice"]);
+    const row = screen.getByTestId("video-confirm-references-row").textContent;
+    expect(row).toContain("Audio 2");
+    expect(row).toContain("Maya voice");
+    expect(screen.getByTestId("video-confirm-left-out").textContent)
       .toBe("@leo-voice's voice sample is still being read, so it is left out — try again in a minute.");
   });
 
@@ -366,12 +373,12 @@ describe("VideoOfferLine", () => {
     }));
     api.refit.mockResolvedValue("Mo speaks to the beat");
     const refit = refitClock();
-    fireEvent.click(screen.getByTestId("video-confirm-voice-remove"));
-    // The × opens Edit without the voice: the prompt stops naming it before Generate.
+    fireEvent.click(screen.getByLabelText("Remove Maya voice"));
+    // Off with one click, no Edit first: the prompt stops naming it before Generate.
     expect(tiles()).toEqual(["photo:aaaaaaaa-2222-3333-4444-555555555555", "audio:bbbbbbbb-2222-3333-4444-555555555555"]);
     expect((screen.getByTestId("video-offer-generate") as HTMLButtonElement).disabled).toBe(true);
     refit();
-    await waitFor(() => expect((screen.getByTestId("video-confirm-prompt-input") as HTMLTextAreaElement).value).toBe("Mo speaks to the beat"));
+    await waitFor(() => expect(screen.getByTestId("video-offer-prompt").textContent).toBe("Mo speaks to the beat"));
     await act(async () => { fireEvent.click(screen.getByTestId("video-offer-generate")); });
     const [, init] = api.request.mock.calls[0] as [string, { body: Record<string, unknown> }];
     expect(init.body.reference_audios).toEqual([{ kind: "chat_audio", id: "bbbbbbbb-2222-3333-4444-555555555555" }]);
@@ -417,13 +424,115 @@ describe("VideoOfferLine", () => {
     expect((screen.getByTestId("video-offer-generate") as HTMLButtonElement).disabled).toBe(false);
     expect(api.refit).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId("video-confirm-cancel"));
-    expect(screen.getByTestId("video-offer-frames").textContent).toContain("Shop");
+    expect(tiles()).toEqual(["element:shop"]);
   });
 
-  it("a clip that starts on a photo takes no references, so its Edit offers none", async () => {
-    await mount(offer({ confirm: true, sent_prompt: "It drifts" }));
+  /** A copy of a clip with the user's own hero, on a model that follows clips. */
+  const COPY = {
+    confirm: true, sent_prompt: "Follow reference video 1. Change only the woman: Ann.", start_frame: null, model: "alibaba/happywan",
+    duration_s: 4, price_credits: 120,
+    reference_photos: [{ kind: "library", id: "ann-photo", n: null, url: "https://cdn.test/ann.png" }],
+    reference_videos: [{ kind: "library", id: "clip", seconds: 4, n: null, url: "https://cdn.test/clip.mp4" }],
+    element_map: [{ slug: "ann", name: "Ann", category: "character", photos: [1], videos: [] }],
+  };
+
+  it("a part's card says which part its price is for; a whole video's says none", async () => {
+    await mount(offer({ ...COPY, series: { title: "Week 13", part: 1, of: 3 } }));
+    expect(screen.getByTestId("video-confirm-part").textContent).toBe("Part 1 of 3");
+    cleanup();
+    await mount(offer(COPY));
+    expect(screen.queryByTestId("video-confirm-part")).toBeNull();
+  });
+
+  it("the clip a copy follows is seen and opened; taken off, the card says it is no copy, its prompt and price follow", async () => {
+    api.request.mockResolvedValue(generation("queued"));
+    api.refit.mockResolvedValue("Ann answers a call at a desk");
+    await mount(offer(COPY));
+    expect(tiles()).toEqual(["video:clip", "element:ann"]);
+    expect(screen.getByLabelText("Reference video", { selector: "video" }).getAttribute("src")).toContain("https://cdn.test/clip.mp4");
+    fireEvent.click(screen.getByLabelText("Open Reference video"));
+    expect(screen.getByTestId("media-viewer")).toBeTruthy();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(screen.getByTestId("video-offer-generate").textContent).toContain("120");
+    expect(screen.getByTestId("video-confirm-clip-price").textContent).toMatch(/adds 40 credits\. .*up to 80 credits/);
+    const refit = refitClock();
+    fireEvent.click(screen.getByLabelText("Remove Reference video"));
+    expect(screen.queryByTestId("video-confirm-clip-price")).toBeNull();
+    expect(screen.getByTestId("video-confirm-not-a-copy")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByTestId("video-confirm-reference-add"));
+    expect(screen.getByTestId("video-offer-generate").textContent).toContain("80");
+    refit();
+    await waitFor(() => expect(screen.getByTestId("video-offer-prompt").textContent).toBe("Ann answers a call at a desk"));
+    await act(async () => { fireEvent.click(screen.getByTestId("video-offer-generate")); });
+    const [, init] = api.request.mock.calls[0] as [string, { body: Record<string, unknown> }];
+    expect(init.body).toMatchObject({ prompt: "Ann answers a call at a desk", reference_photos: [{ kind: "library", id: "ann-photo" }], offer_id: OFFER });
+    expect(init.body).not.toHaveProperty("reference_videos");
+    expect(init.body).not.toHaveProperty("card_session_id");
+  });
+
+  it("another model from the chip: what it can't take is faded, said and not sent, and the prompt is fitted to the rest", async () => {
+    api.request.mockResolvedValue(generation("queued"));
+    api.refit.mockResolvedValue("Ann answers a call");
+    await mount(offer(COPY));
+    const refit = refitClock();
+    fireEvent.click(screen.getByTestId("video-confirm-model"));
+    fireEvent.click(screen.getByTestId("settings-pick-seedance"));
+    expect(screen.getAllByTestId("video-confirm-reference").map((t) => t.dataset.used)).toEqual(["false", "true"]);
+    expect(screen.getByTestId("video-confirm-not-a-copy")).toBeTruthy(); // the one line about the clip
+    expect(screen.queryByTestId("video-confirm-left-out")).toBeNull();
+    refit();
+    await waitFor(() => expect(screen.getByTestId("video-offer-prompt").textContent).toBe("Ann answers a call"));
+    expect(api.refit.mock.calls[0][0]).toMatchObject({ model: "bytedance/seedance-2.6", before: { videos: [{ id: "clip" }] }, after: { videos: [] } });
+    await act(async () => { fireEvent.click(screen.getByTestId("video-offer-generate")); });
+    const [, init] = api.request.mock.calls[0] as [string, { body: Record<string, unknown> }];
+    expect(init.body).toMatchObject({ model: "bytedance/seedance-2.6" });
+    expect(init.body).not.toHaveProperty("reference_videos");
+  });
+
+  it("Done leaves the text box with the words written, the card's other changes kept", async () => {
+    await mount(offer(COPY));
     fireEvent.click(screen.getByTestId("video-confirm-edit"));
-    expect(screen.queryByTestId("video-confirm-references-edit")).toBeNull();
+    fireEvent.change(screen.getByTestId("video-confirm-prompt-input"), { target: { value: "Ann waves" } });
+    fireEvent.click(screen.getByTestId("video-confirm-done"));
+    expect(screen.getByTestId("video-offer-prompt").textContent).toBe("Ann waves");
+    expect(document.activeElement).toBe(screen.getByTestId("video-confirm-edit"));
+  });
+
+  it("while it is made the files stay in sight and nothing on the card changes", async () => {
+    await mount(offer({ ...COPY, generation: { id: "gen-1", status: "running", price_credits: 120, credits_charged: 0, created_at: new Date().toISOString() } }));
+    expect(tiles()).toEqual(["video:clip", "element:ann"]);
+    for (const id of ["video-confirm-reference-remove", "video-confirm-reference-add", "video-confirm-model", "video-confirm-edit"]) expect(screen.queryByTestId(id)).toBeNull();
+    expect(screen.getAllByTestId("video-confirm-reference-open")).toHaveLength(2);
+  });
+
+  it("a made video's Edit opens its card again with the original clip and prompt, never the copy; Generate asks for a card of its own", async () => {
+    api.request.mockResolvedValue(generation("queued", { id: "gen-2" }));
+    const actions = await mount(offer({
+      ...COPY, generation: { id: "gen-1", status: "succeeded", price_credits: 120, credits_charged: 120 },
+      chat_attachment_id: "made-1", video_n: 3, url: "https://cdn.test/made.mp4",
+      reference_photos: [...COPY.reference_photos, { kind: "library", id: "gone", n: null, url: null }],
+    }), { editing: "made-1" });
+    expect(screen.getByLabelText("New version of Video 3")).toBeTruthy();
+    expect(tiles()).toEqual(["video:clip", "element:ann"]);
+    expect(screen.getByTestId("video-confirm-left-out").textContent).toBe("1 file it was made from is gone and was left out.");
+    expect(screen.getByTestId("video-offer-prompt").textContent).toBe(COPY.sent_prompt);
+    await act(async () => { fireEvent.click(screen.getByTestId("video-offer-generate")); });
+    const [, init] = api.request.mock.calls[0] as [string, { body: Record<string, unknown> }];
+    expect(init.body).toMatchObject({
+      prompt: COPY.sent_prompt, prompt_as_is: true, card_session_id: "sess-1", reference_videos: [{ kind: "library", id: "clip" }],
+      reference_photos: [{ kind: "library", id: "ann-photo" }],
+    });
+    expect(init.body).not.toHaveProperty("offer_id");
+    expect(actions.closeEdit).toHaveBeenCalled();
+    expect(actions.reload).toHaveBeenCalled();
+  });
+
+  it("a clip that starts on a photo takes no references until that photo is taken off", async () => {
+    await mount(offer({ confirm: true, sent_prompt: "It drifts" }));
+    expect(tiles()).toEqual(["frame:start"]);
+    expect(screen.queryByTestId("video-confirm-reference-add")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Remove Starts from Photo 1"));
+    expect(screen.getByTestId("video-confirm-reference-add")).toBeTruthy();
   });
 
 

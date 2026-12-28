@@ -34,7 +34,7 @@ from app.services.session_connection_state import build_social_connection_state
 logger = logging.getLogger(__name__)
 
 #: How many accounts one chat writes for (the request schemas' ``max_length``).
-MAX_CHAT_ACCOUNTS = 5
+MAX_CHAT_ACCOUNTS = 10
 
 IDS_KEY = "social_connection_ids"
 CONTEXTS_KEY = "_account_contexts"

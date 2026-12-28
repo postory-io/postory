@@ -325,6 +325,30 @@ def test_a_regenerate_after_the_offer_was_made_is_a_video_of_its_own(client, db,
     assert own["kind"] == "video" and own["video"]["video_n"] == 2 and own["video"]["prompt"] == "a cat on a desk, at night"
 
 
+def test_a_new_take_from_a_made_videos_edit_stands_at_the_chats_end_at_once(client, db, user, chat, as_user, fake_redis):
+    """A made video's Edit starts a new take: its own checked card at once (a reload mid-make keeps its progress), the
+    video in its place once made, never a second message; pressed twice it is one."""
+    sid = chat.seed()
+    chat.make(sid)
+    body = {"source": "chat_card", "model": GROK.id, "prompt": "A cat runs across a desk.", "prompt_as_is": True,
+            "aspect": "1:1", "duration_s": 1, "resolution": "480p", "target": "chat", "session_id": sid,
+            "card_session_id": sid, "idempotency_key": str(uuid.uuid4())}
+    res = client.post("/api/videos/generate", headers=as_user, json=body)
+    assert res.status_code == 202, res.text
+    assert client.post("/api/videos/generate", headers=as_user, json=body).json()["id"] == res.json()["id"]
+    row = db.get(VideoGeneration, uuid.UUID(res.json()["id"]))
+    card = _offer(read(client, as_user, sid))
+    assert card["confirm"] and card["sent_prompt"] == body["prompt"] and card["generation"]["status"] == "queued"
+    chat.submit(row)
+    row = chat.finish(row)
+    messages = read(client, as_user, sid)
+    assert _offer(messages)["video_n"] == 2
+    assert not [m for m in messages if m.get("id") == f"video:{row.id}"]
+    stranger = client.post("/api/videos/generate", headers=as_user, json={
+        **body, "idempotency_key": str(uuid.uuid4()), "card_session_id": "nope"})
+    assert stranger.status_code == 404 and "session_not_found" in stranger.text
+
+
 def test_an_offer_whose_worker_died_tries_again(client, db, user, chat, as_user, fake_redis):
     """An open generation past the stale line (a dead worker's) holds the offer no longer."""
     sid = chat.seed()

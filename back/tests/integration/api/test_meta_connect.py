@@ -38,6 +38,7 @@ def _meta_apps(monkeypatch, fake_redis):  # noqa: F811
     monkeypatch.setattr(settings, "instagram_app_id", "ig-app")
     monkeypatch.setattr(settings, "instagram_app_secret", "ig-secret")
     monkeypatch.setattr(settings, "meta_login_config_id", None)
+    monkeypatch.setattr(settings, "instagram_config_id", None)
 
 
 def _fb(router, path: str, json=None, *, status: int = 200, side_effect=None):
@@ -416,6 +417,76 @@ def test_an_unconfigured_app_refuses_the_auth_url(client, admin, monkeypatch):
     resp = client.get(IG_URL, params={"variant": "instagram_login"}, headers=auth_headers(admin))
     assert resp.status_code == 503 and resp.json()["code"] == "meta_not_configured"
     assert client.get(FB_URL, headers=auth_headers(admin)).status_code == 200
+
+
+# ─── Unified Login: a Meta app too new for Instagram Login ─────────────────
+
+
+@pytest.fixture
+def unified(monkeypatch):
+    monkeypatch.setattr(settings, "instagram_app_id", None)
+    monkeypatch.setattr(settings, "instagram_app_secret", None)
+    monkeypatch.setattr(settings, "instagram_config_id", "ig-cfg")
+
+
+def mock_unified(router, *accounts, scopes=("instagram_basic", "instagram_content_publish"), expires_at=0):
+    _fb(router, "/oauth/access_token", {"access_token": "suat"})
+    _fb(router, "/debug_token", {"data": {"scopes": list(scopes), "expires_at": expires_at, "user_id": "sys-1"}})
+    return _fb(router, "/me/assigned_instagram_accounts", {"data": list(accounts)})
+
+
+def test_instagram_login_runs_as_unified_login(client, db, admin, mock_http, unified):
+    from app.services.connectors import deauthorize_meta_account
+    from app.services.connectors.instagram_graph import auth_variant, graph_base
+
+    body = client.get(IG_URL, params={"variant": "instagram_login"}, headers=auth_headers(admin)).json()
+    q = parse_qs(urlparse(body["auth_url"]).query)
+    assert q["config_id"] == ["ig-cfg"] and q["client_id"] == ["fb-app"] and "scope" not in q
+    assert q["redirect_uri"] == [settings.meta_redirect_uri_instagram]
+
+    mock_unified(mock_http, {"id": "ig-1", "username": "reveriestudio", "followers_count": 12})
+    answer = _callback(client, admin, body["state"]).json()
+    assert answer["status"] == "connected"
+    # The tile a reconnect opens.
+    assert answer["connections"][0]["auth_variant"] == "instagram_login"
+    [row] = _rows(db, admin, "instagram")
+    assert (row.platform_user_id, row.access_token, row.token_expires_at) == ("ig-1", "suat", None)
+    assert auth_variant(row) == "unified_login" and graph_base(row).startswith("https://graph.facebook.com/")
+    assert deauthorize_meta_account(db, "instagram", "ig-1") == 0
+    assert deauthorize_meta_account(db, "meta", "sys-1") == 1
+
+
+def test_unified_login_with_several_accounts_picks_one_and_keeps_the_tokens_end(client, db, admin, mock_http, unified):
+    end = int(datetime.now(timezone.utc).timestamp()) + 60 * 86400
+    mock_unified(mock_http, {"id": "ig-1", "username": "one"}, {"id": "ig-2", "username": "two"}, expires_at=end)
+    answer = _callback(client, admin, _state(client, admin)).json()
+    assert answer["status"] == "select" and [c["id"] for c in answer["candidates"]] == ["ig-1", "ig-2"]
+    client.post(SELECT, json={"grant_id": answer["grant_id"], "ids": ["ig-2"]}, headers=auth_headers(admin))
+    [row] = _rows(db, admin, "instagram")
+    assert row.platform_user_id == "ig-2" and abs(row.token_expires_at.timestamp() - end) < 120
+
+
+async def test_a_unified_login_token_near_its_end_is_not_sent_to_instagram_logins_refresh(db, admin, mock_http):
+    from app.services.token_refresh import ensure_instagram_token_fresh
+
+    now = datetime.now(timezone.utc)
+    row = make_connection(db, admin, platform="instagram", platform_user_id="ig-u", token_status="valid",
+                          platform_auth_meta='{"auth_variant": "unified_login"}',
+                          token_expires_at=now + timedelta(days=1), token_refreshed_at=now - timedelta(days=59))
+    assert await ensure_instagram_token_fresh(row, db) is True
+    assert not mock_http.calls and row.token_status == "valid"
+
+
+def test_unified_login_refuses_a_configuration_without_publishing(client, admin, mock_http, unified):
+    mock_unified(mock_http, {"id": "ig-1"}, scopes=("instagram_basic",))
+    answer = _callback(client, admin, _state(client, admin))
+    assert answer.status_code == 400 and answer.json()["missing"] == ["instagram_content_publish"]
+
+
+def test_unified_login_that_shared_no_account_says_so(client, admin, mock_http, unified):
+    mock_unified(mock_http)
+    answer = _callback(client, admin, _state(client, admin)).json()
+    assert answer["status"] == "select" and answer["candidates"] == [] and answer["empty_reason"] is None
 
 
 # ─── the row's way in, for a reconnect ─────────────────────────────

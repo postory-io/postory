@@ -8,7 +8,8 @@ are 429 ``rate_limited`` (with ``retry_after``) / ``too_many_running``.
 
 from __future__ import annotations
 
-from typing import Annotated, Optional
+from functools import partial
+from typing import Annotated, Callable, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
@@ -147,16 +148,19 @@ def refit_video_prompt(
         reference_photos=[p.model_dump(mode="json") for p in body.reference_photos],
         reference_audios=[a.model_dump(mode="json") for a in body.reference_audios],
         element_references=False, prompt_as_is=True,
+        start_ref=body.start_frame.model_dump(mode="json") if body.start_frame else None,
+        end_ref=body.end_frame.model_dump(mode="json") if body.end_frame else None,
         continue_video=body.continue_video.model_dump(mode="json") if body.continue_video else None,
     )
-    changed = prompt_refit.changed_files(db, current_user.id, body.before, body.elements, r)
+    changed = prompt_refit.changed_files(db, current_user.id, body.before, body, r)
     db.commit()  # no connection held through the model call
-    return RefitVideoPromptResponse(prompt=prompt_refit.refit(r.words, changed, prompt_max=r.model.prompt_max))
+    return RefitVideoPromptResponse(prompt=prompt_refit.refit(
+        r.words, changed, prompt_max=r.model.prompt_max, clip_gone=bool(body.before.reference_videos and not r.clips)))
 
 
 @router.post("/generate", response_model=VideoGenerationResponse, status_code=status.HTTP_202_ACCEPTED)
 # No limit per hour: the credits and ``jobs.RUNNING_LIMIT`` at once bound the paid calls.
-def generate_video(
+async def generate_video(
     response: Response,
     body: GenerateVideoRequest,
     current_user: CurrentUser,
@@ -165,22 +169,29 @@ def generate_video(
 ) -> VideoGenerationResponse:
     """Start one generation, or ``variants`` of them (or answer the ones this idempotency key made). A chat offer
     card's Generate sends its ``offer_id``, which is the key when none is given (one take: a chat asks for more
-    by more cards)."""
+    by more cards). A made video's Edit names its chat (``card_session_id``): the new take's card goes to its end."""
+    from app.services.loop_safe_locks import run_off_loop
     from app.services.sessions.turn_skills import typed_slugs
+    from app.services.videos import chat as video_chat
 
     key = body.idempotency_key or idempotency_key or body.offer_id
     if key is None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                             detail={"code": "idempotency_key_required"})
-    started = jobs.request_variants(
-        db, current_user, body.variants if body.offer_id is None else 1, model=body.model, prompt=body.prompt,
+    to_chat = body.card_session_id if body.offer_id is None else None
+    if to_chat:
+        await run_off_loop(jobs._require_chat, db, current_user.id, to_chat)
+    started = await run_off_loop(
+        jobs.request_variants,
+        db, current_user, body.variants if body.offer_id is None and not to_chat else 1, model=body.model, prompt=body.prompt,
         aspect=body.aspect, duration_s=body.duration_s, resolution=body.resolution, sound=body.sound,
         start_ref=body.start_frame.model_dump(mode="json") if body.start_frame else None,
         end_ref=body.end_frame.model_dump(mode="json") if body.end_frame else None,
         target=body.target, post_id=body.post_id, segment_id=body.segment_id,
         target_unplaced=body.target_unplaced, session_id=body.session_id, folder_id=body.folder_id,
         replace_media_id=body.replace_media_id, idempotency_key=key,
-        source=body.source or ("chat" if body.offer_id is not None or body.target == "chat" else "dialog"), offer_id=body.offer_id,
+        source=body.source or ("chat" if body.offer_id is not None or body.target == "chat" else "dialog"),
+        offer_id=key if to_chat else body.offer_id,
         post_text=body.post_text,
         skill_ids=body.skill_ids,
         # A chat offer card's video, or the window's with no skill named: the router may add the
@@ -197,9 +208,12 @@ def generate_video(
     if not created and body.offer_id is not None and row.offer_id != body.offer_id:
         # A key another press used, sent with this offer: never answered as this card's.
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "idempotency_key_reused"})
+    if created and to_chat:
+        await _card_to_chat(current_user.id, to_chat, row, partial(video_chat.take_entry, db))
     if not created:
         response.status_code = status.HTTP_200_OK
-    return _response(db, row).model_copy(update={"variant_ids": [r.id for r, _ in started]})
+    answer = await run_off_loop(_response, db, row)
+    return answer.model_copy(update={"variant_ids": [r.id for r, _ in started]})
 
 
 @router.get("/generations", response_model=VideoGenerationsResponse)
@@ -261,7 +275,7 @@ async def upscale_video(
     if not created and body.offer_id is not None and row.offer_id != body.offer_id:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "idempotency_key_reused"})
     if created and to_chat:
-        await _upscale_to_chat(current_user.id, body.session_id, row)
+        await _card_to_chat(current_user.id, body.session_id, row, upscale.chat_entry)
     if not created:
         response.status_code = status.HTTP_200_OK
     return await run_off_loop(_response, db, row)
@@ -277,17 +291,18 @@ def change_options(body: ChangeOptionsRequest, current_user: CurrentUser, db: Db
     return ChangeOptionsResponse(**change.options(db, current_user.id, body.video.model_dump(mode="json"), body.photos))
 
 
-async def _upscale_to_chat(user_id: UUID, session_id: str, row: VideoGeneration) -> None:
-    """The upscale's card at the chat's end. A chat busy with a turn (its lease held) or gone keeps none: the
-    finished video still comes in as the chat's own (``chat_turn.late``)."""
+async def _card_to_chat(user_id: UUID, session_id: str, row: VideoGeneration, entry_of: Callable) -> None:
+    """The card (``entry_of(row, state, ts)``) of a video started from the chat's own one, at the chat's end. A chat
+    busy with a turn (its lease held) or gone keeps none: the finished video still comes in as the chat's own
+    (``chat_turn.late``)."""
     import logging
     import time
 
     from app.agents.shared.constants import ACTION_CARDS_LOG_KEY
     from app.services.adk_session import get_session, update_session_state
     from app.services.session_edit_lease import async_session_edit_lease
+    from app.services.loop_safe_locks import run_off_loop
     from app.services.sessions import video_turn
-    from app.services.videos import upscale
 
     try:
         async with async_session_edit_lease(user_id, session_id) as token:
@@ -295,10 +310,10 @@ async def _upscale_to_chat(user_id: UUID, session_id: str, row: VideoGeneration)
             if not session:
                 return
             state = session.state or {}
-            entry = upscale.chat_entry(row, state, time.time())
+            entry = await run_off_loop(entry_of, row, state, time.time())
             await update_session_state(
                 user_id, session_id, {ACTION_CARDS_LOG_KEY: video_turn.with_entry(state.get(ACTION_CARDS_LOG_KEY), entry)},
                 with_events=False, edit_lease_token=token,
             )
     except HTTPException:
-        logging.getLogger(__name__).info("upscale %s: chat %s busy, its card comes late", row.id, session_id)
+        logging.getLogger(__name__).info("video %s: chat %s busy, its card comes late", row.id, session_id)

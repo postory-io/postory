@@ -35,6 +35,8 @@ class NetworkMediaRules(BaseModel):
     max_gifs: int
     mix_images_and_video: bool
     image_mimes: Optional[list[str]] = None
+    # A video cover's types where they are fewer than image_mimes (null: image_mimes, never a GIF).
+    cover_mimes: Optional[list[str]] = None
     max_image_bytes: Optional[int] = None
     max_gif_bytes: Optional[int] = None
     max_video_bytes: Optional[int] = None
@@ -102,6 +104,8 @@ class NetworkDescriptor(BaseModel):
     release: Release
     # Where its accounts are connected when not here: Postory Cloud's Channels page, for a copy linked to it.
     connect_page: Optional[str] = None
+    # The ways to sign in that work here, when only some of the network's do; null: all of them (or it has one).
+    auth_variants: Optional[list[str]] = None
     # Its place in every list of networks (lower first).
     order: int
     # Shown before an account's handle: "@", or "" where the handle is a name (a Facebook Page, a LinkedIn member).

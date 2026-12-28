@@ -260,7 +260,7 @@ async def test_rest_leaves_a_threads_post_live_where_the_grant_is_missing(db, fa
                                    json={"connection_ids": [str(threads.id)]})
     assert answer.status_code == 200, answer.text
     [entry] = answer.json()["deliveries"]
-    assert (entry["capability"], entry["status"]) == ("not_available_yet", "published")
+    assert (entry["capability"], entry["status"]) == ("needs_reconnect", "published")  # granted no threads_delete
     assert answer.json()["not_deleted"] == [str(row.id)]
 
 

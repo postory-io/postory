@@ -114,8 +114,8 @@ automatically; the descriptions answer questions about it.
   say: CONSULT — the assistant asks what it shows. With such words: CREATE, as above.
 - A request to put a chat photo on a post ALREADY on the board ("add photo 2 to the second post", "add this
   photo to the post", "use this one instead" with a post there): EDIT, for a thread as well.
-- A photo made a YouTube video's cover or thumbnail ("make this photo the cover", "use photo 2 as the
-  thumbnail"): SCHEDULE — a network setting, never EDIT (it is never put on the post).
+- A photo made a video's cover or thumbnail ("make this photo the cover",
+  "use photo 2 as the thumbnail"): SCHEDULE — a network setting, never EDIT (it is never put on the post).
   A saved skill's cover, the skill named ("use this photo as the cover of /my-skill", "remove the cover of my
   Hook skill"), is MANAGE: the skill changes, no post.
 A photo "from an image's Edit button" (a line says so) is the image the user wants changed: "make it
@@ -285,7 +285,7 @@ PRIORITY RULES (apply in this exact order — the FIRST matching tier wins):
    So does a command that only changes which accounts a post goes to ("only X and Threads", "remove Threads",
    "add Bluesky too", "no account") or puts an account back on the shared text, and a command that only sets a
    post's network settings: ghost, who can reply, a title, tags or topic, an X community, privacy, a board, a
-   YouTube cover.
+   video's cover.
    "Save it to drafts and schedule it for 9" is SCHEDULE; a bare "delete it" for a board post is not.
    "Add an image and schedule it for 9" and "make it shorter and schedule it for Fri 9" stay SCHEDULE
    (image_requested / edit_requested, above).

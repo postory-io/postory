@@ -32,7 +32,7 @@ def test_a_swapped_place_is_named_to_the_model_and_the_prompt_keeps_its_layout(c
     cafe = _element(db, r2, user, "cafe", "location", "a bright corner cafe")
     asked = []
 
-    async def ask(text, prompt_max):
+    async def ask(text, prompt_max, clip_gone):
         from types import SimpleNamespace
 
         asked.append(text)
@@ -55,10 +55,47 @@ def test_a_swapped_place_is_named_to_the_model_and_the_prompt_keeps_its_layout(c
     assert "was photo 2, now photo 1" in text
 
 
+def test_the_copied_clip_taken_out_leaves_its_scene_to_the_words(client, db, user, as_user, r2, monkeypatch):
+    """The prompt of a copy says only "follow the clip, change the hero": with the clip gone the model that fits it is
+    told what the clip shows, from the note kept when it was watched."""
+    from types import SimpleNamespace
+
+    from app.models.media_video_note import MediaVideoNote
+
+    mia = _element(db, r2, user, "mia", "character")
+    clip = _video(db, r2, user)
+    db.add(MediaVideoNote(asset_id=clip.id, user_id=user.id, status="ready", summary="A woman answers a call at a desk.",
+                          details="0-3 s: she picks up the phone.", transcript="Hello, who is it?"))
+    db.commit()
+    asked, gone, edits = [], [], []
+
+    async def ask(text, prompt_max, clip_gone):
+        asked.append(text)
+        gone.append(clip_gone)
+        return SimpleNamespace(content={"edits": edits})
+
+    monkeypatch.setattr(prompt_refit, "_ask", ask)
+    ref = {"kind": "library", "id": str(clip.id)}
+    body = {"model": FAST, "prompt": "Follow reference video 1. Change only the woman: Mia.", "reference_photos": [mia],
+            "elements": ["mia"], "before": {"reference_photos": [mia], "reference_videos": [ref], "elements": ["mia"]}}
+    assert client.post("/api/videos/refit-prompt", headers=as_user, json=body).status_code == 200
+    assert "Taken out:\n- reference video 1" in asked[0]
+    assert "she picks up the phone" in asked[0] and "Hello, who is it?" in asked[0]
+    # Still followed: nothing of it needs saying.
+    kept = {**body, "reference_photos": [], "elements": [], "reference_videos": [ref]}
+    client.post("/api/videos/refit-prompt", headers=as_user, json=kept)
+    assert "picks up the phone" not in asked[1] and "Taken out:\n- photo 1: Mia" in asked[1]
+    assert gone == [True, False]
+    # An answer that throws most of the prompt away is no update (12-27: a whole copy became "Bri is in the scene.").
+    edits.append({"find": body["prompt"], "replace": "Mia is here."})
+    assert client.post("/api/videos/refit-prompt", headers=as_user, json=kept).json() == {"prompt": None}
+    assert client.post("/api/videos/refit-prompt", headers=as_user, json=body).json() == {"prompt": "Mia is here."}
+
+
 def test_a_failed_model_answers_null_and_another_users_file_is_refused(client, db, user, as_user, r2, monkeypatch):
     mia = _element(db, r2, user, "mia", "character")
 
-    async def down(text, prompt_max):
+    async def down(text, prompt_max, clip_gone):
         raise TimeoutError
 
     monkeypatch.setattr(prompt_refit, "_ask", down)

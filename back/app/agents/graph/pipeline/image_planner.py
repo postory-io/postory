@@ -427,15 +427,15 @@ def _one(state: Any, image: PlannedImage, sent: list[int], target: Optional[dict
     ones of this turn add to each post (its room); ``on_post`` as :func:`offer_cards`; ``single``:
     the turn plans one image."""
     from app.agents.graph.pipeline import image_place
-    from app.agents.graph.pipeline.image_offer_card import chosen_defaults, edit_photo
+    from app.agents.graph.pipeline.image_offer_card import chosen_defaults
 
     planned = image
     image = _held(state, image, target)
     # This turn's photos are the base only when the plan names no other photo — none as an example either.
     named = image.post_media or image.example_photos or image.example_post_media
-    numbers = image.photos or ([] if named else sent)
-    if image.fresh and not image.photos and (edited := edit_photo(state)) is not None:
-        numbers = [n for n in numbers if n != edited["n"]]  # a brand-new picture is not made from the Edit's own
+    # A fresh picture (another subject, a look redone) is drawn with no base it was not given: neither this turn's
+    # photos ("a hero similar to this one, not him") nor the Edit's own.
+    numbers = image.photos or ([] if named or image.fresh else sent)
     chat_refs, lines = chat_photo_refs(state, numbers)
     post_refs, more = post_media_refs(state, [(m.post_position, m.media_index) for m in image.post_media])
     lines += more

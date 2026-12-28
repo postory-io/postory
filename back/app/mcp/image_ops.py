@@ -475,7 +475,8 @@ def start(caller, token: str, request: dict) -> dict:
         payload = confirm_store.consume(token)
         if payload is None:
             raise _expired()
-        row = _request(db, user, payload, dest, key, model, tier, guidance, source=caller.created_via)
+        with confirm_store.given_back(db, token, lambda: jobs.by_key(db, caller.user_id, key)):
+            row = _request(db, user, payload, dest, key, model, tier, guidance, source=caller.created_via)
         answer = _with_variants(db, user.id, read_row(db, row), key, payload.get("variants"))
     finally:
         db.close()

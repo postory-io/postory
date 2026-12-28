@@ -298,6 +298,29 @@ def test_with_no_kept_language_the_ui_language_is_named_and_with_neither_none(pl
     assert "Say it in" not in _read_in({}, BSKY)["freshness"]["tell_user"]
 
 
+def test_on_a_v2_turn_the_agent_tells_the_language_not_the_ui(plumbing):
+    from app.agents.shared.constants import UI_LOCALE_KEY
+    from app.agents.shared.state_helpers import AGENT_V2_TURN_KEY
+
+    line = _read_in({UI_LOCALE_KEY: "en", AGENT_V2_TURN_KEY: True}, BSKY)["freshness"]["tell_user"]
+    assert "English" not in line and line.endswith(f"Say it in {reply_tools.ANSWER_LANGUAGE}.")
+
+
+def test_a_later_turn_still_sees_the_drafts_on_the_card(monkeypatch):
+    from google.genai import types
+
+    from app.agents.graph.agent_v2.history import without_tool_rounds
+
+    reply = {"reply_to": "42", "draft": "Slow — but right.", "answered": False, "issue": None}
+    made = [{"offer_id": "o1", "account": "X @me", "replies": [reply], "credits": 0.0, "needs_credit": False}]
+    monkeypatch.setattr(reply_tools, "_offer", lambda *_a: (made, []))
+    monkeypatch.setattr("app.services.studio_replies.card", lambda m: {"type": "reply_offer"})
+    ctx = type("Ctx", (), {"state": {"_user_id": "u"}})()
+    result = asyncio.run(reply_tools.propose_replies(ctx, [{"reply_to": "42", "text": "Slow — but right."}]))
+    part = types.Part(function_response=types.FunctionResponse(name="propose_replies", response=result))
+    assert "Slow — but right." in without_tool_rounds(types.Content(role="user", parts=[part])).parts[0].text
+
+
 def test_the_reply_language_is_kept_over_the_ui_and_given_with_the_result(plumbing, monkeypatch):
     from types import SimpleNamespace
 

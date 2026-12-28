@@ -66,6 +66,16 @@ async def test_a_link_lands_in_the_library(db, owner, monkeypatch):
     assert db.get(MediaAsset, __import__("uuid").UUID(body["asset"]["asset_id"])).alt_text == "A logo"
 
 
+def test_every_picture_of_a_thread_is_named_as_just_added():
+    """Twelve pictures for one thread were added in a card and the next listing named ten (call:9861)."""
+    from app.mcp import upload_tokens
+
+    grant = "t251-grant"
+    for n in range(12):
+        upload_tokens.remember_added(grant, f"asset-{n}", f"x-{n:02}.jpg")
+    assert {name for _id, name in upload_tokens.just_added(grant)} == {f"x-{n:02}.jpg" for n in range(12)}
+
+
 async def test_an_unknown_folder_is_refused_before_any_card(owner):
     with pytest.raises(ToolError) as raised:
         await _chat(folder="no such folder")

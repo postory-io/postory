@@ -9,7 +9,7 @@ import pytest
 
 from app.agents import generation_turn as gt
 from app.agents import model_config
-from app.agents.generation_facts import ended, note_reply
+from app.agents.generation_facts import ended, note_reply, note_said
 from app.agents.graph.agent_v2 import prompt
 from app.agents.graph.agent_v2.apply_tool import BATCH_KEY, apply_actions
 from app.agents.graph.agent_v2.generation_rules import generation_block
@@ -88,6 +88,12 @@ def test_the_answer_is_what_was_done_and_not_the_progress_line():
     assert gt.answer_facts(ended(_generation(), [], {}, events[:1]), GEN)["message"] == "Writing one post with Grok."
     web = _generation(generation=None, mcp=False)
     assert note_reply(web, "Wrote post 1.") == "Wrote post 1." and gt.FACTS_KEY not in web
+    # The agent's own message of the batch leads it: what it offers next (a carousel, a Pin, a video).
+    offered = _generation()
+    note_said(offered, "Writing 3 posts. I can also make an Instagram carousel (73 credits).")
+    note_reply(offered, "Wrote post 1.")
+    assert gt.answer_facts(ended(offered, [], {}, events), GEN)["message"] == (
+        "Writing 3 posts. I can also make an Instagram carousel (73 credits).\n\nWrote post 1.")
 
 
 def test_the_agent_is_told_what_holds():

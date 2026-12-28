@@ -280,6 +280,24 @@ def label_set(db: Session, user_id, items: Sequence[Element], photos: Sequence, 
                        audios)
 
 
+def among(db: Session, user_id, photos: Sequence, clips: Sequence, audios: Sequence = (),
+          first: Sequence[str] = ()) -> list[dict]:
+    """The map of a set as it was made, no words read: the user's elements holding its files. ``first``: the slugs the
+    card already names; another element is named only for files none of those hold."""
+    if not (photos or clips or audios):
+        return []
+    items = db.query(Element).filter(Element.user_id == user_id).order_by(Element.order).all()
+    known = [i for i in items if i.slug in set(first)]
+    out = label_set(db, user_id, known, photos, clips, audios)
+    held = {(key, n) for e in out for key in ("photos", "videos", "audios") for n in e.get(key) or []}
+    for entry in label_set(db, user_id, [i for i in items if i not in known], photos, clips, audios):
+        places = {(key, n) for key in ("photos", "videos", "audios") for n in entry.get(key) or []}
+        if not places & held:
+            out.append(entry)
+            held |= places
+    return out
+
+
 def _places(word: str, numbers: Sequence[int]) -> str:
     """``photo 3`` · ``photos 1–2`` · ``photos 1, 3``."""
     nums = sorted(numbers)

@@ -58,6 +58,9 @@ def test_a_thread_turn_names_the_parts_it_changed():
     assert edit_headline(state, thread_done(state, ops, {"t": 2}, 0)) == "Updated post 2: added a part, rewrote part 3."
     # A turn where an op failed claims only that the post changed.
     assert edit_headline(state, thread_done(state, ops, {"t": 1}, 1)) == "Updated post 2."
+    waits = [ThreadOperation(action="delay", post_id="t", index=2, delay_seconds=1800)]
+    assert edit_headline(state, thread_done(state, waits, {"t": 1}, 0)) == (
+        "Updated post 2: part 2 waits 30 minutes after the previous part.")
 
 
 def test_a_create_turn_names_the_posts_it_wrote():

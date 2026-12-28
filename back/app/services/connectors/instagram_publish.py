@@ -430,8 +430,10 @@ _GRADUATION = {"auto": "SS_PERFORMANCE", "manual": "MANUAL"}
 
 
 def _post_fields(kind: str, item, text: str, collaborators: list[str], share_to_feed: bool,
-                 trial_reel: str = "off") -> dict:
-    """One container's fields: a photo, a reel (a post's video too) or a story."""
+                 trial_reel: str = "off", cover=None, cover_frame_ms: int = 0) -> dict:
+    """One container's fields: a photo, a reel (a post's video too) or a story. A reel's
+    cover: ``cover`` (its prepared picture) as ``cover_url``, else the
+    frame ``cover_frame_ms`` as ``thumb_offset``; Meta takes the picture over the frame."""
     if kind == "story":
         return {"media_type": "STORIES", ("video_url" if item.is_video else "image_url"): item.url}
     fields: dict = {"caption": text}
@@ -439,6 +441,10 @@ def _post_fields(kind: str, item, text: str, collaborators: list[str], share_to_
         fields.update(media_type="REELS", video_url=item.url, share_to_feed="true" if share_to_feed else "false")
         if trial_reel != "off":
             fields["trial_params"] = json.dumps({"graduation_strategy": _GRADUATION[trial_reel]})
+        if cover is not None:
+            fields["cover_url"] = cover.url
+        elif cover_frame_ms:
+            fields["thumb_offset"] = str(int(cover_frame_ms))
     else:
         fields["image_url"] = item.url
         if item.alt_text:
@@ -469,6 +475,8 @@ async def publish_to_instagram(
     share_to_feed: bool = True,
     trial_reel: str = "off",
     answers_comment: bool = False,
+    cover_media_id: str | None = None,
+    cover_frame_ms: int = 0,
 ) -> dict:
     """Publish one part to Instagram: ``{"post_id", "permalink"}``.
 
@@ -476,13 +484,15 @@ async def publish_to_instagram(
     under the post (``reply_to_id`` = its media id). ``answers_comment``: the
     part answers a received comment (``reply_to_id`` = the comment's id) —
     ``POST /{comment-id}/replies``. ``topic_tag`` is accepted
-    for the facade's common arguments and unused.
+    for the facade's common arguments and unused. ``cover_media_id`` (a library
+    file's id) and ``cover_frame_ms``: a reel's cover (:func:`_post_fields`).
     """
     return await _publish_to_instagram(
         db=db, user_id=user_id, text=text, connection_id=connection_id, post_id=post_id,
         reply_to_id=reply_to_id, media_ids=media_ids, finish_prepare=finish_prepare,
         alt_texts=alt_texts, post_type=post_type, collaborators=list(collaborators or []),
         share_to_feed=share_to_feed, trial_reel=trial_reel, edge="replies" if answers_comment else "comments",
+        cover_media_id=cover_media_id, cover_frame_ms=cover_frame_ms,
     )
 
 
@@ -490,7 +500,7 @@ async def _publish_to_instagram(
     db: Session, user_id: UUID, text: str, connection_id: UUID, post_id: UUID | None,
     reply_to_id: str | None, media_ids: list[UUID] | None, finish_prepare: Callable[[], None] | None,
     alt_texts: dict | None, post_type: str | None, collaborators: list[str], share_to_feed: bool,
-    trial_reel: str = "off", edge: str = "comments",
+    trial_reel: str = "off", edge: str = "comments", cover_media_id: str | None = None, cover_frame_ms: int = 0,
 ) -> dict:
     connection = db.query(SocialConnection).filter(
         SocialConnection.id == connection_id,
@@ -529,10 +539,14 @@ async def _publish_to_instagram(
     kind = send_kind(post_type, media)
     if kind == "story":
         collaborators = []  # Meta takes none on a story
+    video_reel = kind in ("reel", "single") and media[0].media_type == "video"
+    cover = _cover(db, user_id, cover_media_id, post_id, connection_id) if video_reel else None
+    frame = int(cover_frame_ms or 0) if video_reel and cover is None else 0
     dims = _known_sizes(db, [m.id for m in media if m.media_type != "video"])
     digest = content_digest(
         text=text, media=[str(m.id) for m in media], kind=kind, collaborators=collaborators,
         share_to_feed=share_to_feed, alt=[m.alt_text for m in media], trial_reel=trial_reel,
+        **({"cover": str(cover.id)} if cover is not None else {}), **({"frame": frame} if frame else {}),
     )
     key = delivery_key(db, post_id, connection_id, digest)
     if finish_prepare is not None:
@@ -541,12 +555,37 @@ async def _publish_to_instagram(
     async with httpx.AsyncClient(timeout=60.0) as client:
         send = _Send(client, db, connection, key=key, digest=digest, kind=kind, caption=text,
                      video=media[0].media_type == "video")
-        media_id = await _send(send, media, dims, text, collaborators, share_to_feed, trial_reel)
+        media_id = await _send(send, media, dims, text, collaborators, share_to_feed, trial_reel, cover, frame)
         return {"post_id": media_id, "permalink": await send.permalink(media_id)}
 
 
+def _cover(db: Session, user_id: UUID, asset_id: str | None, post_id, connection_id):
+    """A reel's cover picture (the ``thumbnail_media_id`` setting) as a media item to prepare,
+    None when none is set. One that can no longer be the cover (``networks/cover_file``)
+    refuses the delivery while nothing of it was sent, as the preflight said; once a
+    container exists the delivery goes on without it, never stuck on a picture."""
+    if not asset_id:
+        return None
+    from app.services.networks.cover_file import cover_asset, cover_problem
+    from app.services.publish.media_selection import PublishMedia
+
+    asset = cover_asset(db, user_id, asset_id)
+    problem = cover_problem(asset, "instagram")
+    if problem is not None:
+        code, message = problem
+        mem = recall(delivery_key(db, post_id, connection_id))
+        if mem.get("container") or mem.get("media"):
+            logger.warning("Instagram delivery for post %s: its cover can't go (%s); going on without it",
+                           post_id, code)
+            return None
+        raise with_failure_code(HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=message),
+                                failure_codes.MEDIA_UNAVAILABLE if code == "cover_unavailable"
+                                else failure_codes.CLIENT_ERROR)
+    return PublishMedia(asset.id, asset.r2_key, asset.media_type, asset.mime_type, asset.file_size)
+
+
 async def _send(send: _Send, media: list, dims: dict, text: str, collaborators: list[str], share_to_feed: bool,
-                trial_reel: str = "off") -> str:
+                trial_reel: str = "off", cover=None, cover_frame_ms: int = 0) -> str:
     """The media id of the published post, from memory or a new publish."""
     mem = recall(send.key)
     if mem.get("media"):
@@ -587,9 +626,12 @@ async def _send(send: _Send, media: list, dims: dict, text: str, collaborators: 
                 creation_id = await send.create(fields)
             else:
                 prepared = await prepare_media(media, dims, feed=send.kind == "single", owner_id=send.connection.user_id)
-                creation_id = await send.create(
-                    _post_fields(send.kind, prepared[0], text, collaborators, share_to_feed, trial_reel)
-                )
+                if cover is not None:  # a picture, never the feed's aspect rule
+                    prepared += await prepare_media([cover], {}, feed=False, owner_id=send.connection.user_id)
+                creation_id = await send.create(_post_fields(
+                    send.kind, prepared[0], text, collaborators, share_to_feed, trial_reel,
+                    cover=prepared[1] if cover is not None else None, cover_frame_ms=cover_frame_ms,
+                ))
         finally:
             # Meta fetches a photo while it creates its container: the JPEG made for it is done.
             await drop_derived(prepared)

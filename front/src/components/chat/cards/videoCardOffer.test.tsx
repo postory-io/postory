@@ -42,7 +42,7 @@ vi.mock("@/components/media/VideoChips", () => ({ VideoSettingsSections: () => n
 
 import { resetAiVideoModelsCache } from "@/components/media/useAiVideoGeneration";
 
-import { useVideoCardDialog, videoMakingProps, type VideoCardActions } from "./videoCardParts";
+import { newestVideoOffers, useVideoCardDialog, videoMakingProps, type VideoCardActions } from "./videoCardParts";
 import { fromPoll } from "./videoCardRun";
 
 const OFFER = "7f0c2a9e-1b3d-4e5f-8a6b-9c0d1e2f3a4b";
@@ -93,7 +93,7 @@ describe("a chat offer's Options… window", () => {
   afterEach(cleanup);
 
   it("spends the offer on its first Generate; Edit settings & regenerate then sends no offer_id", async () => {
-    const actions: VideoCardActions = { sessionId: "sess-1", reload: vi.fn(), edit: vi.fn(async () => undefined) };
+    const actions: VideoCardActions = { sessionId: "sess-1", reload: vi.fn(), edit: vi.fn() };
     render(<IntlProvider locale="en" messages={enMessages} timeZone="UTC"><Host actions={actions} /></IntlProvider>);
     fireEvent.click(screen.getByTestId("options"));
     await waitFor(() => expect(screen.getByTestId("ai-video-generate")).not.toBeDisabled());
@@ -119,7 +119,7 @@ describe("a chat offer's Options… window", () => {
       if (path === "/api/videos/generate") return { ...made("gen-f", ""), status: "failed", error_code: "provider_failed", credits_charged: 0 };
       throw new Error(`unexpected ${path}`);
     });
-    const actions: VideoCardActions = { sessionId: "sess-1", reload: vi.fn(), edit: vi.fn(async () => undefined) };
+    const actions: VideoCardActions = { sessionId: "sess-1", reload: vi.fn(), edit: vi.fn() };
     render(<IntlProvider locale="en" messages={enMessages} timeZone="UTC"><Host actions={actions} /></IntlProvider>);
     fireEvent.click(screen.getByTestId("options"));
     await waitFor(() => expect(screen.getByTestId("ai-video-generate")).not.toBeDisabled());
@@ -132,7 +132,7 @@ describe("a chat offer's Options… window", () => {
   });
 
   it("a window opened again after the offer's video was made sends no offer_id", async () => {
-    const actions: VideoCardActions = { sessionId: "sess-1", reload: vi.fn(), edit: vi.fn(async () => undefined) };
+    const actions: VideoCardActions = { sessionId: "sess-1", reload: vi.fn(), edit: vi.fn() };
     render(<IntlProvider locale="en" messages={enMessages} timeZone="UTC"><Host actions={actions} /></IntlProvider>);
     fireEvent.click(screen.getByTestId("options"));
     await waitFor(() => expect(screen.getByTestId("ai-video-generate")).not.toBeDisabled());
@@ -161,4 +161,18 @@ describe("the making line's model", () => {
     // A generation read from the session names none: the card's own model (the server's card says what was made).
     expect(videoMakingProps(offer, { id: "gen-9", status: "running" }, catalogue).model).toBe("Seedance 2.6");
   });
+});
+
+it("keeps the newest checked offer and each part's newest one live after later replies", () => {
+  const offer = (offerId: string, video: object) => ({ ...CARD, offerId, video: { ...CARD.video!, ...video } });
+  const part = (n: number) => ({ confirm: true, series: { title: "Trip", part: n } as never });
+  const live = newestVideoOffers([
+    { cards: [offer("part-1-old", part(1)), offer("part-2", part(2))] },
+    { cards: [offer("part-1", part(1))] },
+    { cards: [offer("replaced", { confirm: true })] },
+    { cards: [offer("checked", { confirm: true })] },
+    { cards: [offer("cheap", { confirm: false })] },
+    { cards: [] },
+  ]);
+  expect([...live].sort()).toEqual(["checked", "part-1", "part-2"]);
 });

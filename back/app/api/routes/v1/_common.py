@@ -66,6 +66,25 @@ CREDITS_OUTLOOK = Field(
 )
 
 
+class PlanEnding(BaseModel):
+    """Present only when nothing renews the account's plan or free month and posting stops with it: in its last
+    14 days, or earlier when a queued post is due after it."""
+
+    ends_at: str = Field(description="When it ends (UTC). Nothing is published after that.")
+    ends_at_local: Optional[str] = None
+    queued_after: int = Field(description="Queued deliveries due after the end, which will not go out.")
+    buy_url: Optional[str] = None
+    note: str
+
+
+#: ``plan_ending`` on an answer that queues, lists or publishes a post.
+PLAN_ENDING = Field(
+    default=None,
+    description="Only when the plan or free month ends with nothing renewing it and posting stops then. Tell the "
+    "user.",
+)
+
+
 class HeldDelivery(BaseModel):
     """One held post on one account."""
 
@@ -105,6 +124,7 @@ BUY_URL = Field(default=None, description="Where the user buys credits (with `he
 # fields and their models are left out of the document.
 SoldOutlook = Optional[CreditsOutlook] if SELLS else SkipJsonSchema[Any]
 SoldHeld = Optional[HeldForCredits] if SELLS else SkipJsonSchema[Any]
+SoldPlanEnding = Optional[PlanEnding] if SELLS else SkipJsonSchema[Any]
 SoldBuyUrl = Optional[str] if SELLS else SkipJsonSchema[Any]
 #: ``balance_credits`` of a quote: spendable credits, none counted where nothing is sold (always null).
 SoldBalance = Optional[float] if SELLS else SkipJsonSchema[Any]

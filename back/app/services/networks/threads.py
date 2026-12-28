@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import inspect as sa_inspect
-
 from app.services.networks.base import (
     GB,
     MB,
@@ -21,23 +19,6 @@ from app.services.networks.settings_models import ThreadsSettings
 
 #: Capabilities sent as replies: Meta takes them only with threads_manage_replies.
 _REPLY_CAPABILITIES = frozenset({"thread", "part_delay", "finisher", "first_comment", "auto_plug_reply"})
-
-
-def _owner_has_preview_access(account: Any) -> bool:
-    """Whether a connection's owner is a Postory admin or app reviewer
-    (``registry.preview_access``), read through the connection's own session
-    (the identity map holds the request's user). A stand-in that is no
-    session-bound row (a state dict, a namespace, a detached row) reads as
-    neither: the platform-wide state holds."""
-    state = sa_inspect(account, raiseerr=False)
-    session = getattr(state, "session", None)
-    user_id = getattr(account, "user_id", None)
-    if session is None or user_id is None:
-        return False
-    from app.models.user import User
-    from app.services.networks.registry import preview_access
-
-    return preview_access(session.get(User, user_id))
 
 
 class ThreadsProvider(NetworkProvider):
@@ -68,9 +49,8 @@ class ThreadsProvider(NetworkProvider):
         first_comment="available", part_delay="available", finisher="available",
         replies="available", archive="available", analytics="available",
         auto_plug_reply="available", auto_plug_repost="available",
-        # Meta has not granted threads_delete yet (an admin's or app reviewer's
-        # account may: ``capability_state``); no mention search on Threads yet.
-        delete="not_available_yet", mention_search="not_available_yet",
+        # No mention search on Threads yet.
+        delete="available", mention_search="not_available_yet",
     )
     settings_model = ThreadsSettings
     handle_pattern = r"(?!\.)(?!.*\.\.)(?!.*\.$)[A-Za-z0-9._]{1,30}"
@@ -86,19 +66,11 @@ class ThreadsProvider(NetworkProvider):
         if name in _REPLY_CAPABILITIES and state == "available" and getattr(account, "reply_permission", None) is False:
             return "needs_reconnect"
         if name == "delete" and account is not None:
-            # Meta has not granted the app threads_delete yet: the platform-wide
-            # state stays not_available_yet, except for an admin's
-            # or app reviewer's account — Meta's reviewer tests
-            # it through the reviewer account while threads_delete is in review;
-            # only their connects ask for it (threads_oauth.threads_scopes).
-            if state == "not_available_yet" and _owner_has_preview_access(account):
-                state = "available"
-            if state == "available":
-                # Connected before the scope was asked: reconnect. The connect
-                # writes the scopes it asked for (connectors/lifecycle.py).
-                if "threads_delete" not in (getattr(account, "granted_scopes", None) or "").split():
-                    return "needs_reconnect"
-                return account_delete_state(state, account)
+            # Connected before every connect asked for threads_delete: reconnect.
+            # The connect writes the scopes it asked for (connectors/lifecycle.py).
+            if "threads_delete" not in (getattr(account, "granted_scopes", None) or "").split():
+                return "needs_reconnect"
+            return account_delete_state(state, account)
         return state
 
     def text_issues(self, post, connection, parts):

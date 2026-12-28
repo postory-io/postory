@@ -394,6 +394,9 @@ def run_list_scheduled(caller, params: dict) -> dict:
 
         if params.get("include") and cursor is None:
             calendar_ops.add_included(caller, params, scoped, body)
+        if (not items and cursor is None and status in ("active", "all")
+                and "drafts" not in (params.get("include") or ()) and calendar_ops.drafts_wait(caller, params, scoped)):
+            body["drafts_not_queued"] = True
         calendar_ops.stamp(db, body["items"], scoped)
         calendar_ops.stamp_included(db, body, scoped)
         if params["period"] is not None:

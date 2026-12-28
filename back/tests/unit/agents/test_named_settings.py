@@ -377,7 +377,9 @@ def test_a_familys_short_name_draws_on_the_users_own_plan_while_it_is_on(monkeyp
 
 @pytest.mark.parametrize("quote, made", [("with Grok Imagine", "grok-subscription-video"),
                                          ("with Grok Imagine Lite", "x-ai/grok-imagine-video-1.5-lite"),
-                                         ("a satellite video with Grok Imagine", "grok-subscription-video")])
+                                         ("a satellite video with Grok Imagine", "grok-subscription-video"),
+                                         # The agent mostly leaves model_words empty: its key then stands.
+                                         ("", "x-ai/grok-imagine-video-1.5-lite")])
 def test_a_videos_short_name_makes_it_on_the_users_own_grok_plan(monkeypatch, quote, made):
     from app.agents.graph.agent_v2.named_settings import _own_video_plan
     from app.services.videos import models as video_models
@@ -387,6 +389,19 @@ def test_a_videos_short_name_makes_it_on_the_users_own_grok_plan(monkeypatch, qu
     assert _own_video_plan(paid, quote) == paid
     monkeypatch.setattr(video_models, "VIDEO_MODELS", {paid: object(), "grok-subscription-video": object()})
     assert _own_video_plan(paid, quote) == made
+
+
+def test_the_agent_is_told_which_name_is_the_plans_video_model_only_while_the_plan_is_on(monkeypatch):
+    from app.agents.graph.agent_v2.named_settings import _own_plan_videos
+    from app.services.videos import models as video_models
+    from app.services.videos.models import GENERATORS, SUBSCRIPTION_MODELS
+
+    monkeypatch.setattr(video_models, "VIDEO_MODELS", {**GENERATORS})
+    assert _own_plan_videos() == ""
+    monkeypatch.setattr(video_models, "VIDEO_MODELS", {**GENERATORS, **SUBSCRIPTION_MODELS})
+    line = _own_plan_videos()
+    assert '"Grok Imagine" with no more said is this one' in line
+    assert "grok-imagine-lite = Grok Imagine Lite, paid, only when they name that one" in line
 
 
 def test_the_agent_is_told_what_the_ai_video_pill_picked():

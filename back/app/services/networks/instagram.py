@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.config import settings
 from app.services.networks.base import (
     MB,
     Capabilities,
@@ -59,9 +60,12 @@ _ASPECT_SLACK = 0.01
 
 #: The permission a later part (a comment) needs, by way in.
 _COMMENT_SCOPES = {"instagram_login": "instagram_business_manage_comments",
-                   "facebook_login": "instagram_manage_comments"}
-#: Deleting media: Facebook Login only (Meta's IG Media reference).
+                   "facebook_login": "instagram_manage_comments",
+                   "unified_login": "instagram_manage_comments"}
+#: Deleting media: graph.facebook.com's ways only (Meta's IG Media reference).
 _DELETE_SCOPE = "instagram_manage_contents"
+#: The settings that mean something on a reel alone: dropped when the post type moves off it.
+_REEL_ONLY = ("trial_reel", "thumbnail_media_id", "video_cover_timestamp_ms")
 
 
 def aspect_ok(size: tuple[int, int], low: float, high: float) -> bool:
@@ -75,7 +79,7 @@ def aspect_ok(size: tuple[int, int], low: float, high: float) -> bool:
 
 class InstagramProvider(NetworkProvider):
     platform = "instagram"
-    app_settings = ("instagram_app_id", "instagram_app_secret")
+    app_settings = ("instagram_app_id", "instagram_app_secret", "meta_app_id", "meta_app_secret", "instagram_config_id")
     caption_optional_with_media = True
     # Its media links are oe=-signed Meta CDN URLs (~4-5 days): every archive refresh rewrites them.
     archive_media_expires = True
@@ -117,6 +121,16 @@ class InstagramProvider(NetworkProvider):
     writing_notes = (f"Hashtags, if any: at most {ADVISED_HASHTAGS} per caption, Instagram's own limit. "
                      f"Up to {MAX_HASHTAGS} still publish when the creator asks for more.",)
 
+    def auth_variants(self) -> dict[str, bool]:
+        """Instagram Login by its own app, or, on a Meta app too new to have one, Unified Login by its
+        configuration (``meta_oauth.instagram_login_way``). The Facebook way asks a permission list, which such
+        a new app refuses ("Invalid Scopes"): it is offered beside an Instagram Login app alone."""
+        from app.services.connectors.meta_oauth import instagram_login_way
+
+        own_login = bool(settings.instagram_app_id and settings.instagram_app_secret)
+        return {"instagram_login": instagram_login_way() is not None,
+                "facebook_login": own_login and bool(settings.meta_app_id and settings.meta_app_secret)}
+
     def post_types(self) -> tuple[PostType, ...]:
         m = self.media
         feed = (FEED_ASPECT_MIN, FEED_ASPECT_MAX)
@@ -133,10 +147,10 @@ class InstagramProvider(NetworkProvider):
         )
 
     def stale_settings(self, update):
-        """A change away from Reel ends the trial stored with it; a trial the same
-        change names is refused instead (``InstagramSettings``)."""
-        if "post_type" in update and update["post_type"] != "reel" and "trial_reel" not in update:
-            return frozenset({"trial_reel"})
+        """A change away from Reel ends the trial and the cover stored with it; a trial
+        the same change names is refused instead (``InstagramSettings``)."""
+        if "post_type" in update and update["post_type"] != "reel":
+            return frozenset(k for k in _REEL_ONLY if k not in update)
         return frozenset()
 
     def auto_post_type(self, item_count: int) -> str:
@@ -171,7 +185,7 @@ class InstagramProvider(NetworkProvider):
             return "needs_reconnect"
         if name == "delete":
             if variant == "instagram_login":
-                return "unsupported"  # Meta deletes media through Facebook Login only
+                return "unsupported"  # graph.instagram.com deletes no media
             if _DELETE_SCOPE not in granted(account):
                 return "needs_reconnect"
             return account_delete_state(state, account)
@@ -194,7 +208,9 @@ class InstagramProvider(NetworkProvider):
             # resolves it by its media (``effective_post_type``).
             chosen = settings.post_type if "post_type" in settings.model_fields_set else None
             extra = {"post_type": chosen, "collaborators": list(settings.collaborators),
-                     "share_to_feed": settings.share_to_feed, "trial_reel": settings.trial_reel}
+                     "share_to_feed": settings.share_to_feed, "trial_reel": settings.trial_reel,
+                     "cover_media_id": settings.thumbnail_media_id,
+                     "cover_frame_ms": settings.video_cover_timestamp_ms}
         return await publish_to_instagram(
             **req.common(db),
             reply_to_id=None if req.is_first else req.reply_to,

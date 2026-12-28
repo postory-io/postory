@@ -95,8 +95,10 @@ class LinkedInProvider(NetworkProvider):
         # Imported at call time: tests and the e2e stubs patch the facade by string.
         from app.services.linkedin_connector import publish_to_linkedin
 
+        # The video's cover (``LinkedInSettings.thumbnail_media_id``): the first part's alone.
+        cover = self.delivery_settings(db, req).thumbnail_media_id if req.is_first else None
         return await publish_to_linkedin(
-            **req.common(db), **req.media_kwargs(), **req.prepare_kwargs(),
+            **req.common(db), **req.media_kwargs(), **req.prepare_kwargs(), cover_media_id=cover,
         )
 
     async def delete_post(self, db: Any, account: Any, platform_post_id: str, *, is_first: bool = False) -> str:

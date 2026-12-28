@@ -78,7 +78,7 @@ def test_the_settings_block_lists_the_users_networks_and_what_each_takes():
     # A label that repeats its value is left out: everyone, not everyone "Everyone".
     assert 'reply_settings (everyone|following "Accounts you follow"|mentionedUsers' in block
     assert "share_with_followers (true|false; default true; requires community_id)" in block
-    assert "- linkedin: no settings" in block
+    assert "- linkedin: thumbnail_media_id (text; requires video)" in block
     # Who can view a TikTok post is asked of the user, never picked for them.
     assert 'SELF_ONLY "Only me"; requires post_mode=DIRECT_POST; required to go out' in block
     assert "allow_duet (true|false; default false; requires post_mode=DIRECT_POST, post_type=video" in block

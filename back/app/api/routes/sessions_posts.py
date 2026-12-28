@@ -27,6 +27,7 @@ from app.schemas.session import (
 from app.services.adk_session import get_session, session_exists
 from app.services.coded_http_error import DELIVERY_PUBLISHING, CodedHTTPException, PENDING_DELIVERY, POST_PUBLISHING
 from app.services.session_edit_lease import async_session_edit_lease
+from app.services.sessions.accounts import MAX_CHAT_ACCOUNTS
 from app.services.sessions.detail import session_detail_for
 from app.services.sessions.errors import (
     AccountNotFound,
@@ -157,7 +158,7 @@ async def set_chat_accounts_route(
         if exc.code == "last_account":
             raise CodedHTTPException(409, "A chat needs at least one account.", code=exc.code)
         if exc.code == "too_many_accounts":
-            raise CodedHTTPException(409, "A chat writes for at most 5 accounts.", code=exc.code)
+            raise CodedHTTPException(409, f"A chat writes for at most {MAX_CHAT_ACCOUNTS} accounts.", code=exc.code)
         if exc.code == "account_not_found":
             raise CodedHTTPException(409, "One of those accounts isn't connected anymore.", code=exc.code)
         raise CodedHTTPException(409, "This chat's accounts can't change here.", code=exc.code)

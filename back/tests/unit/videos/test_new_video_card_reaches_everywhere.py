@@ -5,6 +5,7 @@ with no other edit — and every card says what the rest of the code reads from 
 from __future__ import annotations
 
 import dataclasses
+import datetime
 
 import pytest
 
@@ -20,7 +21,7 @@ NEW = "acme/test-video-1"
 def new_card(monkeypatch):
     card = dataclasses.replace(seedance_2_6.CARD, id=NEW, label="Acme Test Video", chat_key="acme-test",
                                short_label="Acme", family="Acme", maker="bytedance", roles=(),
-                               guide="Acme moves slowly: ask for one motion.")
+                               notes=(("2026-12-27", "Acme moves slowly: ask for one motion."),))
     monkeypatch.setitem(registry.GENERATORS, NEW, card)
     return card
 
@@ -30,7 +31,9 @@ def test_a_new_card_reaches_every_surface(new_card):
 
     assert NEW in [m["id"] for m in models.catalogue()["models"]]
     assert model_names()["acme-test"] == NEW and model_id("acme-test") == NEW
-    assert "Acme Test Video" in model_facts.models_section()
+    from app.services import video_director
+    director = {p["key"]: p["text"] for p in video_director.parts()}
+    assert "Acme Test Video" in director["models"] and "Acme moves slowly" in director["acme"]
     chosen = model_facts.chosen_block(NEW)
     assert "Acme Test Video" in chosen and "Acme moves slowly" in chosen
     assert models.validate_choice(NEW, aspect="9:16", seconds=5, resolution="720p", sound=True) is new_card
@@ -39,7 +42,9 @@ def test_a_new_card_reaches_every_surface(new_card):
 
 def test_every_card_is_complete_and_the_lineup_whole():
     for m in (*registry.GENERATORS.values(), *registry.SUBSCRIPTION_MODELS.values()):
-        assert m.chat_key and m.short_label and m.family and m.maker and m.guide, m.id
+        assert m.chat_key and m.short_label and m.family and m.maker and m.notes, m.id
+        for day, _fact in m.notes:  # a fact with no day cannot be told stale
+            datetime.date.fromisoformat(day)
         assert m.prompt_format in ("blocks", "paragraph") and m.prompt_max > 0, m.id
         if m.continues_by == "reference":
             assert m.takes_reference_video, m.id

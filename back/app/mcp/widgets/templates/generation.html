@@ -751,7 +751,7 @@
         if (got.status === "pending") return false;
         Object.keys(got).forEach(function (k) { if (k !== "id") item[k] = got[k]; });
         return true;
-      }).catch(function () { fails += 1; return false; });
+      }).catch(function (err) { fails += err && err.code === "not_found" ? FAILS_MAX : 1; return false; });  // none here: final
     })).then(function (changed) {
       asking = false;
       if (state !== asked) { read(); return; }  // another answer was drawn meanwhile

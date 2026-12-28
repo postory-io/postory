@@ -83,7 +83,7 @@ async def test_a_photo_on_a_background_is_the_next_photo_and_is_changed_and_take
     state = _state(db, user, _file(db, user, "white"))
     done = await _run(state, photos=[1], background="preset:dusk")
     assert (done.ok, done.noop, done.photos) == (True, True, [2])
-    assert done.text == "Put Photo 1 on the background: it is Photo 2 now, in Media too."
+    assert done.text == "Added a background behind Photo 1: it is Photo 2 now, in Media too."
     card = state[ACTION_CARDS_LOG_KEY][-1]["cards"][0]
     assert card["kind"] == "media_saved" and card["saved_files"][0]["photo_n"] == 2
     assert service.recipe_of(_asset_of(db, state, 2))["padding"] == 8

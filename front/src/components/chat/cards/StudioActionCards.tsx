@@ -52,8 +52,8 @@ export interface StudioActionCardsProps {
   canRetryPublish?: boolean;
   /** Offers a later click spent (their status shows under that reply): the card is gone. */
   spentOffers?: ReadonlySet<string>;
-  /** The newest offer of each part of a video in parts: still live after later replies. */
-  liveSeriesOffers?: ReadonlySet<string>;
+  /** The video offers still live after later replies (`newestVideoOffers`). */
+  liveVideoOffers?: ReadonlySet<string>;
   /** An image turn's result (`kind: "image"`): its Edit, Regenerate, Try again; none = read-only. */
   imageActions?: ImageCardActions;
   /** Posts on the board now (an image card with none offers to write one). */
@@ -125,7 +125,7 @@ export function StudioActionCards({
   imageOffers,
   canRetryPublish = false,
   spentOffers,
-  liveSeriesOffers,
+  liveVideoOffers,
   imageActions,
   postCount = 0,
   postIds,
@@ -357,9 +357,8 @@ export function StudioActionCards({
           return <ImageOfferLine key={key} card={card} postIds={postIds} disabled={disabled} actions={latest ? imageOffers : undefined} />;
         }
         if (card.kind === "video_offer" && card.video) {
-          // Only the latest reply's offer can be started; any offer follows a click under way. The newest
-          // offer of a part of a video in parts stays live: its parts are offered together, pressed one by one.
-          return <VideoOfferLine key={key} card={card} postIds={postIds} disabled={disabled} actions={videoActions} live={latest || (!!card.offerId && !!liveSeriesOffers?.has(card.offerId))} />;
+          // Any offer follows a click under way; which can still be started: `newestVideoOffers`.
+          return <VideoOfferLine key={key} card={card} postIds={postIds} disabled={disabled} actions={videoActions} live={latest || (!!card.offerId && !!liveVideoOffers?.has(card.offerId))} />;
         }
         if (card.kind === "video" && card.video) {
           return <VideoResultCard key={key} card={card} disabled={disabled} actions={videoActions} />;

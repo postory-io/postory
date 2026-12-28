@@ -141,6 +141,15 @@ def chat_approval_text(cost: dict) -> str:
     return _CHAT_APPROVAL.format(price=" and its price, cost.credits_per_delivery" if priced else "")
 
 
+#: Next to an ``approval_url``. Scheduling never waits, so it says what the switch
+#: is for: a post queued minutes ahead would go out with no click from a user who asked to give one.
+_PAGE_APPROVAL_NOTE = (
+    "The user approves publishing in Postory: give them approval_url; publish_draft works after their "
+    "click there. schedule_draft a few minutes from now is not that approval: schedule only a time they "
+    "asked for."
+)
+
+
 #: The same for a ``pst_`` key: nothing to wait for.
 _KEY_APPROVAL_NOTE = (
     "API key: no approval and no yes to wait for. Call publish_draft with this "
@@ -150,6 +159,7 @@ _KEY_APPROVAL_NOTE = (
 
 __all__ = [
     "_KEY_APPROVAL_NOTE",
+    "_PAGE_APPROVAL_NOTE",
     "_RECORD_ONLY_COST",
     "_credits",
     "_display_cost",

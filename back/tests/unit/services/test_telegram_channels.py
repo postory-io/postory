@@ -176,3 +176,143 @@ async def test_a_removed_bot_asks_for_a_reconnect(one_text_part, monkeypatch):
     assert refused.value.status_code == 401
     assert refused.value.code == "telegram_bot_removed"
     assert connection.token_status == "revoked"
+
+
+# --------------------------------------------------------------------------- #
+# A video's cover picture (``thumbnail_media_id``): ``cover`` on part 1's first video
+# --------------------------------------------------------------------------- #
+
+COVER_ID = str(uuid.uuid4())
+
+
+def _item(kind: str, mime: str, key: str):
+    return SimpleNamespace(id=uuid.uuid4(), r2_key=key, media_type=kind, mime_type=mime, file_size=1000,
+                           alt_text=None, file_name=None, duration_seconds=None)
+
+
+@pytest.fixture()
+def media_part(one_text_part, monkeypatch):
+    """Part 1 with the media a test sets, the user's library answering ``state["cover"]``
+    (None: deleted), each Telegram call kept as (method, form, file names)."""
+    import app.services.networks.cover_file as cover_file
+    import app.services.r2_storage as r2_storage
+    from app.services.publish import media_selection
+
+    state: dict = {"media": [], "cover": _item("image", "image/jpeg", "cover-key"), "looked": [], "calls": []}
+    monkeypatch.setattr(media_selection, "load_publish_media", lambda *a, **k: list(state["media"]))
+    monkeypatch.setattr(r2_storage, "download_fileobj", lambda key, handle: handle.write(key.encode()))
+    monkeypatch.setattr(cover_file, "cover_asset",
+                        lambda db, user_id, asset_id: state["looked"].append(asset_id) or state["cover"])
+
+    async def call(method, *, data=None, files=None, json=None, **kwargs):
+        sent = {}
+        for name, (_fname, handle, _mime) in (files or {}).items():
+            handle.seek(0)
+            sent[name] = handle.read().decode()
+        state["calls"].append((method, data or json, sent))
+        count = len(__import__("json").loads(data["media"])) if data and "media" in data else 1
+        result = [{"message_id": 50 + i} for i in range(count)] if method == "sendMediaGroup" else {"message_id": 50}
+        return api.Reply(status=200, ok=True, result=result)
+
+    monkeypatch.setattr(api, "call", call)
+    return state
+
+
+async def _publish_media(cover=COVER_ID, text="Hi"):
+    return await publish.publish_to_telegram(
+        MagicMock(), user_id=uuid.uuid4(), connection_id=uuid.uuid4(), text=text, post_id=uuid.uuid4(),
+        delivery_post_id="d1", reply_to=None, media_ids=None, cover_media_id=cover,
+    )
+
+
+async def test_a_single_videos_cover_goes_up_beside_it(media_part):
+    media_part["media"] = [_item("video", "video/mp4", "video-key")]
+    await _publish_media()
+    [(method, form, files)] = media_part["calls"]
+    assert method == "sendVideo"
+    assert form["cover"] == "attach://cover" and form["supports_streaming"] == "true"
+    assert files == {"video": "video-key", "cover": "cover-key"}
+
+
+async def test_an_albums_first_video_takes_the_cover(media_part):
+    import json
+
+    media_part["media"] = [_item("image", "image/jpeg", "photo-key"), _item("video", "video/mp4", "v1"),
+                           _item("video", "video/mp4", "v2")]
+    await _publish_media()
+    [(method, form, files)] = media_part["calls"]
+    entries = json.loads(form["media"])
+    assert method == "sendMediaGroup"
+    assert [e.get("cover") for e in entries] == [None, "attach://cover", None]
+    assert files["cover"] == "cover-key"
+
+
+async def test_no_cover_set_sends_the_video_as_before(media_part):
+    media_part["media"] = [_item("video", "video/mp4", "video-key")]
+    await _publish_media(cover=None)
+    [(_method, form, files)] = media_part["calls"]
+    assert "cover" not in form and files == {"video": "video-key"}
+    assert media_part["looked"] == []
+
+
+async def test_a_photo_post_never_sends_a_cover(media_part):
+    media_part["media"] = [_item("image", "image/jpeg", "photo-key")]
+    await _publish_media()
+    [(method, form, files)] = media_part["calls"]
+    assert method == "sendPhoto" and "cover" not in form and files == {"photo": "photo-key"}
+    assert media_part["looked"] == []
+
+
+async def test_a_deleted_cover_refuses_before_any_call(media_part):
+    from fastapi import HTTPException
+
+    from app.services import publish_failure_codes as failure_codes
+
+    media_part["media"] = [_item("video", "video/mp4", "video-key")]
+    media_part["cover"] = None
+    with pytest.raises(HTTPException) as refused:
+        await _publish_media()
+    assert refused.value.status_code == 400 and "no longer in your media library" in refused.value.detail
+    assert refused.value.failure_code == failure_codes.MEDIA_UNAVAILABLE
+    assert media_part["calls"] == []
+
+
+async def test_a_cover_lost_after_the_media_went_out_never_stops_the_part(media_part, monkeypatch):
+    """The media went out, its long text did not: the retry sends the text, the cover no longer needed."""
+    media_part["media"] = [_item("video", "video/mp4", "video-key")]
+    real = api.call
+
+    async def text_fails(method, **kwargs):
+        if method == "sendMessage":
+            return api.Reply(status=502, ok=False, error_code=502, description="Bad Gateway")
+        return await real(method, **kwargs)
+
+    monkeypatch.setattr(api, "call", text_fails)
+    long_text = "x" * 1500  # over a caption: its own message after the video
+    with pytest.raises(CodedHTTPException):
+        await _publish_media(text=long_text)
+    media_part["cover"] = None
+    monkeypatch.setattr(api, "call", real)
+    result = await _publish_media(text=long_text)
+    assert [m for m, _f, _s in media_part["calls"]] == ["sendVideo", "sendMessage"]
+    assert result["post_id"] == "50,50t"
+
+
+@pytest.mark.parametrize("is_first, sent", [(True, COVER_ID), (False, None)], ids=["first-part", "later-part"])
+async def test_the_provider_passes_the_cover_on_part_one_only(monkeypatch, is_first, sent):
+    import app.services.telegram_channels.publish as connector
+    from app.services.networks.base import PartRequest
+    from app.services.networks.telegram import PROVIDER
+
+    seen: dict = {}
+
+    async def fake(db, **kwargs):
+        seen.update(kwargs)
+        return {"post_id": "1t", "permalink": None}
+
+    monkeypatch.setattr(connector, "publish_to_telegram", fake)
+    await PROVIDER.publish_part(MagicMock(), PartRequest(
+        user_id=uuid.uuid4(), connection_id=uuid.uuid4(), text="Hi", post_id=uuid.uuid4(), media_ids=None,
+        reply_to=None, is_first=is_first,
+        settings={"network_settings": {"thumbnail_media_id": COVER_ID, "silent": True}}))
+    assert seen["cover_media_id"] == sent and seen["silent"] is True

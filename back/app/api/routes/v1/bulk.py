@@ -19,7 +19,9 @@ from fastapi import APIRouter, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.api_key_auth import ApiCaller
-from app.api.routes.v1._common import CREDITS_OUTLOOK, Answer, SoldOutlook, op, public_router
+from app.api.routes.v1._common import (
+    CREDITS_OUTLOOK, PLAN_ENDING, Answer, SoldOutlook, SoldPlanEnding, op, public_router,
+)
 from app.api.v1_invoke import api_operation, invoke
 from app.mcp import tools_bulk
 from app.mcp.ratelimit import RateClass
@@ -75,6 +77,7 @@ class BulkAnswer(Answer):
         "restored, or deleted by hand.",
     )
     credits_outlook: SoldOutlook = CREDITS_OUTLOOK
+    plan_ending: SoldPlanEnding = PLAN_ENDING
 
 
 @drafts_router.post("/drafts/bulk", response_model=BulkAnswer, openapi_extra=op("bulk_drafts"))

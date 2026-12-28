@@ -5,7 +5,7 @@ import { AudioLines, ChevronDown, Image as ImageIcon, ImagePlay, Layers, LayoutG
 import { FormattedMessage, useIntl } from "react-intl"
 import { useNetworks } from "@/contexts/NetworksContext"
 import { postTypeLabel, ratioLabel } from "@/components/post/postTypeIssues"
-import { settingFields } from "@/components/post/networkSettingsSchema"
+import { isVideoOnlyCover, settingFields } from "@/components/post/networkSettingsSchema"
 import { durationLabel, mediaSizeLabel } from "@/lib/mediaLimitLabels"
 import { audioFormatNames } from "@/lib/mediaTypes"
 import { networkDescriptor, settingsSchema, type NetworkDescriptor } from "@/lib/networkLimits"
@@ -77,9 +77,9 @@ export function ChannelMediaRules({ platform }: { platform: string }) {
   const descriptor = networkDescriptor(platform)
   if (!descriptor) return null
   const { media, post_types: types } = descriptor
-  // A cover the account sets in its settings (YouTube's `cover` widget): the post
-  // itself takes its video alone, and the photo row is the cover's.
-  const coverSetting = settingFields(platform, settingsSchema(platform)).some((field) => field.widget === "cover")
+  // A cover the account sets in its settings (YouTube): the post itself takes its
+  // video alone, and the photo row is the cover's.
+  const coverSetting = settingFields(platform, settingsSchema(platform)).some(isVideoOnlyCover)
   const size = (bytes: number) => mediaSizeLabel(intl, bytes)
   const formats = media.image_mimes?.map((mime) => (mime === "image/webp" ? "WebP" : mime.split("/")[1].toUpperCase()))
 

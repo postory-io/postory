@@ -161,12 +161,12 @@ def read_board_connections(owner_id, ids: Iterable[UUID]) -> list[BoardConnectio
         db.close()
 
 
-#: The per-account setting that names a YouTube video's cover, one of the owner's library files.
+#: The per-account setting that names a video's cover (any network's), one of the owner's library files.
 _COVER_KEY = "thumbnail_media_id"
 
 
 def read_board_covers(owner_id, posts: Iterable[SessionPost]) -> list[BoardCover]:
-    """The owner's library files the board's posts name as a YouTube cover, read under ``owner_id``.
+    """The owner's library files the board's posts name as a video's cover, read under ``owner_id``.
 
     A card reads its cover at ``GET /api/media-library/{id}``, an owner-only read, so the read-only view
     showed a video frame instead (PROJECT signal admin-preview-youtube-cover-404). Never another user's file,

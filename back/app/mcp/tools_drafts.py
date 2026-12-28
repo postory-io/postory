@@ -286,9 +286,9 @@ async def create_draft(
     (+`first_comment_delay_seconds`), {networks_with:first_comment} only.
 
     `connection_ids`: each account it is for (`list_accounts`),
-    first = primary; one draft for all. None: the
+    first = primary; one draft for all (text-only: no {media_only_networks}). None: the
     default. No default and 2+ accounts: `account_choice_required`, with the
-    `label`s to choose from (`set_default_account` keeps the choice). `versions`: an account's own `parts`;
+    `label`s to choose from (`set_default_account` keeps it). `versions`: an account's own `parts`;
     `draft.thread_note`: networks that send part 1 only.
 
     `community_id`, `share_with_followers`

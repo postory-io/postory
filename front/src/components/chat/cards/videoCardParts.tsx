@@ -12,7 +12,7 @@ import { expectedSecondsOf } from "./VideoMakingFrame";
 import { videoPostId } from "./videoCardRun";
 import type { AiVideoModels, AiVideoReferenceRef } from "@/services/aiVideos";
 import type { ComposerFill } from "@/components/chat/imageMode/useComposerImageSettings";
-import type { ChatPhoto, ChatVideoCard, ChatVideoFrame } from "@/types/session";
+import type { ActionCard, ChatPhoto, ChatVideoCard, ChatVideoFrame } from "@/types/session";
 
 import type { ChatDeleteOptions } from "./DeleteEverywhereDialog";
 
@@ -40,8 +40,11 @@ export interface VideoCardActions {
   reload: () => void;
   /** A made video's Delete, as a chat photo's; `everywhere`: from Media too. */
   deleteVideo?: (photo: ChatPhoto, options?: ChatDeleteOptions) => Promise<void>;
-  /** A made video's Edit: the composer set to make it again, its inputs and settings put back. */
-  edit?: (video: ChatVideoCard, catalogue: AiVideoModels | null) => Promise<void>;
+  /** A made video's Edit: a card under it with everything it was made from, to change and make again. */
+  edit?: (video: ChatVideoCard) => void;
+  /** The made video whose Edit is open (its chat file), one at a time; `closeEdit` closes it. */
+  editing?: string | null;
+  closeEdit?: () => void;
   /** Words and files put in the composer to send (a card's Write a post, a refused card's two ways): never sent. */
   compose?: (fill: ComposerFill) => void;
 }
@@ -52,6 +55,27 @@ export const EMPTY_VIDEO: ChatVideoCard = {
   referenceVideos: [], referencePhotos: [], target: "chat", postId: null, sessionPostId: null, priceCredits: 0, generation: null, chatAttachmentId: null, videoN: null,
   url: null, posterUrl: null, durationSeconds: null, width: null, height: null, placed: null, placeReason: null, placedOn: [],
 };
+
+/**
+ * The video offers that can still be started after later messages: the newest checked one — a question about it ("why
+ * HappyWan?") or a talk on something else leaves it and the user's changes on it; a newer one takes its place — and the
+ * newest of each part of a video in parts (its parts are offered together, pressed one by one).
+ */
+export function newestVideoOffers(messages: readonly { cards?: readonly ActionCard[] | null }[]): Set<string> {
+  const parts = new Map<string, string>();
+  let checked: string[] = [];
+  for (const message of messages) {
+    const own: string[] = [];
+    for (const card of message.cards ?? []) {
+      if (card.kind !== "video_offer" || !card.offerId) continue;
+      const series = card.video?.series;
+      if (series) parts.set(`${series.title.toLowerCase()}|${series.part}`, card.offerId);
+      else if (card.video?.confirm) own.push(card.offerId);
+    }
+    if (own.length) checked = own;
+  }
+  return new Set([...parts.values(), ...checked]);
+}
 
 /** The chat file a made video is ("Video N"), for Add to post and Download. */
 export function videoPhoto(video: ChatVideoCard): ChatPhoto | null {
@@ -99,13 +123,13 @@ export function videoSpecParts(
 
 /** A card's library audio, every one, as the window's Audio tiles take them (each file read from Media by id). */
 function audioPicks(audios: ChatVideoCard["referenceAudios"]): AiVideoReferenceAudio[] {
-  return (audios ?? []).filter((a) => a.kind === "library").map((a) => ({ id: a.id, url: null, name: a.name ?? "", seconds: a.seconds }));
+  return (audios ?? []).filter((a) => a.kind === "library").map((a) => ({ id: a.id, url: a.url ?? null, name: a.name ?? "", seconds: a.seconds }));
 }
 
 /** A card's reference videos, every one, as the window's Reference tiles take them (each sent by its kind and id). */
-function referencePicks(references: ChatVideoCard["referenceVideos"]): AiVideoReference[] {
+export function referencePicks(references: ChatVideoCard["referenceVideos"]): AiVideoReference[] {
   return (references ?? []).flatMap((r) => (REFERENCE_KINDS.includes(r.kind as AiVideoReferenceRef["kind"])
-    ? [{ id: r.id, kind: r.kind as AiVideoReferenceRef["kind"], url: null, seconds: r.seconds }]
+    ? [{ id: r.id, kind: r.kind as AiVideoReferenceRef["kind"], url: r.url ?? null, seconds: r.seconds }]
     : []));
 }
 

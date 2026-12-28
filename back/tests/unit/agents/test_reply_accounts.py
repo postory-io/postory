@@ -65,6 +65,20 @@ def _held_state() -> dict:
             PLAN_ACTIONS_KEY: {"placement_schedule": True}}
 
 
+def test_which_account_is_asked_once_and_two_of_one_name_are_named_once():
+    """Two TikTok accounts of one handle, asked for by the destination and again by the setting."""
+    from app.agents.graph.pipeline.schedule_settings_ops import settings_line
+
+    ask = {"op": "set_settings", "ok": False, "code": "needs_account", "connection_ids": ["a", "b"],
+           "params": {"network": "threads", "handles": ["anna", "anna"], "key": "reply_control"}}
+    state = {**_held_state(), PLAN_ACTIONS_KEY: {}}
+    state[TURN_DESTINATION_ACCOUNT_KEY]["handles"] = ["anna", "anna"]
+    (note,) = destination_notes(state, 1)
+    assert note.startswith("You have 2 Threads accounts (@anna), so") and "name it when" not in note
+    assert "accounts (" not in settings_line(state, ask, False)
+    assert settings_line(STATE, ask, False).startswith("You have 2 Threads accounts (@anna) —")
+
+
 def test_a_held_schedule_says_the_time_is_kept():
     state = _held_state()
     (note,) = destination_notes(state, 1)

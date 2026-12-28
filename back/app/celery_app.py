@@ -1,7 +1,7 @@
 import importlib
 import logging
 
-from celery import Celery
+from celery import Celery, platforms
 from celery.exceptions import WorkerLostError
 from celery.signals import (
     after_setup_logger,
@@ -105,6 +105,26 @@ def _init_error_reporting_in_beat(**kwargs):
     SDK — the worst of both worlds.
     """
     error_reporting.setup()
+
+
+@beat_init.connect
+def _stop_beat_after_its_tick(sender, **kwargs):
+    """Replace Celery's own SIGTERM/SIGINT handler, which closes the schedule file
+    and then raises SystemExit.
+
+    Python drops an exception raised inside a destructor. A signal that lands in
+    one (beat frees an AsyncResult after every task it sends) loses the
+    SystemExit, and beat ticks on over the closed file: ``ValueError: invalid
+    operation on closed shelf``. Here the stop flag is set first, so the loop
+    ends after that tick even then, and ``Service.start`` saves and closes the
+    schedule itself, once, on its way out.
+    """
+
+    def _stop(signum, frame):
+        sender._is_shutdown.set()
+        raise SystemExit
+
+    platforms.signals.update(SIGTERM=_stop, SIGINT=_stop)
 
 
 @after_setup_logger.connect
@@ -373,6 +393,7 @@ import app.tasks.video_notes  # noqa: F401, E402
 import app.tasks.connector_revoke  # noqa: F401, E402
 import app.tasks.tool_connector_revoke  # noqa: F401, E402
 import app.tasks.youtube_data  # noqa: F401, E402
+import app.tasks.who_asked  # noqa: F401, E402
 
 for _module in edition_parts.TASK_MODULES:
     importlib.import_module(_module)

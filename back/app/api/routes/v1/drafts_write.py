@@ -21,7 +21,9 @@ from fastapi import Path, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.api_key_auth import ApiCaller
-from app.api.routes.v1._common import CREDITS_OUTLOOK, Answer, SoldOutlook, op, public_router
+from app.api.routes.v1._common import (
+    CREDITS_OUTLOOK, PLAN_ENDING, Answer, SoldOutlook, SoldPlanEnding, op, public_router,
+)
 from app.api.v1_invoke import (
     api_operation,
     idempotent,
@@ -102,7 +104,9 @@ _NETWORK_SETTINGS = (
     "(`GET /platforms/{platform}/rules` `settings_schema`; a field marked `x-postory-no-default`, such as "
     "YouTube's `title`, `privacy_status` and `made_for_kids` or TikTok's `privacy_level`, must be set before the post is scheduled or "
     "published). Only the fields sent change; `null` clears one back to its default. A cover field "
-    "(`thumbnail_media_id`) takes the `id` of a JPEG or PNG in your media library (`GET /media-library?type=image`; "
+    "(`thumbnail_media_id`, a video's cover, where a network's `settings_schema` has it) takes the `id` of an "
+    "image in your media library, a type its network takes (never a GIF; "
+    "`GET /media-library?type=image`; "
     "`POST /media-library` saves a draft's image there). A field marked `x-postory-options` takes one of the "
     "account's own choices: `account_choices` of `GET /platforms/{platform}/rules?connection_id=…` "
     "(`POST /accounts/{connection_id}/choices/{field}` makes one). For its account it wins over `post_type`, `topic_tag`, "
@@ -297,6 +301,7 @@ class DraftWriteAnswer(Answer):
     #: ``scheduled_at`` sent: one entry per account of each scheduled post.
     deliveries: Optional[list[dict]] = None
     credits_outlook: SoldOutlook = CREDITS_OUTLOOK
+    plan_ending: SoldPlanEnding = PLAN_ENDING
     #: ``set`` sent: its accounts that were disconnected, left out of the draft.
     dropped_accounts: Optional[list[dict]] = None
     #: ``set`` sent: what of it was not applied (``auto_plug``).
@@ -316,6 +321,7 @@ class PreflightAnswer(Answer):
 class PublishAnswer(Answer):
     status: Optional[str] = None
     task_id: Optional[str] = None
+    plan_ending: SoldPlanEnding = PLAN_ENDING
 
 
 class ScheduleAnswer(Answer):
@@ -327,6 +333,7 @@ class ScheduleAnswer(Answer):
     all_ok: Optional[bool] = Field(None, description="Several accounts: whether every one was queued.")
     preview_url: Optional[str] = None
     credits_outlook: SoldOutlook = CREDITS_OUTLOOK
+    plan_ending: SoldPlanEnding = PLAN_ENDING
 
 
 class RemovedAnswer(Answer):

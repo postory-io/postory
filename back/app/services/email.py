@@ -1,9 +1,7 @@
 """Email service for sending verification and password reset emails."""
 
 import asyncio
-import html
 import logging
-from datetime import datetime, timezone
 from typing import Optional
 from urllib.parse import urlencode
 
@@ -27,7 +25,6 @@ from fastapi_mail.errors import ConnectionErrors
 from app import theme
 from app.config import settings
 from app.services.internal_test_users import (
-    ADMIN_ALERT_EMAIL,
     DEV_EMAIL_ALLOWLIST,
     canonical_test_email,
 )
@@ -398,56 +395,3 @@ async def send_password_reset_email(
     except BaseException:
         finish_transactional_tracking(tracking, sent=False)
         raise
-
-
-async def send_backup_failed_email(
-    *,
-    reason: str,
-    filename: str | None = None,
-) -> bool:
-    """Notify the admin that an auto-backup run failed.
-
-    Bypasses the dev allowlist intentionally: backup failures must be
-    actionable everywhere `enable_auto_backups` is on (which is only prod
-    today, but staging could enable it later).
-    """
-    env = (settings.environment or "unknown").lower()
-    when = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-    safe_reason = html.escape(reason or "(no reason given)")
-    safe_filename = html.escape(filename) if filename else "—"
-    logo = get_logo_html()
-    html_content = f"""
-    <html>
-    <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
-        {logo}
-        <hr style="border: none; border-top: 1px solid #eee; margin: 16px 0;">
-        <h2 style="color: #e05d44;">Auto-backup failed</h2>
-        <p>The scheduled database backup did not complete successfully.</p>
-        <table style="border-collapse: collapse; max-width: 600px;">
-            <tr><td style="padding:8px;border-bottom:1px solid #eee;font-weight:bold;width:140px;">Environment</td>
-                <td style="padding:8px;border-bottom:1px solid #eee;">{html.escape(env)}</td></tr>
-            <tr><td style="padding:8px;border-bottom:1px solid #eee;font-weight:bold;">Time (UTC)</td>
-                <td style="padding:8px;border-bottom:1px solid #eee;">{when}</td></tr>
-            <tr><td style="padding:8px;border-bottom:1px solid #eee;font-weight:bold;">Filename</td>
-                <td style="padding:8px;border-bottom:1px solid #eee;">{safe_filename}</td></tr>
-            <tr><td style="padding:8px;border-bottom:1px solid #eee;font-weight:bold;vertical-align:top;">Reason</td>
-                <td style="padding:8px;border-bottom:1px solid #eee;"><pre style="white-space:pre-wrap;margin:0;font-family:Menlo,Consolas,monospace;font-size:12px;">{safe_reason}</pre></td></tr>
-        </table>
-        <p style="margin-top:20px;color:#555;">Check the error tracker and the Celery logs for the full traceback.</p>
-    </body>
-    </html>
-    """
-
-    msg = MessageSchema(
-        subject=f"[Postory {env}] Auto-backup failed",
-        recipients=[ADMIN_ALERT_EMAIL],
-        body=html_content,
-        subtype=MessageType.html,
-    )
-
-    try:
-        await send_mail(msg)
-        return True
-    except Exception:
-        logger.error("Failed to send backup-failed alert email", exc_info=True)
-        return False

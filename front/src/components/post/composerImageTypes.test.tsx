@@ -66,6 +66,17 @@ describe("image types per destination's parts", () => {
     }).publishTargetErrors[IG.id]).toBeUndefined()
   })
 
+  it("the post's first comment never blocks a network that takes none: it goes out without it", () => {
+    const video = makePostMedia({ id: "clip", mediaType: "video", mimeType: "video/mp4" })
+    const parts = [{ content: "Watch", mediaIds: ["clip"] }]
+    for (const platform of ["tiktok", "youtube"]) {
+      const check = (extra: Partial<ComposerAssistantScopeStage>) =>
+        validate(parts, {}, [video], { ...IG, platform }, "auto", extra).scheduleTargetErrors[IG.id]
+      expect(check({ firstComment: "Source" })).toBe(check({}))
+      expect(check({ firstComment: "Source" }) ?? "").not.toMatch(/comments/)
+    }
+  })
+
   it("checks the finisher grant only when the saved preference sends a finisher", () => {
     const account = { ...IG, platform: "threads", capability_states: { finisher: "needs_reconnect" as const } }
     const pref = { connection_id: IG.id, supported: true, finisher_text: "Fin", finisher_enabled: true,

@@ -525,7 +525,7 @@ def test_the_agents_video_on_a_board_post_makes_its_shadow_and_names_its_draft(
 # ───: Seedance is offered to check, never started on the ask ──────
 #: The card to check's last words, this edition's (``video_offer_card.CONFIRM_LINE``).
 PRESS_GENERATE = sold("Nothing is charged until you press", "It starts when you press") + " Generate."
-CONFIRM = "Your video is ready to check: edit the prompt if you like. " + PRESS_GENERATE
+CONFIRM = "The video isn't made yet: check its card and edit the prompt if you like. " + PRESS_GENERATE
 WRITTEN = "A cat walks across a desk. No text on screen."  # test_video_chat's writer
 
 

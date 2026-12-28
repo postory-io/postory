@@ -29,10 +29,12 @@ CARD = VideoModel(
     default_duration=4,
     default_resolution="720p",
     prompt_format="paragraph",
-    guide=("Takes a real person's photo as the start frame. It makes its own voice: describe the voice in words. "
-           "Continuing a clip it starts on the clip's last frame, at its own look and voice. Parts of one video go at "
-           "720p: at 480p a clip that starts on a frame comes out smaller than one from text, and the two cannot be "
-           "joined."),
+    notes=(
+        ("2026-12-02", "Takes a real person's photo as the start frame. It makes its own voice: describe the voice in words."),
+        ("2026-12-09", "Continuing a clip it starts on the clip's last frame, at its own look and voice."),
+        ("2026-12-09", "Parts of one video go at 720p: at 480p a clip that starts on a frame comes out smaller than one "
+                       "from text, and the two cannot be joined."),
+    ),
     continues_by=CONTINUE_BY_FRAME,
     pricing=PerSecondPricing(
         # Silent costs the same (a 2 s 480p clip with sound off billed $0.04).

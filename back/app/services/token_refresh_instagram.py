@@ -13,8 +13,10 @@ from datetime import datetime, timedelta, timezone
 import httpx
 
 from app.models.social_connection import SocialConnection
+from app.services.connectors.instagram_graph import auth_variant
 from app.services.connectors.meta_oauth import (
     INSTAGRAM_GRAPH,
+    INSTAGRAM_LOGIN,
     META_TERMINAL_OAUTH_CODES,
     mark_token_dead,
     oauth_error_code,
@@ -66,6 +68,8 @@ async def ensure_instagram_token_fresh(
         return False
     if not policy._in_refresh_window(conn, now):
         return True
+    if auth_variant(conn) != INSTAGRAM_LOGIN:
+        return True  # a Unified Login token of 60 days: only a new sign-in extends it
     if conn.token_refreshed_at is not None and conn.token_refreshed_at > now - MIN_TOKEN_AGE:
         return True
 

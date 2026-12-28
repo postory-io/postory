@@ -106,7 +106,7 @@ def settings_block(state: Any) -> str:
         f"model of create, edit, thread: {texts}\n"
         f"model and resolution of an image (a carousel's: its create's image): {images} (theirs now: {own_image})\n"
         f"model, seconds, aspect, resolution ({', '.join(video_resolutions())}) and sound of a video: "
-        f"{videos}\n"
+        f"{videos}{_own_plan_videos()}\n"
         f"post_type of create: {types}, {NO_POST_TYPE}\n\n"
         + _chosen_video_model(state)
     )
@@ -121,6 +121,18 @@ def _chosen_video_model(state: Any) -> str:
     pill = state.get(TURN_VIDEO_DEFAULTS_KEY) if state is not None else None
     block = chosen_block(pill.get("model")) if isinstance(pill, dict) and pill.get("model") else ""
     return f"{block}\n\n" if block else ""
+
+
+def _own_plan_videos() -> str:
+    """Which name means the user's own plan's video model and which the paid one of its family, while that plan is on:
+    the key the agent sends is what is made (:func:`_own_video_plan`)."""
+    from app.services.videos.models import GENERATORS, SUBSCRIPTION_MODELS, VIDEO_MODELS
+
+    return "".join(
+        f"; {own.chat_key} = {own.label}, {own.pick}: \"{own.family}\" with no more said is this one, and "
+        f"{paid.chat_key} = {paid.label}, paid, only when they name that one"
+        for own in SUBSCRIPTION_MODELS.values() if own.id in VIDEO_MODELS
+        for paid in GENERATORS.values() if paid.family == own.family and paid.id in VIDEO_MODELS)
 
 
 def _video_pill(state: Any) -> str:
@@ -235,8 +247,10 @@ def check_video_settings(state: Any, n: int, action: VideoAction) -> list[dict]:
 
 def _own_video_plan(model: str, words: str) -> str:
     """The subscription video model of a paid one's family (the cards' ``family``) in its place while its provider is
-    on, unless their words name the paid one apart (a word of its ``chat_key`` its family's name lacks: "lite"):
-    "with Grok Imagine" makes it on the user's own Grok plan, at 0 credits."""
+    on, when the words the agent gives name only the family: "with Grok Imagine" makes it on the user's own Grok
+    plan, at 0 credits. Words that name the paid one apart (a word of its ``chat_key`` its family's name lacks:
+    "lite"), or none given (``model_words`` is optional), leave the key the agent chose (:func:`_own_plan_videos`
+    tells it which is which): "on Grok Imagine Lite, 480p" went to the plan's 720p model and was refused."""
     from app.services.videos.models import GENERATORS, SUBSCRIPTION_MODELS, VIDEO_MODELS
 
     paid = GENERATORS.get(model)
@@ -244,7 +258,8 @@ def _own_video_plan(model: str, words: str) -> str:
         return model
     own = next((m.id for m in SUBSCRIPTION_MODELS.values() if m.family == paid.family and m.id in VIDEO_MODELS), None)
     apart = set(paid.chat_key.split("-")) - set(_fold(paid.family).split())
-    if own is None or apart & set(re.findall(r"\w+", _fold(words))):
+    said = set(re.findall(r"\w+", _fold(words)))
+    if own is None or not said or apart & said:
         return model
     return own
 

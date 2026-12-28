@@ -23,9 +23,9 @@ from app.services.connection_analysis_reaper import analysis_inflight_cutoff
 from app.services.connection_processing_issue import clear_issue
 from app.services.connectors.background_analysis import run_threads_background_analysis
 from app.services.connectors.threads_oauth import (
+    THREADS_SCOPES,
     _consume_threads_state,
     exchange_threads_token,
-    threads_scopes,
 )
 from app.services.social_account_ownership import (
     claim_social_account,
@@ -73,12 +73,8 @@ async def connect_threads(
         platform="threads",
         platform_user_id=data["profile"].get("id"),
     )
-    # Threads answers no scope list: record what this user's authorize URL
-    # asked (``threads_scopes``; claim_social_account loaded the user).
-    from app.services.networks.registry import preview_access
-
-    owner = db.get(User, user_id)
-    granted_scopes = " ".join(threads_scopes(preview_access(owner)))
+    # Threads answers no scope list: record what the authorize URL asked.
+    granted_scopes = " ".join(THREADS_SCOPES)
 
     if existing:
         existing.access_token = data["access_token"]

@@ -83,6 +83,9 @@ async def test_a_skill_and_a_reference_are_priced_kept_and_applied(db, writer, p
     assert quote["skill"] == {"id": str(skill.id), "slug": "slow-zoom", "name": "slow-zoom"}
     assert quote["price_credits"] == price_credits(SEEDANCE, resolution="720p", aspect="9:16", seconds=4, sound=True,
                                                    reference_seconds=3)
+    # What the clip adds is said, so the user can choose the cheaper one.
+    assert quote["reference_videos_credits"] == quote["price_credits"] - price_credits(
+        SEEDANCE, resolution="720p", aspect="9:16", seconds=4, sound=True) > 0
     offered = {m["id"]: m for m in quote["models"]}
     assert offered[SEEDANCE.id]["takes_reference_video"] is True and offered[SEEDANCE.id]["max_reference_videos"] == 3
     assert offered[GROK.id]["takes_reference_video"] is False and offered[GROK.id]["price_credits"] is None

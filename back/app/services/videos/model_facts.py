@@ -16,6 +16,7 @@ _ROLE_WORDS = {
     "ugc": "the default for a UGC video, one person talking to the camera",
     "fast": "the main model's scenes for less than half its price and faster; small print can blur", "people": "the one for real people",
     "avatar": "a real person from their own photo beside a product, a place and a voice, up to 45 s in one take",
+    "copy": "a video copied shot for shot from the clip itself, with another person, product or place in it",
     "cheap": "the cheapest: brings a photo to life",
 }
 
@@ -80,34 +81,37 @@ def continues(m: VideoModel) -> str:
     return "does not carry a clip on"
 
 
-def model_line(m: VideoModel, guide: bool = True) -> str:
-    """One model in a few lines: its name, job, lengths, shapes, inputs, how its prompt is written, and its guide
-    (``guide`` False: left for :func:`models_lines` to say once for its family)."""
+def model_line(m: VideoModel) -> str:
+    """One model in a few lines: its name, job, lengths, shapes, inputs and how its prompt is written. What was learned
+    about it is its notes (:func:`notes`)."""
     roles = "; ".join(_ROLE_WORDS[r] for r in m.roles) or m.summary
     sound = {"always": "always with sound", "optional": "sound on or off", "none": "no sound"}.get(m.sound, m.sound)
     head = (f"- **{m.label}** (`{m.chat_key}`): {roles}. {_seconds(m.durations)}, "
             f"{'/'.join(m.resolutions)}, {', '.join(m.aspects)}, {sound}.")
     lines = [head, f"  Takes: {'; '.join(takes(m)) or 'words only'}. Not: {'; '.join(lacks(m)) or '-'}. "
                    f"It {continues(m)}."]
-    fmt = ("the prompt in labelled blocks" if m.prompt_format == "blocks" else "the prompt as one paragraph")
-    lines.append(f"  Write {fmt}, at most {m.prompt_max} characters."
+    fmt = ("in labelled blocks or as a paragraph" if m.prompt_format == "blocks" else "as one paragraph")
+    lines.append(f"  Its prompt: {fmt}, at most {m.prompt_max} characters."
                  + (" Shows its price first." if m.confirm_first else ""))
-    if guide and m.guide:
-        lines.append("  " + " ".join(m.guide.split()))
     return "\n".join(lines)
 
 
-def models_lines(models) -> list[str]:
-    """Each model's line, then each guide once: a guide its whole family shares is said for the family."""
-    models = list(models)
-    out = [model_line(m, guide=False) for m in models]
-    said = []
+def notes(models) -> str:
+    """What was learned about ``models`` (one, or a family), a dated line each, a note they share once."""
+    seen = dict.fromkeys(n for m in models for n in m.notes)
+    return "\n".join(f"- {' '.join(fact.split())} (checked {day})" for day, fact in seen)
+
+
+def family_key(m: VideoModel) -> str:
+    """The key of the director's part that holds the model's card ("grok-imagine")."""
+    return "-".join(m.family.lower().split())
+
+
+def families(models) -> dict[str, list[VideoModel]]:
+    """``models`` by :func:`family_key`, in their order."""
+    out: dict[str, list[VideoModel]] = {}
     for m in models:
-        if m.guide and m.guide not in said:
-            said.append(m.guide)
-            same = [x.label for x in models if x.guide == m.guide]
-            who = f"{m.family} ({', '.join(same)})" if len(same) > 1 else m.label
-            out.append(f"{who}: " + " ".join(m.guide.split()))
+        out.setdefault(family_key(m), []).append(m)
     return out
 
 
@@ -122,16 +126,6 @@ def takers_index() -> str:
     return "\n".join(rows)
 
 
-def models_section() -> str:
-    """Every model a user can pick now, then who takes what (the director's ``models`` part)."""
-    from app.services.videos.models import VIDEO_MODELS
-
-    default = registry.GENERATORS[registry.DEFAULT_MODEL]
-    return ("\n".join(models_lines(VIDEO_MODELS.values()))
-            + f"\n\nPre-selected in the dialog and on MCP/API when none is named: {default.label}."
-            + "\n\nWho takes what (cheapest first):\n" + takers_index())
-
-
 def chosen_block(model_id: Optional[str]) -> str:
     """The chosen model's block for each turn: plan within it; what it lacks, name the model that takes it."""
     from app.services.videos.models import get_model
@@ -139,7 +133,7 @@ def chosen_block(model_id: Optional[str]) -> str:
     m = get_model(model_id)
     if m is None:
         return ""
-    return ("Video model chosen: " + model_line(m).lstrip("- ") + "\nPlan scenes, prompts and inputs within this "
+    return ("Video model chosen: " + model_line(m).lstrip("- ") + "\nWhat is known of it:\n" + notes([m]) + "\nPlan scenes, prompts and inputs within this "
             "model. Something it does not take (above): never plan it; name the model that takes it (who takes what: "
             + "; ".join(f"{w}: {', '.join(x.label for x in registry.models_taking(c)) or 'none'}"
                         for c, w in (("reference_video", "reference video"), ("reference_photos", "reference photos"),

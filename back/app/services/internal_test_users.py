@@ -2,13 +2,10 @@
 
 from __future__ import annotations
 
-from app.config import settings
 from app.models.user import User
 
 #: In a non-production environment letters go only to these addresses.
 DEV_EMAIL_ALLOWLIST: frozenset[str] = frozenset()
-#: Where an operational alert goes.
-ADMIN_ALERT_EMAIL = settings.support_email
 
 
 def canonical_test_email(address: str) -> str:

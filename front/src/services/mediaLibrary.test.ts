@@ -71,6 +71,48 @@ describe("uploadLibraryFile", () => {
       file_size: 5, content_md5: md5("small"), original_md5: md5("a big original"), original_size: 14,
     })
   })
+
+  /** Two picks of one video share a reservation: `ids` is what each reserve answers, `gone` the ones canceled. */
+  function sharedReservation(ids: string[], gone: string[]) {
+    let reserved = 0
+    server.use(
+      http.post(api("/api/media-library/upload"), () => HttpResponse.json({ asset_id: ids[reserved++], upload_url: null, multipart: true })),
+      ...[...new Set(ids)].flatMap((id) => [
+        http.get(api(`/api/media-library/${id}/parts`), () => HttpResponse.json({
+          part_size: 100, received: [], upload_urls: { 1: `https://r2.test/${id}/1` },
+        })),
+        http.post(api(`/api/media-library/${id}/confirm`), () => gone.includes(id)
+          ? HttpResponse.json({ detail: "Media not found" }, { status: 404 }) : HttpResponse.json(asset(id, false))),
+      ]),
+    )
+  }
+  const clip = () => new File(["a video"], "clip.mp4", { type: "video/mp4" })
+
+  it("a resumable upload the same file's other pick already finished (404) ends as that file, nothing sent again", async () => {
+    sharedReservation([NEW], [])
+    xhr = installFakeXhr()
+
+    const pending = uploadLibraryFile(clip())
+    await vi.waitFor(() => expect(xhr!.requests).toHaveLength(1))
+    xhr.last().succeed(404)
+
+    await expect(pending).resolves.toMatchObject({ id: NEW })
+    expect(xhr.requests).toHaveLength(1)
+  })
+
+  it("one the other pick canceled starts again on a reservation of its own", async () => {
+    sharedReservation([KEPT, NEW], [KEPT])
+    xhr = installFakeXhr()
+
+    const pending = uploadLibraryFile(clip())
+    await vi.waitFor(() => expect(xhr!.requests).toHaveLength(1))
+    xhr.last().succeed(404)
+    await vi.waitFor(() => expect(xhr!.requests).toHaveLength(2))
+    expect(xhr.last().url).toBe(`https://r2.test/${NEW}/1`)
+    xhr.last().succeed(200)
+
+    await expect(pending).resolves.toMatchObject({ id: NEW })
+  })
 })
 
 describe("library folders", () => {

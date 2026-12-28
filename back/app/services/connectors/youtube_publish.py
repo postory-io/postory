@@ -434,13 +434,13 @@ def _cover(db, req, options, legacy, state: dict):
     cover refuses the delivery before its upload; once the video exists it is
     completed without a cover instead."""
     from app.services.publish.media_selection import PublishMedia
-    from app.services.publish_media_youtube import cover_asset, cover_problem
+    from app.services.networks.cover_file import cover_asset, cover_problem
 
     asset_id = getattr(options, "thumbnail_media_id", None)
     if not asset_id:
         return legacy
     asset = cover_asset(db, req.user_id, asset_id)
-    problem = cover_problem(asset)
+    problem = cover_problem(asset, "youtube")
     if problem is None:
         return PublishMedia(asset.id, asset.r2_key, asset.media_type, asset.mime_type, asset.file_size)
     code, message = problem

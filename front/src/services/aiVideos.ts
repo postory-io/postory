@@ -203,11 +203,16 @@ export interface AiVideoReferenceSet {
   videos: readonly { kind: string; id: string }[]
   audios: readonly { kind: string; id: string }[]
   elements: readonly { slug: string }[]
+  start?: { kind: string; id: string } | null
+  end?: { kind: string; id: string } | null
 }
 
 const referenceSet = (set: AiVideoReferenceSet) => {
   const refs = (files: readonly { kind: string; id: string }[]) => files.map((f) => ({ kind: f.kind, id: f.id }))
-  return { reference_photos: refs(set.photos), reference_videos: refs(set.videos), reference_audios: refs(set.audios), elements: set.elements.map((e) => e.slug) }
+  return {
+    reference_photos: refs(set.photos), reference_videos: refs(set.videos), reference_audios: refs(set.audios), elements: set.elements.map((e) => e.slug),
+    ...(set.start ? { start_frame: refs([set.start])[0] } : {}), ...(set.end ? { end_frame: refs([set.end])[0] } : {}),
+  }
 }
 
 /** A checked offer's prompt, written for `before`, fitted to `after` (a fast-model call, free); null: it could not be. */

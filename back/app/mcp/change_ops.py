@@ -180,15 +180,16 @@ def start(caller, token: str, video_id: Optional[str], prompt: Optional[str], ch
         payload = confirm_store.consume(token)
         if payload is None:
             raise _expired()
-        try:
-            row, _created = chg.request_change(
-                db, user, payload["video"], payload["prompt"], payload["changer"], photos=payload.get("photos") or [],
-                folder_id=UUID(payload["folder_id"]) if payload.get("folder_id") else None,
-                idempotency_key=key, source=caller.created_via)
-        except CreditShortfall as exc:
-            raise _short(int(exc.cost or 0), float(exc.balance or 0)) from exc
-        except HTTPException as exc:
-            raise _refusal(exc) from exc
+        with confirm_store.given_back(db, token, lambda: jobs.by_key(db, caller.user_id, key)):
+            try:
+                row, _created = chg.request_change(
+                    db, user, payload["video"], payload["prompt"], payload["changer"], photos=payload.get("photos") or [],
+                    folder_id=UUID(payload["folder_id"]) if payload.get("folder_id") else None,
+                    idempotency_key=key, source=caller.created_via)
+            except CreditShortfall as exc:
+                raise _short(int(exc.cost or 0), float(exc.balance or 0)) from exc
+            except HTTPException as exc:
+                raise _refusal(exc) from exc
         return read_row(db, row)
     finally:
         db.close()

@@ -60,16 +60,16 @@ def test_the_main_accounts_network_leads_whatever_order_the_planner_gave():
     assert [p["platform"] for p in pick["also"]] == ["threads"]
 
 
-def test_several_accounts_on_one_named_network_are_said_for_that_one():
+def test_several_accounts_on_one_named_network_take_the_usual_one(monkeypatch):
+    """One post for X and Threads with two Threads accounts goes to one of them (the default, the
+    latest scheduled one's, else the first), named with the other — never Threads left out."""
+    monkeypatch.setattr(da, "usual_account", lambda user, ids: None)
     state = _named([X], [X, TH, TH2], "x", "threads")
     da.resolve_destination_account(state)
-    assert [a[0] for a in da.version_accounts(state, chat_accounts(state))] == [X]
+    assert [a[0] for a in da.version_accounts(state, chat_accounts(state))] == [X, TH]
     notes = da.destination_notes(state, 1)
-    assert notes[0].startswith("Written for X @walk_x,")
-    assert "2 Threads accounts" in notes[1] and "@second_threads" in notes[1]
-    # One destination going says "there", never "to each"; the picker is Edit & Schedule.
-    assert notes[0].endswith("— when you schedule, it goes there.") and "to each" not in notes[0]
-    assert notes[1].endswith("pick the one you want in Edit & Schedule on the post's card.")
+    assert notes[0].startswith("Written for X @walk_x") and notes[0].endswith("— when you schedule, it goes to each.")
+    assert "you also have" in notes[1] and "@second_threads" in notes[1]
 
 
 def test_no_account_on_one_named_network_is_said_for_that_one():
@@ -91,9 +91,9 @@ def test_two_networks_off_the_chat_take_the_first_with_an_account_and_a_version_
 
 
 def test_a_lead_on_no_account_hands_the_post_to_the_next_network_with_one():
-    state = _named([X], [X, TH, TH2, BS], "threads", "bluesky")
+    state = _named([X], [X, BS], "threads", "bluesky")
     pick = da.resolve_destination_account(state)
-    assert pick["id"] == BS and [p["status"] for p in pick["also"]] == [da.SEVERAL]
+    assert pick["id"] == BS and [p["status"] for p in pick["also"]] == [da.NONE]
     da.apply_destination_account(state, "p1")
     assert state["_pending_post:p1"]["social_connection_id"] == BS
     assert not state["_pending_post:p1"].get(ACCOUNTS_CLEARED_KEY)
@@ -165,3 +165,12 @@ def test_the_calendar_draft_of_a_card_on_no_account_is_never_scheduled_on_the_ch
     assert resolve_accounts(state, guessed, item={"kind": "draft", "post_id": "d1"}) == [TH]  # the handle typed
     state["_turn_message"] = "schedule it on Threads tomorrow at 9"
     assert resolve_accounts(state, guessed, item={"kind": "draft", "post_id": "d1"}) == []
+
+
+def test_both_threads_accounts_ticked_in_write_for_are_both_named():
+    """Two accounts of one network ticked in "Write for" both get the post, and the reply names both."""
+    state = _named([X, TH, TH2], [X, TH, TH2], "x", "threads")
+    da.resolve_destination_account(state)
+    assert [a[0] for a in da.version_accounts(state, chat_accounts(state))] == [X, TH, TH2]
+    note = da.destination_notes(state, 1)[0]
+    assert "Threads @walk_threads and @second_threads" in note, note

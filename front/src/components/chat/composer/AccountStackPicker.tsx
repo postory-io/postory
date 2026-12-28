@@ -18,7 +18,7 @@ import { cloudLines } from "@/lib/cloudLines";
 import { GLASS_POPOVER, TOOL_PILL } from "./glass";
 
 /** How many accounts one chat writes for (`social_connection_ids`, max 5). */
-export const MAX_CHAT_ACCOUNTS = 5;
+export const MAX_CHAT_ACCOUNTS = 10;
 const SHOWN_IN_STACK = 3;
 
 export interface AccountStackPickerProps {

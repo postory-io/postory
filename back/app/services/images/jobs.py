@@ -68,6 +68,7 @@ from app.services.coded_http_error import CodedHTTPException
 from app.services.images import generate, post_chat, store
 from app.services.images import references as _references
 from app.services.images.models import ASPECTS, MATCH, PROMPT_MAX, credits_for, get_model
+from app.services.llm import key_reserve
 from app.services.plan_limits.extra_credits import top_up_line
 from app.services.plan_limits.shortfall import CreditShortfall
 
@@ -688,6 +689,13 @@ def _run_generation(
         db.rollback()
         mark_failed(db, generation_id, code)
         return "failed"
+    if not model.subscription and key_reserve.withheld(db, user_id):
+        mark_failed(db, generation_id, generate.PROVIDER_UNAVAILABLE)
+        capture(distinct_id=user_id, event="ai_image_failed",
+                properties={"model": model.id, "resolution": resolution, "error_code": generate.PROVIDER_UNAVAILABLE,
+                            "references": len(refs), "target": target, "source": source})
+        return "failed"
+    row = db.get(ImageGeneration, generation_id)  # the check ends its transaction
     post = None
     if write_prompt and row.post_id is not None:
         from app.services.images import prompt_writer

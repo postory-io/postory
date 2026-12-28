@@ -302,7 +302,9 @@ def feedback(claims: list[Claim]) -> str:
             "Rewrite the post without them: state only what the source gives — no cause, count, sequence, "
             "superlative or person's detail it does not state. Where you joined two facts the source gives "
             "separately, keep them as two facts, each told as the source tells it; never join them again in "
-            "other words. Keep every supported fact, the length and the format.")
+            "other words. Change only these claims' words: every other line, slide and part stays as it is, in its "
+            "place (a carousel keeps its cover). A post whose opening goes keeps one: write a new first line from "
+            "what the source does give, as strong as the one it replaces.")
 
 
 __all__ = ["Claim", "FACTS_ORIGIN", "Segment", "check_post", "feedback", "link_source", "segments"]

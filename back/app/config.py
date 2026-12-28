@@ -89,8 +89,8 @@ class Settings(EditionSettings):
     # options fail as provider_unavailable; Flux (OpenRouter) still works.
     fal_key: Optional[str] = None
     # A stand-in on this machine that answers for the picture and video providers (OpenRouter's pictures and videos,
-    # fal.ai), so a development stack makes none it pays for; the chat models are not touched. Unset: the providers
-    # themselves. Production ignores it (services/ai_access.media_standin).
+    # fal.ai), so a development stack's tests pay for none; what a person asks for on the site it passes on to
+    # them. The chat models are not touched. Unset: the providers themselves. Production ignores it (services/ai_access.media_standin).
     ai_media_base_url: Optional[str] = None
     # Shared single-call analysis runs on Haiku through services/llm/client.py.
     llm_default_model: str = Field("claude-haiku-5-5", validation_alias=AliasChoices("LLM_DEFAULT_MODEL", "ANALYZER_LLM_MODEL"))
@@ -161,6 +161,9 @@ class Settings(EditionSettings):
     # Facebook Login for Business configuration id; set, it replaces ``scope``
     # in the Facebook dialog.
     meta_login_config_id: Optional[str] = None
+    # Instagram's Unified Login configuration id (the Meta app's "API setup with Unified login"): how a Meta app
+    # too new for Instagram Login connects Instagram. Read only without ``instagram_app_id``.
+    instagram_config_id: Optional[str] = None
 
     # X (Twitter) OAuth 2.0 (PKCE) — confidential client (client_id + secret).
     x_client_id: Optional[str] = None

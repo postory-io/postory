@@ -36,7 +36,7 @@ CARD = VideoModel(
     default_duration=6,
     default_resolution="720p",
     prompt_format="paragraph",
-    guide="Made on their own Grok plan: free here, and it takes no reference video, audio or continuation.",
+    notes=(("2026-12-05", "Made on their own Grok plan: free here, and it takes no reference video, audio or continuation."),),
     takes_reference_photos=True,
     max_reference_photos=3,
     pricing=PerSecondPricing(rates={("720p", s): Decimal("0") for s in (True, False)}),

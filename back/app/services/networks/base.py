@@ -149,6 +149,9 @@ class MediaRules:
     max_audios: int = 0
     audio_mimes: frozenset[str] | None = None
     max_audio_bytes: int | None = None
+    #: The image types a video's cover takes where they are fewer than the images' (None: the images', never
+    #: a GIF; ``networks/cover_file``).
+    cover_mimes: frozenset[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -378,6 +381,11 @@ class NetworkProvider(NetworkValidation, AsyncTransfer):
         if state is None:
             raise KeyError(f"Unknown capability: {name}")
         return state == "available"
+
+    def auth_variants(self) -> dict[str, bool]:
+        """A network with several ways to sign in: each, and whether this installation holds its keys. One is
+        enough to open it (``registry.auth_variants_here``). Empty: one way, by ``app_settings``."""
+        return {}
 
     def post_types(self) -> tuple[PostType, ...]:
         """The kinds of post it takes: one plain post carrying what its media rules allow.

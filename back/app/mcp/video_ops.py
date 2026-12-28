@@ -414,11 +414,13 @@ def _choice(request: dict, frames: tuple[bool, bool], clips: Optional[list] = No
             validate_reference_audio(model, [a.seconds for a in audios])
     except VideoChoiceError as exc:
         raise _refuse(exc.code, model) from None
+    followed = reference_billed_seconds(seconds)
+    price, without = (price_credits(model, resolution=resolution, aspect=aspect, seconds=int(duration), sound=sound,
+                                    photos=len(roles), reference_seconds=s) for s in (followed, 0))
     return {
         "model": model, "prompt": words, "aspect_ratio": aspect, "duration": int(duration),
-        "resolution": resolution, "sound": sound, "reference_seconds": reference_billed_seconds(seconds),
-        "price": price_credits(model, resolution=resolution, aspect=aspect, seconds=int(duration), sound=sound,
-                               photos=len(roles), reference_seconds=reference_billed_seconds(seconds)),
+        "resolution": resolution, "sound": sound, "reference_seconds": followed,
+        "price": price, "references_add": max(0, price - without),
     }
 
 
@@ -648,6 +650,8 @@ def quote(caller, request: dict) -> dict:
             "status": "quote",
             "price_credits": price,
             **({"variants": variants, "price_each_credits": choice["price"]} if variants > 1 else {}),
+            # The clip followed is billed by its own seconds ("…").
+            **({"reference_videos_credits": choice["references_add"] * variants} if choice["references_add"] else {}),
             "balance_credits": balance,
             "model": {"id": model.id, "label": model.label},
             **({"prompt_as_is": True} if request.get("prompt_as_is") else {}),
@@ -810,7 +814,8 @@ def start(caller, token: str, request: dict) -> dict:
         payload = confirm_store.consume(token)
         if payload is None:
             raise _expired()
-        row = _request(db, user, caller, payload, dest, key)
+        with confirm_store.given_back(db, token, lambda: jobs.by_key(db, caller.user_id, key)):
+            row = _request(db, user, caller, payload, dest, key)
         answer = _with_variants(db, user.id, read_row(db, row), key, payload.get("variants"))
     finally:
         db.close()

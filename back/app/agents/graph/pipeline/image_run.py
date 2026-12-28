@@ -213,17 +213,20 @@ async def image_run_node(ctx: Context, node_input: Any):
     # The image ledger charges the image; the turn bills no chat credits.
     mark_noop(state)
     state["_turn_intent"] = "IMAGE"
+    from app.agents.graph.reply_language import localize_reply
+
     turn = state.get(TURN_IMAGE_KEY)
     user_id = state.get("_user_id")
     if not isinstance(turn, dict) or not turn.get("generation_id") or not user_id:
         logger.error("[GRAPH] image_run: an image turn with no generation", extra={"failure_kind": "ai_image_chat_turn"})
-        yield Event(message="The image couldn't be made.")
+        yield Event(message=await localize_reply(state, "The image couldn't be made."))
         return
     from app.agents.graph.pipeline.image_draw import drawing_chip
 
     yield progress_event(drawing_chip([turn.get("aspect")]))
     card, number = await draw(state, turn)
-    yield Event(message=reply_line(card, post_number=number))
+    # A button's turn: the chat's language, as every agent turn's lines.
+    yield Event(message=await localize_reply(state, reply_line(card, post_number=number)))
 
 
 async def draw(state: Any, turn: dict) -> tuple[dict, Optional[int]]:

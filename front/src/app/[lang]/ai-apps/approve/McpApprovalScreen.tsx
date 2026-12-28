@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/i18n/SiteLink";
 import { useSearchParams } from "next/navigation";
 import analytics from "@/lib/analytics";
 import { useIntl } from "react-intl";

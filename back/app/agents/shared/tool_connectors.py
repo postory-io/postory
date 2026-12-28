@@ -58,6 +58,9 @@ APPROVALS_KEY = "_v2_connector_approvals"
 MAX_KEPT_CALLS = 200
 #: The most connector tools one turn offers the model (the plan's cap).
 MAX_TURN_TOOLS = 40
+#: ``{connection_id: [server tool names]}``: tools the model asked for by name (``use_connector``), offered
+#: first, so a connector with more than the cap is reachable whole, not only its server's first ones.
+PICKED_KEY = "_v2_connector_picked"
 CONNECTED = "connected"
 OFF = "off"
 
@@ -263,5 +266,5 @@ def allow_always_now(user_id: uuid.UUID | str, pending_id: str, call_id: uuid.UU
 
 __all__ = [
     "ACTIVE_KEY", "APPROVALS_KEY", "CALL_IDS_KEY", "CONNECTORS_KEY", "Connection", "DECISION_KEY", "MAX_KEPT_CALLS",
-    "MAX_TURN_TOOLS", "RECENT_KEY", "SOCIAL_KEY", "base_slug", "chat_slugs", "keep_approval", "load", "load_now", "loaded_with", "named_ids", "recent_now", "slugify", "stored_ids", "token_slugs", "turn_connectors", "turn_entries",
+    "MAX_TURN_TOOLS", "PICKED_KEY", "RECENT_KEY", "SOCIAL_KEY", "base_slug", "chat_slugs", "keep_approval", "load", "load_now", "loaded_with", "named_ids", "recent_now", "slugify", "stored_ids", "token_slugs", "turn_connectors", "turn_entries",
 ]

@@ -148,6 +148,23 @@ pytestmark_db = pytest.mark.db
 
 
 @pytestmark_db
+async def test_the_clicks_reply_is_in_the_chats_language(db, user, model, monkeypatch):
+    """"Formatted post 1." in a Ukrainian chat."""
+    from unittest.mock import AsyncMock
+
+    from app.agents.graph import reply_language
+
+    monkeypatch.setattr(reply_language, "_translate", AsyncMock(return_value="Відформатовано пост 1."))
+    monkeypatch.setattr(reply_language, "_cached", AsyncMock(return_value=None))
+    monkeypatch.setattr(reply_language, "_remember", AsyncMock())
+    x = make_x_connection(db, user)
+    db.commit()
+    model[1]["i has a typo. and more"] = "I have a typo."
+    state = _state(user, x, _card(x), **{reply_language.REPLY_LANGUAGE_KEY: "Ukrainian"})
+    assert await _click(state) == "Відформатовано пост 1."
+
+
+@pytestmark_db
 async def test_a_chat_post_is_formatted_on_the_board_and_billed_once_at_the_assistant_price(db, user, model):
     calls, answers = model
     x = make_x_connection(db, user)

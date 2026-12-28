@@ -103,8 +103,7 @@ export function networkOffers(platform: string | null | undefined, name: string)
   return networkCapability(platform, name) === "available"
 }
 
-/** Whether `platform`'s network may ever do `name` (anything but `unsupported`:
- *  an account may have it before the network does — Threads' delete for admins). */
+/** Whether `platform`'s network may ever do `name` (anything but `unsupported`). */
 export function networkMayOffer(platform: string | null | undefined, name: string): boolean {
   const state = networkCapability(platform, name)
   return state !== null && state !== "unsupported"

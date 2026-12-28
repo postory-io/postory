@@ -145,8 +145,9 @@ address reaches that account. Once you set up email, confirm your own address wi
 Whoever runs the server can read everything stored on it, other accounts' posts and chats with the Postory Agent
 included. Tell the people you invite.
 
-Every account here is a full one of its own. Team features — roles, client workspaces, approvals, white label and
-single sign-on — are Postory Cloud's and are not in the open edition.
+Every account here is a full one of its own. Team features — roles, client workspaces, approvals inside a team,
+white label and single sign-on — are not in the open edition. A link that lets a client comment on and approve a post
+is in it.
 
 ## Behind your own proxy
 

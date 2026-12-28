@@ -10,13 +10,13 @@
  * it covers each one).
  */
 // In picker order. A callback-page flow also starts in the consent drawer.
-// A second login tile declares the connection it owns and its stored auth variant.
+// A network with two ways in names each tile's stored auth variant; the second tile also declares the network it owns.
 const TILES = [
   { key: "x", flow: "direct" },
   { key: "threads", flow: "drawer" },
   { key: "bluesky", flow: "direct" },
   { key: "linkedin", flow: "direct" },
-  { key: "instagram", flow: "callback" },
+  { key: "instagram", flow: "callback", authVariant: "facebook_login" },
   { key: "instagram_standalone", flow: "callback", platform: "instagram", authVariant: "instagram_login" },
   { key: "facebook", flow: "callback" },
   { key: "tiktok", flow: "drawer" },
@@ -80,16 +80,43 @@ export function picksOnCallbackPage(key: ConnectKey): boolean {
  */
 const PUBLIC_BEFORE_CATALOG: ReadonlySet<PlatformId> = new Set(["x", "threads", "bluesky", "linkedin"]);
 
+/** What a catalog row says of where its network connects. */
+interface ConnectRow {
+  platform: string;
+  /** The ways in that work here, when only some do. */
+  auth_variants?: string[] | null;
+  /** Postory Cloud's page, for what a linked copy has no app for. */
+  connect_page?: string | null;
+}
+
+/** Whether `key`'s sign-in runs here: not on Postory Cloud, and not for want of this copy's own app. */
+export function connectsHere(key: ConnectKey, networks: readonly ConnectRow[] | null | undefined): boolean {
+  const row = networks?.find((network) => network.platform === connectKeyPlatform(key));
+  if (!row) return false;
+  const tile = tilesByKey.get(key)!;
+  if (row.auth_variants && "authVariant" in tile) return row.auth_variants.includes(tile.authVariant);
+  return !row.connect_page;
+}
+
 /**
  * The tiles of `keys` this user may connect: those whose network is in their
- * catalog (`networks`: its `platform` ids), or, until it loads, the long-public
- * ones. Order kept.
+ * catalog (`networks`: its rows), here or on Postory Cloud, or, until it loads,
+ * the long-public ones. Order kept.
  */
 export function offeredConnectKeys<K extends ConnectKey>(
   keys: readonly K[],
-  networks: readonly string[] | null | undefined,
+  networks: readonly ConnectRow[] | null | undefined,
 ): K[] {
-  const open = (platform: PlatformId) =>
-    networks ? networks.includes(platform) : PUBLIC_BEFORE_CATALOG.has(platform);
-  return keys.filter((key) => open(connectKeyPlatform(key)));
+  if (!networks) return keys.filter((key) => PUBLIC_BEFORE_CATALOG.has(connectKeyPlatform(key)));
+  return keys.filter(
+    (key) =>
+      connectsHere(key, networks) ||
+      Boolean(networks.find((network) => network.platform === connectKeyPlatform(key))?.connect_page),
+  );
+}
+
+/** `key`, or where it is not offered its network's other way in; null when the network has none. */
+export function offeredKeyFor(key: ConnectKey, offered: readonly ConnectKey[]): ConnectKey | null {
+  if (offered.includes(key)) return key;
+  return offered.find((other) => connectKeyPlatform(other) === connectKeyPlatform(key)) ?? null;
 }

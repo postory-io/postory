@@ -21,7 +21,7 @@ VOICE_FIELDS = ("tone", "punctuation", "casing", "length", "emoji", "hashtags")
 MAX_EXAMPLES = 3
 EXAMPLE_CHARS = 280
 MAX_PHRASES = 8
-#: The counters kept from ``text_style`` (its flags and summary are advice, not style).
+#: The counters kept from ``text_style`` (its summary only says them in words).
 _COUNTER_KEYS = (
     "avg_length",
     "emoji_per_post",
@@ -61,7 +61,7 @@ def build_voice_profile(voice: Optional[dict], posts: list[dict], platform: Opti
     profile["examples"] = [
         e[:EXAMPLE_CHARS] for e in (_clean(x) for x in voice.get("examples") or []) if e
     ][:MAX_EXAMPLES]
-    counters = text_style(posts, platform=platform or "threads")
+    counters = text_style(posts)
     profile["counters"] = {key: counters[key] for key in _COUNTER_KEYS}
     profile["sample_size"] = len(posts)
     return profile

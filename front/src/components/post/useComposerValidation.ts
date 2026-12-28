@@ -23,7 +23,7 @@ import { blankRootAllowed, blankRootCopyIds, firstPartIssue, deliveryPermissionI
 import { blueskyVideoLimit, oversizedVideo } from "@/lib/mediaTypes"
 import { durationLabel, wholeMb } from "@/lib/mediaLimitLabels"
 import { countHashtags, hashtagLimit, mediaRules, postTypeFor, settingsSchema } from "@/lib/networkLimits"
-import { networkName, accountCapabilityState, networkOffers } from "@/lib/capabilities"
+import { networkName, accountCapabilityState, networkOffers, takesCapability } from "@/lib/capabilities"
 import { settingsValues } from "@/components/post/ComposerNetworkSettings"
 import { settingIssue } from "@/components/post/networkSettingsSchema"
 import { tiktokAccountIssue, useTikTokCreators } from "@/components/post/tiktokAccount"
@@ -309,7 +309,10 @@ export function useComposerValidation(ctx: ComposerAssistantScopeStage) {
         part: 1,
       }
     }
-    const comment = (commentOverrides[connector.id] ?? firstComment).trim()
+    // The post's comment goes only to accounts whose network takes one, as the send decides
+    // (`post_plan`): YouTube or TikTok beside Instagram just doesn't get it.
+    const shared = takesCapability(accountCapabilityState(connector, "first_comment")) ? firstComment : ""
+    const comment = (commentOverrides[connector.id] ?? shared).trim()
     const typeIssue = postTypeIssue(intl, connector.platform, type, {
       kinds: firstPart, items: firstPartItems(parts), sizeOf, hasComments: parts.length > 1 || !!comment,
     })

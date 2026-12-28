@@ -2,8 +2,7 @@
   "email_subjects": [
     "Postory lost access to your {} channel",
     "Reconnect your account to Postory",
-    "Your post didn't go out",
-    "[Postory {}] Auto-backup failed"
+    "Your post didn't go out"
   ],
   "http_exception_details": [
     "A Facebook comment carries one photo at most.",
@@ -32,7 +31,7 @@
     "A caption under media holds up to 1024 characters on Telegram.",
     "A character, prop or location takes photos only",
     "A chat needs at least one account.",
-    "A chat writes for at most 5 accounts.",
+    "A chat writes for at most {} accounts.",
     "A connector already uses this slug",
     "A default skill's command can't be changed",
     "A delivery is publishing right now. Wait for it to finish, then try again.",
@@ -120,6 +119,7 @@
     "Could not reach Meta. Please try connecting again.",
     "Could not reach Threads. Please try connecting again.",
     "Could not read the post's media. Please try again.",
+    "Could not read the video's cover. Please try again.",
     "Could not refresh Bluesky authorization right now. Please try again shortly.",
     "Could not refresh Bluesky authorization. Please try again.",
     "Could not refresh X authorization right now. Please try again shortly.",

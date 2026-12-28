@@ -54,7 +54,7 @@ for (const top of ["src", "cloud"]) {
     if (!name.endsWith(".test.ts") || NEEDS_DOM.includes(file)) continue;
     const text = readFileSync(path.join(ROOT, file), "utf8");
     if (NAMES_THE_DOM.test(text)) continue;
-    nodeFiles[OWN_CONTEXT.test(text) ? "own" : "shared"].push(file.replace(/[[\]()]/g, "\\$&"));
+    nodeFiles[OWN_CONTEXT.test(text) ? "own" : "shared"].push(file.replace(/[\\[\]()]/g, "\\$&"));
   }
 }
 

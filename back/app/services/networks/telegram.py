@@ -96,6 +96,8 @@ class TelegramProvider(NetworkProvider):
             reply_to=req.reply_to, **req.media_kwargs(),
             silent=settings.silent, disable_link_preview=settings.disable_link_preview,
             protect_content=settings.protect_content,
+            # The cover is part 1's first video's alone; the other settings ride every part.
+            cover_media_id=settings.thumbnail_media_id if req.is_first else None,
             **req.prepare_kwargs(),
         )
 

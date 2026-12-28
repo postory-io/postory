@@ -19,7 +19,7 @@ export const referenceSecondsMax = (model: AiVideoModel | null): number | null =
   || null
 
 /** Slack over `max_reference_seconds` for a clip stored a hair longer (15.02 s; `models.REFERENCE_SECONDS_SLACK`). */
-const SECONDS_SLACK = 0.05
+export const SECONDS_SLACK = 0.05
 
 /**
  * Why a library video cannot be a reference, or null when it can: a model takes clips only up to

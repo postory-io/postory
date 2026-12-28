@@ -4,6 +4,8 @@ import { RUNTIME_CONFIG } from "./runtimeConfig";
 export const SITE_URL = RUNTIME_CONFIG.siteUrl;
 /** Who answers this install's users (`SUPPORT_EMAIL`); empty: nobody is named. */
 export const SUPPORT_EMAIL = RUNTIME_CONFIG.supportEmail;
+/** The Postory project's Discord, where anyone who runs it asks and gets help. */
+export const DISCORD_URL = "https://discord.gg/Yge4cR7Ser";
 /** Our own hosts whose files a chat answer may load by itself (chatMediaPolicy.ts). */
 export const OWN_MEDIA_HOSTS: readonly string[] = [SITE_URL, RUNTIME_CONFIG.mediaUrl]
   .flatMap((url) => (url ? [new URL(url).hostname] : []));

@@ -123,7 +123,7 @@ class McpGrantsResponse(BaseModel):
     grants: list[McpGrantResponse]
     #: The user's "pause AI access" state, so the page needs one request, not two.
     access_paused: bool
-    #: "Manually approve publishing & scheduling in Postory". False (default):
+    #: "Manually approve publishing in Postory". False (default):
     #: an AI app asks in its chat before publishing.
     require_browser_approval: bool
     #: What the user pastes into Claude/ChatGPT. Comes from the backend because

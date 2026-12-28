@@ -131,8 +131,10 @@ def _fetch(url: str, video_cap: int):
     return fetch_media(url, video_max_bytes=video_cap, audio_max_bytes=MAX_AUDIO_SIZE)
 
 
-def save_refs(user_id: uuid.UUID, session_id: str, refs: list[str], folder: Optional[str]) -> tuple[list[dict], list[str]]:
-    """``(files saved, lines of what was not)`` on one worker thread (module docstring)."""
+def save_refs(user_id: uuid.UUID, session_id: str, refs: list[str], folder: Optional[str],
+              name: str = "") -> tuple[list[dict], list[str]]:
+    """``(files saved, lines of what was not)`` on one worker thread (module docstring); ``name``: the model's name
+    for a file the service named none of (a HeyGen video is a bare URL; several in one call are numbered)."""
     from app.database import SessionLocal
     from app.mcp.errors import McpFailure
     from app.mcp.media_library_ops import ROOT, resolve_folder
@@ -141,7 +143,7 @@ def save_refs(user_id: uuid.UUID, session_id: str, refs: list[str], folder: Opti
     from app.services import plan_limits
     from app.services.media_library_uploads import save_file
     from app.services.tool_connectors.broker_files import (
-        REFUSALS, file_name, into_connector_folder, refusal_words, uri_name,
+        REFUSALS, file_name, into_connector_folder, name_stem, refusal_words, uri_name,
     )
 
     saved: list[dict] = []
@@ -179,9 +181,12 @@ def save_refs(user_id: uuid.UUID, session_id: str, refs: list[str], folder: Opti
                 continue
             try:
                 body = getattr(fetched, "data", None) or fetched.file
-                name = file_name(link.get("name") or uri_name(link["url"]), connector, fetched.media_type,
-                                 fetched.ext, None)
-                asset, duplicate = save_file(db, user, body, file_name=name, mime_type=fetched.mime,
+                # The service's own name for the file, else the agent's, else the link's last segment (a storage
+                # name: HeyGen's "preview_video_target.mp4", a bare key).
+                given = (f"{name.strip()} {len(saved) + 1}" if len(links) > 1 else name.strip()) if name.strip() else ""
+                own = link.get("name") if name_stem(link.get("name")) else (given or uri_name(link["url"]))
+                title = file_name(own, connector, fetched.media_type, fetched.ext, None)
+                asset, duplicate = save_file(db, user, body, file_name=title, mime_type=fetched.mime,
                                              source="connector", folder_id=folder_id)
                 fix: dict = {}
                 if to_root and not duplicate and asset.folder_id is not None:
@@ -240,7 +245,8 @@ async def run_save_file(ctx: Any, action: Any, folder: Optional[str]) -> AsyncIt
         return
     session_id = str(getattr(getattr(ctx, "session", None), "id", "") or "")
     try:
-        saved, lines = await asyncio.to_thread(save_refs, user_id, session_id, list(action.files), folder)
+        saved, lines = await asyncio.to_thread(save_refs, user_id, session_id, list(action.files), folder,
+                                                 str(getattr(action, "name", "") or ""))
     except Exception:
         logger.exception("[GRAPH:v2] save_file failed")
         saved, lines = [], [FAILED_LINE.format(ref="The file")]

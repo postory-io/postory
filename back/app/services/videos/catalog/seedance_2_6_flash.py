@@ -31,5 +31,5 @@ CARD = VideoModel(
     # Our runs of 12-25: 720p 12 s 68 s; 1080p 4 s, a continued clip, 132 s.
     expected=(40.0, 2.4),
     checked_at="2026-12-25",
-    **{**COMMON, "resolution_factor": {"720p": 1.0, "1080p": 2.6}},
+    **{**COMMON, "notes": (*COMMON["notes"], ("2026-12-25", "Flash alone: small print and labels can turn to garble for a moment.")), "resolution_factor": {"720p": 1.0, "1080p": 2.6}},
 )

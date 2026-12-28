@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/i18n/SiteLink";
 import { useIntl } from "react-intl";
 
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";

@@ -53,6 +53,8 @@ export interface StartVideoInput {
   override?: VideoCardOverride | null;
   /** A post's video the new one takes the place of; absent, the card's own (a post video's Edit). */
   replaceMediaId?: string | null;
+  /** A made video's Edit: the new clip gets a card of its own at the chat's end at once, whatever it is made for. */
+  newCard?: boolean;
   /** A clip recreated in 1080p (an offer of a long one): this upscaler's key; its clip is the card's video. */
   upscaler?: string | null;
 }
@@ -66,7 +68,7 @@ export async function videoPostId(video: ChatVideoCard, sessionId: string): Prom
   return (await createSessionShadow(sessionId, video.sessionPostId)).db_post_id;
 }
 
-export async function startCardVideo({ video, sessionId, offerId, override, replaceMediaId = video.replaceMediaId }: StartVideoInput): Promise<AiVideoGeneration> {
+export async function startCardVideo({ video, sessionId, offerId, override, newCard, replaceMediaId = video.replaceMediaId }: StartVideoInput): Promise<AiVideoGeneration> {
   const use = {
     model: override?.model ?? video.model,
     aspect: override?.aspect ?? video.aspect,
@@ -109,7 +111,7 @@ export async function startCardVideo({ video, sessionId, offerId, override, repl
       ...(continueVideo ? { continue_video: { kind: continueVideo.kind, id: continueVideo.id } } : {}),
       target,
       ...(target === "post" ? { post_id: postId } : { session_id: sessionId }),
-      ...(offerId ? { offer_id: offerId } : {}),
+      ...(offerId ? { offer_id: offerId } : newCard ? { card_session_id: sessionId } : {}),
       ...(target === "post" && replaceMediaId ? { replace_media_id: replaceMediaId } : {}),
       idempotency_key: crypto.randomUUID(),
     },

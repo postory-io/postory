@@ -87,6 +87,18 @@ describe("media limits on a channel card", () => {
     expect(row(/^Story$/)).toHaveTextContent(/^Story·1 photo or video·up to 100 MB·up to 1 min long·no caption$/)
   })
 
+  it("a video's cover setting never takes the photo row of a network that posts photos", async () => {
+    setNetworksCatalog(networksCatalog())
+    const user = userEvent.setup()
+    for (const platform of ["instagram", "facebook", "pinterest", "linkedin", "telegram", "mastodon"]) {
+      const { unmount } = renderWithProviders(<ChannelMediaRules platform={platform} />)
+      await user.click(toggle())
+      expect(row(/^Photos$/), platform).toHaveTextContent(/^Photos·\d+ per post/)
+      expect(screen.queryByText("Cover"), platform).toBeNull()
+      unmount()
+    }
+  })
+
   it("Facebook: a post takes up to 10, a reel its own 90 seconds", async () => {
     setNetworksCatalog(networksCatalog())
     renderWithProviders(<ChannelMediaRules platform="facebook" />)

@@ -84,6 +84,17 @@ def test_a_link_ref_is_saved_to_media_by_its_name(db, user, r2, fetched):
     assert lsf.saved_line(saved[0]) == 'Saved "Rachel preview.mp3" (audio, 0:01) to Media.'
 
 
+def test_a_file_its_answer_leaves_unnamed_takes_the_name_the_agent_gives(db, user, r2, fetched):
+    # HeyGen's get_video answers a bare storage URL: every video of a day was "HeyGen video <date>".
+    call_id = _call(db, user, "chat-1", [{"n": 1, "url": URL, "name": "2ba3bb82decf5afddc4db3dfb68af20e.mp4"}])
+    saved, _ = lsf.save_refs(user.id, "chat-1", [_ref(call_id)], None, "Postory intro")
+    assert [f["name"] for f in saved] == ["Postory intro.mp3"]
+    other = make_user(db)
+    named = _call(db, other, "chat-1", [{"n": 1, "url": URL, "name": "Rachel preview"}])
+    saved, _ = lsf.save_refs(other.id, "chat-1", [_ref(named)], None, "Postory intro")
+    assert [f["name"] for f in saved] == ["Rachel preview.mp3"]  # a name of its own stays
+
+
 def test_no_download_holds_a_database_transaction_open(db, user, r2, fetched, monkeypatch):
     """Each large file kept a pooled connection for the length of its download."""
     sessions, open_at_fetch = [], []

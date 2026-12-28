@@ -397,7 +397,9 @@ MAX_PARAM_DESCRIPTION_CHARS = 745
 #: 2026-12-25, the Social Scraper connector's slug. Measured 152,177. Raised to 152,190.
 #: 2026-12-25, `comment_on_published_post`: 960 on the wire, and `cancel_scheduled` stops one that
 #: waits. Measured 153,255. Raised to 153,270.
-MAX_CATALOG_CHARS = 153_270
+#: 2026-12-27, `create_draft` says one draft for all is text-only, and a chat takes 10 accounts.
+#: Measured 153,316. Raised to 153,320.
+MAX_CATALOG_CHARS = 153_320
 
 #: Ceiling on ONE tool's descriptor ``_meta``, compact JSON. Wire bytes, not
 #: model context — but every host downloads it on every ``tools/list``, and a

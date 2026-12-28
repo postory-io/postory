@@ -400,6 +400,9 @@ def collect_media_issues(
         # A network's collector judges the photos and videos; audio was judged above.
         without_audio = [[item for item in items if item.media_type != "audio"] for items in destination_media]
         issues.extend(provider.post_media_issues(post, connection, without_audio))
+        from app.services.networks.cover_file import video_cover_issues
+
+        issues.extend(video_cover_issues(provider, post, connection, without_audio))
 
     return issues + size_issues
 

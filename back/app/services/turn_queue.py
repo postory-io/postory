@@ -77,11 +77,14 @@ class TurnQueueFull(Exception):
 def make_payload(task_id: str, session_id: str, user_id: str, message: str,
                  model_slug: Optional[str], generation_id: Any = None) -> str:
     """``generation_id``: the post generation whose turn it is (``post_generations``), in the
-    payload only then."""
+    payload only then. ``by_person``: a person on the site sent it (``request_context.by_person_var``)."""
+    from app.request_context import by_person_var
+
     return json.dumps({
         "task_id": task_id, "session_id": session_id, "user_id": str(user_id),
         "message": message, "model_slug": model_slug, "enqueued_at": time.time(),
         **({"generation_id": str(generation_id)} if generation_id is not None else {}),
+        **({"by_person": True} if by_person_var.get() else {}),
     })
 
 

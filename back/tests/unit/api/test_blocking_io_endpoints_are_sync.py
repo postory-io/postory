@@ -50,10 +50,10 @@ PUBLIC_BLOG_READS = [
     ("POST", "/api/blog/posts/{slug}/view"),
 ]
 
-# Genuinely awaits `send_support_ticket_email`, so it must stay a coroutine: the
+# Genuinely awaits `send_contact_form_email`, so it must stay a coroutine: the
 # control that proves these assertions are not vacuously true through the slowapi
 # wrapper.
-ASYNC_CONTROL = ("POST", "/api/support/tickets")
+ASYNC_CONTROL = ("POST", "/api/contact")
 
 
 def _endpoint(method: str, path: str):

@@ -15,8 +15,8 @@ path). :func:`check` runs that same merge before anything is written, so a
 batch refuses before its first draft is saved, and answers it in MCP's shape:
 ``network_settings_invalid`` with ``platform``, ``connection_id`` and
 ``errors [{field, code}]``. A field whose schema widget is ``cover`` (a
-library file's id: YouTube's ``thumbnail_media_id``) is checked by the cover
-check (``publish_media_youtube.cover_problem``) at save too.
+library file's id: ``thumbnail_media_id``, a YouTube video's or an Instagram
+reel's cover) is checked by the cover check (``networks/cover_file``) at save too.
 
 ``network_settings`` wins over the call's ``post_type``, ``topic_tag``,
 ``community_id`` and ``share_with_followers`` for the account it names: it is
@@ -143,13 +143,13 @@ def _input(conn, values: dict):
 
 
 def _check_cover(db, user_id, conn, fields: dict) -> None:
-    from app.services.publish_media_youtube import cover_asset, cover_problem
+    from app.services.networks.cover_file import cover_asset, cover_problem
 
     properties = (networks.provider(conn.platform).settings_schema().get("properties") or {})
     for name, value in fields.items():
         if not value or (properties.get(name) or {}).get("x-postory-widget") != COVER_WIDGET:
             continue
-        problem = cover_problem(cover_asset(db, user_id, value))
+        problem = cover_problem(cover_asset(db, user_id, value), conn.platform)
         if problem is not None:
             raise McpFailure(
                 problem[1],

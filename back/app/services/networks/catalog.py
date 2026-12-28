@@ -11,10 +11,12 @@ from __future__ import annotations
 from dataclasses import fields
 from typing import Any
 
-from app.services.cloud_accounts import channels_page
+from app.services.cloud_accounts import channels_page, offered
 from app.services.networks.base import Capabilities, NetworkProvider, account_tier
 from app.services.networks.capability_copy import capabilities_copy
-from app.services.networks.registry import PROVIDERS, connects_on_cloud, describe, network_available, platforms
+from app.services.networks.registry import (
+    PROVIDERS, auth_variants_here, connects_on_cloud, describe, network_available, platforms,
+)
 from app.services.post_length import is_x_known_free, is_x_premium, mastodon_url_chars
 
 
@@ -42,7 +44,7 @@ def networks_catalog(user: Any = None) -> dict[str, Any]:
         # In the providers' own order (X, Threads, Bluesky, then the rest).
         "networks": [
             {**describe(name), "auto_post_types": auto_post_types(PROVIDERS[name]),
-             **({"connect_page": channels_page()} if connects_on_cloud(user, name) else {})}
+             **_where_it_connects(user, name)}
             for name in sorted(PROVIDERS, key=lambda n: (PROVIDERS[n].order, n))
             if network_available(user, name)
         ],
@@ -52,6 +54,17 @@ def networks_catalog(user: Any = None) -> dict[str, Any]:
         "capabilities_copy": capabilities_copy(),
         **({"cloud_offer": offer} if (offer := cloud_offer(user)) else {}),
     }
+
+
+def _where_it_connects(user: Any, name: str) -> dict[str, Any]:
+    """``connect_page``: Postory Cloud's page, for what a linked copy has no app for. ``auth_variants``: the
+    ways that work here, when some of the network's do not — the others go to ``connect_page``, or nowhere."""
+    if connects_on_cloud(user, name):
+        return {"connect_page": channels_page()}
+    here = auth_variants_here(PROVIDERS[name])
+    if len(here) == len(PROVIDERS[name].auth_variants()):
+        return {}
+    return {"auth_variants": here, **({"connect_page": channels_page()} if name in offered(user) else {})}
 
 
 def cloud_offer(user: Any) -> dict[str, Any] | None:

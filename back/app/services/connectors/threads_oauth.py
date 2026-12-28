@@ -32,11 +32,12 @@ THREADS_STATE_PREFIX = "threads:oauth:state:"
 # by Meta App Review. They power reply-chain publishing (thread
 # posts use reply_to_id, which fails with code 10 without threads_manage_replies)
 # and reply fetching for the analyzer / insights (threads_read_replies →
-# /me/replies). Requested for every new connection so both work out of the box.
+# /me/replies); threads_delete (deleting a post Postory published).
+# Requested for every new connection so all of them work out of the box.
 # Threads' token exchange answers no scope list, so a completed connect records
 # this list as the connection's ``granted_scopes`` (space-separated, like X's;
-# connectors/lifecycle.connect_threads): a scope added here (threads_delete,
-# after its review) reads as granted only on accounts that connected since.
+# connectors/lifecycle.connect_threads): a scope added here reads as granted
+# only on accounts that connected since.
 # Should a user decline one, the platform's refusal of the call still decides.
 THREADS_SCOPES: tuple[str, ...] = (
     "threads_basic",
@@ -44,24 +45,11 @@ THREADS_SCOPES: tuple[str, ...] = (
     "threads_content_publish",
     "threads_manage_replies",
     "threads_read_replies",
+    "threads_delete",
 )
 
-# Asked of admins and app reviewers only until Meta's review grants it (
-# ``registry.preview_access``): a role on the Meta app (admin,
-# developer, Threads tester) and Meta's reviewer may grant a permission in
-# review, while asking an unapproved one of anyone else breaks their consent
-# screen. ``networks/threads.ThreadsProvider`` reads the same owner flags for
-# the delete capability.
-THREADS_ADMIN_SCOPES: tuple[str, ...] = ("threads_delete",)
 
-
-def threads_scopes(preview: bool) -> tuple[str, ...]:
-    """The scopes a Threads connect asks for (and records as granted);
-    ``preview``: the user has ``registry.preview_access``."""
-    return THREADS_SCOPES + THREADS_ADMIN_SCOPES if preview else THREADS_SCOPES
-
-
-def get_threads_auth_url(user_id: UUID | str, *, preview: bool = False) -> dict:
+def get_threads_auth_url(user_id: UUID | str) -> dict:
     """Build the Threads OAuth authorization URL, bound to ``user_id``.
 
     Threads used to ship NO ``state`` at all, which made the callback a pure CSRF
@@ -76,7 +64,7 @@ def get_threads_auth_url(user_id: UUID | str, *, preview: bool = False) -> dict:
     params = {
         "client_id": settings.threads_app_id,
         "redirect_uri": settings.threads_redirect_uri,
-        "scope": ",".join(threads_scopes(preview)),
+        "scope": ",".join(THREADS_SCOPES),
         "response_type": "code",
         "state": state,
     }

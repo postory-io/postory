@@ -33,7 +33,7 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TRAINING_TOAST_ID, useConnectionsLive } from "./useConnectionsLive";
 import { useNetworks } from "@/contexts/NetworksContext";
-import { CONNECT_KEYS, connectKeyPlatform, isConnectKey, offeredConnectKeys, type ConnectKey } from "@/lib/connectablePlatforms";
+import { CONNECT_KEYS, connectKeyPlatform, isConnectKey, offeredConnectKeys, offeredKeyFor, type ConnectKey } from "@/lib/connectablePlatforms";
 
 /**
  * Reports the `?connect=` query whenever it changes. A same-route `<Link>` (the
@@ -57,7 +57,7 @@ export default function ConnectorsPage() {
   // they just cannot add new ones (a new connection is a write).
   const { planFirst } = useAccessState();
   const catalog = useNetworks();
-  const offered = useMemo(() => offeredConnectKeys(CONNECT_KEYS, catalog?.networks.map((n) => n.platform)), [catalog]);
+  const offered = useMemo(() => offeredConnectKeys(CONNECT_KEYS, catalog?.networks), [catalog]);
   const [connections, setConnections] = useState<ConnectorResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [connectKey, setConnectKey] = useState<ConnectKey | null>(null);
@@ -151,7 +151,9 @@ export default function ConnectorsPage() {
   };
 
   const handleConnect = (platformId: string, isReconnect = false, connectionId?: string) => {
-    if (!isConnectKey(platformId) || !offered.includes(platformId)) return;
+    // A link or a Reconnect names a way in this copy may have no app for: the network's other one.
+    const key = isConnectKey(platformId) ? offeredKeyFor(platformId, offered) : null;
+    if (!key) return;
     setReconnectId(isReconnect ? connectionId ?? null : null);
     if (planFirst()) return;
 
@@ -168,7 +170,7 @@ export default function ConnectorsPage() {
       return;
     }
 
-    openConnectModal(platformId);
+    openConnectModal(key);
   };
 
   // Consume a connect handoff only after BOTH account count and usage

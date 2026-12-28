@@ -26,7 +26,7 @@ actions are one offer (AV2-004); the text undo is the runner's
 (``post_undo.change_delta`` from the turn's start to its end: one record, each post's earliest
 before-state, AV2-003), the setup undo the executor's (:func:`coalesce_setup_undo`, one entry a post). The reply is the
 agent's ``message`` (unless its text beside the call was shown, or every action is one code answers itself:
-:func:`answered_by_code`) and then each action's own lines, one message; with several actions its last line is the
+:func:`answered_by_code`; videos all offered on their cards say it) and then each action's own lines, one message; with several actions its last line is the
 one "won't go out" line, read once from the board as the batch left it (``blocker_line.batch_line``; each action's
 ``line`` record: the posts it changed and those its own reply answered for).
 """
@@ -40,7 +40,7 @@ from google.adk.agents.context import Context
 from google.adk.events import Event
 
 from app.agents.action_settings import clear_action_settings
-from app.agents.generation_facts import note_reply
+from app.agents.generation_facts import note_reply, note_said
 from app.agents.graph.agent_v2.account_adapters import run_accounts
 from app.agents.graph.agent_v2.account_settings_adapters import run_posting_times
 from app.agents.graph.agent_v2.automation_adapters import run_auto_plug, run_repeat
@@ -52,6 +52,7 @@ from app.agents.graph.agent_v2.calendar_adapters import run_image, run_manage, r
 from app.agents.graph.agent_v2.generation_rules import REFUSED_LINE, run_refusal
 from app.agents.graph.agent_v2.library_adapters import run_library
 from app.agents.graph.agent_v2.library_save_file import file_ref
+from app.agents.graph.agent_v2.library_videos import saved_refs
 from app.agents.graph.agent_v2.choice_adapters import choice_ref, run_choice
 from app.agents.graph.agent_v2.edit_adapters import run_edit, run_thread
 from app.agents.graph.agent_v2.feed_adapters import run_feed
@@ -126,7 +127,8 @@ def answered_by_code(action: Any, state: Any = None) -> bool:
     # sent post's delete from its network: only the user, from the post's menu (its links); an
     # account's disconnect: only the user, on the Channels page (its link). An AI video: the
     # agent writes its message before code knows whether it starts, waits on its card (a confirm_first model) or is
-    # refused, so its own line alone says which (live 12-03: "Generating your video…" over a refusal).
+    # refused, so its own line alone says which (live 12-03: "Generating your video…" over a refusal); cards that all
+    # wait to be checked say the message too, once that is known (``_run_batch``: ``offered``).
     # An audio edit and a picture put on a background the same: refused or done, its number is known only then.
     # The Translate button's copies (``state``) too: the agent said one language was not needed above its new copy.
     if state is not None and kind == "edit" and getattr(action, "mode", "") == "translate":
@@ -191,6 +193,8 @@ def depends_on(action: dict, earlier: Optional[list[dict]] = None, made: Optiona
     # And an audio "$N" laid on a video or edited: what that action makes.
     audios = [*(action.get("audio") or []), *(p.get("audio") for p in action.get("parts") or [] if isinstance(p, dict))]
     out |= {made_by for a in audios if (made_by := file_ref(a)) is not None}
+    if action.get("kind") == "video":  # and a video "$N": the clip save_file action N saves
+        out |= saved_refs(action)
     if action.get("kind") == "backdrop":  # the pictures it frames and the background it is drawn on
         out |= {n for n in [*(action.get("from_images") or []), action.get("background_image")]
                 if isinstance(n, int) and n > 0}
@@ -552,6 +556,19 @@ def waiting_for_click(ctx: Any, raw: list[dict], done: dict, confirm: set[int], 
     return out
 
 
+def _stills_on_cards(raw: list[dict], done: dict) -> set[int]:
+    """The numbers of the batch's ``frame_at`` actions whose still went into a video offered on its card, unless it
+    was kept in Media too (that is said)."""
+    used: set[int] = set()
+    for n, action in reversed(list(enumerate(raw, 1))):  # a picture drawn from the still for that video stands between
+        if (done.get(str(n)) or {}).get("offered"):
+            used |= {*(action.get("reference_images") or []), action.get("start_image"), action.get("end_image")}
+        elif n in used and (done.get(str(n)) or {}).get("ok"):
+            used |= set(action.get("from_images") or [])
+    return {n for n, action in enumerate(raw, 1) if n in used and action.get("kind") == "video"
+            and action.get("frame_at") is not None and not action.get("keep_frame") and (done.get(str(n)) or {}).get("ok")}
+
+
 async def _run_batch(ctx: Context, state: Any, turn: str, kept: dict, actions: list, raw: list, done: dict):
     """The batch's actions in order and its one reply (module docstring); ``executor_node`` bills it."""
     from app.agents.graph.pipeline.archive_offer import make_offer
@@ -565,9 +582,11 @@ async def _run_batch(ctx: Context, state: Any, turn: str, kept: dict, actions: l
 
     setup = list((state.get(LEDGER_KEY) or {}).get("setup") or []) if done else []
     search = {"result": state.get("_web_search_result"), "sources": state.get("_web_search_sources")}
-    if not kept.get("said_beside") and kept.get("message") and not done \
-            and not all(answered_by_code(a, state) for a in actions):
-        yield Event(message=str(kept["message"]))
+    if kept.get("message") and not done and not all(answered_by_code(a, state) for a in actions):
+        # A generation's answer carries it too (its offers: a carousel, a Pin, a video), shown beside or not.
+        note_said(state, str(kept["message"]))
+        if not kept.get("said_beside"):
+            yield Event(message=str(kept["message"]))
     offers: list[dict] = []
     offer_kind: Optional[str] = None
     picks: list[tuple[str, str]] = []  # the models their words named, theirs from now on (``saved_models``)
@@ -657,7 +676,8 @@ async def _run_batch(ctx: Context, state: Any, turn: str, kept: dict, actions: l
         created += result.post_ids
         done[str(n)] = {"ok": result.ok, "noop": result.noop, "text": result.text,
                         "post_ids": result.post_ids, "code": result.code, "refused": result.refused,
-                        "line": record, "some_done": result.some_done, "photos": result.photos, "kind": action.kind}
+                        "line": record, "some_done": result.some_done, "photos": result.photos, "kind": action.kind,
+                        "offered": result.offered}
         state[LEDGER_KEY] = {"turn": turn, "done": done, "setup": setup}
         logger.info("[GRAPH:v2] executor: action %d %s ok=%s noop=%s posts=%d code=%s", n, action.kind,
                     result.ok, result.noop, len(result.post_ids), result.code or "-")
@@ -677,6 +697,14 @@ async def _run_batch(ctx: Context, state: Any, turn: str, kept: dict, actions: l
         state[PENDING_CREATED_KEY] = {**fact, "post_ids": list(dict.fromkeys(created)),
                                       "count": max(1, len(created)), "options": False}
     lines = []
+    # A still taken for a video of this batch is seen on that video's card: no line of its own (
+    # 12-27: a line a still over the card, some untranslated).
+    taken = _stills_on_cards(raw, done)
+    entries = [done[k] for k in sorted(done, key=int) if int(k) not in taken]
+    if kept.get("message") and not kept.get("said_beside") and entries and all(e.get("offered") for e in entries):
+        # Held back until every card was known to wait (:func:`answered_by_code`): the plan and what its parts cost
+        # together are in it alone (part 1's 83 credits read as the whole video's price).
+        lines.append(str(kept["message"]).strip())
     for entry in entries:
         text = str(entry.get("text") or "").strip()
         if entry.get("code") in ("dependency_failed", "failed", "no_result", "unsupported",

@@ -335,6 +335,73 @@ async def test_a_trial_reel_names_how_it_reaches_followers(db, owner, mock_http,
     assert [json.loads(c["trial_params"]) for c in graph.creates()] == [{"graduation_strategy": strategy}] * 2
 
 
+def _library_image(db, user, *, mime="image/jpeg", key="lib/cover.jpg"):
+    from app.models.media_asset import MediaAsset
+
+    asset = MediaAsset(user_id=user.id, r2_key=key, public_url=f"http://media/{key}", media_type="image",
+                       mime_type=mime, file_size=1000, file_name="cover", status="uploaded")
+    db.add(asset)
+    db.commit()
+    return asset
+
+
+async def test_a_reels_cover_is_its_picture_else_its_frame(db, owner, mock_http, _env):
+    """The library picture goes as ``cover_url`` (a PNG as a JPEG copy, deleted after), the
+    frame as ``thumb_offset``; the picture wins; a story or a photo never carries either."""
+    graph = FakeGraph(mock_http, "graph.facebook.com")
+    conn = _ig(db, owner)
+    jpeg, png = _library_image(db, owner), _library_image(db, owner, mime="image/png", key="lib/cover.png")
+
+    def reel(**settings):
+        post = make_post(db, owner, per_connection_settings=_settings(conn, post_type="reel", **settings))
+        return post, [make_post_media(db, post, media_type="video", r2_key="u/p/v.mp4")]
+
+    for settings in ({"thumbnail_media_id": str(jpeg.id), "video_cover_timestamp_ms": 4200},
+                     {"thumbnail_media_id": str(png.id)}, {"video_cover_timestamp_ms": 4200}, {}):
+        await _send(db, owner, conn, *reel(**settings))
+    story = make_post(db, owner, per_connection_settings=_settings(
+        conn, post_type="story", thumbnail_media_id=str(jpeg.id), video_cover_timestamp_ms=4200))
+    await _send(db, owner, conn, story, [make_post_media(db, story, media_type="video", r2_key="u/p/s.mp4")])
+
+    picture, converted, frame, plain, story_create = graph.creates()
+    assert (picture["cover_url"], "thumb_offset" in picture) == ("https://signed.example/lib/cover.jpg", False)
+    assert converted["cover_url"].startswith(f"https://signed.example/chat-incoming/{owner.id}/instagram-")
+    assert converted["cover_url"].removeprefix("https://signed.example/") not in _env, "the JPEG copy is deleted"
+    assert (frame["thumb_offset"], "cover_url" in frame) == ("4200", False)
+    for create in (plain, story_create):
+        assert "cover_url" not in create and "thumb_offset" not in create
+
+
+async def test_a_reel_whose_cover_left_the_library_is_refused_before_any_call(db, owner, mock_http):
+    graph = FakeGraph(mock_http, "graph.facebook.com")
+    conn = _ig(db, owner)
+    gone = _library_image(db, owner)
+    gone.deleted_at = datetime.now(timezone.utc)
+    db.commit()
+    post = make_post(db, owner, per_connection_settings=_settings(conn, post_type="reel", thumbnail_media_id=str(gone.id)))
+    with pytest.raises(HTTPException) as refused:
+        await _send(db, owner, conn, post, [make_post_media(db, post, media_type="video", r2_key="u/p/v.mp4")])
+    assert "no longer in your media library" in refused.value.detail and graph.creates() == []
+
+
+def test_the_preflight_checks_a_reels_cover_and_nothing_else(db, owner):
+    from app.services.networks.cover_file import COVER_FIELD, video_cover_issues
+
+    conn = _ig(db, owner)
+    webp = _library_image(db, owner, mime="image/webp", key="lib/c.webp")
+    gif = _library_image(db, owner, mime="image/gif", key="lib/c.gif")
+    post = make_post(db, owner)
+    video = make_post_media(db, post, media_type="video", r2_key="u/p/v.mp4")
+
+    def issues(**settings):
+        post.per_connection_settings = _settings(conn, **settings)
+        return [(i.field, i.code) for i in video_cover_issues(INSTAGRAM, post, conn, [[video]])]
+
+    assert issues(post_type="reel", thumbnail_media_id=str(webp.id)) == []
+    assert issues(post_type="reel", thumbnail_media_id=str(gif.id)) == [(COVER_FIELD, "cover_unsupported_type")]
+    assert issues(post_type="story", thumbnail_media_id=str(gif.id)) == []
+
+
 async def test_story_has_no_caption_or_collaborators(db, owner, mock_http):
     graph = FakeGraph(mock_http, "graph.facebook.com")
     conn = _ig(db, owner)

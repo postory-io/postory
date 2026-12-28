@@ -10,7 +10,15 @@ Graph v25.0 (Meta's Pages API docs: https://developers.facebook.com/docs/pages-a
 * one video — ``POST /{page}/videos`` with ``file_url``;
 * a reel — ``/{page}/video_reels`` ``upload_phase=start`` → the hosted-file
   upload to ``rupload.facebook.com`` → ``upload_phase=finish`` published;
-* a comment — ``POST /{target}/comments`` (one photo as ``attachment_url``).
+* a comment — ``POST /{target}/comments`` (one photo as ``attachment_url``);
+* a video's cover (the ``thumbnail_media_id`` setting) —
+  ``POST /{video-id}/thumbnails`` with the picture as multipart ``source`` and
+  ``is_preferred=true`` (https://developers.facebook.com/docs/graph-api/reference/video/thumbnails/,
+  ≤10 MB; the reels guide links its "custom cover photo" there): a reel's
+  between its upload and its finish, a video post's once ``/videos`` answered.
+  ``/videos``' own ``thumb`` would need the video sent as multipart too; we
+  send ``file_url``. The cover never risks the post: it goes outside the
+  guarded send, and a refused one leaves the video without it (a warning).
 
 **No duplicate on retry.** Graph takes no idempotency key, so the send keeps a
 journal in Redis keyed by the part in flight — its delivery row and index
@@ -46,6 +54,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.models.social_connection import SocialConnection
+from app.services import publish_failure_codes as failure_codes
 from app.services.connectors.facebook_graph import (
     PERM_ENGAGEMENT,
     PERM_POSTS,
@@ -53,6 +62,7 @@ from app.services.connectors.facebook_graph import (
     require_page_token,
 )
 from app.services.networks.facebook import PROVIDER as FACEBOOK
+from app.services.publish_failure_codes import with_failure_code
 
 logger = logging.getLogger(__name__)
 
@@ -289,11 +299,14 @@ async def publish_to_facebook(
     post_type: str = "post",
     alt_texts: dict | None = None,
     finish_prepare: Callable[[], None] | None = None,
+    cover_media_id: str | None = None,
 ) -> dict:
     """Publish one part to a Page: ``{"post_id", "permalink"}``.
 
     ``reply_to_id`` set: the part is a comment under that post (a later part
     or the first comment). ``post_type`` ``reel``: one video, as a reel.
+    ``cover_media_id``: a library picture, the video's cover (:func:`_cover`);
+    ignored on a part with no video.
     """
     text = text or ""
     if len(text) > FACEBOOK.text.limit:
@@ -342,12 +355,10 @@ async def publish_to_facebook(
     from app.services.connectors.instagram_publish import part_in_flight
 
     part, earlier = part_in_flight(db, connection.id, post_id=post_id, root_id=None if post_id else reply_to_id)
-    if finish_prepare is not None:
-        finish_prepare()
-    else:
-        db.commit()  # no transaction stays open across the Graph calls
+    cover_id = str(cover_media_id) if cover_media_id and videos and not reply_to_id else None
 
-    sent = [text, [str(m.id) for m in media]]
+    # The setting's id, not its file, keys the send: a changed cover is a change, a deleted one is not.
+    sent = [text, [str(m.id) for m in media], *([cover_id] if cover_id else [])]
     journal = _Journal(
         _journal_key(connection.id, part, reply_to_id, post_type, *sent) if part
         else _journal_key(connection.id, post_id, reply_to_id, post_type, *sent),
@@ -356,6 +367,11 @@ async def publish_to_facebook(
     if journal.data.get("result"):
         logger.info("Facebook: part %s already went out as %s; not sending again", part, journal.data["result"]["post_id"])
         return journal.data["result"]
+    cover = _cover(db, user_id, cover_id, journal, post_id)
+    if finish_prepare is not None:
+        finish_prepare()
+    else:
+        db.commit()  # no transaction stays open across the Graph calls
     graph = _graph()
     common = {"db": db, "connection": connection}
     async with httpx.AsyncClient(timeout=60.0) as client:
@@ -372,7 +388,7 @@ async def publish_to_facebook(
                                                                     earlier), comment)
 
         if videos and post_type == "reel":
-            return await _reel(client, journal, common, page_id, token, text, urls[str(videos[0].id)])
+            return await _reel(client, journal, common, page_id, token, text, urls[str(videos[0].id)], cover)
 
         if videos:
             async def video() -> dict:
@@ -384,8 +400,11 @@ async def publish_to_facebook(
                 return {"post_id": vid, "permalink": await _permalink(client, vid, token)
                         or f"https://www.facebook.com/{page_id}/videos/{vid}"}
 
-            return await _send(journal, lambda since: _find_video(client, page_id, token, since, text), video,
-                               settle_seconds=_VIDEO_SETTLE_SECONDS)
+            result = await _send(journal, lambda since: _find_video(client, page_id, token, since, text), video,
+                                 settle_seconds=_VIDEO_SETTLE_SECONDS)
+            if cover is not None:  # the video is up: its cover can only fail alone
+                await _set_cover(client, common, token, result["post_id"], cover)
+            return result
 
         # Photos, unpublished, each uploaded once: the journal keeps their ids.
         uploaded: dict = dict(journal.data.get("photos") or {})
@@ -415,6 +434,51 @@ async def publish_to_facebook(
             return {"post_id": pid, "permalink": await _permalink(client, pid, token)}
 
         return await _send(journal, lambda since: _find_post(client, page_id, token, since, text, photo_ids), post)
+
+
+def _cover(db: Session, user_id: UUID, asset_id: str | None, journal: _Journal, post_id):
+    """The video's cover picture (the ``thumbnail_media_id`` setting), None when none is set.
+    One that can no longer be the cover (``networks/cover_file``) refuses the delivery while
+    nothing of it went out, as the preflight said; once something did (the journal holds a
+    send), the delivery goes on without it, never stuck on a picture."""
+    if not asset_id:
+        return None
+    from app.services.networks.cover_file import cover_asset, cover_problem
+    from app.services.publish.media_selection import PublishMedia
+
+    asset = cover_asset(db, user_id, asset_id)
+    problem = cover_problem(asset, "facebook")
+    if problem is None:
+        return PublishMedia(asset.id, asset.r2_key, asset.media_type, asset.mime_type, asset.file_size)
+    code, message = problem
+    if journal.data:
+        logger.warning("Facebook delivery for post %s: its cover can't go (%s); going on without it", post_id, code)
+        return None
+    raise with_failure_code(HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=message),
+                            failure_codes.MEDIA_UNAVAILABLE if code == "cover_unavailable"
+                            else failure_codes.CLIENT_ERROR)
+
+
+async def _set_cover(client, common: dict, token: str, video_id: str, cover) -> bool:
+    """``POST /{video-id}/thumbnails``: the picture as ``source``, preferred. True once
+    Facebook took it; a refusal or a read that fails is a warning, never the part's failure."""
+    import io
+
+    from app.services.r2_storage import download_fileobj
+
+    try:
+        buffer = io.BytesIO()
+        await asyncio.to_thread(download_fileobj, cover.r2_key, buffer)
+        name = "cover.png" if cover.mime_type == "image/png" else "cover.jpg"
+        await _call(client, "POST", f"{_graph()}/{video_id}/thumbnails", **common,
+                    what="Facebook refused the video's cover", permission=PERM_ENGAGEMENT,
+                    params={"access_token": token}, data={"is_preferred": "true"},
+                    files={"source": (name, buffer.getvalue(), cover.mime_type or "image/jpeg")})
+        return True
+    except Exception as exc:  # the video is up: it goes out without the cover
+        logger.warning("Facebook: video %s went out without its cover (%s)", video_id,
+                       getattr(exc, "detail", None) or type(exc).__name__)
+        return False
 
 
 async def _reel_state(client, video_id: str, token: str) -> dict | None:
@@ -447,8 +511,9 @@ def _reel_failed(state: dict) -> bool:
     return state.get("video_status") == "error" or _phase(state, "processing_phase") == "error"
 
 
-async def _reel(client, journal: _Journal, common: dict, page_id: str, token: str, text: str, url: str) -> dict:
-    """A reel: start → hosted-file upload → finish, then watch its processing.
+async def _reel(client, journal: _Journal, common: dict, page_id: str, token: str, text: str, url: str,
+                cover=None) -> dict:
+    """A reel: start → hosted-file upload → its cover, if any → finish, then watch its processing.
     The first attempt succeeds only once ``publishing_phase`` is complete;
     until then a retryable 502 keeps the video id. A retry of a reel already
     finished returns it as published unless Facebook reports an error:
@@ -482,6 +547,9 @@ async def _reel(client, journal: _Journal, common: dict, page_id: str, token: st
         await _call(client, "POST", f"https://rupload.facebook.com/video-upload/{GRAPH_VERSION}/{video_id}",
                     **common, what="Facebook refused the reel's video", permission=PERM_POSTS,
                     headers={"Authorization": f"OAuth {token}", "file_url": url})
+    if cover is not None and not journal.data.get("cover"):  # before finish: the reel goes live with it
+        if await _set_cover(client, common, token, video_id, cover):
+            journal.save(cover=True)
     await _call(client, "POST", f"{graph}/{page_id}/video_reels", **common,
                 what="Facebook refused the reel", permission=PERM_POSTS,
                 params={"access_token": token, "upload_phase": "finish", "video_id": video_id,

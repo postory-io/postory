@@ -24,6 +24,7 @@ original TTL.
 """
 from __future__ import annotations
 
+import contextlib
 import functools
 import hashlib
 import json
@@ -262,6 +263,24 @@ def consume(token: Optional[str]) -> Optional[dict]:
     # ``consumed`` by any other route.
     _forget_proposal(payload if isinstance(payload, dict) else None)
     return payload
+
+
+@contextlib.contextmanager
+def given_back(db, token: str, made):
+    """Around the write a spent token pays for. A refusal there that wrote nothing (the running cap, the plan, the
+    credits, another start winning the race) gives the token back with its time left, so "start it when one is done"
+    holds with the same token (call:9660,9662: it answered ``confirmation_expired``). ``made``: what the token's key
+    made, or None; a row written keeps the token spent and the same call answers that row."""
+    try:
+        yield
+    except Exception:
+        try:
+            db.rollback()
+            if made() is None:
+                _swap_state(_key(token), expect_raw=None, from_state="consumed", to_state="approved")
+        except Exception:  # noqa: BLE001 - the refusal is answered either way; the token then stays spent
+            logger.warning("A refused start's confirmation was not given back", exc_info=True)
+        raise
 
 
 #: How long one spend may hold its token's turn, and how long a second call waits for it.

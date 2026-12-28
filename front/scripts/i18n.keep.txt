@@ -20,7 +20,7 @@ OpenAI — Add custom MCP server
 OpenAI — ChatGPT plans
 ChatGPT Learn — Model Context Protocol (desktop)
 Google
-Gemini Apps Help — Connect & manage custom apps for Gemini Spark
+Gemini Apps Help — Connect & manage custom apps for Gemini Apps
 xAI docs — Grok Connectors
 xAI docs — Connector Management (Business and Enterprise)
 Perplexity Help Center — Adding custom remote connectors
@@ -82,3 +82,5 @@ curl -fsSL https://raw.githubusercontent.com/postory-io/postory/main/install.sh 
 View Channels
 Send Messages, Embed Links, Attach Files
 Read Message History
+n8n, Make, Zapier
+Claude & ChatGPT

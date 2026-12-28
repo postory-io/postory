@@ -6,8 +6,8 @@ user's) lists, before every model call of a turn, the tools of the connections t
 connected (read from their rows each call, so turning one off stops its tools at the next call): each
 one's APPROVED snapshot only — its ``pending_snapshot`` never
 reaches the model — named ``<prefix>__<tool>`` (``tool_connectors.naming``), with the server's
-description and input schema, ``off`` tools left out, at most :data:`MAX_TURN_TOOLS` a turn in a fixed
-order (the order the chat loaded them, then the snapshot's). None in a turn an AI app or the API started
+description and input schema, ``off`` tools left out, at most :data:`MAX_TURN_TOOLS` a turn: those the model
+asked for by name first (``use_connector``'s ``tools``), then in the order the chat loaded them and the snapshot's. None in a turn an AI app or the API started
 (never a connector called through Postory's own MCP or API: confused deputy), none without
 ``TOOL_BROKER_SECRET``, none after this turn made an approval card. It lists again each call
 (``disable_invocation_cache``), so a connection ``use_connector`` loads is there at the next one.
@@ -167,10 +167,12 @@ def _shut(state: Any, *, connection_id: Optional[str] = None, everything: bool =
 
 #: The model-facing declaration of a connector tool is compacted (the cost of a turn: 40 Notion tools as the
 #: server wrote them were ~58k prompt tokens a model call). The approved snapshot, its hash and what the broker
-#: runs stay as the server gave them: this is only what the model reads.
+#: runs stay as the server gave them: this is only what the model reads. 6,000: a video maker's whole structure
+#: fits (HeyGen's create_video_from_avatar, ~5.8k; at 2,000 it was its parameter names alone and the calls were
+#: refused); its 36 tools read ~48k chars, cached across turns.
 DESCRIPTION_CHARS = 220
 PARAM_DESCRIPTION_CHARS = 100
-SCHEMA_CHARS = 2_000
+SCHEMA_CHARS = 6_000
 #: Schema keys the model needs no word of to call a tool right.
 _NOISE = frozenset({"title", "default", "examples", "example", "$schema", "$id", "$comment", "additionalProperties",
                     "readOnly", "writeOnly", "deprecated", "markdownDescription", "unevaluatedProperties"})
@@ -194,7 +196,8 @@ def head(text: Any, limit: int) -> str:
 
 
 def _stub(node: dict) -> dict:
-    """A node past the depth kept: its type (or its variants' one type) and its enum, nothing nested."""
+    """A node past the depth kept: its type (or its variants' one type), its enum or const and the names an object
+    requires, nothing nested."""
     kind = node.get("type")
     if kind is None:
         kinds = {v.get("type") for key in ("anyOf", "oneOf") for v in node.get(key) or [] if isinstance(v, dict)}
@@ -202,7 +205,30 @@ def _stub(node: dict) -> dict:
     out: dict = {"type": kind} if isinstance(kind, (str, list)) else {}
     if isinstance(node.get("enum"), list):
         out["enum"] = node["enum"]
+    if "const" in node:  # a variant's discriminator (`"type": "avatar"`): the call is refused without it
+        out["const"] = node["const"]
+    if isinstance(node.get("required"), list) and node["required"]:
+        out["required"] = node["required"]
     return out
+
+
+def _not_null(node: dict) -> dict:
+    """``node`` with its ``null`` variant left out: an optional field the model simply omits (pydantic writes every
+    ``Optional[X]`` as ``anyOf: [X, null]``, which doubles a schema and hides X's type from :func:`_stub`). One
+    variant left takes the node's place, the node's own words kept."""
+    for key in ("anyOf", "oneOf"):
+        variants = node.get(key)
+        if not isinstance(variants, list):
+            continue
+        kept = [v for v in variants if not (isinstance(v, dict) and v.get("type") == "null" and len(v) == 1)]
+        if len(kept) == len(variants) or not kept:
+            continue
+        rest = {k: v for k, v in node.items() if k != key}
+        if len(kept) > 1:
+            return {**rest, key: kept}
+        only = kept[0] if isinstance(kept[0], dict) else {}
+        return {**only, **{k: v for k, v in rest.items() if k not in only or k == "description"}}
+    return node
 
 
 def _compact(node: Any, depth: int, keep: int) -> Any:
@@ -210,6 +236,7 @@ def _compact(node: Any, depth: int, keep: int) -> Any:
         return [_compact(v, depth, keep) for v in node]
     if not isinstance(node, dict):
         return node
+    node = _not_null(node)
     if depth > keep:
         return _stub(node)
     out: dict = {}
@@ -251,10 +278,10 @@ def _flat(raw: dict) -> dict:
     definitions (the server answers a call that misses one with its own error)."""
     params = {}
     for name, prop in (raw.get("properties") or {}).items():
-        prop = prop if isinstance(prop, dict) else {}
+        prop = _not_null(prop) if isinstance(prop, dict) else {}
         entry = _stub(prop)
         if isinstance(prop.get("items"), dict):
-            entry["items"] = _stub(prop["items"])
+            entry["items"] = _stub(_not_null(prop["items"]))
         if isinstance(prop.get("description"), str) and prop["description"].strip():
             entry["description"] = head(prop["description"], PARAM_DESCRIPTION_CHARS)
         params[name] = entry
@@ -372,23 +399,37 @@ async def call(tool: ConnectorTool, args: dict, tool_context: ToolContext) -> di
     return out
 
 
-def offered_tools(rows: list[tc.Connection], active: list[str], *, skip: set[str] = frozenset()) -> list[ConnectorTool]:
-    """The connector tools a turn offers: the loaded, usable connections' approved tools, in the order the
-    chat loaded them then each snapshot's, at most :data:`MAX_TURN_TOOLS`."""
+def picked_names(state: Any) -> dict[str, list[str]]:
+    """The tools the model asked for by name, per connection (``tool_connectors.PICKED_KEY``)."""
+    value = state.get(tc.PICKED_KEY) if state is not None else None
+    return {str(k): [str(n) for n in v] for k, v in value.items() if isinstance(v, list)} if isinstance(value, dict) else {}
+
+
+def offered_tools(rows: list[tc.Connection], active: list[str], *, skip: set[str] = frozenset(),
+                  picked: Optional[dict[str, list[str]]] = None) -> list[ConnectorTool]:
+    """The connector tools a turn offers, at most :data:`MAX_TURN_TOOLS`: of the loaded, usable connections'
+    approved tools, first the ``picked`` ones, then the rest in the order the chat loaded them then each
+    snapshot's."""
     by_id = {row.id: row for row in rows}
-    out: list[ConnectorTool] = []
-    seen: set[str] = set()
+    first: list[tuple[tc.Connection, dict]] = []
+    rest: list[tuple[tc.Connection, dict]] = []
     for cid in active:
         row = by_id.get(cid)
         if row is None or not row.usable or cid in skip:
             continue
-        for tool in row.offered:
-            if len(out) >= MAX_TURN_TOOLS:
-                return out
-            made = ConnectorTool(row, tool)
-            if made.name not in seen:
-                seen.add(made.name)
-                out.append(made)
+        mine = {tool["name"]: tool for tool in row.offered}
+        wanted = [n for n in (picked or {}).get(cid, []) if n in mine]
+        first += [(row, mine[n]) for n in wanted]
+        rest += [(row, tool) for name, tool in mine.items() if name not in wanted]
+    out: list[ConnectorTool] = []
+    seen: set[str] = set()
+    for row, tool in first + rest:
+        if len(out) >= MAX_TURN_TOOLS:
+            break
+        made = ConnectorTool(row, tool)
+        if made.name not in seen:
+            seen.add(made.name)
+            out.append(made)
     return out
 
 
@@ -426,15 +467,34 @@ class ToolConnectorsToolset(BaseToolset):
             logger.warning("[TOOL:connector] connections not read: no connector tools this call", exc_info=True)
             return []
         skip = set((this_turn(state, SHUT_KEY) or {}).get("ids") or [])
-        return offered_tools(rows, active, skip=skip)
+        return offered_tools(rows, active, skip=skip, picked=picked_names(state))
 
 
-async def use_connector(tool_context: ToolContext, connection: str) -> dict[str, Any]:
+def _short(row: tc.Connection, tool: str) -> str:
+    """A tool's name without its connection's prefix: how ``more_tools`` lists it."""
+    return naming.model_tool_name(row.provider_slug, row.id, tool).split(naming.SEPARATOR, 1)[1]
+
+
+def _named(row: tc.Connection, wanted: list[str]) -> tuple[list[str], list[str]]:
+    """The server's names of ``row``'s offered tools among ``wanted`` (as listed, as declared or the server's),
+    and the ones it has none of."""
+    by: dict[str, str] = {}
+    for tool in row.offered:
+        name = tool["name"]
+        for key in (name, _short(row, name), naming.model_tool_name(row.provider_slug, row.id, name)):
+            by.setdefault(key.casefold(), name)
+    found = [by[w.strip().casefold()] for w in wanted if w.strip().casefold() in by]
+    return list(dict.fromkeys(found)), [w for w in wanted if w.strip().casefold() not in by]
+
+
+async def use_connector(tool_context: ToolContext, connection: str, tools: Optional[list[str]] = None) -> dict[str, Any]:
     """Load one of the user's connected tools (## Connectors) in this chat: its tools are yours from your next
-    step and stay loaded. Call it first when a request needs one not loaded yet.
+    step and stay loaded. Call it first when a request needs one not loaded yet. Not all of a big one's tools fit
+    at once: the answer lists the rest in `more_tools`; call again with `tools` for the ones you need.
 
     Args:
       connection: its @slug or its name as listed.
+      tools: names from `more_tools` to make yours, in place of others.
     """
     from app.agents.graph.pipeline.carousel import mcp_run
 
@@ -459,27 +519,39 @@ async def use_connector(tool_context: ToolContext, connection: str) -> dict[str,
         return {"success": False, "error": f"connector_{entry.get('status')}", "settings_url": settings_url(),
                 "message": f"{name} {word} in Settings → Connectors."}
     loaded = tc.stored_ids(state)
-    if entry["id"] in loaded:
-        return {"success": True, "connector": name, "already_loaded": True}
     rows = await asyncio.to_thread(tc.load_now, tool_context.user_id, tools=True)
-    now = tc.loaded_with(rows, loaded, [entry["id"]])
-    if entry["id"] not in now:  # turned off or disconnected since this turn began
+    now = loaded if entry["id"] in loaded else tc.loaded_with(rows, loaded, [entry["id"]])
+    row = next((r for r in rows if r.id == entry["id"] and r.usable), None)
+    if row is None or entry["id"] not in now:  # turned off or disconnected since this turn began
         return {"success": False, "error": "connector_unavailable", "settings_url": settings_url(),
                 "message": f"{name} is not available now; the user checks it in Settings → Connectors."}
     state[tc.ACTIVE_KEY] = now
     state[tc.CONNECTORS_KEY] = [{**e, "loaded": e.get("id") in now} for e in entries]
-    row = next(r for r in rows if r.id == entry["id"])
+    picked = picked_names(state)
+    found, unknown = _named(row, tools or [])
+    if found:
+        kept = [n for n in picked.get(row.id, []) if n not in found]
+        picked[row.id] = (found + kept)[:MAX_TURN_TOOLS]
+        state[tc.PICKED_KEY] = picked
+    mine = {t.server_tool for t in offered_tools(rows, now, picked=picked) if t.connection_id == row.id}
     count = len(row.offered)
-    out: dict[str, Any] = {"success": True, "connector": name, "tools": min(count, MAX_TURN_TOOLS)}
-    if count > MAX_TURN_TOOLS:
-        out["note"] = f"Only {MAX_TURN_TOOLS} of its {count} tools fit a turn."
+    out: dict[str, Any] = {"success": True, "connector": name, "tools": len(mine)}
+    if entry["id"] in loaded:
+        out["already_loaded"] = True
+    if len(mine) < count:
+        out["more_tools"] = [_short(row, t["name"]) for t in row.offered if t["name"] not in mine]
+        out["note"] = (f"{len(mine)} of its {count} tools are yours now. For one in more_tools, call use_connector "
+                       "again with `tools` naming it.")
+    if unknown:
+        out["unknown_tools"] = unknown
     left = [e.get("name") for e in entries if e.get("id") in loaded and e.get("id") not in now]
     if left:
         out["unloaded"] = left  # to make room; use_connector loads one again
-    logger.info("[TOOL:use_connector] %s loaded in this chat (%d tools, %d unloaded)", entry["id"], count, len(left))
+    logger.info("[TOOL:use_connector] %s loaded in this chat (%d of %d tools, %d asked for, %d unloaded)",
+                entry["id"], len(mine), count, len(found), len(left))
     return out
 
 
 __all__ = ["ASKED_KEY", "CALL_IDS_KEY", "ConnectorTool", "MAX_TURN_TOOLS", "SAVED_KEY", "SHUT_KEY", "TAINT_KEY",
            "ToolConnectorsToolset", "approval_card", "call", "connector_link", "keep_links", "keep_saved", "model_answer",
-           "offered_tools", "saved_cards", "saved_this_turn", "settings_url", "turn_task", "use_connector"]
+           "offered_tools", "picked_names", "saved_cards", "saved_this_turn", "settings_url", "turn_task", "use_connector"]

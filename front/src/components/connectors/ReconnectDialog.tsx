@@ -7,7 +7,8 @@ import { PlatformConnectModal } from "@/components/connectors/PlatformConnectMod
 import { offerFailedDeliveryRetry } from "@/components/connectors/failedDeliveryRetry";
 import { reconnectHandleFor } from "@/components/connectors/platformConnectConfig";
 import type { ReconnectRequest } from "@/components/connectors/reconnect";
-import { connectKeyFor } from "@/lib/connectablePlatforms";
+import { useOfferedConnectKeys } from "@/components/connectors/useOfferedConnectKeys";
+import { connectKeyFor, offeredKeyFor } from "@/lib/connectablePlatforms";
 import { listConnectors, notifyConnectorsChanged } from "@/services/connectors";
 import type { ConnectorResponse } from "@/types/connector";
 
@@ -26,6 +27,7 @@ interface ReconnectDialogProps {
  */
 export function ReconnectDialog({ request, onClose }: ReconnectDialogProps) {
   const intl = useIntl();
+  const offered = useOfferedConnectKeys();
   const [row, setRow] = useState<{ request: ReconnectRequest; connection: ConnectorResponse | undefined } | null>(null);
 
   useEffect(() => {
@@ -42,7 +44,8 @@ export function ReconnectDialog({ request, onClose }: ReconnectDialogProps) {
   const read = row?.request === request ? row : null;
   if (request.connectionId && !read) return null;
   const connection = read?.connection;
-  const tile = (connection && connectKeyFor(connection.platform, connection.auth_variant)) || request.tile;
+  const own = (connection && connectKeyFor(connection.platform, connection.auth_variant)) || request.tile;
+  const tile = offeredKeyFor(own, offered) ?? own;
 
   return (
     <PlatformConnectModal

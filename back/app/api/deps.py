@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.api import view_mode
 from app.database import get_db
 from app.models.user import BLOCKED_STATUSES, User
-from app.request_context import user_id_var
+from app.request_context import by_person_var, user_id_var
 from app.services.coded_http_error import EMAIL_NOT_VERIFIED, CodedHTTPException
 from app.utils.security import decode_token
 
@@ -53,6 +53,10 @@ def _load_user(db: Session, user_id: UUID) -> User | None:
     users SELECT itself.
     """
     return db.query(User).filter(User.id == user_id).first()
+
+
+#: The accounts automated tests sign up with on a development stack.
+TEST_EMAIL_DOMAIN = "@test.postory"
 
 
 async def get_current_user(
@@ -129,6 +133,7 @@ async def get_current_user(
     # a route or service catches and logs itself. AnalyticsErrorHandler reads this
     # contextvar as the distinct_id fallback.
     user_id_var.set(str(user.id))
+    by_person_var.set(not request.state.qa_token and not str(user.email or "").endswith(TEST_EMAIL_DOMAIN))
     from app.services.llm.local_ai_access import bind
     bind(user.agent_preferences)
     await view_mode.enforce(request, user)

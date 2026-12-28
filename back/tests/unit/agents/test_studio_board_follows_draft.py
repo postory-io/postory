@@ -236,7 +236,8 @@ def test_a_receipt_reads_cancelled_or_moved_once_its_delivery_changed(db, chat):
     user, connection = chat
     post = make_post(db, user, social_connection_id=connection.id, status="scheduled")
     gone = make_scheduled_post(db, user, post, connection, scheduled_at=_at(120), status="cancelled")
-    moved = make_scheduled_post(db, user, post, connection, scheduled_at=_at(600))
+    moved_to = _at(600)  # once: two calls a minute apart are two times
+    moved = make_scheduled_post(db, user, post, connection, scheduled_at=moved_to)
     db.commit()
     stamp = datetime.now(timezone.utc) - timedelta(minutes=5)
     state = {"_user_id": str(user.id), "posts": [], ACTION_CARDS_LOG_KEY: [{"ts": stamp.timestamp(), "cards": [
@@ -251,7 +252,7 @@ def test_a_receipt_reads_cancelled_or_moved_once_its_delivery_changed(db, chat):
 
     cards = messages[0].cards
     assert cards[0].current == "cancelled"
-    assert cards[1].current == "moved" and cards[1].current_at == _at(600)
+    assert cards[1].current == "moved" and cards[1].current_at == moved_to
     assert cards[1].standing_ids == []  # moved away from its time: nothing of it stands
     assert cards[2].current == "cancelled"
 

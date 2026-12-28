@@ -33,6 +33,7 @@ from typing import Any, Mapping, Optional
 
 from app.agents.graph.pipeline import schedule_settings as specs
 from app.agents.shared.networks import canonical_platform
+from app.services.networks.settings_models import VIDEO
 
 logger = logging.getLogger(__name__)
 
@@ -304,7 +305,7 @@ class SettingsOps:
         return {"ids": list(dict.fromkeys(ids))}
 
     def _value(self, change, platform: str, cids: list[str], entry: Optional[dict] = None) -> Any:
-        """The value to store, or a refusal dict (D5, D6). A YouTube cover is its structured reference resolved
+        """The value to store, or a refusal dict (D5, D6). A video's cover is its structured reference resolved
         to a library file (``settings_cover.resolve``), kept for the change's reply line."""
         from app.agents.graph.pipeline import settings_cover
         from app.agents.shared.turn_quotes import quoted_this_turn
@@ -331,7 +332,7 @@ class SettingsOps:
         if not quoted_this_turn(self.state, change.value_quote, asked_ok=True, chat_ok=not declaration):
             return {"ok": False, "code": "needs_value", "params": {**base, "declaration": declaration}}
         if cover:
-            found = settings_cover.resolve(self.db, self.user, self.state, entry, parsed)
+            found = settings_cover.resolve(self.db, self.user, self.state, entry, parsed, platform)
             if isinstance(found, dict):
                 return {**found, "params": {**base, **found["params"]}}
             self._covers = {**(getattr(self, "_covers", None) or {}), id(change): found}
@@ -414,6 +415,11 @@ class SettingsOps:
                 if gate:
                     return gate
                 continue
+            if item == VIDEO:
+                kinds = self._part_one_kinds(entry)
+                if kinds and "video" not in kinds:
+                    return item
+                continue  # a video, or no media yet: the post's own checks ask for it
             field, _, wanted = item.partition("=")
             if field == "post_type" and not stored.get(field):
                 if (have := self._media_type(entry, platform)) is None:
@@ -425,6 +431,14 @@ class SettingsOps:
             if not wanted and have in (None, "", []):
                 return item
         return None
+
+    def _part_one_kinds(self, entry: Mapping) -> set[str]:
+        """The kinds of media part 1 of the post holds (``video``, ``image``…)."""
+        from app.services.publish_media_preflight import media_by_part, sendable_and_expired_media
+        from app.services.sessions.card_issues import card_post
+
+        post = card_post(self.db, self.user, self.state, entry)
+        return {m.media_type for m in media_by_part(post, sendable_and_expired_media(self.db, post)[0])[0]}
 
     def _media_type(self, entry: Mapping, platform: str) -> Optional[str]:
         """The kind of post its media makes on ``platform`` while the user picked none."""
@@ -496,15 +510,16 @@ class SettingsOps:
 
 
 # -- the reply's lines (English only for now) --------------------------------------
-#: A YouTube cover's refusals (``settings_cover.resolve``).
+#: A video cover's refusals (``settings_cover.resolve``): ``{network}``, ``{types}`` and ``{mb}`` are
+#: its network's rule (``cover_file.cover_words``).
 COVER_LINES = {
-    "cover_needs_file": "Which photo should be the YouTube cover? Name a photo in this chat or a file in your media "
-                        "library, or pick it under Cover in the post's YouTube settings.",
+    "cover_needs_file": "Which photo should be the {network} cover? Name a photo in this chat or a file in your media "
+                        "library, or pick it under Cover in the post's {network} settings.",
     "cover_no_photo": "There is no photo {photo} in this chat to use as the cover (deleted, expired or never sent).",
-    "cover_unsupported_type": "A YouTube cover must be a JPEG or PNG image — that one isn't, so I left the cover as "
+    "cover_unsupported_type": "A {network} cover must be a {types} image — that one isn't, so I left the cover as "
                               "it was.",
     "cover_unavailable": "That file isn't in your media library, so I left the cover as it was.",
-    "cover_too_large": "A YouTube cover takes up to 50 MB — that file is bigger, so I left the cover as it was.",
+    "cover_too_large": "A {network} cover takes up to {mb} MB — that file is bigger, so I left the cover as it was.",
     "cover_library_full": "Your media library is full, so I couldn't keep that photo as the cover — free some space "
                           "and ask me again.",
     "cover_not_saved": "I couldn't save that photo as the cover just now — ask me again in a moment.",
@@ -602,16 +617,22 @@ def settings_line(state: Any, r: dict, uk: bool) -> Optional[str]:
             return f"{post} can't be a ghost post on {whom}: a ghost post is a single post, and this one is a thread."
         if need in ("ghost_text_only", "no_media"):
             return f"{post} can't be a ghost post on {whom}: a ghost post has no media — take its media off first."
+        if need == VIDEO:
+            return f"The {name} on {whom} is a video's — {post} has no video."
         field, _, wanted = need.partition("=")
         if wanted:
             return (f"The {name} on {whom} applies only when its {specs.label(platform, field)} is "
                     f"{wanted.replace('|', ' or ')} — set that first.")
         return f"The {name} on {whom} needs its {specs.label(platform, field)} set first."
     if code == "needs_account":
+        from app.agents.graph.pipeline.destination_account import said_no_account
+
         handles = [h for h in params.get("handles") or [] if h]
+        if handles and said_no_account(state):  # its note just asked which one: said once
+            return f"Tell me the account and I'll set the {name} there too."
         if not handles:
             return f"You have no {net} account connected — connect one on the Channels page, then ask me again."
-        listed = ", ".join(f"@{h}" for h in handles)
+        listed = ", ".join(f"@{h}" for h in dict.fromkeys(handles))
         return f"You have {len(handles)} {net} accounts ({listed}) — say which one gets the {name}, or say both."
     if code == "not_generatable":
         return f"I can write titles, tags and topics — tell me the {name} you want for {whom}."
@@ -646,9 +667,13 @@ def settings_line(state: Any, r: dict, uk: bool) -> Optional[str]:
     if code in ("unknown_post", "post_not_found"):
         return "I couldn't find that post on the board — tell me its number."
     if code in COVER_LINES:
+        from app.services.networks.cover_file import cover_words
+        from app.services.networks.registry import PROVIDERS
+
+        rule = cover_words(params["network"] if params.get("network") in PROVIDERS else "youtube")
         if code == "cover_unsupported_type" and str(params.get("mime") or "").startswith("video/"):
-            return "That's a video — a YouTube cover must be a JPEG or PNG image, so I left the cover as it was."
-        return COVER_LINES[code].format(photo=params.get("photo") or "")
+            return "That's a video — a {network} cover must be a {types} image, so I left the cover as it was.".format(**rule)
+        return COVER_LINES[code].format(photo=params.get("photo") or "", **rule)
     return f"I couldn't save that change to {lower}'s settings, so nothing changed — try again."
 
 

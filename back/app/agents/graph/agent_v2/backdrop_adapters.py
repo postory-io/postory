@@ -273,7 +273,8 @@ def said(framed: list[_Framed], numbers: list[int]) -> str:
         if did == "off":
             lines.append(f"Took the background off {what}: the original{'' if one else 's'} {'is' if one else 'are'} {new}.")
         else:
-            verb = f"Put {what} on the background" if did == "put" else f"Changed the background of {what}"
+            # "on the background" alone was translated as moved to the back of the scene.
+            verb = f"Added a background behind {what}" if did == "put" else f"Changed the background of {what}"
             lines.append(f"{verb}: {'it is' if one else 'they are'} {new} now, in Media too.")
     return " ".join(lines)
 

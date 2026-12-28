@@ -278,7 +278,7 @@ def test_the_v1_planner_sees_each_youtube_cover_the_posts_media_and_the_chats_ph
 
     block = asyncio.run(cover_block(state, load_card_facts(str(user.id), state)))
 
-    assert "YOUTUBE COVERS" in block
+    assert "VIDEO COVERS" in block
     assert f"post 1, youtube @me_yt: cover file_id {first.id} (image, thumb.png)" in block
     assert f"media_id {video.id} (video" in block and "Photos in this chat" in block
     assert asyncio.run(cover_block({**state, "posts": []}, [])) == ""

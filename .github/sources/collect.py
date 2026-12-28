@@ -56,16 +56,64 @@ def download(url: str, tries: int) -> bytes:
             time.sleep(5 * (attempt + 1))
 
 
+class Gone(RuntimeError):
+    """A file its site did not give; ``path``: where it belongs."""
+
+    def __init__(self, error: Exception, path: Path) -> None:
+        super().__init__(str(error))
+        self.path = path
+
+
 def save(out: Path, url: str, name: str = "", sha256: str = "") -> None:
     path = out / (name or urllib.parse.unquote(url.split("?")[0].rstrip("/").rsplit("/", 1)[-1]))
     if path.exists():
         return
-    data = fetch(url)
+    try:
+        data = fetch(url)
+    except RuntimeError as error:
+        raise Gone(error, path) from error
     if sha256 and hashlib.sha256(data).hexdigest() != sha256:
         raise RuntimeError(f"{url}: not the file its index names")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.with_name(path.name + ".part").write_bytes(data)
     path.with_name(path.name + ".part").rename(path)
+
+
+def number(version: str) -> tuple:
+    return tuple(int(part) for part in version.split("."))
+
+
+def from_earlier(image: str, out: Path, gone: list) -> list:
+    """The files their sites did not give, copied out of the newest earlier <image>-sources that holds them at the
+    same path (its folder names the version, so it is the same file); returns the ones found in none of the last three."""
+    repository, version = image.rsplit(":", 1)
+    host, name = repository.split("/", 1)
+
+    def ask(url: str, **headers: str) -> dict:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={**AGENT, **headers}), timeout=60) as answer:
+            return json.loads(answer.read())
+
+    token = ask(f"https://{host}/token?scope=repository:{name}:pull")["token"]
+    tags = ask(f"https://{host}/v2/{name}/tags/list?n=1000", Authorization=f"Bearer {token}")["tags"]
+    held = [tag[:-len("-sources")] for tag in tags if re.fullmatch(r"\d+\.\d+\.\d+-sources", tag)]
+    left = list(gone)
+    for earlier in sorted((v for v in held if number(v) < number(version)), key=number, reverse=True)[:3]:
+        if not left:
+            break
+        source = f"{repository}:{earlier}-sources"
+        subprocess.run(["docker", "pull", "-q", source], check=True, stdout=sys.stderr)
+        box = subprocess.run(["docker", "create", source, "true"], check=True, capture_output=True,
+                             text=True).stdout.strip()
+        try:
+            for path in list(left):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                inside = path.relative_to(out).as_posix()
+                if not subprocess.run(["docker", "cp", f"{box}:/{inside}", str(path)], capture_output=True).returncode:
+                    print(f"{inside}: not on its site, taken from {source}", flush=True)
+                    left.remove(path)
+        finally:
+            subprocess.run(["docker", "rm", box], check=True, stdout=subprocess.DEVNULL)
+    return left
 
 
 # ---- what the image holds -------------------------------------------------------------------------------------------
@@ -300,12 +348,16 @@ def main() -> int:
         return 0
 
     args.out.mkdir(parents=True, exist_ok=True)
-    failed = []
+    failed, gone = [], {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         running = {pool.submit(work): what for what, work in downloads(args.out, held)}
         for done in concurrent.futures.as_completed(running):
-            if done.exception():
+            if isinstance(done.exception(), Gone):
+                gone[done.exception().path] = f"{running[done]}: {done.exception()}"
+            elif done.exception():
                 failed.append(f"{running[done]}: {done.exception()}")
+    if gone:
+        failed += [gone[path] for path in from_earlier(args.image, args.out, list(gone))]
     lines = [f"Sources of the GPL and LGPL components of {args.image}", ""]
     for path in sorted(p for p in args.out.rglob("*") if p.is_file() and p.name != "MANIFEST.txt"):
         with path.open("rb") as handle:

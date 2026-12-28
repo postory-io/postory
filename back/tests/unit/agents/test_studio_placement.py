@@ -382,7 +382,8 @@ def test_free_slots_from_a_first_day_dates_every_draft_on_or_after_it(db, accoun
     assert [r["at"] for r in results] == [(wednesday + d * H).isoformat() for d in (10, 34, 58)]
     assert all(r["params"]["from"] == wednesday.isoformat() for r in results)
     line = placement_lines(state, results)[0]
-    assert line.startswith(f"Placed 3 drafts in your free slots from {wednesday:%b} {wednesday.day}: "), line
+    suffix = f", {wednesday.year}" if wednesday.year != datetime.now(timezone.utc).year else ""
+    assert line.startswith(f"Placed 3 drafts in your free slots from {wednesday:%b} {wednesday.day}{suffix}: "), line
 
 
 def test_a_first_day_it_cannot_read_saves_nothing_and_asks(db, account):

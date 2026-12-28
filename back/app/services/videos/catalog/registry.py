@@ -60,7 +60,7 @@ def _check() -> None:
     people = [m.id for m in GENERATORS.values() if "people" in m.roles]
     if len(people) != 1:
         problems.append(f"exactly one model has the people role, found {people}")
-    for role in ("avatar", "ugc"):
+    for role in ("avatar", "ugc", "copy"):
         if sum(role in m.roles for m in GENERATORS.values()) != 1:
             problems.append(f"exactly one model has the {role} role")
     if DEFAULT_MODEL not in GENERATORS:

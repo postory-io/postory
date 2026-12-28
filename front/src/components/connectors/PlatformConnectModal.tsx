@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useId } from "react";
+import { useId } from "react";
 import { useIntl } from "react-intl";
 import { Loader2, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import {
   ResponsiveModalTitle,
 } from "@/components/ui/responsive-modal";
 import type { ConnectKey } from "@/components/connectors/platformConnectConfig";
-import { connectKeyPlatform } from "@/lib/connectablePlatforms";
+import { connectKeyPlatform, connectsHere } from "@/lib/connectablePlatforms";
 import { CloudConnectModal } from "@/components/cloudLink/CloudConnectModal";
 import { useNetworks } from "@/contexts/NetworksContext";
 import { ConnectPermissionsList } from "@/components/connectors/ConnectPermissionsList";
@@ -27,7 +27,6 @@ import { ThreadsPhoneSignInNote } from "@/components/connectors/ThreadsPhoneSign
 import { reconnectLine, reconnectTitle } from "@/components/connectors/reconnectText";
 import { TelegramConnectModal } from "@/components/connectors/TelegramConnectModal";
 import type { ConnectorResponse } from "@/types/connector";
-import { AuthContext } from "@/contexts/AuthContext";
 
 /** 44 px targets on phones: `h-11` replaces the default size's `h-10` through
  *  tailwind-merge, `sm:h-10` restores it (as `BrowserHandoffPanel`'s panel buttons). */
@@ -66,8 +65,11 @@ export type ReconnectedChannel = Pick<ConnectorResponse, "platform" | "platform_
  */
 export function PlatformConnectModal({ open: asked, manageUrl, ...rest }: PlatformConnectModalProps) {
   const open = usePlanGatedOpen(asked, rest.onOpenChange);
-  // A network this copy has no app for is connected on the linked Postory Cloud account.
-  const connectPage = useNetworks()?.networks.find((n) => n.platform === connectKeyPlatform(rest.platform))?.connect_page;
+  // What this copy has no app for is connected on the linked Postory Cloud account.
+  const networks = useNetworks()?.networks;
+  const connectPage = connectsHere(rest.platform, networks)
+    ? null
+    : networks?.find((n) => n.platform === connectKeyPlatform(rest.platform))?.connect_page;
   const page = manageUrl ?? (connectPage && `${connectPage}?connect=${rest.platform}`);
   if (page) {
     const { platform, onOpenChange, onConnected } = rest;
@@ -105,10 +107,6 @@ function OAuthConnectModal({
   } = usePlatformConnect({ platform, open, onOpenChange, onConnected, entryPoint, initialHandle });
   const handleInputId = useId();
   const intl = useIntl();
-  // A permission still in the platform's review is asked only of admins and
-  // app reviewers (back registry.preview_access): list it only to them.
-  const viewer = useContext(AuthContext)?.user;
-  const previewAccess = Boolean(viewer?.is_admin || viewer?.is_app_reviewer);
 
   return (
     <ResponsiveModal open={open} onOpenChange={handleOpenChange}>
@@ -133,7 +131,7 @@ function OAuthConnectModal({
           )}
           <ConnectPermissionsList
             platformLabel={config.authorizeOn ?? config.label}
-            permissions={config.permissions.filter((p) => !p.previewOnly || previewAccess)}
+            permissions={config.permissions}
           />
           {config.handleField && (
             <div className="space-y-1.5">

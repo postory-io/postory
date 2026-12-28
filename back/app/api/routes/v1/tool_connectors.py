@@ -46,7 +46,8 @@ class UpdateToolConnectorBody(BaseModel):
 
 class ToolConnectorsAnswer(Answer):
     #: Each: ``connection_id``, ``slug``, ``name``, ``status``, ``enabled``, ``auth_kind``,
-    #: ``scopes``, ``tools`` (``name``, ``read_only``, ``destructive``, ``policy``, ``changed``),
+    #: ``scopes``, ``tool_counts`` (``total``, ``always``, ``ask``, ``off``), with ``?connection_id=`` also
+    #: ``tools`` (``name``, ``read_only``, ``destructive``, ``policy``, ``changed``),
     #: ``review`` (tool names ``added``, ``removed``, ``changed``; null with none), ``last_error_code``.
     connections: list[dict[str, Any]]
     count: int
@@ -72,6 +73,7 @@ class ToolConnectorLinkAnswer(Answer):
 
 
 class ToolConnectorAnswer(Answer):
+    #: As the list's, its ``tools`` those the call's ``policies`` named.
     connection: dict[str, Any]
     #: The fields this call changed (``enabled``, ``policies``, ``name``); empty when all were already so.
     changed: list[str]
@@ -94,13 +96,20 @@ class ToolConnectorActivityAnswer(Answer):
     next_offset: Optional[int] = None
 
 
-@router.get("/tool-connectors", response_model=ToolConnectorsAnswer, openapi_extra=op("list_tool_connectors"))
-async def get_tool_connectors(caller: ApiCaller) -> Response:
+@router.get(
+    "/tool-connectors", response_model=ToolConnectorsAnswer, openapi_extra=op("list_tool_connectors", errors=(404,)),
+)
+async def get_tool_connectors(
+    caller: ApiCaller,
+    connection_id: Annotated[Optional[str], Query(
+        max_length=36, description="One connection alone, with its `tools` and their policies.",
+    )] = None,
+) -> Response:
     """The user's tool connectors (outside services whose tools Postory's own
-    chat uses for posts) with their tools and policies, and the `catalog` of
-    services that can be connected. No token or tool description is answered.
-    Free."""
-    return await invoke("list_tool_connectors", caller)
+    chat uses for posts) with their `tool_counts`, and the `catalog` of services
+    that can be connected; `connection_id` adds that one's `tools` and policies.
+    No token or tool description is answered. Free."""
+    return await invoke("list_tool_connectors", caller, connection_id=connection_id)
 
 
 @router.get(

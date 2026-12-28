@@ -113,3 +113,81 @@ def test_a_number_is_read_as_the_model_writes_it_and_the_schema_says_a_string():
     assert fields["continue_video"]["type"] == fields["from_video"]["type"] == "string"
     assert fields["reference_videos"]["items"] == {"type": "string"}
     assert fields["edit_parts"]["items"]["properties"]["video"]["type"] == "string"
+
+
+def _saved(state, asset_id):
+    """The state as save_file action 1 of this turn leaves it."""
+    from app.agents.graph.agent_v2.apply_tool import turn_id
+    from app.agents.graph.agent_v2.library_save_file import SAVED_BY_ACTION_KEY
+
+    state[SAVED_BY_ACTION_KEY] = {"turn": turn_id(state, "i1"), "made": {"1": asset_id}}
+    return SimpleNamespace(state=state, invocation_id="i1")
+
+
+_SAVE = {"kind": "library", "op": "save_file", "files": ["1a2b3c4d:1"]}
+
+
+def test_a_video_field_names_what_an_earlier_action_of_the_call_saves(user):
+    from app.agents.graph.agent_v2.executor import depends_on
+
+    state = _state(user)
+    copy = {"kind": "video", "model": "happywan", "prompt": "Only the hero changes.", "reference_videos": ["$1"]}
+    cut = {"kind": "video", "edit_parts": [{"video": "$1", "end": 20}]}
+    refused = {"no_such_saved_video", "no_such_reference_video", "no_such_edit_video"}
+    assert not refused & set(_errors(state, [_SAVE, copy, cut]))
+    assert "no_such_saved_video" in _errors(state, [copy])  # names itself
+    assert "no_such_saved_video" in _errors(state, [cut, copy])  # an earlier action that saves nothing
+    kept = [a.model_dump() for a in Batch.model_validate({"actions": [_SAVE, copy, cut]}).actions]
+    assert [depends_on(a, kept[:n], {}, state) for n, a in enumerate(kept)] == [[], [1], [1]]
+
+
+async def test_a_clip_saved_in_the_same_call_is_its_video_n_when_the_video_runs(db, user):
+    clip = _asset(db, user, "short.mp4")
+    ctx = _saved(_state(user), clip)
+    actions = Batch.model_validate({"actions": [
+        {"kind": "video", "model": "happywan", "prompt": "x", "reference_videos": ["$1"]},
+        {"kind": "video", "edit_parts": [{"video": "$1", "start": 2}]}]}).actions
+    copy, cut = [await library_videos.with_saved(ctx, a) for a in actions]
+    assert copy.reference_videos == [1] and [(p.video, p.start) for p in cut.edit_parts] == [(1, 2.0)]
+    assert [(e["n"], e["source_asset_id"]) for e in registry.registry(ctx.state)] == [(1, clip)]
+
+
+async def test_a_saved_picture_starts_no_video(db, user):
+    from app.agents.graph.agent_v2 import video_adapters
+
+    ctx = _saved(_state(user), _asset(db, user, "a.png", "image", "image/png"))
+    action = Batch.model_validate({"actions": [
+        {"kind": "video", "model": "happywan", "prompt": "x", "reference_videos": ["$1"]}]}).actions[0]
+    results = [r async for r in video_adapters.run_video(ctx, action, {})]
+    assert [(r.ok, r.code) for r in results] == [(False, "no_saved_video")]
+
+
+async def test_a_clip_longer_than_the_model_follows_is_said_to_the_agent_with_the_way_to_cut_it(db, user):
+    talk = _asset(db, user, "talk.mp4")
+    db.query(MediaAsset).filter(MediaAsset.id == uuid.UUID(talk)).update({"duration_seconds": 79.0})
+    db.commit()
+    state = _state(user)
+    ask = {"kind": "video", "prompt": "Follow it.", "reference_videos": [talk]}
+    out, _none = await library_videos.numbered(state, [{**ask, "model": "happywan"}])
+    [error] = check_batch(state, Batch.model_validate({"actions": out}).actions, [])
+    assert error["code"] == "reference_too_long"
+    assert "Video 1: 79 s" in error["hint"] and "at most 45 s" in error["hint"] and "edit_parts" in error["hint"]
+    assert _errors(state, [{"kind": "video", "edit_parts": [{"video": 1, "end": 40}]}]) == []
+
+
+async def test_a_library_video_is_watched_by_its_file(db, user, second_user, monkeypatch):
+    from app.agents.graph.agent_v2.tools import watch_video
+    from app.agents.graph.pipeline import chat_videos
+
+    seen = []
+
+    async def watch(_state, entry):
+        seen.append(entry["n"])
+        return SimpleNamespace(short=None, note=None, code="read_failed", line="")
+
+    monkeypatch.setattr(chat_videos, "watch", watch)
+    ctx = SimpleNamespace(state=_state(user))
+    await watch_video(ctx, file_id=_asset(db, user))
+    assert seen == [1]
+    assert (await watch_video(ctx, file_id=_asset(db, second_user)))["error"] == "no_such_library_video"
+    assert seen == [1]

@@ -14,7 +14,7 @@ import { CONNECT_KEYS, offeredConnectKeys, type ConnectKey } from "@/lib/connect
 export function useOfferedConnectKeys(keys: readonly ConnectKey[] = CONNECT_KEYS): ConnectKey[] {
   const catalog = useNetworks();
   return useMemo(
-    () => offeredConnectKeys(keys, catalog?.networks.map((network) => network.platform)),
+    () => offeredConnectKeys(keys, catalog?.networks),
     [keys, catalog],
   );
 }

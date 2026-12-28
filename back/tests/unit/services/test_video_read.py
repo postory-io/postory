@@ -22,17 +22,16 @@ REAL_SOUNDS = read._sounds
 
 @pytest.mark.parametrize("seconds, expected", [
     (3, [0.6, 1.57, 2.55]),
-    (15, [1.5, 7.12, 12.75]),
-    (90, [1.5, 40.75, 80.0]),
+    (15, [1.5, 4.31, 7.12, 9.94, 12.75]),
 ])
-def test_three_frames_near_the_start_the_middle_and_before_the_end(seconds, expected):
+def test_a_short_clip_is_seen_every_few_seconds_from_near_its_start_to_near_its_end(seconds, expected):
     assert read.moments(seconds) == pytest.approx(expected, abs=0.02)
 
 
-@pytest.mark.parametrize("seconds, count", [(179, 3), (180, 4), (600, 6), (1200, 8), (3600, 8)])
-def test_a_longer_video_gives_a_few_more_frames_and_never_past_the_cap(seconds, count):
+@pytest.mark.parametrize("seconds, count", [(25, 8), (36, 12), (180, 12), (3600, 12)])
+def test_a_longer_video_gives_more_frames_and_never_past_the_cap(seconds, count):
     at = read.moments(seconds)
-    assert len(at) == count and at == sorted(at) and at[-1] == seconds - 10
+    assert len(at) == count and at == sorted(at) and at[-1] == pytest.approx(seconds - min(10, seconds * 0.15))
 
 
 def _answer(finish=types.FinishReason.STOP, **fields):
@@ -81,12 +80,12 @@ def _text(contents) -> str:
     return " ".join(p.text or "" for p in contents.parts)
 
 
-def test_a_short_video_is_one_call_with_its_sound_and_three_frames(gemini):
+def test_a_short_video_is_one_call_with_its_sound_and_frames(gemini):
     gemini.answers = [_answer()]
     note = _run()
     [asked] = gemini.asked
     kinds = [p.inline_data.mime_type for p in asked.parts if p.inline_data]
-    assert kinds == ["audio/ogg"] + ["image/jpeg"] * 3
+    assert kinds == ["audio/ogg"] + ["image/jpeg"] * len(read.moments(20))
     assert (note.transcript, note.language, note.verbatim) == ("Привіт.", "uk", True)
 
 
@@ -133,7 +132,7 @@ def test_a_long_video_is_read_in_parts_under_their_ranges(gemini):
     gemini.answers = [_answer(transcript="one", summary="first"), _answer(transcript="two", summary="second")]
     note = _run(600.0)
     assert len(gemini.asked) == 2
-    assert sum(1 for c in gemini.asked for p in c.parts if p.inline_data and p.inline_data.mime_type == "image/jpeg") == 6
+    assert sum(1 for c in gemini.asked for p in c.parts if p.inline_data and p.inline_data.mime_type == "image/jpeg") == 12
     assert note.summary == "first · second" and note.transcript.count("[") == 2
 
 

@@ -477,6 +477,9 @@ def test_mixed_attachment_receipts_use_the_mime_of_each_item(db, user, r2, monke
     monkeypatch.setattr(attach, "attach_chat_photo", lambda *a, **kw: object())
     result = attach.attach_photos(db, user, {}, post, list(enumerate(photos, 1)), platform="x")
     assert receipt_lines([post], [("tile", result, "")]) == ["Added photo 1 and videos 2–3 to post 1."]
+    several = [make_session_post(id=i) for i in ("a", "b", "c")]
+    assert receipt_lines(several, [(p["id"], result, "") for p in several]) == [
+        "Added photo 1 and videos 2–3 to posts 1–3."]  # one line, not one a post
     result.already, result.added = result.added, []
     assert receipt_lines([post], [("tile", result, "")]) == ["Photo 1 and videos 2–3 are already on post 1."]
 

@@ -57,7 +57,7 @@ class PlatformDeliveryResponse(BaseModel):
     platform: str
     username: Optional[str] = None
     display_name: Optional[str] = None
-    # Whether this account may delete there (Threads: not_available_yet).
+    # Whether this account may delete there (Threads: needs_reconnect without threads_delete).
     capability: CapState
     status: Literal["published", "partly_deleted", "deleted", "in_flight"]
     parts_total: int

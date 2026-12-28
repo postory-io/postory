@@ -45,6 +45,7 @@ import dataclasses
 import logging
 from typing import Any, AsyncIterator, Optional
 
+from app.agents.graph.agent_v2 import library_videos
 from app.agents.graph.agent_v2.actions import VideoAction
 from app.agents.graph.agent_v2.adapters import ActionResult
 
@@ -63,6 +64,8 @@ HINTS = {
 }
 #: An image action of the batch named as a frame drew no photo: the video is not started from words alone.
 NOT_DRAWN_LINE = "The picture wasn't made, so I didn't start the video."
+#: ``"$N"`` of a save_file action that saved a picture or an audio.
+NOT_A_VIDEO_LINE = "The file I saved isn't a video, so I didn't start one from it."
 #: ``replace`` for a post with several videos: which one gives its place is the user's to say.
 WHICH_VIDEO_LINE = ("That post has more than one video, so I didn't start a new one. Remove the one you don't want from "
                     "the post, then ask me to add the new video there.")
@@ -98,7 +101,9 @@ def check_video(state: Any, n: int, action: VideoAction, actions: list) -> list[
     from app.agents.graph.agent_v2.validate import _targets, error
     from app.agents.graph.pipeline.photo_notes import live_entries
 
-    out: list[dict] = []
+    out: list[dict] = library_videos.ref_errors(n, action, actions)
+    if out:
+        return out
     if action.edit_parts:  # an edit only edits: its own gate (``video_edit_adapters``)
         from app.agents.graph.agent_v2.video_edit_adapters import check
 
@@ -146,6 +151,7 @@ def check_video(state: Any, n: int, action: VideoAction, actions: list) -> list[
         if _video_entry(state, video) is None:
             out.append({"action": n, "field": "reference_videos", "code": "no_such_reference_video",
                         "hint": HINTS["no_such_reference_video"], "video": video})
+    out += _too_long(state, n, action)
     out += ref_errors(state, n, "audio", action.audio, actions)
     for drawn in action.reference_images:
         if not _makes_photo(actions, n, drawn):
@@ -159,6 +165,23 @@ def check_video(state: Any, n: int, action: VideoAction, actions: list) -> list[
         elif drawn and getattr(action, photo):
             out.append({"action": n, "field": field, "code": "two_frames", "hint": HINTS["two_frames"]})
     return out
+
+
+def _too_long(state: Any, n: int, action: VideoAction) -> list[dict]:
+    """Clips to follow that run past what the chosen model follows: the agent hears it here, with their length, and
+    cuts them in the same turn. Said at the card instead, it was the whole reply and a dead end."""
+    from app.services.videos.models import REFERENCE_VIDEO_SLACK, get_model
+
+    clips = [e for v in dict.fromkeys(action.reference_videos) if (e := _video_entry(state, v)) and e.get("seconds")]
+    if not clips or action.from_video:
+        return []
+    row = get_model(model_id(action.model) if action.model.strip() else choice(state, action, None)["model"])
+    total = sum(float(e["seconds"]) for e in clips)
+    if row is None or not row.takes_reference_video or total <= row.max_reference_seconds + REFERENCE_VIDEO_SLACK:
+        return []
+    return [{"action": n, "field": "reference_videos", "code": "reference_too_long", "hint": TOO_LONG_HINT.format(
+        videos=" and ".join(f"Video {e['n']}" for e in clips), seconds=round(total), model=row.label,
+        most=row.max_reference_seconds)}]
 
 
 async def _with_message_skills(state: Any, prompt: str) -> str:
@@ -201,6 +224,10 @@ async def _with_message_skills(state: Any, prompt: str) -> str:
     return " ".join([*(f"/{s}" for s in slugs), prompt]).strip() if slugs else prompt
 
 
+TOO_LONG_HINT = ("{videos}: {seconds} s; {model} follows at most {most} s. Watch it for its scene changes "
+                 "(watch_video), then cut it there: one edit_parts action a piece, free, all in one call with no copy in "
+                 "it. The last one's next_step: once these are cut they write to go on, and you copy each piece; about "
+                 "what all of it costs.")
 NO_MODEL_LINE = ("Pick a video model first: open AI Video under the message box, choose a model, "
                  "then send your request again.")
 
@@ -233,6 +260,10 @@ async def run_video(ctx: Any, action: VideoAction, made: dict) -> AsyncIterator[
     from app.agents.graph.reply_language import localize_reply
     from app.agents.graph.schedule_cards import log_cards
 
+    action = await library_videos.with_saved(ctx, action)  # "$N": the video an earlier action of this call saved
+    if action is None:
+        yield ActionResult(ok=False, noop=True, code="no_saved_video", text=await localize_reply(ctx.state, NOT_A_VIDEO_LINE))
+        return
     if action.audio:  # "$N": the Media file an earlier action of this call made or saved
         from app.agents.graph.agent_v2.audio_edit_adapters import with_saved
 
@@ -510,7 +541,7 @@ async def run_video(ctx: Any, action: VideoAction, made: dict) -> AsyncIterator[
                     card["video"]["duration_s"], card["video"]["price_credits"], card["video"]["target"])
         # Short of credits, Buy credits is the next step: their "press Generate" would point at a button that can't.
         short = await _short_line(state, card, made)
-        yield ActionResult(ok=True, noop=True,
+        yield ActionResult(ok=True, noop=True, offered=True,
                            text=await localize_reply(state, " ".join([*notes, CONFIRM_LINE, *([short] if short else [])]))
                            + ("" if short else after))
         return
@@ -719,8 +750,12 @@ def _and(names: list[str]) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " or " + names[-1]
 
 
-def _video_entry(state: Any, n: int) -> Optional[dict]:
-    """The chat's live video N (an AI one or an upload), or None."""
+def _video_entry(state: Any, n: Any) -> Optional[dict]:
+    """The chat's live video N (an AI one or an upload), or None. A ``"$N"`` is met only by the gates, before its
+    file is saved: it stands for one (``library_videos.ref_errors`` proved its action, ``with_saved`` puts the number
+    in before the run)."""
+    if isinstance(n, str):
+        return {"n": 0, "id": "", "name": "", "mime": "video/"}
     from app.agents.graph.pipeline.photo_notes import live_entries
 
     return next((e for e in live_entries(state) if e["n"] == n and str(e.get("mime")).startswith("video/")), None)

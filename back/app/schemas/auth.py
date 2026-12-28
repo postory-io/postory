@@ -202,8 +202,6 @@ class UserResponse(BaseModel):
     #: Works with its address unconfirmed, and this server can mail a link to confirm it (``POST /auth/confirm-email``).
     email_confirmable: bool = False
     is_admin: bool = False
-    #: Sees the networks and permissions still in a platform's app review, as an admin does.
-    is_app_reviewer: bool = False
     has_password: bool = False
     has_connectors: bool = False
     status: str = "active"

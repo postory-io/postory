@@ -96,6 +96,7 @@ class VideoAnswer(Answer):
     destination: Optional[dict[str, Any]] = Field(None, description="`{type: library, folder?, url}` or `{type: draft, post_id, part, url}`.")
     models: Optional[list[dict[str, Any]]] = Field(None, description=sold_doc("Quote only: each model's `aspects`, `durations`, `resolutions`, `sound`, `frames`, `takes_reference_photos`, `takes_reference_audio`, `continues_by`[$,| and$] `prompt_max`[$ and `price_credits`$] for this choice (null: it cannot make it)."))
     reference_videos: Optional[list[dict[str, Any]]] = Field(None, description="The videos the clip follows: `{kind, id, seconds}` (an `@slug` item's too).")
+    reference_videos_credits: Optional[int] = Field(None, description=sold("Quote: how much of `price_credits` the videos it follows add; without them the clip is made from the prompt alone for the rest.", ZERO_UNLESS_LINKED))
     reference_images: Optional[list[str]] = Field(None, description="The ids of the photos the clip shows (an `@slug` element's too).")
     reference_audio: Optional[list[str]] = Field(None, description="The ids of the audio files the clip follows.")
     continue_video: Optional[str] = Field(None, description="Quote: the video this clip continues; `continues_by` says how (`reference`: the model extends it; `frame`: it starts on its last frame).")

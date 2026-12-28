@@ -150,11 +150,18 @@ def _examples(items: list[dict]) -> list[str]:
     return out[:EXAMPLES_MAX]
 
 
-def _reply_language(state: Any) -> str:
-    """The language the chat's reply is in ('' when none is known): ``reply_language``."""
-    from app.agents.graph.reply_language import known_reply_language
+#: On a v2 turn no router has read the message, so code knows no language: naming the app's made the agent answer
+#: a Ukrainian message in English.
+ANSWER_LANGUAGE = "the language you answer the user's message in, not the comments'"
 
-    return known_reply_language(state)
+
+def _reply_language(state: Any) -> str:
+    """The language the chat's reply is in ('' when none is known): ``reply_language``; the agent's own to tell
+    on a v2 turn."""
+    from app.agents.graph.reply_language import known_reply_language
+    from app.agents.shared.state_helpers import AGENT_V2_TURN_KEY
+
+    return ANSWER_LANGUAGE if state.get(AGENT_V2_TURN_KEY) else known_reply_language(state)
 
 
 def _now_iso() -> str:
@@ -414,6 +421,9 @@ async def propose_replies(tool_context: ToolContext, items: list[ReplyDraft]) ->
          "already_answered": sum(1 for r in m["replies"] if r["answered"]),
          "can_send": sum(1 for r in m["replies"] if studio_replies.sendable(r)),
          "with_issue": [{"reply_to": r["reply_to"], "issue": r["issue"]} for r in m["replies"] if r["issue"]],
+         # A later turn sees this result, never the call's own texts (``agent_v2/history``): without them a small
+         # change asked rewrote every draft.
+         "drafts": [{"reply_to": r["reply_to"], "text": r["draft"]} for r in m["replies"]],
          "credits": m["credits"], "needs_credit": m["needs_credit"],
          **({"balance_covers": m.get("covers")} if m["needs_credit"] else {})}
         for m in made
@@ -426,7 +436,8 @@ async def propose_replies(tool_context: ToolContext, items: list[ReplyDraft]) ->
                  "button; never say a reply was sent. A card with can_send 0 shows the drafts but cannot "
                  "send them: say why from with_issue (e.g. the channel needs reconnecting). A card with "
                  "needs_credit: say the balance pays for balance_covers of them, that the card ticks only "
-                 "those so Send sends them, or buy credits for all.") if made
+                 "those so Send sends them, or buy credits for all. `drafts` are the card's texts: asked "
+                 "to change them, keep word for word all the change does not touch.") if made
                 else "No card was made.",
     }
 

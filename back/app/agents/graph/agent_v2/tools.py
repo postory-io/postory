@@ -281,9 +281,9 @@ async def look_at_photo(tool_context: ToolContext, n: int, question: str = "", p
 
 
 @sold_docs
-async def watch_video(tool_context: ToolContext, n: int) -> dict[str, Any]:
-    """Watch video number `n` of this chat: everything said in it, the text on screen, and what it shows (from a few
-    frames: near the start, the middle, the end).
+async def watch_video(tool_context: ToolContext, n: int = 0, file_id: str = "") -> dict[str, Any]:
+    """Watch video `n` of this chat, or a library one by `file_id` (it becomes a Video N here): everything said in it,
+    the text on screen, and what it shows, from frames through its length.
 
     Call it when a caption, post or answer needs what the video holds.[$ The first watch of a file costs credits by its
     length (the fact sheet's prices); a watched one is free to read again, for its whole transcript too.| A watched one can be read again, for its whole transcript too.$] Up to 60[$
@@ -291,12 +291,18 @@ async def watch_video(tool_context: ToolContext, n: int) -> dict[str, Any]:
 
     Args:
       n: the video's number, as listed in "Photos in this chat".
+      file_id: a library video's.
     """
+    from app.agents.graph.agent_v2 import library_videos
     from app.agents.graph.pipeline import photo_notes
     from app.agents.graph.pipeline.chat_videos import watch
     from app.services.chat_attachments import registry
 
     state = tool_context.state
+    if file_id and not n:
+        n = await library_videos.number(state, file_id)
+        if not n:
+            return {"success": False, "error": library_videos.CODE, "message": library_videos.HINT}
     entry = next((e for e in photo_notes.live_entries(state) if e.get("n") == n), None)
     if entry is None or registry.kind(entry) != registry.VIDEO:
         return {"success": False, "error": "no_such_video", "message": f"This chat has no video {n}."}
@@ -441,25 +447,26 @@ async def _media(state: Any, post_id: str) -> tuple[list[dict], list[dict]]:
 
 
 async def _covers(user_id: str, accounts: list[dict], by_id: dict) -> dict[str, Any]:
-    """``{account id: its cover}`` for each account whose network has a cover setting (a YouTube video's):
-    the library file it names (``settings_cover.describe``), else "none"."""
+    """``{account id: its cover}`` for each account whose network has a cover setting (a YouTube video's;
+    an Instagram reel's): the library file it names (``settings_cover.describe``), else "none"."""
     from app.agents.graph.pipeline.schedule_settings import field_specs
     from app.agents.graph.pipeline.settings_cover import describe, is_cover
 
-    keys: dict[str, str] = {}
+    keys: dict[str, tuple[str, str]] = {}
     for a in accounts:
         cid = str(a.get("id"))
         platform = (by_id.get(cid) or {}).get("platform")
         key = next((k for k in field_specs(platform) if is_cover(platform, k)), None)
         if key:
-            keys[cid] = str((a.get("settings") or {}).get(key) or "")
-    found = await asyncio.to_thread(describe, user_id, [v for v in keys.values() if v]) if any(keys.values()) else {}
-    return {cid: found.get(value, "none") if value else "none" for cid, value in keys.items()}
+            keys[cid] = (str((a.get("settings") or {}).get(key) or ""), platform)
+    wanted = [v for v in keys.values() if v[0]]
+    found = await asyncio.to_thread(describe, user_id, wanted) if wanted else {}
+    return {cid: found.get(value, "none") if value[0] else "none" for cid, value in keys.items()}
 
 
 async def get_post_setup(tool_context: ToolContext, post: int) -> dict[str, Any]:
     """A board post's whole text (`text`; a thread: `parts`) and its card: its accounts (network, own text,
-    non-default settings, a YouTube cover, queued, published, failed (why)), its issues (what stops it going out), a
+    non-default settings, a video cover, queued, published, failed (why)), its issues (what stops it going out), a
     Pinterest account's boards (`can_make`: a new one) or a Discord server's channels, its media and the newest library files (ids for an
     edit's media). Read it before you edit or split a post the board shows cut.
 
@@ -614,7 +621,7 @@ def _library(body: dict) -> dict:
     settings = body.get("settings") or {}
     files = [{k: v for k, v in {
         "file_id": a["id"], "is": f"{a.get('type')}, {' '.join(str(a.get('file_name') or '').split())[:60]}"
-        + (f", {length(a['duration_seconds'])}" if a.get("type") == "audio" and a.get("duration_seconds") else ""),
+        + (f", {length(a['duration_seconds'])}" if a.get("type") in ("audio", "video") and a.get("duration_seconds") else ""),
         "folder": (a.get("folder") or {}).get("name") or None, "kept": a.get("keep_in_library") or None,
         "alt": _cut(a.get("alt_text"), 120), "date": str(a.get("created_at") or "")[:10],
         "auto_delete": str(a.get("auto_delete_at") or "")[:10] or None,

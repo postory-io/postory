@@ -28,8 +28,7 @@ def _texts(*bodies: str) -> list[dict]:
 
 def test_count_emoji_treats_a_zwj_sequence_as_one_glyph():
     """A ZWJ family is 3 codepoints the regex all match. Counting codepoints turns a
-    single emoji into "3 emojis" and can push a normal post over the 2.5 AI-writing
-    threshold that drives the "emoji overload" advice."""
+    single emoji into "3 emojis", and an AI app writes the user three."""
     family = "\U0001F468\u200d\U0001F469\u200d\U0001F467"
     assert _count_emoji(family) == 1
 
@@ -49,8 +48,8 @@ def test_count_emoji_ignores_accents_symbols_and_punctuation():
 
 
 def test_caps_ratio_ignores_posts_with_too_few_letters():
-    """"HI!" is not shouting. Without the 6-letter floor, short acronym posts drag
-    `pct_all_caps` over 0.15 and the report accuses the user of shouting."""
+    """"HI!" is not shouting. Without the 6-letter floor, short acronym posts raise
+    `pct_all_caps` and the profile says the user shouts."""
     assert _caps_ratio("HI!") == 0.0
 
 
@@ -63,7 +62,7 @@ def test_all_caps_needs_both_a_high_ratio_and_real_length():
 
 def test_hashtag_count_requires_a_standalone_hash():
     """The negative lookbehind is what stops "issue#3" and URL fragments counting as
-    hashtags — the difference between "hashtag overuse" advice and silence."""
+    hashtags the user never wrote."""
     assert _per_post_style("a#tag #tag")["hashtags"] == 1
 
 
@@ -73,8 +72,7 @@ def test_hashtag_count_requires_a_standalone_hash():
 
 
 def test_text_style_returns_the_full_zero_shape_for_an_empty_feed():
-    """This dict is validated as part of `ProfileAuditResultPayload`; a missing key
-    degrades a completed, paid run to `result: null` in the API response."""
+    """The stored voice profile reads its counters by key: a missing one breaks the build."""
     assert text_style([]) == {
         "avg_length": 0.0,
         "emoji_per_post": 0.0,
@@ -86,42 +84,25 @@ def test_text_style_returns_the_full_zero_shape_for_an_empty_feed():
         "pct_with_mention": 0.0,
         "pct_with_link": 0.0,
         "pct_all_caps": 0.0,
-        "flags": [],
         "summary": "",
     }
 
 
-def test_text_style_summary_names_a_single_issue_without_a_conjunction():
-    """The join is hand-rolled: with one issue the "a and b" branch must not fire,
-    or the user reads "Some patterns stand out in these posts:  and all-caps posts"."""
+def test_text_style_summary_says_the_counts_and_no_more():
+    """An AI app reads this line as the user's style. It once said "hashtag overuse. See the notes below."
+    of posts with half a hashtag each, in an answer with no notes."""
+    out = text_style(_texts("Ship it \U0001F680 #build", "Ship it again, a little better", "One more small step", "Done for today"))
+    assert out["hashtag_per_post"] == 0.25
+    assert out["summary"] == (
+        "About 20 characters a post on average. Emoji in 25% of the posts, hashtags in 25%, links in 0%, "
+        "mentions in 0%."
+    )
+    assert "flags" not in out
+
+
+def test_text_style_summary_names_capitals_only_when_there_are_some():
     out = text_style(_texts(*["THIS IS A SHOUTED POST ABOUT THINGS"] * 5))
-    assert len(out["flags"]) == 1
-    assert "stand out in these posts: all-caps posts." in out["summary"]
-
-
-def test_text_style_summary_joins_five_issues_with_commas_and_a_final_and():
-    """Five simultaneous flags is the worst-case join; the ordering is what the user
-    reads as a priority list."""
-    body = (
-        "BUILDING IN PUBLIC EVERY SINGLE DAY AND SHIPPING FAST. " * 8
-        + "#GROWTH #BUILD HTTPS://EXAMPLE.COM/POST \U0001F680\U0001F389\U0001F525"
-    )
-    out = text_style(_texts(*[body] * 5))
-    assert len(out["flags"]) == 5
-    assert (
-        "stand out in these posts: emoji overload, hashtag overuse, too many link posts, "
-        "all-caps posts and long-form default." in out["summary"]
-    )
-
-
-def test_very_short_flag_needs_ten_posts():
-    """Averaging length over <10 posts is noise; flagging "thin posts" at n=9 would
-    scold every account that just connected."""
-    nine = text_style(_texts(*["n" * 50] * 9))
-    assert nine["flags"] == []
-    ten = text_style(_texts(*["n" * 50] * 10))
-    assert len(ten["flags"]) == 1
-    assert "Very short posts" in ten["flags"][0]
+    assert out["summary"].endswith("mentions in 0%. 100% are written in capitals.")
 
 
 # ---------------------------------------------------------------------------

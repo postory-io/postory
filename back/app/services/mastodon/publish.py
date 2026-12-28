@@ -4,7 +4,8 @@ A part is a status (``POST /api/v1/statuses``): its text, up to the server's
 attachments, its visibility and content warning (``MastodonSettings``, on every
 part), and ``in_reply_to_id`` for a thread's later parts (the reply chain).
 
-Media go up first (``POST /api/v2/media``, the alt text as ``description``);
+Media go up first (``POST /api/v2/media``, the alt text as ``description``, and
+on part 1's first video the user's cover picture as ``thumbnail``);
 the server answers 202 while it still processes a video, GIF or audio file, and
 the status waits until each attachment has its ``url`` (``GET /api/v1/media/:id``).
 
@@ -128,29 +129,62 @@ async def _wait_processed(http, db, connection, token, media_id: str, uploaded: 
         await asyncio.sleep(POLL_SECONDS)
 
 
-async def _upload(http, db, connection, token, media, part_key: str | None) -> list[str]:
-    """Each attachment uploaded once (remembered per part), in order, processed."""
+def _slot(item_id, cover_id: str | None = None) -> str:
+    """An attachment's name in the part's memory: a video sent with a cover keeps it in
+    its name, so another cover is another upload."""
+    return f"{item_id}+cover:{cover_id}" if cover_id else str(item_id)
+
+
+def _cover(db: Session, user_id, asset_id: str, video_id: str, part_key: str | None):
+    """The first video's cover (the ``thumbnail_media_id`` setting) as a media item to
+    upload with it; None when that video already went up (a retry: it took its cover then).
+    One that can no longer be the cover (``networks/cover_file``) refuses the part before
+    any upload, as the preflight said."""
+    from app.services.networks.cover_file import cover_asset, cover_problem
+    from app.services.publish.media_selection import PublishMedia
+
+    if _slot(video_id, asset_id) in _recall(part_key):
+        return None
+    asset = cover_asset(db, user_id, asset_id)
+    problem = cover_problem(asset, "mastodon")
+    if problem is not None:
+        code, message = problem
+        raise with_failure_code(HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=message),
+                                failure_codes.MEDIA_UNAVAILABLE if code == "cover_unavailable"
+                                else failure_codes.CLIENT_ERROR)
+    return PublishMedia(asset.id, asset.r2_key, asset.media_type, asset.mime_type, asset.file_size)
+
+
+async def _upload(http, db, connection, token, media, part_key: str | None, cover=None,
+                  cover_id: str | None = None) -> list[str]:
+    """Each attachment uploaded once (remembered per part), in order, processed; the
+    first video with ``cover`` as its ``thumbnail``."""
     from app.services.r2_storage import generate_presigned_get_url
 
     uploaded = _recall(part_key)
-    for item in media:
-        if str(item.id) in uploaded:
+    first_video = next((str(m.id) for m in media if m.media_type == "video"), None)
+    slots = [_slot(m.id, cover_id if str(m.id) == first_video else None) for m in media]
+    for item, slot in zip(media, slots):
+        if slot in uploaded:
             continue
         raw = await _download(generate_presigned_get_url(item.r2_key))
         data = {"description": item.alt_text[:ALT_TEXT_MAX]} if item.alt_text else {}
+        files = {"file": (f"{item.id}", raw, item.mime_type or "application/octet-stream")}
+        if cover is not None and str(item.id) == first_video:
+            files["thumbnail"] = (f"{cover.id}", await _download(generate_presigned_get_url(cover.r2_key)),
+                                  cover.mime_type or "image/jpeg")
         try:
             response = await http.post(
                 "/api/v2/media", headers={"Authorization": f"Bearer {token}"}, data=data,
-                files={"file": (f"{item.id}", raw, item.mime_type or "application/octet-stream")},
-                timeout=UPLOAD_TIMEOUT_SECONDS,
+                files=files, timeout=UPLOAD_TIMEOUT_SECONDS,
             )
         except httpx.HTTPError:
             raise api.unreachable("Mastodon media upload") from None
         if response.status_code not in (200, 202):
             api.raise_for(db, connection, token, response, "Mastodon refused the media")
-        uploaded[str(item.id)] = str(response.json()["id"])
+        uploaded[slot] = str(response.json()["id"])
         _remember(part_key, uploaded)
-    ids = [uploaded[str(item.id)] for item in media]
+    ids = [uploaded[slot] for slot in slots]
     for media_id in ids:
         await _wait_processed(http, db, connection, token, media_id, uploaded, part_key)
     return ids
@@ -161,10 +195,12 @@ async def publish_to_mastodon(
     delivery_post_id: UUID | str | None, reply_to: str | None, media_ids: list[UUID] | None,
     visibility: str, spoiler_text: str | None,
     alt_texts: dict | None = None, finish_prepare: Callable[[], None] | None = None,
+    cover_media_id: str | None = None,
 ) -> dict:
     """Publish one status: ``{"post_id", "permalink"}``. ``post_id`` (part 1
     only) lends its media when ``media_ids`` is None; ``delivery_post_id`` (every
-    part) finds the delivery row the part belongs to."""
+    part) finds the delivery row the part belongs to. ``cover_media_id`` (part 1
+    only) is the first video's cover picture."""
     from app.services.connectors.instagram_publish import part_in_flight
     from app.services.mastodon.rules import media_cap
     from app.services.networks.mastodon import PROVIDER
@@ -191,6 +227,9 @@ async def publish_to_mastodon(
             detail="A Mastodon post takes images, or one video, GIF or audio file alone.",
         ), failure_codes.CLIENT_ERROR)
     part, _earlier = part_in_flight(db, connection.id, post_id=delivery_post_id)
+    video = next((str(m.id) for m in media if m.media_type == "video"), None)
+    cover_id = cover_media_id if video is not None and cover_media_id else None
+    cover = _cover(db, user_id, cover_id, video, part) if cover_id else None
     if finish_prepare is not None:
         finish_prepare()
     else:
@@ -204,11 +243,12 @@ async def publish_to_mastodon(
     headers = {"Authorization": f"Bearer {token}"}
     async with instance.client(host) as http:
         if media:
-            body["media_ids"] = await _upload(http, db, connection, token, media, part)
+            body["media_ids"] = await _upload(http, db, connection, token, media, part, cover, cover_id)
         if part is not None:
             headers["Idempotency-Key"] = idempotency_key(
                 part, text, [str(m.id) for m in media], reply_to,
-                {"visibility": visibility, "spoiler_text": spoiler_text},
+                {"visibility": visibility, "spoiler_text": spoiler_text,
+                 **({"cover": cover_id} if cover_id else {})},
             )
         try:
             response = await http.post("/api/v1/statuses", headers=headers, json=body)

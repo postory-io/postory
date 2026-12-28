@@ -12,6 +12,8 @@ from app.agents.generation_turn import FACTS_KEY, asks_image, generation_id, not
 _BOARD = "board"
 #: Beside it: its batch's results, the reply without the progress line before them.
 _REPLY = "reply"
+#: Beside them: the agent's own message of the batch (what it says it does and offers next), before the results.
+_SAID = "said"
 
 
 def _entry(state: Any) -> dict:
@@ -26,6 +28,11 @@ def note_reply(state: Any, text: str) -> str:
     """``text``, kept as the running generation's reply: what its batch did."""
     note_facts(state, **{_REPLY: text})
     return text
+
+
+def note_said(state: Any, text: str) -> None:
+    """The agent's own message of the running generation's batch."""
+    note_facts(state, **{_SAID: text})
 
 
 def note_post(state: Any, board_id: Any, **facts: Any) -> None:
@@ -92,11 +99,13 @@ def ended(state: Mapping, posts: Sequence[Mapping], made: Mapping[str, str], eve
     skills = [{k: s.get(k) for k in ("id", "slug", "name", "auto")} for s in used if isinstance(s, Mapping)]
     if asks_image(work) and undrawn:
         warn(work, "image_not_drawn", "image")
+    entry = _entry(state)
+    said = [{"content": entry[_SAID]}] if entry.get(_SAID) else []
     note_facts(work, posts=out, skills=skills, message=_message(
-        [{"content": reply}] if (reply := _entry(state).get(_REPLY)) else events))
-    for key in (_BOARD, _REPLY):
+        [*said, {"content": reply}] if (reply := entry.get(_REPLY)) else events))
+    for key in (_BOARD, _REPLY, _SAID):
         work[FACTS_KEY][generation].pop(key, None)
     return {FACTS_KEY: work[FACTS_KEY]}
 
 
-__all__ = ["ended", "note_image", "note_post", "note_post_type"]
+__all__ = ["ended", "note_image", "note_post", "note_post_type", "note_reply", "note_said"]

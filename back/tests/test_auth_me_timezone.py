@@ -73,3 +73,21 @@ def test_me_saves_utc_for_a_normal_token(client, db):
     assert r.status_code == 200
     db.refresh(u)
     assert u.calendar_preferences["tz"] == "UTC"
+
+
+def test_only_a_person_s_own_sign_in_counts_as_a_person(client, db, monkeypatch):
+    """What they ask for on a development stack is made for real (``ai_access.media_headers``); a test browser's in
+    their account, and a test account's, is not."""
+    from app.api import deps
+    from app.request_context import by_person_var
+
+    seen = []
+
+    async def enforce(_request, _user):
+        seen.append(by_person_var.get())
+
+    monkeypatch.setattr(deps.view_mode, "enforce", enforce)
+    person, test_account = make_user(db, email="someone@example.com"), make_user(db, email="qa-one@test.postory")
+    for headers in (auth_headers(person), _qa_headers(person), auth_headers(test_account)):
+        assert client.get("/api/auth/me", headers=headers).status_code == 200
+    assert seen == [True, False, False]

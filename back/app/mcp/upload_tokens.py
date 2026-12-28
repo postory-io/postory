@@ -71,6 +71,8 @@ _SAVED = "mcp:upload_saved:"
 #: grant → the library files its cards just took, for the model's next read (:func:`just_added`).
 _ADDED = "mcp:upload_added:"
 _ADDED_SECONDS = 3600
+#: The most of them one read names: a card takes a whole thread's pictures at once (12).
+_ADDED_NAMED = 50
 
 
 def _redis():
@@ -279,7 +281,7 @@ def just_added(grant_id) -> list[tuple[str, str]]:
         logger.warning("upload card: could not read the added files", exc_info=True)
         return []
     oldest = time.time() - _ADDED_SECONDS
-    return [(key, name) for key, (at, name) in sorted(rows, key=lambda r: -r[1][0]) if at >= oldest][:10]
+    return [(key, name) for key, (at, name) in sorted(rows, key=lambda r: -r[1][0]) if at >= oldest][:_ADDED_NAMED]
 
 
 # --------------------------------------------------------------------------- #

@@ -174,7 +174,7 @@ def test_every_contract_type_has_icon_label_and_cta(notif_type):
 
 
 def test_an_operators_money_alert_is_never_enqueued(monkeypatch):
-    """It goes by email and stays in the bell; every other type still goes."""
+    """It stays in the bell; every other type still goes."""
     sent = []
     monkeypatch.setattr(ts.send_telegram_notification, "delay", lambda *a: sent.append(a[1]))
     ts.enqueue_notification("u", "admin_billing_alert", "Refund")

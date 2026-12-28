@@ -161,3 +161,19 @@ def test_a_photo_sent_only_as_the_images_example_is_no_subject_of_the_post():
     assert "## Photos (DATA)" in brief()
     assert "## Photos (DATA)" not in brief(media_request="generate", image_example_photos=[2])
     assert "## Photos (DATA)" in brief(media_request="generate", image_example_photos=[2], photos=[2])
+
+
+def test_a_fresh_picture_takes_no_photo_sent_now_unless_named():
+    """"A hero like this one, but not him" with his photo: fresh, drawn from words, the photo no base; one
+    named in photos stays the base, and a picture that is not fresh still starts from the photo sent now."""
+    sent = _photo(1)
+    state = _state(posts=(), photos=[sent], sent=[sent])
+
+    [fresh], _ = offer_cards(state, _plan({"prompt": "A man in his late 20s, short brown hair", "fresh": True}))
+    assert _roles(fresh) == []
+
+    [named], _ = offer_cards(state, _plan({"prompt": "x", "fresh": True, "photos": [1]}))
+    assert _roles(named) == [(1, None)]
+
+    [change], _ = offer_cards(state, _plan({"prompt": "Make it darker"}))
+    assert _roles(change) == [(1, None)]

@@ -103,6 +103,21 @@ CATALOG: tuple[CatalogEntry, ...] = (
         "heygen", "HeyGen", "Use your AI avatar videos in posts.",
         "https://mcp.heygen.com/mcp/v1/", "heygen", ("cimd", "dcr"),
         "Its OAuth needs a paid HeyGen plan.",
+        # 155 tools, the video ones past the first 40 (12-27: the chat never saw create_video_from_avatar or get_video
+        # and failed on create_video_batch): on stay the avatars, voices, the video makers, the video agent,
+        # translation, templates and credits — 36.
+        off_by_default=(
+            "*asset*", "search_audio_sounds", "*music*", "create_digital_twin", "create_photo_avatar",
+            "create_prompt_avatar", "update_avatar_*", "delete_*", "create_avatar_consent", "*look_pack*",
+            "*template_looks", "list_look_templates", "*look_remix", "*background_removal", "*video_batch", "bulk_*",
+            "*brand_*", "*filler_word*", "*folder", "*image_upscale", "create_image", "get_image", "get_image_models",
+            "*lipsync*", "design_voice", "clone_voice", "create_professional_voice", "convert_speech", "create_speech*",
+            "create_video_remix", "create_conversation_video", "create_template", "update_template",
+            "set_template_variables", "list_video_agent_sessions", "get_video_agent_resource",
+            "*video_translation_batch", "update_video_translation", "list_video_translations", "*video_upscale",
+            "get_video_scenes", "sandbox_exec", "create_3d_previs", "submit_feedback", "*social*", "get_publish_fields",
+            "describe_task", "*project*", "*subscription*", "get_credit_history", "get_avatar_creation_status",
+        ),
     ),
     CatalogEntry(
         "suno", "Suno", "Use the songs and tracks you made in Suno.",

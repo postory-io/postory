@@ -413,12 +413,12 @@ class User(Base):
         DateTime(timezone=True),
         nullable=True,
     )
-    # "Manually approve publishing & scheduling in Postory". Off (the default):
-    # an AI app asks the user in its chat, and preflight_publish stores the
-    # proposal already approved (``approved_via: "chat"``). On: every publish or
-    # schedule waits for approval on the Postory approval page, and a
+    # "Manually approve publishing in Postory". Off (the default): the user's ask
+    # is the yes, and preflight_publish stores the proposal already approved
+    # (``approved_via: "chat"``). On: every publish-now and reply batch of a
+    # signed-in AI app waits for approval on the Postory approval page, and a
     # chat-approved token minted before the switch is refused when spent
-    # (mcp/publish_ops.verify_token).
+    # (mcp/publish_ops.verify_token). Scheduling never waits.
     mcp_require_browser_approval: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,

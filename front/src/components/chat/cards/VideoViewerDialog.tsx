@@ -41,8 +41,8 @@ interface VideoViewerDialogProps {
   catalogue: AiVideoModels | null;
   /** What it can do; none: a read-only view (only Download). */
   actions?: VideoCardActions;
-  /** Edit: the composer set to make it again (the viewer closes first). */
-  onEdit?: () => Promise<void>;
+  /** Edit: its card opened again in the chat (the viewer closes first). */
+  onEdit?: () => void;
   /** A turn is running: Edit and Delete wait. */
   disabled?: boolean;
 }
@@ -239,7 +239,8 @@ export function VideoViewerDialog({ video, name, open, onOpenChange, onCloseAuto
       onCloseAutoFocus={(event) => {
         if (editingOnClose.current) {
           editingOnClose.current = false;
-          event.preventDefault(); // Edit hands focus to the composer.
+          event.preventDefault();
+          onEdit?.(); // after the viewer is gone: its card takes the focus
         } else onCloseAutoFocus?.(event);
       }}
       title={name}
@@ -285,7 +286,7 @@ export function VideoViewerDialog({ video, name, open, onOpenChange, onCloseAuto
         <>
           {onEdit && (
             <ViewerMenuItem testId="video-viewer-edit" icon={<Pencil aria-hidden />} disabled={disabled} note={disabled ? waitLabel : null}
-              onSelect={() => { editingOnClose.current = true; onOpenChange(false); void onEdit(); }}
+              onSelect={() => { editingOnClose.current = true; onOpenChange(false); }}
               label={formatMessage({ id: "ai_video.chat.edit", defaultMessage: "Edit" })} />
           )}
           {offersChange && (

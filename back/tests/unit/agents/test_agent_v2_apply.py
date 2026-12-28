@@ -11,7 +11,6 @@ import json
 from typing import AsyncGenerator
 
 import pytest
-from google.adk.events import Event
 from google.adk.models.base_llm import BaseLlm
 from google.adk.models.llm_response import LlmResponse
 from google.adk.runners import Runner
@@ -141,6 +140,37 @@ async def test_the_tool_refuses_twice_then_tells_the_agent_to_ask():
     third = await apply_actions(tc, actions=[{"kind": "create", "brief": "x"}], message="ok",
                                 reply_language="Ukrainian")
     assert third["status"] == "error" and BATCH_KEY not in state and state[ERROR_ROUNDS_KEY]["n"] == 2
+
+
+async def test_a_create_sent_with_no_kind_runs_and_another_action_is_asked_for_its_kind():
+    """A create sent with no ``kind`` was refused with a hint that named no field."""
+    from types import SimpleNamespace
+
+    from app.agents.graph.agent_v2.apply_tool import apply_actions
+
+    def call(actions):
+        state = {"_turn_message": "write a post about coffee", "posts": []}
+        tc = SimpleNamespace(state=state, invocation_id="i1", function_call_id="c1", session=SimpleNamespace(events=[]))
+        return state, apply_actions(tc, actions=actions, message="Writing.", reply_language="English")
+
+    state, run = call([{"brief": "coffee", "count": 2, "source": "topic", "angles": ["a", "b"]}])
+    assert (await run)["status"] == "ok" and state[BATCH_KEY]["actions"][0]["kind"] == "create"
+    state, run = call([{"targets": ["1"]}])
+    refused = await run
+    assert refused["errors"][0]["hint"].startswith("Give this action its `kind`") and BATCH_KEY not in state
+
+
+def test_more_photos_than_a_picture_takes_are_the_agents_to_pick():
+    """The draw kept the first three of five, and the one the user named was the fourth."""
+    state = {"posts": [], "chat_photos": [{"n": n, "id": f"p{n}", "url": "u", "r2_key": "k"} for n in range(1, 6)]}
+
+    def codes(**fields):
+        batch = Batch.model_validate({"actions": [{"kind": "image", "prompt": "a studio", **fields}]})
+        return [(e["field"], e["code"]) for e in check_batch(state, batch.actions, [])]
+
+    assert codes(from_photos=[1, 2, 3, 4]) == [("prompt", "too_many_images")]
+    assert codes(from_photos=[1, 2], example_photos=[3, 4]) == [("prompt", "too_many_images")]
+    assert codes(from_photos=[1, 2, 3]) == []
 
 
 async def test_an_accepted_batch_sets_the_turns_languages_and_is_kept_once():
@@ -678,3 +708,54 @@ def test_the_language_their_instructions_name_answers_every_reply(instructed, re
     state = {"_turn_message": "write a post about coffee"}
     _set_languages(state, "English", "", instructed)
     assert state[TURN_LANGUAGE_KEY] == "English" and state[REPLY_LANGUAGE_KEY] == reply
+
+
+@pytest.mark.parametrize("second, said", [
+    (ActionResult(True, True, "Card 2.", offered=True), ["Three parts, 255 credits in all.\n\nCard 1.\n\nCard 2."]),
+    (ActionResult(False, True, "Refused.", code="credit_limit"), ["Card 1.\n\nRefused."]),
+])
+async def test_the_plan_is_said_with_videos_all_offered_and_never_over_a_refusal(monkeypatch, second, said):
+    """The reply dropped the agent's plan, so part 1's price read as the whole video's."""
+    results = [ActionResult(True, True, "Card 1.", offered=True), second]
+
+    async def adapter(ctx, action, made=None):
+        yield results[len(made or {})]
+
+    monkeypatch.setitem(executor.ADAPTERS, "video", adapter)
+    state = _batch_state([{"kind": "video", "prompt": "one"}, {"kind": "video", "prompt": "two"}])
+    state[BATCH_KEY]["message"] = "Three parts, 255 credits in all."
+    events = [e async for e in executor.executor_node(FakeCtx(state, invocation_id="i1"), None)]
+    assert [t for t in _texts(events) if not t.startswith("[progress:")] == said
+
+
+@pytest.mark.parametrize("keep, said", [(False, ["The plan.\n\nCard."]), (True, ["Photo 3, in Media.\n\nCard."])])
+async def test_a_still_taken_for_an_offered_video_has_no_line_and_hides_no_plan(monkeypatch, keep, said):
+    """Each still said its line over the card, and the plan was dropped."""
+    results = [ActionResult(True, True, "Photo 3, in Media." if keep else "Photo 3.", photos=[3]),
+               ActionResult(True, True, "Card.", offered=True)]
+
+    async def adapter(ctx, action, made=None):
+        yield results[len(made or {})]
+
+    monkeypatch.setitem(executor.ADAPTERS, "video", adapter)
+    state = _batch_state([{"kind": "video", "from_video": 2, "frame_at": 1.0, "keep_frame": keep},
+                          {"kind": "video", "prompt": "one", "reference_images": [1]}])
+    state[BATCH_KEY]["message"] = "The plan."
+    events = [e async for e in executor.executor_node(FakeCtx(state, invocation_id="i1"), None)]
+    assert [t for t in _texts(events) if not t.startswith("[progress:")] == said
+
+
+async def test_a_still_redrawn_for_an_offered_video_has_no_line_either(monkeypatch):
+    results = [ActionResult(True, True, "Photo 3.", photos=[3]), ActionResult(True, False, "Your image.", photos=[4]),
+               ActionResult(True, True, "Card.", offered=True)]
+
+    async def adapter(ctx, action, made=None):
+        yield results[len(made or {})]
+
+    for kind in ("video", "image"):
+        monkeypatch.setitem(executor.ADAPTERS, kind, adapter)
+    state = _batch_state([{"kind": "video", "from_video": 2, "frame_at": 1.0},
+                          {"kind": "image", "prompt": "the same place, empty", "from_images": [1]},
+                          {"kind": "video", "prompt": "one", "reference_images": [2]}])
+    events = [e async for e in executor.executor_node(FakeCtx(state, invocation_id="i1"), None)]
+    assert [t for t in _texts(events) if not t.startswith("[progress:")] == ["On it.", "Your image.\n\nCard."]

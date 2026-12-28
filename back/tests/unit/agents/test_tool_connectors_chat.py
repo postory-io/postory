@@ -110,6 +110,20 @@ def test_the_cap_and_the_order():
     assert ts.offered_tools(rows, [A, B], skip={A})[0].connection_id == B
 
 
+async def test_a_tool_past_the_cap_is_listed_and_comes_in_when_asked_for(monkeypatch):
+    many = [{**READ, "name": f"t{i}"} for i in range(60)] + [{**READ, "name": "video.create"}]
+    rows = [conn(A, tools=many)]
+    monkeypatch.setattr(tc, "load_now", lambda user_id, tools=False: rows)
+    state = turn_state(**{tc.CONNECTORS_KEY: tc.turn_entries(rows, [])})
+    out = await ts.use_connector(tool_ctx(state), "notion")
+    assert out["tools"] == 40 and out["more_tools"][-1] == "video_create" and len(out["more_tools"]) == 21
+    again = await ts.use_connector(tool_ctx(state), "notion", ["video_create", "notion__t50", "nope"])
+    assert again["already_loaded"] and again["unknown_tools"] == ["nope"]
+    offered = [t.server_tool for t in ts.offered_tools(rows, state[tc.ACTIVE_KEY], picked=ts.picked_names(state))]
+    assert offered[:3] == ["video.create", "t50", "t0"] and len(offered) == 40 and "t39" not in offered
+    assert "t39" in again["more_tools"] and "video_create" not in again["more_tools"]
+
+
 def _deep(level: int) -> dict:
     if level == 0:
         return {"type": "string", "description": "A leaf value. " * 20, "examples": ["a"], "title": "Leaf"}
@@ -165,6 +179,25 @@ def test_a_small_schema_keeps_its_nested_fields_and_lines():
     assert schema["properties"]["pages"]["items"]["properties"].keys() == {"content", "properties"}
     assert schema["properties"]["pages"]["description"] == "The pages to create."
     assert "description" not in schema["properties"]["pages"]["items"]["properties"]["content"]  # deeper: no line
+
+
+def test_an_optional_field_reads_as_its_type_and_a_variants_const_survives_the_cut():
+    # HeyGen's shape: pydantic's Optional[X] as anyOf [X, null], a list of variants told apart by a const.
+    variant = {"type": "object", "required": ["type", "avatar_id"], "properties": {
+        "type": {"type": "string", "const": "avatar"}, "avatar_id": {"type": "string"},
+        "fit": {"anyOf": [{"enum": ["contain", "cover"], "type": "string"}, {"type": "null"}], "default": None}}}
+    raw = {"type": "object", "required": ["videos"], "properties": {
+        "title": {"anyOf": [{"type": "string"}, {"type": "null"}], "description": "Its name."},
+        "videos": {"type": "array", "items": {"oneOf": [variant, {**variant, "properties": {
+            **variant["properties"], "type": {"type": "string", "const": "image"}}}]}}}}
+    schema = ts._schema(raw)
+    assert schema["properties"]["title"] == {"type": "string", "description": "Its name."}
+    first = schema["properties"]["videos"]["items"]["oneOf"][0]
+    assert first["properties"]["type"]["const"] == "avatar" and first["required"] == ["type", "avatar_id"]
+    assert first["properties"]["fit"] == {"enum": ["contain", "cover"], "type": "string"}
+    # past the depth kept: an object's required names and a discriminator's const stay
+    assert ts._stub(variant) == {"type": "object", "required": ["type", "avatar_id"]}
+    assert ts._stub({"type": "string", "const": "avatar"}) == {"type": "string", "const": "avatar"}
 
 
 @pytest.mark.parametrize("text, limit, want", [

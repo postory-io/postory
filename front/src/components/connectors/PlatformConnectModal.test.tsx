@@ -27,14 +27,12 @@ import {
   readOAuthPopupNonce,
 } from "@/lib/oauthConnectChannel";
 import { makeThreadsConnector, makeXConnector } from "@/test/factories/connectors";
-import { makeUser } from "@/test/factories/user";
 import { stubFormSubmit, stubLocation, stubWindowOpen } from "@/test/fakes/browser";
 import { api } from "@/test/msw/base";
 import { connectorHandlers } from "@/test/msw/handlers";
 import { captureRequests } from "@/test/msw/record";
 import { server } from "@/test/msw/server";
 import { act, renderWithProviders, screen, userEvent, waitFor, within } from "@/test/render";
-import { renderWithAuth } from "@/test/render/auth";
 
 vi.mock("sonner", async () => (await import("@/test/fakes/toast")).sonnerMock());
 
@@ -726,22 +724,5 @@ describe("a Threads callback relayed without state", () => {
     expect(readOAuthPopupNonce("threads_oauth_callback")).toBe(nonce);
     expect(screen.getByTestId("platform-connect-submit")).toBeDisabled();
     crafted.close();
-  });
-});
-
-// threads_delete is still in Meta's App Review: only an admin or an
-// app reviewer is asked for it, so only they see the drawer's "Delete posts" line.
-describe("the Threads drawer's Delete posts line", () => {
-  it.each([
-    ["a user", {}, false],
-    ["an app reviewer", { is_app_reviewer: true }, true],
-    ["an admin", { is_admin: true }, true],
-  ] as const)("for %s: %s", async (_who, fields, shown) => {
-    renderWithAuth(<PlatformConnectModal platform="threads" open onOpenChange={vi.fn()} />, {
-      user: makeUser(fields),
-    });
-    await act(async () => {});
-    expect(screen.queryByText("Delete posts") !== null).toBe(shown);
-    expect(screen.getByText("Publish posts and replies")).toBeInTheDocument();
   });
 });

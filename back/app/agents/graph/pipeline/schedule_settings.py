@@ -86,6 +86,8 @@ _CARD_WORDS: dict[str, tuple[str, dict[str, str]]] = {
     "instagram.post_type": ("Post type", {"post": "Post", "carousel": "Carousel", "reel": "Reel", "story": "Story"}),
     "instagram.collaborators": ("Collaborators", {}),
     "instagram.share_to_feed": ("Also show in feed", {}),
+    "instagram.thumbnail_media_id": ("Cover", {}),
+    "instagram.video_cover_timestamp_ms": ("Cover frame", {}),
     "instagram.trial_reel": ("Trial reel", {
         "off": "Off", "auto": "Share with followers if it performs well", "manual": "I'll share it in the Instagram app"}),
     "tiktok.post_type": ("Post type", {"video": "Video", "photo": "Photo post"}),
@@ -149,6 +151,12 @@ _CARD_WORDS: dict[str, tuple[str, dict[str, str]]] = {
         "29": "Nonprofits & Activism"}),
     "youtube.notify_subscribers": ("Notify subscribers", {}),
     "youtube.thumbnail_media_id": ("Cover", {}),
+    "pinterest.thumbnail_media_id": ("Cover", {}),
+    "pinterest.video_cover_timestamp_ms": ("Cover frame", {}),
+    "facebook.thumbnail_media_id": ("Cover", {}),
+    "linkedin.thumbnail_media_id": ("Cover", {}),
+    "telegram.thumbnail_media_id": ("Cover", {}),
+    "mastodon.thumbnail_media_id": ("Cover", {}),
 }
 
 

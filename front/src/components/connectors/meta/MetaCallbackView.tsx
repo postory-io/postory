@@ -13,6 +13,8 @@ import {
   type MetaNetwork,
   type MetaProblem,
 } from "@/components/connectors/meta/useMetaCallback";
+import { useNetworks } from "@/contexts/NetworksContext";
+import { connectsHere } from "@/lib/connectablePlatforms";
 
 /**
  * `/accounts/{instagram,facebook}/callback`: Meta's answer spent once, then the
@@ -22,6 +24,7 @@ export function MetaCallbackView({ network }: { network: MetaNetwork }) {
   const intl = useIntl();
   const { state, busy, select, retry, leave } = useMetaCallback(network);
   const label = PLATFORM_CONNECT_CONFIG[network].label;
+  const instagramLogin = connectsHere("instagram_standalone", useNetworks()?.networks);
 
   return (
     <StatusFrame>
@@ -58,7 +61,7 @@ export function MetaCallbackView({ network }: { network: MetaNetwork }) {
           onSubmit={(ids) => void select(ids)}
           onCancel={leave}
           onRetry={() => void retry()}
-          onUseInstagramLogin={() => void retry("instagram_standalone")}
+          onUseInstagramLogin={instagramLogin ? () => void retry("instagram_standalone") : undefined}
         />
       )}
     </StatusFrame>

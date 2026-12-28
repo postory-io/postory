@@ -66,10 +66,11 @@ CREATE_CHARACTER_INSTRUCTIONS = (
     "photo is put in words and not drawn from.\n"
     "- Photographic unless another style is asked (a cartoon, 3D or anime style the same in every view). An animal or "
     "mascot: the same views, its head in the close-ups.\n"
-    "- The prompt describes the one character in full: age, build, face, hair, skin, and every garment head to toe "
-    "with its colour, material and how it is worn (jacket open, sleeves rolled up). With their photo attached: the "
-    "person from the photo, the face exactly as in it, then the clothes, those it shows as they are and those it does "
-    "not show chosen once.\n"
+    "- From words: the prompt describes the one character in full: age, build, face, hair, skin, and every garment "
+    "head to toe with its colour, material and how it is worn (jacket open, sleeves rolled up). From a photo of a "
+    "person: the prompt says only that it is the very person from the photo, the face exactly as in it, then the "
+    "clothes, those it shows as they are and those it does not show chosen once; never their face, hair, eyes, skin, "
+    "age or build in words, which the model would draw instead of the photo.\n"
     "- The user may ask for another sheet, and theirs wins over these: other views or framing (only the upper body, "
     "large, for videos that show them from the waist up; no back view; more angles of the face), another layout, "
     "background or shape. Only one face (a sheet for Seedance, or asked): the full-length views framed from the neck "
@@ -179,7 +180,8 @@ DEFAULT_SKILLS: list[DefaultSkill] = [
         "slug": "post-from-thoughts",
         "kind": "general",
         "description": "Turns your thoughts or notes into 3 posts: one close to your words, two from new angles. "
-                       "Use when asked for several posts from pasted notes or thoughts.",
+                       "Use when asked for several posts from pasted notes or thoughts, not for one post on "
+                       "several networks.",
         "instructions": (
             "Write 3 posts from the user's text (their thoughts, notes or a draft).\n"
             "- Post 1 stays close to their text: their words, order and point, only cleaned up.\n"
@@ -193,7 +195,8 @@ DEFAULT_SKILLS: list[DefaultSkill] = [
         "slug": "post-from-youtube-link",
         "kind": "general",
         "description": "Turns the video at a YouTube link into 3 posts from different angles. "
-                       "Use when asked for several posts from a YouTube video.",
+                       "Use when asked for several posts from a YouTube video, not for one post on several networks "
+                       "(\"posts for all my socials\").",
         "instructions": (
             "Write 3 posts from the YouTube video at the link the user sent, using the notes taken from it.\n"
             "- Find its strongest points: the main idea, a surprising fact or number, a practical takeaway.\n"
@@ -207,7 +210,8 @@ DEFAULT_SKILLS: list[DefaultSkill] = [
         "slug": "post-from-link",
         "kind": "general",
         "description": "Turns an article or page into 3 posts from different angles. "
-                       "Use when asked for several posts from a link.",
+                       "Use when asked for several posts from a link, not for one post on several networks "
+                       "(\"posts for all my socials\").",
         "instructions": (
             "Write 3 posts from the page at the link the user sent.\n"
             "- Follow how the page is built: a list gives a post covering the list, a story keeps its arc, "
@@ -388,12 +392,21 @@ FORMER_DEFAULTS: dict[str, tuple[tuple[str, ShippedText], ...]] = {
             "Post from YouTube link", _YOUTUBE_LINK_DESCRIPTION,
             "Write 3 posts from the YouTube video at the link the user sent, using the notes taken from it."
             + _YOUTUBE_POINTS)),
+        ("post-from-youtube-link", ShippedText(
+            "Post from YouTube link", "Turns the video at a YouTube link into 3 posts from different angles. "
+            "Use when asked for several posts from a YouTube video.",
+            "Write 3 posts from the YouTube video at the link the user sent, using the notes taken from it."
+            + _YOUTUBE_POINTS)),
     ),
     "post-from-thoughts": (
         ("post-from-thoughts", ShippedText(
             "Post from my thoughts",
             "Turns your thoughts or notes into 3 posts: one close to your words, two from new angles. "
             "Paste your text with it.", _THOUGHTS_TEXT)),
+        ("post-from-thoughts", ShippedText(
+            "Post from my thoughts",
+            "Turns your thoughts or notes into 3 posts: one close to your words, two from new angles. "
+            "Use when asked for several posts from pasted notes or thoughts.", _THOUGHTS_TEXT)),
     ),
     "viral-post": (
         ("viral-post", ShippedText("Viral post", _VIRAL_DESCRIPTION, _viral_text("the line worth quoting"))),
@@ -405,6 +418,9 @@ FORMER_DEFAULTS: dict[str, tuple[tuple[str, ShippedText], ...]] = {
         ("post-from-link", ShippedText(
             "Post from link", "Turns an article or page into 3 posts from different angles. Send the link with it.",
             _LINK_TEXT)),
+        ("post-from-link", ShippedText(
+            "Post from link", "Turns an article or page into 3 posts from different angles. "
+            "Use when asked for several posts from a link.", _LINK_TEXT)),
     ),
 }
 

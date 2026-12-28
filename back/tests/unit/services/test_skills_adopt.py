@@ -283,11 +283,11 @@ KNOWN = {
     "fix-format": "9251f7587338",
     "post-format": "bb3e0d0fd550",
     "writing-style": "2327f0a7edf5",  # writer clichés; former: skill_defaults_former
-    "post-from-thoughts": "db9463bb7ba9",  # "when to use" names several posts
-    "post-from-youtube-link": "a590b36edb7b",
-    "post-from-link": "08ac530a8e3f",
+    "post-from-thoughts": "8ac0923a1aef",  # Not for one post on several networks
+    "post-from-youtube-link": "62502bf0b4bd",
+    "post-from-link": "db1220de8b69",
     "viral-post": "0919747a58ac",  # Never a slogan closer
-    "create-character": "68582c84e8e6",  # From a person's photo too; former: skill_defaults_former
+    "create-character": "b7ba3a95d179",  # with a photo, no face in words; former: skill_defaults_former
     "create-location": "8d13697de0cb",  # its shipped text without notes; former: skill_defaults_former
 }
 

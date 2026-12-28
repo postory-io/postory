@@ -213,6 +213,8 @@ def test_a_new_entry_reaches_every_derived_list_and_text(fake):
     assert "Mastodon Test" in networks.fill("to its {publish_networks} account")
     assert "no network" not in networks.fill("{unread_networks}")
     assert "Mastodon Test: up to 4 images or 1 video per post." in networks.fill("{media_rules}")
+    # A network with one text kind of post is no media-only one; Instagram's every kind needs media.
+    assert fake not in networks.media_only_platforms() and "instagram" in networks.media_only_platforms()
     assert "mastodon.example" in networks.post_hosts()
     assert networks.platform_of_host("mastodon.example") == fake
     assert networks.kit_data()[fake]["name"] == "Mastodon Test"
@@ -282,7 +284,7 @@ _CAPS = tuple(Capabilities.__dataclass_fields__)
 def _registry_lists() -> set[str]:
     """Every list of network names the registry itself writes (lower case)."""
     sets = [networks.publish_platforms(), networks.archive_platforms(), networks.free_platforms(),
-            networks.unread_platforms(), networks.viewless_platforms(),
+            networks.unread_platforms(), networks.viewless_platforms(), networks.media_only_platforms(),
             *(networks.networks_with(c) for c in _CAPS)]
     out = {networks.names(s, conj).lower() for s in sets for conj in ("or", "and") if len(s) > 1}
     return out | {networks.fill("{publish_ids}").lower(), networks.fill("{platform_choices}").lower()}

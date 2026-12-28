@@ -217,7 +217,7 @@ def _headers() -> dict:
     if access is None:
         logger.error("AI video: OPENROUTER_API_KEY is not set", extra={"failure_kind": "ai_video_provider"})
         raise VideoFailure(PROVIDER_UNAVAILABLE)
-    return {"Authorization": f"Bearer {access.key}", "X-Title": "Postory"}
+    return {"Authorization": f"Bearer {access.key}", "X-Title": "Postory", **ai_access.media_headers()}
 
 
 def _error_of(payload: object) -> Optional[dict]:

@@ -654,7 +654,8 @@ def test_preflight_refuses_a_photo_without_a_video(db, yt):
 def test_preflight_checks_the_cover_setting(db, yt, kind, code):
     """The cover setting names one of the user's live JPEG or PNG
     library files up to 50 MB; any other is an issue on the setting."""
-    from app.services.publish_media_youtube import COVER_FIELD, collect_youtube_post_issues
+    from app.services.networks.cover_file import COVER_FIELD, video_cover_issues
+    from app.services.networks.youtube import PROVIDER
 
     owner = make_user(db) if kind == "foreign" else yt.user
     asset = _library_cover(db, owner, media_type="video" if kind == "video" else "image",
@@ -666,7 +667,7 @@ def test_preflight_checks_the_cover_setting(db, yt, kind, code):
                                                          "made_for_kids": False,
                                                          "thumbnail_media_id": str(asset.id)}}
     db.commit()
-    issues = collect_youtube_post_issues(yt.post, yt.conn, [[yt.video]])
+    issues = video_cover_issues(PROVIDER, yt.post, yt.conn, [[yt.video]])
     assert [(i.field, i.code) for i in issues] == ([(COVER_FIELD, code)] if code else [])
 
 

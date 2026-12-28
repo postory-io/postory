@@ -608,7 +608,8 @@ SKILL_WEIGHT = (
     "asked: a `*_quote` field may copy the skill's words (\"Write 3 posts\" -> count 3, those words). "
     "With several posts from the user's own text, code keeps post 1 close to it: keep_wording "
     "stays the message's alone. Where the message disagrees with a skill (\"one post\"), "
-    "the message wins."
+    "the message wins. Posts asked for several networks (\"for all my socials\") with no number named are one "
+    "post for each kind of network, whatever count a skill sets."
 )
 
 

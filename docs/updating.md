@@ -47,6 +47,9 @@ release you skip for steps marked **Action needed**.
 - To go back: `git checkout` the version you had (and set `POSTORY_VERSION` to its number without the `v`, e.g. `1.4.0`), put the backup back with
   `./restore.sh <folder>`, and `docker compose up -d`. A database migrated by a newer version does not run on an older
   one without that restore.
+- Going back to 1.8.0 or older on Alpine or another BusyBox system, that release's `./restore.sh` refuses a good
+  backup (`a file of … is not as the backup wrote it`, nothing is changed). Before restoring, take the script from the
+  newer release: `git checkout v1.9.0 -- restore.sh`, and put it back afterwards with `git checkout HEAD -- restore.sh`.
 
 ## Linked to Postory Cloud
 

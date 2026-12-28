@@ -292,6 +292,12 @@ def required_settings() -> str:
     return "".join(f"; {w}" for w in words)
 
 
+def media_only_platforms() -> tuple[str, ...]:
+    """The publish networks a post of text alone cannot go to: every kind of
+    post they take needs media (``PostType.media_required``)."""
+    return tuple(p for p in publish_platforms() if all(t.media_required for t in provider(p).post_types()))
+
+
 def media_line(platform: Optional[str]) -> str:
     """One sentence of what one part may carry, from the network's media rules."""
     found = provider(platform)
@@ -482,6 +488,7 @@ TOKENS = {
     "{unread_networks}": lambda: _or_none(names(unread_platforms(), "and"), "no network"),
     "{viewless_networks}": lambda: _or_none(names(viewless_platforms(), "and"), "no network"),
     "{media_rules}": lambda: media_rules(),
+    "{media_only_networks}": lambda: _or_none(names(media_only_platforms()), "exception"),
     "{platform_choices}": lambda: ", ".join(platform_choices()),
     "{counting_notes}": counting_notes,
     "{post_types}": lambda: _or_none(post_type_line(), "no network yet"),
@@ -512,7 +519,7 @@ def doc(fn):
 
 __all__ = [
     "archive_platforms", "doc", "can_thread", "canonical", "card_platforms", "counting_unit",
-    "display_handle", "fill", "free_platforms", "unread_platforms", "viewless_platforms", "platform_choices", "split_premium", "has_views", "hosts", "kit_data", "media_line", "media_origins",
+    "display_handle", "fill", "free_platforms", "unread_platforms", "viewless_platforms", "platform_choices", "split_premium", "has_views", "hosts", "kit_data", "media_line", "media_only_platforms", "media_origins",
     "media_rules", "media_summary", "name", "names", "platform_of_host", "post_hosts", "provider", "providers",
     "networks_with", "post_type_ids", "post_type_line", "post_type_platforms", "post_types", "publish_platforms", "reply_platforms", "required_settings", "supports", "who",
 ]

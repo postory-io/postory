@@ -18,7 +18,6 @@ from tests.factories import (
     make_post,
     make_publish_task,
     make_scheduled_post,
-    make_threads_connection,
     make_user,
     make_x_connection,
 )
@@ -193,19 +192,6 @@ def test_bluesky_delete_record(client, db, user, monkeypatch):
     assert {r.status for r in _records(db, row.id).values()} == {"deleted"}
 
 
-def test_threads_is_not_available_yet_and_sends_nothing(client, db, user):
-    conn = make_threads_connection(db, user)
-    post, row = _published(db, user, conn, ["th1"])
-
-    resp = _delete(client, user, post.id, conn)  # an outbound call would fail the test
-
-    item = resp.json()["deliveries"][0]
-    assert (item["platform"], item["capability"], item["status"]) == ("threads", "not_available_yet", "published")
-    assert _records(db, row.id) == {}
-    listed = client.get(f"/api/posts/{post.id}/platform-deletions", headers=auth_headers(user)).json()
-    assert listed["deliveries"][0]["capability"] == "not_available_yet"
-
-
 def test_a_closed_preview_network_is_refused_403_and_sends_nothing(client, db, user, meta_preview):
     """A reviewer since demoted: the POST refuses the
     preview network as the edit does, before any call to Meta (Instagram put back in preview)."""
@@ -290,37 +276,3 @@ def test_web_only_no_mcp_tool_and_no_public_api_route(fastapi_app):
     paths = [getattr(r, "path", "") for r in fastapi_app.routes]
     matching = [p for p in paths if "delete-from-platform" in p or "platform-deletions" in p]
     assert matching and all(p.startswith("/api/posts/") for p in matching)
-
-
-async def test_threads_connect_records_the_scopes_it_asked(db, user, monkeypatch):
-    """So the delete capability can flip per account once threads_delete is asked."""
-    from fastapi import BackgroundTasks
-
-    from app.services.connectors import lifecycle
-    from app.services.connectors.threads_oauth import THREADS_SCOPES
-
-    async def _exchange(code):
-        return {"access_token": "tok", "expires_in": 3600, "profile": {"id": "th-scopes-1", "username": "u"}}
-
-    monkeypatch.setattr(lifecycle, "_consume_threads_state", lambda user_id, state: None)
-    monkeypatch.setattr(lifecycle, "exchange_threads_token", _exchange)
-
-    conn = await lifecycle.connect_threads(db, user.id, "code", BackgroundTasks(), state="s")
-
-    assert conn.granted_scopes.split() == list(THREADS_SCOPES)
-    from app.services.networks.registry import get_provider
-
-    assert get_provider("threads").capability_state(conn, "delete") == "not_available_yet"
-
-
-def test_threads_delete_per_account_once_meta_grants_it():
-    from dataclasses import replace
-    from types import SimpleNamespace
-
-    from app.services.networks.threads import ThreadsProvider
-
-    granted = ThreadsProvider()
-    granted.capabilities = replace(granted.capabilities, delete="available")
-    assert granted.capability_state(SimpleNamespace(granted_scopes="threads_basic threads_delete"), "delete") == "available"
-    assert granted.capability_state(SimpleNamespace(granted_scopes="threads_basic"), "delete") == "needs_reconnect"
-    assert granted.capability_state(SimpleNamespace(granted_scopes=None), "delete") == "needs_reconnect"

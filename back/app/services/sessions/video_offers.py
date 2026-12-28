@@ -19,17 +19,20 @@ picked up again (``pipeline.revive``).
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Iterable, Optional
 from uuid import UUID
 
 from app.agents.shared.constants import ACTION_CARDS_LOG_KEY
 from app.schemas.session import (
-    ChatMessage, ImageCardPlacement, VideoCardAudio, VideoCardFrame, VideoCardGeneration, VideoCardReference,
+    ChatMessage, ImageCardPlacement, VideoCardAudio, VideoCardElement, VideoCardFrame, VideoCardGeneration,
+    VideoCardReference,
 )
 
 #: ``read``'s keys: an offer's by its ``offer_id``, a ``video`` card's by its generation id.
 OFFER_KEY = "video_offer:"
 VIDEO_KEY = "video:"
+#: ``read``'s addresses of every card's files, by id: a card not started has them read too, so its clips play.
+FILES_KEY = "video_files"
 
 
 def _uuid(value) -> Optional[UUID]:
@@ -58,7 +61,9 @@ def read(state: dict) -> dict[str, dict]:
     from app.models.video_generation import VideoGeneration
     from app.services.chat_attachments import registry
     from app.services.sessions.image_offers import board_posts
-    from app.services.videos import chat as video_chat, jobs, pipeline
+    from app.services.images import references as image_refs
+    from app.services.videos import chat as video_chat, element_refs, jobs, pipeline
+    from app.services.videos import references as video_refs
 
     state = state or {}
     user_id = _uuid(state.get("_user_id"))
@@ -88,12 +93,23 @@ def read(state: dict) -> dict[str, dict]:
         placements = _placements(db, user_id, board, list(photos.values())) if board else {}
         numbers = {str(e["id"]): e.get("n") for e in registry.registry(state)}
         gone = registry.removed_ids(state)
-        shown = _file_urls(db, user_id, rows)
+        cards = [c["video"] for kind in ("video_offer", "video") for c in _cards(state, kind)
+                 if isinstance(c.get("video"), dict)]
+        shown = _file_urls(db, user_id, rows, cards)
+        # Who the cards name, by the generation each made: the set may have been changed on the card since.
+        named = {str(c.get("offer_id") or ((c.get("video") or {}).get("generation") or {}).get("id")): [
+            e.get("slug") for e in (c.get("video") or {}).get("element_map") or [] if isinstance(e, dict)]
+            for kind in ("video_offer", "video") for c in _cards(state, kind)}
 
         def with_url(frame: Optional[dict]) -> Optional[dict]:
             # A library or post file's own address: the chat's registry knows only chat photos (
             # the viewer's Reference photos showed empty boxes).
             return {**frame, "url": shown.get(frame["id"])} if frame and not frame.get("url") else frame
+
+        def who(row) -> list[dict]:
+            return element_refs.among(
+                db, user_id, image_refs.stored(row.reference_photos), video_refs.stored(row.reference_videos),
+                video_refs.stored(row.reference_audios), named.get(str(row.offer_id)) or named.get(str(row.id)) or ())
 
         def now(row) -> dict:
             photo = photos.get(row.chat_attachment_id) if row.chat_attachment_id else None
@@ -112,6 +128,7 @@ def read(state: dict) -> dict[str, dict]:
                            "reference_videos": registry.numbered(
                                state, [r for r in row.reference_videos or [] if isinstance(r, dict)]),
                            "reference_audios": registry.numbered(state, made["reference_audios"])},
+                "element_map": who(row),
                 "generation": _generation(row), "chat_attachment_id": photo_id,
                 "video_n": numbers.get(photo_id) if photo_id else None,
                 "url": photo.public_url if live else None,
@@ -128,28 +145,36 @@ def read(state: dict) -> dict[str, dict]:
             out[f"{OFFER_KEY}{row.offer_id}"] = now(row)
         for row in made:
             out[f"{VIDEO_KEY}{row.id}"] = now(row)
+        out[FILES_KEY] = shown
         db.commit()
         return out
     finally:
         db.close()
 
 
-def _file_urls(db, user_id: UUID, rows: list) -> dict[str, str]:
-    """``{id: url}`` of the library and post files the rows started from or show (their frames and reference
-    photos), the user's own only; a chat photo's comes from the chat's registry."""
+def _file_urls(db, user_id: UUID, rows: list, cards: Iterable[dict] = ()) -> dict[str, str]:
+    """``{id: url}`` of the files the rows and the cards' clips are made from (frames, reference photos, videos and
+    audio), the user's own only; a chat photo's comes from the chat's registry."""
+    from app.models.chat_attachment import ChatAttachment
     from app.models.media_asset import MediaAsset
     from app.models.post_media import PostMedia
 
-    ids: dict[str, set[UUID]] = {"library": set(), "post_media": set()}
-    for row in rows:
-        for ref in [row.start_ref, row.end_ref, *(row.reference_photos or [])]:
-            if isinstance(ref, dict) and ref.get("kind") in ids and (found := _uuid(ref.get("id"))) is not None:
-                ids[ref["kind"]].add(found)
+    models = {"library": MediaAsset, "post_media": PostMedia, "chat_video": ChatAttachment, "chat_audio": ChatAttachment}
+    ids: dict[type, set[UUID]] = {}
+    refs = [ref for row in rows for ref in (
+        row.start_ref, row.end_ref, *(row.reference_photos or []), *(row.reference_videos or []),
+        *(row.reference_audios or []))]
+    refs += [ref for card in cards for ref in (
+        card.get("continue_video"), *(card.get("reference_videos") or []), *(card.get("reference_audios") or []))]
+    for ref in refs:
+        if isinstance(ref, dict) and ref.get("kind") in models and (found := _uuid(ref.get("id"))) is not None:
+            ids.setdefault(models[ref["kind"]], set()).add(found)
     out: dict[str, str] = {}
-    for kind, model in (("library", MediaAsset), ("post_media", PostMedia)):
-        if ids[kind]:
-            out.update({str(i): url for i, url in db.query(model.id, model.public_url).filter(
-                model.user_id == user_id, model.id.in_(ids[kind])).all()})
+    for model, wanted in ids.items():
+        query = db.query(model.id, model.public_url).filter(model.user_id == user_id, model.id.in_(wanted))
+        if model is ChatAttachment:  # a chat's file taken off or expired plays nowhere
+            query = query.filter(model.status == "uploaded")
+        out.update({str(i): url for i, url in query.all()})
     return out
 
 
@@ -206,8 +231,9 @@ def _refreshed(card, reads: dict):
         found = reads.get(f"{VIDEO_KEY}{card.video.generation.id}")
     else:
         return card
+    urls = reads.get(FILES_KEY) or {}
     if found is None:
-        return card
+        return card.model_copy(update={"video": _with_urls(card.video, urls)})
     inputs = dict(found["inputs"])
     for side in ("start_frame", "end_frame"):
         inputs[side] = VideoCardFrame(**inputs[side]) if inputs[side] else None
@@ -224,10 +250,23 @@ def _refreshed(card, reads: dict):
         "placed": found["placed"], "place_reason": found["place_reason"],
         "placed_on": [ImageCardPlacement(**p) for p in found["placed_on"]],
     }
-    if card.video.confirm and found.get("sent_prompt"):
-        # What the made video was sent (the user's edit too): a Regenerate sends it as it is again.
+    if found.get("element_map") is not None:
+        update["element_map"] = [VideoCardElement(**e) for e in found["element_map"]]
+    if found.get("sent_prompt"):
+        # What the made video was sent (the user's edit too): its Edit opens on it and sends it as it is again.
         update["sent_prompt"] = found["sent_prompt"]
-    return card.model_copy(update={"video": card.video.model_copy(update=update)})
+    return card.model_copy(update={"video": _with_urls(card.video.model_copy(update=update), urls)})
+
+
+def _with_urls(video, urls: dict[str, str]):
+    """The card's clips and audio with where each plays now; none for a file that is gone."""
+    def shown(refs):
+        return [r.model_copy(update={"url": urls.get(r.id)}) for r in refs]
+
+    return video.model_copy(update={
+        "reference_videos": shown(video.reference_videos), "reference_audios": shown(video.reference_audios),
+        "continue_video": shown([video.continue_video])[0] if video.continue_video else None,
+    })
 
 
 #: A ``video`` card's own message while its generation is open, and once it failed (a video
@@ -268,4 +307,4 @@ def apply(messages: list[ChatMessage], reads: Optional[dict]) -> list[ChatMessag
     return out
 
 
-__all__ = ["OFFER_KEY", "VIDEO_KEY", "apply", "read"]
+__all__ = ["FILES_KEY", "OFFER_KEY", "VIDEO_KEY", "apply", "read"]

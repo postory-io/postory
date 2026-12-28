@@ -83,7 +83,7 @@ def _fail(what: str, response: httpx.Response) -> VideoFailure:
 
 def _call(method: str, url: str, *, what: str, client: Optional[httpx.Client] = None, key: Optional[str] = None,
           **kwargs) -> dict:
-    headers = {"Authorization": f"Key {key or _access().key}"}
+    headers = {"Authorization": f"Key {key or _access().key}", **ai_access.media_headers()}
     own = client is None
     http = client or httpx.Client(timeout=httpx.Timeout(TIMEOUT_S, connect=10.0))
     try:

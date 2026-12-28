@@ -23,8 +23,7 @@ def test_the_block_lists_each_connected_networks_keys_once_and_skips_networks_wi
     assert block.startswith("## Network settings")
     assert "privacy_status (public" in block and "made_for_kids (true|false" in block
     assert "reply_settings (" in block and block.count("- x:") == 1
-    assert "linkedin" not in block
-    assert network_settings_block(_state("linkedin")) == ""
+    assert block.count("- linkedin:") == 1 and "thumbnail_media_id" in block  # its one setting: a video's cover
     assert network_settings_block(_state()) == ""
 
 
@@ -130,6 +129,6 @@ def test_the_agents_shortened_flag_reaches_the_op():
 
 def test_the_turn_says_what_media_each_connected_network_takes():
     line = media_limits_line(_state("x", "linkedin", "x"))
-    assert line.count("X: up to 20 images, 1 GIF or 1 video per part.") == 1
+    assert line.count("X: up to 20 images, 1 GIF or 1 video per part (text).") == 1
     assert "LinkedIn" in line and "Bluesky" not in line
     assert media_limits_line(_state()) == ""

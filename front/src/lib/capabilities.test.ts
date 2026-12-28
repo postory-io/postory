@@ -45,16 +45,17 @@ describe("capabilityGate", () => {
 
 describe("network-wide reads", () => {
   it("says coming soon for what a network has not built yet, and nothing for what it has", () => {
-    expect(capabilityReason("delete", "not_available_yet", "threads")).toBe("Delete from the network: coming soon on Threads")
+    expect(capabilityReason("mention_search", "not_available_yet", "threads")).toMatch(/coming soon on Threads$/)
     expect(capabilityReason("first_comment", "available", "x")).toBeNull()
   })
 
-  it("offers stats on X, Threads and Bluesky, delete on LinkedIn, and may offer Threads' delete", () => {
+  it("offers stats on X, Threads and Bluesky, delete on LinkedIn and Threads, and may offer what is still coming", () => {
     expect(["x", "threads", "bluesky"].every((p) => networkOffers(p, "analytics"))).toBe(true)
     expect(networkOffers("linkedin", "analytics")).toBe(false)
     expect(networkOffers("linkedin", "delete")).toBe(true)
-    expect(networkOffers("threads", "delete")).toBe(false)
-    expect(networkMayOffer("threads", "delete")).toBe(true)
+    expect(networkOffers("threads", "delete")).toBe(true)
+    expect(networkOffers("threads", "mention_search")).toBe(false)
+    expect(networkMayOffer("threads", "mention_search")).toBe(true)
     expect(networkMayOffer("linkedin", "first_comment")).toBe(false)
   })
 })

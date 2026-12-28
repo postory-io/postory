@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from decimal import Decimal
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -108,6 +109,22 @@ def _media(db, post_id) -> list[PostMedia]:
 
 
 # ─── the node ─────────────────────────────────────────────────────────────────
+def test_a_redraws_reply_is_in_the_chats_language(db, provider, store, monkeypatch):
+    """The card's redraw answered a Ukrainian chat in English."""
+    from app.agents.graph import reply_language
+
+    async def translated(language, text, usable):
+        return f"{language}: {text}"
+
+    monkeypatch.setattr(reply_language, "_translate", translated)
+    monkeypatch.setattr(reply_language, "_cached", AsyncMock(return_value=None))
+    monkeypatch.setattr(reply_language, "_remember", AsyncMock())
+    user = _user(db)
+    state = _state(user, **{reply_language.REPLY_LANGUAGE_KEY: "Ukrainian"})
+    _ask(db, user, state)
+    assert _text(_run(state)[-1]).startswith("Ukrainian: Here's your image — photo 1.")
+
+
 def test_a_generated_photo_is_known_by_its_prompt_and_never_vision_read(db, provider, store):
     user = _user(db)
     state = _state(user)

@@ -32,6 +32,9 @@ BlueskyReplyRule = Literal["mention", "follower", "following"]
 #: The code a refused settings save carries (``NetworkSettingsInvalid``).
 SETTINGS_INVALID = "network_settings_invalid"
 
+#: A library file's id (``media_assets.id``).
+_ASSET_ID = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+
 
 def _extra(*, widget: str | None = None, requires: list[str] | None = None) -> dict[str, Any]:
     out: dict[str, Any] = {"x-postory-applies-to": "first_part"}
@@ -40,6 +43,17 @@ def _extra(*, widget: str | None = None, requires: list[str] | None = None) -> d
     if requires:
         out["x-postory-requires"] = requires
     return out
+
+
+#: The ``x-postory-requires`` of a setting that means something only when part 1 holds a video (a video's cover).
+VIDEO = "video"
+
+
+def _cover_picture(network: str) -> Any:
+    """A video's cover picture (``networks/cover_file``): a library file's id, this account's alone."""
+    return Field(None, pattern=_ASSET_ID, json_schema_extra=_extra(widget="cover", requires=[VIDEO]),
+                 description=f"The video's cover picture on {network}: the id of an image in the user's media "
+                             "library (list_media_library type=image).")
 
 
 #: On a field's schema: required with no default — the user must pick it (TikTok's
@@ -107,7 +121,14 @@ class BlueskySettings(NetworkSettings):
 
 
 class LinkedInSettings(NetworkSettings):
-    """LinkedIn Personal takes no per-account settings."""
+    """A video's cover picture (Videos API ``uploadThumbnail``), its only per-account setting."""
+
+    thumbnail_media_id: str | None = _cover_picture("LinkedIn")
+
+    @field_validator("thumbnail_media_id", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value: Any) -> Any:
+        return (value.strip() or None) if isinstance(value, str) else value
 
 
 #: Google Business Profile's kinds of local post (``google_business`` post_types
@@ -190,7 +211,12 @@ class InstagramSettings(NetworkSettings):
     """The kind of post, up to three collaborators (invited by username; not on a
     story), whether a reel also shows in the feed and whether it is a trial reel.
     A trial needs ``post_type`` "reel" set, else it is refused: sent as anything
-    else it would reach the followers it was kept from. Publishing reads them (S3)."""
+    else it would reach the followers it was kept from. Publishing reads them (S3).
+
+    A reel's cover (Meta's IG User Media ``cover_url`` and
+    ``thumb_offset``): a picture of the user's library (``thumbnail_media_id``,
+    ``networks/cover_file``: this account's alone, never the post's shared media),
+    else a frame of the video (``video_cover_timestamp_ms``); the picture wins."""
 
     post_type: InstagramPostType = Field("post", json_schema_extra=_extra(widget="post_type"))
     collaborators: list[Annotated[str, Field(pattern=_IG_USERNAME)]] = Field(
@@ -203,6 +229,22 @@ class InstagramSettings(NetworkSettings):
                     "auto: Instagram shares it with followers if it performs well; manual: the user shares it in the "
                     "Instagram app; off: an ordinary reel.",
     )
+
+    thumbnail_media_id: str | None = Field(
+        None, pattern=_ASSET_ID, json_schema_extra=_extra(widget="cover", requires=["post_type=reel"]),
+        description="The reel's cover picture: the id of a JPEG, PNG or WebP in the user's media library (9:16 looks "
+                    "best). It wins over the cover frame.",
+    )
+    video_cover_timestamp_ms: int = Field(
+        0, ge=0, json_schema_extra=_extra(widget="cover_frame", requires=["post_type=reel"]),
+        description="The frame of the video shown as the reel's cover, in milliseconds from its start (0: the first "
+                    "frame); used when no cover picture is set.",
+    )
+
+    @field_validator("thumbnail_media_id", mode="before")
+    @classmethod
+    def _blank_cover_is_none(cls, value: Any) -> Any:
+        return (value.strip() or None) if isinstance(value, str) else value
 
     @field_validator("trial_reel")
     @classmethod
@@ -301,8 +343,9 @@ PINTEREST_BOARDS_PATH = "/api/accounts/pinterest/{connection_id}/boards"
 
 
 class PinterestSettings(NetworkSettings):
-    """A Pin's board, title and destination link (``POST /v5/pins``: title ≤ 100,
-    link ≤ 2048). The board is the user's to pick (no default): saved empty on a
+    """A Pin's board, title, destination link (``POST /v5/pins``: title ≤ 100,
+    link ≤ 2048) and a video Pin's cover: a picture (``cover_image_url``) or a frame
+    (``cover_image_key_frame_time``). The board is the user's to pick (no default): saved empty on a
     draft, refused at schedule and publish until set. Its choices are the
     account's own boards (``x-postory-options``), never the catalog's."""
 
@@ -311,8 +354,14 @@ class PinterestSettings(NetworkSettings):
     })
     title: str | None = Field(None, max_length=100, json_schema_extra=_extra())
     link: str | None = Field(None, max_length=2048, pattern=r"^https?://\S+$", json_schema_extra=_extra())
+    thumbnail_media_id: str | None = _cover_picture("Pinterest")
+    video_cover_timestamp_ms: int = Field(
+        0, ge=0, json_schema_extra=_extra(widget="cover_frame", requires=[VIDEO]),
+        description="The frame of the video shown as the Pin's cover, in milliseconds from its start (Pinterest "
+                    "takes whole seconds; 0: the first frame); used when no cover picture is set.",
+    )
 
-    @field_validator("title", "link", mode="before")
+    @field_validator("title", "link", "thumbnail_media_id", mode="before")
     @classmethod
     def _blank_is_none(cls, value: Any) -> Any:
         return (value.strip() or None) if isinstance(value, str) else value
@@ -357,8 +406,6 @@ YouTubeCategory = Literal["1", "2", "10", "15", "17", "19", "20", "22", "23", "2
 #: YouTube's ceiling on a video's tags, counted as it counts them (``tags_length``).
 YOUTUBE_TAGS_MAX = 500
 _NO_ANGLES = r"^[^<>]*$"
-#: A library file's id (``media_assets.id``).
-_ASSET_ID = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 
 
 def youtube_tags_length(tags: list[str]) -> int:
@@ -413,9 +460,16 @@ class YouTubeSettings(NetworkSettings):
 
 
 class FacebookSettings(NetworkSettings):
-    """A Page post or a reel. Publishing reads it."""
+    """A Page post or a reel, and a video's cover picture (``POST /{video-id}/thumbnails``).
+    Publishing reads it."""
 
     post_type: FacebookPostType = Field("post", json_schema_extra=_extra(widget="post_type"))
+    thumbnail_media_id: str | None = _cover_picture("Facebook")
+
+    @field_validator("thumbnail_media_id", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value: Any) -> Any:
+        return (value.strip() or None) if isinstance(value, str) else value
 
 
 #: Who sees a Mastodon post (``POST /api/v1/statuses`` ``visibility``; a direct
@@ -428,12 +482,14 @@ _EVERY_PART = {"x-postory-applies-to": "every_part"}
 
 class MastodonSettings(NetworkSettings):
     """Who sees the post and its content warning (``spoiler_text``), on every
-    part of a thread (docs.joinmastodon.org/methods/statuses/#create)."""
+    part of a thread (docs.joinmastodon.org/methods/statuses/#create), and the
+    first video's cover picture (``POST /api/v2/media`` ``thumbnail``)."""
 
     visibility: MastodonVisibility = Field("public", json_schema_extra=_EVERY_PART)
     spoiler_text: str | None = Field(None, max_length=500, json_schema_extra=_EVERY_PART)
+    thumbnail_media_id: str | None = _cover_picture("Mastodon")
 
-    @field_validator("spoiler_text", mode="before")
+    @field_validator("spoiler_text", "thumbnail_media_id", mode="before")
     @classmethod
     def _blank_is_none(cls, value: Any) -> Any:
         return (value.strip() or None) if isinstance(value, str) else value
@@ -443,11 +499,18 @@ class TelegramSettings(NetworkSettings):
     """How a Telegram message goes out (Bot API ``sendMessage`` and the media
     calls): ``disable_notification``, ``link_preview_options.is_disabled`` (a
     text message only) and ``protect_content`` — on every part of a thread
-    (core.telegram.org/bots/api#sendmessage)."""
+    (core.telegram.org/bots/api#sendmessage) — and the first video's cover
+    picture (``sendVideo`` / ``InputMediaVideo`` ``cover``)."""
 
     silent: bool = Field(False, json_schema_extra={"x-postory-applies-to": "every_part"})
     disable_link_preview: bool = Field(False, json_schema_extra={"x-postory-applies-to": "every_part"})
     protect_content: bool = Field(False, json_schema_extra={"x-postory-applies-to": "every_part"})
+    thumbnail_media_id: str | None = _cover_picture("Telegram")
+
+    @field_validator("thumbnail_media_id", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value: Any) -> Any:
+        return (value.strip() or None) if isinstance(value, str) else value
 
 
 #: Where the composer reads a Discord server's channels (``api/routes/connectors_discord.py``).

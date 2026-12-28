@@ -342,6 +342,7 @@ def call_provider(
             headers={
                 "Authorization": f"Bearer {access.key}",
                 "X-Title": "Postory",
+                **ai_access.media_headers(),
             },
         ) as response:
             body = _read(response, deadline)

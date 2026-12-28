@@ -111,7 +111,7 @@ def purge_user_data(db: Session, user: User) -> None:
     from app.services.chat_attachments.removal import user_photo_keys
 
     r2_keys += user_photo_keys(db, user_id)
-    r2_keys += edition_data.media_keys(db, user_id)
+    r2_keys += edition_data.prepare_purge(db, user_id)
 
     # Same capture-before-delete rule as R2 keys, for the same reason: the OAuth
     # tokens have to be read while the rows still exist, but the provider calls

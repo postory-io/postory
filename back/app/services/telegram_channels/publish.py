@@ -6,7 +6,8 @@ MP3/M4A (``sendAudio``, its title the file's name) carries the text as its capti
 text goes out as its own message right after the media. A thread's later part
 replies to the part before (``reply_parameters``). The post's options ride
 every message: ``disable_notification``, ``protect_content``, and on a text
-message ``link_preview_options`` (``TelegramSettings``). The files are uploaded
+message ``link_preview_options`` (``TelegramSettings``); part 1's first video
+also its ``cover`` (the ``thumbnail_media_id`` setting, uploaded beside it). The files are uploaded
 (multipart): Telegram fetches a URL only up to 5 MB for a photo, 20 MB else,
 but takes an upload of 10 MB and 50 MB.
 
@@ -235,6 +236,31 @@ def _connection(db: Session, user_id, connection_id) -> SocialConnection:
     return connection
 
 
+#: The multipart name a video's cover goes up under (``cover``: ``attach://cover``).
+COVER_FILE = "cover"
+
+
+def _cover(db: Session, user_id, asset_id: str, journal: _Journal):
+    """The part's video cover (the ``thumbnail_media_id`` setting) as a media item to
+    upload. One that can no longer be the cover (``networks/cover_file``) refuses the
+    part while nothing of it was sent, as the preflight said; once a step of it went
+    out (a retry), the part goes on without it, never stuck on a picture."""
+    from app.services.networks.cover_file import cover_asset, cover_problem
+    from app.services.publish.media_selection import PublishMedia
+
+    asset = cover_asset(db, user_id, asset_id)
+    problem = cover_problem(asset, "telegram")
+    if problem is None:
+        return PublishMedia(asset.id, asset.r2_key, asset.media_type, asset.mime_type, asset.file_size)
+    code, message = problem
+    if any(journal.data.get(k) for k in ("result", "media", "media_sent", "text", "text_sent")):
+        logger.warning("Telegram: a part's cover can't go (%s) after the part began; going on without it", code)
+        return None
+    raise with_failure_code(HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=message),
+                            failure_codes.MEDIA_UNAVAILABLE if code == "cover_unavailable"
+                            else failure_codes.CLIENT_ERROR)
+
+
 def _kind(item) -> str:
     if item.media_type in ("video", "audio"):
         return item.media_type
@@ -303,10 +329,13 @@ async def publish_to_telegram(
     delivery_post_id: UUID | str | None, reply_to: str | None, media_ids: list[UUID] | None,
     silent: bool = False, disable_link_preview: bool = False, protect_content: bool = False,
     alt_texts: dict | None = None, finish_prepare: Callable[[], None] | None = None,
+    cover_media_id: str | None = None,
 ) -> dict:
     """Publish one part: ``{"post_id", "permalink"}``. ``post_id`` (part 1 only)
     lends its media when ``media_ids`` is None; ``delivery_post_id`` (every part)
-    finds the delivery row the part belongs to."""
+    finds the delivery row the part belongs to. ``cover_media_id`` (part 1 only,
+    the ``thumbnail_media_id`` setting) is the cover of the part's first video:
+    uploaded beside it, named in its ``cover`` (``attach://``)."""
     from app.services.connectors.instagram_publish import part_in_flight
     from app.services.networks.telegram import CAPTION_LIMIT, PROVIDER
     from app.services.post_length import utf16_length
@@ -333,6 +362,12 @@ async def publish_to_telegram(
             detail="A Telegram post takes up to 10 photos and videos, or one GIF or audio file alone.",
         ), failure_codes.CLIENT_ERROR)
     part, _earlier = part_in_flight(db, connection.id, post_id=delivery_post_id)
+    video_at = next((i for i, m in enumerate(media) if _kind(m) == "video"), None)
+    cover_id = cover_media_id if video_at is not None and cover_media_id else None
+    journal = _Journal(_journal_key(part, connection.id, text, [str(m.id) for m in media], reply_to,
+                                    silent, disable_link_preview, protect_content,
+                                    *([f"cover:{cover_id}"] if cover_id else [])))
+    cover = _cover(db, user_id, cover_id, journal) if cover_id else None
     if finish_prepare is not None:
         finish_prepare()
     else:
@@ -344,8 +379,6 @@ async def publish_to_telegram(
     reply_ids, _ = parse_post_id(reply_to)
     if reply_ids:
         options["reply_parameters"] = {"message_id": reply_ids[0], "allow_sending_without_reply": True}
-    journal = _Journal(_journal_key(part, connection.id, text, [str(m.id) for m in media], reply_to,
-                                    silent, disable_link_preview, protect_content))
     if journal.data.get("result"):
         logger.info("Telegram: part %s already went out as %s; not sending again", part, journal.data["result"]["post_id"])
         return journal.data["result"]
@@ -362,18 +395,26 @@ async def publish_to_telegram(
                 await asyncio.to_thread(download_fileobj, item.r2_key, handle)
                 name = item.file_name if _kind(item) == "audio" and item.file_name else f"{item.id}"
                 files[f"f{index}"] = (name, handle, item.mime_type or "application/octet-stream")
+            if cover is not None:
+                handle = stack.enter_context(tempfile.TemporaryFile())
+                await asyncio.to_thread(download_fileobj, cover.r2_key, handle)
+                files[COVER_FILE] = (f"{cover.id}", handle, cover.mime_type or "image/jpeg")
             if len(media) == 1:
                 field = _kind(media[0])
                 method = {"photo": "sendPhoto", "video": "sendVideo", "animation": "sendAnimation",
                           "audio": "sendAudio"}[field]
                 payload = {**options}
+                sent_files = {field: files["f0"]}
                 if field == "video":
                     payload["supports_streaming"] = True
+                    if cover is not None:
+                        payload["cover"] = f"attach://{COVER_FILE}"
+                        sent_files[COVER_FILE] = files[COVER_FILE]
                 if field == "audio":
                     payload.update(_audio_fields(media[0]))
                 if caption:
                     payload["caption"] = caption
-                ids = await _send(db, connection, journal, "media", method, payload, {field: files["f0"]})
+                ids = await _send(db, connection, journal, "media", method, payload, sent_files)
             else:
                 items = []
                 for index, item in enumerate(media):
@@ -382,6 +423,8 @@ async def publish_to_telegram(
                         entry["caption"] = caption
                     if entry["type"] == "video":
                         entry["supports_streaming"] = True
+                    if index == video_at and cover is not None:
+                        entry["cover"] = f"attach://{COVER_FILE}"
                     items.append(entry)
                 ids = await _send(db, connection, journal, "media", "sendMediaGroup", {**options, "media": items}, files)
         if caption:

@@ -489,10 +489,10 @@ def set_access_paused(db: Session, user: User, paused: bool) -> bool:
 
 
 def set_require_browser_approval(db: Session, user: User, required: bool) -> bool:
-    """"Manually approve publishing & scheduling in Postory".
+    """"Manually approve publishing in Postory".
 
-    On: ``preflight_publish`` returns an approval page for every delivery. Off:
-    the agent asks in its chat. Only future preflights read it at mint time;
+    On: ``preflight_publish`` and a reply batch return an approval page (scheduling
+    never waits). Off: the user's ask is the yes. Only future preflights read it at mint time;
     a chat-approved token still unspent when this turns on is refused at
     consume (``mcp/publish_ops.verify_token``). Returns the new state.
     """

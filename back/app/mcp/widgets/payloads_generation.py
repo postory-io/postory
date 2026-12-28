@@ -359,7 +359,7 @@ def _quote(db, tool: str, kind: str, user_id, body: dict, arguments: dict) -> di
 
         expected = expected_seconds(body["model"].get("id"), _int(body.get("duration")) or 0, body.get("resolution"))
     # A long video's split (``upscale.split_note``) stands first: what the yes is to.
-    said = [_str(body.get("split_note"), 400), *(_str(x, 240) for x in body.get("left_out_notes") or ()),
+    said = [_str(body.get("split_note"), 400), _references_add(body), *(_str(x, 240) for x in body.get("left_out_notes") or ()),
             *_cannot(body.get("upscalers"))]
     notes = [n for n in said if n][:NOTES_MAX]
     source = body.get("video") if isinstance(body.get("video"), dict) else {}
@@ -375,6 +375,17 @@ def _quote(db, tool: str, kind: str, user_id, body: dict, arguments: dict) -> di
         "options": _offers(body.get("upscalers") or body.get("changers"),
                            body.get("upscaler") or body.get("changer")),
     }
+
+
+def _references_add(body: dict) -> Optional[str]:
+    """What the clips a video follows add to its price, and what it costs without them (a continuation has no without)."""
+    added, price = _num(body.get("reference_videos_credits")), _num(body.get("price_credits"))
+    if not added or price is None:
+        return None
+    many = len(body.get("reference_videos") or ()) > 1
+    line = f"The reference video{'s add' if many else ' adds'} {added:g} of these credits."
+    return line if body.get("continue_video") else (
+        f"{line} Made from the prompt alone, it costs up to {price - added:g} and won't follow the original.")
 
 
 def _saved(element) -> Optional[str]:

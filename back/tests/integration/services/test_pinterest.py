@@ -330,6 +330,90 @@ async def test_a_dead_video_keeps_the_mark_of_a_pin_already_sent(owner, db, mock
     assert result["post_id"] == "9103" and pins.call_count == 1
 
 
+def _library_image(db, user, *, mime="image/jpeg", key="lib/cover.jpg"):
+    from app.models.media_asset import MediaAsset
+
+    asset = MediaAsset(user_id=user.id, r2_key=key, public_url=f"http://media/{key}", media_type="image",
+                       mime_type=mime, file_size=1000, file_name="cover", status="uploaded")
+    db.add(asset)
+    db.commit()
+    return asset
+
+
+def _video_routes(mock_http, monkeypatch, media_ids):  # noqa: F811
+    monkeypatch.setattr("app.services.r2_storage.download_fileobj", lambda key, handle, bucket=None: handle.write(b"x"))
+    mock_http.post(f"{API}/media").mock(side_effect=[_registered(m) for m in media_ids])
+    mock_http.post("https://upload.example/").mock(return_value=httpx.Response(204))
+    for m in media_ids:
+        mock_http.get(f"{API}/media/{m}").mock(return_value=httpx.Response(200, json={"status": "succeeded"}))
+
+
+async def test_a_video_pins_cover_is_its_picture_else_its_frame(owner, db, mock_http, monkeypatch):  # noqa: F811
+    """The library picture goes as ``cover_image_url`` (alone, the frame unsent), the frame in
+    whole seconds as ``cover_image_key_frame_time``; none set stays the first frame; an image Pin carries neither."""
+    user, conn = owner
+    cover = _library_image(db, user)
+    post = make_post(db, user)
+    video = make_post_media(db, post, media_type="video", r2_key="v1", mime_type="video/mp4")
+    image = make_post_media(db, post, media_type="image", r2_key="k1", position=1)
+    db.commit()
+    _video_routes(mock_http, monkeypatch, ["1", "2", "3"])
+    pins = mock_http.post(f"{API}/pins").mock(side_effect=[_pin_answer(str(9200 + i)) for i in range(4)])
+
+    for i, kwargs in enumerate(({"cover_media_id": str(cover.id), "cover_frame_ms": 4200},
+                                {"cover_frame_ms": 4600}, {})):
+        await publish_to_pinterest(db, user.id, f"v{i}", conn.id, media_ids=[video.id], board_id=BOARD, **kwargs)
+    await publish_to_pinterest(db, user.id, "img", conn.id, media_ids=[image.id], board_id=BOARD,
+                               cover_media_id=str(cover.id), cover_frame_ms=4200)
+
+    picture, frame, plain, photo = (_body(pins, i)["media_source"] for i in range(4))
+    assert picture == {"source_type": "video_id", "media_id": "1", "cover_image_url": "https://signed.example/lib/cover.jpg"}
+    assert frame == {"source_type": "video_id", "media_id": "2", "cover_image_key_frame_time": 5}
+    assert plain == {"source_type": "video_id", "media_id": "3", "cover_image_key_frame_time": 0}
+    assert photo == {"source_type": "image_url", "url": "https://signed.example/k1"}
+
+
+async def test_a_video_pin_whose_cover_left_the_library_is_refused_before_any_call(
+    owner, db, mock_http, monkeypatch,  # noqa: F811
+):
+    user, conn = owner
+    gone = _library_image(db, user)
+    gone.deleted_at = datetime.now(timezone.utc)
+    post = make_post(db, user)
+    video = make_post_media(db, post, media_type="video", r2_key="v1", mime_type="video/mp4")
+    db.commit()
+    with pytest.raises(HTTPException) as refused:
+        await publish_to_pinterest(db, user.id, "x", conn.id, media_ids=[video.id], board_id=BOARD,
+                                   cover_media_id=str(gone.id))
+    assert refused.value.status_code == 400 and "no longer in your media library" in refused.value.detail
+    assert not mock_http.calls
+
+
+async def test_a_cover_gone_after_the_pin_was_sent_never_makes_a_second_pin(
+    owner, db, mock_http, monkeypatch,  # noqa: F811
+):
+    """A lost answer, then the cover is deleted: the retry looks the Pin up, never refuses or sends twice."""
+    user, conn = owner
+    cover = _library_image(db, user)
+    post = make_post(db, user)
+    video = make_post_media(db, post, media_type="video", r2_key="v1", mime_type="video/mp4")
+    db.commit()
+    _video_routes(mock_http, monkeypatch, ["1"])
+    pins = mock_http.post(f"{API}/pins").mock(return_value=httpx.Response(502))
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+    mock_http.get(f"{API}/pins").mock(return_value=httpx.Response(200, json={"items": [
+        {"id": "9300", "board_id": BOARD, "description": "x", "created_at": now}], "bookmark": None}))
+    with pytest.raises(HTTPException):
+        await publish_to_pinterest(db, user.id, "x", conn.id, media_ids=[video.id], board_id=BOARD,
+                                   cover_media_id=str(cover.id))
+    cover.deleted_at = datetime.now(timezone.utc)
+    db.commit()
+
+    result = await publish_to_pinterest(db, user.id, "x", conn.id, media_ids=[video.id], board_id=BOARD,
+                                        cover_media_id=str(cover.id))
+    assert result["post_id"] == "9300" and pins.call_count == 1
+
+
 async def test_no_board_or_no_media_is_refused_before_any_call(owner, db, mock_http):  # noqa: F811
     user, conn = owner
     with pytest.raises(HTTPException) as exc:
@@ -352,6 +436,23 @@ async def test_the_provider_sends_the_board_the_post_stores(owner, db, mock_http
                                                  media_ids=None, reply_to=None, is_first=True))
 
     assert (_body(pins)["board_id"], _body(pins)["title"]) == (BOARD, "T")
+
+
+async def test_the_provider_passes_the_cover_settings_on(owner, db, mock_http, monkeypatch):  # noqa: F811
+    user, conn = owner
+    cover = _library_image(db, user)
+    post = make_post(db, user, per_connection_settings={str(conn.id): {
+        "board_id": BOARD, "thumbnail_media_id": str(cover.id), "video_cover_timestamp_ms": 3000}})
+    make_post_media(db, post, media_type="video", r2_key="v1", mime_type="video/mp4")
+    db.commit()
+    _video_routes(mock_http, monkeypatch, ["1"])
+    pins = mock_http.post(f"{API}/pins").mock(return_value=_pin_answer())
+
+    await PINTEREST.publish_part(db, PartRequest(user_id=user.id, connection_id=conn.id, text="Hi", post_id=post.id,
+                                                 media_ids=None, reply_to=None, is_first=True))
+
+    assert _body(pins)["media_source"]["cover_image_url"] == "https://signed.example/lib/cover.jpg"
+    assert "cover_image_key_frame_time" not in _body(pins)["media_source"]
 
 
 # ─── no duplicate Pin on a retry ─────────────────────────────────────────────

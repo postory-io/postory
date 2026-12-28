@@ -280,6 +280,9 @@ async def test_upload_video_slices_chunks_and_finalizes_with_etags(mock_http):
 
     body = _json.loads(finalize.calls.last.request.content)
     assert body["finalizeUploadRequest"]["uploadedPartIds"] == ["et1", "et2"]
+    # No cover set: none asked for (LinkedIn may add its own frame).
+    init = mock_http.calls[0].request
+    assert _json.loads(init.content)["initializeUploadRequest"]["uploadThumbnail"] is False
 
 
 async def test_upload_video_tolerates_finalize_failure(mock_http, caplog):
@@ -312,6 +315,149 @@ async def test_upload_video_tolerates_finalize_failure(mock_http, caplog):
 
     assert urn == "urn:li:video:9"
     assert any("finalize" in r.getMessage().lower() for r in caplog.records)
+
+
+# ── a video's cover (LinkedInSettings.thumbnail_media_id → Videos API uploadThumbnail) ──
+
+
+def _video_init(mock_http, *, thumbnail_url: str | None = "https://up.li/thumb"):
+    value = {"video": "urn:li:video:5", "uploadToken": "utok",
+             "uploadInstructions": [{"uploadUrl": "https://up.li/v", "firstByte": 0, "lastByte": 9}]}
+    if thumbnail_url:
+        value["thumbnailUploadUrl"] = thumbnail_url
+    init = mock_http.post(VIDEOS_URL, params={"action": "initializeUpload"}).mock(
+        return_value=httpx.Response(200, json={"value": value})
+    )
+    mock_http.put("https://up.li/v").mock(return_value=httpx.Response(200, headers={"etag": '"e"'}))
+    finalize = mock_http.post(VIDEOS_URL, params={"action": "finalizeUpload"}).mock(
+        return_value=httpx.Response(200, json={})
+    )
+    return init, finalize
+
+
+async def test_upload_video_puts_its_cover_to_the_thumbnail_url_before_finalize(mock_http):
+    init, finalize = _video_init(mock_http)
+    thumb = mock_http.put("https://up.li/thumb").mock(return_value=httpx.Response(201))
+
+    async with httpx.AsyncClient() as client:
+        urn = await _upload_video_to_linkedin(client, "tok", "member", b"0123456789", b"JPEG")
+
+    assert urn == "urn:li:video:5"
+    assert json.loads(init.calls.last.request.content)["initializeUploadRequest"]["uploadThumbnail"] is True
+    put = thumb.calls.last.request
+    assert put.content == b"JPEG"
+    assert put.headers["Content-Type"] == "application/octet-stream"
+    assert put.headers["media-type-family"] == "STILLIMAGE"
+    urls = [str(c.request.url) for c in mock_http.calls]
+    assert urls.index("https://up.li/thumb") < urls.index(f"{VIDEOS_URL}?action=finalizeUpload")
+    assert finalize.called
+
+
+@pytest.mark.parametrize("answer", [httpx.Response(400, text="bad image"), httpx.ConnectError("down")])
+async def test_upload_video_finalizes_without_its_cover_when_the_cover_put_fails(mock_http, answer):
+    """A feed video serves with a failed thumbnail (Videos API ``uploadThumbnail``): the video goes on."""
+    _, finalize = _video_init(mock_http)
+    route = mock_http.put("https://up.li/thumb")
+    route.mock(side_effect=answer) if isinstance(answer, Exception) else route.mock(return_value=answer)
+
+    async with httpx.AsyncClient() as client:
+        urn = await _upload_video_to_linkedin(client, "tok", "member", b"0123456789", b"JPEG")
+
+    assert urn == "urn:li:video:5" and finalize.called
+    assert route.call_count == 1  # never retried
+
+
+def _library_image(db, user, *, mime="image/jpeg", deleted=False):
+    from app.models.media_asset import MediaAsset
+
+    asset = MediaAsset(user_id=user.id, r2_key="lib/cover.jpg", public_url="http://media/lib/cover.jpg",
+                       media_type="image", mime_type=mime, file_size=1000, file_name="cover", status="uploaded",
+                       deleted_at=datetime.now(timezone.utc) if deleted else None)
+    db.add(asset)
+    db.commit()
+    return asset
+
+
+def _r2(monkeypatch, mock_http, media):
+    monkeypatch.setattr("app.services.publish.media_selection.load_publish_media", lambda *a, **kw: [media])
+    monkeypatch.setattr("app.services.r2_storage.generate_presigned_get_url", lambda key: f"https://r2.invalid/{key}")
+    mock_http.get(f"https://r2.invalid/{media.r2_key}").mock(return_value=httpx.Response(200, content=b"MEDIA"))
+    return mock_http.get("https://r2.invalid/lib/cover.jpg").mock(return_value=httpx.Response(200, content=b"COVER"))
+
+
+async def test_publish_sends_the_videos_cover_from_the_library(db, mock_http, monkeypatch, fake_redis):
+    user = make_user(db)
+    conn = make_linkedin_connection(db, user, token_status="valid")
+    cover = _library_image(db, user)
+    video = PublishMedia(uuid4(), "u/p/v.mp4", "video", "video/mp4", 10)
+    _r2(monkeypatch, mock_http, video)
+    init, _ = _video_init(mock_http)
+    thumb = mock_http.put("https://up.li/thumb").mock(return_value=httpx.Response(201))
+    posts = mock_http.post(POSTS_URL).mock(
+        return_value=httpx.Response(201, json={}, headers={"x-restli-id": "urn:li:share:3"})
+    )
+
+    await publish_to_linkedin(db, user.id, "hello", conn.id, media_ids=[video.id], cover_media_id=str(cover.id))
+
+    assert json.loads(init.calls.last.request.content)["initializeUploadRequest"]["uploadThumbnail"] is True
+    assert thumb.calls.last.request.content == b"COVER"
+    assert json.loads(posts.calls.last.request.content)["content"]["media"]["id"] == "urn:li:video:5"
+
+
+async def test_publish_refuses_a_cover_that_left_the_library_before_any_call(db, mock_http, monkeypatch, fake_redis):
+    user = make_user(db)
+    conn = make_linkedin_connection(db, user, token_status="valid")
+    cover = _library_image(db, user, deleted=True)
+    video = PublishMedia(uuid4(), "u/p/v.mp4", "video", "video/mp4", 10)
+    _r2(monkeypatch, mock_http, video)
+
+    with pytest.raises(HTTPException) as exc:
+        await publish_to_linkedin(db, user.id, "hello", conn.id, media_ids=[video.id], cover_media_id=str(cover.id))
+
+    assert exc.value.status_code == 400
+    assert exc.value.failure_code == "media_unavailable"
+    assert mock_http.calls.call_count == 0
+
+
+async def test_a_photo_post_never_sends_a_cover(db, mock_http, monkeypatch, fake_redis):
+    user = make_user(db)
+    conn = make_linkedin_connection(db, user, token_status="valid")
+    cover = _library_image(db, user)
+    image = PublishMedia(uuid4(), "u/p/one.png", "image", "image/png", 10)
+    cover_get = _r2(monkeypatch, mock_http, image)
+    mock_http.post(IMAGES_URL, params={"action": "initializeUpload"}).mock(
+        return_value=httpx.Response(200, json={"value": {"uploadUrl": "https://up.li/img", "image": "urn:li:image:7"}})
+    )
+    mock_http.put("https://up.li/img").mock(return_value=httpx.Response(201))
+    mock_http.post(POSTS_URL).mock(return_value=httpx.Response(201, json={}, headers={"x-restli-id": "urn:li:share:4"}))
+
+    await publish_to_linkedin(db, user.id, "hello", conn.id, media_ids=[image.id], cover_media_id=str(cover.id))
+
+    assert not cover_get.called
+
+
+async def test_the_provider_passes_the_first_parts_cover_on(db, monkeypatch):
+    from app.services.networks.base import PartRequest
+    from app.services.networks.linkedin import PROVIDER
+
+    seen, cover_id = [], str(uuid4())
+
+    async def _publish(**kwargs):
+        seen.append(kwargs.get("cover_media_id"))
+        return {"post_id": "urn:li:share:1", "permalink": None}
+
+    monkeypatch.setattr("app.services.linkedin_connector.publish_to_linkedin", _publish)
+    for first in (True, False):
+        await PROVIDER.publish_part(db, PartRequest(
+            user_id=uuid4(), connection_id=uuid4(), text="hi", post_id=None, media_ids=[], reply_to=None,
+            is_first=first, settings={"network_settings": {"thumbnail_media_id": cover_id}},
+        ))
+    await PROVIDER.publish_part(db, PartRequest(
+        user_id=uuid4(), connection_id=uuid4(), text="hi", post_id=None, media_ids=[], reply_to=None,
+        is_first=True, settings={"network_settings": {}},
+    ))
+
+    assert seen == [cover_id, None, None]
 
 
 # ── token life: no refresh grant, the expiry date decides ──────────────────────

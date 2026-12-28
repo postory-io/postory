@@ -52,6 +52,30 @@ def _paid_x_limit(state: Any, post: Optional[dict]) -> Optional[int]:
     return premium if premium and x_account_limit(state, post) == premium else None
 
 
+def _shared_cap(state: Any, content_platform: Optional[str]) -> Optional[tuple[int, str]]:
+    """``(characters, network name)`` of the shortest network one shared text goes to beside ``content_platform``
+    (the turn's other networks, ``TURN_ALSO_KEY``), or None with no other network. X counts at its free limit unless
+    the account taken there is known to be paid (one text for X, Threads and Bluesky is written to fit
+    them all, never a LinkedIn-length text split into a five-part Bluesky thread)."""
+    from app.agents.tools.post_limits import TURN_ALSO_KEY, TURN_DESTINATION_ACCOUNT_KEY
+
+    also = [canonical_platform(p) for p in state.get(TURN_ALSO_KEY) or []]
+    others = [p for p in dict.fromkeys(also) if p and p != canonical_platform(content_platform)]
+    if not others:
+        return None
+    pick = state.get(TURN_DESTINATION_ACCOUNT_KEY) or {}
+    limits = {p.get("platform"): p.get("text_limit") for p in pick.get("also") or [] if isinstance(p, dict)}
+    caps = []
+    for platform in others:
+        provider = provider_of(platform)
+        if provider is None:
+            continue
+        if provider.text.premium_limit is not None and (limits.get(platform) or 0) > provider.text.limit:
+            continue  # a paid X account: no ceiling of ours
+        caps.append((provider.text.limit, provider.network_name))
+    return min(caps) if caps else None
+
+
 def lean_lengths(
     state: Any, plan: PostPlan, content_platform: Optional[str], card: Optional[PostFormatCard],
     post: Optional[dict], base: tuple[Optional[int], Optional[str], bool],
@@ -64,6 +88,11 @@ def lean_lengths(
     elif paid and (is_default or (limit is not None and limit > paid)):
         limit, desc, is_default = None, None, False  # no ceiling of ours, no number to aim at
     delivery = cap[0] if cap else paid
+    shared = None if (plan.per_network or plan.user_char_limit is not None or plan.user_char_target is not None
+                      or plan.is_thread or plan.slides) else _shared_cap(state, content_platform)
+    if shared and (limit is None or is_default or limit > shared[0]):
+        limit, desc, is_default = shared[0], (f"{shared[1]} limit ({shared[0]} chars): one text for every network of "
+                                              "this post, so it fits the shortest"), False
     return {
         "char_limit": limit, "char_limit_desc": desc, "char_limit_is_default": is_default,
         "char_target": effective_char_target(

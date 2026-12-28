@@ -1,11 +1,12 @@
 """Instagram Graph calls shared by publishing and delete: which host and token a
 connection uses, and what a refusal means.
 
-One network, two ways in (``platform_auth_meta.auth_variant``):
+One network, three ways in (``platform_auth_meta.auth_variant``):
 ``instagram_login`` calls graph.instagram.com with the Instagram user token;
-``facebook_login`` calls graph.facebook.com with the linked Page's token. The
-paths are the same on both hosts (``/{ig-user-id}/media``, ``/media_publish``,
-``/{media-id}/comments``); only delete is Facebook-only.
+``facebook_login`` calls graph.facebook.com with the linked Page's token,
+``unified_login`` the same host with its system-user token. The paths are the
+same on both hosts (``/{ig-user-id}/media``, ``/media_publish``,
+``/{media-id}/comments``); only delete is graph.facebook.com's alone.
 
 A refusal is classified by Meta's numeric ``code`` and ``error_subcode``,
 never its prose: a dead token (190, 102) marks the row and answers 401
@@ -65,11 +66,11 @@ def auth_meta(connection: Any) -> dict:
 
 
 def auth_variant(connection: Any) -> str | None:
-    """``instagram_login`` or ``facebook_login``; None for a stand-in with no row."""
-    from app.services.connectors.meta_oauth import FACEBOOK_LOGIN, INSTAGRAM_LOGIN
+    """``instagram_login``, ``facebook_login`` or ``unified_login``; None for a stand-in with no row."""
+    from app.services.connectors.meta_oauth import FACEBOOK_LOGIN, INSTAGRAM_LOGIN, UNIFIED_LOGIN
 
     variant = auth_meta(connection).get("auth_variant")
-    if variant in (INSTAGRAM_LOGIN, FACEBOOK_LOGIN):
+    if variant in (INSTAGRAM_LOGIN, FACEBOOK_LOGIN, UNIFIED_LOGIN):
         return variant
     # A row from before the variant was written: a Page id means through Facebook.
     if auth_meta(connection).get("page_id"):
@@ -78,7 +79,8 @@ def auth_variant(connection: Any) -> str | None:
 
 
 def instagram_auth_variant(connection: Any) -> str | None:
-    """The way an Instagram row was connected, None on any other network.
+    """The tile an Instagram row was connected by, None on any other network: Unified Login is
+    the Instagram login tile's stand-in (``meta_oauth.instagram_login_way``).
 
     What a reconnect needs to open the same tile (the connection responses, MCP
     connect links). The platform is read first, so a row of another network
@@ -86,7 +88,8 @@ def instagram_auth_variant(connection: Any) -> str | None:
     """
     if getattr(connection, "platform", None) != "instagram":
         return None
-    return auth_variant(connection)
+    variant = auth_variant(connection)
+    return "instagram_login" if variant == "unified_login" else variant
 
 
 def graph_base(connection: Any) -> str:

@@ -561,6 +561,7 @@ async def format_board_post(state: Any, post: dict, user_id: str, timing: dict) 
 async def format_post_node(ctx: Context, node_input: Any):
     """The Format click: the one board post formatted (module docstring)."""
     from app.agents.graph.pipeline.turn_headline import board_number, merged_board
+    from app.agents.graph.reply_language import localize_reply
 
     state = ctx.state
     mark_noop(state)  # the turn bills no chat credit: its one cost is the reservation (_run)
@@ -581,7 +582,8 @@ async def format_post_node(ctx: Context, node_input: Any):
                 timing.get("press_to_node_ms"),
                 timing.get("prep_ms"), timing.get("accounts_ms"), timing.get("reserve_ms"), timing.get("model_ms"),
                 timing.get("write_ms"), _press_ms(state))
-    yield Event(message=timing.get("refused") or reply_line(code, timing.get("n"), kept))
+    # The click's own words are none: the chat's language, as every agent turn's lines.
+    yield Event(message=await localize_reply(state, timing.get("refused") or reply_line(code, timing.get("n"), kept)))
 
 
 __all__ = [

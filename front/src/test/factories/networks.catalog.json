@@ -901,6 +901,7 @@
   },
   "networks": [
     {
+      "auth_variants": null,
       "auto_post_types": [
         {
           "min_items": 0,
@@ -944,6 +945,7 @@
       "media": {
         "alt_text_max": 1000,
         "audio_mimes": null,
+        "cover_mimes": null,
         "image_mimes": null,
         "max_audio_bytes": null,
         "max_audios": 0,
@@ -1031,6 +1033,7 @@
       "thread_mode": "thread"
     },
     {
+      "auth_variants": null,
       "auto_post_types": [
         {
           "min_items": 0,
@@ -1044,7 +1047,7 @@
         "auto_plug_reply": "available",
         "auto_plug_repost": "available",
         "community": "unsupported",
-        "delete": "not_available_yet",
+        "delete": "available",
         "edit_published": "unsupported",
         "finisher": "available",
         "first_comment": "available",
@@ -1074,6 +1077,7 @@
       "media": {
         "alt_text_max": 1000,
         "audio_mimes": null,
+        "cover_mimes": null,
         "image_mimes": [
           "image/jpeg",
           "image/png"
@@ -1164,6 +1168,7 @@
       "thread_mode": "thread"
     },
     {
+      "auth_variants": null,
       "auto_post_types": [
         {
           "min_items": 0,
@@ -1207,6 +1212,7 @@
       "media": {
         "alt_text_max": 2000,
         "audio_mimes": null,
+        "cover_mimes": null,
         "image_mimes": null,
         "max_audio_bytes": null,
         "max_audios": 0,
@@ -1291,6 +1297,7 @@
       "thread_mode": "thread"
     },
     {
+      "auth_variants": null,
       "auto_post_types": [
         {
           "min_items": 0,
@@ -1334,6 +1341,7 @@
       "media": {
         "alt_text_max": 4086,
         "audio_mimes": null,
+        "cover_mimes": null,
         "image_mimes": [
           "image/gif",
           "image/jpeg",
@@ -1380,14 +1388,35 @@
       "release": "public",
       "settings_schema": {
         "additionalProperties": false,
-        "description": "LinkedIn Personal takes no per-account settings.",
-        "properties": {},
+        "description": "A video's cover picture (Videos API ``uploadThumbnail``), its only per-account setting.",
+        "properties": {
+          "thumbnail_media_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The video's cover picture on LinkedIn: the id of an image in the user's media library (list_media_library type=image).",
+            "title": "Thumbnail Media Id",
+            "x-postory-applies-to": "first_part",
+            "x-postory-requires": [
+              "video"
+            ],
+            "x-postory-widget": "cover"
+          }
+        },
         "title": "LinkedInSettings",
         "type": "object"
       },
       "thread_mode": "none"
     },
     {
+      "auth_variants": null,
       "auto_post_types": [
         {
           "min_items": 0,
@@ -1435,6 +1464,7 @@
       "media": {
         "alt_text_max": 1000,
         "audio_mimes": null,
+        "cover_mimes": null,
         "image_mimes": [
           "image/jpeg",
           "image/png",
@@ -1543,7 +1573,7 @@
       "release": "public",
       "settings_schema": {
         "additionalProperties": false,
-        "description": "The kind of post, up to three collaborators (invited by username; not on a\nstory), whether a reel also shows in the feed and whether it is a trial reel.\nA trial needs ``post_type`` \"reel\" set, else it is refused: sent as anything\nelse it would reach the followers it was kept from. Publishing reads them (S3).",
+        "description": "The kind of post, up to three collaborators (invited by username; not on a\nstory), whether a reel also shows in the feed and whether it is a trial reel.\nA trial needs ``post_type`` \"reel\" set, else it is refused: sent as anything\nelse it would reach the followers it was kept from. Publishing reads them (S3).\n\nA reel's cover (Meta's IG User Media ``cover_url`` and\n``thumb_offset``): a picture of the user's library (``thumbnail_media_id``,\n``networks/cover_file``: this account's alone, never the post's shared media),\nelse a frame of the video (``video_cover_timestamp_ms``); the picture wins.",
         "properties": {
           "collaborators": {
             "items": {
@@ -1578,6 +1608,25 @@
               "post_type=reel"
             ]
           },
+          "thumbnail_media_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The reel's cover picture: the id of a JPEG, PNG or WebP in the user's media library (9:16 looks best). It wins over the cover frame.",
+            "title": "Thumbnail Media Id",
+            "x-postory-applies-to": "first_part",
+            "x-postory-requires": [
+              "post_type=reel"
+            ],
+            "x-postory-widget": "cover"
+          },
           "trial_reel": {
             "default": "off",
             "description": "A trial reel is shown only to people who do not follow the account (public, 200+ followers). auto: Instagram shares it with followers if it performs well; manual: the user shares it in the Instagram app; off: an ordinary reel.",
@@ -1592,6 +1641,18 @@
             "x-postory-requires": [
               "post_type=reel"
             ]
+          },
+          "video_cover_timestamp_ms": {
+            "default": 0,
+            "description": "The frame of the video shown as the reel's cover, in milliseconds from its start (0: the first frame); used when no cover picture is set.",
+            "minimum": 0,
+            "title": "Video Cover Timestamp Ms",
+            "type": "integer",
+            "x-postory-applies-to": "first_part",
+            "x-postory-requires": [
+              "post_type=reel"
+            ],
+            "x-postory-widget": "cover_frame"
           }
         },
         "title": "InstagramSettings",
@@ -1600,6 +1661,7 @@
       "thread_mode": "comment"
     },
     {
+      "auth_variants": null,
       "auto_post_types": [
         {
           "min_items": 0,
@@ -1646,6 +1708,7 @@
       "media": {
         "alt_text_max": null,
         "audio_mimes": null,
+        "cover_mimes": null,
         "image_mimes": [
           "image/jpeg",
           "image/png"
@@ -1709,7 +1772,7 @@
       "release": "public",
       "settings_schema": {
         "additionalProperties": false,
-        "description": "A Page post or a reel. Publishing reads it.",
+        "description": "A Page post or a reel, and a video's cover picture (``POST /{video-id}/thumbnails``).\nPublishing reads it.",
         "properties": {
           "post_type": {
             "default": "post",
@@ -1721,6 +1784,25 @@
             "type": "string",
             "x-postory-applies-to": "first_part",
             "x-postory-widget": "post_type"
+          },
+          "thumbnail_media_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The video's cover picture on Facebook: the id of an image in the user's media library (list_media_library type=image).",
+            "title": "Thumbnail Media Id",
+            "x-postory-applies-to": "first_part",
+            "x-postory-requires": [
+              "video"
+            ],
+            "x-postory-widget": "cover"
           }
         },
         "title": "FacebookSettings",
@@ -1729,6 +1811,7 @@
       "thread_mode": "comment"
     },
     {
+      "auth_variants": null,
       "auto_post_types": [
         {
           "min_items": 0,
@@ -1776,6 +1859,7 @@
       "media": {
         "alt_text_max": null,
         "audio_mimes": null,
+        "cover_mimes": null,
         "image_mimes": [
           "image/jpeg",
           "image/png",
@@ -2013,6 +2097,7 @@
       "thread_mode": "none"
     },
     {
+      "auth_variants": null,
       "auto_post_types": [
         {
           "min_items": 0,
@@ -2056,6 +2141,7 @@
       "media": {
         "alt_text_max": null,
         "audio_mimes": null,
+        "cover_mimes": null,
         "image_mimes": [
           "image/jpeg",
           "image/png"
@@ -2221,6 +2307,7 @@
       "thread_mode": "none"
     },
     {
+      "auth_variants": null,
       "auto_post_types": [
         {
           "min_items": 0,
@@ -2264,6 +2351,10 @@
       "media": {
         "alt_text_max": 500,
         "audio_mimes": null,
+        "cover_mimes": [
+          "image/jpeg",
+          "image/png"
+        ],
         "image_mimes": [
           "image/jpeg",
           "image/png",
@@ -2310,7 +2401,7 @@
       "release": "public",
       "settings_schema": {
         "additionalProperties": false,
-        "description": "A Pin's board, title and destination link (``POST /v5/pins``: title \u2264 100,\nlink \u2264 2048). The board is the user's to pick (no default): saved empty on a\ndraft, refused at schedule and publish until set. Its choices are the\naccount's own boards (``x-postory-options``), never the catalog's.",
+        "description": "A Pin's board, title, destination link (``POST /v5/pins``: title \u2264 100,\nlink \u2264 2048) and a video Pin's cover: a picture (``cover_image_url``) or a frame\n(``cover_image_key_frame_time``). The board is the user's to pick (no default): saved empty on a\ndraft, refused at schedule and publish until set. Its choices are the\naccount's own boards (``x-postory-options``), never the catalog's.",
         "properties": {
           "board_id": {
             "anyOf": [
@@ -2344,6 +2435,25 @@
             "title": "Link",
             "x-postory-applies-to": "first_part"
           },
+          "thumbnail_media_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The video's cover picture on Pinterest: the id of an image in the user's media library (list_media_library type=image).",
+            "title": "Thumbnail Media Id",
+            "x-postory-applies-to": "first_part",
+            "x-postory-requires": [
+              "video"
+            ],
+            "x-postory-widget": "cover"
+          },
           "title": {
             "anyOf": [
               {
@@ -2357,6 +2467,18 @@
             "default": null,
             "title": "Title",
             "x-postory-applies-to": "first_part"
+          },
+          "video_cover_timestamp_ms": {
+            "default": 0,
+            "description": "The frame of the video shown as the Pin's cover, in milliseconds from its start (Pinterest takes whole seconds; 0: the first frame); used when no cover picture is set.",
+            "minimum": 0,
+            "title": "Video Cover Timestamp Ms",
+            "type": "integer",
+            "x-postory-applies-to": "first_part",
+            "x-postory-requires": [
+              "video"
+            ],
+            "x-postory-widget": "cover_frame"
           }
         },
         "title": "PinterestSettings",
@@ -2365,6 +2487,7 @@
       "thread_mode": "none"
     },
     {
+      "auth_variants": null,
       "auto_post_types": [
         {
           "min_items": 0,
@@ -2408,6 +2531,7 @@
       "media": {
         "alt_text_max": 1500,
         "audio_mimes": null,
+        "cover_mimes": null,
         "image_mimes": null,
         "max_audio_bytes": 52428800,
         "max_audios": 1,
@@ -2452,7 +2576,7 @@
       "release": "public",
       "settings_schema": {
         "additionalProperties": false,
-        "description": "Who sees the post and its content warning (``spoiler_text``), on every\npart of a thread (docs.joinmastodon.org/methods/statuses/#create).",
+        "description": "Who sees the post and its content warning (``spoiler_text``), on every\npart of a thread (docs.joinmastodon.org/methods/statuses/#create), and the\nfirst video's cover picture (``POST /api/v2/media`` ``thumbnail``).",
         "properties": {
           "spoiler_text": {
             "anyOf": [
@@ -2467,6 +2591,25 @@
             "default": null,
             "title": "Spoiler Text",
             "x-postory-applies-to": "every_part"
+          },
+          "thumbnail_media_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The video's cover picture on Mastodon: the id of an image in the user's media library (list_media_library type=image).",
+            "title": "Thumbnail Media Id",
+            "x-postory-applies-to": "first_part",
+            "x-postory-requires": [
+              "video"
+            ],
+            "x-postory-widget": "cover"
           },
           "visibility": {
             "default": "public",
@@ -2486,6 +2629,7 @@
       "thread_mode": "thread"
     },
     {
+      "auth_variants": null,
       "auto_post_types": [
         {
           "min_items": 0,
@@ -2535,6 +2679,7 @@
           "audio/mpeg",
           "audio/x-m4a"
         ],
+        "cover_mimes": null,
         "image_mimes": null,
         "max_audio_bytes": 52428800,
         "max_audios": 1,
@@ -2579,7 +2724,7 @@
       "release": "public",
       "settings_schema": {
         "additionalProperties": false,
-        "description": "How a Telegram message goes out (Bot API ``sendMessage`` and the media\ncalls): ``disable_notification``, ``link_preview_options.is_disabled`` (a\ntext message only) and ``protect_content`` \u2014 on every part of a thread\n(core.telegram.org/bots/api#sendmessage).",
+        "description": "How a Telegram message goes out (Bot API ``sendMessage`` and the media\ncalls): ``disable_notification``, ``link_preview_options.is_disabled`` (a\ntext message only) and ``protect_content`` \u2014 on every part of a thread\n(core.telegram.org/bots/api#sendmessage) \u2014 and the first video's cover\npicture (``sendVideo`` / ``InputMediaVideo`` ``cover``).",
         "properties": {
           "disable_link_preview": {
             "default": false,
@@ -2598,6 +2743,25 @@
             "title": "Silent",
             "type": "boolean",
             "x-postory-applies-to": "every_part"
+          },
+          "thumbnail_media_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The video's cover picture on Telegram: the id of an image in the user's media library (list_media_library type=image).",
+            "title": "Thumbnail Media Id",
+            "x-postory-applies-to": "first_part",
+            "x-postory-requires": [
+              "video"
+            ],
+            "x-postory-widget": "cover"
           }
         },
         "title": "TelegramSettings",
@@ -2606,6 +2770,7 @@
       "thread_mode": "thread"
     },
     {
+      "auth_variants": null,
       "auto_post_types": [
         {
           "min_items": 0,
@@ -2649,6 +2814,7 @@
       "media": {
         "alt_text_max": 1024,
         "audio_mimes": null,
+        "cover_mimes": null,
         "image_mimes": null,
         "max_audio_bytes": null,
         "max_audios": 0,

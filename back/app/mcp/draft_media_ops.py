@@ -157,7 +157,7 @@ def _wanted(files: list[File], alone: bool) -> tuple[list[tuple[File, Optional[f
     missing: dict[str, str] = {}
     for file in files:
         if file.kind == "video":
-            times: list[Optional[float]] = list(moments(file.seconds)) if file.seconds else [0.0]
+            times: list[Optional[float]] = list(moments(file.seconds, MAX_PICTURES)) if file.seconds else [0.0]
             if not alone and len(times) > FRAMES_EACH:
                 times = [times[0], times[len(times) // 2], times[-1]]
         elif file.kind == "image":

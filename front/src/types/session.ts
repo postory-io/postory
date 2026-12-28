@@ -369,13 +369,14 @@ export interface ChatVideoCard {
   endFrame: ChatVideoFrame | null;
   /** The library clips a Seedance video follows (its reference videos), resent by the card's start. */
   /** An edit's parts carry the seconds kept (`start`, `end`; none: its start / its end). */
-  referenceVideos: { kind: string; id: string; seconds: number | null; n?: number | null; start?: number | null; end?: number | null; width?: number | null; height?: number | null }[];
+  /** `url`: where it plays now, null once the file is gone. */
+  referenceVideos: { kind: string; id: string; seconds: number | null; url?: string | null; n?: number | null; start?: number | null; end?: number | null; width?: number | null; height?: number | null }[];
   /** Photos of what appears in it (a logo, a product; Seedance), never its frames; resent by the start. */
   referencePhotos: ChatVideoFrame[];
   /** The audio it moves to (a beat, a voice; Seedance), with its length and file name; resent by the start. */
-  referenceAudios?: { kind: string; id: string; seconds: number | null; name: string | null; n?: number | null }[];
+  referenceAudios?: { kind: string; id: string; seconds: number | null; name: string | null; url?: string | null; n?: number | null }[];
   /** The chat video ("Video N") this clip continues from its end, one video in parts; its start resends it. */
-  continueVideo?: { kind: string; id: string; n: number | null } | null;
+  continueVideo?: { kind: string; id: string; n: number | null; url?: string | null } | null;
   /** Who is who among its reference photos, videos and audio: the user's elements the words or skills named. */
   elementMap?: ChatVideoElement[];
   /** The elements' files it leaves out, and why (beside a frame, a model that takes none, past its limit). */

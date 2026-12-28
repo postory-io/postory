@@ -76,14 +76,18 @@ def _writer(db, caller):
     return require_writer(db, caller, read_only_ok=True)
 
 
-def connection_entry(row) -> dict[str, Any]:
+def connection_entry(row, names: Optional[set[str]] = None) -> dict[str, Any]:
     """A connection as an AI app or an API client reads it: facts and our own
-    words only — no secret, no tool description."""
+    words only — no secret, no tool description. ``tool_counts`` always; ``tools``
+    for the ``names`` asked, all of them when None. A list of every tool of every
+    connection was 85 KB for six of them: the list carries counts alone."""
     from app.services.tool_connectors import snapshot
 
     pending = row.pending_snapshot
     review = snapshot.diff(row.tools_snapshot or [], pending) if pending is not None else None
     changed = set(review["changed"]) if review else set()
+    every = row.tools_snapshot or []
+    policies = [tool.get("policy") for tool in every]
     return {
         "connection_id": str(row.id),
         "slug": row.provider_slug,
@@ -92,6 +96,7 @@ def connection_entry(row) -> dict[str, Any]:
         "enabled": row.is_enabled,
         "auth_kind": row.auth_kind,
         "scopes": row.scopes,
+        "tool_counts": {"total": len(every), **{p: policies.count(p) for p in ("always", "ask", "off")}},
         "tools": [
             {
                 "name": tool["name"],
@@ -100,7 +105,8 @@ def connection_entry(row) -> dict[str, Any]:
                 "policy": tool.get("policy"),
                 "changed": tool["name"] in changed,
             }
-            for tool in row.tools_snapshot or []
+            for tool in every
+            if names is None or tool["name"] in names
         ],
         "review": review,
         "last_error_code": row.last_error_code,
@@ -111,8 +117,9 @@ def connection_entry(row) -> dict[str, Any]:
 # --------------------------------------------------------------------------- #
 # Reads
 # --------------------------------------------------------------------------- #
-def list_connectors(caller) -> dict:
-    """``list_tool_connectors``: the user's connections and the catalog."""
+def list_connectors(caller, connection_id: Optional[str] = None) -> dict:
+    """``list_tool_connectors``: the user's connections and the catalog; with
+    ``connection_id``, that connection alone with its ``tools``."""
     from app.services.tool_connectors import service
 
     db = _session()
@@ -126,8 +133,15 @@ def list_connectors(caller) -> dict:
                 "slug": entry.slug, "name": entry.name, "description": entry.description,
                 "connection_id": str(row.id) if row else None,
             })
+        if connection_id is None:
+            listed = [{k: v for k, v in connection_entry(r, set()).items() if k != "tools"} for r in rows]
+        else:
+            wanted = parse_uuid(connection_id, "connection_id")
+            listed = [connection_entry(r) for r in rows if r.id == wanted]
+            if not listed:
+                raise McpFailure(NOT_FOUND_MESSAGE, code="not_found")
         return {
-            "connections": [connection_entry(r) for r in rows],
+            "connections": listed,
             "count": len(rows),
             "limit": service.MAX_CONNECTIONS,
             "catalog": entries,
@@ -211,7 +225,7 @@ def update_connector(caller, connection_id: str, enabled: Optional[bool] = None,
         except ToolConnectorError as exc:
             db.rollback()
             raise _failure(exc) from None
-        return {"connection": connection_entry(row), "changed": changed}
+        return {"connection": connection_entry(row, set(policies or ())), "changed": changed}
     finally:
         db.close()
 

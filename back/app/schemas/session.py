@@ -158,7 +158,7 @@ class CreateSessionRequest(BaseModel):
     # The chat's accounts, the main one first (it wins over social_connection_id);
     # each extra network gets its own version of a post (services/sessions/accounts.py,
     # MAX_CHAT_ACCOUNTS).
-    social_connection_ids: Optional[list[uuid.UUID]] = Field(default=None, max_length=5)
+    social_connection_ids: Optional[list[uuid.UUID]] = Field(default=None, max_length=10)
     source_post_id: Optional[uuid.UUID] = None
     # IANA zone name; longest real one is ~32 chars. Invalid values already
     # degrade to UTC downstream — this just keeps junk out of session state.
@@ -366,7 +366,7 @@ class SendMessageRequest(BaseModel):
     # The chat's accounts, the main one first; tri-state like the rest ([] or null
     # clears them). Absent, a social_connection_id naming the current main account
     # keeps the extra ones (services/sessions/accounts.py).
-    social_connection_ids: Optional[list[uuid.UUID]] = Field(default=None, max_length=5)
+    social_connection_ids: Optional[list[uuid.UUID]] = Field(default=None, max_length=10)
     timezone: Optional[str] = Field(default=None, max_length=64)
     # What a button asked this turn for. Per turn: a turn without it clears it.
     # "recreate": Studio's Recreate button — archive the selected post (or, with none
@@ -871,6 +871,8 @@ class VideoCardReference(BaseModel):
     #: An upscale's clip: its frame before, so the card says "480p → 1080p".
     width: Optional[int] = None
     height: Optional[int] = None
+    #: Where it plays, read on the GET (``sessions/video_offers``); none once the file is gone.
+    url: Optional[str] = None
 
 
 class VideoCardSeries(BaseModel):
@@ -892,6 +894,8 @@ class VideoCardAudio(BaseModel):
     seconds: Optional[float] = None
     name: Optional[str] = None
     n: Optional[int] = None
+    #: Where it plays, read on the GET; none once the file is gone.
+    url: Optional[str] = None
 
 
 class VideoCard(BaseModel):

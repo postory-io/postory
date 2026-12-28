@@ -20,8 +20,10 @@ import time
 from typing import Any, Optional
 from uuid import UUID
 
+from app.request_context import by_person_var
 from app.services import turn_queue, turn_threads
 from app.services.loop_safe_locks import run_off_loop
+from app.tasks import who_asked  # noqa: F401  # the tasks a turn starts know who asked
 from app.turn_worker.liveness import CURRENT_TURN
 
 logger = logging.getLogger(__name__)
@@ -214,6 +216,7 @@ async def run_turn(payload: dict[str, Any], raw: str, worker_id: str) -> Optiona
 
     task_id, session_id, user_id = payload["task_id"], payload["session_id"], str(payload["user_id"])
     model_slug = payload.get("model_slug")
+    by_person_var.set(payload.get("by_person") is True)  # the turn runs in a task of its own
     CURRENT_TURN.set(task_id)
     registry, token = turn_threads.begin()
     # The turn's local-subscription holder outlives its run: a stopped or failed turn's row names its calls.

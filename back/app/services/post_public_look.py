@@ -77,11 +77,11 @@ def _settings(platform: str, kind: Optional[str], sent: dict[str, Any]) -> Optio
 
 def cover_file(db: Session, conn, plan) -> Any:
     """The library file the account's video goes out with as its cover: its owner's, live and usable; else None."""
-    from app.services.publish_media_youtube import cover_asset, cover_problem
+    from app.services.networks.cover_file import COVER_KEY, cover_asset, cover_problem
 
-    wanted = sent_settings(plan).get("thumbnail_media_id")
+    wanted = sent_settings(plan).get(COVER_KEY)
     asset = cover_asset(db, conn.user_id, wanted) if wanted else None
-    return asset if asset is not None and cover_problem(asset) is None else None
+    return asset if asset is not None and cover_problem(asset, conn.platform) is None else None
 
 
 def of(db: Session, conn, plan, media: dict) -> dict[str, Any]:

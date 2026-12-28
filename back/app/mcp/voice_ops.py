@@ -52,7 +52,7 @@ def _live_style(db, connection_id: UUID, platform: str = "x") -> tuple[Optional[
     posts = voice_post_texts(db, connection_id, platform, STYLE_SAMPLE)
     if not posts:
         return None, 0
-    return _style_from(text_style(posts, platform=platform)), len(posts)
+    return _style_from(text_style(posts)), len(posts)
 
 
 def _examples(db, connection_id: UUID, count: int) -> list[dict]:

@@ -58,7 +58,7 @@ def test_both_accounts_named_take_the_post_and_its_version():
     post = {**state["_pending_post:p1"], "per_connection_settings": {TB: {"target": True}}}
     assert resolve_accounts(state, ScheduleOp(action="schedule_next_slot"), session_post=post) == [TA, TB]
     assert da.destination_notes(state, 1) == [
-        "Written for Threads @anna and Threads @bob, as you asked — when you schedule, it goes to each."]
+        "Written for Threads @anna and Threads @bob — when you schedule, it goes to each."]
 
 
 def test_a_handle_only_in_the_message_names_its_network():

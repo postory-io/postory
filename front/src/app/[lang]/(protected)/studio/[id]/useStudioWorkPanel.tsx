@@ -7,8 +7,7 @@ import { toast } from "sonner";
 
 import { receiptKey, StudioActionCards, type ReplyCardActions } from "@/components/chat/cards/StudioActionCards";
 import { BoardPublishLines, boardPublishes } from "@/components/chat/cards/BoardPublishes";
-import type { VideoCardActions } from "@/components/chat/cards/videoCardParts";
-import { videoCardEdit } from "@/components/chat/cards/videoCardEdit";
+import { newestVideoOffers, type VideoCardActions } from "@/components/chat/cards/videoCardParts";
 import { photoVideoFill } from "@/components/chat/cards/videoCardFills";
 import type { ImageCardActions } from "@/components/chat/cards/ImageResultCard";
 import type { ImageOfferActions } from "@/components/chat/cards/ImageOfferLine";
@@ -575,27 +574,30 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
   }, [formatMessage, intl, sessionId, setSession]);
 
   // A chat's video cards: their clicks are REST calls; the session's read shows where each stands.
+  const [editingVideo, setEditingVideo] = useState<string | null>(null);
   const videoActions = useMemo<VideoCardActions | undefined>(() => (sessionId ? {
     sessionId,
     reload: () => { void reloadSession(); },
     deleteVideo: handleDeletePhoto,
-    // Edit: the composer set to make it again — what of it is gone or left out said once.
-    edit: async (video, catalogue) => {
-      const plan = await videoCardEdit(video, catalogue, intl);
-      if (!plan) {
-        toast.error(formatMessage({ id: "media_edit.video_failed", defaultMessage: "Couldn't open this video's settings. Try again." }));
+    // Edit: its card opened again under it, with what it was made from.
+    edit: (video) => {
+      if (!postsColumnVisible()) setPostsSheetOpen(false);
+      // Asked from the Media tab for a video whose message is gone, or whose card is open already.
+      if (!document.querySelector(`[data-chat-media-id="${CSS.escape(video.chatAttachmentId ?? "")}"]`)) {
+        toast.info(formatMessage({ id: "studio.media.not_in_chat", defaultMessage: "This file isn't shown in the chat any more." }));
         return;
       }
-      composeImage(plan.fill);
-      if (plan.notes.length) toast.info(plan.notes.join(" "));
+      if (editingVideo === video.chatAttachmentId) document.querySelector<HTMLElement>('[data-testid="action-video-offer"][data-take="true"]')?.focus();
+      setEditingVideo(video.chatAttachmentId);
       analytics.capture("ai_video_opened", {
-        source: "chat_edit", target: "chat", surface: "composer",
-        photo_prefilled: (plan.fill.photos?.length ?? 0) > 0,
-        reference_prefilled: (plan.fill.photos ?? []).some((p) => p.kind === "chat_photo" && p.photo.video),
+        source: "chat_edit", target: "chat", surface: "card",
+        photo_prefilled: !!video.startFrame || video.referencePhotos.length > 0, reference_prefilled: video.referenceVideos.length > 0,
       });
     },
+    editing: editingVideo,
+    closeEdit: () => setEditingVideo(null),
     compose: composeImage,
-  } : undefined), [sessionId, reloadSession, handleDeletePhoto, intl, formatMessage, composeImage]);
+  } : undefined), [sessionId, reloadSession, handleDeletePhoto, composeImage, editingVideo, setPostsSheetOpen, formatMessage]);
 
   // What a viewer no card opens needs (an attached video's Recreate in 1080p): the chat, its re-read, and
   // the composer, where its Change and a photo put on a background go.
@@ -636,15 +638,7 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
   const spentOffers = useMemo(() => new Set((messages ?? []).flatMap((message) => (message.cards ?? [])
     .flatMap((card) => ((card.kind === "publish_status" || card.kind === "reply_status") && card.offerId ? [card.offerId] : [])))), [messages]);
   const readOnly = !session?.isOwner;
-  // The newest offer of each part of a video in parts: its Generate stays live after later replies.
-  const liveSeriesOffers = useMemo(() => {
-    const newest = new Map<string, string>();
-    for (const card of (messages ?? []).flatMap((message) => message.cards ?? [])) {
-      const series = card.kind === "video_offer" ? card.video?.series : null;
-      if (series && card.offerId) newest.set(`${series.title.toLowerCase()}|${series.part}`, card.offerId);
-    }
-    return readOnly ? new Set<string>() : new Set(newest.values());
-  }, [messages, readOnly]);
+  const liveVideoOffers = useMemo(() => newestVideoOffers(readOnly ? [] : messages ?? []), [messages, readOnly]);
   // The owner's delivery outcomes (a non-owner's read): never undefined there, so the lines never poll.
   const publishOutcomes = useMemo(() => session?.publishOutcomes ?? [], [session?.publishOutcomes]);
   const postCountNow = session?.posts.length ?? 0;
@@ -689,7 +683,7 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
         imageOffers={readOnly ? undefined : imageOffers}
         canRetryPublish={!readOnly}
         spentOffers={spentOffers}
-        liveSeriesOffers={liveSeriesOffers}
+        liveVideoOffers={liveVideoOffers}
         imageActions={readOnly ? undefined : imageActions}
         postCount={postCountNow}
         postIds={boardPostIds}
@@ -711,7 +705,7 @@ export function useStudioWorkPanel(controller: StudioProjectController) {
     cardPublishes, showBoardPost,
     sessionId, videoActions,
     connectors, latestMessage, readOnly, isProcessing, busy, cancelled, scheduledAt, onOpenReceipt, onOpenPlan, onCancel, onScheduleAt,
-    imageOffers, spentOffers, liveSeriesOffers, imageActions, postCountNow, boardPostIds,
+    imageOffers, spentOffers, liveVideoOffers, imageActions, postCountNow, boardPostIds,
     replyActions, sendingReplyOffer, onUndoSetting, onUndoSetup, focusSetup, reloadSession, goingPosts,
     onConnectorDecision, decidingConnectorOffer, publishOutcomes,
   ]);

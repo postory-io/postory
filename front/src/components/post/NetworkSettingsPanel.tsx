@@ -6,6 +6,7 @@ import { useIntl, type IntlShape } from "react-intl"
 import { YouTubeSettingsNote } from "@/components/connectors/YouTubeLegalNote"
 import { AccountChoiceSelect, choicesPath, useChoiceLabel } from "@/components/post/AccountChoiceSelect"
 import { CoverSettingInput } from "@/components/post/CoverSettingInput"
+import { FrameCover } from "@/components/post/TikTokCoverInput"
 import { postTypeLabel } from "@/components/post/postTypeIssues"
 import { SELECT_TRIGGER, SettingRow, SettingRows, SettingTextInput } from "@/components/post/settingsForm"
 import { TikTokSettings } from "@/components/post/TikTokSettings"
@@ -32,6 +33,7 @@ import {
   changedFields,
   fieldState,
   fieldValue,
+  isVideoOnlyCover,
   settingFields,
   type SettingField,
   type SettingsContext,
@@ -108,7 +110,7 @@ export function NetworkSettingsPanel({
   const Note = PANEL_NOTES[platform]
   const fields = settingFields(platform, settingsSchema(platform))
   const goesOutAs = postTypeFor(platform, values.post_type, itemCount, mediaKind)?.id
-  const context = { ...given, postType: goesOutAs }
+  const context = { ...given, postType: goesOutAs, hasVideo: mediaKind === "video" || media.some((item) => item.mediaType === "video") }
   const shown = fields.filter((field) => !hiddenFields?.has(field.name))
   const visible = shown.filter((field) => !fieldState(field, fields, values, context).hidden)
   // A field the user must pick (no default) opens the block, once per account.
@@ -136,7 +138,7 @@ export function NetworkSettingsPanel({
     }
     if (field.widget === "usernames" && Array.isArray(value)) return value.map((name) => `@${String(name)}`).join(", ")
     if (field.widget === "tags" && Array.isArray(value)) return value.map(String).join(", ")
-    if (field.widget === "cover" || field.widget === "tiktok_cover") return intl.formatMessage({ id: "posts.platform_settings.cover_set", defaultMessage: "Cover set" })
+    if (field.widget === "cover" || field.widget === "cover_frame" || field.widget === "tiktok_cover") return intl.formatMessage({ id: "posts.platform_settings.cover_set", defaultMessage: "Cover set" })
     if (field === choiceField) return choiceLabel ?? String(value)
     if (field.kind === "enum") return `${fieldLabel(intl, platform, field)}: ${optionLabel(intl, platform, field, String(value))}`
     if (field.kind === "multi" && Array.isArray(value)) {
@@ -226,6 +228,7 @@ export function NetworkSettingsPanel({
               blockedBy={fieldState(field, fields, values, context).blockedBy}
               locked={lockedFields?.has(field.name) ?? false}
               outOfOrder={!!notAfter(field, fields, values)}
+              media={media}
               onSet={(value) => set(field.name, value)}
             />
           ))}
@@ -263,13 +266,15 @@ interface SettingControlProps {
   locked: boolean
   /** Not after the field it must follow (an event's end before its start). */
   outOfOrder?: boolean
+  /** Part 1's attachments: a cover frame is picked over its video, a cover picture drawn in its shape. */
+  media?: PostMedia[]
   onSet: (value: unknown) => void
 }
 
 /** The help that only matters in a thread ("set on the first post"): said only there. */
 const THREAD_ONLY_HELP = "posts.platform_settings.first_part_help"
 
-function SettingControl({ intl, platform, username, connectionId, field, value, itemCount, mediaKind, ghost, isThread, blockedBy, locked, outOfOrder = false, onSet }: SettingControlProps) {
+function SettingControl({ intl, platform, username, connectionId, field, value, itemCount, mediaKind, ghost, isThread, blockedBy, locked, outOfOrder = false, media = [], onSet }: SettingControlProps) {
   const label = fieldLabel(intl, platform, field)
   // The row's label focuses (or flips) its control; a group of checkboxes has none to point at.
   const id = useId()
@@ -278,7 +283,7 @@ function SettingControl({ intl, platform, username, connectionId, field, value, 
   const help = words?.help && (words.help.id !== THREAD_ONLY_HELP || isThread) ? intl.formatMessage(words.help) : null
   // A YouTube post whose photo beside the video is its cover (posts made before the setting):
   // that photo goes to every ticked channel, so the Cover row says to set it here instead.
-  const legacyCover = field.widget === "cover" && !value && itemCount > 1
+  const legacyCover = isVideoOnlyCover(field) && !value && itemCount > 1
     ? intl.formatMessage({ id: "posts.platform_settings.cover_legacy_help", defaultMessage: "Your post's photo is the cover for now and goes to every channel — set one here instead." })
     : null
   const hint = reason ?? legacyCover ?? help
@@ -344,13 +349,22 @@ function SettingControl({ intl, platform, username, connectionId, field, value, 
       />
     )
   } else if (field.widget === "cover") {
+    const video = media.find((item) => item.mediaType === "video")
     control = (
       <CoverSettingInput
         value={typeof value === "string" && value ? value : null}
         onChange={onSet}
         label={label}
+        platform={platform}
+        vertical={video?.width && video.height ? video.height > video.width : platform === "instagram"}
         disabled={disabled}
       />
+    )
+  } else if (field.widget === "cover_frame") {
+    const video = media.find((item) => item.mediaType === "video")
+    if (!video) return null
+    control = (
+      <FrameCover key={video.id} item={video} value={typeof value === "number" ? value : 0} onChange={onSet} disabled={disabled} />
     )
   } else if (field.widget === "topic_tag") {
     control = (
@@ -447,7 +461,7 @@ function SettingControl({ intl, platform, username, connectionId, field, value, 
     <SettingRow
       label={label}
       // Text, select and switch take the label's click; chips, a board and checkboxes have their own.
-      htmlFor={field.kind === "multi" || field.widget === "usernames" || field.widget === "tags" || field.widget === "account_choice" || field.widget === "cover" ? undefined : id}
+      htmlFor={field.kind === "multi" || field.widget === "usernames" || field.widget === "tags" || field.widget === "account_choice" || field.widget === "cover" || field.widget === "cover_frame" ? undefined : id}
       required={required}
       hint={hint}
       data-field={field.name}

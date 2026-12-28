@@ -26,6 +26,20 @@ export function useChatTextareaAutosize(ref: RefObject<HTMLTextAreaElement | nul
     const id = requestAnimationFrame(resize)
     return () => cancelAnimationFrame(id)
   }, [message, resize])
+  // A new width wraps the text anew, and a box that moved (Home's composer floating at the
+  // page's foot drops the hero's min height) needs its height read again, not the old pixels.
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === "undefined") return
+    let width = el.offsetWidth
+    const observer = new ResizeObserver(() => {
+      if (el.offsetWidth === width) return
+      width = el.offsetWidth
+      resize()
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [ref, resize])
   // The keyboard opened or closed, or the phone turned: the cap follows the height left.
   useEffect(() => {
     const viewport = window.visualViewport

@@ -205,8 +205,9 @@ async def run_edit(ctx: Any, action: VideoAction, made: dict) -> AsyncIterator[A
         yield ActionResult(ok=False, noop=True, code=code or "failed",
                            text=await localize_reply(state, refused or refusal_line(code or "failed", card)))
         return
+    after = f" {action.next_step.strip()}" if action.next_step.strip() else ""  # what the cut is for, in their language
     yield ActionResult(ok=True, noop=True, text=await localize_reply(state, line(
-        card["video"]["reference_videos"], (card["video"].get("reference_audios") or [None])[0])))
+        card["video"]["reference_videos"], (card["video"].get("reference_audios") or [None])[0])) + after)
 
 
 __all__ = ["HINTS", "check", "clock", "line", "run_edit"]

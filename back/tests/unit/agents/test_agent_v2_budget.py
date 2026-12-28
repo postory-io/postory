@@ -17,21 +17,22 @@ from app.agents.graph.agent_v2.workflow import CHAT_AGENT_TOOLS
 
 pytestmark = pytest.mark.unit
 
-STATIC_CEILING = 18_750
-TOOLS_CEILING = 43_250
+STATIC_CEILING = 20_060  # 12-28: the creator's own video told as theirs; no fact added to a text they wrote
+TOOLS_CEILING = 43_700  # 12-27: a library video watched by its file, a saved one named in the same call
 TOOL_CEILINGS = {
     "web_search": 270, "get_my_posts": 1_210, "get_my_performance": 960, "get_received_replies": 440,
     "get_replies_to_answer": 1_000, "propose_replies": 910, "get_calendar": 590,
     "get_free_slots": 410, "get_post_stats": 410,
     "find_calendar_posts": 1_440, "look_at_photo": 1_110, "read_link": 430, "get_post_setup": 625,
     "get_my_settings": 1_520, "get_postory_help": 175, "get_connect_link": 550, "search_mentions": 535,
-    "get_my_replies": 935, "get_account_data": 800, "use_skill": 542, "use_connector": 395, "apply_actions": 27_350,
-    "watch_video": 660,  # 12-16: a chat video read for what it says and shows
+    "get_my_replies": 935, "get_account_data": 800, "use_skill": 542, "use_connector": 690,  # 12-27: more_tools and tools
+    "apply_actions": 27_400,  # 12-27: a video action names what a save_file of its call saves ("$N")
+    "watch_video": 760,  # 12-27: a library video by its file too
     "read_document": 770,  # A chat document read by number
 }
 
 #: apply_actions with every rare kind loaded.
-WHOLE_BATCH_CEILING = 44_390
+WHOLE_BATCH_CEILING = 44_560  # 12-27: a video action names the video a save_file of its call saves ("$N")
 
 
 def _declarations() -> dict[str, str]:

@@ -14,7 +14,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { reconnectChannel } from "@/components/connectors/reconnect"
 import { platformLabel } from "@/components/post/scheduleRowInsight"
 import { atHandle } from "@/lib/platformNames"
 import {
@@ -39,9 +41,9 @@ export interface DeleteFromPlatformDialogProps {
 }
 
 /**
- * Confirm dialog for deleting a published post from X / Bluesky (step
+ * Confirm dialog for deleting a published post from its networks (step
  * 2): it names each account, says it cannot be undone, and lists the accounts
- * that cannot be deleted from and why (Threads: not available yet). Loads the
+ * that cannot be deleted from and why (one to reconnect has the button). Loads the
  * post's deliveries itself, so any surface can mount it with a post id.
  */
 export function DeleteFromPlatformDialog({ postId, open, onOpenChange, connectionId, deliveryId, onDeleted }: DeleteFromPlatformDialogProps) {
@@ -207,6 +209,20 @@ export function DeleteFromPlatformDialog({ postId, open, onOpenChange, connectio
                     </span>
                     {note ? <span className="text-xs text-muted-foreground">{note}</span> : null}
                   </label>
+                  {d.connection_id && needsReconnect(d) ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0 self-center"
+                      disabled={busy}
+                      onClick={() => {
+                        setOpen(false)
+                        reconnectChannel({ platform: d.platform, connectionId: d.connection_id }, "platform_delete")
+                      }}
+                    >
+                      {intl.formatMessage({ id: "connectors.card.reconnect", defaultMessage: "Reconnect" })}
+                    </Button>
+                  ) : null}
                 </li>
               )
             })}
@@ -231,6 +247,11 @@ export function DeleteFromPlatformDialog({ postId, open, onOpenChange, connectio
       </AlertDialogContent>
     </AlertDialog>
   )
+}
+
+/** A copy still live on an account that must be reconnected before it can be deleted. */
+function needsReconnect(d: PlatformDelivery): boolean {
+  return d.capability === "needs_reconnect" && (d.status === "published" || d.status === "partly_deleted")
 }
 
 /** The line under an account: why it can't be ticked, or how far it got. */

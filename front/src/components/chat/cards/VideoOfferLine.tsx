@@ -35,7 +35,7 @@ interface VideoOfferLineProps {
   disabled?: boolean;
   /** What the card can do; none: a read-only view. */
   actions?: VideoCardActions;
-  /** Only the newest reply's offer can be started; an older one shows where it stands. */
+  /** It can still be started: the newest reply's, or `newestVideoOffers`; an older one shows where it stands. */
   live?: boolean;
 }
 

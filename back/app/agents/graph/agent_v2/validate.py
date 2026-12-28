@@ -253,6 +253,14 @@ HINTS = {
     "schedule_last": "A scheduled post takes no more changes: put this action before the one that schedules it.",
     "count_is_set": "The app set how many posts: make the creates' counts add up to total.",
     "accounts_are_set": "The app chose the accounts: leave this out.",
+    "split_by_media": "A post's media is shared by all its networks, and `picture` networks (need a picture or video) "
+                      "can't go out as text: when the user asked no picture, make one create for the `text` networks "
+                      "and its own for the picture ones (networks named in each; Pinterest its own), and your message "
+                      "offers their picture (a carousel, a photo) with its price. Asked for pictures: give this "
+                      "create its image or slides instead.",
+    "video_network_needs_video": "`video` networks take only a video: leave them out of this create, and your message "
+                                 "says a text post was asked for a video network and offers to write a script and "
+                                 "make a short video (a `video` action only when they ask for one).",
     "sent_text_not_theirs": "their_words: text must be the user's own words, copied exactly; else their_words false.",
 }
 
@@ -456,6 +464,53 @@ def _place_on_saved(state: Any, n: int, action: CreateAction, states: dict[str, 
     if action.count > 1 or (len(action.replaces) > 1 and not action.combine):
         return [error(n, "place", "takes_saved_posts", saved=list(saved), scheduled=scheduled)]
     return [error(n, "place", "takes_scheduled_post" if scheduled else "takes_saved_draft")]
+
+
+def _create_networks(state: Any, action: CreateAction) -> list[str]:
+    """The networks create ``action`` writes for: the ones it names, else the chat's ("Write for") accounts'."""
+    from app.agents.graph.pipeline.post_accounts import chat_accounts
+    from app.agents.shared.networks import canonical_platform
+
+    if action.networks:
+        return [p for p in (canonical_platform(x) for x in action.networks) if p]
+    return [p for p in (canonical_platform(a[1]) for a in chat_accounts(state)) if p]
+
+
+def _media_planned(n: int, action: CreateAction, actions: list) -> tuple[bool, bool]:
+    """``(any media, a video)`` create ``n`` gets this call: its own photos (a chat video among them may be one),
+    image or drawn/photo slides, or an ``image`` or ``video`` action of the call on its posts ("$n")."""
+    ref = f"${n}"
+    video = bool(action.photos) or any(
+        getattr(other, "kind", "") == "video" and str(getattr(other, "target", "") or "") == ref for other in actions)
+    picture = (action.image is not None or (bool(action.slides) and action.slide_media in ("draw", "photos"))
+               or any(isinstance(other, ImageAction) and ref in [str(t) for t in other.targets] for other in actions))
+    return video or picture, video
+
+
+def check_media_groups(state: Any, n: int, action: CreateAction, actions: list) -> list[dict]:
+    """A post for networks that need different media (``pipeline/network_groups``): a
+    video-only network beside others with no video planned for the post is refused (no text or picture post
+    there), and so are text and picture networks on one post with no media planned (its media is shared). A redo
+    keeps its posts' accounts; a Set its own; one network named alone is the user's to ask."""
+    from app.agents.graph.pipeline.network_groups import PICTURE, TEXT, VIDEO, by_group
+    from app.agents.shared.networks import network_name
+
+    if action.replaces or action.set:
+        return []
+    groups = by_group(_create_networks(state, action))
+    if sum(len(v) for v in groups.values()) < 2:
+        return []
+    media, video = _media_planned(n, action, actions)
+
+    def names(group: str) -> list[str]:
+        return [network_name(p) for p in groups.get(group, [])]
+
+    out = []
+    if groups.get(VIDEO) and not video:
+        out.append(error(n, "networks", "video_network_needs_video", video=names(VIDEO)))
+    if groups.get(TEXT) and groups.get(PICTURE) and not media:
+        out.append(error(n, "networks", "split_by_media", text=names(TEXT), picture=names(PICTURE)))
+    return out
 
 
 def check_create(state: Any, n: int, action: CreateAction, earlier: list[str],
@@ -909,12 +964,16 @@ def _check_element(state: Any, n: int, action: ManageAction) -> list[dict]:
 
 
 def _too_many_images(state: Any, n: int, field: str, prompts: list[str], photos: list[int]) -> list[dict]:
-    """A prompt whose ``@slug`` elements bring more images than a picture takes, with the photos beside them: said to
-    the agent here, as the draw refuses it whole (``element_photos.for_image``). An element's photo named too is one."""
+    """More images than a picture takes: photos alone (the draw keeps the first ones, ``image_offer_card.capped``, and
+    the one the user asked for was the fourth), or with those a prompt's ``@slug`` elements bring (the draw
+    refuses it whole, ``element_photos.for_image``): said to the agent here, which picks and says what is left out. An
+    element's photo named too is one."""
     from app.agents.graph.agent_v2.elements_index import ELEMENTS_KEY
     from app.services.at_tokens import token_slugs
     from app.services.images.models import MAX_REFERENCES
 
+    if len(set(photos)) > MAX_REFERENCES:
+        return [error(n, field, "too_many_images", limit=MAX_REFERENCES)]
     saved = {i["slug"]: i for i in state.get(ELEMENTS_KEY) or [] if isinstance(i, dict) and i.get("slug")}
     for prompt in prompts:
         named = [saved[s] for s in token_slugs(prompt) if s in saved and saved[s].get("category") != "voice"]
@@ -1194,6 +1253,7 @@ def check_batch(state: Any, actions: list, earlier: list[str], scope: Optional[f
             out.append(error(n, "kind", "unsupported", kind=action.kind))
         elif isinstance(action, CreateAction):
             out += check_create(state, n, action, earlier, documents, states)
+            out += check_media_groups(state, n, action, actions)
         elif isinstance(action, AccountsAction):
             out += check_accounts(state, n, action)
         elif isinstance(action, EditAction):
@@ -1251,5 +1311,5 @@ def check_batch(state: Any, actions: list, earlier: list[str], scope: Optional[f
 
 
 __all__ = ["HINTS", "MAKES_POSTS", "SUPPORTED_KINDS", "check_accounts",
-           "check_batch", "check_choice", "check_choice_refs", "check_create", "check_data", "check_feed", "check_library", "check_many_posts", "check_media", "check_post_links", "check_ref", "check_user_settings", "exact_copies", "ref_kind",
+           "check_batch", "check_choice", "check_media_groups", "check_choice_refs", "check_create", "check_data", "check_feed", "check_library", "check_many_posts", "check_media", "check_post_links", "check_ref", "check_user_settings", "exact_copies", "ref_kind",
            "resolve_board_ref", "saved_states", "user_span"]

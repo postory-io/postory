@@ -253,7 +253,7 @@ def _style(platform: str, recent: list[dict]) -> Optional[dict]:
 
     if not recent:
         return None
-    raw = text_style(recent, platform=platform)
+    raw = text_style(recent)
     keys = ("avg_length", "hashtag_per_post", "mention_per_post", "link_per_post", "emoji_per_post")
     out = {k: round(float(raw.get(k) or 0), 2) for k in keys}
     out["sample_size"] = len(recent)

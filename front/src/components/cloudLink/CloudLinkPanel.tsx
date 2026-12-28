@@ -151,6 +151,10 @@ function LinkForm({ link, onLinked }: { link: CloudLink; onLinked: (link: CloudL
             <p className="text-sm font-medium">
               {intl.formatMessage({ id: "cloud_link.form.create", defaultMessage: "1. Create a key for your own copy on Postory Cloud" })}
             </p>
+            {/* Said before the click: a new account there starts a plan or the trial before it can make a key. */}
+            <p className="text-sm text-muted-foreground">
+              {intl.formatMessage({ id: "cloud_link.form.needs_plan", defaultMessage: "Linking needs a Postory Cloud plan or its free trial." })}
+            </p>
             <Button asChild variant="outline" size="sm">
               {/* noreferrer hides this server from the cloud; utm_source is how a sign-up from a copy is counted. */}
               <a href={`${link.url}/settings/api-keys?utm_source=self_hosted`} target="_blank" rel="noopener noreferrer">

@@ -75,8 +75,16 @@ def open_to_everyone(provider: NetworkProvider) -> bool:
     """Whether every user may use the network. An installation that brings its own network apps
     offers exactly those whose keys it holds: a preview waits for the approval of ours."""
     if settings.own_network_apps:
+        if provider.auth_variants():
+            return bool(auth_variants_here(provider))
         return all(getattr(settings, name) for name in provider.app_settings)
     return provider.release == "public"
+
+
+def auth_variants_here(provider: NetworkProvider) -> list[str]:
+    """The ways to sign in to a network with several that work here: every one, or, where the
+    installation brings its own network apps, those it holds the keys of. Empty for a network with one way."""
+    return [way for way, set_up in provider.auth_variants().items() if set_up or not settings.own_network_apps]
 
 
 def network_available(user: Any, platform: str | None) -> bool:
@@ -214,6 +222,8 @@ def attachment_limits(provider: NetworkProvider, max_items: int | None = None) -
     )
     if rules["audio_mimes"] is not None:
         rules["audio_mimes"] = sorted(rules["audio_mimes"])
+    if rules["cover_mimes"] is not None:
+        rules["cover_mimes"] = sorted(rules["cover_mimes"])
     return rules
 
 

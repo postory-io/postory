@@ -35,8 +35,9 @@ BADGES = ("people", "end_frame", "sound", "long")
 #: What a model is for in our lineup: ``main`` the best quality, ``fast`` the same family cheaper and
 #: faster, ``people`` the one that takes a real person's photo (what a
 #: refusal of one offers), ``avatar`` the one that takes a real person's photo as a reference, beside a product, a
-#: place and a voice, ``cheap`` the cheapest quick clip.
-ROLES = ("main", "ugc", "fast", "people", "avatar", "cheap")
+#: place and a voice, ``copy`` the one that makes a clip again shot for shot from the clip itself, real people in it
+#: too, ``cheap`` the cheapest quick clip.
+ROLES = ("main", "ugc", "fast", "people", "avatar", "copy", "cheap")
 #: How a model continues a clip: ``reference`` — the clip goes in as reference video 1 and the model
 #: extends it; ``frame`` — its last frame is the next clip's start frame.
 CONTINUE_BY_REFERENCE = "reference"
@@ -172,9 +173,10 @@ class VideoModel:
     prompt_format: Literal["blocks", "paragraph"] = "paragraph"
     #: The longest prompt it takes (characters).
     prompt_max: int = PROMPT_MAX
-    #: What is true of this model alone that its flags do not say: how it reads a prompt, what it refuses, its
-    #: habits — a few sentences the director and the prompt writer read beside its facts.
-    guide: str = ""
+    #: What is true of this model alone that its flags do not say, as ``(checked, fact)``: how it reads a prompt, what
+    #: it refuses, its habits. The one home of what is learned about a model: a new fact is a row here with the day it
+    #: was seen or read, a refuted one is taken out. Facts, never directions for one kind of scene.
+    notes: tuple[tuple[str, str], ...] = ()
     #: Other names a chat's words may call it by (a retired model's names live in the registry's ``RETIRED``).
     aliases: tuple[str, ...] = ()
     #: The catalogue's ``pricing_skus`` on ``checked_at`` (the weekly drift check's base).

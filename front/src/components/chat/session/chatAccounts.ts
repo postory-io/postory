@@ -27,7 +27,7 @@ function refusal(error: unknown, formatMessage: IntlShape["formatMessage"]): str
     return formatMessage({ id: "studio.chat_accounts.last", defaultMessage: "A chat needs at least one account." });
   }
   if (code === "too_many_accounts") {
-    return formatMessage({ id: "studio.chat_accounts.too_many", defaultMessage: "A chat writes for at most 5 accounts." });
+    return formatMessage({ id: "studio.chat_accounts.too_many", defaultMessage: "A chat writes for at most 10 accounts." });
   }
   return studioMutationError(
     error,

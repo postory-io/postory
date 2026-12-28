@@ -196,6 +196,37 @@ async def test_a_range_with_no_draft_in_it_says_others_wait(db, fake_redis, one)
     assert len(whole["drafts"]) == 2 and "drafts_outside_range" not in whole
 
 
+async def test_an_empty_queue_says_drafts_wait_unscheduled(db, fake_redis, one):
+    """An app that checks only the queue heard "empty" while three drafts waited."""
+    from app.mcp.tools_publish import list_scheduled
+
+    user, connection = one
+    today = datetime.now(timezone.utc).date()
+    ahead = {"since": today.isoformat(), "until": (today + timedelta(days=3)).isoformat()}
+    assert "drafts_not_queued" not in await list_scheduled()
+
+    draft = make_post(db, user, content="a draft", social_connection_id=connection.id,
+                      event_date=datetime.now(timezone.utc) + timedelta(days=9))
+    db.commit()
+    for args in ({}, {"status": "all"}, ahead, {"connection_id": str(connection.id)}):
+        page = await list_scheduled(**args)
+        assert page["items"] == [] and page["drafts_not_queued"] is True, args
+    # Not where the drafts are listed anyway, another list is asked, or no draft carries the label.
+    for args in ({"include": ["drafts"]}, {"status": "failed"}, {"status": "published"}, {"tag": "none"}):
+        assert "drafts_not_queued" not in await list_scheduled(**args), args
+
+    # Several accounts in one list: true when any of them has one.
+    make_x_connection(db, user, platform_user_id="2", platform_username="second")
+    db.commit()
+    merged = await list_scheduled()
+    assert len(merged["accounts"]) == 2 and merged["drafts_not_queued"] is True
+
+    # A queue that holds something is its own answer.
+    make_scheduled_post(db, user, post=draft, connection=connection, scheduled_at=_BASE)
+    db.commit()
+    assert "drafts_not_queued" not in await list_scheduled()
+
+
 # --------------------------------------------------------------------------- #
 # /api/v1
 # --------------------------------------------------------------------------- #

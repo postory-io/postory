@@ -70,7 +70,7 @@ SCHEDULED = [{"op": "place", "code": "scheduled", "ok": True, "session_post_id":
 
 def test_a_scheduled_post_on_both_accounts_has_no_when_you_schedule(monkeypatch):
     summary = _run(_both(), SCHEDULED, monkeypatch)
-    assert summary["notes"][0] == "Written for Threads @anna and Threads @bob, as you asked."
+    assert summary["notes"][0] == "Written for Threads @anna and Threads @bob."
     assert any(n.startswith("Scheduled post") or n.startswith("Scheduled for") for n in summary["notes"])
     assert not any("when you schedule" in n for n in summary["notes"])
 

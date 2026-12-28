@@ -92,10 +92,12 @@ def test_a_quick_actions_ready_line_keeps_the_chats_language(kept, lang):
     from app.agents.graph.agent_v2.apply_tool import _set_languages
     from app.agents.graph.agent_v2.prompt import creator_block
     from app.agents.graph.reply_language import REPLY_LANGUAGE_KEY
-    from app.agents.shared.constants import TURN_READY_TEXT_KEY
+    from app.agents.shared.constants import RECREATE_INTENT, TURN_INTENT_KEY, TURN_READY_TEXT_KEY
 
     state = {TURN_READY_TEXT_KEY: True, **({REPLY_LANGUAGE_KEY: kept} if kept else {})}
     assert ("answer in Ukrainian" in creator_block(state)) is bool(kept)
     assert "answer in" not in creator_block({**state, TURN_READY_TEXT_KEY: False})
+    button = {**state, TURN_READY_TEXT_KEY: False, TURN_INTENT_KEY: RECREATE_INTENT}  # its label too
+    assert ("answer in Ukrainian" in creator_block(button)) is bool(kept)
     _set_languages(state, "English", "")
     assert state[REPLY_LANGUAGE_KEY] == lang

@@ -44,7 +44,9 @@ from collections import defaultdict
 from sqlalchemy.orm import lazyload
 
 from app.edition_text import sold
-from app.mcp import credit_outlook, delivery_ops, draft_accounts, pace_ops, publish_guards, reschedule_ops, schedule_ops
+from app.mcp import (
+    credit_outlook, delivery_ops, draft_accounts, pace_ops, plan_end, publish_guards, reschedule_ops, schedule_ops,
+)
 from app.mcp.bulk_drafts_ops import MAX_ITEMS, _refusals
 from app.mcp.errors import McpFailure, RateLimited, error_body
 from app.mcp.gates import require_publisher
@@ -441,6 +443,8 @@ def run(caller, params: dict) -> dict:
             if credits:
                 body["credits"] = credits
             credit_outlook.add(db, user, body, check=credit_outlook.queued_any(lines))
+        elif action == "reschedule" and applied:
+            plan_end.add(db, user, body)
         return localize(body, user)
     finally:
         db.close()

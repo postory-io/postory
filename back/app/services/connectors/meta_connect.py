@@ -7,6 +7,7 @@
   candidate, for ``instagram`` each Instagram account linked to a Page. One
   candidate connects at once; more are held in a grant (Redis, encrypted, 15
   minutes) for ``POST /meta/select``, which connects the picked ones and spends it.
+- Unified Login lists the Instagram accounts the user shared, picked the same way.
 
 Rows follow the other networks (``lifecycle.connect_threads``,
 ``linkedin_connector.connect_linkedin``): ``claim_social_account`` first (the
@@ -33,7 +34,7 @@ from app.models.user import User
 from app.services.coded_http_error import CodedHTTPException
 from app.services.connection_processing_issue import clear_issue
 from app.services.connectors import meta_oauth
-from app.services.connectors.meta_oauth import FACEBOOK_LOGIN, INSTAGRAM_LOGIN
+from app.services.connectors.meta_oauth import FACEBOOK_LOGIN, INSTAGRAM_LOGIN, UNIFIED_LOGIN
 from app.services.social_account_ownership import (
     claim_social_account,
     enforce_new_social_account_limit,
@@ -134,6 +135,15 @@ def _candidates(network: str, pages: list[dict]) -> list[dict]:
         })
     # The same Instagram account behind two listings is one candidate.
     return list({c["id"]: c for c in out}.values())
+
+
+def _unified_candidates(data: dict) -> list[dict]:
+    """The Instagram accounts a Unified Login shared: one token for all, no Page behind them."""
+    return [{
+        "id": str(ig["id"]), "kind": "instagram", "name": ig.get("name"), "username": ig.get("username"),
+        "picture_url": ig.get("profile_picture_url"), "page_id": None, "page_name": None,
+        "access_token": data["access_token"], "followers_count": ig.get("followers_count"),
+    } for ig in data["accounts"]]
 
 
 def public_candidates(db: Session, user_id, network: str, candidates: list[dict]) -> list[dict]:
@@ -251,8 +261,9 @@ def upsert_connection(
 
 
 def _connect_candidate(db: Session, user_id, network: str, candidate: dict, grant: dict) -> SocialConnection:
-    auth_meta: dict[str, Any] = {"auth_variant": FACEBOOK_LOGIN, "meta_user_id": grant.get("meta_user_id")}
-    if network == "instagram":
+    variant = UNIFIED_LOGIN if grant.get("variant") == UNIFIED_LOGIN else FACEBOOK_LOGIN
+    auth_meta: dict[str, Any] = {"auth_variant": variant, "meta_user_id": grant.get("meta_user_id")}
+    if network == "instagram" and variant == FACEBOOK_LOGIN:
         auth_meta.update(page_id=candidate["page_id"], page_name=candidate.get("page_name"))
     return upsert_connection(
         db, user_id, network,
@@ -264,7 +275,8 @@ def _connect_candidate(db: Session, user_id, network: str, candidate: dict, gran
         access_token=candidate["access_token"],
         # The long-lived user token: a reconnect lists the Pages again with it.
         refresh_token=grant["user_token"],
-        expires_in=None,  # a Page token from a long-lived user token does not expire
+        # A Page token from a long-lived user token does not expire; Unified Login's as its configuration says.
+        expires_in=grant.get("expires_in"),
         granted=grant["granted"],
         auth_meta=auth_meta,
     )
@@ -314,9 +326,16 @@ async def complete_meta_callback(db: Session, user: User, code: str, state: str)
         data = await meta_oauth.exchange_instagram_login(code)
         return {"status": "connected", "connections": [_connect_instagram_login(db, user_id, data)]}
 
-    grant = await meta_oauth.exchange_facebook_login(code, network, variant)
-    pages = await meta_oauth.list_pages(grant["user_token"], with_instagram=network == "instagram")
-    candidates = _candidates(network, pages)
+    if variant == UNIFIED_LOGIN:
+        shared = await meta_oauth.exchange_unified_login(code)
+        candidates, empty_reason = _unified_candidates(shared), None
+        grant = {**shared, "user_token": None}
+    else:
+        grant = await meta_oauth.exchange_facebook_login(code, network, variant)
+        pages = await meta_oauth.list_pages(grant["user_token"], with_instagram=network == "instagram")
+        candidates = _candidates(network, pages)
+        empty_reason = "no_instagram_linked" if network == "instagram" and pages else "no_pages"
+    grant["variant"] = variant
     if len(candidates) == 1:
         return {"status": "connected", "connections": [_connect_candidate(db, user_id, network, candidates[0], grant)]}
 
@@ -328,12 +347,13 @@ async def complete_meta_callback(db: Session, user: User, code: str, state: str)
         "empty_reason": None,
     }
     if not candidates:
-        result["empty_reason"] = "no_instagram_linked" if network == "instagram" and pages else "no_pages"
+        result["empty_reason"] = empty_reason
         return result
     result["grant_id"] = store_grant(user_id, {
         "network": network,
         "variant": variant,
         "user_token": grant["user_token"],
+        "expires_in": grant.get("expires_in"),
         "granted": grant["granted"],
         "meta_user_id": grant.get("meta_user_id"),
         "candidates": candidates,

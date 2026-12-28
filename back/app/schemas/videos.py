@@ -258,6 +258,9 @@ class GenerateVideoRequest(BaseModel):
     #: until the next save lists it.
     target_unplaced: bool = False
     session_id: Optional[str] = Field(default=None, max_length=128)
+    #: The chat whose made video this is a new take of (its card's Edit), whatever the target: the new video's own
+    #: card goes to that chat's end at once — "making" with its progress, then the video in its place.
+    card_session_id: Optional[str] = Field(default=None, max_length=128)
     #: Regenerate: the post's video the new one replaces (its part and place).
     replace_media_id: Optional[uuid.UUID] = None
     #: A post target: the composer's unsaved text of the part, for the prompt writer
@@ -333,6 +336,9 @@ class VideoReferenceSet(BaseModel):
     reference_videos: list[VideoReferenceRef] = Field(default_factory=list, max_length=5)
     reference_audios: list[VideoAudioRef] = Field(default_factory=list, max_length=5)
     elements: list[str] = Field(default_factory=list, max_length=20)
+    #: The photos the clip starts and ends on, which no reference stands beside.
+    start_frame: Optional[VideoFrameRef] = None
+    end_frame: Optional[VideoFrameRef] = None
 
 
 class RefitVideoPromptRequest(VideoReferenceSet):

@@ -111,6 +111,15 @@ describe("the YouTube settings panel", () => {
   })
 })
 
+test("a photo beside the video is no cover where photos are posts of their own (Telegram)", () => {
+  withYouTube()
+  renderWithProviders(
+    <NetworkSettingsPanel connector={makeConnector({ platform: "telegram", platform_username: "chan" })} values={{}} onChange={vi.fn()}
+      context={{ isThread: false, hasMedia: true, hasVideo: true }} defaultOpen itemCount={2} mediaKind="video" />,
+  )
+  expect(screen.getByTestId("cover-setting").closest("[data-field]")).not.toHaveTextContent("is the cover for now")
+})
+
 describe("YouTube's preview with the Cover setting", () => {
   test.each([
     ["landscape", { width: 1920, height: 1080, durationSeconds: 95 }],

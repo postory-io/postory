@@ -1,6 +1,5 @@
 [
-  "tests/integration/api/test_tiktok_delivery.py::test_confirm_then_resume_publish_once",
-  "tests/integration/db/test_schema_parity.py::test_create_all_is_not_equivalent_to_the_migrated_schema",
   "tests/integration/services/test_posts_fit_credits.py::test_posts_a_named_model_writes_are_counted_at_its_price",
-  "tests/unit/mcp/test_generate_post.py::test_a_cap_under_the_models_own_message_starts_nothing"
+  "tests/unit/mcp/test_generate_post.py::test_a_cap_under_the_models_own_message_starts_nothing",
+  "tests/unit/mcp/test_mcp_generate_video_part4.py::test_a_skill_and_a_reference_are_priced_kept_and_applied"
 ]

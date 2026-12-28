@@ -33,6 +33,15 @@ const YOUR_FOLLOWERS = { id: "posts.platform_settings.option.your_followers", de
 const POST_TYPE = { id: "posts.platform_settings.post_type", defaultMessage: "Post type" }
 const TYPE_POST = { id: "posts.platform_settings.option.type_post", defaultMessage: "Post" }
 const TYPE_REEL = { id: "posts.platform_settings.option.type_reel", defaultMessage: "Reel" }
+/** A video's cover picture (`cover` widget) and frame (`cover_frame`) on the networks that take one. */
+const VIDEO_COVER: SettingWords = {
+  label: { id: "posts.platform_settings.cover", defaultMessage: "Cover" },
+  help: { id: "posts.platform_settings.cover_help_video", defaultMessage: "Shown before the video plays." },
+}
+const COVER_FRAME: SettingWords = {
+  label: { id: "posts.platform_settings.cover_frame", defaultMessage: "Cover frame" },
+  help: { id: "posts.platform_settings.cover_frame_help", defaultMessage: "Used when no cover picture is set." },
+}
 
 /** Keyed `<platform>.<field>`, the field as its schema names it. */
 export const NETWORK_SETTING_WORDS: Record<string, SettingWords> = {
@@ -120,6 +129,17 @@ export const NETWORK_SETTING_WORDS: Record<string, SettingWords> = {
   "instagram.share_to_feed": {
     label: { id: "posts.platform_settings.share_to_feed", defaultMessage: "Also show in feed" },
   },
+  "pinterest.thumbnail_media_id": VIDEO_COVER,
+  "pinterest.video_cover_timestamp_ms": COVER_FRAME,
+  "facebook.thumbnail_media_id": VIDEO_COVER,
+  "linkedin.thumbnail_media_id": VIDEO_COVER,
+  "telegram.thumbnail_media_id": VIDEO_COVER,
+  "mastodon.thumbnail_media_id": VIDEO_COVER,
+  "instagram.thumbnail_media_id": {
+    label: { id: "posts.platform_settings.cover", defaultMessage: "Cover" },
+    help: { id: "posts.platform_settings.cover_help_reel", defaultMessage: "Shown on your Reels tab · JPEG, PNG or WebP, 9:16" },
+  },
+  "instagram.video_cover_timestamp_ms": COVER_FRAME,
   "instagram.trial_reel": {
     label: { id: "posts.platform_settings.trial_reel", defaultMessage: "Trial reel" },
     help: {
@@ -327,7 +347,7 @@ export const NETWORK_SETTING_WORDS: Record<string, SettingWords> = {
   },
   "youtube.thumbnail_media_id": {
     label: { id: "posts.platform_settings.cover", defaultMessage: "Cover" },
-    help: { id: "posts.platform_settings.cover_help", defaultMessage: "Custom thumbnail · JPEG or PNG, 1280×720 recommended" },
+    help: { id: "posts.platform_settings.cover_help", defaultMessage: "Custom thumbnail · JPEG or PNG, 1280×720 recommended (Shorts: 1080×1920)" },
   },
   "youtube.has_paid_product_placement": {
     label: { id: "posts.platform_settings.paid_promotion", defaultMessage: "Contains paid promotion" },

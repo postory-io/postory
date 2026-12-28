@@ -1,8 +1,7 @@
 """Delete one post from Threads: ``DELETE /{threads-media-id}`` with the user's token.
 
 https://developers.facebook.com/docs/threads/posts/delete-posts — needs the
-``threads_delete`` scope (asked of admins and app reviewers only until Meta's review grants it,
-``threads_oauth.threads_scopes``); 100 deletes a day per account. Success is
+``threads_delete`` scope (``threads_oauth.THREADS_SCOPES``); 100 deletes a day per account. Success is
 ``{"success": true, "deleted_id": "…"}``. Answers ``deletion.DELETED`` or
 ``ALREADY_GONE``, else raises ``deletion.DeleteFailed`` with a code read from
 the HTTP status and Meta's error code, never Meta's prose.
@@ -23,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 #: The token is dead (190 invalid/expired, 102 invalid session): reconnect.
 _TOKEN_CODES = frozenset({190, 102})
-#: The token lacks the permission (10, 200-299): a reconnect asks for it again.
+#: The token lacks the permission (10, 200-299), declined on Threads' consent screen: a reconnect asks for it again.
 _PERMISSION_CODES = frozenset({10, *range(200, 300)})
 #: Graph throttling: app, user, page and rate-limit codes.
 _RATE_CODES = frozenset({4, 17, 32, 613})

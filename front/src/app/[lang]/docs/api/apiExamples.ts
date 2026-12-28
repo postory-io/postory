@@ -713,7 +713,7 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
       mention_per_post: 0,
       link_per_post: 0,
       pct_all_caps: 0,
-      summary: "No overuse of emojis, hashtags or links in these posts, and length is reasonable.",
+      summary: "About 51 characters a post on average. Emoji in 0% of the posts, hashtags in 0%, links in 0%, mentions in 0%.",
       source: "recent_posts",
       sample_size: 4,
     },

@@ -238,10 +238,10 @@ REFUSAL_LINES = {
     "reference_unavailable": "A file this needed can't be used any more. Pick another and try again.",
     "reference_not_video": "One of those files isn't a video, so I can't use it here.",
     # Reference videos and a continuation: nothing started.
-    "reference_too_long": "The videos this follows are longer together than this model takes (15 s): continue a "
-                          "part of at most 15 s, or use a shorter reference video.",
-    "too_many_references": "A video can follow at most 3 reference videos.",
-    "reference_not_supported": "This model can't follow a reference video: pick a Seedance model.",
+    "reference_too_long": "The videos this follows are longer together than this model takes: cut a shorter "
+                          "part of them first, or pick another model.",
+    "too_many_references": "That is more reference videos than this model takes: send fewer.",
+    "reference_not_supported": "This model can't follow a reference video: pick HappyWan or a Seedance model.",
     "continue_not_supported": "This model can't continue a video: pick another model.",
     "media_rules": "This post can't take this video with what is already on it. I can put it in place of the video "
                    "there, or make it in the chat.",

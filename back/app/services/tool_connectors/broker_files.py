@@ -95,13 +95,17 @@ def what_bytes(raw: bytes) -> tuple[str, str, str] | None:
 _BARE_ID = re.compile(r"[0-9a-fA-F]{8}(-?[0-9a-fA-F]{4}){3}-?[0-9a-fA-F]{12}|[0-9a-fA-F]{16,}")
 
 
+def name_stem(name: str | None) -> str:
+    """``name`` with no extension, "" when it names nothing to the user (none, or a storage key "-….mp3")."""
+    name = " ".join((name or "").split())
+    stem = name.rsplit(".", 1)[0] if "." in name else name
+    return "" if _BARE_ID.fullmatch(stem) else stem
+
+
 def file_name(name: str | None, connector: str, kind: str, ext: str, nth: int | None) -> str:
     """The resource's own name with the extension its bytes have, else
     ``<Connector> <kind> <date>.<ext>`` (``nth`` tells several of one answer apart)."""
-    name = " ".join((name or "").split())
-    stem = name.rsplit(".", 1)[0] if "." in name else name
-    if _BARE_ID.fullmatch(stem):  # a storage key ("-….mp3") names nothing to the user
-        stem = ""
+    stem = name_stem(name)
     if not stem:
         day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         stem = " ".join(p for p in (" ".join((connector or "").split())[:60], kind, day) if p)

@@ -6,7 +6,8 @@ Public since 2026-12-11, when Meta approved the app's Pages permissions (App
 Review round 1).
 
 A post is text with optional media: several photos (``/photos`` unpublished,
-then ``/feed`` with ``attached_media``) or one video; a reel is one video.
+then ``/feed`` with ``attached_media``) or one video; a reel is one video. A
+video's (a reel's too) cover is the ``thumbnail_media_id`` setting's picture.
 63,206 characters (Facebook's post length limit). Later parts and the first
 comment go out as comments under part 1 (``thread_mode="comment"``). Facebook
 is the first network that edits a live post's text (``edit_published``).
@@ -126,12 +127,14 @@ class FacebookProvider(NetworkProvider):
         # Imported at call time: tests patch the connector by string.
         from app.services.connectors.facebook_publish import publish_to_facebook
 
-        post_type = self.delivery_settings(db, req).post_type if req.is_root else "post"
+        settings = self.delivery_settings(db, req) if req.is_root else None
         return await publish_to_facebook(
             db=db, user_id=req.user_id, text=req.text, connection_id=req.connection_id,
             post_id=req.post_id if req.is_first else None,
             reply_to_id=req.reply_to,
-            post_type=post_type,
+            post_type=settings.post_type if settings is not None else "post",
+            # Part 1's video alone takes the cover; the connector ignores it on a post with none.
+            cover_media_id=settings.thumbnail_media_id if settings is not None else None,
             **req.media_kwargs(),
             **req.prepare_kwargs(),
         )

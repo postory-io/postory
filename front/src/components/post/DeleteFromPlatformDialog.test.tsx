@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders as render, screen, userEvent, waitFor, within } from "@/test/render";
 import * as service from "@/services/platformDeletions";
 import type { PlatformDelivery } from "@/services/platformDeletions";
+import { setReconnectHandler } from "@/components/connectors/reconnect";
 import { DeleteFromPlatformDialog } from "./DeleteFromPlatformDialog";
 
 vi.mock("@/services/platformDeletions", async (importOriginal) => {
@@ -45,6 +46,21 @@ describe("DeleteFromPlatformDialog", () => {
     await waitFor(() => expect(service.deleteFromPlatform).toHaveBeenCalledWith("p1", ["dx"]));
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(onDeleted).toHaveBeenCalledTimes(1);
+  });
+
+  it("reconnects the very account that must be reconnected first, and closes", async () => {
+    vi.mocked(service.getPlatformDeletions).mockResolvedValue([x, { ...threads, capability: "needs_reconnect" }]);
+    const opened = vi.fn();
+    setReconnectHandler(opened);
+    const onOpenChange = vi.fn();
+    render(<DeleteFromPlatformDialog postId="p1" open onOpenChange={onOpenChange} />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Reconnect" }));
+
+    expect(opened).toHaveBeenCalledWith(expect.objectContaining({ tile: "threads", connectionId: "ct" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(service.deleteFromPlatform).not.toHaveBeenCalled();
+    setReconnectHandler(null);
   });
 
   it("keeps the dialog open with the reason when a part fails", async () => {

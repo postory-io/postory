@@ -14,10 +14,12 @@ from app.api.routes.v1._common import (
     BUY_URL,
     CREDITS_OUTLOOK,
     HELD_FOR_CREDITS,
+    PLAN_ENDING,
     Answer,
     SoldBuyUrl,
     SoldHeld,
     SoldOutlook,
+    SoldPlanEnding,
     cursor_query,
     limit_query,
     op,
@@ -40,12 +42,16 @@ class DeliveriesAnswer(Answer):
     drafts_outside_range: Optional[bool] = Field(
         default=None, description="Only with `include=drafts` and a range: true when these accounts have more drafts "
         "on days outside it (`GET /drafts` lists them).")
+    drafts_not_queued: Optional[bool] = Field(
+        default=None, description="Only when `items` is empty and `include=drafts` was not asked: true when these "
+        "accounts have drafts that are not scheduled (`GET /drafts` lists them).")
     published: Optional[list[dict[str, Any]]] = None
     publish_now_failed: Optional[list[dict[str, Any]]] = None
     next_post_at: Optional[str] = Field(
         default=None, description="Only when the asked range is empty and not over: when the next queued post "
         "of the listed accounts goes out (ISO 8601).")
     credits_outlook: SoldOutlook = CREDITS_OUTLOOK
+    plan_ending: SoldPlanEnding = PLAN_ENDING
     held_for_credits: SoldHeld = HELD_FOR_CREDITS
     buy_url: SoldBuyUrl = BUY_URL
 

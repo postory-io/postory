@@ -125,6 +125,35 @@ def card(db: Session, row: VideoGeneration, state: Any, photo: Optional[ChatAtta
     }
 
 
+def take_entry(db: Session, row: VideoGeneration, state: dict, ts: float) -> dict:
+    """The chat's message for a new take started from a made video's Edit: a checked ``video_offer`` card of this row
+    (its ``offer_id`` the row's) at the chat's end — "making" with its progress, then the video in its place, or why it
+    was not made, with the same Generate and Edit."""
+    from app.services.sessions.image_offers import board_posts
+    from app.services.sessions.video_offers import OFFER_KEY
+    from app.services.videos import element_refs
+    from app.services.images import references as image_refs
+    from app.services.videos import references as video_refs
+
+    photos, clips = image_refs.stored(row.reference_photos), video_refs.stored(row.reference_videos)
+    audios = video_refs.stored(row.reference_audios)
+    session_post_id = (board_posts(state).get(row.post_id) or (None, None, None))[1] if row.post_id else None
+    item = {
+        "kind": "video_offer", "offer_id": str(row.offer_id), "session_post_id": session_post_id,
+        "video": {
+            **inputs(row, state), "session_post_id": session_post_id,
+            "reference_videos": registry.numbered(state, [r for r in row.reference_videos or [] if isinstance(r, dict)]),
+            "continue_video": next(iter(registry.numbered(state, [row.continue_ref] if row.continue_ref else [])), None),
+            "element_map": element_refs.among(db, row.user_id, photos, clips, audios),
+            "replace_media_id": str(row.replace_media_id) if row.replace_media_id else None,
+            "confirm": True, "sent_prompt": row.sent_prompt or row.prompt,
+            "skill_ids": [str(s["id"]) for s in row.skills or [] if isinstance(s, dict) and s.get("id")],
+            "generation": generation(row),
+        },
+    }
+    return {"ts": ts, "cards": [item], "outside": True, "id": f"{OFFER_KEY}{row.offer_id}"}
+
+
 def outside_entry(db: Session, row: VideoGeneration, photo: ChatAttachment, state: dict, entry_: dict) -> dict:
     """The cards-log entry of a finished video: a message of its own (``outside``, ``id``)."""
     after = {**state, registry.REGISTRY_KEY: [*registry.registry(state), entry_]}
@@ -142,4 +171,4 @@ def outside_entry(db: Session, row: VideoGeneration, photo: ChatAttachment, stat
 
 
 __all__ = ["AI_VIDEO", "MESSAGE_PREFIX", "card", "entry", "finished", "frame", "generation", "inputs",
-           "logged_ids", "offered_ids", "outside_entry"]
+           "logged_ids", "offered_ids", "outside_entry", "take_entry"]

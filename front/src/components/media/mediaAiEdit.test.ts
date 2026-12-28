@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import type { AiVideoModels } from "@/services/aiVideos"
 
-import { referencePickRefusal, referenceRefusal } from "./mediaAiEdit"
+import { promptWithSkills, referencePickRefusal, referenceRefusal } from "./mediaAiEdit"
 
 const intl = createIntl({ locale: "en", messages: {} })
 
@@ -32,5 +32,12 @@ describe("references", () => {
       .toBe("Together the reference videos run over 15 s. Pick a shorter one.")
     expect(referencePickRefusal({ ...next, id: "v1" }, seedance, intl, held, [])).toBe("This video is already added.")
     expect(referencePickRefusal({ id: "a", media_type: "audio" }, seedance, intl, held, [])).toBe("Pick a video.")
+  })
+})
+
+describe("promptWithSkills", () => {
+  it("adds the user's own skills not typed already, never the router's", () => {
+    expect(promptWithSkills("/noir a cat", [{ slug: "noir" }, { slug: "slow", auto: false }, { slug: "x", auto: true }])).toBe("/slow /noir a cat")
+    expect(promptWithSkills("a cat", null)).toBe("a cat")
   })
 })

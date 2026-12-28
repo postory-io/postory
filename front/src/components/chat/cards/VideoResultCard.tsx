@@ -2,7 +2,7 @@
 
 import { usePlanGate } from "@/components/billing/plans/usePlanGate";
 import { VideoPlayer } from "@/components/ui/video-player";
-import { Brush, Clapperboard, Download, FastForward, Film, ImagePlus, Info, Loader2, Maximize2, Pencil, RefreshCw, Trash2, VideoOff } from "lucide-react";
+import { Brush, Clapperboard, Download, FastForward, Film, ImagePlus, Info, Maximize2, Pencil, RefreshCw, Trash2, VideoOff } from "lucide-react";
 import { MdOutlineEditCalendar, RiHdLine } from "@/components/ui/reactIconsSubset";
 import { useRef, useState } from "react";
 import { useIntl, type IntlShape } from "react-intl";
@@ -31,6 +31,7 @@ import { videoMakingProps, VideoProgress, videoName, videoPhoto, type VideoCardA
 import { cardLimits, showNewest, UPSCALE_LINE, useVideoCardRun, videoRunning } from "./videoCardRun";
 import { changeVideoFill, realPersonFill, regenerateVideoFill, videoWritePostFill } from "./videoCardFills";
 import { DeleteEverywhereDialog } from "./DeleteEverywhereDialog";
+import { newTakeOf, VideoNewTake } from "./VideoNewTake";
 import { VideoViewerDialog } from "./VideoViewerDialog";
 import { mediaSpecs } from "./mediaSpecs";
 import { VIDEO_STAGE_CLASS, videoStageStyle } from "./videoCardSize";
@@ -54,7 +55,6 @@ export function VideoResultCard({ card, disabled = false, actions }: VideoResult
   const [deleting, setDeleting] = useState(false);
   const [painted, setPainted] = useState(false);
   const [viewing, setViewing] = useState(false);
-  const [editing, setEditing] = useState(false);
   const [deletingEverywhere, setDeletingEverywhere] = useState(false);
   const [upscaling, setUpscaling] = useState(false);
   // Recreate in 1080p's run: its card goes to the chat's end (the server writes it, the reload shows it, scrolled
@@ -141,14 +141,9 @@ export function VideoResultCard({ card, disabled = false, actions }: VideoResult
   };
   const detailsLabel = formatMessage({ id: "ai_video.chat.details", defaultMessage: "Video details" });
   // An edit of the user's own clips, a 1080p copy or a changed clip has no model and no prompt to set again: no Edit.
-  const edit = actions?.edit && !isVideoEdit(video.model) && !isVideoUpscale(video.model, catalogue) && !isVideoChange(video.model, catalogue) ? async () => {
-    setEditing(true);
-    try {
-      await actions.edit?.(video, catalogue);
-    } finally {
-      setEditing(false);
-    }
-  } : undefined;
+  const edit = actions?.edit && !isVideoEdit(video.model) && !isVideoUpscale(video.model, catalogue) && !isVideoChange(video.model, catalogue)
+    ? () => actions.edit?.(video) : undefined;
+  const take = edit && photo && actions?.editing === photo.id ? newTakeOf(video, catalogue, intl) : null;
   const downloadLabel = formatMessage({ id: "ai_video.chat.download", defaultMessage: "Download" });
   // Below 1080p: Recreate in 1080p — a new video in this chat, this one kept.
   const upscaleLabel = formatMessage({ id: "ai_video.upscale.title", defaultMessage: "Recreate in 1080p" });
@@ -210,8 +205,8 @@ export function VideoResultCard({ card, disabled = false, actions }: VideoResult
               <AddToPostMenu photo={photo} placedOn={video.placedOn.map((place) => place.sessionPostId)} className={MEDIA_RAIL_BUTTON} iconOnly />
             ))}
             {edit && (
-              <MediaRailButton label={formatMessage({ id: "ai_video.chat.edit", defaultMessage: "Edit" })} testId="video-result-edit" disabled={disabled || editing} onClick={() => void edit()}>
-                {editing ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Pencil className="size-4" aria-hidden />}
+              <MediaRailButton label={formatMessage({ id: "ai_video.chat.edit", defaultMessage: "Edit" })} testId="video-result-edit" disabled={disabled} onClick={edit}>
+                <Pencil className="size-4" aria-hidden />
               </MediaRailButton>
             )}
             {/* The clip large, with everything it can do (the card keeps only the main icons; Save frame,
@@ -291,6 +286,12 @@ export function VideoResultCard({ card, disabled = false, actions }: VideoResult
         </span>
       )}
       <MediaWhere testId="video-result-where">{where}</MediaWhere>
+      {take && actions && (
+        <VideoNewTake
+          key={photo?.id} made={video} take={take} catalogue={catalogue} disabled={disabled}
+          actions={{ ...actions, closeEdit: () => { actions.closeEdit?.(); setTimeout(() => resultRef.current?.focus({ preventScroll: true }), 0); } }}
+        />
+      )}
       {nextStep && (
         // A part of a video in parts: the next part, or the join after the last, asked in
         // the composer — the agent makes it with the same hero, place and voice.

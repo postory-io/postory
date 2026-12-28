@@ -23,7 +23,8 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal, Optional, Union
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, WithJsonSchema, field_validator, model_validator
+from pydantic import (BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, WithJsonSchema, field_validator,
+                      model_validator)
 
 from app.agents.graph.agent_v2.edition_kinds import NOT_OFFERED
 from app.services.backdrops.presets import AS_BACKGROUND as _AS_BACKGROUND, NAMES as _BACKDROPS
@@ -34,10 +35,21 @@ MAX_MESSAGE_CHARS = 600
 MAX_POSTS = 10
 
 Ref = str
+
+
+def _video_number(v: object) -> object:
+    """``"2"`` as 2, none as 0, ``"$N"`` as it is."""
+    if v is None or v == "":
+        return 0
+    v = v.strip() if isinstance(v, str) else v
+    return int(v) if isinstance(v, str) and v.isdigit() else v
+
+
 #: A chat video's number. Served as a string: a library video's file id stands there too, and is the number of the
 #: chat's Video N by the time the batch is read (``library_videos``).
-VideoNumber = Annotated[int, BeforeValidator(lambda v: 0 if v is None or v == "" else v),
-                        WithJsonSchema({"type": "string"})]
+#: ``"$N"`` stands there too: the video a library save_file action N of the same call saves, a number once it ran.
+VideoNumber = Annotated[Union[int, Annotated[str, StringConstraints(pattern=r"^\$\d{1,2}$")]],
+                        BeforeValidator(_video_number), WithJsonSchema({"type": "string"})]
 #: A field holding the user's own text, not the agent's words for it.
 QUOTE = "exactly as the user gives it"
 FROM_SKILL = "A skill sets the shape, the user didn't."
@@ -124,7 +136,7 @@ class CreateAction(_Action):
     thread_parts: Optional[int] = Field(default=None, description="A thread: its part count (0 = writer picks).")
     single_post: bool = Field(default=False, description="They ask for one post, no thread ('as one single "
                               "post', 'no thread anywhere'; 'a post about X' is not this).")
-    per_network: bool = Field(default=False, description="They ask for a different text per network.")
+    per_network: bool = Field(default=False, description="A text written for each network.")
     slides: Optional[int] = Field(default=None, description="A carousel: slides per post.")
     slide_media: Literal["draw", "photos", "text"] = Field(default="draw", description="draw: an AI image each"
                                                            + sold(", paid") + " (slides made from a photo they sent: image.from_photos); "
@@ -271,11 +283,11 @@ class Setting(BaseModel):
     model_config = ConfigDict(extra="ignore")
     key: str = Field(description="The setting's key as \"Network settings\" lists it for that network "
                      "(community_id, reply_settings, privacy_status, ...).")
-    value: str = Field(description="JSON: true, 3, \"following\", \"https://x.com/i/communities/123\"; a YouTube "
+    value: str = Field(description="JSON: true, 3, \"following\", \"https://x.com/i/communities/123\"; a video's "
                        "cover (thumbnail_media_id): a library file_id or the post's own media_id from get_post_setup "
                        "as a JSON string; a Pinterest board/Discord channel: its id, or name on a post made here; "
                        "null clears.")
-    photo: int = Field(default=0, description="A YouTube cover from a chat photo: its number (value then empty).")
+    photo: int = Field(default=0, description="A video's cover from a chat photo: its number (value then empty).")
     shortened: bool = Field(default=False, description="value is the user's own title cut to the network's limit.")
     network: str = ""
     accounts: list[str] = Field(default_factory=list, description="Account ids, only when the user named "
@@ -484,7 +496,8 @@ class EditPart(BaseModel):
 
 class VideoAction(_Action):
     """An AI video they ask for, chat photos its frames. Its own line says if it started, waits or
-    was refused: never say it is being made. Video N: its number ("2") or a library video's file_id."""
+    was refused: never say it is being made. Video N: its number ("2"), a library video's file_id, or
+    "$N": what save_file action N saves."""
 
     kind: Literal["video"]
     prompt: str = Field(default="", description="What happens; empty with a photo alone.")
@@ -513,7 +526,7 @@ class VideoAction(_Action):
     reference_photos: list[int] = Field(default_factory=list, description="Photos of what is in it (a logo), not frames.")
     reference_images: list[int] = Field(default_factory=list, description="Or what image or frame_at actions N make.")
     reference_videos: list[VideoNumber] = Field(
-        default_factory=list, description="Video N clips whose motion, camera or style it follows; "
+        default_factory=list, description="Video N clips it copies or follows (shots, motion, sound, style); "
         "not the one remade.")
     audio: list[str] = Field(default_factory=list, description="Its sound: Audio N numbers (\"7\"), "
                              "library audio ids, or \"$N\": what audio or save_file action N makes; empty: this message's audio.")
@@ -644,7 +657,8 @@ class LibraryAction(_Action):
     kind: Literal["library"]
     op: Literal["save_folder", "delete_folder", "update_files", "settings", "save_photos", "save_file", "delete_files"]
     folder: str = Field(default="", description="A folder id: renamed, deleted, or where files go.")
-    name: str = ""
+    name: str = Field(default="", description="save_file: a name that says what the file is (the title it was "
+                      "made under); a name the service gave the file stays.")
     parent: str = Field(default="", description="save_folder: the folder it goes in; empty: top level.")
     files: list[str] = Field(default_factory=list, description="update_files: file ids; save_file: refs "
                              "(1a2b3c4d:2).")
@@ -880,6 +894,18 @@ ACTION_KINDS = tuple(kind for kind in ("create", "edit", "thread", "schedule", "
                 "label", "set", "notifications", "renewal", "support", "audio", "backdrop") if kind not in NOT_OFFERED)
 
 
+def with_kinds(actions: Any) -> Any:
+    """A raw batch, an action with a ``brief`` (no other kind's field) and no ``kind`` said to be the create it is:
+    refused, it cost a model call and one of the turn's two refused rounds."""
+    if not isinstance(actions, list):
+        return actions
+    return [{**a, "kind": "create"} if isinstance(a, dict) and a.get("brief") and not a.get("kind") else a for a in actions]
+
+
+#: What an action whose ``kind`` is missing or unknown is refused with.
+NO_KIND_HINT = f"Give this action its `kind`, one of: {', '.join(ACTION_KINDS)}."
+
+
 class Batch(BaseModel):
     model_config = ConfigDict(extra="ignore")
     actions: list[Action] = Field(min_length=1, max_length=MAX_ACTIONS)
@@ -932,4 +958,4 @@ __all__ = ["ACTION_KINDS", "Action", "AudioAction", "AutoPlugAction", "BackdropA
            "MANAGE_POSTS", "MAX_ACTIONS",
            "MediaAction", "MAX_MESSAGE_CHARS", "MAX_POSTS", "NotificationsAction", "PostingTimesAction", "PublishedAction", "RenewalAction", "RepeatAction",
            "ShareAction", "SlotAsk", "SupportAction", "VideoAction",
-           "batch_schema"]
+           "NO_KIND_HINT", "batch_schema", "with_kinds"]

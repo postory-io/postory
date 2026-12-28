@@ -83,9 +83,13 @@ def resolve_destination_account(state: Any, redone: Sequence[str] = (), plan: An
     are on (:func:`_kept_versions`, else :func:`kept_account`). Accounts the user named (:func:`requested_accounts`) win, per network."""
     state[TURN_DESTINATION_ACCOUNT_KEY] = None
     state[OWN_PICKS_KEY] = None
-    if field_of(state, "connection_ids"):
-        return None  # the caller's accounts are the chat's for this turn, whatever the words name
     destination = turn_destination(state)
+    if field_of(state, "connection_ids"):
+        # The caller's accounts are the chat's for this turn, whatever the words name; a create
+        # naming some of their networks (``generation_rules`` keeps only those) goes to the accounts there.
+        given = {canonical_platform(a[1]) for a in _chat_accounts(state)}
+        if not destination or not {destination, *(state.get(TURN_ALSO_KEY) or [])} <= given:
+            return None
     ids = {str(i) for i in redone or [] if i}
     targets = [p for p in state.get("posts") or [] if isinstance(p, Mapping) and str(p.get("id")) in ids]
     networks = [destination, *(state.get(TURN_ALSO_KEY) or [])] if destination else []
@@ -435,6 +439,8 @@ def several_networks(state: Any, networks: list, named: Optional[Mapping] = None
                           "handles": list(unknown[network]), "chat_ids": []})
             continue
         pick = account_pick(state, network)
+        if pick is not None and pick["status"] == SEVERAL and len(networks) > 1:
+            pick = preferred_account(state, network) or pick
         if pick is None and chat and network == main:  # every chat account is on it: the chat's main one
             pick = {"status": MAIN, "id": chat[0][0], "platform": network,
                     "chat_ids": [a[0] for a in chat if canonical_platform(a[1]) == network]}
@@ -447,6 +453,55 @@ def several_networks(state: Any, networks: list, named: Optional[Mapping] = None
     if first["platform"]:  # a post on no network's account is still written for the network named
         state[TURN_DESTINATION_KEY] = first["platform"]
     return first
+
+
+def preferred_account(state: Any, network: str) -> Optional[dict]:
+    """One post for several networks ("for all my socials") on a network where the user has several
+    accounts: their default account if it is there, else the one their latest scheduled post there went to, else
+    the first — one ``PICKED`` pick naming the others (``passed``), so no network is left out silently. A post for
+    that network alone keeps asking which (``SEVERAL``): a personal and a brand account are never picked between
+    unasked."""
+    connected = [a for a in connected_accounts(state) if canonical_platform(a.get("platform")) == network]
+    if len(connected) < 2:
+        return None
+    chosen = usual_account(state.get("_user_id"), [str(a["id"]) for a in connected])
+    account = next((a for a in connected if str(a["id"]) == chosen), connected[0])
+    context = _load_context(state, account["id"])
+    return {"status": PICKED, "id": account["id"], "username": account.get("username"), "platform": network,
+            "text_limit": context.get("text_limit"), "context": context, "chat_ids": [account["id"]],
+            "passed": [a.get("username") or "" for a in connected if a is not account]}
+
+
+def usual_account(user_id: Any, ids: Sequence[str]) -> Optional[str]:
+    """Of the user's accounts ``ids`` (one network's), their default one, else the one their latest scheduled post
+    went to; None when neither (or the read fails)."""
+    from uuid import UUID
+
+    from sqlalchemy import select
+
+    from app.database import SessionLocal
+    from app.models.scheduled_post import ScheduledPost
+    from app.models.user import User
+
+    try:
+        uid = UUID(str(user_id))
+    except (TypeError, ValueError):
+        return None
+    db = SessionLocal()
+    try:
+        default = str(getattr(db.get(User, uid), "mcp_default_connection_id", None) or "")
+        if default in ids:
+            return default
+        latest = db.execute(
+            select(ScheduledPost.social_connection_id)
+            .where(ScheduledPost.user_id == uid, ScheduledPost.social_connection_id.in_([UUID(i) for i in ids]))
+            .order_by(ScheduledPost.scheduled_at.desc()).limit(1)).scalar()
+        return str(latest) if latest else None
+    except Exception:
+        logger.exception("[GRAPH] usual account read failed")
+        return None
+    finally:
+        db.close()
 
 
 def account_pick(state: Any, destination: Optional[str]) -> Optional[dict]:
@@ -595,10 +650,14 @@ def _pick_notes(state: Any, pick: dict, created: int, scheduled: bool) -> list[s
     if pick["status"] == UNKNOWN:
         return [_unknown_line(state, pick, "the posts are" if created > 1 else "the post is", "on no account yet")]
     if pick["status"] == SEVERAL:
-        handles = ", ".join(h for h in (_handle(x, pick.get("platform")) for x in pick.get("handles") or []) if h)
+        known = [h for h in (_handle(x, pick.get("platform")) for x in pick.get("handles") or []) if h]
+        handles = ", ".join(dict.fromkeys(known))  # two accounts of one name: said once, and no name tells them apart
         if _schedule_planned(state):  # placement says the kept time and what to do
             return [f"You have {len(pick.get('handles') or [])} {network} accounts ({handles}), so {them} "
                     f"{'are' if created > 1 else 'is'} on no account yet."]
+        if len(set(known)) < len(known):
+            return [f"You have {len(known)} {network} accounts ({handles}), so {them} {'are' if created > 1 else 'is'} "
+                    "on no account yet — pick one in Edit & Schedule on the post's card."]
         return [
             f"You have {len(pick.get('handles') or [])} {network} accounts ({handles}), so {them} "
             f"{'are' if created > 1 else 'is'} on no account yet — pick one in Edit & Schedule on the post's card, or "
@@ -633,16 +692,26 @@ def _several_notes(state: Any, pick: dict, created: int, scheduled: bool = False
     going = [p for p in (pick, *pick["also"]) if p["status"] in (MAIN, PICKED) and p.get("id")]
     lines = []
     if going:
+        known = {str(a.get("id")): a.get("username") for a in connected_accounts(state)}
+
         def place(p: dict) -> str:
-            handle = _handle(p.get("username") or (state.get("social_connection_username")
-                                                   if p["status"] == MAIN else None), p["platform"])
-            return f"{network_name(p['platform'])} {handle}".strip()
+            own = p.get("username") or (state.get("social_connection_username") if p["status"] == MAIN else None)
+            # Every account of the network it goes to: two X accounts ticked in "Write for" are both named.
+            names = list(dict.fromkeys(
+                [own, *(known.get(str(i)) for i in p.get("chat_ids") or [] if str(i) != str(p.get("id")))]))
+            handles = [h for h in (_handle(n, p["platform"]) for n in names if n) if h]
+            listed = handles[0] if len(handles) == 1 else ", ".join(handles[:-1]) + " and " + handles[-1] if handles else ""
+            return f"{network_name(p['platform'])} {listed}".strip()
         names = [place(p) for p in going]
         listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
-        versions = ": one post, with its own version for each network that needs one" if len(
-            {p["platform"] for p in going}) > 1 else ""  # two accounts of one network: no "network"
-        lines.append(f"Written for {listed}, as you asked{versions}" + ("." if scheduled else f" — when you schedule, "
+        lines.append(f"Written for {listed}" + ("." if scheduled else f" — when you schedule, "
                      f"{'they go' if created > 1 else 'it goes'} {'to each' if len(going) > 1 else 'there'}."))
+        for p in going:  # a network with several accounts: the one taken, and how to add the others
+            if p.get("passed"):
+                others = ", ".join(h for h in (_handle(x, p["platform"]) for x in p["passed"]) if h)
+                lines.append(f"On {network_name(p['platform'])} the post is for {_handle(p.get('username'), p['platform'])}"
+                             f" (not published yet); you also have {others}: say \"also on {others.split(', ')[0]}\" to "
+                             "add it.")
     # Every network with no account is one line (three networks were three near-identical paragraphs).
     missing = list(dict.fromkeys(network_name(p["platform"]) for p in (pick, *pick["also"]) if p["status"] == NONE))
     for p in (pick, *pick["also"]):

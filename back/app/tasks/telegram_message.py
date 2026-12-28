@@ -28,8 +28,8 @@ from app.tasks import telegram_sale as sale
 from app.utils.posts_list_url import posts_list_path
 
 
-#: Types Telegram never carries: an operator's money alert goes by email
-#: (``tasks/admin_alerts``) and stays in the in-app bell.
+#: Types Telegram never carries: an operator's money alert stays in the
+#: in-app bell.
 NOT_PUSHED = frozenset({"admin_billing_alert"})
 
 # Visual prefix per notification type. Keeps the Telegram message scannable in

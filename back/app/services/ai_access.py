@@ -87,6 +87,14 @@ def media_standin() -> Optional[str]:
     return settings.ai_media_base_url.rstrip("/")
 
 
+def media_headers() -> dict[str, str]:
+    """What tells the stand-in that a person on the site asked for this picture or video: it makes theirs at the
+    provider, for real. Empty with no stand-in, for a test and for anything unknown."""
+    from app.request_context import by_person_var
+
+    return {"X-Postory-Person": "1"} if media_standin() and by_person_var.get() else {}
+
+
 def openrouter() -> Optional[Access]:
     return _access(settings.openrouter_api_key, settings.openrouter_base_url.rstrip("/"), "/v1")
 
@@ -257,4 +265,4 @@ def renew(db: Session, *, now: bool = False) -> None:
         logger.error("The Postory Cloud AI pass could not be renewed", exc_info=True)
 
 
-__all__ = ["Access", "cloud_file", "cloud_files", "drop", "exa", "fal", "media_standin", "openrouter", "openrouter_media", "prices", "renew", "through_cloud"]
+__all__ = ["Access", "cloud_file", "cloud_files", "drop", "exa", "fal", "media_headers", "media_standin", "openrouter", "openrouter_media", "prices", "renew", "through_cloud"]

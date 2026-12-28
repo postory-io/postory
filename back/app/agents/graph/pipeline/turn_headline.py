@@ -127,6 +127,8 @@ def edit_done(state: Any, ops: Iterable, results: list[dict]) -> list[dict]:
 def thread_done(state: Any, operations: Iterable, ok_by_post: dict, failed: int) -> list[dict]:
     """What a thread turn did, per thread: its ops' actions when every op applied
     (else only that it changed)."""
+    from app.services.networks.base import duration_label
+
     ops = [op for op in operations if op.post_id in ok_by_post]
     done = []
     for post_id in ok_by_post:
@@ -142,9 +144,9 @@ def thread_done(state: Any, operations: Iterable, ok_by_post: dict, failed: int)
                          else f"rewrote parts {', '.join(map(str, edited))}")
         for op in mine:
             if op.action == "add" and op.delay_seconds:
-                parts.append(f"new part waits {op.delay_seconds}s after the previous part")
+                parts.append(f"new part waits {duration_label(op.delay_seconds)} after the previous part")
             elif op.action == "delay":
-                parts.append(f"part {op.index} waits {op.delay_seconds}s after the previous part"
+                parts.append(f"part {op.index} waits {duration_label(op.delay_seconds)} after the previous part"
                              if op.delay_seconds else f"cleared part {op.index}'s wait")
         if removed:
             parts.append("removed a part" if removed == 1 else f"removed {removed} parts")

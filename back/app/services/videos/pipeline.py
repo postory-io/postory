@@ -60,7 +60,7 @@ from sqlalchemy.orm import Session
 from app.edition import CLOUD
 from app.models.user import User
 from app.models.video_generation import VIDEO_OPEN_STATUSES, VideoGeneration
-from app.services.llm import local_ai
+from app.services.llm import key_reserve, local_ai
 from app.services.plan_limits.generation_holds import VIDEO_STALE_AFTER
 from app.services.videos import encode, generate, jobs, store, subscription
 from app.services.videos.generate import VideoFailure
@@ -167,6 +167,10 @@ def run_submit(db: Session, generation_id, post_text: Optional[str] = None, auto
         from app.services.videos import edit
 
         return edit.run(db, generation_id)
+    tool = upscaler_of(row.model) or changer_of(row.model)
+    on_openrouter = tool.provider == "openrouter" if tool else not subscription.provider_of(row.model)
+    if on_openrouter and key_reserve.withheld(db, row.user_id):
+        return fail(db, generation_id, generate.PROVIDER_UNAVAILABLE)
     if upscaler_of(row.model) is not None:  # a finished clip recreated in 1080p (``videos.upscale``): no prompt
         from app.services.videos import upscale
 

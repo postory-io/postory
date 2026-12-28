@@ -162,6 +162,13 @@ export function ApiKeysPanel() {
   // server's cap counts the same way, `services/api_keys.create_key`).
   const workingKeys = data.keys.filter((key) => key.status === "active").length;
 
+  // Sent by their own copy (`CloudLinkPanel`): the copy refuses any other key, so its card comes first.
+  // Read here, not in a hook: this renders only in the browser, after the keys load.
+  const fromCopy = new URLSearchParams(window.location.search).get("utm_source") === "self_hosted";
+  const ownCopyCard = data.copies_offered && (
+    <OwnCopyKeyCard busy={creating} disabled={workingKeys >= data.max_keys} onCreate={(name) => void handleCreate(name, [], "copy_key")} />
+  );
+
   return (
     <div className="flex flex-col gap-6 pt-0" data-testid="api-keys-panel">
       {shown && (
@@ -173,15 +180,14 @@ export function ApiKeysPanel() {
           docsHref={API_DOCS_QUICKSTART}
         />
       )}
+      {fromCopy && ownCopyCard}
       <ApiKeyCreateCard
         busy={creating}
         disabled={workingKeys >= data.max_keys}
         onCreate={handleCreate}
         scopesHref={API_DOCS_SCOPES}
       />
-      {data.copies_offered && (
-        <OwnCopyKeyCard busy={creating} disabled={workingKeys >= data.max_keys} onCreate={(name) => void handleCreate(name, [], "copy_key")} />
-      )}
+      {!fromCopy && ownCopyCard}
       <ApiKeyUsageCard serverUrl={data.server_url} />
       {data.keys.length === 0 ? (
         <p className="text-sm text-muted-foreground" data-testid="api-keys-empty">

@@ -36,6 +36,7 @@ PACE_CODES = ("posting_too_often", "daily_post_limit", "replying_too_often", "re
 NO_ACCOUNT_CHOICE = {
     "get_post_stats", "get_post_media", "get_platform_rules", "list_scheduled", "get_connect_link",
     "search_posts", "search_replies", "search_replies_by_parent", "list_posts", "list_replies",
+    "list_tool_connectors",  # its connection_id is a tool connector's, not a social account's
 }
 
 

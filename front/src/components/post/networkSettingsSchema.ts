@@ -41,6 +41,14 @@ export interface SettingField {
   remembered: boolean
 }
 
+/**
+ * The cover of a network whose every post is a video (YouTube): it needs nothing else of the post, so a photo
+ * beside the video is its cover. A cover that `requires` a video or a reel (Instagram, Telegram…) sits on a
+ * network whose photos are posts of their own.
+ */
+export const isVideoOnlyCover = (field: Pick<SettingField, "widget" | "requires">) =>
+  field.widget === "cover" && !field.requires.length
+
 interface JsonSchemaProperty {
   type?: string
   enum?: string[]
@@ -66,6 +74,8 @@ export interface SettingsContext {
   hasMedia: boolean
   /** What an unset post type goes out as (`postTypeFor`): a field that needs one type reads it. */
   postType?: string
+  /** Part 1 holds a video: a video's own setting (its cover, `requires` "video") shows only then. */
+  hasVideo?: boolean
   /** The account's last choices are still being read: a field that takes them is not missing yet. */
   lastPending?: boolean
 }
@@ -201,7 +211,8 @@ export function fieldValue(field: SettingField, values: Record<string, unknown>)
 /**
  * Whether `field` shows, and the post-level requirement codes that keep it off.
  * A requirement naming another field (`community_id`) or a value of one
- * (`reply_gate=custom`) hides the field until it holds.
+ * (`reply_gate=custom`) hides the field until it holds; so does `video` until
+ * part 1 holds a video.
  */
 export function fieldState(
   field: SettingField,
@@ -218,6 +229,8 @@ export function fieldState(
     if (other) {
       const value = other.widget === "post_type" ? values[name] ?? context.postType ?? other.defaultValue : fieldValue(other, values)
       if (expected === undefined ? !value : !expected.split("|").includes(String(value))) hidden = true
+    } else if (requirement === "video") {
+      if (!context.hasVideo) hidden = true
     } else if ((requirement === "single_part" && context.isThread) || (requirement === "no_media" && context.hasMedia)) {
       blockedBy.push(requirement)
     }

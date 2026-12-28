@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useIntl } from "react-intl";
 import { Check, ExternalLink, Loader2 } from "lucide-react";
 
+import { PLATFORM_CONNECT_CONFIG } from "@/components/connectors/platformConnectConfig";
 import { Button } from "@/components/ui/button";
 import { PlatformAvatar } from "@/components/ui/platform-avatar";
 import {
@@ -22,6 +23,12 @@ const ROW_BUTTON = "h-11 sm:h-10";
 
 const CREATE_PAGE_URL = "https://www.facebook.com/pages/create";
 
+const LINK_OR_INSTAGRAM_LOGIN = {
+  id: "connectors.meta.empty.no_instagram_body",
+  defaultMessage:
+    "Link your Instagram professional account to a Facebook Page (in the Page's settings, Linked accounts), then try again. Or connect with Instagram login — no Page needed.",
+};
+
 interface MetaAccountPickerProps {
   network: MetaNetwork;
   candidates: MetaCandidate[];
@@ -31,8 +38,8 @@ interface MetaAccountPickerProps {
   onCancel: () => void;
   /** A fresh authorization for the same tile. */
   onRetry: () => void;
-  /** Instagram through its own login, which needs no Facebook Page. */
-  onUseInstagramLogin: () => void;
+  /** Instagram through its own login, which needs no Facebook Page; absent where it is not set up. */
+  onUseInstagramLogin?: () => void;
 }
 
 /**
@@ -199,11 +206,11 @@ function MetaPickerEmpty({
   busy: boolean;
   onCancel: () => void;
   onRetry: () => void;
-  onUseInstagramLogin: () => void;
+  onUseInstagramLogin?: () => void;
 }) {
   const intl = useIntl();
   const tryAgain = (
-    <Button className={ROW_BUTTON} variant={reason === "no_instagram_linked" ? "outline" : "default"} onClick={onRetry} disabled={busy}>
+    <Button className={ROW_BUTTON} variant={reason === "no_instagram_linked" && onUseInstagramLogin ? "outline" : "default"} onClick={onRetry} disabled={busy}>
       {intl.formatMessage({ id: "connectors.meta.try_again", defaultMessage: "Try again" })}
     </Button>
   );
@@ -227,11 +234,7 @@ function MetaPickerEmpty({
                 defaultMessage: "Create one or ask its admin for access, then try again.",
               })
             : reason === "no_instagram_linked"
-              ? intl.formatMessage({
-                  id: "connectors.meta.empty.no_instagram_body",
-                  defaultMessage:
-                    "Link your Instagram professional account to a Facebook Page (in the Page's settings, Linked accounts), then try again. Or connect with Instagram login — no Page needed.",
-                })
+              ? intl.formatMessage(onUseInstagramLogin ? LINK_OR_INSTAGRAM_LOGIN : PLATFORM_CONNECT_CONFIG.instagram.hint!)
               : intl.formatMessage({
                   id: "connectors.meta.empty.none_body",
                   defaultMessage: "Meta shared no account with Postory. Try again and keep every account selected.",
@@ -251,7 +254,7 @@ function MetaPickerEmpty({
           </Button>
         )}
         {tryAgain}
-        {reason === "no_instagram_linked" && (
+        {reason === "no_instagram_linked" && onUseInstagramLogin && (
           <Button className={ROW_BUTTON} onClick={onUseInstagramLogin} disabled={busy}>
             {intl.formatMessage({ id: "connectors.meta.empty.use_instagram_login", defaultMessage: "Use Instagram login" })}
           </Button>

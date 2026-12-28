@@ -253,10 +253,24 @@ export function heldReservation(error: unknown): string | undefined {
 }
 
 /**
+ * The bucket no longer knows a resumable upload (404). The same file picked twice, in two
+ * tabs or two parts of a thread, shares one reservation: the other pick finished it, or
+ * canceled it. Sending the part again never helps; the confirm tells which.
+ */
+class UploadOver extends Error {
+  constructor(readonly failure: Error, readonly part: number, readonly tries: number) {
+    super(failure.message, { cause: failure })
+    this.name = "UploadOver"
+  }
+}
+const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404
+
+/**
  * Direct upload: no draft is needed, and confirmation makes the file reusable.
  * The file's MD5 goes first (and the picked file's, when compression changed
  * it): a file already in the library answers at once as that file
- * (`duplicate`), and its bytes are never sent.
+ * (`duplicate`), and its bytes are never sent. A resumable upload whose
+ * reservation another pick of the file canceled starts again, once.
  */
 export async function uploadLibraryFile(
   file: File, onProgress?: (percent: number) => void, folderId?: string | null, signal?: AbortSignal, keepInLibrary = true,
@@ -268,18 +282,48 @@ export async function uploadLibraryFile(
   const contentMd5 = await fileMd5(processed, signal)
   const original = processed === file ? {} : { original_md5: await fileMd5(file, signal), original_size: file.size }
   signal?.throwIfAborted()
-  const upload = await apiRequest<components["schemas"]["LibraryUploadResponse"] & { multipart?: boolean }>("/api/media-library/upload", {
+  const reserve = () => apiRequest<components["schemas"]["LibraryUploadResponse"] & { multipart?: boolean }>("/api/media-library/upload", {
     method: "POST",
     body: {
       file_name: processed.name, mime_type: processed.type, file_size: processed.size, folder_id: folderId,
       content_md5: contentMd5, ...original, ...(!keepInLibrary && { keep_in_library: false, ...(source && { source }) }), ...(processed.size > 16 * 1024 * 1024 && { resumable: true }),
     },
   })
+  const confirm = (assetId: string) => apiRequest<MediaAsset>(`/api/media-library/${assetId}/confirm`, { method: "POST" })
+  let upload = await reserve()
   if (upload.duplicate && upload.asset) return { ...upload.asset, duplicate: true } as MediaAsset
   try {
     signal?.throwIfAborted()
     if (upload.multipart) {
-      await sendUploadParts(upload.asset_id, processed, onProgress, signal)
+      const sendAndConfirm = async () => {
+        let over: unknown
+        await sendUploadParts(upload.asset_id, processed, onProgress, signal).catch((error) => {
+          if (!(error instanceof UploadOver) && !isNotFound(error)) throw error
+          over = error
+        })
+        signal?.throwIfAborted()
+        try {
+          return await confirm(upload.asset_id)
+        } catch (error) {
+          throw over instanceof UploadOver && !isNotFound(error) ? over : error
+        }
+      }
+      try {
+        return await sendAndConfirm().catch(async (error) => {
+          if (!isNotFound(error)) throw error
+          signal?.throwIfAborted()
+          upload = await reserve()
+          if (upload.duplicate && upload.asset) return { ...upload.asset, duplicate: true } as MediaAsset
+          return sendAndConfirm()
+        })
+      } catch (error) {
+        if (!(error instanceof UploadOver)) throw await confirmFailure(error, processed)
+        reportR2UploadFailure(error.failure, {
+          http_status: 404, mime_type: processed.type, file_size: processed.size, source: "media_library",
+          part: error.part, tries: error.tries,
+        })
+        throw error.failure
+      }
     } else {
       if (!upload.upload_url) throw new Error("Library upload started without an upload URL")
       await presignedPut({
@@ -290,7 +334,7 @@ export async function uploadLibraryFile(
       })
     }
     signal?.throwIfAborted()
-    return await apiRequest<MediaAsset>(`/api/media-library/${upload.asset_id}/confirm`, { method: "POST" })
+    return await confirm(upload.asset_id)
       .catch(async (error) => { throw await confirmFailure(error, processed) })
   } catch (error) {
     // Release the reservation when PUT/confirm failed; the hourly sweep is the
@@ -326,7 +370,7 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
  * Send a resumable upload's missing parts, `PART_CONCURRENCY` at a time. A part
  * that fails is retried with backoff (`PART_TRIES` in all); a 403 (its URL
  * expired) re-reads `/parts` for fresh URLs first, and a part the bucket already
- * holds counts as sent. Progress only grows. `signal` aborts every part in
+ * holds counts as sent; a 404 (the upload is over) is not retried (`UploadOver`). Progress only grows. `signal` aborts every part in
  * flight; one part failing for good stops the others and rejects with its error.
  */
 export async function sendUploadParts(assetId: string, file: File, onProgress?: (percent: number) => void, signal?: AbortSignal) {
@@ -375,6 +419,7 @@ export async function sendUploadParts(assetId: string, file: File, onProgress?: 
         inFlight.delete(number)
         // A changed file fails every try alike.
         if (stop.signal.aborted || error instanceof FileChangedError) throw error
+        if (httpStatus === 404) throw new UploadOver(error as Error, number, attempt)
         if (attempt >= PART_TRIES) {
           reportR2UploadFailure(error as Error, {
             http_status: httpStatus, mime_type: file.type, file_size: file.size, source: "media_library", part: number,

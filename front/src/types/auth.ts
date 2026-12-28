@@ -65,8 +65,6 @@ export interface UserResponse {
   /** Works with its address unconfirmed, and the server can mail a link to confirm it. */
   email_confirmable?: boolean;
   is_admin: boolean;
-  /** Sees what is still in a platform's app review, as an admin does (`registry.preview_access`). */
-  is_app_reviewer?: boolean;
   has_password: boolean;
   has_connectors: boolean;
   status: "active" | "suspended" | "banned";

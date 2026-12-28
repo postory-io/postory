@@ -27,10 +27,10 @@ Policies = Annotated[Optional[dict[Annotated[str, Field(max_length=128)], ops.Po
 
 
 @mcp_tool(scope=SCOPE_READ, tool_class=ToolClass.READ, title="List tool connectors")
-async def list_tool_connectors() -> dict:
-    """The user's tool connectors: outside services Postory's own chat reads (Notion, Canva…), not callable here. `status` (review: a tool changed), `enabled`, `tools` and their `policy`; `catalog`: what can be connected. Free."""
+async def list_tool_connectors(connection_id: Annotated[Optional[str], Field(max_length=36)] = None) -> dict:
+    """The user's tool connectors: services Postory's chat reads (Notion, Canva…), not callable here. `status` (review: a tool changed); `catalog`: what can connect; `connection_id`: that one's `tools` and `policy`. Free."""
     caller = resolve_caller()
-    return await anyio.to_thread.run_sync(ops.list_connectors, caller)
+    return await anyio.to_thread.run_sync(ops.list_connectors, caller, connection_id)
 
 
 @mcp_tool(scope=SCOPE_READ, tool_class=ToolClass.READ, title="Get a link to connect a tool")

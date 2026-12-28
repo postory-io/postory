@@ -26,7 +26,7 @@ from fastmcp.exceptions import ToolError
 from app.mcp.tools_received import get_replies_to_answer, list_received_replies
 from app.models.x_import import XImportedReply
 from app.models.x_received_reply import XReceivedReply, XReplyAnchor
-from tests.factories import make_user, make_x_connection
+from tests.factories import make_post, make_scheduled_post, make_user, make_x_connection
 from tests.support.fakes.redis import fake_redis  # noqa: F401  (fixture import)
 from tests.unit.mcp._caller import as_caller
 
@@ -115,6 +115,20 @@ async def test_the_default_listing_is_unanswered_ranked_and_trimmed(db, fake_red
     assert full["in_reply_to"]["text"] == "x" * 400
     assert "text_truncated" not in full["in_reply_to"]
     assert full["thread"] == [{"id": "100", "is_mine": True, "text": "tips & tricks"}]
+
+
+async def test_a_reply_whose_answer_waits_in_the_queue_is_not_to_answer(db, fake_redis, account):
+    """"the next 10" got the nine still being sent; their answers would be refused. A failed one is back."""
+    user, conn = account
+    for n, status in (("2001", "pending"), ("2002", "failed"), ("2003", None)):
+        _received(db, conn, n, hours=int(n[-1]))
+        if status:
+            post = make_post(db, user, content="thanks", status="scheduled", social_connection_id=conn.id,
+                             reply_to_platform_post_id=n)
+            make_scheduled_post(db, user, post, conn, status=status, scheduled_at=_NOW + timedelta(minutes=5))
+    body = await get_replies_to_answer(refresh=False)
+    assert ([i["id"] for i in body["items"]], body["total"]) == (["2002", "2003"], 2)
+    assert (await list_received_replies(unanswered_only=False))["total"] == 3
 
 
 async def test_every_row_and_both_answer_sources_show_when_asked(db, fake_redis, inbox):

@@ -15,10 +15,11 @@ from __future__ import annotations
 
 from typing import Optional
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.models.post import Post
+from app.models.publish_task import PublishTask
 from app.models.scheduled_post import ScheduledPost
 from app.models.social_connection import SocialConnection
 from app.models.x_received_reply import XReceivedReply
@@ -77,6 +78,24 @@ def no_pending_answer_clause(owner_id):
     )
 
 
+def answer_on_its_way_clause(owner_id):
+    """``EXISTS`` an answer of the user's to the received reply that is queued, sending or sent (a live delivery)
+    but not yet stored as its answer: it is no longer to answer, on Home, in the chat, over MCP and the API."""
+    live_task = exists().where(
+        PublishTask.post_id == Post.id, PublishTask.status.in_(("pending", "publishing", "success")),
+    )
+    live_slot = exists().where(
+        ScheduledPost.post_id == Post.id,
+        ScheduledPost.status.in_(("pending", "publishing", "reminded", "published")),
+    )
+    return exists().where(
+        Post.user_id == owner_id,
+        Post.social_connection_id == XReceivedReply.social_connection_id,
+        Post.reply_to_platform_post_id == XReceivedReply.platform_post_id,
+        or_(live_task, live_slot),
+    )
+
+
 def answer_filter(connection_id, answer: Optional[str]):
     """The Data page's ``answer`` filter, or ``None`` when it is not set.
 
@@ -117,7 +136,9 @@ def received_query(
         XReceivedReply.unavailable_at.is_(None),
     )
     if unanswered_only:
-        query = query.filter(unanswered_clause(connection_id))
+        # One whose answer waits in the queue is refused a second (``reply_target``): the chat was given nine of them
+        # back as "the next 10".
+        query = query.filter(unanswered_clause(connection_id), ~answer_on_its_way_clause(owner_of(connection_id)))
     if since is not None:
         query = query.filter(XReceivedReply.posted_at >= since)
     if until is not None:
@@ -148,6 +169,7 @@ def received_query(
 __all__ = [
     "ANSWER_FILTERS",
     "answer_filter",
+    "answer_on_its_way_clause",
     "failed_answer_clause",
     "no_pending_answer_clause",
     "owner_of",

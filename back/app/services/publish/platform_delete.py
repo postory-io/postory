@@ -24,9 +24,9 @@ last ids, so they go first (``_add_plug_ids``).
 * **No data loss.** The delivery row and the archive keep what was published;
   ``platform_deletions`` is the record that it is gone.
 * **Per account.** Each provider decides from ``capability_state(conn,
-  "delete")``: Threads is ``not_available_yet`` until Meta grants
-  ``threads_delete``, except on an admin's or app reviewer's account; nothing is
-  sent for an account that is not ``available``.
+  "delete")``: Threads is ``needs_reconnect`` on an account connected before
+  the connect asked for ``threads_delete``; nothing is sent for an account that
+  is not ``available``.
 """
 
 from __future__ import annotations

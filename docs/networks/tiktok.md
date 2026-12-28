@@ -3,6 +3,12 @@
 TikTok asks more of an app than most networks: its **App Review** before the app works outside a sandbox, then a
 separate **audit** before anyone but the creator can see what it posts. Plan a few weeks for both.
 
+**Before you start:** TikTok does not approve an app for private use. Its
+[app review guidelines](https://developers.tiktok.com/doc/app-review-guidelines) say "Apps must not be for private or
+personal use", and its [content sharing guidelines](https://developers.tiktok.com/doc/content-sharing-guidelines) call
+a tool that uploads to your own or your team's accounts not acceptable. A server you run only for yourself is likely to
+be refused, which leaves the sandbox and private posts.
+
 1. At https://developers.tiktok.com create an app. Add the products **Login Kit** and **Content Posting API** (turn on
    **Direct Post**), and the scopes `user.info.basic`, `user.info.profile`, `user.info.stats`, `video.list`,
    `video.publish`, `video.upload`.

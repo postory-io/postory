@@ -46,7 +46,7 @@ from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
-from app.mcp import confirm_store, draft_accounts, multi_publish, pace_ops, publish_guards
+from app.mcp import confirm_store, draft_accounts, multi_publish, pace_ops, plan_end, publish_guards
 # The "not approved yet" refusal is the token's state, so it lives with the
 # store (moved at the 500-line cap); still spelled `publish_ops.<name>`.
 from app.mcp.confirm_store import (  # noqa: F401  (re-exported)
@@ -62,6 +62,7 @@ from app.mcp.ratelimit import RateClass, take
 # `publish_preview` must never import this module back.
 from app.mcp.publish_preview import (  # noqa: F401  (re-exported)
     _KEY_APPROVAL_NOTE,
+    _PAGE_APPROVAL_NOTE,
     _RECORD_ONLY_COST,
     _credits,
     _display_cost,
@@ -217,6 +218,7 @@ def preflight_body(db, caller, user, post, target) -> dict:
             body["approval_required"] = True
             body["approval_url"] = f"{settings.frontend_url.rstrip('/')}/ai-apps/approve?proposal={proposal_id}"
             body["approval_status"] = "pending"
+            body["note"] = _PAGE_APPROVAL_NOTE
         else:
             # No approval page: the user's ask to publish is the approval;
             # the note says when to show it first.
@@ -354,12 +356,13 @@ def run_publish(caller, params: dict) -> dict:
         # No connection_id: the token's own account (`multi_publish`).
         post, target = post_and_target(db, caller, user, params["post_id"], multi_publish.token_account(
             db, user, params, replay=task_for_idempotency_key))
-        return dispatch_confirmed(
+        dispatched = dispatch_confirmed(
             db, caller, user, post, target,
             token=params["confirmation_token"],
             idempotency_key=params["idempotency_key"],
             allow_republish=bool(params["allow_republish"]),
         )
+        return plan_end.add(db, user, dispatched)
     finally:
         db.close()
 

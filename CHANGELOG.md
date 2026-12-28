@@ -19,6 +19,35 @@ how to update: [docs/updating.md](docs/updating.md). A step you must take by han
 
 ## [Unreleased]
 
+## [1.10.0] — 2026-12-28
+
+### Added
+- Instagram with a new Meta app: the new setting `INSTAGRAM_CONFIG_ID` (Meta's Unified login), beside `META_APP_ID` and `META_APP_SECRET`, connects it; [docs/networks/instagram.md](docs/networks/instagram.md) says how. Copies that already have `INSTAGRAM_APP_ID` need no change.
+- Delete a published Threads post from Postory, on any account. A Threads account connected earlier offers Reconnect to allow it.
+- Your own video cover on Instagram reels, Pinterest, Facebook, LinkedIn, Telegram and Mastodon, from the composer, the chat, MCP or the API.
+- Ask for posts for all your social accounts at once: one post per kind of network, one shared text or one adapted to each, for up to 10 accounts in a chat (was 5).
+- "Copy this video" in the chat or over MCP copies the video itself, with another character or other details; without the original as a reference it takes stills of its key moments.
+- A video's card in the chat shows what it is made from (clips, photos, elements, voices) and lets you change it, the prompt and the settings before and after the video is made.
+- A Discord link in the account menu to ask for help.
+
+### Changed
+- Connecting Threads now always asks for `threads_delete`: if you left it out of your Meta app, add it, as [docs/networks/threads.md](docs/networks/threads.md) lists, or the connect fails.
+- A character made from a person's photo keeps that very face; only "similar" or "someone new" draws a fresh one from words.
+- The chat's video guide makes one take by default and suggests shorter joined parts only when a take breaks.
+- AI apps reach every tool of a large connector, and `list_tool_connectors` answers tool counts, with the tools themselves for one `connection_id` (MCP 5.3.1).
+- The TikTok guide says up front that TikTok approves no app made for private use, and the Instagram, Threads and self-hosting guides are brought up to date.
+
+### Fixed
+- HeyGen avatar videos can be made from the chat, and connected files keep a meaningful name.
+- The chat: comment replies come in your language, a small change keeps the other drafts, buttons answer in the chat's language, a fact check no longer drops a post's opening or a carousel's cover, and "on Grok Imagine Lite" uses Lite while a Grok subscription is on.
+- AI apps and the API: an empty queue says when dated drafts wait unscheduled, a refused paid start keeps your confirmation, and the approval setting's description no longer says it covers scheduled posts.
+- A post's first comment no longer blocks TikTok and YouTube in the composer, and the channel cards' media limits show photos again.
+- Uploading the same large video twice at once no longer fails one of them, and the scheduler process stops cleanly during a restart.
+- Going back to 1.8.0 or older on Alpine or another BusyBox system: [docs/updating.md](docs/updating.md) says which `restore.sh` to use.
+
+### Security
+- Two code-scanning alerts in development-only scripts (the translation check and the test settings) are fixed; a running server was not exposed.
+
 ## [1.9.0] — 2026-12-26
 
 ### Added

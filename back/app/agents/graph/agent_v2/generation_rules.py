@@ -132,6 +132,13 @@ class _Binder:
         wanted = field_of(self.state, "count")
         if wanted is None or not creates:
             return
+        # One post for all networks is one create per kind of network they need: the count binds
+        # each such group of creates, not their sum.
+        groups = self.media_groups(creates)
+        if len(groups) > 1:
+            for group in groups:
+                self.count(group)
+            return
         total = sum(max(1, a.count) for _n, a in creates)
         if total == wanted:
             return
@@ -146,6 +153,22 @@ class _Binder:
         last.count = own
         last.angles, last.post_topics = last.angles[:own], last.post_topics[:own]
         last.photos_each = last.photos_each and len(last.photos) == own
+
+    def media_groups(self, creates: list[tuple[int, CreateAction]]) -> list[list[tuple[int, CreateAction]]]:
+        """``creates`` by the kind of network each names (text, picture, video; Pinterest's Pin apart) when every
+        create names networks of one kind and they are not all one kind; else one list of all."""
+        from app.agents.graph.pipeline.network_groups import by_group, is_pin
+
+        keys = []
+        for _n, action in creates:
+            groups = by_group(action.networks)
+            if len(groups) != 1:
+                return [creates]
+            group, platforms = next(iter(groups.items()))
+            keys.append((group, all(is_pin(p) for p in platforms)))
+        if len(set(keys)) < 2:
+            return [creates]
+        return [[c for c, k in zip(creates, keys) if k == key] for key in dict.fromkeys(keys)]
 
     def image(self, creates: list[tuple[int, CreateAction]]) -> None:
         from app.agents.graph.agent_v2.validate import error
@@ -191,8 +214,13 @@ class _Binder:
         if not ids:
             return
         if isinstance(action, CreateAction) and action.networks:
-            self.beaten_networks(action.networks, ids)
-            action.networks = []
+            # A create for some of the given accounts' networks keeps them (posts split by what each network
+            # needs): only networks none of the accounts is on are beaten, and the field is cleared
+            # when none is left.
+            kept = self.given_networks(action.networks, ids)
+            if len(kept) != len(action.networks):
+                self.beaten_networks(action.networks, ids)
+            action.networks = kept
         elif isinstance(action, ScheduleAction) and action.op == "set_accounts":
             self.errors.append(error(n, "accounts", "accounts_are_set"))
         elif isinstance(action, ScheduleAction) and (action.accounts or action.networks):
@@ -201,6 +229,15 @@ class _Binder:
             elif action.networks:
                 self.beaten_networks(action.networks, ids)
             action.accounts, action.networks = [], []
+
+    def given_networks(self, networks: list, ids: list) -> list[str]:
+        """``networks`` that one of the given accounts ``ids`` is on, as canonical names, in order."""
+        from app.agents.shared.connected_accounts import connected_accounts
+        from app.agents.shared.networks import canonical_platform
+
+        mine = {str(i) for i in ids}
+        there = {canonical_platform(a.get("platform")) for a in connected_accounts(self.state) if str(a.get("id")) in mine}
+        return list(dict.fromkeys(p for p in (canonical_platform(x) for x in networks) if p and p in there))
 
     def beaten_networks(self, networks: list, ids: list) -> None:
         from app.agents.shared.connected_accounts import connected_accounts

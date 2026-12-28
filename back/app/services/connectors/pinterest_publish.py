@@ -6,8 +6,10 @@
 * a video Pin — ``POST /media`` (``media_type=video``) registers the upload,
   the file goes to its ``upload_url`` with its ``upload_parameters`` (an S3 form
   POST), ``GET /media/{id}`` is watched until ``succeeded``, then ``POST /pins``
-  with ``video_id``: its cover is the video's first frame
-  (``cover_image_key_frame_time`` 0);
+  with ``video_id``. Its cover: the picture the user set
+  (``thumbnail_media_id``, a library file) as ``cover_image_url``, a presigned
+  link Pinterest fetches; else the frame they picked as
+  ``cover_image_key_frame_time`` (whole seconds; 0, the first frame, by default);
 * the Pin carries ``board_id`` (the user's pick), ``title`` (≤ 100), ``link``
   (the destination, ≤ 2048), ``description`` (the post's text) and ``alt_text``
   (an image Pin's alt text, ≤ 500);
@@ -42,9 +44,11 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.models.social_connection import SocialConnection
+from app.services import publish_failure_codes as failure_codes
 from app.services.coded_http_error import CodedHTTPException
 from app.services.connectors import pinterest
 from app.services.networks.deletion import ALREADY_GONE, DELETED, DeleteFailed
+from app.services.publish_failure_codes import with_failure_code
 
 logger = logging.getLogger(__name__)
 
@@ -206,6 +210,31 @@ async def _video_ready(client, token: str, media_id: str, journal: _Journal) -> 
         await asyncio.sleep(_VIDEO_POLL_EVERY)
 
 
+def _frame_seconds(cover_frame_ms: int | None) -> int:
+    """The picked frame in Pinterest's whole seconds, the nearest one (past the end: its last frame)."""
+    return max(0, (int(cover_frame_ms or 0) + 500) // 1000)
+
+
+def _cover(db: Session, user_id: UUID, asset_id: str, journal: _Journal):
+    """A video Pin's cover picture (the ``thumbnail_media_id`` setting) as its library file.
+    One that can no longer be the cover (``networks/cover_file``) refuses the delivery while
+    no Pin was sent for it, as the preflight said; once one may have been (``sent_at``, a
+    ``result``), the
+    delivery goes on without it — never stuck on a picture, never a second Pin."""
+    from app.services.networks.cover_file import cover_asset, cover_problem
+
+    asset = cover_asset(db, user_id, asset_id)
+    problem = cover_problem(asset, "pinterest")
+    if problem is None:
+        return asset
+    code, message = problem
+    if journal.data.get("sent_at") or journal.data.get("result"):
+        logger.warning("Pinterest: the cover of a Pin already sent can't go (%s); going on without it", code)
+        return None
+    raise with_failure_code(HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=message),
+                            failure_codes.MEDIA_UNAVAILABLE if code == "cover_unavailable" else failure_codes.CLIENT_ERROR)
+
+
 async def publish_to_pinterest(
     db: Session, user_id: UUID, text: str, connection_id: UUID, post_id: UUID | None = None,
     media_ids: list[UUID] | None = None,
@@ -214,8 +243,11 @@ async def publish_to_pinterest(
     link: str | None = None,
     alt_texts: dict | None = None,
     finish_prepare: Callable[[], None] | None = None,
+    cover_media_id: str | None = None,
+    cover_frame_ms: int = 0,
 ) -> dict:
-    """Publish one Pin: ``{"post_id", "permalink"}``."""
+    """Publish one Pin: ``{"post_id", "permalink"}``. ``cover_media_id`` (a library
+    file's id) and ``cover_frame_ms``: a video Pin's cover, the picture over the frame."""
     from app.services.networks.pinterest import PROVIDER as PINTEREST
     from app.services.publish.media_selection import load_publish_media
     from app.services.r2_storage import generate_presigned_get_url
@@ -249,14 +281,22 @@ async def publish_to_pinterest(
     from app.services.connectors.instagram_publish import part_in_flight
 
     part, _earlier = part_in_flight(db, connection.id, post_id=post_id)
+    cover_id = (cover_media_id or None) if videos else None
+    frame = _frame_seconds(cover_frame_ms) if videos and not cover_id else 0
+    sent = [board_id, title, link, text, [str(m.id) for m in media]]
+    if cover_id:  # a changed cover is a change; a Pin without one keys as it always did
+        sent.append(["cover", str(cover_id)])
+    elif frame:
+        sent.append(["frame", frame])
+    journal = _Journal(_journal_key(connection.id, part or post_id, *sent), durable=part is not None)
+    cover = _cover(db, user_id, cover_id, journal) if cover_id else None
+    cover_key = cover.r2_key if cover is not None else None
     if finish_prepare is not None:
         finish_prepare()
     else:
         db.commit()  # no transaction stays open across the Pinterest calls
     token = await pinterest.usable_token(db, connection)  # refreshes when due; commits
 
-    sent = [board_id, title, link, text, [str(m.id) for m in media]]
-    journal = _Journal(_journal_key(connection.id, part or post_id, *sent), durable=part is not None)
     if journal.data.get("result"):
         logger.info("Pinterest: part %s already went out as %s; not sending again", part, journal.data["result"]["post_id"])
         return journal.data["result"]
@@ -272,7 +312,11 @@ async def publish_to_pinterest(
         if videos:
             media_id = await _upload_video(client, db, connection, token, journal, videos[0].r2_key)
             await _video_ready(client, token, media_id, journal)
-            pin["media_source"] = {"source_type": "video_id", "media_id": media_id, "cover_image_key_frame_time": 0}
+            pin["media_source"] = {"source_type": "video_id", "media_id": media_id}
+            if cover_key:  # Pinterest's schema names no rule between the two: only one is ever sent
+                pin["media_source"]["cover_image_url"] = generate_presigned_get_url(cover_key)
+            else:
+                pin["media_source"]["cover_image_key_frame_time"] = frame
         elif len(images) == 1:
             pin["media_source"] = {"source_type": "image_url", "url": generate_presigned_get_url(images[0].r2_key)}
             if images[0].alt_text:

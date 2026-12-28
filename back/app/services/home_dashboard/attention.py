@@ -42,31 +42,6 @@ def scope_or_404(
 UNANSWERED_DAYS = 7
 
 
-def _answer_on_its_way(owner_id):
-    """``EXISTS`` an answer of the user's to the received reply that is queued,
-    sending or sent (a live delivery) but not yet stored as its answer."""
-    from sqlalchemy import exists, or_
-
-    from app.models.post import Post
-    from app.models.publish_task import PublishTask
-    from app.models.scheduled_post import ScheduledPost
-    from app.models.x_received_reply import XReceivedReply
-
-    live_task = exists().where(
-        PublishTask.post_id == Post.id, PublishTask.status.in_(("pending", "publishing", "success")),
-    )
-    live_slot = exists().where(
-        ScheduledPost.post_id == Post.id,
-        ScheduledPost.status.in_(("pending", "publishing", "reminded", "published")),
-    )
-    return exists().where(
-        Post.user_id == owner_id,
-        Post.social_connection_id == XReceivedReply.social_connection_id,
-        Post.reply_to_platform_post_id == XReceivedReply.platform_post_id,
-        or_(live_task, live_slot),
-    )
-
-
 def unanswered_comments_section(
     db: Session, user: User, connections: list[SocialConnection],
     scope: Optional[SocialConnection], *, now: Optional[datetime] = None,
@@ -88,7 +63,6 @@ def unanswered_comments_section(
     for conn in in_scope:
         count = (
             received_query(db, conn.id, unanswered_only=True, since=since, under_my_posts_only=True)
-            .filter(~_answer_on_its_way(user.id))
             # A comment whose answer failed is the `failed_replies` row's, not a second row here.
             .filter(~failed_answer_clause(user.id))
             .with_entities(func.count(XReceivedReply.id))

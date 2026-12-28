@@ -65,8 +65,7 @@ export function platformHasStats(platform: string | null | undefined): boolean {
 }
 
 /** Whether a published copy may be deleted from its network: its `delete`
- *  capability is not `unsupported` (an account may have it before its
- *  network does — Threads for admins; the dialog reads each delivery's own). */
+ *  capability is not `unsupported` (the dialog reads each delivery's own). */
 export function platformCanDeletePublished(platform: string | null | undefined): boolean {
   const state = networkCapability(catalogId(platform), "delete");
   return state !== null && state !== "unsupported";

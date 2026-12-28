@@ -81,12 +81,14 @@ def test_the_defaults_are_fix_and_format_writing_style_three_source_recipes_vira
     # models part made from the model cards (a card added is in it with no edit). Internal — no
     # user's skill, never in Settings; the agent's turn lists it from code.
     from app.services.skill_defaults import INTERNAL_SKILLS, internal_catalog, parts_of
+    from app.services.videos import model_facts
     from app.services.videos.models import GENERATORS
     assert [s["slug"] for s in INTERNAL_SKILLS] == ["video-director"]
     assert [c["id"] for c in internal_catalog()] == ["internal:video-director"]
     director = parts_of("video-director")
-    assert [p["key"] for p in director] == ["models", "images", "characters", "video-prompts", "plan", "fixes",
-                                            "whole-video", "kinds", "ugc", "looks"]
+    assert [p["key"] for p in director] == [
+        "models", *model_facts.families(GENERATORS.values()), "images", "characters", "video-prompts", "fixes",
+        "whole-video", "scripts"]
     assert all(m.label in director[0]["text"] for m in GENERATORS.values())
     assert "prompt_as_is" in INTERNAL_SKILLS[0]["instructions"]
     from app.services.skill_defaults import aspect_of

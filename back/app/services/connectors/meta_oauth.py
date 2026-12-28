@@ -1,10 +1,17 @@
-"""Meta OAuth for Instagram (two ways) and Facebook Pages: authorize URL, state, token exchange, Page listing.
+"""Meta OAuth for Instagram (three ways) and Facebook Pages: authorize URL, state, token exchange, account listing.
 
 One network ``instagram`` connects two ways (plan "…" 1):
 ``instagram_login`` (Instagram Login, graph.instagram.com, no Page needed) or
 ``facebook_login`` (Facebook Login; the account is the Instagram Business
 account linked to a Page, its token the Page token, host graph.facebook.com).
 Network ``facebook`` is Pages only, through the same Facebook dialog.
+
+``unified_login`` stands in for ``instagram_login`` where the installation's Meta
+app is too new to have it: Meta's dialog by a configuration (``instagram_config_id``)
+signs in with Instagram or Facebook, no Page needed, and answers a system-user token
+of the person's business portfolio (graph.facebook.com, the ``instagram_*`` permissions)
+(https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started,
+read 2026-12-28).
 
 Both networks share one callback (``POST /api/accounts/meta/callback``): the
 state names the network and the way, so it is consumed before any code is
@@ -22,6 +29,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from urllib.parse import urlencode
 from uuid import UUID
 
@@ -45,6 +53,7 @@ INSTAGRAM_GRAPH = "https://graph.instagram.com"
 
 INSTAGRAM_LOGIN = "instagram_login"
 FACEBOOK_LOGIN = "facebook_login"
+UNIFIED_LOGIN = "unified_login"
 
 # The minimum each tile asks (plan "…" 5; instagram_manage_contents lets a
 # post made through Facebook Login be deleted, execution notes 2026-11-21).
@@ -54,6 +63,8 @@ INSTAGRAM_LOGIN_SCOPES: tuple[str, ...] = (
     "instagram_business_manage_comments",
     "instagram_business_manage_insights",
 )
+# What a post needs; the rest of a configuration's permissions show as each row's capabilities.
+INSTAGRAM_UNIFIED_SCOPES: tuple[str, ...] = ("instagram_basic", "instagram_content_publish")
 INSTAGRAM_FACEBOOK_SCOPES: tuple[str, ...] = (
     "instagram_basic",
     "instagram_content_publish",
@@ -100,6 +111,16 @@ def scopes_for(network: str, variant: str) -> tuple[str, ...]:
     return INSTAGRAM_LOGIN_SCOPES if variant == INSTAGRAM_LOGIN else INSTAGRAM_FACEBOOK_SCOPES
 
 
+def instagram_login_way() -> str | None:
+    """How "sign in with Instagram" runs on this installation: its Instagram Login app, else Unified Login by
+    the Meta app's configuration; None with neither."""
+    if settings.instagram_app_id and settings.instagram_app_secret:
+        return INSTAGRAM_LOGIN
+    if settings.meta_app_id and settings.meta_app_secret and settings.instagram_config_id:
+        return UNIFIED_LOGIN
+    return None
+
+
 def redirect_uri_for(network: str) -> str:
     """Each network's own callback page (both Instagram ways share Instagram's)."""
     if network == "facebook":
@@ -111,6 +132,8 @@ def get_meta_auth_url(user_id: UUID | str, network: str, variant: str) -> dict:
     """The authorize URL for ``network`` (``instagram`` | ``facebook``) and way, bound to ``user_id``."""
     if network == "facebook":
         variant = FACEBOOK_LOGIN
+    elif variant == INSTAGRAM_LOGIN:
+        variant = instagram_login_way() or INSTAGRAM_LOGIN
     if not (settings.instagram_app_id if variant == INSTAGRAM_LOGIN else settings.meta_app_id):
         logger.error("Meta connect asked for %s/%s with no app id configured", network, variant)
         raise CodedHTTPException(
@@ -139,7 +162,9 @@ def get_meta_auth_url(user_id: UUID | str, network: str, variant: str) -> dict:
             "response_type": "code",
             "state": state,
         }
-        if settings.meta_login_config_id:
+        if variant == UNIFIED_LOGIN:
+            params["config_id"] = settings.instagram_config_id
+        elif settings.meta_login_config_id:
             # Facebook Login for Business: the configuration carries the permissions.
             params["config_id"] = settings.meta_login_config_id
             params["override_default_response_type"] = "true"
@@ -162,7 +187,7 @@ def consume_meta_state(user_id: UUID | str, state: str | None) -> dict:
         ) from exc
     network = payload.get("network")
     variant = payload.get("variant")
-    if network not in META_CONNECT_NETWORKS or variant not in (INSTAGRAM_LOGIN, FACEBOOK_LOGIN):
+    if network not in META_CONNECT_NETWORKS or variant not in (INSTAGRAM_LOGIN, FACEBOOK_LOGIN, UNIFIED_LOGIN):
         raise CodedHTTPException(
             400,
             detail="This connection link expired or was not started here. Please try connecting again.",
@@ -330,6 +355,50 @@ async def exchange_instagram_login(code: str) -> dict:
         "expires_in": int(long.get("expires_in") or 5184000),
         "granted": granted or list(INSTAGRAM_LOGIN_SCOPES),
         "profile": profile,
+    }
+
+
+async def exchange_unified_login(code: str) -> dict:
+    """Unified Login: code → system-user token → what it grants → the accounts shared.
+
+    Returns ``{access_token, expires_in, granted, meta_user_id, accounts}``: one token for every account,
+    ``expires_in`` None where the configuration's token never expires."""
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        token = _json(
+            await _request(
+                client, "GET", f"{FACEBOOK_GRAPH}/oauth/access_token", what="Instagram unified token exchange",
+                params={
+                    "client_id": settings.meta_app_id,
+                    "client_secret": settings.meta_app_secret,
+                    "redirect_uri": redirect_uri_for("instagram"),
+                    "code": code,
+                },
+            ),
+            "Instagram unified token exchange",
+        ).get("access_token")
+        if not token:
+            raise _exchange_failed()
+        facts = _json(
+            await _request(
+                client, "GET", f"{FACEBOOK_GRAPH}/debug_token", what="Instagram unified token facts",
+                params={"input_token": token, "access_token": f"{settings.meta_app_id}|{settings.meta_app_secret}"},
+            ),
+            "Instagram unified token facts",
+        ).get("data") or {}
+        granted = _permission_list(facts.get("scopes"))
+        refuse_declined(missing_scopes(granted, INSTAGRAM_UNIFIED_SCOPES))
+        accounts = await _paginate(
+            client, f"{FACEBOOK_GRAPH}/me/assigned_instagram_accounts",
+            {"fields": _INSTAGRAM_FIELDS, "limit": 100, "access_token": token}, "Instagram shared accounts",
+        )
+    oauth_attempts.mark_exchanged()
+    expires_at = facts.get("expires_at") or 0
+    return {
+        "access_token": token,
+        "expires_in": max(1, int(expires_at - time.time())) if expires_at else None,
+        "granted": granted,
+        "meta_user_id": facts.get("user_id"),
+        "accounts": accounts,
     }
 
 

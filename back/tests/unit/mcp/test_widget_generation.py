@@ -77,6 +77,15 @@ def test_a_quote_shows_the_price_and_no_start_without_its_stored_confirmation():
     assert "SECRET-TOKEN" not in json.dumps(card) and "evil.example" not in json.dumps(card)
 
 
+def test_a_quote_that_follows_a_video_says_what_the_video_adds():
+    body = {"status": "quote", "price_credits": 390, "reference_videos_credits": 195, "duration": 13,
+            "model": {"id": "alibaba/happywan", "label": "HappyWan"}, "reference_videos": [{"kind": "library", "id": "x", "seconds": 13}]}
+    [note] = G.generation_payload("generate_video", body, {"prompt": "copy it"})["notes"]
+    assert "adds 195" in note and "up to 195" in note
+    [carried_on] = G.generation_payload("generate_video", {**body, "continue_video": "y"}, {"prompt": "next"})["notes"]
+    assert "up to" not in carried_on
+
+
 def test_a_long_upscale_says_it_is_split_before_the_yes_and_why_a_model_is_missing():
     """A 32 s clip's Make it 1080p answered "too long" and did nothing (Claude, live 12-14): the price now says the
     video is split, made in parts and joined back; a model past its longest is named with its limit."""

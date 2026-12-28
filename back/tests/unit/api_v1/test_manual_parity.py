@@ -148,9 +148,6 @@ MANUAL: dict[str, frozenset[str]] = {
     "DELETE /api/accounts/{connection_id}": frozenset({f"DELETE {V1}/accounts/{{connection_id}}"}),
     # Settings → Notifications: the email and Telegram switches.
     "PUT /api/notification-preferences": frozenset({"update_notification_settings"}),
-    # The Help menu's Report a bug / Request a feature and the Feedback modal; its
-    # screenshots and video stay the web's (an upload flow of its own).
-    "POST /api/support/tickets": frozenset({"send_feedback"}),
     # Account data.
     "POST /api/accounts/{connection_id}/data/refresh": frozenset({"preflight_import", "start_import"}),
     # The account page's "Refresh writing profile", one service.
@@ -209,18 +206,9 @@ _CHAT = (
 )
 _PROVIDER = "A provider's signed callback to Postory, not a user's act."
 
-#: One's own copy of Postory: the cloud's half serves it, the open edition has the link's own page.
-_COPIES = {
-    "/api/copy": "Not a person's: one's own copy of Postory talks to this server with its own key.",
-} if edition.CLOUD else {
-    "/api/cloud-link": "The key linking this copy to Postory Cloud, pasted by the person it belongs to: browser-only. "
-                       "What the link gives (channels, AI, posts) every surface uses like the copy's own.",
-}
-
 #: Route families no operation carries, and why: ``METHOD /path`` one route,
 #: a bare path every write at or under it.
 NOT_AN_OPERATION: dict[str, str] = {
-    **_COPIES,
     "/api/auth": (
         "Sign-in, the Postory account itself (name, password, deletion) and onboarding: the web session; a key or "
         "an AI app never signs in or changes who the account is."
@@ -230,7 +218,6 @@ NOT_AN_OPERATION: dict[str, str] = {
         "Sign-in to and logout from the local AI subscriptions: development only (404 elsewhere), browser-only by "
         "design — it hands the person a provider's sign-in page."
     ),
-    "/api/promo": "Redeeming a credits code is money: the web session.",
     "/api/api-keys": "OUTSIDE_BOTH: minting or widening a key from a key or an AI app is a privilege escalation.",
     "/api/mcp/grants": "OUTSIDE_BOTH: the user's consent over AI apps; a connection cannot grant itself.",
     "/api/mcp/oauth": "OUTSIDE_BOTH: an AI app's OAuth consent, given by the user in the web session.",
@@ -250,8 +237,7 @@ NOT_AN_OPERATION: dict[str, str] = {
         "POST /api/accounts/x/retry-analysis", "POST /api/accounts/threads/retry-analysis",
         "POST /api/accounts/bluesky/retry-analysis",
     ),
-    **_each(_PROVIDER, "/api/webhooks/stripe", "/webhooks/stripe", "/api/webhooks/sendgrid", "/webhooks/sendgrid",
-            "/api/meta"),
+    "/api/meta": _PROVIDER,
     "/api/telegram": (
         "Postory's notification bot: the user links it inside Telegram (its webhook is Telegram's); whether alerts "
         "go there is update_notification_settings' telegram_alerts."
@@ -275,29 +261,28 @@ NOT_AN_OPERATION: dict[str, str] = {
         "The agent-worker's own HMAC-signed call to back, which holds the network keys the worker does not. What it "
         "does for the chat (read a channel's choices, make a board, edit a sent post) MCP and the API do themselves."
     ),
-    "/api/unsubscribe": "An email's unsubscribe link, token-authorised.",
     "/api/public": "The public review page a client opens by its token (no user).",
-    "/api/contact": "The contact form and support tickets reach Postory's team, not the user's content.",
-    "/api/support/media": (
-        "A report's screenshots and video, uploaded before it is sent: the web's own upload flow; MCP, the API "
-        "and the chat send text reports (send_feedback)."
-    ),
     "POST /api/videos/refit-prompt": (
         "The chat offer card's Edit: rewrites the offer's prompt for its changed references, storing and charging "
         "nothing. Over MCP and the API the caller writes the prompt itself and sends both to generate_video."
     ),
-    "/api/free-tools/ai": (
-        "The public site's free AI tools: text made for a visitor with no account, metered by day and "
-        "stored nowhere. Over MCP and the API the caller writes its own text; Fix & Format is format_post."
-    ),
-    "/api/experiments": "Product telemetry (A/B exposures and goals).",
-    "POST /api/blog/posts/{slug}/view": "Product telemetry (a blog post's view count).",
     f"{V1}/notifications": "The app's own notification bell (read, cleared); MCP and API clients get webhooks.",
     "POST /api/publish-tasks/failures/dismiss": "Hides the calendar's failure badge; the failed rows stay as they were.",
     **_each(_CHAT, "/api/sessions", "/api/chat-attachments", "/api/assistant", "/api/studio",
-            "POST /api/posts/from-session", "POST /api/posts/session-shadow",
-            "POST /api/showcase/{item_id}/use"),
+            "POST /api/posts/from-session", "POST /api/posts/session-shadow"),
 }
+
+# The routes only one edition serves. The cloud's are placed in a file that stays with it (manual_parity_cloud).
+if edition.CLOUD:
+    from tests.unit.api_v1.manual_parity_cloud import CLOUD_MANUAL, CLOUD_NOT_AN_OPERATION
+
+    MANUAL.update(CLOUD_MANUAL)
+    NOT_AN_OPERATION.update(CLOUD_NOT_AN_OPERATION)
+else:
+    NOT_AN_OPERATION["/api/cloud-link"] = (
+        "The key linking this copy to Postory Cloud, pasted by the person it belongs to: browser-only. "
+        "What the link gives (channels, AI, posts) every surface uses like the copy's own."
+    )
 
 
 class Gap(NamedTuple):
@@ -319,7 +304,8 @@ MANUAL_GAP: dict[str, Gap] = {}
 _GUARD = (
     "One feature, every surface: map it in MANUAL to the PARITY operation doing the same (building the MCP tool and /api/v1 "
     "route in this change if none does), or add a MANUAL_GAP entry naming the capability and its owner, or a "
-    "NOT_AN_OPERATION entry with the reason it is no user capability."
+    "NOT_AN_OPERATION entry with the reason it is no user capability. A route only the cloud edition serves goes "
+    "into manual_parity_cloud.py."
 )
 
 
@@ -354,6 +340,13 @@ def test_every_manual_write_route_is_placed_once(fastapi_app):
     assert not missing, f"By-hand write routes with no operation, gap or reason: {missing}. {_GUARD}"
     twice = {route: hits for route, hits in placed.items() if len(hits) > 1}
     assert not twice, f"By-hand write routes placed more than once: {twice}"
+
+
+def test_every_entry_names_a_served_route(fastapi_app):
+    served = _manual_write_routes(fastapi_app)
+    stale = sorted(key for key in (*MANUAL, *MANUAL_GAP) if key not in served)
+    stale += sorted(key for key in NOT_AN_OPERATION if not any(_matches(key, route) for route in served))
+    assert not stale, f"Entries for no served by-hand write route: {stale}"
 
 
 def test_manual_names_real_operations():

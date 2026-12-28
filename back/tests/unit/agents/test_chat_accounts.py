@@ -189,7 +189,7 @@ def test_a_default_change_is_refused_past_the_cap_on_none_and_in_an_ai_apps_chat
     with pytest.raises(SetRefused) as last:
         set_default(db, user, deepcopy(state), remove=[str(x.id)])
     with pytest.raises(SetRefused) as many:
-        set_default(db, user, deepcopy(state), ids=[X, YT, TH, LI, str(x.id), "55555555-5555-4555-8555-555555555555"])
+        set_default(db, user, deepcopy(state), ids=[X, YT, TH, LI, str(x.id), *(f"{n}5555555-5555-4555-8555-555555555555" for n in range(1, 7))])
     with pytest.raises(SetRefused) as app:
         set_default(db, user, {**deepcopy(state), STUDIO_ORIGIN_KEY: MCP_ORIGIN}, ids=[str(x.id)])
     assert (last.value.code, many.value.code, app.value.code) == ("last_account", "too_many_accounts", "drafts_only")

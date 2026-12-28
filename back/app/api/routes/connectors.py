@@ -224,9 +224,7 @@ async def get_threads_oauth_url(
     current_user: CurrentUser,
 ) -> ThreadsAuthUrlResponse:
     """Get the Threads OAuth authorization URL."""
-    from app.services.networks.registry import preview_access
-
-    return ThreadsAuthUrlResponse(**get_threads_auth_url(current_user.id, preview=preview_access(current_user)))
+    return ThreadsAuthUrlResponse(**get_threads_auth_url(current_user.id))
 
 
 @router.post("/threads/callback", response_model=ConnectorResponse, dependencies=[network_gate("threads")])

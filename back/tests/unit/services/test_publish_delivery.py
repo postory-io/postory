@@ -51,7 +51,7 @@ async def test_part_preserves_platform_options(monkeypatch, platform, is_first):
     elif platform == "bluesky":
         expected.update(reply_to="parent", media_ids=[])
     elif platform == "linkedin":
-        expected.update(media_ids=[])  # one post, no replies: reply_to never reaches it
+        expected.update(media_ids=[], cover_media_id=None)  # one post, no replies: reply_to never reaches it
     assert seen == [expected]
 
 

@@ -40,8 +40,8 @@ function PhotoCover({ media, value, onChange, disabled }: TikTokCoverInputProps)
   )
 }
 
-/** The video's frame TikTok shows as its cover: a slider over the video. */
-function FrameCover({ item, value, onChange, disabled }: Omit<TikTokCoverInputProps, "media"> & { item: PostMedia }) {
+/** The video's frame shown as its cover (TikTok's, an Instagram reel's): a slider over the video. */
+export function FrameCover({ item, value, onChange, disabled }: Omit<TikTokCoverInputProps, "media"> & { item: PostMedia }) {
   const intl = useIntl()
   const player = useRef<HTMLVideoElement>(null)
   const [read, setRead] = useState(0)

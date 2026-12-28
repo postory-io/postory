@@ -33,7 +33,7 @@ from google.genai import types
 from pydantic import ValidationError
 
 from app.agents.graph.agent_v2 import library_videos
-from app.agents.graph.agent_v2.actions import MAX_ACTIONS, MAX_MESSAGE_CHARS, Batch
+from app.agents.graph.agent_v2.actions import MAX_ACTIONS, MAX_MESSAGE_CHARS, NO_KIND_HINT, Batch, with_kinds
 from app.agents.graph.agent_v2.click_gate import held_numbers
 from app.agents.graph.agent_v2.generation_rules import bind, commit, load_scope
 from app.agents.graph.agent_v2.image_held import held_image_errors
@@ -148,6 +148,7 @@ async def apply_actions(tool_context: ToolContext, actions: Any = None, message:
     kept = state.get(BATCH_KEY)
     if isinstance(kept, dict) and kept.get("turn") == turn:
         return {"status": "error", "message": "This turn's changes were already accepted: one call a turn."}
+    actions = with_kinds(actions)
     if new := load_kinds(state, needed_kinds(actions)):  # no refused round: nothing in the call was wrong
         return {"status": "fields_loaded", "kinds": new, "message": "Nothing ran yet. apply_actions now lists these "
                 "kinds' fields: call it again, with every action of the turn."}
@@ -162,7 +163,8 @@ async def apply_actions(tool_context: ToolContext, actions: Any = None, message:
     except ValidationError as exc:
         return _refuse(state, turn, [{
             "action": (err["loc"][1] + 1) if len(err["loc"]) > 1 and isinstance(err["loc"][1], int) else 0,
-            "field": ".".join(str(x) for x in err["loc"][2:]), "code": "invalid", "hint": err["msg"],
+            "field": ".".join(str(x) for x in err["loc"][2:]), "code": "invalid",
+            "hint": NO_KIND_HINT if err["type"].startswith("union_tag") else err["msg"],
         } for err in exc.errors()[:8]] if actions else [{"action": 0, "field": "actions", "code": "invalid",
                                                          "hint": f"Give 1-{MAX_ACTIONS} actions."}])
     from app.agents.graph.summaries import earlier_user_messages

@@ -132,7 +132,11 @@ async def test_list_is_the_same_rows_on_both_transports_with_no_secret(db, world
     listed = await list_tool_connectors()
     ids = {c["connection_id"] for c in listed["connections"]}
     assert ids == {str(docs.id), str(notion.id)} and str(other.id) not in json.dumps(listed)
-    entry = _entry(listed, docs.id)
+    brief = _entry(listed, docs.id)
+    assert "tools" not in brief and brief["tool_counts"] == {"total": 3, "always": 1, "ask": 2, "off": 0}
+    one = await list_tool_connectors(connection_id=str(docs.id))
+    assert [c["connection_id"] for c in one["connections"]] == [str(docs.id)] and one["count"] == 2
+    entry = _entry(one, docs.id)
     assert (entry["status"], entry["enabled"], entry["auth_kind"], entry["scopes"]) == (
         "review", True, "oauth", "docs.read")
     tools = {t["name"]: t for t in entry["tools"]}
@@ -147,8 +151,11 @@ async def test_list_is_the_same_rows_on_both_transports_with_no_secret(db, world
 
     async with _client() as client:
         rest = await client.get("/api/v1/tool-connectors", headers=_key(db, alice))
+        narrowed = await client.get(f"/api/v1/tool-connectors?connection_id={docs.id}", headers=_key(db, alice))
+        foreign = await client.get(f"/api/v1/tool-connectors?connection_id={other.id}", headers=_key(db, alice))
     assert rest.status_code == 200, rest.text
     assert _without_acting_as(rest.json()) == _without_acting_as(listed)
+    assert _without_acting_as(narrowed.json()) == _without_acting_as(one) and foreign.status_code == 404
     _clean(rest.text)
 
 

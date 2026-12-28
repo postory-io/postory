@@ -84,8 +84,14 @@ async def _upload_video_to_linkedin(
     access_token: str,
     member_id: str,
     video_bytes: bytes,
+    thumbnail_bytes: bytes | None = None,
 ) -> str:
-    """Upload video to LinkedIn. Returns urn:li:video:xxx."""
+    """Upload video to LinkedIn. Returns urn:li:video:xxx.
+
+    ``thumbnail_bytes``: the cover picture the user set (``LinkedInSettings.thumbnail_media_id``),
+    asked for by ``uploadThumbnail`` and PUT to the ``thumbnailUploadUrl`` before ``finalizeUpload``
+    (:func:`_upload_thumbnail`). None asks for none: LinkedIn may add its own.
+    """
     headers = _linkedin_headers(access_token)
     total_bytes = len(video_bytes)
 
@@ -97,7 +103,7 @@ async def _upload_video_to_linkedin(
                 "owner": f"urn:li:person:{member_id}",
                 "fileSizeBytes": total_bytes,
                 "uploadCaptions": False,
-                "uploadThumbnail": False,
+                "uploadThumbnail": thumbnail_bytes is not None,
             }
         },
     )
@@ -154,6 +160,9 @@ async def _upload_video_to_linkedin(
             uploaded_part_ids.append(etag)
             logger.info("LinkedIn video chunk uploaded: bytes %d-%d, etag=%s", first_byte, last_byte, etag[:20])
 
+    if thumbnail_bytes is not None:
+        await _upload_thumbnail(client, init_data.get("thumbnailUploadUrl"), thumbnail_bytes, video_urn)
+
     # Finalize upload with ETags
     finalize_resp = await client.post(
         f"{LINKEDIN_VIDEOS_URL}?action=finalizeUpload",
@@ -174,3 +183,33 @@ async def _upload_video_to_linkedin(
         )
 
     return video_urn
+
+
+async def _upload_thumbnail(
+    client: httpx.AsyncClient, upload_url: str | None, image_bytes: bytes, video_urn: str,
+) -> None:
+    """PUT a video's cover to its ``thumbnailUploadUrl`` (Videos API "Upload Thumbnail": the bytes as
+    ``application/octet-stream`` with ``media-type-family: STILLIMAGE``, answered 201; learn.microsoft.com/
+    en-us/linkedin/marketing/community-management/shares/videos-api?view=li-lms-2026-11, read 2026-12-27).
+
+    A failure never sinks the video: "A feed video can serve even with failed" thumbnail processing
+    (``uploadThumbnail``; only an Ads video must have it), so the video finalizes and posts with
+    LinkedIn's own frame, and nothing is retried or sent twice.
+    """
+    if not upload_url:
+        logger.warning("LinkedIn video %s: no thumbnailUploadUrl; posting without its cover", video_urn)
+        return
+    try:
+        resp = await client.put(
+            upload_url,
+            content=image_bytes,
+            headers={"Content-Type": "application/octet-stream", "media-type-family": "STILLIMAGE"},
+        )
+    except httpx.HTTPError as exc:
+        logger.warning("LinkedIn video %s: cover upload failed (%s); posting without it", video_urn, exc)
+        return
+    if resp.status_code not in (200, 201):
+        logger.warning(
+            "LinkedIn video %s: cover upload returned %d (%s); posting without it",
+            video_urn, resp.status_code, resp.text[:200],
+        )

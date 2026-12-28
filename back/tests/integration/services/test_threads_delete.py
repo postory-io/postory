@@ -1,5 +1,5 @@
-"""Deleting a Threads post works for admins and app reviewers only; everyone
-else keeps it as not_available_yet.
+"""Deleting a Threads post: on an account whose connect asked for threads_delete;
+one connected before must reconnect.
 
 Every outbound call is stubbed through the autouse respx router (an unmocked
 request fails the test).
@@ -21,14 +21,13 @@ from tests.factories import (
     make_post,
     make_scheduled_post,
     make_threads_connection,
-    make_user,
 )
 from tests.support.fakes.redis import fake_redis  # noqa: F401,F811  (fixture import)
 
 pytestmark = pytest.mark.integration
 
-WITH_DELETE = " ".join((*THREADS_SCOPES, "threads_delete"))
-WITHOUT_DELETE = " ".join(THREADS_SCOPES)
+WITH_DELETE = " ".join(THREADS_SCOPES)
+WITHOUT_DELETE = " ".join(s for s in THREADS_SCOPES if s != "threads_delete")
 
 
 def _published(db, owner, conn, ids):
@@ -63,9 +62,9 @@ def _capability(client, owner, conn):
     return item["capability_states"]["delete"]
 
 
-def test_admin_with_the_scope_deletes_newest_first(client, db, admin, mock_http):
-    conn = make_threads_connection(db, admin, granted_scopes=WITH_DELETE)
-    post, row = _published(db, admin, conn, ["1801", "1802"])
+def test_an_account_with_the_scope_deletes_newest_first(client, db, user, mock_http):
+    conn = make_threads_connection(db, user, granted_scopes=WITH_DELETE)
+    post, row = _published(db, user, conn, ["1801", "1802"])
     calls: list[str] = []
 
     def _ok(request):
@@ -76,8 +75,8 @@ def test_admin_with_the_scope_deletes_newest_first(client, db, admin, mock_http)
     for pid in ("1801", "1802"):
         mock_http.delete(f"{THREADS_API_BASE}/{pid}").mock(side_effect=_ok)
 
-    assert _capability(client, admin, conn) == "available"
-    resp = _delete(client, admin, post.id, conn)
+    assert _capability(client, user, conn) == "available"
+    resp = _delete(client, user, post.id, conn)
 
     assert resp.status_code == 200, resp.text
     assert calls == ["1802", "1801"]
@@ -86,88 +85,52 @@ def test_admin_with_the_scope_deletes_newest_first(client, db, admin, mock_http)
     assert {pid: r.status for pid, r in _records(db, row.id).items()} == {"1801": "deleted", "1802": "deleted"}
 
 
-def test_admin_without_the_scope_must_reconnect_and_sends_nothing(client, db, admin):
-    conn = make_threads_connection(db, admin, granted_scopes=WITHOUT_DELETE)
-    post, row = _published(db, admin, conn, ["1811"])
+def test_an_account_connected_before_must_reconnect_and_sends_nothing(client, db, user):
+    conn = make_threads_connection(db, user, granted_scopes=WITHOUT_DELETE)
+    post, row = _published(db, user, conn, ["1811"])
 
-    assert _capability(client, admin, conn) == "needs_reconnect"
-    item = _delete(client, admin, post.id, conn).json()["deliveries"][0]
+    assert _capability(client, user, conn) == "needs_reconnect"
+    item = _delete(client, user, post.id, conn).json()["deliveries"][0]
 
     assert (item["capability"], item["status"]) == ("needs_reconnect", "published")
     assert _records(db, row.id) == {}
 
 
-def test_non_admin_keeps_not_available_yet_even_with_the_scope(client, db, user):
-    conn = make_threads_connection(db, user, granted_scopes=WITH_DELETE)
-    post, row = _published(db, user, conn, ["1821"])
-
-    assert _capability(client, user, conn) == "not_available_yet"
-    item = _delete(client, user, post.id, conn).json()["deliveries"][0]
-
-    assert (item["capability"], item["status"]) == ("not_available_yet", "published")
-    assert _records(db, row.id) == {}
-
-
-def test_app_reviewer_with_the_scope_may_delete(client, db, fake_redis):
-    reviewer = make_user(db, is_app_reviewer=True)
-    db.commit()
-    conn = make_threads_connection(db, reviewer, granted_scopes=WITH_DELETE)
-    db.commit()
-
-    assert _capability(client, reviewer, conn) == "available"
-    of_reviewer = client.get("/api/accounts/threads/auth-url", headers=auth_headers(reviewer)).json()
-    assert _scopes(of_reviewer["auth_url"]) == [*THREADS_SCOPES, "threads_delete"]
-
-
-def test_platform_wide_state_stays_not_available_yet(client, user):
+def test_an_expired_token_must_reconnect(db, user):
     from app.services.networks.registry import get_provider
 
-    assert get_provider("threads").capability_state(None, "delete") == "not_available_yet"
-
-
-def test_admin_whose_token_expired_must_reconnect(db, admin):
-    from app.services.networks.registry import get_provider
-
-    conn = make_threads_connection(db, admin, granted_scopes=WITH_DELETE, token_status="expired")
+    conn = make_threads_connection(db, user, granted_scopes=WITH_DELETE, token_status="expired")
     assert get_provider("threads").capability_state(conn, "delete") == "needs_reconnect"
 
 
-def _scopes(auth_url: str) -> list[str]:
-    return parse_qs(urlparse(auth_url).query)["scope"][0].split(",")
-
-
-def test_auth_url_asks_threads_delete_of_admins_only(client, admin, user, fake_redis):
-    of_admin = client.get("/api/accounts/threads/auth-url", headers=auth_headers(admin)).json()
-    of_user = client.get("/api/accounts/threads/auth-url", headers=auth_headers(user)).json()
-
-    assert _scopes(of_admin["auth_url"]) == [*THREADS_SCOPES, "threads_delete"]
-    assert _scopes(of_user["auth_url"]) == list(THREADS_SCOPES)
-
-
-async def test_admin_connect_records_threads_delete(db, admin, monkeypatch):
+async def test_the_connect_asks_for_threads_delete_and_records_it(client, db, user, monkeypatch, fake_redis):  # noqa: F811
     from fastapi import BackgroundTasks
 
     from app.services.connectors import lifecycle
 
+    auth_url = client.get("/api/accounts/threads/auth-url", headers=auth_headers(user)).json()["auth_url"]
+    asked = parse_qs(urlparse(auth_url).query)["scope"][0].split(",")
+    assert "threads_delete" in asked
+
     async def _exchange(code):
-        return {"access_token": "tok", "expires_in": 3600, "profile": {"id": "th-admin-1", "username": "a"}}
+        return {"access_token": "tok", "expires_in": 3600, "profile": {"id": "th-user-1", "username": "a"}}
 
     monkeypatch.setattr(lifecycle, "_consume_threads_state", lambda user_id, state: None)
     monkeypatch.setattr(lifecycle, "exchange_threads_token", _exchange)
 
-    conn = await lifecycle.connect_threads(db, admin.id, "code", BackgroundTasks(), state="s")
+    conn = await lifecycle.connect_threads(db, user.id, "code", BackgroundTasks(), state="s")
 
-    assert conn.granted_scopes == WITH_DELETE
+    assert conn.granted_scopes.split() == asked
     from app.services.networks.registry import get_provider
 
     assert get_provider("threads").capability_state(conn, "delete") == "available"
 
 
-async def test_meta_codes_map_to_delete_outcomes(db, admin, mock_http):
+async def test_meta_codes_map_to_delete_outcomes(db, user, mock_http):
     from app.services.connectors.threads_delete import delete_from_threads
     from app.services.networks import deletion
 
-    conn = make_threads_connection(db, admin, granted_scopes=WITH_DELETE)
+    conn = make_threads_connection(db, user, granted_scopes=WITH_DELETE)
     gone = {"error": {"code": 100, "error_subcode": 33, "message": "Object does not exist"}}
     mock_http.delete(f"{THREADS_API_BASE}/1831").mock(return_value=httpx.Response(400, json=gone))
     mock_http.delete(f"{THREADS_API_BASE}/1832").mock(

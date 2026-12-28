@@ -30,11 +30,6 @@ export interface ConnectPermission {
   title: MessageDescriptor;
   /** Why we request it — rendered after an em dash. */
   detail: MessageDescriptor;
-  /**
-   * Asked only of admins and app reviewers while the platform's review of it
-   * is open (back `registry.preview_access`): listed only to them.
-   */
-  previewOnly?: boolean;
 }
 
 export type CallbackResult =
@@ -188,15 +183,12 @@ export const PLATFORM_CONNECT_CONFIG: Record<ConnectKey, PlatformConnectConfig> 
         },
       },
       {
-        // threads_delete: asked of admins and app reviewers until Meta grants it
-        // (back threads_oauth.THREADS_ADMIN_SCOPES); drop previewOnly then.
         title: { id: "connectors.drawer.threads.perm_5.title", defaultMessage: "Delete posts" },
         detail: {
           id: "connectors.drawer.threads.perm_5.detail",
           defaultMessage:
             "delete from Threads a post Postory published, only when you choose Delete from Threads and confirm.",
         },
-        previewOnly: true,
       },
     ],
     getAuthUrl: getThreadsAuthUrl,

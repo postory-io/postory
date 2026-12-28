@@ -183,9 +183,14 @@ def _media_numbers(numbers: list[int], videos: set[int]) -> str:
 
 def receipt_lines(board: list[dict], results: list, part: int = 1) -> list[str]:
     """The reply's lines: what went on which post (``part``: on that thread part), and every refusal."""
+    from app.agents.graph.pipeline.blocker_line import _posts_label
     from app.agents.graph.pipeline.turn_headline import board_number
 
     lines: list[str] = []
+    same: dict[str, list[int]] = {}  # {the media: the board posts it went on} (one line a post before)
+    for post_id, outcome, _line in results:
+        if outcome is not None and outcome.added and not outcome.made and (n := board_number(board, post_id)):
+            same.setdefault(_media_numbers(outcome.added, outcome.video_numbers), []).append(n)
     for post_id, outcome, line in results:
         number = board_number(board, post_id)
         where = f"post {number}" if number else "the post"
@@ -213,7 +218,11 @@ def receipt_lines(board: list[dict], results: list, part: int = 1) -> list[str]:
             lines.append(f"Took the earlier {' and '.join(kinds) or 'attachments'} off {where}.")
         if outcome.added:
             labels = _media_numbers(outcome.added, outcome.video_numbers)
-            lines.append(f"Added {labels} to {where}.")
+            if part == 1 and len(numbers := same.get(labels) or []) > 1:  # one line for the posts that took the same
+                where_all = _posts_label(numbers)
+                lines.append(f"Added {labels} to {where_all}.")
+            else:
+                lines.append(f"Added {labels} to {where}.")
         if outcome.already:
             labels = _media_numbers(outcome.already, outcome.video_numbers).capitalize()
             verb = "is" if len(outcome.already) == 1 else "are"

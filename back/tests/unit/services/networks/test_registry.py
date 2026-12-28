@@ -109,7 +109,10 @@ def test_capability_states():
     assert THREADS.capability_state(SimpleNamespace(reply_permission=True), "thread") == "available"
     assert get_provider("linkedin").capability_state(None, "thread") == "unsupported"
     assert X.capability_state(None, "delete") == "available"
-    assert THREADS.capability_state(None, "delete") == "not_available_yet"
+    assert THREADS.capability_state(None, "delete") == "available"
+    # Connected before the connect asked for threads_delete: reconnect, whoever owns it.
+    assert THREADS.capability_state(SimpleNamespace(granted_scopes=None), "delete") == "needs_reconnect"
+    assert THREADS.capability_state(SimpleNamespace(granted_scopes="threads_basic threads_delete"), "delete") == "available"
     assert get_provider("linkedin").capability_state(None, "delete") == "available"
     # The delivery plan (post_plan) sends waits, the finisher and the first
     # comment on every chain network; on Threads they are replies too.

@@ -6,13 +6,13 @@ and the app-scoped ``user_id`` of the person who removed the app. That id is the
 Instagram account, ``platform_auth_meta.meta_user_id`` (``meta_connect``) — for
 every Postory user who connected that account.
 
-A callback reaches only the rows its app authorized. Instagram has two ways in
-(``instagram_graph.instagram_auth_variant``): the Instagram-Login app's user id
+A callback reaches only the rows its app authorized. Instagram has three ways in
+(``instagram_graph.auth_variant``): the Instagram-Login app's user id
 is the Instagram account id itself, the same id an "Instagram (via Facebook)"
 row stores, so without the way in, removing one app would revoke or delete the
 rows the other still serves. Instagram Login ("instagram") → its own
-``instagram_login`` rows; Facebook Login ("meta") → Pages and the
-``facebook_login`` Instagram rows.
+``instagram_login`` rows; the Meta app ("meta") → Pages and the
+``facebook_login`` and ``unified_login`` Instagram rows.
 
 - Deauthorize: the grant is gone, so the rows are marked ``revoked`` — the same
   dead-token state a failed Threads refresh writes. The connection-auth alert
@@ -37,9 +37,9 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models.social_connection import SocialConnection
-from app.services.connectors.instagram_graph import instagram_auth_variant
+from app.services.connectors.instagram_graph import auth_variant
 from app.services.connectors.lifecycle import disconnect_connection
-from app.services.connectors.meta_oauth import FACEBOOK_LOGIN, INSTAGRAM_LOGIN
+from app.services.connectors.meta_oauth import FACEBOOK_LOGIN, INSTAGRAM_LOGIN, UNIFIED_LOGIN
 from app.services.connectors.meta_signed_request import META_CONNECT_NETWORKS, PRODUCT_PLATFORMS
 
 logger = logging.getLogger(__name__)
@@ -60,14 +60,17 @@ def _signer_id(row: SocialConnection) -> str | None:
     return str(value) if value else None
 
 
-#: Product → the way into Instagram its app grants (the rows it may touch).
-_INSTAGRAM_VARIANT: dict[str, str] = {"instagram": INSTAGRAM_LOGIN, "meta": FACEBOOK_LOGIN}
+#: Product → the ways into Instagram its app grants (the rows it may touch).
+_INSTAGRAM_VARIANTS: dict[str, tuple[str, ...]] = {
+    "instagram": (INSTAGRAM_LOGIN,), "meta": (FACEBOOK_LOGIN, UNIFIED_LOGIN),
+}
 
 
 def _authorized_by(product: str, row: SocialConnection) -> bool:
     """Whether ``product``'s app is the one that granted ``row``."""
-    variant = instagram_auth_variant(row)
-    return variant is None or variant == _INSTAGRAM_VARIANT.get(product)
+    if row.platform != "instagram":
+        return True
+    return auth_variant(row) in _INSTAGRAM_VARIANTS.get(product, ())
 
 
 def _rows_for(db: Session, product: str, platform_user_id: str):

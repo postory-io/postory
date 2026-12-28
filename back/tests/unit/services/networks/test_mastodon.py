@@ -333,3 +333,115 @@ def test_multi_draft_without_current_targets_keeps_its_owned_visible_primary(mon
         query.filter_by.assert_called_once_with(id=account.id, user_id=owner)
         account.platform = "instagram"
         assert rule_targets(db, post)[0].platform == "x"
+
+
+# --------------------------------------------------------------------------- #
+# A video's cover picture (``thumbnail_media_id``): ``POST /api/v2/media`` ``thumbnail``
+# --------------------------------------------------------------------------- #
+
+COVER_ID = str(uuid4())
+
+
+def _cover_stubs(monkeypatch, server, media, cover):
+    """Part 1 with ``media``, the user's library answering ``cover`` (None: deleted)."""
+    import app.services.networks.cover_file as cover_file
+    import app.services.publish.media_selection as media_selection
+    import app.services.r2_storage as r2_storage
+
+    memory: dict = {}
+    looked: list = []
+    _publish_stubs(monkeypatch, _connection())
+    monkeypatch.setattr(media_selection, "load_publish_media", lambda *a, **kw: list(media))
+    monkeypatch.setattr(r2_storage, "generate_presigned_get_url", lambda key: f"https://r2.example/{key}")
+    monkeypatch.setattr(publish, "_recall", lambda key: dict(memory.get(key, {})))
+    monkeypatch.setattr(publish, "_remember", lambda key, uploaded: memory.__setitem__(key, dict(uploaded)))
+    monkeypatch.setattr(cover_file, "cover_asset", lambda db, user_id, asset_id: looked.append(asset_id) or cover)
+
+    async def download(url):
+        return f"bytes of {url.rsplit('/', 1)[-1]}".encode()
+
+    monkeypatch.setattr(publish, "_download", download)
+    server.answers["POST /api/v2/media"] = httpx.Response(200, json={"id": "m1"})
+    server.answers["GET /api/v1/media/m1"] = httpx.Response(200, json={"url": "https://f/m1"})
+    server.answers["POST /api/v1/statuses"] = httpx.Response(200, json={"id": "9", "url": "https://x/9"})
+    return looked
+
+
+def _video():
+    return SimpleNamespace(id=uuid4(), r2_key="video-key", alt_text=None, mime_type="video/mp4", media_type="video")
+
+
+def _picture(**overrides):
+    values = dict(id=uuid4(), r2_key="cover-key", media_type="image", mime_type="image/jpeg", file_size=1000)
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+@pytest.mark.asyncio
+async def test_a_videos_cover_goes_up_as_its_thumbnail(monkeypatch, server):
+    _cover_stubs(monkeypatch, server, [_video()], _picture())
+    await _send(media_ids=None, post_id=uuid4(), reply_to=None, cover_media_id=COVER_ID)
+    upload = server.calls[0]
+    assert upload.url.path == "/api/v2/media"
+    assert b'name="thumbnail"' in upload.content and b"bytes of cover-key" in upload.content
+    assert b'name="file"' in upload.content and b"bytes of video-key" in upload.content
+    with_cover = server.calls[-1].headers["Idempotency-Key"]
+
+    server.calls.clear()
+    _cover_stubs(monkeypatch, server, [_video()], _picture())
+    await _send(media_ids=None, post_id=uuid4(), reply_to=None)
+    assert b'name="thumbnail"' not in server.calls[0].content  # none set: the upload as before
+    assert server.calls[-1].headers["Idempotency-Key"] != with_cover  # another cover is another post
+
+
+@pytest.mark.asyncio
+async def test_a_retried_part_does_not_upload_the_covered_video_again(monkeypatch, server):
+    looked = _cover_stubs(monkeypatch, server, [_video()], _picture())
+    server.answers["POST /api/v1/statuses"] = httpx.Response(503)
+    for _ in range(2):
+        with pytest.raises(HTTPException):
+            await _send(media_ids=None, post_id=uuid4(), reply_to=None, cover_media_id=COVER_ID)
+    assert [c.url.path for c in server.calls].count("/api/v2/media") == 1
+    assert looked == [COVER_ID]  # the retry needs no cover: its video already went up with it
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cover, code, failure", [
+    (None, "no longer in your media library", failure_codes.MEDIA_UNAVAILABLE),
+    (_picture(mime_type="image/gif"), "must be a", failure_codes.CLIENT_ERROR),
+])
+async def test_a_cover_that_cannot_go_refuses_before_any_call(monkeypatch, server, cover, code, failure):
+    _cover_stubs(monkeypatch, server, [_video()], cover)
+    with pytest.raises(HTTPException) as caught:
+        await _send(media_ids=None, post_id=uuid4(), reply_to=None, cover_media_id=COVER_ID)
+    assert caught.value.status_code == 400 and code in caught.value.detail
+    assert caught.value.failure_code == failure
+    assert not server.calls
+
+
+@pytest.mark.asyncio
+async def test_a_photo_post_never_sends_a_cover(monkeypatch, server):
+    photo = SimpleNamespace(id=uuid4(), r2_key="photo-key", alt_text=None, mime_type="image/jpeg", media_type="image")
+    looked = _cover_stubs(monkeypatch, server, [photo], None)
+    await _send(media_ids=None, post_id=uuid4(), reply_to=None, cover_media_id=COVER_ID)
+    assert looked == [] and b'name="thumbnail"' not in server.calls[0].content
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("is_first, sent", [(True, COVER_ID), (False, None)], ids=["first-part", "later-part"])
+async def test_the_provider_passes_the_cover_on_part_one_only(monkeypatch, is_first, sent):
+    import app.services.mastodon.publish as connector
+    from app.services.networks.base import PartRequest
+
+    seen: dict = {}
+
+    async def fake(db, **kwargs):
+        seen.update(kwargs)
+        return {"post_id": "1", "permalink": None}
+
+    monkeypatch.setattr(connector, "publish_to_mastodon", fake)
+    await PROVIDER.publish_part(MagicMock(), PartRequest(
+        user_id=uuid4(), connection_id=uuid4(), text="Hi", post_id=uuid4(), media_ids=None, reply_to=None,
+        is_first=is_first, settings={"network_settings": {"thumbnail_media_id": COVER_ID,
+                                                          "spoiler_text": "cw"}}))
+    assert seen["cover_media_id"] == sent and seen["spoiler_text"] == "cw"

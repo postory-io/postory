@@ -59,10 +59,10 @@ Actions (one operation per thing asked; most requests are one operation):
   value_quote empty — never write it yourself. A setting marked "the user's own choice" is set only from their
   own words: none given, still emit the entry with value empty (code asks them). An X community: value the
   community's link or id exactly as they gave it; named by its name alone, value empty (code asks for the
-  link). A Pinterest board or a Discord channel: value its id from that account's line of them. A YouTube video's cover
-  (thumbnail, preview: "make this photo the cover"): key thumbnail_media_id, value {"chat_photo": N} with N the
-  photo's number in "Photos in this chat" ("this photo": the one sent now), else a file_id or media_id from YOUTUBE
-  COVERS as a JSON string (a photo on the post moves off it); null removes it. A cover is never a photo put on the
+  link). A Pinterest board or a Discord channel: value its id from that account's line of them. A video's cover (any
+  network's; thumbnail, preview: "make this photo the cover"): key thumbnail_media_id, value
+  {"chat_photo": N} with N the photo's number in "Photos in this chat" ("this photo": the one sent now), else a
+  file_id or media_id from VIDEO COVERS as a JSON string (a photo on the post moves off it); null removes it. A cover is never a photo put on the
   post. A network's settings are the
   ones NETWORK SETTINGS lists: a setting it does not list is still emitted with that network (code names its
   real ones). A listed option is chosen only when it IS what the user asked, by its label: "only people I follow

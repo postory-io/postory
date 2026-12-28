@@ -262,6 +262,28 @@ def _is_duplicate(response: httpx.Response) -> bool:
         return False
 
 
+def _cover(db: Session, user_id: UUID, asset_id: str | None):
+    """The video's cover (the ``thumbnail_media_id`` setting): the user's library
+    file, None when none is set. Asked for only while this delivery's media are
+    still to upload, before any call to LinkedIn: one that can no longer be the
+    cover (``networks/cover_file``) refuses the delivery, as the preflight said.
+    A lost send's retry reuses its noted assets and never asks, so it never
+    sticks on a picture or posts twice."""
+    if not asset_id:
+        return None
+    from app.services.networks.cover_file import cover_asset, cover_problem
+
+    asset = cover_asset(db, user_id, asset_id)
+    problem = cover_problem(asset, "linkedin")
+    if problem is not None:
+        code, message = problem
+        raise with_failure_code(
+            HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=message),
+            failure_codes.MEDIA_UNAVAILABLE if code == "cover_unavailable" else failure_codes.CLIENT_ERROR,
+        )
+    return asset
+
+
 async def publish_to_linkedin(
     db: Session,
     user_id: UUID,
@@ -272,6 +294,7 @@ async def publish_to_linkedin(
     media_ids: list[UUID] | None = None,
     finish_prepare: Callable[[], None] | None = None,
     alt_texts: dict | None = None,
+    cover_media_id: str | None = None,
 ) -> dict:
     """Publish one post to a LinkedIn personal profile: text, up to 20 images or one video.
 
@@ -280,6 +303,8 @@ async def publish_to_linkedin(
     (``publish_media_preflight`` refuses more than 20 images, a second video
     or a mix before a send gets here). ``alt_texts`` is a confirmed delivery's
     frozen alt (``PartRequest.alt_texts``); None sends each image's live alt.
+    ``cover_media_id`` (``LinkedInSettings.thumbnail_media_id``): the video's
+    cover picture, a library file (:func:`_cover`); a photo post ignores it.
 
     **No duplicate on retry.** The app may not read the member's posts, but
     LinkedIn refuses an equal one. So a send is noted with its uploaded assets
@@ -359,7 +384,20 @@ async def publish_to_linkedin(
         )
         from app.services.r2_storage import generate_presigned_get_url
 
+        has_video = any(m.media_type == "video" for m in media_items)
+        cover = _cover(db, user_id, cover_media_id) if has_video else None
         async with httpx.AsyncClient(timeout=120.0) as upload_client:
+            cover_bytes = None
+            if cover is not None:
+                cover_resp = await upload_client.get(generate_presigned_get_url(cover.r2_key))
+                if cover_resp.status_code != 200:
+                    logger.error("LinkedIn publish: cover %s download from R2 failed (status %d)",
+                                 cover.id, cover_resp.status_code)
+                    raise with_failure_code(HTTPException(
+                        status_code=status.HTTP_502_BAD_GATEWAY,
+                        detail="Could not read the video's cover. Please try again.",
+                    ), failure_codes.INTERNAL_ERROR)
+                cover_bytes = cover_resp.content
             for m in media_items:
                 presigned_url = generate_presigned_get_url(m.r2_key)
                 dl_resp = await upload_client.get(presigned_url)
@@ -379,7 +417,7 @@ async def publish_to_linkedin(
                 media_bytes = dl_resp.content
                 if m.media_type == "video":
                     urn = await _upload_video_to_linkedin(
-                        upload_client, access_token, member_id, media_bytes,
+                        upload_client, access_token, member_id, media_bytes, cover_bytes,
                     )
                     uploaded.append((urn, None))
                 else:

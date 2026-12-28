@@ -10,7 +10,7 @@ dialog with them.
 Not for a ``confirm_first`` model (Seedance and HappyWan —, "generation
 is really expensive"; it reverses 12-02's rule for those alone): nothing starts on the ask. The card carries
 ``confirm`` and ``sent_prompt`` — the prompt the model would get, written at the ask with the skills
-(``sessions.video_turn.confirm_card``) — and ``skill_ids``; the reply says it is ready to check
+(``sessions.video_turn.confirm_card``) — and ``skill_ids``; the reply says it is not made yet
 (:data:`CONFIRM_LINE`) and its Generate sends that prompt, or the user's edit of it, with ``prompt_as_is``.
 
 :func:`build_card` resolves the choice as ``videos.jobs.request_generation`` does — the model named, else
@@ -162,7 +162,7 @@ def build_card(
 
 #: The reply (and a composer turn's offer message) for a confirm-first model's card: nothing started yet.
 #: Its button is named as the card shows it (``reply_language.button_labels``), never translated with the line.
-CONFIRM_LINE = ("Your video is ready to check: edit the prompt if you like. "
+CONFIRM_LINE = ("The video isn't made yet: check its card and edit the prompt if you like. "
                 + sold("Nothing is charged until you press", "It starts when you press") + " [[GENERATE]].")
 
 
@@ -182,4 +182,4 @@ def offer_line(card: dict, label: str = "") -> str:
     return " · ".join(part for part in ("Making video", price, about_time(seconds)) if part)
 
 
-__all__ = ["CONFIRM_LINE", "OFFER_PROMPT_CHARS", "build_card", "offer_line"]
+__all__ = ["CONFIRM_LINE", "build_card", "offer_line"]

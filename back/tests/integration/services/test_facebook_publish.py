@@ -272,6 +272,197 @@ def test_the_plan_sends_every_later_part_and_the_first_comment_under_part_one(ow
     ]
 
 
+# ─── a video's cover ────────────────────────────────────────
+
+
+@pytest.fixture()
+def r2_files(monkeypatch):
+    """The cover's bytes, read from "R2" by key."""
+    files = {"lib/cover.jpg": b"JPEGBYTES", "lib/cover.png": b"PNGBYTES"}
+    monkeypatch.setattr("app.services.r2_storage.download_fileobj", lambda key, fileobj: fileobj.write(files[key]))
+    return files
+
+
+def _library_image(db, user, *, mime="image/jpeg", key="lib/cover.jpg", deleted=False):
+    from app.models.media_asset import MediaAsset
+
+    asset = MediaAsset(user_id=user.id, r2_key=key, public_url=f"http://media/{key}", media_type="image",
+                       mime_type=mime, file_size=1000, file_name="cover", status="uploaded",
+                       deleted_at=datetime.now(timezone.utc) if deleted else None)
+    db.add(asset)
+    db.commit()
+    return asset
+
+
+def _cover_part(user, conn, post, media, **settings) -> PartRequest:
+    return PartRequest(user_id=user.id, connection_id=conn.id, text="Watch", post_id=post.id,
+                       media_ids=[m.id for m in media], reply_to=None, is_first=True,
+                       settings={"network_settings": settings})
+
+
+def _thumbnail(route, index: int = -1) -> tuple[str, str, bytes]:
+    """``(is_preferred, source's content type, source's bytes)`` of a multipart thumbnail call."""
+    request = route.calls[index].request
+    content_type = request.headers["content-type"]
+    boundary = content_type.split("boundary=")[1].encode()
+    parts = {}
+    for chunk in request.content.split(b"--" + boundary):
+        if b"\r\n\r\n" not in chunk:
+            continue
+        head, body = chunk.split(b"\r\n\r\n", 1)
+        name = head.split(b'name="')[1].split(b'"')[0].decode()
+        kind = head.split(b"Content-Type: ")[1].split(b"\r\n")[0].decode() if b"Content-Type: " in head else ""
+        parts[name] = (kind, body.rstrip(b"\r\n"))
+    assert request.url.params["access_token"] == "page-tok"
+    return parts["is_preferred"][1].decode(), parts["source"][0], parts["source"][1]
+
+
+async def test_a_video_posts_cover_goes_to_its_thumbnails_once_it_is_up(owner, db, mock_http, r2_files):  # noqa: F811
+    user, conn = owner
+    cover = _library_image(db, user, mime="image/png", key="lib/cover.png")
+    post = make_post(db, user)
+    video = make_post_media(db, post, media_type="video", r2_key="v1", mime_type="video/mp4")
+    db.commit()
+    videos = _route(mock_http, "POST", f"{V}/{PAGE}/videos", {"id": "777"})
+    _permalink(mock_http, "777", "/reveriestudio/videos/777/")
+    thumbs = _route(mock_http, "POST", f"{V}/777/thumbnails", {"success": True})
+
+    result = await FACEBOOK.publish_part(db, _cover_part(user, conn, post, [video], thumbnail_media_id=str(cover.id)))
+
+    assert result["post_id"] == "777"
+    assert _body(videos) == {"file_url": "https://signed.example/v1", "description": "Watch", "published": True}
+    assert _thumbnail(thumbs) == ("true", "image/png", b"PNGBYTES")
+    order = [c.request.url.path for c in mock_http.calls if c.request.method == "POST"]
+    assert order == [f"{V}/{PAGE}/videos", f"{V}/777/thumbnails"]
+
+
+async def test_a_reels_cover_goes_up_between_its_upload_and_its_finish(owner, db, mock_http, r2_files):  # noqa: F811
+    user, conn = owner
+    cover = _library_image(db, user)
+    post = make_post(db, user)
+    video = make_post_media(db, post, media_type="video", r2_key="r1", mime_type="video/mp4")
+    db.commit()
+    reels = _route(mock_http, "POST", f"{V}/{PAGE}/video_reels",
+                   side_effect=[httpx.Response(200, json={"video_id": "888"}), httpx.Response(200, json={"success": True})])
+    mock_http.route(method="POST", host="rupload.facebook.com", path="/video-upload/v25.0/888").mock(
+        return_value=httpx.Response(200, json={"success": True}))
+    _route(mock_http, "GET", f"{V}/888", {"status": {"video_status": "ready", "publishing_phase": {"status": "complete"}}})
+    thumbs = _route(mock_http, "POST", f"{V}/888/thumbnails", {"success": True})
+
+    result = await FACEBOOK.publish_part(db, _cover_part(
+        user, conn, post, [video], post_type="reel", thumbnail_media_id=str(cover.id)))
+
+    assert result == {"post_id": "888", "permalink": "https://www.facebook.com/reel/888"}
+    assert _thumbnail(thumbs) == ("true", "image/jpeg", b"JPEGBYTES")
+    order = [(c.request.url.host, c.request.url.path) for c in mock_http.calls if c.request.method == "POST"]
+    assert order == [(HOST, f"{V}/{PAGE}/video_reels"), ("rupload.facebook.com", "/video-upload/v25.0/888"),
+                     (HOST, f"{V}/888/thumbnails"), (HOST, f"{V}/{PAGE}/video_reels")]
+    assert reels.calls[1].request.url.params["upload_phase"] == "finish"
+
+
+@pytest.mark.parametrize("refusal", [
+    httpx.Response(400, json={"error": {"code": 100, "message": "Invalid parameter"}}),
+    httpx.Response(500, json={}),
+    httpx.ConnectError("boom"),
+])
+async def test_a_refused_cover_leaves_the_video_out_without_it(owner, db, mock_http, r2_files, refusal):  # noqa: F811
+    user, conn = owner
+    cover = _library_image(db, user)
+    post = make_post(db, user)
+    video = make_post_media(db, post, media_type="video", r2_key="v1", mime_type="video/mp4")
+    db.commit()
+    videos = _route(mock_http, "POST", f"{V}/{PAGE}/videos", {"id": "777"})
+    _permalink(mock_http, "777", "/reveriestudio/videos/777/")
+    thumbs = _route(mock_http, "POST", f"{V}/777/thumbnails", side_effect=[refusal])
+
+    result = await FACEBOOK.publish_part(db, _cover_part(user, conn, post, [video], thumbnail_media_id=str(cover.id)))
+
+    assert result["post_id"] == "777" and videos.call_count == 1 and thumbs.call_count == 1
+
+
+async def test_no_cover_set_sends_the_video_as_before(owner, db, mock_http):  # noqa: F811
+    user, conn = owner
+    post = make_post(db, user)
+    video = make_post_media(db, post, media_type="video", r2_key="v1", mime_type="video/mp4")
+    db.commit()
+    videos = _route(mock_http, "POST", f"{V}/{PAGE}/videos", {"id": "777"})
+    _permalink(mock_http, "777")
+
+    await FACEBOOK.publish_part(db, _cover_part(user, conn, post, [video]))
+
+    assert _body(videos) == {"file_url": "https://signed.example/v1", "description": "Watch", "published": True}
+    assert [c.request.url.path for c in mock_http.calls if c.request.method == "POST"] == [f"{V}/{PAGE}/videos"]
+
+
+async def test_a_photo_post_never_sends_a_cover_even_a_deleted_one(owner, db, mock_http):  # noqa: F811
+    user, conn = owner
+    gone = _library_image(db, user, deleted=True)
+    post = make_post(db, user)
+    photo = make_post_media(db, post, media_type="image", r2_key="p1")
+    db.commit()
+    _route(mock_http, "POST", f"{V}/{PAGE}/photos", {"id": "ph1"})
+    _route(mock_http, "POST", f"{V}/{PAGE}/feed", {"id": f"{PAGE}_9"})
+    _permalink(mock_http, f"{PAGE}_9")
+
+    await FACEBOOK.publish_part(db, _cover_part(user, conn, post, [photo], thumbnail_media_id=str(gone.id)))
+
+    assert not [c for c in mock_http.calls if c.request.url.path.endswith("/thumbnails")]
+
+
+@pytest.mark.parametrize("post_type", ["post", "reel"])
+async def test_a_cover_gone_from_the_library_refuses_before_any_call(owner, db, mock_http, post_type):  # noqa: F811
+    from app.services import publish_failure_codes as failure_codes
+
+    user, conn = owner
+    gone = _library_image(db, user, deleted=True)
+    post = make_post(db, user)
+    video = make_post_media(db, post, media_type="video", r2_key="v1", mime_type="video/mp4")
+    db.commit()
+
+    with pytest.raises(HTTPException) as refused:
+        await FACEBOOK.publish_part(db, _cover_part(
+            user, conn, post, [video], post_type=post_type, thumbnail_media_id=str(gone.id)))
+
+    assert refused.value.status_code == 400 and "no longer in your media library" in refused.value.detail
+    assert failure_codes.carried_code(refused.value) == failure_codes.MEDIA_UNAVAILABLE
+    assert len(mock_http.calls) == 0
+
+
+async def test_a_cover_deleted_after_the_reel_went_up_is_skipped_not_stuck(owner, db, mock_http, fake_redis, monkeypatch, r2_files):  # noqa: F811
+    """Past the point of no return a cover that can no longer go never holds the delivery."""
+    import app.services.connectors.facebook_publish as fp
+
+    user, conn = owner
+    cover = _library_image(db, user)
+    post = make_post(db, user)
+    video = make_post_media(db, post, media_type="video", r2_key="r1", mime_type="video/mp4")
+    make_scheduled_post(db, user, post, conn, status="publishing")
+    db.commit()
+    reels = _route(mock_http, "POST", f"{V}/{PAGE}/video_reels",
+                   side_effect=[httpx.Response(200, json={"video_id": "888"}), httpx.Response(500, json={}),
+                                httpx.Response(200, json={"success": True})])
+    rupload = mock_http.route(method="POST", host="rupload.facebook.com", path="/video-upload/v25.0/888").mock(
+        return_value=httpx.Response(200, json={"success": True}))
+    thumbs = _route(mock_http, "POST", f"{V}/888/thumbnails", {"success": True})
+    part = _cover_part(user, conn, post, [video], post_type="reel", thumbnail_media_id=str(cover.id))
+    with pytest.raises(HTTPException):  # the finish fails: the reel waits for its retry
+        await FACEBOOK.publish_part(db, part)
+    assert thumbs.call_count == 1
+
+    cover.deleted_at = datetime.now(timezone.utc)
+    db.commit()
+    uploaded = {"video_status": "processing", "uploading_phase": {"status": "complete"},
+                "publishing_phase": {"status": "not_started"}}
+    done = {"video_status": "ready", "publishing_phase": {"status": "complete"}}
+    _route(mock_http, "GET", f"{V}/888", side_effect=[httpx.Response(200, json={"status": uploaded}),
+                                                      httpx.Response(200, json={"status": done})])
+    monkeypatch.setattr(fp, "_REEL_POLL_SECONDS", 60)
+    result = await FACEBOOK.publish_part(db, part)
+
+    assert result == {"post_id": "888", "permalink": "https://www.facebook.com/reel/888"}
+    assert reels.call_count == 3 and rupload.call_count == 1 and thumbs.call_count == 1  # one start, no re-upload
+
+
 # ─── no duplicate on retry ───────────────────────────────────────────────────
 
 

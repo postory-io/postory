@@ -31,7 +31,6 @@ export function makeUser(overrides: Partial<UserResponse> = {}): UserResponse {
     avatar_url: null,
     is_email_verified: true,
     is_admin: false,
-    is_app_reviewer: false,
     has_password: true,
     has_connectors: false,
     status: "active",

@@ -29,25 +29,27 @@ EXPECTED_FIELDS = {
     "x": {"community_id", "share_with_followers", "reply_settings"},
     "threads": {"topic_tag", "is_ghost", "reply_control"},
     "bluesky": {"reply_gate", "reply_allow", "allow_quotes"},
-    "linkedin": set(),
-    "instagram": {"post_type", "collaborators", "share_to_feed", "trial_reel"},
-    "facebook": {"post_type"},
+    "linkedin": {"thumbnail_media_id"},
+    "instagram": {"post_type", "collaborators", "share_to_feed", "trial_reel", "thumbnail_media_id",
+                  "video_cover_timestamp_ms"},
+    "facebook": {"post_type", "thumbnail_media_id"},
     "tiktok": {"post_type", "post_mode", "privacy_level", "allow_comment", "allow_duet", "allow_stitch",
                "brand_organic_toggle", "brand_content_toggle", "is_aigc", "photo_title", "photo_cover_index", "video_cover_timestamp_ms"},
-    "pinterest": {"board_id", "title", "link"},
+    "pinterest": {"board_id", "title", "link", "thumbnail_media_id", "video_cover_timestamp_ms"},
     "snapchat": {"post_type", "title", "link", "story_duration", "locale"},
     "google_business": {"post_type", "call_to_action", "call_to_action_url", "event_title", "event_start", "event_end",
                         "offer_coupon_code", "offer_redeem_url", "offer_terms"},
-    "mastodon": {"visibility", "spoiler_text"},
-    "telegram": {"silent", "disable_link_preview", "protect_content"},
+    "mastodon": {"visibility", "spoiler_text", "thumbnail_media_id"},
+    "telegram": {"silent", "disable_link_preview", "protect_content", "thumbnail_media_id"},
     "discord": {"channel_id", "silent", "disable_link_preview"},
     "youtube": {"title", "privacy_status", "made_for_kids", "has_paid_product_placement", "tags", "category_id",
                 "notify_subscribers", "thumbnail_media_id"},
 }
 #: Networks whose settings every part of a thread carries (the rest: the first part only).
 EVERY_PART = {"mastodon", "telegram", "discord"}
-#: The one field of such a network the first part alone carries: a Discord thread stays in one channel.
-FIRST_PART_ONLY = {("discord", "channel_id")}
+#: The fields of such a network the first part alone carries: a Discord thread stays in one channel; a video's
+#: cover is part 1's video's.
+FIRST_PART_ONLY = {("discord", "channel_id"), ("mastodon", "thumbnail_media_id"), ("telegram", "thumbnail_media_id")}
 
 
 @pytest.mark.parametrize("platform", sorted(EXPECTED_FIELDS))
@@ -297,6 +299,18 @@ def test_a_trial_saves_with_its_reel_and_ends_when_the_type_changes():
     assert merge_platform_settings(saved, {ig: {"share_to_feed": False}}, platforms=platforms)[ig]["trial_reel"] == "auto"
     assert merge_platform_settings(saved, {ig: {"post_type": "story"}}, platforms=platforms) == {ig: {"post_type": "story"}}
     assert merge_platform_settings(saved, {ig: {"post_type": None}}, platforms=platforms) == {}
+
+
+def test_a_reels_cover_ends_when_the_type_moves_off_reel():
+    """The cover picture and frame mean something on a reel alone."""
+    ig, cover = str(uuid4()), str(uuid4())
+    platforms = {ig: "instagram"}
+    saved = merge_platform_settings(
+        {}, {ig: {"post_type": "reel", "thumbnail_media_id": cover, "video_cover_timestamp_ms": 1500}},
+        platforms=platforms)
+    assert saved == {ig: {"post_type": "reel", "thumbnail_media_id": cover, "video_cover_timestamp_ms": 1500}}
+    assert merge_platform_settings(saved, {ig: {"share_to_feed": False}}, platforms=platforms)[ig]["thumbnail_media_id"] == cover
+    assert merge_platform_settings(saved, {ig: {"post_type": "post"}}, platforms=platforms) == {ig: {"post_type": "post"}}
 
 
 # ─── Bluesky gates ───────────────────────────────────────────────────────────

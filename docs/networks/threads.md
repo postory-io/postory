@@ -27,5 +27,5 @@ Optional: `THREADS_REDIRECT_URI`.
 - To open it to anyone, submit the permissions above for App Review; Meta asks for business verification, a privacy
   policy URL and a screen recording of each permission in use.
 - Tokens last 60 days and Postory refreshes them before they end.
-- Postory asks for `threads_delete` (deleting published posts) only from this server's owner and its admins; other
-  accounts connect without it. Leave it out of step 2 and the owner's connect fails.
+- Every connect asks for all six permissions of step 2, `threads_delete` (deleting published posts) among them: leave
+  one out and connects fail.

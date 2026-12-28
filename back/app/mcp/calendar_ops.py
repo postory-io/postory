@@ -156,6 +156,18 @@ def _add_included(caller, params: dict, account, body: dict) -> None:
             body["published_has_more"] = True
 
 
+def drafts_wait(caller, params: dict, accounts: list) -> bool:
+    """Drafts of these accounts that no delivery is queued for, on any day. An app that checks the queue and does
+    not ask for drafts heard "empty" for two days while three of them waited, the nearest three days off."""
+    from app.mcp.drafts_list_ops import list_page
+
+    asked = {
+        "status": "draft", "q": None, "date_from": None, "date_to": None, "has_media": None, "created_via": None,
+        "tag": params.get("tag"), "limit": 1, "cursor": None, "include_replies": False,
+    }
+    return any(list_page(caller, {**asked, "connection_id": account.id})["items"] for account in accounts)
+
+
 def stamp_included(db, body: dict, accounts: list) -> None:
     """The included lists' card facts; a merged list's rows name their
     account (``add_included``)."""

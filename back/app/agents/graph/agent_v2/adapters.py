@@ -47,6 +47,9 @@ class ActionResult:
     #: The chat photos (their numbers) it drew or took from a video (``frame_at``): a later video of the batch starts
     #: on one or shows it (``start_image``, ``reference_images``).
     photos: list[int] = field(default_factory=list)
+    #: A video's card offered to check, nothing started: the agent's message (its plan, what all the parts cost
+    #: together) is true beside it, so the reply says it (``executor``).
+    offered: bool = False
 
 
 @dataclass
@@ -227,7 +230,7 @@ def _staged_posts(state: Any) -> list[str]:
 
 
 def batch_covers(state: Any) -> set[int]:
-    """The chat photo numbers this turn's batch makes a YouTube cover (``Setting.photo``): a cover is never also
+    """The chat photo numbers this turn's batch makes a video's cover (``Setting.photo``): a cover is never also
     a post's media (``settings_cover``), so no create or edit of the batch puts one on a post."""
     from app.agents.graph.agent_v2.apply_tool import BATCH_KEY
 
